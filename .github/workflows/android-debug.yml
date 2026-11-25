@@ -1,47 +1,36 @@
-name: Build NEXO Android APK
 
-on:
-  workflow_dispatch:
-  push:
-    branches:
-      - main
+      - name: Extract Android project ZIP
+        run: |
+          mkdir -p extracted
+          find . -type f -name "*.zip" -not -path "./.git/*" -print0 |
+          while IFS= read -r -d '' file; do
+            unzip -oq "$file" -d extracted
+          done
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
+      - name: Find Gradle project
+        id: project
+        run: |
+          SETTINGS=$(find . -type f \( -name settings.gradle -o -name settings.gradle.kts \) -not -path "./.git/*" | head -n 1)
 
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v4
+          if [ -z "$SETTINGS" ]; then
+            echo "ERROR: No Gradle project found."
+            echo "Repository files:"
+            find . -maxdepth 4 -type f | head -100
+            exit 1
+          fi
 
-      - name: Set up Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
-
-      - name: Accept Android SDK licenses
-        run: yes | sdkmanager --licenses
-
-      - name: Install Android packages
-        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
+          PROJECT_DIR=$(dirname "$SETTINGS")
+          echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+          echo "Found Android project: $PROJECT_DIR"
 
       - name: Build APK
-        run: gradle assembleDebug
+        run: gradle -p "${{ steps.project.outputs.dir }}" assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: NEXO-debug-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: '**/build/outputs/apk/debug/*.apk'
           if-no-files-found: error
           retention-days: 14
           
