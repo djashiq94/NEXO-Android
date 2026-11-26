@@ -1,3 +1,4 @@
+
 package com.nexo.community
 
 import androidx.compose.foundation.background
@@ -20,19 +21,125 @@ import androidx.compose.ui.unit.sp
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.time.LocalDate
+import java.time.Period
+
+private val RegistrationBlue = Color(0xFF356AE6)
+private val RegistrationPurple = Color(0xFF7652D6)
 
 @Composable
 fun AuthScreen(onAuthenticated: () -> Unit) {
 
     var isSignUp by remember { mutableStateOf(false) }
+    var step by remember { mutableIntStateOf(0) }
+
+    var firstName by remember { mutableStateOf("") }
+    var lastName by remember { mutableStateOf("") }
+    var dateOfBirth by remember { mutableStateOf("") }
+
     var email by remember { mutableStateOf("") }
+    var mobile by remember { mutableStateOf("") }
+
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
+
+    var verificationMethod by remember { mutableStateOf("email") }
+    var termsAccepted by remember { mutableStateOf(false) }
+
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
-    var isSuccessMessage by remember { mutableStateOf(false) }
+    var successMessage by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
+
+    fun validName(value: String): Boolean {
+        return value.trim().matches(
+            Regex("^[A-Za-z][A-Za-z '-]*$")
+        )
+    }
+
+    fun validEmail(value: String): Boolean {
+        return android.util.Patterns.EMAIL_ADDRESS
+            .matcher(value.trim())
+            .matches()
+    }
+
+    fun validMobile(value: String): Boolean {
+        return value.trim().matches(
+            Regex("^\\+[1-9][0-9]{7,14}$")
+        )
+    }
+
+    fun validDateOfBirth(value: String): Boolean {
+        return try {
+            val dob = LocalDate.parse(value.trim())
+            val today = LocalDate.now()
+            val age = Period.between(dob, today).years
+
+            !dob.isAfter(today) && age >= 13 && age <= 120
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun validPassword(value: String): Boolean {
+        return value.length >= 8 &&
+            value.any { it.isUpperCase() } &&
+            value.any { it.isLowerCase() } &&
+            value.any { it.isDigit() } &&
+            value.any { !it.isLetterOrDigit() }
+    }
+
+    fun validateStep(): Boolean {
+        message = ""
+
+        when (step) {
+            0 -> {
+                if (!validName(firstName)) {
+                    message = "Enter a valid first name using English letters."
+                    return false
+                }
+
+                if (!validName(lastName)) {
+                    message = "Enter a valid last name using English letters."
+                    return false
+                }
+
+                if (!validDateOfBirth(dateOfBirth)) {
+                    message = "Enter a valid date of birth in YYYY-MM-DD format. You must be at least 13 years old."
+                    return false
+                }
+            }
+
+            1 -> {
+                if (!validEmail(email)) {
+                    message = "Enter a valid email address."
+                    return false
+                }
+
+                if (!validMobile(mobile)) {
+                    message = "Enter your mobile number with country code, for example +8801XXXXXXXXX."
+                    return false
+                }
+            }
+
+            2 -> {
+                if (!validPassword(password)) {
+                    message = "Password must contain at least 8 characters, uppercase and lowercase letters, a number and a special character."
+                    return false
+                }
+
+                if (password != confirmPassword) {
+                    message = "Passwords do not match."
+                    return false
+                }
+            }
+        }
+
+        return true
+    }
 
     Column(
         modifier = Modifier
@@ -49,7 +156,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                 .size(76.dp)
                 .background(
                     Brush.linearGradient(
-                        listOf(Color(0xFF356AE6), Color(0xFF7652D6))
+                        listOf(RegistrationBlue, RegistrationPurple)
                     ),
                     RoundedCornerShape(22.dp)
                 ),
@@ -63,7 +170,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
             )
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(14.dp))
 
         Text(
             "NEXO",
@@ -76,179 +183,521 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        Spacer(Modifier.height(32.dp))
-
-        Text(
-            if (isSignUp) "Create your account" else "Welcome back",
-            fontSize = 23.sp,
-            fontWeight = FontWeight.Bold
-        )
-
-        Spacer(Modifier.height(20.dp))
-
-        OutlinedTextField(
-            value = email,
-            onValueChange = {
-                email = it
-                message = ""
-            },
-            label = { Text("Email address") },
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Email
-            ),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        OutlinedTextField(
-            value = password,
-            onValueChange = {
-                password = it
-                message = ""
-            },
-            label = { Text("Password") },
-            visualTransformation = PasswordVisualTransformation(),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
+        Spacer(Modifier.height(28.dp))
 
         if (isSignUp) {
+
+            Text(
+                "Create your NEXO account",
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold
+            )
+
+            Spacer(Modifier.height(18.dp))
+
+            Text(
+                "Step ${step + 1} of 4",
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            LinearProgressIndicator(
+                progress = (step + 1) / 4f,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(7.dp),
+                color = RegistrationBlue
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            Text(
+                listOf(
+                    "Personal Information",
+                    "Contact Information",
+                    "Password & Security",
+                    "Verification & Review"
+                )[step],
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold
+            )
+
+            Spacer(Modifier.height(20.dp))
+
+            when (step) {
+
+                // STEP 1: PERSONAL INFORMATION
+                0 -> {
+                    OutlinedTextField(
+                        value = firstName,
+                        onValueChange = {
+                            firstName = it
+                            message = ""
+                        },
+                        label = { Text("First name *") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Spacer(Modifier.height(12.dp))
+
+                    OutlinedTextField(
+                        value = lastName,
+                        onValueChange = {
+                            lastName = it
+                            message = ""
+                        },
+                        label = { Text("Last name *") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Spacer(Modifier.height(12.dp))
+
+                    OutlinedTextField(
+                        value = dateOfBirth,
+                        onValueChange = {
+                            dateOfBirth = it
+                            message = ""
+                        },
+                        label = { Text("Date of birth *") },
+                        placeholder = { Text("YYYY-MM-DD") },
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number
+                        ),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Text(
+                        "Example: 1995-08-30. Your full date of birth will remain private.",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                // STEP 2: CONTACT INFORMATION
+                1 -> {
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = {
+                            email = it
+                            message = ""
+                        },
+                        label = { Text("Email address *") },
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Email
+                        ),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Spacer(Modifier.height(12.dp))
+
+                    OutlinedTextField(
+                        value = mobile,
+                        onValueChange = {
+                            mobile = it
+                            message = ""
+                        },
+                        label = { Text("Mobile number *") },
+                        placeholder = { Text("+8801XXXXXXXXX") },
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Phone
+                        ),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Text(
+                        "Include the international country code. Both contact details are required.",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                // STEP 3: PASSWORD
+                2 -> {
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = {
+                            password = it
+                            message = ""
+                        },
+                        label = { Text("Password *") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Spacer(Modifier.height(12.dp))
+
+                    OutlinedTextField(
+                        value = confirmPassword,
+                        onValueChange = {
+                            confirmPassword = it
+                            message = ""
+                        },
+                        label = { Text("Confirm password *") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Spacer(Modifier.height(10.dp))
+
+                    Text(
+                        "Password requirements:",
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp
+                    )
+
+                    Text(
+                        "• At least 8 characters\n• One uppercase letter\n• One lowercase letter\n• One number\n• One special character",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                // STEP 4: VERIFICATION AND REVIEW
+                3 -> {
+                    Text(
+                        "Choose your verification method",
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = verificationMethod == "email",
+                            onClick = {
+                                verificationMethod = "email"
+                                message = ""
+                            }
+                        )
+
+                        Column {
+                            Text("Email verification")
+                            Text(
+                                email,
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = verificationMethod == "mobile",
+                            onClick = {
+                                verificationMethod = "mobile"
+                                message = ""
+                            }
+                        )
+
+                        Column {
+                            Text("Mobile OTP verification")
+                            Text(
+                                "Requires SMS provider configuration",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(
+                        Modifier.padding(vertical = 14.dp)
+                    )
+
+                    Text(
+                        "Review your information",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
+                    )
+
+                    Spacer(Modifier.height(10.dp))
+
+                    ReviewRow("First name", firstName)
+                    ReviewRow("Last name", lastName)
+                    ReviewRow("Date of birth", dateOfBirth)
+                    ReviewRow("Email", email)
+                    ReviewRow("Mobile", mobile)
+                    ReviewRow(
+                        "Verification",
+                        if (verificationMethod == "email") "Email" else "Mobile OTP"
+                    )
+
+                    Spacer(Modifier.height(16.dp))
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = termsAccepted,
+                            onCheckedChange = {
+                                termsAccepted = it
+                                message = ""
+                            }
+                        )
+
+                        Text(
+                            "I confirm that my date of birth is accurate and I accept the NEXO Terms of Service and Privacy Policy.",
+                            fontSize = 12.sp
+                        )
+                    }
+
+                    Text(
+                        "Your email and mobile number will not be publicly displayed.",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(20.dp))
+
+            if (step > 0) {
+                OutlinedButton(
+                    onClick = {
+                        step--
+                        message = ""
+                    },
+                    enabled = !loading,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Back")
+                }
+
+                Spacer(Modifier.height(8.dp))
+            }
+
+            Button(
+                onClick = {
+                    if (!validateStep()) {
+                        return@Button
+                    }
+
+                    if (step < 3) {
+                        step++
+                        message = ""
+                    } else {
+
+                        if (!termsAccepted) {
+                            message = "Please accept the Terms of Service and Privacy Policy."
+                            return@Button
+                        }
+
+                        if (verificationMethod == "mobile") {
+                            message = "Mobile OTP registration is not available yet. We must configure an SMS provider before enabling it. Please select Email verification for now."
+                            return@Button
+                        }
+
+                        scope.launch {
+                            loading = true
+                            message = ""
+                            successMessage = false
+
+                            try {
+                                NexoSupabase.client.auth.signUpWith(
+                                    Email,
+                                    redirectUrl = "com.nexo.community://login-callback"
+                                ) {
+                                    this.email = email.trim()
+                                    this.password = password
+
+                                    data = buildJsonObject {
+                                        put("first_name", firstName.trim())
+                                        put("last_name", lastName.trim())
+                                        put("date_of_birth", dateOfBirth.trim())
+                                        put("mobile", mobile.trim())
+                                        put("terms_accepted", true)
+                                        put("terms_version", "1.0")
+                                        put("privacy_version", "1.0")
+                                    }
+                                }
+
+                                successMessage = true
+                                message =
+                                    "Registration submitted! Check ${email.trim()} for your verification email. Open the link to activate your NEXO account. Check Spam or Junk if necessary."
+
+                            } catch (e: Exception) {
+
+                                val errorText = e.message.orEmpty()
+
+                                message = when {
+                                    errorText.contains(
+                                        "already registered",
+                                        ignoreCase = true
+                                    ) ||
+                                    errorText.contains(
+                                        "already exists",
+                                        ignoreCase = true
+                                    ) -> {
+                                        "This email may already be registered. Please sign in or use password recovery."
+                                    }
+
+                                    errorText.contains(
+                                        "rate limit",
+                                        ignoreCase = true
+                                    ) -> {
+                                        "Email sending limit reached. Please wait before requesting another verification email."
+                                    }
+
+                                    else -> {
+                                        errorText.ifBlank {
+                                            "Registration failed. Please try again."
+                                        }
+                                    }
+                                }
+
+                                successMessage = false
+
+                            } finally {
+                                loading = false
+                            }
+                        }
+                    }
+                },
+                enabled = !loading,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+
+                if (loading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(22.dp),
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                } else {
+                    Text(
+                        if (step == 3) "Create NEXO Account"
+                        else "Continue"
+                    )
+                }
+            }
+
+        } else {
+
+            // EXISTING SIGN-IN SCREEN
+
+            Text(
+                "Welcome back",
+                fontSize = 23.sp,
+                fontWeight = FontWeight.Bold
+            )
+
+            Spacer(Modifier.height(20.dp))
+
+            OutlinedTextField(
+                value = email,
+                onValueChange = {
+                    email = it
+                    message = ""
+                },
+                label = { Text("Email address") },
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Email
+                ),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
             Spacer(Modifier.height(12.dp))
 
             OutlinedTextField(
-                value = confirmPassword,
+                value = password,
                 onValueChange = {
-                    confirmPassword = it
+                    password = it
                     message = ""
                 },
-                label = { Text("Confirm password") },
+                label = { Text("Password") },
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-        }
 
-        Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(18.dp))
 
-        Button(
-            onClick = {
-                message = ""
-                isSuccessMessage = false
+            Button(
+                onClick = {
+                    message = ""
 
-                if (email.isBlank() || password.isBlank()) {
-                    message = "Please enter your email and password."
-                    return@Button
-                }
+                    if (email.isBlank() || password.isBlank()) {
+                        message = "Please enter your email and password."
+                        return@Button
+                    }
 
-                if (isSignUp && password.length < 8) {
-                    message = "Use a password with at least 8 characters."
-                    return@Button
-                }
+                    scope.launch {
+                        loading = true
 
-                if (isSignUp && password != confirmPassword) {
-                    message = "Passwords do not match."
-                    return@Button
-                }
-
-                scope.launch {
-                    loading = true
-
-                    try {
-                        if (isSignUp) {
-
-                            NexoSupabase.client.auth.signUpWith(
-                                Email,
-                                redirectUrl = "com.nexo.community://login-callback"
-                            ) {
-                                this.email = email.trim()
-                                this.password = password
-                            }
-
-                            isSuccessMessage = true
-                            message =
-                                "Registration submitted. A verification email should arrive at ${email.trim()}. Open its verification link before signing in. Also check your Spam or Junk folder."
-
-                        } else {
-
+                        try {
                             NexoSupabase.client.auth.signInWith(Email) {
                                 this.email = email.trim()
                                 this.password = password
                             }
 
                             onAuthenticated()
-                        }
 
-                    } catch (e: Exception) {
+                        } catch (e: Exception) {
 
-                        val errorText = e.message.orEmpty()
+                            val errorText = e.message.orEmpty()
 
-                        message = when {
-                            errorText.contains(
-                                "email not confirmed",
-                                ignoreCase = true
-                            ) ||
-                            errorText.contains(
-                                "email_not_confirmed",
-                                ignoreCase = true
-                            ) ||
-                            errorText.contains(
-                                "not confirmed",
-                                ignoreCase = true
-                            ) -> {
-                                "Your email is not verified yet. Please open the verification link sent to your email before signing in."
-                            }
+                            message = when {
+                                errorText.contains(
+                                    "email not confirmed",
+                                    ignoreCase = true
+                                ) ||
+                                errorText.contains(
+                                    "email_not_confirmed",
+                                    ignoreCase = true
+                                ) -> {
+                                    "Please verify your email before signing in."
+                                }
 
-                            errorText.contains(
-                                "invalid login credentials",
-                                ignoreCase = true
-                            ) -> {
-                                "Incorrect email or password. Please check your details."
-                            }
+                                errorText.contains(
+                                    "invalid login credentials",
+                                    ignoreCase = true
+                                ) -> {
+                                    "Incorrect email or password."
+                                }
 
-                            else -> {
-                                errorText.ifBlank {
-                                    "Authentication failed. Please try again."
+                                else -> {
+                                    errorText.ifBlank {
+                                        "Sign in failed. Please try again."
+                                    }
                                 }
                             }
+
+                        } finally {
+                            loading = false
                         }
-
-                        isSuccessMessage = false
-
-                    } finally {
-                        loading = false
                     }
+                },
+                enabled = !loading,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                if (loading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(22.dp),
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                } else {
+                    Text("Sign In")
                 }
-            },
-            enabled = !loading,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp),
-            shape = RoundedCornerShape(14.dp)
-        ) {
-
-            if (loading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(22.dp),
-                    color = MaterialTheme.colorScheme.onPrimary
-                )
-            } else {
-                Text(
-                    if (isSignUp) "Create Account" else "Sign In"
-                )
             }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        if (!isSignUp) {
 
             TextButton(
                 onClick = {
-                    message = ""
-                    isSuccessMessage = false
-
                     if (email.isBlank()) {
                         message = "Enter your email address first."
                     } else {
@@ -260,16 +709,13 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                                     email.trim()
                                 )
 
-                                message =
-                                    "Password recovery email requested. Check your inbox and Spam folder."
-
-                                isSuccessMessage = true
+                                successMessage = true
+                                message = "Password recovery email requested. Check your inbox."
 
                             } catch (e: Exception) {
+                                successMessage = false
                                 message = e.message
                                     ?: "Could not request password recovery."
-
-                                isSuccessMessage = false
 
                             } finally {
                                 loading = false
@@ -283,12 +729,14 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
             }
         }
 
+        Spacer(Modifier.height(12.dp))
+
         TextButton(
             onClick = {
                 isSignUp = !isSignUp
+                step = 0
                 message = ""
-                isSuccessMessage = false
-                confirmPassword = ""
+                successMessage = false
             },
             enabled = !loading
         ) {
@@ -305,7 +753,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
 
             Text(
                 text = message,
-                color = if (isSuccessMessage)
+                color = if (successMessage)
                     Color(0xFF16834A)
                 else
                     MaterialTheme.colorScheme.error,
@@ -313,5 +761,30 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                 lineHeight = 19.sp
             )
         }
+    }
+}
+
+@Composable
+private fun ReviewRow(
+    label: String,
+    value: String
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            label,
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Text(
+            value,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold
+        )
     }
 }
