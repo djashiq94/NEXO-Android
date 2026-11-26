@@ -1,10 +1,10 @@
+
 package com.nexo.community
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -20,10 +20,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.jan.supabase.auth.auth
 
 private val NexoBlue = Color(0xFF356AE6)
 private val NexoPurple = Color(0xFF7652D6)
@@ -52,11 +50,9 @@ private fun NexoApp() {
     var selected by remember { mutableStateOf(Tab.Home) }
     var dark by remember { mutableStateOf(false) }
 
-    var authenticated by remember {
-        mutableStateOf(
-            NexoSupabase.client.auth.currentSessionOrNull() != null
-        )
-    }
+    // TEMPORARY DIAGNOSTIC:
+    // Always show authentication when the app opens.
+    var authenticated by remember { mutableStateOf(false) }
 
     val colorScheme = if (dark) {
         darkColorScheme(
@@ -89,15 +85,12 @@ private fun NexoApp() {
 
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.background,
-
                 bottomBar = {
                     NavigationBar {
                         Tab.values().forEach { tab ->
-
                             NavigationBarItem(
                                 selected = selected == tab,
                                 onClick = { selected = tab },
-
                                 icon = {
                                     Icon(
                                         when (tab) {
@@ -110,7 +103,6 @@ private fun NexoApp() {
                                         contentDescription = tab.label
                                     )
                                 },
-
                                 label = {
                                     Text(tab.label)
                                 }
@@ -118,7 +110,6 @@ private fun NexoApp() {
                         }
                     }
                 }
-
             ) { padding ->
 
                 Column(
@@ -174,7 +165,6 @@ private fun NexoTopBar(
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface)
             .padding(horizontal = 18.dp, vertical = 12.dp),
-
         verticalAlignment = Alignment.CenterVertically
     ) {
 
@@ -187,7 +177,6 @@ private fun NexoTopBar(
                         listOf(NexoBlue, NexoPurple)
                     )
                 ),
-
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -200,7 +189,6 @@ private fun NexoTopBar(
         Spacer(Modifier.width(10.dp))
 
         Column(Modifier.weight(1f)) {
-
             Text(
                 "NEXO",
                 fontWeight = FontWeight.ExtraBold,
@@ -216,9 +204,7 @@ private fun NexoTopBar(
             )
         }
 
-        IconButton(
-            onClick = onThemeToggle
-        ) {
+        IconButton(onClick = onThemeToggle) {
             Icon(
                 if (dark) Icons.Default.LightMode
                 else Icons.Default.DarkMode,
@@ -248,12 +234,9 @@ private data class DemoPost(
 @Composable
 private fun FeedScreen() {
 
-    var draft by remember {
-        mutableStateOf("")
-    }
+    var draft by remember { mutableStateOf("") }
 
     val posts = listOf(
-
         DemoPost(
             "NEXO Community",
             "@nexo",
@@ -263,7 +246,6 @@ private fun FeedScreen() {
             "128",
             "24"
         ),
-
         DemoPost(
             "Ayesha Rahman",
             "@ayesha",
@@ -273,7 +255,6 @@ private fun FeedScreen() {
             "46",
             "8"
         ),
-
         DemoPost(
             "Travel & Discovery",
             "@travelcommunity",
@@ -287,27 +268,22 @@ private fun FeedScreen() {
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-
         contentPadding = PaddingValues(
             start = 14.dp,
             end = 14.dp,
             top = 14.dp,
             bottom = 20.dp
         ),
-
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
 
         item {
-
             Card(
                 shape = RoundedCornerShape(20.dp),
-
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surface
                 )
             ) {
-
                 Column(Modifier.padding(15.dp)) {
 
                     Text(
@@ -362,9 +338,7 @@ private fun FeedScreen() {
                         Spacer(Modifier.weight(1f))
 
                         Button(
-                            onClick = {
-                                // Backend publishing will be added later.
-                            },
+                            onClick = {},
                             enabled = draft.isNotBlank()
                         ) {
                             Text("Post")
@@ -393,13 +367,11 @@ private fun FeedScreen() {
         }
 
         item {
-
             Card(
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant
                 )
             ) {
-
                 Text(
                     "This starter build uses sample content. Live feeds, messaging, uploads and notifications require backend integration.",
                     Modifier.padding(15.dp),
@@ -414,30 +386,23 @@ private fun FeedScreen() {
 @Composable
 private fun PostCard(post: DemoPost) {
 
-    var liked by remember {
-        mutableStateOf(false)
-    }
+    var liked by remember { mutableStateOf(false) }
 
     Card(
         shape = RoundedCornerShape(20.dp),
-
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
         )
     ) {
-
         Column(Modifier.padding(15.dp)) {
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
 
                 Avatar(post.initials)
 
                 Spacer(Modifier.width(10.dp))
 
                 Column(Modifier.weight(1f)) {
-
                     Text(
                         post.name,
                         fontWeight = FontWeight.SemiBold
@@ -476,54 +441,31 @@ private fun PostCard(post: DemoPost) {
                 Modifier
                     .fillMaxWidth()
                     .padding(top = 7.dp),
-
                 verticalAlignment = Alignment.CenterVertically
             ) {
 
-                TextButton(
-                    onClick = {
-                        liked = !liked
-                    }
-                ) {
-
+                TextButton(onClick = { liked = !liked }) {
                     Icon(
                         if (liked) Icons.Default.Favorite
                         else Icons.Default.FavoriteBorder,
-
                         null,
-
                         tint = if (liked) Color(0xFFE25378)
                         else MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
                     Spacer(Modifier.width(5.dp))
-
-                    Text(
-                        if (liked) "Liked" else "Like"
-                    )
+                    Text(if (liked) "Liked" else "Like")
                 }
 
                 TextButton(onClick = {}) {
-
-                    Icon(
-                        Icons.Default.ModeComment,
-                        null
-                    )
-
+                    Icon(Icons.Default.ModeComment, null)
                     Spacer(Modifier.width(5.dp))
-
                     Text(post.comments)
                 }
 
                 TextButton(onClick = {}) {
-
-                    Icon(
-                        Icons.Default.Share,
-                        null
-                    )
-
+                    Icon(Icons.Default.Share, null)
                     Spacer(Modifier.width(5.dp))
-
                     Text("Share")
                 }
             }
@@ -539,7 +481,6 @@ private fun PostCard(post: DemoPost) {
 
 @Composable
 private fun Avatar(initials: String) {
-
     Box(
         Modifier
             .size(43.dp)
@@ -549,10 +490,8 @@ private fun Avatar(initials: String) {
                     listOf(NexoPurple, NexoBlue)
                 )
             ),
-
         contentAlignment = Alignment.Center
     ) {
-
         Text(
             initials,
             color = Color.White,
@@ -567,12 +506,10 @@ private fun SimpleScreen(
     description: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector
 ) {
-
     Column(
         Modifier
             .fillMaxSize()
             .padding(24.dp),
-
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -611,12 +548,10 @@ private fun SimpleScreen(
 
 @Composable
 private fun ProfileScreen() {
-
     Column(
         Modifier
             .fillMaxSize()
             .padding(20.dp),
-
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
 
@@ -631,10 +566,8 @@ private fun ProfileScreen() {
                         listOf(NexoBlue, NexoTeal)
                     )
                 ),
-
             contentAlignment = Alignment.Center
         ) {
-
             Icon(
                 Icons.Default.Person,
                 null,
