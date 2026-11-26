@@ -1,25 +1,25 @@
 package com.nexo.community
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.background
-import kotlinx.coroutines.launch
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
+import kotlinx.coroutines.launch
 
 @Composable
 fun AuthScreen(onAuthenticated: () -> Unit) {
@@ -47,10 +47,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                 .size(76.dp)
                 .background(
                     Brush.linearGradient(
-                        listOf(
-                            Color(0xFF356AE6),
-                            Color(0xFF7652D6)
-                        )
+                        listOf(Color(0xFF356AE6), Color(0xFF7652D6))
                     ),
                     RoundedCornerShape(22.dp)
                 ),
@@ -66,12 +63,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
 
         Spacer(Modifier.height(16.dp))
 
-        Text(
-            "NEXO",
-            fontSize = 30.sp,
-            fontWeight = FontWeight.ExtraBold
-        )
-
+        Text("NEXO", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
         Text(
             "Your World. Your People.",
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -80,8 +72,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
         Spacer(Modifier.height(32.dp))
 
         Text(
-            if (isSignUp) "Create your account"
-            else "Welcome back",
+            if (isSignUp) "Create your account" else "Welcome back",
             fontSize = 23.sp,
             fontWeight = FontWeight.Bold
         )
@@ -92,9 +83,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
             value = email,
             onValueChange = { email = it },
             label = { Text("Email address") },
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Email
-            ),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -152,10 +141,11 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                             NexoSupabase.client.auth.signUpWith(Email) {
                                 this.email = email.trim()
                                 this.password = password
+                                redirectUrl = "com.nexo.community://login-callback"
                             }
 
                             message =
-                                "Registration submitted. Check your email for the verification link, then return here to sign in."
+                                "Registration submitted. Check your email and open the verification link to continue."
                         } else {
                             NexoSupabase.client.auth.signInWith(Email) {
                                 this.email = email.trim()
@@ -184,9 +174,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                     color = MaterialTheme.colorScheme.onPrimary
                 )
             } else {
-                Text(
-                    if (isSignUp) "Create Account" else "Sign In"
-                )
+                Text(if (isSignUp) "Create Account" else "Sign In")
             }
         }
 
@@ -201,11 +189,14 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                         scope.launch {
                             loading = true
                             try {
-                                NexoSupabase.client.auth
-                                    .resetPasswordForEmail(email.trim())
-                                message = "Password recovery email requested. Check your inbox."
+                                NexoSupabase.client.auth.resetPasswordForEmail(
+                                    email.trim()
+                                )
+                                message =
+                                    "Password recovery email requested. Check your inbox."
                             } catch (e: Exception) {
-                                message = e.message ?: "Could not request password recovery."
+                                message = e.message
+                                    ?: "Could not request password recovery."
                             } finally {
                                 loading = false
                             }
@@ -222,7 +213,8 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
             onClick = {
                 isSignUp = !isSignUp
                 message = ""
-            }
+            },
+            enabled = !loading
         ) {
             Text(
                 if (isSignUp)
