@@ -1,7 +1,9 @@
 
 package com.nexo.community
 
+import android.util.Patterns
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,14 +22,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
+import com.google.i18n.phonenumbers.PhoneNumberUtil
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.time.LocalDate
 import java.time.Period
+import java.util.Locale
 
 private val RegistrationBlue = Color(0xFF356AE6)
 private val RegistrationPurple = Color(0xFF7652D6)
+
+private data class NexoCountry(
+    val region: String,
+    val name: String,
+    val callingCode: String
+)
 
 @Composable
 fun AuthScreen(onAuthenticated: () -> Unit) {
@@ -35,16 +45,25 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
     var isSignUp by remember { mutableStateOf(false) }
     var step by remember { mutableIntStateOf(0) }
 
+    // Personal information
     var firstName by remember { mutableStateOf("") }
     var lastName by remember { mutableStateOf("") }
-    var dateOfBirth by remember { mutableStateOf("") }
+    var birthYear by remember { mutableStateOf("") }
+    var birthMonth by remember { mutableStateOf("") }
+    var birthDay by remember { mutableStateOf("") }
 
+    // Contact information
     var email by remember { mutableStateOf("") }
-    var mobile by remember { mutableStateOf("") }
+    var selectedRegion by remember { mutableStateOf("") }
+    var phoneNumber by remember { mutableStateOf("") }
 
+    // Country dropdown
+    var countryMenuExpanded by remember { mutableStateOf(false) }
+    var countrySearch by remember { mutableStateOf("") }
+
+    // Password and verification
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
-
     var verificationMethod by remember { mutableStateOf("email") }
     var termsAccepted by remember { mutableStateOf(false) }
 
@@ -53,6 +72,55 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
     var successMessage by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
+    val phoneUtil = remember { PhoneNumberUtil.getInstance() }
+
+    // Load all regions supported by Google's phone-number library.
+    val countries = remember {
+        phoneUtil.supportedRegions
+            .mapNotNull { region ->
+                val name = Locale("", region).getDisplayCountry(Locale.ENGLISH)
+                val callingCode = phoneUtil.getCountryCodeForRegion(region)
+
+                if (name.isBlank() || callingCode <= 0) {
+                    null
+                } else {
+                    NexoCountry(
+                        region = region,
+                        name = name,
+                        callingCode = "+$callingCode"
+                    )
+                }
+            }
+            .distinctBy { it.region }
+            .sortedBy { it.name }
+    }
+
+    val selectedCountry = countries.firstOrNull {
+        it.region == selectedRegion
+    }
+
+    val filteredCountries = countries.filter {
+        it.name.contains(countrySearch, ignoreCase = true) ||
+            it.callingCode.contains(countrySearch)
+    }
+
+    val dateOfBirth = remember(birthYear, birthMonth, birthDay) {
+        if (
+            birthYear.length == 4 &&
+            birthMonth.length in 1..2 &&
+            birthDay.length in 1..2
+        ) {
+            runCatching {
+                LocalDate.of(
+                    birthYear.toInt(),
+                    birthMonth.toInt(),
+                    birthDay.toInt()
+                ).toString()
+            }.getOrDefault("")
+        } else {
+            ""
+        }
+    }
 
     fun validName(value: String): Boolean {
         return value.trim().matches(
@@ -61,26 +129,36 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
     }
 
     fun validEmail(value: String): Boolean {
-        return android.util.Patterns.EMAIL_ADDRESS
+        return Patterns.EMAIL_ADDRESS
             .matcher(value.trim())
             .matches()
     }
 
-    fun validMobile(value: String): Boolean {
-        return value.trim().matches(
-            Regex("^\\+[1-9][0-9]{7,14}$")
-        )
-    }
+    fun getInternationalPhoneNumber(): String? {
+        if (selectedRegion.isBlank() || phoneNumber.isBlank()) {
+            return null
+        }
 
-    fun validDateOfBirth(value: String): Boolean {
         return try {
-            val dob = LocalDate.parse(value.trim())
-            val today = LocalDate.now()
-            val age = Period.between(dob, today).years
+            val parsed = phoneUtil.parse(
+                phoneNumber.trim(),
+                selectedRegion
+            )
 
-            !dob.isAfter(today) && age >= 13 && age <= 120
+            if (!phoneUtil.isValidNumberForRegion(
+                    parsed,
+                    selectedRegion
+                )
+            ) {
+                null
+            } else {
+                phoneUtil.format(
+                    parsed,
+                    PhoneNumberUtil.PhoneNumberFormat.E164
+                )
+            }
         } catch (_: Exception) {
-            false
+            null
         }
     }
 
@@ -90,6 +168,18 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
             value.any { it.isLowerCase() } &&
             value.any { it.isDigit() } &&
             value.any { !it.isLetterOrDigit() }
+    }
+
+    fun validDateOfBirth(): Boolean {
+        return try {
+            val dob = LocalDate.parse(dateOfBirth)
+            val today = LocalDate.now()
+            val age = Period.between(dob, today).years
+
+            !dob.isAfter(today) && age >= 13 && age <= 120
+        } catch (_: Exception) {
+            false
+        }
     }
 
     fun validateStep(): Boolean {
@@ -107,8 +197,13 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                     return false
                 }
 
-                if (!validDateOfBirth(dateOfBirth)) {
-                    message = "Enter a valid date of birth in YYYY-MM-DD format. You must be at least 13 years old."
+                if (
+                    birthYear.length != 4 ||
+                    birthMonth.isBlank() ||
+                    birthDay.isBlank() ||
+                    !validDateOfBirth()
+                ) {
+                    message = "Enter a valid date of birth. You must be at least 13 years old."
                     return false
                 }
             }
@@ -119,8 +214,13 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                     return false
                 }
 
-                if (!validMobile(mobile)) {
-                    message = "Enter your mobile number with country code, for example +8801XXXXXXXXX."
+                if (selectedRegion.isBlank()) {
+                    message = "Please select your country."
+                    return false
+                }
+
+                if (getInternationalPhoneNumber() == null) {
+                    message = "Enter a valid mobile number for your selected country."
                     return false
                 }
             }
@@ -230,6 +330,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
 
                 // STEP 1: PERSONAL INFORMATION
                 0 -> {
+
                     OutlinedTextField(
                         value = firstName,
                         onValueChange = {
@@ -254,25 +355,71 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    Spacer(Modifier.height(12.dp))
-
-                    OutlinedTextField(
-                        value = dateOfBirth,
-                        onValueChange = {
-                            dateOfBirth = it
-                            message = ""
-                        },
-                        label = { Text("Date of birth *") },
-                        placeholder = { Text("YYYY-MM-DD") },
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Number
-                        ),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    Spacer(Modifier.height(18.dp))
 
                     Text(
-                        "Example: 1995-08-30. Your full date of birth will remain private.",
+                        "Date of birth *",
+                        modifier = Modifier.fillMaxWidth(),
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    Spacer(Modifier.height(8.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+
+                        OutlinedTextField(
+                            value = birthYear,
+                            onValueChange = {
+                                birthYear = it.filter(Char::isDigit).take(4)
+                                message = ""
+                            },
+                            label = { Text("YYYY") },
+                            placeholder = { Text("1993") },
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Number
+                            ),
+                            singleLine = true,
+                            modifier = Modifier.weight(1.4f)
+                        )
+
+                        OutlinedTextField(
+                            value = birthMonth,
+                            onValueChange = {
+                                birthMonth = it.filter(Char::isDigit).take(2)
+                                message = ""
+                            },
+                            label = { Text("MM") },
+                            placeholder = { Text("08") },
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Number
+                            ),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        OutlinedTextField(
+                            value = birthDay,
+                            onValueChange = {
+                                birthDay = it.filter(Char::isDigit).take(2)
+                                message = ""
+                            },
+                            label = { Text("DD") },
+                            placeholder = { Text("30") },
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Number
+                            ),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+
+                    Text(
+                        "Example: 1993 / 08 / 30. Your date of birth will remain private.",
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -280,6 +427,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
 
                 // STEP 2: CONTACT INFORMATION
                 1 -> {
+
                     OutlinedTextField(
                         value = email,
                         onValueChange = {
@@ -294,16 +442,114 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(20.dp))
+
+                    Text(
+                        "Select your country *",
+                        modifier = Modifier.fillMaxWidth(),
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    Spacer(Modifier.height(8.dp))
+
+                    // Searchable country dropdown
+                    Box(modifier = Modifier.fillMaxWidth()) {
+
+                        OutlinedTextField(
+                            value = if (selectedCountry == null) {
+                                ""
+                            } else {
+                                "${selectedCountry.name} (${selectedCountry.callingCode})"
+                            },
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Country / Calling code") },
+                            placeholder = { Text("Choose your country") },
+                            trailingIcon = {
+                                Text(
+                                    if (countryMenuExpanded) "▲" else "▼",
+                                    modifier = Modifier.padding(end = 12.dp)
+                                )
+                            },
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    countryMenuExpanded = true
+                                }
+                        )
+
+                        DropdownMenu(
+                            expanded = countryMenuExpanded,
+                            onDismissRequest = {
+                                countryMenuExpanded = false
+                                countrySearch = ""
+                            },
+                            modifier = Modifier
+                                .heightIn(max = 360.dp)
+                                .widthIn(min = 280.dp, max = 340.dp)
+                        ) {
+
+                            OutlinedTextField(
+                                value = countrySearch,
+                                onValueChange = {
+                                    countrySearch = it
+                                },
+                                label = { Text("Search country") },
+                                singleLine = true,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(8.dp)
+                            )
+
+                            Column(
+                                modifier = Modifier
+                                    .heightIn(max = 280.dp)
+                                    .verticalScroll(rememberScrollState())
+                            ) {
+                                filteredCountries.forEach { country ->
+
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                "${country.name} (${country.callingCode})",
+                                                fontSize = 13.sp
+                                            )
+                                        },
+                                        onClick = {
+                                            selectedRegion = country.region
+                                            phoneNumber = ""
+                                            countryMenuExpanded = false
+                                            countrySearch = ""
+                                            message = ""
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(14.dp))
 
                     OutlinedTextField(
-                        value = mobile,
+                        value = phoneNumber,
                         onValueChange = {
-                            mobile = it
+                            phoneNumber = it.filter {
+                                it.isDigit() || it == '+' ||
+                                    it == ' ' || it == '-' ||
+                                    it == '(' || it == ')'
+                            }
                             message = ""
                         },
                         label = { Text("Mobile number *") },
-                        placeholder = { Text("+8801XXXXXXXXX") },
+                        placeholder = { Text("Enter number without country code") },
+                        leadingIcon = {
+                            Text(
+                                selectedCountry?.callingCode ?: "+",
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(start = 8.dp)
+                            )
+                        },
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Phone
                         ),
@@ -312,7 +558,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                     )
 
                     Text(
-                        "Include the international country code. Both contact details are required.",
+                        "Choose your country first. Enter the remaining mobile number without the country calling code.",
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -320,6 +566,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
 
                 // STEP 3: PASSWORD
                 2 -> {
+
                     OutlinedTextField(
                         value = password,
                         onValueChange = {
@@ -346,7 +593,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
 
                     Text(
                         "Password requirements:",
@@ -363,14 +610,13 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
 
                 // STEP 4: VERIFICATION AND REVIEW
                 3 -> {
+
                     Text(
                         "Choose your verification method",
                         fontWeight = FontWeight.SemiBold
                     )
 
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(
                             selected = verificationMethod == "email",
                             onClick = {
@@ -389,9 +635,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                         }
                     }
 
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(
                             selected = verificationMethod == "mobile",
                             onClick = {
@@ -425,18 +669,32 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                     ReviewRow("First name", firstName)
                     ReviewRow("Last name", lastName)
                     ReviewRow("Date of birth", dateOfBirth)
+
                     ReviewRow("Email", email)
-                    ReviewRow("Mobile", mobile)
+
+                    ReviewRow(
+                        "Country",
+                        selectedCountry?.name ?: ""
+                    )
+
+                    ReviewRow(
+                        "Mobile",
+                        getInternationalPhoneNumber() ?: ""
+                    )
+
                     ReviewRow(
                         "Verification",
-                        if (verificationMethod == "email") "Email" else "Mobile OTP"
+                        if (verificationMethod == "email") {
+                            "Email"
+                        } else {
+                            "Mobile OTP"
+                        }
                     )
 
                     Spacer(Modifier.height(16.dp))
 
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+
                         Checkbox(
                             checked = termsAccepted,
                             onCheckedChange = {
@@ -452,7 +710,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                     }
 
                     Text(
-                        "Your email and mobile number will not be publicly displayed.",
+                        "Your email, mobile number and date of birth will not be publicly displayed.",
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -478,6 +736,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
 
             Button(
                 onClick = {
+
                     if (!validateStep()) {
                         return@Button
                     }
@@ -493,7 +752,15 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                         }
 
                         if (verificationMethod == "mobile") {
-                            message = "Mobile OTP registration is not available yet. We must configure an SMS provider before enabling it. Please select Email verification for now."
+                            message = "Mobile OTP registration is not available yet. An SMS provider must be configured first. Please select Email verification for now."
+                            return@Button
+                        }
+
+                        val internationalNumber =
+                            getInternationalPhoneNumber()
+
+                        if (internationalNumber == null) {
+                            message = "Please check your selected country and mobile number."
                             return@Button
                         }
 
@@ -503,18 +770,20 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                             successMessage = false
 
                             try {
+
                                 NexoSupabase.client.auth.signUpWith(
                                     Email,
                                     redirectUrl = "com.nexo.community://login-callback"
                                 ) {
+
                                     this.email = email.trim()
                                     this.password = password
 
                                     data = buildJsonObject {
                                         put("first_name", firstName.trim())
                                         put("last_name", lastName.trim())
-                                        put("date_of_birth", dateOfBirth.trim())
-                                        put("mobile", mobile.trim())
+                                        put("date_of_birth", dateOfBirth)
+                                        put("mobile", internationalNumber)
                                         put("terms_accepted", true)
                                         put("terms_version", "1.0")
                                         put("privacy_version", "1.0")
@@ -523,7 +792,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
 
                                 successMessage = true
                                 message =
-                                    "Registration submitted! Check ${email.trim()} for your verification email. Open the link to activate your NEXO account. Check Spam or Junk if necessary."
+                                    "Registration submitted! Check ${email.trim()} for your verification email. Open the confirmation link to activate your NEXO account. Check Spam or Junk if necessary."
 
                             } catch (e: Exception) {
 
@@ -546,6 +815,17 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                                         ignoreCase = true
                                     ) -> {
                                         "Email sending limit reached. Please wait before requesting another verification email."
+                                    }
+
+                                    errorText.contains(
+                                        "mobile",
+                                        ignoreCase = true
+                                    ) ||
+                                    errorText.contains(
+                                        "duplicate key",
+                                        ignoreCase = true
+                                    ) -> {
+                                        "This mobile number may already be registered. Please check your number or contact support."
                                     }
 
                                     else -> {
@@ -686,6 +966,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                     .height(52.dp),
                 shape = RoundedCornerShape(14.dp)
             ) {
+
                 if (loading) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(22.dp),
@@ -710,7 +991,8 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                                 )
 
                                 successMessage = true
-                                message = "Password recovery email requested. Check your inbox."
+                                message =
+                                    "Password recovery email requested. Check your inbox."
 
                             } catch (e: Exception) {
                                 successMessage = false
@@ -753,10 +1035,11 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
 
             Text(
                 text = message,
-                color = if (successMessage)
+                color = if (successMessage) {
                     Color(0xFF16834A)
-                else
-                    MaterialTheme.colorScheme.error,
+                } else {
+                    MaterialTheme.colorScheme.error
+                },
                 fontSize = 13.sp,
                 lineHeight = 19.sp
             )
