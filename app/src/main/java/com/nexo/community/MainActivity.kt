@@ -1,12 +1,10 @@
 package com.nexo.community
 
-
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.jan.supabase.auth.handleDeeplinks
 
 private val NexoBlue = Color(0xFF356AE6)
 private val NexoPurple = Color(0xFF7652D6)
@@ -34,7 +33,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Process Supabase email verification deep links
+        // Process Supabase authentication callback
         NexoSupabase.client.handleDeeplinks(intent)
 
         setContent {
@@ -46,7 +45,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
 
-        // Handle links received while the activity is already running
+        // Process callback when app is already open
         NexoSupabase.client.handleDeeplinks(intent)
     }
 }
@@ -65,8 +64,6 @@ private fun NexoApp() {
     var selected by remember { mutableStateOf(Tab.Home) }
     var dark by remember { mutableStateOf(false) }
 
-    // Authentication is required when the app starts.
-    // Session restoration will be added after testing login.
     var authenticated by remember { mutableStateOf(false) }
 
     val colorScheme = if (dark) {
