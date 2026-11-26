@@ -83,7 +83,9 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
             value = email,
             onValueChange = { email = it },
             label = { Text("Email address") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Email
+            ),
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -138,14 +140,16 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
 
                     try {
                         if (isSignUp) {
-                            NexoSupabase.client.auth.signUpWith(Email) {
+                            NexoSupabase.client.auth.signUpWith(
+                                Email,
+                                redirectUrl = "com.nexo.community://login-callback"
+                            ) {
                                 this.email = email.trim()
                                 this.password = password
-                                redirectUrl = "com.nexo.community://login-callback"
                             }
 
                             message =
-                                "Registration submitted. Check your email and open the verification link to continue."
+                                "Registration submitted. Check your email for the verification link."
                         } else {
                             NexoSupabase.client.auth.signInWith(Email) {
                                 this.email = email.trim()
