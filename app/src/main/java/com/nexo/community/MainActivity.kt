@@ -1,6 +1,8 @@
+
 package com.nexo.community
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -30,23 +32,72 @@ private val NexoTeal = Color(0xFF16A6A1)
 
 class MainActivity : ComponentActivity() {
 
+    private val verificationCompleted = mutableStateOf(false)
+    private val verificationError = mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Process Supabase authentication callback
-        NexoSupabase.client.handleDeeplinks(intent)
+        handleAuthIntent(intent)
 
         setContent {
-            NexoApp()
+            NexoApp(
+                verificationCompleted = verificationCompleted.value,
+                verificationError = verificationError.value,
+                onContinueAfterVerification = {
+                    verificationCompleted.value = false
+                },
+                onDismissVerificationError = {
+                    verificationError.value = null
+                }
+            )
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        handleAuthIntent(intent)
+    }
 
-        // Process callback when app is already open
-        NexoSupabase.client.handleDeeplinks(intent)
+    private fun handleAuthIntent(intent: Intent?) {
+        if (intent == null) return
+
+        val callbackUri = intent.data
+
+        // Read error details from either the URL query or URL fragment.
+        val fragmentUri = Uri.parse(
+            "https://nexo.invalid/?${callbackUri?.fragment.orEmpty()}"
+        )
+
+        val errorDescription =
+            callbackUri?.getQueryParameter("error_description")
+                ?: fragmentUri.getQueryParameter("error_description")
+                ?: callbackUri?.getQueryParameter("error")
+                ?: fragmentUri.getQueryParameter("error")
+
+        if (!errorDescription.isNullOrBlank()) {
+            verificationCompleted.value = false
+
+            verificationError.value =
+                if (
+                    errorDescription.contains("expired", ignoreCase = true) ||
+                    errorDescription.contains("otp", ignoreCase = true)
+                ) {
+                    "This verification link has expired or is no longer valid. Please request a new verification email."
+                } else {
+                    "We couldn't verify your email. Please try again with a new verification link."
+                }
+        }
+
+        // Supabase processes the callback and imports the authenticated session.
+        NexoSupabase.client.handleDeeplinks(
+            intent = intent,
+            onSessionSuccess = {
+                verificationCompleted.value = true
+                verificationError.value = null
+            }
+        )
     }
 }
 
@@ -59,11 +110,14 @@ private enum class Tab(val label: String) {
 }
 
 @Composable
-private fun NexoApp() {
-
+private fun NexoApp(
+    verificationCompleted: Boolean,
+    verificationError: String?,
+    onContinueAfterVerification: () -> Unit,
+    onDismissVerificationError: () -> Unit
+) {
     var selected by remember { mutableStateOf(Tab.Home) }
     var dark by remember { mutableStateOf(false) }
-
     var authenticated by remember { mutableStateOf(false) }
 
     val colorScheme = if (dark) {
@@ -85,90 +139,217 @@ private fun NexoApp() {
 
     MaterialTheme(colorScheme = colorScheme) {
 
-        if (!authenticated) {
-
-            AuthScreen(
-                onAuthenticated = {
+        when {
+            verificationCompleted -> {
+                EmailVerifiedScreen {
                     authenticated = true
                     selected = Tab.Home
+                    onContinueAfterVerification()
                 }
-            )
+            }
 
-        } else {
+            verificationError != null -> {
+                VerificationErrorScreen(
+                    message = verificationError,
+                    onBackToSignIn = onDismissVerificationError
+                )
+            }
 
-            Scaffold(
-                containerColor = MaterialTheme.colorScheme.background,
+            !authenticated -> {
+                AuthScreen(
+                    onAuthenticated = {
+                        authenticated = true
+                        selected = Tab.Home
+                    }
+                )
+            }
 
-                bottomBar = {
-                    NavigationBar {
-                        Tab.values().forEach { tab ->
-
-                            NavigationBarItem(
-                                selected = selected == tab,
-                                onClick = { selected = tab },
-
-                                icon = {
-                                    Icon(
-                                        when (tab) {
-                                            Tab.Home -> Icons.Default.Home
-                                            Tab.Discover -> Icons.Default.Explore
-                                            Tab.Groups -> Icons.Default.Groups
-                                            Tab.Notifications -> Icons.Default.Notifications
-                                            Tab.Profile -> Icons.Default.Person
-                                        },
-                                        contentDescription = tab.label
-                                    )
-                                },
-
-                                label = {
-                                    Text(tab.label)
-                                }
-                            )
+            else -> {
+                Scaffold(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    bottomBar = {
+                        NavigationBar {
+                            Tab.values().forEach { tab ->
+                                NavigationBarItem(
+                                    selected = selected == tab,
+                                    onClick = { selected = tab },
+                                    icon = {
+                                        Icon(
+                                            when (tab) {
+                                                Tab.Home -> Icons.Default.Home
+                                                Tab.Discover -> Icons.Default.Explore
+                                                Tab.Groups -> Icons.Default.Groups
+                                                Tab.Notifications -> Icons.Default.Notifications
+                                                Tab.Profile -> Icons.Default.Person
+                                            },
+                                            contentDescription = tab.label
+                                        )
+                                    },
+                                    label = {
+                                        Text(tab.label)
+                                    }
+                                )
+                            }
                         }
                     }
-                }
+                ) { padding ->
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            .padding(padding)
+                    ) {
+                        NexoTopBar(
+                            dark = dark,
+                            onThemeToggle = {
+                                dark = !dark
+                            }
+                        )
 
-            ) { padding ->
+                        when (selected) {
+                            Tab.Home -> FeedScreen()
 
-                Column(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(padding)
-                ) {
+                            Tab.Discover -> SimpleScreen(
+                                "Discover NEXO",
+                                "Find people, communities, events and topics.",
+                                Icons.Default.Explore
+                            )
 
-                    NexoTopBar(
-                        dark = dark,
-                        onThemeToggle = {
-                            dark = !dark
+                            Tab.Groups -> SimpleScreen(
+                                "Your communities",
+                                "Groups and community spaces will appear here.",
+                                Icons.Default.Groups
+                            )
+
+                            Tab.Notifications -> SimpleScreen(
+                                "Notifications",
+                                "Friend requests, replies, reactions and updates will appear here.",
+                                Icons.Default.Notifications
+                            )
+
+                            Tab.Profile -> ProfileScreen()
                         }
-                    )
-
-                    when (selected) {
-
-                        Tab.Home -> FeedScreen()
-
-                        Tab.Discover -> SimpleScreen(
-                            "Discover NEXO",
-                            "Find people, communities, events and topics.",
-                            Icons.Default.Explore
-                        )
-
-                        Tab.Groups -> SimpleScreen(
-                            "Your communities",
-                            "Groups and community spaces will appear here.",
-                            Icons.Default.Groups
-                        )
-
-                        Tab.Notifications -> SimpleScreen(
-                            "Notifications",
-                            "Friend requests, replies, reactions and updates will appear here.",
-                            Icons.Default.Notifications
-                        )
-
-                        Tab.Profile -> ProfileScreen()
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun EmailVerifiedScreen(
+    onContinue: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(100.dp)
+                .clip(CircleShape)
+                .background(Color(0xFFE4F7EC)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Default.MarkEmailRead,
+                contentDescription = "Email verified",
+                tint = Color(0xFF16834A),
+                modifier = Modifier.size(56.dp)
+            )
+        }
+
+        Spacer(Modifier.height(25.dp))
+
+        Text(
+            "Email Verified!",
+            fontSize = 28.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        Text(
+            "Your email address has been successfully verified.",
+            fontSize = 15.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        Text(
+            "Welcome to NEXO. Your account is ready.",
+            fontSize = 14.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(Modifier.height(30.dp))
+
+        Button(
+            onClick = onContinue,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp),
+            shape = RoundedCornerShape(15.dp)
+        ) {
+            Text(
+                "Continue to NEXO",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+@Composable
+private fun VerificationErrorScreen(
+    message: String,
+    onBackToSignIn: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            Icons.Default.MarkEmailUnread,
+            contentDescription = "Verification problem",
+            tint = MaterialTheme.colorScheme.error,
+            modifier = Modifier.size(76.dp)
+        )
+
+        Spacer(Modifier.height(22.dp))
+
+        Text(
+            "Verification Unsuccessful",
+            fontSize = 24.sp,
+            fontWeight = FontWeight.Bold
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        Text(
+            message,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(Modifier.height(28.dp))
+
+        Button(
+            onClick = onBackToSignIn,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Text("Back to Sign In")
         }
     }
 }
@@ -183,10 +364,8 @@ private fun NexoTopBar(
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface)
             .padding(horizontal = 18.dp, vertical = 12.dp),
-
         verticalAlignment = Alignment.CenterVertically
     ) {
-
         Box(
             Modifier
                 .size(38.dp)
@@ -196,7 +375,6 @@ private fun NexoTopBar(
                         listOf(NexoBlue, NexoPurple)
                     )
                 ),
-
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -209,7 +387,6 @@ private fun NexoTopBar(
         Spacer(Modifier.width(10.dp))
 
         Column(Modifier.weight(1f)) {
-
             Text(
                 "NEXO",
                 fontWeight = FontWeight.ExtraBold,
@@ -254,11 +431,9 @@ private data class DemoPost(
 
 @Composable
 private fun FeedScreen() {
-
     var draft by remember { mutableStateOf("") }
 
     val posts = listOf(
-
         DemoPost(
             "NEXO Community",
             "@nexo",
@@ -268,7 +443,6 @@ private fun FeedScreen() {
             "128",
             "24"
         ),
-
         DemoPost(
             "Ayesha Rahman",
             "@ayesha",
@@ -278,7 +452,6 @@ private fun FeedScreen() {
             "46",
             "8"
         ),
-
         DemoPost(
             "Travel & Discovery",
             "@travelcommunity",
@@ -292,29 +465,22 @@ private fun FeedScreen() {
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-
         contentPadding = PaddingValues(
             start = 14.dp,
             end = 14.dp,
             top = 14.dp,
             bottom = 20.dp
         ),
-
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-
         item {
-
             Card(
                 shape = RoundedCornerShape(20.dp),
-
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surface
                 )
             ) {
-
                 Column(Modifier.padding(15.dp)) {
-
                     Text(
                         "Your community, together.",
                         fontSize = 19.sp,
@@ -342,10 +508,7 @@ private fun FeedScreen() {
 
                     Spacer(Modifier.height(10.dp))
 
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         AssistChip(
                             onClick = {},
                             label = { Text("Photo") },
@@ -396,13 +559,11 @@ private fun FeedScreen() {
         }
 
         item {
-
             Card(
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant
                 )
             ) {
-
                 Text(
                     "This starter build uses sample content. Live feeds, messaging, uploads and notifications require backend integration.",
                     Modifier.padding(15.dp),
@@ -416,27 +577,21 @@ private fun FeedScreen() {
 
 @Composable
 private fun PostCard(post: DemoPost) {
-
     var liked by remember { mutableStateOf(false) }
 
     Card(
         shape = RoundedCornerShape(20.dp),
-
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
         )
     ) {
-
         Column(Modifier.padding(15.dp)) {
-
             Row(verticalAlignment = Alignment.CenterVertically) {
-
                 Avatar(post.initials)
 
                 Spacer(Modifier.width(10.dp))
 
                 Column(Modifier.weight(1f)) {
-
                     Text(
                         post.name,
                         fontWeight = FontWeight.SemiBold
@@ -475,44 +630,32 @@ private fun PostCard(post: DemoPost) {
                 Modifier
                     .fillMaxWidth()
                     .padding(top = 7.dp),
-
                 verticalAlignment = Alignment.CenterVertically
             ) {
-
                 TextButton(
                     onClick = { liked = !liked }
                 ) {
-
                     Icon(
                         if (liked) Icons.Default.Favorite
                         else Icons.Default.FavoriteBorder,
-
                         null,
-
                         tint = if (liked) Color(0xFFE25378)
                         else MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
                     Spacer(Modifier.width(5.dp))
-
                     Text(if (liked) "Liked" else "Like")
                 }
 
                 TextButton(onClick = {}) {
-
                     Icon(Icons.Default.ModeComment, null)
-
                     Spacer(Modifier.width(5.dp))
-
                     Text(post.comments)
                 }
 
                 TextButton(onClick = {}) {
-
                     Icon(Icons.Default.Share, null)
-
                     Spacer(Modifier.width(5.dp))
-
                     Text("Share")
                 }
             }
@@ -528,7 +671,6 @@ private fun PostCard(post: DemoPost) {
 
 @Composable
 private fun Avatar(initials: String) {
-
     Box(
         Modifier
             .size(43.dp)
@@ -538,10 +680,8 @@ private fun Avatar(initials: String) {
                     listOf(NexoPurple, NexoBlue)
                 )
             ),
-
         contentAlignment = Alignment.Center
     ) {
-
         Text(
             initials,
             color = Color.White,
@@ -556,16 +696,13 @@ private fun SimpleScreen(
     description: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector
 ) {
-
     Column(
         Modifier
             .fillMaxSize()
             .padding(24.dp),
-
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-
         Icon(
             icon,
             null,
@@ -600,15 +737,12 @@ private fun SimpleScreen(
 
 @Composable
 private fun ProfileScreen() {
-
     Column(
         Modifier
             .fillMaxSize()
             .padding(20.dp),
-
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-
         Spacer(Modifier.height(35.dp))
 
         Box(
@@ -620,10 +754,8 @@ private fun ProfileScreen() {
                         listOf(NexoBlue, NexoTeal)
                     )
                 ),
-
             contentAlignment = Alignment.Center
         ) {
-
             Icon(
                 Icons.Default.Person,
                 null,
