@@ -1,4 +1,3 @@
-
 package com.nexo.community
 
 import io.github.jan.supabase.createSupabaseClient
@@ -11,7 +10,11 @@ object NexoSupabase {
         supabaseUrl = "https://ruerfdxpbywfyqtgzopi.supabase.co",
         supabaseKey = "sb_publishable_gJ-hFFeg5VaKAU6dFUn_GQ_JuUFbHvK"
     ) {
-        install(Auth)
+        install(Auth) {
+            host = "login-callback"
+            scheme = "com.nexo.community"
+        }
+
         install(Postgrest)
     }
 }
