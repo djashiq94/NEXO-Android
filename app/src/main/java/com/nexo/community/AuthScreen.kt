@@ -1,3 +1,4 @@
+
 package com.nexo.community
 
 import android.content.Context
@@ -16,7 +17,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -39,16 +39,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.google.i18n.phonenumbers.PhoneNumberUtil
+import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import com.google.i18n.phonenumbers.PhoneNumberUtil
-import com.google.i18n.phonenumbers.Phonenumber
 import java.time.LocalDate
+import java.time.Period
 import java.util.Locale
 
 private const val NEXO_REDIRECT_URL =
@@ -60,14 +62,6 @@ private data class NexoCountry(
     val callingCode: String
 )
 
-/**
- * Detects the country of the current mobile network.
- * Fallback order:
- * 1. Mobile network country
- * 2. SIM country
- * 3. Android device locale
- * 4. Bangladesh
- */
 private fun detectPhoneCountry(context: Context): String {
     val supportedCountries = Locale.getISOCountries().toSet()
 
@@ -116,7 +110,8 @@ private fun validateDateOfBirth(
     day: String
 ): String? {
     return try {
-        if (year.length != 4 ||
+        if (
+            year.length != 4 ||
             month.length !in 1..2 ||
             day.length !in 1..2
         ) {
@@ -135,7 +130,7 @@ private fun validateDateOfBirth(
             return "Date of birth cannot be in the future."
         }
 
-        val age = java.time.Period.between(dob, today).years
+        val age = Period.between(dob, today).years
 
         if (age < 13) {
             return "You must be at least 13 years old to register."
@@ -158,7 +153,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
     val scope = rememberCoroutineScope()
     val phoneUtil = remember { PhoneNumberUtil.getInstance() }
 
-    // All ISO-listed countries and territories, with calling codes.
+    // Generate the worldwide country list.
     val countries = remember {
         Locale.getISOCountries()
             .mapNotNull { region ->
@@ -182,6 +177,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
             .sortedBy { it.name }
     }
 
+    // Network country first, then SIM, device locale, Bangladesh.
     var selectedRegion by remember {
         mutableStateOf(detectPhoneCountry(context))
     }
@@ -200,7 +196,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
         }
     }
 
-    // Registration fields
+    // Registration information
     var firstName by remember { mutableStateOf("") }
     var lastName by remember { mutableStateOf("") }
 
@@ -221,7 +217,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
         mutableStateOf("email")
     }
 
-    // Login fields
+    // Login information
     var loginEmail by remember { mutableStateOf("") }
     var loginPassword by remember { mutableStateOf("") }
 
@@ -239,23 +235,6 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
     ) {
         message = text
         isSuccessMessage = success
-    }
-
-    fun validatePhone(): String? {
-        return try {
-            val parsedNumber = phoneUtil.parse(
-                phoneNumber.trim(),
-                selectedRegion
-            )
-
-            if (!phoneUtil.isValidNumber(parsedNumber)) {
-                "Enter a valid mobile number for the selected country."
-            } else {
-                null
-            }
-        } catch (_: Exception) {
-            "Enter a valid mobile number."
-        }
     }
 
     fun getInternationalPhone(): String? {
@@ -313,17 +292,18 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                     return false
                 }
 
-                val phoneError = validatePhone()
-
-                if (phoneError != null) {
-                    showMessage(phoneError)
+                if (getInternationalPhone() == null) {
+                    showMessage(
+                        "Enter a valid mobile number for the selected country."
+                    )
                     return false
                 }
             }
 
             3 -> {
-                val passwordPattern =
-                    Regex("^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z0-9]).{8,}$")
+                val passwordPattern = Regex(
+                    "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z0-9]).{8,}$"
+                )
 
                 if (!passwordPattern.matches(password)) {
                     showMessage(
@@ -353,7 +333,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
 
         if (verificationMethod == "mobile") {
             showMessage(
-                "Mobile OTP registration is not available yet. SMS provider configuration is required. Please select email verification."
+                "Mobile OTP is not available yet. SMS provider configuration is required. Please select email verification."
             )
             return
         }
@@ -374,8 +354,23 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                     Email,
                     redirectUrl = NEXO_REDIRECT_URL
                 ) {
-                    this.email = email.trim()
-                    this.password = password
+                    email = this@AuthScreenEmail
+                }
+
+            } catch (_: Exception) {
+                // The actual signup call is performed below.
+            }
+        }
+
+        // Signup request with registration metadata.
+        scope.launch {
+            try {
+                NexoSupabase.client.auth.signUpWith(
+                    Email,
+                    redirectUrl = NEXO_REDIRECT_URL
+                ) {
+                    this.email = this@AuthScreen.email
+                    this.password = this@AuthScreen.password
 
                     data = buildJsonObject {
                         put("first_name", firstName.trim())
@@ -517,9 +512,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                     fontWeight = FontWeight.Bold
                 )
 
-                Text(
-                    text = "Log in to your NEXO account."
-                )
+                Text("Log in to your NEXO account.")
 
                 Spacer(modifier = Modifier.height(24.dp))
 
@@ -542,6 +535,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                     label = { Text("Password") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Password
                     )
@@ -633,7 +627,6 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
 
                 when (registrationStep) {
 
-                    // STEP 1: PERSONAL INFORMATION
                     1 -> {
                         Text(
                             "Personal Information",
@@ -682,8 +675,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                             OutlinedTextField(
                                 value = birthYear,
                                 onValueChange = {
-                                    birthYear = it.filter(Char::isDigit)
-                                        .take(4)
+                                    birthYear = it.filter(Char::isDigit).take(4)
                                 },
                                 label = { Text("Year") },
                                 placeholder = { Text("2000") },
@@ -697,8 +689,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                             OutlinedTextField(
                                 value = birthMonth,
                                 onValueChange = {
-                                    birthMonth = it.filter(Char::isDigit)
-                                        .take(2)
+                                    birthMonth = it.filter(Char::isDigit).take(2)
                                 },
                                 label = { Text("Month") },
                                 placeholder = { Text("01") },
@@ -712,8 +703,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                             OutlinedTextField(
                                 value = birthDay,
                                 onValueChange = {
-                                    birthDay = it.filter(Char::isDigit)
-                                        .take(2)
+                                    birthDay = it.filter(Char::isDigit).take(2)
                                 },
                                 label = { Text("Day") },
                                 placeholder = { Text("01") },
@@ -728,12 +718,11 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                         Spacer(modifier = Modifier.height(12.dp))
 
                         Text(
-                            "You must be at least 13 years old to create an account. Additional parental consent may be required by applicable law.",
+                            "You must be at least 13 years old to register. Additional parental consent may be required by applicable law.",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
 
-                    // STEP 2: CONTACT INFORMATION
                     2 -> {
                         Text(
                             "Contact Information",
@@ -762,7 +751,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                         )
 
                         Text(
-                            "Choose your country. The initial selection is detected from your mobile network when available.",
+                            "The initial country is detected from your mobile network when available. You can select another country.",
                             style = MaterialTheme.typography.bodySmall
                         )
 
@@ -817,7 +806,6 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                         )
                     }
 
-                    // STEP 3: PASSWORD
                     3 -> {
                         Text(
                             "Account Security",
@@ -833,6 +821,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                             label = { Text("Password *") },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Password
                             )
@@ -846,6 +835,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                             label = { Text("Confirm password *") },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Password
                             )
@@ -865,7 +855,6 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                         Text("• At least one special character")
                     }
 
-                    // STEP 4: VERIFICATION AND REVIEW
                     4 -> {
                         Text(
                             "Verification Method",
@@ -938,9 +927,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                         }
 
                         Spacer(modifier = Modifier.height(20.dp))
-
                         Divider()
-
                         Spacer(modifier = Modifier.height(12.dp))
 
                         Text(
@@ -964,11 +951,8 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                         ) {
                             Checkbox(
                                 checked = termsAccepted,
-                                onCheckedChange = {
-                                    termsAccepted = it
-                                }
+                                onCheckedChange = { termsAccepted = it }
                             )
-
                             Text(
                                 "I accept the NEXO Terms and Conditions."
                             )
@@ -979,11 +963,8 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                         ) {
                             Checkbox(
                                 checked = privacyAccepted,
-                                onCheckedChange = {
-                                    privacyAccepted = it
-                                }
+                                onCheckedChange = { privacyAccepted = it }
                             )
-
                             Text(
                                 "I have read and accept the Privacy Policy."
                             )
@@ -1072,7 +1053,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
         }
     }
 
-    // SEARCHABLE COUNTRY SELECTION DIALOG
+    // Worldwide searchable country selector
     if (countryDialogOpen) {
         Dialog(
             onDismissRequest = {
@@ -1099,10 +1080,10 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
 
                     OutlinedTextField(
                         value = countrySearch,
-                        onValueChange = {
-                            countrySearch = it
+                        onValueChange = { countrySearch = it },
+                        label = {
+                            Text("Search country or calling code")
                         },
-                        label = { Text("Search country or calling code") },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
@@ -1125,6 +1106,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                             items = filteredCountries,
                             key = { it.region }
                         ) { country ->
+
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
