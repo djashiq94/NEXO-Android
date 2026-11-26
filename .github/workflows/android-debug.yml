@@ -1,4 +1,3 @@
-
 name: Build NEXO Android APK
 
 on:
@@ -35,36 +34,23 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extract project ZIP
+      - name: Verify correct project
         run: |
-          mkdir -p extracted
-          ZIP_FILE=$(find . -maxdepth 2 -type f -name '*.zip' | head -n 1)
-          if [ -n "$ZIP_FILE" ]; then
-            unzip -oq "$ZIP_FILE" -d extracted
-          fi
+          echo "Building project from repository root"
+          pwd
+          ls -la
+          test -f settings.gradle.kts
+          test -f app/build.gradle.kts
+          test -f app/src/main/java/com/nexo/community/MainActivity.kt
+          grep -n "AUTHENTICATION TEST" app/src/main/java/com/nexo/community/MainActivity.kt
 
-      - name: Find Android project
-        run: |
-          SETTINGS=$(find . -type f \( -name settings.gradle -o -name settings.gradle.kts \) -not -path './.git/*' | head -n 1)
-          if [ -z "$SETTINGS" ]; then
-            echo "No Gradle project found."
-            find . -maxdepth 4 -type f
-            exit 1
-          fi
-          PROJECT_DIR=$(dirname "$SETTINGS")
-          echo "$PROJECT_DIR" > project_dir.txt
-          echo "Project found in: $PROJECT_DIR"
-
-      - name: Build APK
-        run: |
-          PROJECT_DIR=$(cat project_dir.txt)
-          gradle -p "$PROJECT_DIR" assembleDebug
+      - name: Build fresh APK
+        run: gradle -p . clean assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: NEXO-debug-APK
-          path: '**/build/outputs/apk/debug/*.apk'
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
-          
