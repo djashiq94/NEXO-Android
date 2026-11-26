@@ -19,7 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
 import kotlinx.coroutines.launch
 import io.github.jan.supabase.auth.auth
-import io.github.jan.supabase.auth.providers.Email
+import io.github.jan.supabase.auth.providers.builtin.Email
 
 @Composable
 fun AuthScreen(onAuthenticated: () -> Unit) {
