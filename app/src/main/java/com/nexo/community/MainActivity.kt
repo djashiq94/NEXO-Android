@@ -1,5 +1,7 @@
 package com.nexo.community
 
+
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -28,12 +30,24 @@ private val NexoPurple = Color(0xFF7652D6)
 private val NexoTeal = Color(0xFF16A6A1)
 
 class MainActivity : ComponentActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // Process Supabase email verification deep links
+        NexoSupabase.client.handleDeeplinks(intent)
 
         setContent {
             NexoApp()
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+
+        // Handle links received while the activity is already running
+        NexoSupabase.client.handleDeeplinks(intent)
     }
 }
 
