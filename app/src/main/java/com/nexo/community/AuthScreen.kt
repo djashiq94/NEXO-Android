@@ -30,6 +30,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
     var confirmPassword by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
+    var isSuccessMessage by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
 
@@ -42,6 +43,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
+
         Box(
             modifier = Modifier
                 .size(76.dp)
@@ -63,7 +65,12 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
 
         Spacer(Modifier.height(16.dp))
 
-        Text("NEXO", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+        Text(
+            "NEXO",
+            fontSize = 30.sp,
+            fontWeight = FontWeight.ExtraBold
+        )
+
         Text(
             "Your World. Your People.",
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -81,7 +88,10 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
 
         OutlinedTextField(
             value = email,
-            onValueChange = { email = it },
+            onValueChange = {
+                email = it
+                message = ""
+            },
             label = { Text("Email address") },
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Email
@@ -94,7 +104,10 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
 
         OutlinedTextField(
             value = password,
-            onValueChange = { password = it },
+            onValueChange = {
+                password = it
+                message = ""
+            },
             label = { Text("Password") },
             visualTransformation = PasswordVisualTransformation(),
             singleLine = true,
@@ -106,7 +119,10 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
 
             OutlinedTextField(
                 value = confirmPassword,
-                onValueChange = { confirmPassword = it },
+                onValueChange = {
+                    confirmPassword = it
+                    message = ""
+                },
                 label = { Text("Confirm password") },
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true,
@@ -119,6 +135,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
         Button(
             onClick = {
                 message = ""
+                isSuccessMessage = false
 
                 if (email.isBlank() || password.isBlank()) {
                     message = "Please enter your email and password."
@@ -140,6 +157,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
 
                     try {
                         if (isSignUp) {
+
                             NexoSupabase.client.auth.signUpWith(
                                 Email,
                                 redirectUrl = "com.nexo.community://login-callback"
@@ -148,9 +166,12 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                                 this.password = password
                             }
 
+                            isSuccessMessage = true
                             message =
-                                "Registration submitted. Check your email for the verification link."
+                                "Registration submitted. A verification email should arrive at ${email.trim()}. Open its verification link before signing in. Also check your Spam or Junk folder."
+
                         } else {
+
                             NexoSupabase.client.auth.signInWith(Email) {
                                 this.email = email.trim()
                                 this.password = password
@@ -158,9 +179,43 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
 
                             onAuthenticated()
                         }
+
                     } catch (e: Exception) {
-                        message = e.message
-                            ?: "Authentication failed. Please try again."
+
+                        val errorText = e.message.orEmpty()
+
+                        message = when {
+                            errorText.contains(
+                                "email not confirmed",
+                                ignoreCase = true
+                            ) ||
+                            errorText.contains(
+                                "email_not_confirmed",
+                                ignoreCase = true
+                            ) ||
+                            errorText.contains(
+                                "not confirmed",
+                                ignoreCase = true
+                            ) -> {
+                                "Your email is not verified yet. Please open the verification link sent to your email before signing in."
+                            }
+
+                            errorText.contains(
+                                "invalid login credentials",
+                                ignoreCase = true
+                            ) -> {
+                                "Incorrect email or password. Please check your details."
+                            }
+
+                            else -> {
+                                errorText.ifBlank {
+                                    "Authentication failed. Please try again."
+                                }
+                            }
+                        }
+
+                        isSuccessMessage = false
+
                     } finally {
                         loading = false
                     }
@@ -172,35 +227,50 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                 .height(52.dp),
             shape = RoundedCornerShape(14.dp)
         ) {
+
             if (loading) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(22.dp),
                     color = MaterialTheme.colorScheme.onPrimary
                 )
             } else {
-                Text(if (isSignUp) "Create Account" else "Sign In")
+                Text(
+                    if (isSignUp) "Create Account" else "Sign In"
+                )
             }
         }
 
         Spacer(Modifier.height(12.dp))
 
         if (!isSignUp) {
+
             TextButton(
                 onClick = {
+                    message = ""
+                    isSuccessMessage = false
+
                     if (email.isBlank()) {
                         message = "Enter your email address first."
                     } else {
                         scope.launch {
                             loading = true
+
                             try {
                                 NexoSupabase.client.auth.resetPasswordForEmail(
                                     email.trim()
                                 )
+
                                 message =
-                                    "Password recovery email requested. Check your inbox."
+                                    "Password recovery email requested. Check your inbox and Spam folder."
+
+                                isSuccessMessage = true
+
                             } catch (e: Exception) {
                                 message = e.message
                                     ?: "Could not request password recovery."
+
+                                isSuccessMessage = false
+
                             } finally {
                                 loading = false
                             }
@@ -217,6 +287,8 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
             onClick = {
                 isSignUp = !isSignUp
                 message = ""
+                isSuccessMessage = false
+                confirmPassword = ""
             },
             enabled = !loading
         ) {
@@ -230,10 +302,15 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
 
         if (message.isNotBlank()) {
             Spacer(Modifier.height(12.dp))
+
             Text(
-                message,
-                color = MaterialTheme.colorScheme.primary,
-                fontSize = 13.sp
+                text = message,
+                color = if (isSuccessMessage)
+                    Color(0xFF16834A)
+                else
+                    MaterialTheme.colorScheme.error,
+                fontSize = 13.sp,
+                lineHeight = 19.sp
             )
         }
     }
