@@ -31,7 +31,6 @@ object ProfileRepository {
             )
     }
 
-    // Load the authenticated member's profile
     suspend fun loadCurrentProfile(): NexoProfile {
         val userId = requireUserId()
 
@@ -45,7 +44,6 @@ object ProfileRepository {
             .decodeSingle<NexoProfile>()
     }
 
-    // Load the authenticated member's private information
     suspend fun loadPrivateInfo(): NexoPrivateInfo {
         val userId = requireUserId()
 
@@ -59,7 +57,6 @@ object ProfileRepository {
             .decodeSingle<NexoPrivateInfo>()
     }
 
-    // Load the authenticated member's privacy settings
     suspend fun loadPrivacySettings(): NexoProfilePrivacy {
         val userId = requireUserId()
 
@@ -73,7 +70,6 @@ object ProfileRepository {
             .decodeSingle<NexoProfilePrivacy>()
     }
 
-    // Update editable profile information
     suspend fun saveProfile(
         update: NexoProfileUpdate
     ): NexoProfile {
@@ -90,7 +86,6 @@ object ProfileRepository {
         return loadCurrentProfile()
     }
 
-    // Update private member information
     suspend fun savePrivateInfo(
         update: NexoPrivateInfoUpdate
     ): NexoPrivateInfo {
@@ -107,7 +102,6 @@ object ProfileRepository {
         return loadPrivateInfo()
     }
 
-    // Update profile privacy settings
     suspend fun savePrivacySettings(
         update: NexoProfilePrivacyUpdate
     ): NexoProfilePrivacy {
@@ -124,8 +118,7 @@ object ProfileRepository {
         return loadPrivacySettings()
     }
 
-    // Upload a profile photo.
-    // The supplied image must already be converted to JPEG.
+    // Upload profile photo
     suspend fun uploadProfilePhoto(
         jpegBytes: ByteArray
     ): String {
@@ -141,9 +134,10 @@ object ProfileRepository {
             .from(PHOTO_BUCKET)
             .upload(
                 path = path,
-                data = jpegBytes,
+                data = jpegBytes
+            ) {
                 upsert = true
-            )
+            }
 
         NexoSupabase.client
             .from("profiles")
@@ -160,8 +154,7 @@ object ProfileRepository {
         return path
     }
 
-    // Upload a cover photo.
-    // The supplied image must already be converted to JPEG.
+    // Upload cover photo
     suspend fun uploadCoverPhoto(
         jpegBytes: ByteArray
     ): String {
@@ -177,9 +170,10 @@ object ProfileRepository {
             .from(PHOTO_BUCKET)
             .upload(
                 path = path,
-                data = jpegBytes,
+                data = jpegBytes
+            ) {
                 upsert = true
-            )
+            }
 
         NexoSupabase.client
             .from("profiles")
@@ -196,13 +190,13 @@ object ProfileRepository {
         return path
     }
 
-    // Generate a temporary viewing URL for a private photo.
+    // Generate a temporary viewing URL
     suspend fun getPhotoSignedUrl(
         path: String
     ): String {
-        requireUserId()
+        val userId = requireUserId()
 
-        require(path.startsWith("${requireUserId()}/")) {
+        require(path.startsWith("$userId/")) {
             "You cannot access another member's private photo."
         }
 
