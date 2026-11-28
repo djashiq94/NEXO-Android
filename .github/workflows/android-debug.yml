@@ -57,6 +57,26 @@ jobs:
 
           echo "NEXO icon resources installed successfully."
 
+
+      - name: Validate Android XML files
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import xml.etree.ElementTree as ET
+
+          files = [
+              pathlib.Path("app/src/main/AndroidManifest.xml")
+          ]
+          files += list(pathlib.Path("app/src/main/res").rglob("*.xml"))
+
+          for file in files:
+              print(f"Checking: {file}")
+              ET.parse(file)
+
+          print("All Android XML files are valid.")
+          PY
+
+
       - name: Build APK with Kotlin diagnostics
         id: build
         continue-on-error: true
