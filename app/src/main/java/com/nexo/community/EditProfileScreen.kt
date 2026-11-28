@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
@@ -37,16 +38,27 @@ private fun preparePhoto(
 ): PreparedPhoto {
     val resolver = context.contentResolver
 
+    fun decodeImage(options: BitmapFactory.Options): Bitmap {
+        val stream = resolver.openInputStream(uri)
+            ?: throw IllegalStateException(
+                "Android could not access this image. Please select another photo."
+            )
+
+        return stream.use {
+            BitmapFactory.decodeStream(it, null, options)
+        } ?: throw IllegalStateException(
+            "This image format could not be decoded. Please choose a JPG, PNG or WebP image."
+        )
+    }
+
     val bounds = BitmapFactory.Options().apply {
         inJustDecodeBounds = true
     }
 
-    resolver.openInputStream(uri)?.use {
-        BitmapFactory.decodeStream(it, null, bounds)
-    } ?: throw IllegalStateException("Unable to open selected image.")
+    decodeImage(bounds).recycle()
 
     require(bounds.outWidth > 0 && bounds.outHeight > 0) {
-        "The selected image could not be read."
+        "The selected image is invalid or unsupported."
     }
 
     var sampleSize = 1
@@ -58,13 +70,12 @@ private fun preparePhoto(
         sampleSize *= 2
     }
 
-    val options = BitmapFactory.Options().apply {
-        inSampleSize = sampleSize
-    }
-
-    var bitmap = resolver.openInputStream(uri)?.use {
-        BitmapFactory.decodeStream(it, null, options)
-    } ?: throw IllegalStateException("Unable to decode selected image.")
+    var bitmap = decodeImage(
+        BitmapFactory.Options().apply {
+            inSampleSize = sampleSize
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+    )
 
     val maxDimension = 1600
 
@@ -81,10 +92,7 @@ private fun preparePhoto(
             true
         )
 
-        if (resized !== bitmap) {
-            bitmap.recycle()
-        }
-
+        if (resized !== bitmap) bitmap.recycle()
         bitmap = resized
     }
 
@@ -93,18 +101,10 @@ private fun preparePhoto(
 
     while (true) {
         val output = ByteArrayOutputStream()
-
-        bitmap.compress(
-            Bitmap.CompressFormat.JPEG,
-            quality,
-            output
-        )
-
+        bitmap.compress(Bitmap.CompressFormat.JPEG, quality, output)
         bytes = output.toByteArray()
 
-        if (bytes.size <= 1_800_000) {
-            break
-        }
+        if (bytes.size <= 1_800_000) break
 
         if (quality > 50) {
             quality -= 10
@@ -116,10 +116,7 @@ private fun preparePhoto(
                 true
             )
 
-            if (smaller !== bitmap) {
-                bitmap.recycle()
-            }
-
+            if (smaller !== bitmap) bitmap.recycle()
             bitmap = smaller
             quality = 80
         }
@@ -160,50 +157,50 @@ fun EditProfileScreen(
 
     val scope = rememberCoroutineScope()
 
+    suspend fun selectPhoto(uri: Uri, isProfile: Boolean) {
+        try {
+            errorMessage = null
+            successMessage = null
+
+            val prepared = withContext(Dispatchers.IO) {
+                preparePhoto(context, uri)
+            }
+
+            if (isProfile) {
+                profilePreview?.recycle()
+                profilePhotoBytes = prepared.bytes
+                profilePreview = prepared.bitmap
+                successMessage =
+                    "Profile photo selected. Tap Upload Profile Photo."
+            } else {
+                coverPreview?.recycle()
+                coverPhotoBytes = prepared.bytes
+                coverPreview = prepared.bitmap
+                successMessage =
+                    "Cover photo selected. Tap Upload Cover Photo."
+            }
+        } catch (e: Exception) {
+            errorMessage = e.message
+                ?: "Unable to open the selected image."
+        }
+    }
+
     val profilePicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
+        contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
             scope.launch {
-                try {
-                    errorMessage = null
-                    successMessage = null
-
-                    val prepared = withContext(Dispatchers.IO) {
-                        preparePhoto(context, uri)
-                    }
-
-                    profilePhotoBytes = prepared.bytes
-                    profilePreview = prepared.bitmap
-                    successMessage = "Profile photo selected. Tap Upload Profile Photo."
-                } catch (e: Exception) {
-                    errorMessage = e.message
-                        ?: "Unable to prepare profile photo."
-                }
+                selectPhoto(uri, true)
             }
         }
     }
 
     val coverPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
+        contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
             scope.launch {
-                try {
-                    errorMessage = null
-                    successMessage = null
-
-                    val prepared = withContext(Dispatchers.IO) {
-                        preparePhoto(context, uri)
-                    }
-
-                    coverPhotoBytes = prepared.bytes
-                    coverPreview = prepared.bitmap
-                    successMessage = "Cover photo selected. Tap Upload Cover Photo."
-                } catch (e: Exception) {
-                    errorMessage = e.message
-                        ?: "Unable to prepare cover photo."
-                }
+                selectPhoto(uri, false)
             }
         }
     }
@@ -251,8 +248,6 @@ fun EditProfileScreen(
                 Text("Back")
             }
         } else {
-
-            // Profile photo section
             Text(
                 text = "Profile Picture",
                 style = MaterialTheme.typography.titleLarge,
@@ -287,7 +282,11 @@ fun EditProfileScreen(
 
             OutlinedButton(
                 onClick = {
-                    profilePicker.launch("image/*")
+                    profilePicker.launch(
+                        PickVisualMediaRequest(
+                            ActivityResultContracts.PickVisualMedia.ImageOnly
+                        )
+                    )
                 },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !isUploadingProfile && !isUploadingCover
@@ -307,7 +306,8 @@ fun EditProfileScreen(
                         try {
                             ProfileRepository.uploadProfilePhoto(bytes)
                             profilePhotoBytes = null
-                            successMessage = "Profile picture uploaded successfully."
+                            successMessage =
+                                "Profile picture uploaded successfully."
                         } catch (e: Exception) {
                             errorMessage = e.message
                                 ?: "Unable to upload profile picture."
@@ -317,8 +317,7 @@ fun EditProfileScreen(
                     }
                 },
                 enabled = profilePhotoBytes != null &&
-                    !isUploadingProfile &&
-                    !isUploadingCover,
+                    !isUploadingProfile && !isUploadingCover,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 if (isUploadingProfile) {
@@ -333,7 +332,6 @@ fun EditProfileScreen(
 
             HorizontalDivider()
 
-            // Cover photo section
             Text(
                 text = "Cover Photo",
                 style = MaterialTheme.typography.titleLarge,
@@ -365,7 +363,11 @@ fun EditProfileScreen(
 
             OutlinedButton(
                 onClick = {
-                    coverPicker.launch("image/*")
+                    coverPicker.launch(
+                        PickVisualMediaRequest(
+                            ActivityResultContracts.PickVisualMedia.ImageOnly
+                        )
+                    )
                 },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !isUploadingProfile && !isUploadingCover
@@ -385,7 +387,8 @@ fun EditProfileScreen(
                         try {
                             ProfileRepository.uploadCoverPhoto(bytes)
                             coverPhotoBytes = null
-                            successMessage = "Cover photo uploaded successfully."
+                            successMessage =
+                                "Cover photo uploaded successfully."
                         } catch (e: Exception) {
                             errorMessage = e.message
                                 ?: "Unable to upload cover photo."
@@ -395,8 +398,7 @@ fun EditProfileScreen(
                     }
                 },
                 enabled = coverPhotoBytes != null &&
-                    !isUploadingProfile &&
-                    !isUploadingCover,
+                    !isUploadingProfile && !isUploadingCover,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 if (isUploadingCover) {
@@ -411,7 +413,6 @@ fun EditProfileScreen(
 
             HorizontalDivider()
 
-            // Existing profile information
             Text(
                 text = "Personal Information",
                 style = MaterialTheme.typography.titleLarge,
@@ -436,9 +437,7 @@ fun EditProfileScreen(
 
             OutlinedTextField(
                 value = username,
-                onValueChange = {
-                    username = it.lowercase()
-                },
+                onValueChange = { username = it.lowercase() },
                 label = { Text("Username") },
                 supportingText = {
                     Text("4–20 characters: lowercase letters, numbers, dots and underscores.")
@@ -498,7 +497,8 @@ fun EditProfileScreen(
                     when {
                         cleanFirstName.isBlank() ||
                             cleanLastName.isBlank() -> {
-                            errorMessage = "First name and last name are required."
+                            errorMessage =
+                                "First name and last name are required."
                         }
 
                         !cleanFirstName.matches(
@@ -516,7 +516,8 @@ fun EditProfileScreen(
                         !cleanUsername.matches(
                             Regex("^[a-z0-9._]{4,20}$")
                         ) -> {
-                            errorMessage = "Username must be 4–20 characters and use only lowercase letters, numbers, dots or underscores."
+                            errorMessage =
+                                "Username must be 4–20 characters and use only lowercase letters, numbers, dots or underscores."
                         }
 
                         bio.length > 500 -> {
@@ -539,7 +540,8 @@ fun EditProfileScreen(
                                         )
                                     )
 
-                                    successMessage = "Profile updated successfully."
+                                    successMessage =
+                                        "Profile updated successfully."
                                     onSaved()
                                 } catch (e: Exception) {
                                     errorMessage = e.message
