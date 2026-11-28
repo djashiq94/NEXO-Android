@@ -1,8 +1,10 @@
+
 package com.nexo.community
 
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.postgrest.Postgrest
+import io.github.jan.supabase.storage.Storage
 
 object NexoSupabase {
 
@@ -14,17 +16,16 @@ object NexoSupabase {
             host = "login-callback"
             scheme = "com.nexo.community"
 
-            // Persist the authenticated session between app launches.
+            // Persistent authentication
             autoSaveToStorage = true
             autoLoadFromStorage = true
-
-            // Refresh authentication tokens automatically.
             alwaysAutoRefresh = true
-
-            // Pause/resume automatic refresh with Android app lifecycle.
             enableLifecycleCallbacks = true
         }
 
         install(Postgrest)
+
+        // Profile and cover photo storage
+        install(Storage)
     }
 }
