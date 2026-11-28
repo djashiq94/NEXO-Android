@@ -1,5 +1,6 @@
 package com.nexo.community
 
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -14,6 +15,7 @@ import androidx.compose.ui.unit.dp
 private const val EFFECTIVE_DATE = "To be announced"
 private const val LAST_UPDATED = "To be announced"
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LegalDocumentScreen(
     title: String,
