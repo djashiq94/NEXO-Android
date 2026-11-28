@@ -1,6 +1,9 @@
 
 package com.nexo.community
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -9,24 +12,48 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.net.URL
+
+private suspend fun loadNexoPrivatePhoto(path: String?): Bitmap? {
+    if (path.isNullOrBlank()) return null
+
+    return try {
+        val signedUrl = ProfileRepository.getPhotoSignedUrl(path)
+
+        withContext(Dispatchers.IO) {
+            URL(signedUrl).openConnection().apply {
+                connectTimeout = 15000
+                readTimeout = 15000
+            }.getInputStream().use { stream ->
+                BitmapFactory.decodeStream(stream)
+            }
+        }
+    } catch (e: Exception) {
+        null
+    }
+}
 
 @Composable
 fun ProfileScreen(
     onEditProfile: () -> Unit = {}
 ) {
     var profile by remember { mutableStateOf<NexoProfile?>(null) }
+    var profilePhoto by remember { mutableStateOf<Bitmap?>(null) }
+    var coverPhoto by remember { mutableStateOf<Bitmap?>(null) }
+
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
@@ -35,9 +62,20 @@ fun ProfileScreen(
     suspend fun loadProfile() {
         isLoading = true
         errorMessage = null
+        profilePhoto = null
+        coverPhoto = null
 
         try {
-            profile = ProfileRepository.loadCurrentProfile()
+            val loaded = ProfileRepository.loadCurrentProfile()
+            profile = loaded
+
+            profilePhoto = loadNexoPrivatePhoto(
+                loaded.profilePhotoUrl
+            )
+
+            coverPhoto = loadNexoPrivatePhoto(
+                loaded.coverPhotoUrl
+            )
         } catch (e: Exception) {
             errorMessage = e.message ?: "Unable to load your profile."
         } finally {
@@ -94,7 +132,9 @@ fun ProfileScreen(
 
                         Button(
                             onClick = {
-                                scope.launch { loadProfile() }
+                                scope.launch {
+                                    loadProfile()
+                                }
                             }
                         ) {
                             Text("Try Again")
@@ -106,7 +146,7 @@ fun ProfileScreen(
             profile != null -> {
                 val member = profile!!
 
-                // Cover photo placeholder
+                // Cover photo
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -115,14 +155,22 @@ fun ProfileScreen(
                         .background(MaterialTheme.colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = "Cover Photo",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
+                    if (coverPhoto != null) {
+                        Image(
+                            bitmap = coverPhoto!!.asImageBitmap(),
+                            contentDescription = "Cover photo",
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Text(
+                            text = "Cover Photo",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
                 }
 
-                // Profile photo placeholder and member name
+                // Profile photo and member name
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally
@@ -134,12 +182,20 @@ fun ProfileScreen(
                             .background(MaterialTheme.colorScheme.secondaryContainer),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Person,
-                            contentDescription = "Profile photo",
-                            modifier = Modifier.size(64.dp),
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
+                        if (profilePhoto != null) {
+                            Image(
+                                bitmap = profilePhoto!!.asImageBitmap(),
+                                contentDescription = "Profile photo",
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Outlined.Person,
+                                contentDescription = "Profile photo placeholder",
+                                modifier = Modifier.size(64.dp),
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
@@ -217,7 +273,7 @@ fun ProfileScreen(
                     }
                 }
 
-                // Future profile sections
+                // Activity section
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp)
