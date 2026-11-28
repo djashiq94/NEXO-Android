@@ -110,3 +110,83 @@ data class NexoProfilePrivacyUpdate(
     @SerialName("allow_username_discovery")
     val allowUsernameDiscovery: Boolean
 )
+
+// =====================================================
+// FRIEND REQUEST MODELS
+// =====================================================
+
+@Serializable
+data class NexoFriendRequest(
+    val id: String,
+    @SerialName("sender_id")
+    val senderId: String,
+    @SerialName("receiver_id")
+    val receiverId: String,
+    val status: String = "pending",
+    @SerialName("created_at")
+    val createdAt: String? = null,
+    @SerialName("responded_at")
+    val respondedAt: String? = null
+)
+
+// =====================================================
+// FRIENDSHIP MODEL
+// =====================================================
+
+@Serializable
+data class NexoFriendship(
+    val id: String,
+    @SerialName("user_one_id")
+    val userOneId: String,
+    @SerialName("user_two_id")
+    val userTwoId: String,
+    @SerialName("created_at")
+    val createdAt: String? = null
+)
+
+// =====================================================
+// FOLLOW MODEL
+// =====================================================
+
+@Serializable
+data class NexoFollow(
+    val id: String,
+    @SerialName("follower_id")
+    val followerId: String,
+    @SerialName("following_id")
+    val followingId: String,
+    @SerialName("created_at")
+    val createdAt: String? = null
+)
+
+// =====================================================
+// RELATIONSHIP STATUS
+// =====================================================
+
+@Serializable
+data class NexoRelationshipStatus(
+    val success: Boolean = true,
+    @SerialName("is_friend")
+    val isFriend: Boolean = false,
+    @SerialName("is_following")
+    val isFollowing: Boolean = false,
+    @SerialName("is_followed_by")
+    val isFollowedBy: Boolean = false,
+    @SerialName("outgoing_request_pending")
+    val outgoingRequestPending: Boolean = false,
+    @SerialName("incoming_request_pending")
+    val incomingRequestPending: Boolean = false,
+    val status: String? = null
+)
+
+// =====================================================
+// FRIEND REQUEST ACTION RESULT
+// =====================================================
+
+@Serializable
+data class NexoRelationshipActionResult(
+    val success: Boolean,
+    val status: String,
+    @SerialName("request_id")
+    val requestId: String? = null
+)
