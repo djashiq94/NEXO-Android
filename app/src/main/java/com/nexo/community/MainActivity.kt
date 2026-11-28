@@ -23,7 +23,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.handleDeeplinks
+import io.github.jan.supabase.auth.status.SessionStatus
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 
 private val NexoBlue = Color(0xFF356AE6)
 private val NexoPurple = Color(0xFF7652D6)
@@ -64,7 +68,6 @@ class MainActivity : ComponentActivity() {
 
         val callbackUri = intent.data
 
-        // Read error details from either the URL query or URL fragment.
         val fragmentUri = Uri.parse(
             "https://nexo.invalid/?${callbackUri?.fragment.orEmpty()}"
         )
@@ -89,7 +92,6 @@ class MainActivity : ComponentActivity() {
                 }
         }
 
-        // Supabase processes the callback and imports the authenticated session.
         NexoSupabase.client.handleDeeplinks(
             intent = intent,
             onSessionSuccess = {
@@ -109,6 +111,11 @@ private enum class Tab(val label: String) {
     Settings("Settings")
 }
 
+private enum class AuthUiState {
+    Loading,
+    SignedOut,
+    SignedIn
+}
 
 @Composable
 private fun NexoApp(
@@ -119,10 +126,54 @@ private fun NexoApp(
 ) {
     var selected by remember { mutableStateOf(Tab.Home) }
     var dark by remember { mutableStateOf(false) }
-    var authenticated by remember { mutableStateOf(false) }
 
-    // Holds the legal document currently being viewed.
-    var legalDocument by remember { mutableStateOf<String?>(null) }
+    var authUiState by remember {
+        mutableStateOf(AuthUiState.Loading)
+    }
+
+    var legalDocument by remember {
+        mutableStateOf<String?>(null)
+    }
+
+    var logoutInProgress by remember {
+        mutableStateOf(false)
+    }
+
+    var logoutError by remember {
+        mutableStateOf<String?>(null)
+    }
+
+    val coroutineScope = rememberCoroutineScope()
+
+    // Observe the real Supabase authentication session.
+    LaunchedEffect(Unit) {
+        NexoSupabase.client.auth.sessionStatus.collect { status ->
+
+            when (status) {
+
+                is SessionStatus.Authenticated -> {
+                    authUiState = AuthUiState.SignedIn
+                }
+
+                is SessionStatus.NotAuthenticated -> {
+                    authUiState = AuthUiState.SignedOut
+                    selected = Tab.Home
+                    legalDocument = null
+                }
+
+                SessionStatus.Initializing -> {
+                    // Only show loading during the initial app startup.
+                    // Do not sign out a user when Android temporarily
+                    // resets the session status in the background.
+                }
+
+                is SessionStatus.RefreshFailure -> {
+                    // Supabase may retry a failed refresh.
+                    // Keep the current UI state while it retries.
+                }
+            }
+        }
+    }
 
     val colorScheme = if (dark) {
         darkColorScheme(
@@ -144,9 +195,10 @@ private fun NexoApp(
     MaterialTheme(colorScheme = colorScheme) {
 
         when {
+
             verificationCompleted -> {
                 EmailVerifiedScreen {
-                    authenticated = true
+                    authUiState = AuthUiState.SignedIn
                     selected = Tab.Home
                     onContinueAfterVerification()
                 }
@@ -159,21 +211,25 @@ private fun NexoApp(
                 )
             }
 
-            !authenticated -> {
+            authUiState == AuthUiState.Loading -> {
+                SessionLoadingScreen()
+            }
+
+            authUiState == AuthUiState.SignedOut -> {
                 AuthScreen(
                     onAuthenticated = {
-                        authenticated = true
+                        authUiState = AuthUiState.SignedIn
                         selected = Tab.Home
                     }
                 )
             }
 
-            else -> {
+            authUiState == AuthUiState.SignedIn -> {
+
                 Scaffold(
                     containerColor = MaterialTheme.colorScheme.background,
 
                     bottomBar = {
-                        // Hide bottom navigation while viewing a legal document.
                         if (legalDocument == null) {
                             NavigationBar {
                                 Tab.values().forEach { tab ->
@@ -211,7 +267,6 @@ private fun NexoApp(
                             .padding(padding)
                     ) {
 
-                        // Legal document screen.
                         if (legalDocument != null) {
 
                             LegalDocumentScreen(
@@ -275,6 +330,28 @@ private fun NexoApp(
                                         darkMode = dark,
                                         onDarkModeChange = {
                                             dark = it
+                                        },
+                                        onLogout = {
+                                            if (!logoutInProgress) {
+                                                coroutineScope.launch {
+                                                    logoutInProgress = true
+                                                    logoutError = null
+
+                                                    try {
+                                                        NexoSupabase.client.auth.signOut()
+                                                    } catch (e: Exception) {
+                                                        logoutError =
+                                                            "We couldn't complete logout. Please check your internet connection and try again."
+                                                    } finally {
+                                                        logoutInProgress = false
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        isLoggingOut = logoutInProgress,
+                                        logoutError = logoutError,
+                                        onDismissLogoutError = {
+                                            logoutError = null
                                         }
                                     )
                                 }
@@ -284,6 +361,26 @@ private fun NexoApp(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SessionLoadingScreen() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        CircularProgressIndicator()
+
+        Spacer(Modifier.height(18.dp))
+
+        Text(
+            "Restoring your NEXO session...",
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
