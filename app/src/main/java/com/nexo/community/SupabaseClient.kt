@@ -13,6 +13,16 @@ object NexoSupabase {
         install(Auth) {
             host = "login-callback"
             scheme = "com.nexo.community"
+
+            // Persist the authenticated session between app launches.
+            autoSaveToStorage = true
+            autoLoadFromStorage = true
+
+            // Refresh authentication tokens automatically.
+            alwaysAutoRefresh = true
+
+            // Pause/resume automatic refresh with Android app lifecycle.
+            enableLifecycleCallbacks = true
         }
 
         install(Postgrest)
