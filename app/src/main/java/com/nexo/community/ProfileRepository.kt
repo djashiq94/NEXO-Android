@@ -3,6 +3,7 @@ package com.nexo.community
 
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.storage.storage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -20,6 +21,47 @@ private data class CoverPhotoPathUpdate(
     val coverPhotoUrl: String
 )
 
+// Friends & Follow RPC parameters
+
+@Serializable
+private data class SendFriendRequestParams(
+    @SerialName("p_receiver_id")
+    val receiverId: String
+)
+
+@Serializable
+private data class RespondFriendRequestParams(
+    @SerialName("p_request_id")
+    val requestId: String,
+
+    @SerialName("p_decision")
+    val decision: String
+)
+
+@Serializable
+private data class CancelFriendRequestParams(
+    @SerialName("p_request_id")
+    val requestId: String
+)
+
+@Serializable
+private data class FollowUserParams(
+    @SerialName("p_following_id")
+    val followingId: String
+)
+
+@Serializable
+private data class UnfollowUserParams(
+    @SerialName("p_following_id")
+    val followingId: String
+)
+
+@Serializable
+private data class RelationshipStatusParams(
+    @SerialName("p_other_user_id")
+    val otherUserId: String
+)
+
 object ProfileRepository {
 
     private const val PHOTO_BUCKET = "nexo-profile-media"
@@ -30,6 +72,10 @@ object ProfileRepository {
                 "You must be logged in to access your profile."
             )
     }
+
+    // --------------------------------------------------
+    // PROFILE
+    // --------------------------------------------------
 
     suspend fun loadCurrentProfile(): NexoProfile {
         val userId = requireUserId()
@@ -69,6 +115,10 @@ object ProfileRepository {
             }
             .decodeSingle<NexoProfilePrivacy>()
     }
+
+    // --------------------------------------------------
+    // SAVE PROFILE
+    // --------------------------------------------------
 
     suspend fun saveProfile(
         update: NexoProfileUpdate
@@ -118,7 +168,10 @@ object ProfileRepository {
         return loadPrivacySettings()
     }
 
-    // Upload profile photo
+    // --------------------------------------------------
+    // PROFILE PHOTO
+    // --------------------------------------------------
+
     suspend fun uploadProfilePhoto(
         jpegBytes: ByteArray
     ): String {
@@ -154,7 +207,10 @@ object ProfileRepository {
         return path
     }
 
-    // Upload cover photo
+    // --------------------------------------------------
+    // COVER PHOTO
+    // --------------------------------------------------
+
     suspend fun uploadCoverPhoto(
         jpegBytes: ByteArray
     ): String {
@@ -190,7 +246,10 @@ object ProfileRepository {
         return path
     }
 
-    // Generate a temporary viewing URL
+    // --------------------------------------------------
+    // SIGNED PHOTO URL
+    // --------------------------------------------------
+
     suspend fun getPhotoSignedUrl(
         path: String
     ): String {
@@ -206,5 +265,147 @@ object ProfileRepository {
                 path = path,
                 expiresIn = 60.minutes
             )
+    }
+
+    // --------------------------------------------------
+    // FRIEND REQUESTS
+    // --------------------------------------------------
+
+    suspend fun sendFriendRequest(
+        receiverId: String
+    ): NexoRelationshipActionResult {
+        requireUserId()
+
+        require(receiverId.isNotBlank()) {
+            "Invalid member ID."
+        }
+
+        return NexoSupabase.client.postgrest
+            .rpc(
+                function = "nexo_send_friend_request",
+                parameters = SendFriendRequestParams(receiverId)
+            )
+            .decodeSingle<NexoRelationshipActionResult>()
+    }
+
+    suspend fun acceptFriendRequest(
+        requestId: String
+    ): NexoRelationshipActionResult {
+        return respondFriendRequest(
+            requestId = requestId,
+            decision = "accept"
+        )
+    }
+
+    suspend fun rejectFriendRequest(
+        requestId: String
+    ): NexoRelationshipActionResult {
+        return respondFriendRequest(
+            requestId = requestId,
+            decision = "reject"
+        )
+    }
+
+    suspend fun respondFriendRequest(
+        requestId: String,
+        decision: String
+    ): NexoRelationshipActionResult {
+        requireUserId()
+
+        require(requestId.isNotBlank()) {
+            "Invalid friend request ID."
+        }
+
+        require(
+            decision == "accept" || decision == "reject"
+        ) {
+            "Invalid friend request decision."
+        }
+
+        return NexoSupabase.client.postgrest
+            .rpc(
+                function = "nexo_respond_friend_request",
+                parameters = RespondFriendRequestParams(
+                    requestId = requestId,
+                    decision = decision
+                )
+            )
+            .decodeSingle<NexoRelationshipActionResult>()
+    }
+
+    suspend fun cancelFriendRequest(
+        requestId: String
+    ): NexoRelationshipActionResult {
+        requireUserId()
+
+        require(requestId.isNotBlank()) {
+            "Invalid friend request ID."
+        }
+
+        return NexoSupabase.client.postgrest
+            .rpc(
+                function = "nexo_cancel_friend_request",
+                parameters = CancelFriendRequestParams(requestId)
+            )
+            .decodeSingle<NexoRelationshipActionResult>()
+    }
+
+    // --------------------------------------------------
+    // FOLLOW / UNFOLLOW
+    // --------------------------------------------------
+
+    suspend fun followUser(
+        followingId: String
+    ): NexoRelationshipActionResult {
+        requireUserId()
+
+        require(followingId.isNotBlank()) {
+            "Invalid member ID."
+        }
+
+        return NexoSupabase.client.postgrest
+            .rpc(
+                function = "nexo_follow_user",
+                parameters = FollowUserParams(followingId)
+            )
+            .decodeSingle<NexoRelationshipActionResult>()
+    }
+
+    suspend fun unfollowUser(
+        followingId: String
+    ): NexoRelationshipActionResult {
+        requireUserId()
+
+        require(followingId.isNotBlank()) {
+            "Invalid member ID."
+        }
+
+        return NexoSupabase.client.postgrest
+            .rpc(
+                function = "nexo_unfollow_user",
+                parameters = UnfollowUserParams(followingId)
+            )
+            .decodeSingle<NexoRelationshipActionResult>()
+    }
+
+    // --------------------------------------------------
+    // RELATIONSHIP STATUS
+    // --------------------------------------------------
+
+    suspend fun getRelationshipStatus(
+        otherUserId: String
+    ): NexoRelationshipStatus {
+        requireUserId()
+
+        require(otherUserId.isNotBlank()) {
+            "Invalid member ID."
+        }
+
+        return NexoSupabase.client.postgrest
+            .rpc(
+                function = "nexo_get_relationship_status",
+                parameters = RelationshipStatusParams(otherUserId)
+            )
+            .decodeSingle<NexoRelationshipStatus>()
     }
 }
