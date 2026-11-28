@@ -574,41 +574,29 @@ fun EditProfileScreen(
                 Text("Choose how you want to add your photo.")
             },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        sourceDialogTarget = null
-                        launchCamera(target)
-                    }
-                ) {
-                    Icon(
-                        androidx.compose.material.icons.Icons.Default.PhotoCamera,
-                        contentDescription = null
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text("Camera")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        sourceDialogTarget = null
-                        galleryPicker.launch(
-                            PickVisualMediaRequest(
-                                ActivityResultContracts.PickVisualMedia.ImageOnly
-                            )
-                        )
-                    }
-                ) {
-                    Icon(
-                        androidx.compose.material.icons.Icons.Default.PhotoLibrary,
-                        contentDescription = null
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text("Gallery")
-                }
-            }
-        )
+    TextButton(
+        onClick = {
+            sourceDialogTarget = null
+            launchCamera(target)
+        }
+    ) {
+        Text("Camera")
     }
+},
+            dismissButton = {
+    TextButton(
+        onClick = {
+            sourceDialogTarget = null
+            galleryPicker.launch(
+                PickVisualMediaRequest(
+                    ActivityResultContracts.PickVisualMedia.ImageOnly
+                )
+            )
+        }
+    ) {
+        Text("Gallery")
+    }
+}
 
     // Crop editor.
     if (cropSource != null && cropTarget != null) {
