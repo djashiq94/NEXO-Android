@@ -1,3 +1,4 @@
+
 package com.nexo.community
 
 import android.content.Intent
@@ -41,7 +42,6 @@ class MainActivity : ComponentActivity() {
     private val verificationCompleted = mutableStateOf(false)
     private val verificationError = mutableStateOf<String?>(null)
 
-    // Password recovery has its own screen.
     private val passwordRecoveryRequested = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -87,8 +87,6 @@ class MainActivity : ComponentActivity() {
             "https://nexo.invalid/?${callbackUri?.fragment.orEmpty()}"
         )
 
-        // Supabase recovery links identify themselves with type=recovery.
-        // This can be in the URL query or fragment.
         val authType =
             callbackUri?.getQueryParameter("type")
                 ?: fragmentUri.getQueryParameter("type")
@@ -123,12 +121,10 @@ class MainActivity : ComponentActivity() {
 
             onSessionSuccess = {
                 if (isPasswordRecovery) {
-                    // Do not show the email verification screen.
                     passwordRecoveryRequested.value = true
                     verificationCompleted.value = false
                     verificationError.value = null
                 } else {
-                    // Normal email confirmation.
                     verificationCompleted.value = true
                     verificationError.value = null
                     passwordRecoveryRequested.value = false
@@ -165,6 +161,8 @@ private fun NexoApp(
     var selected by remember { mutableStateOf(Tab.Home) }
     var dark by remember { mutableStateOf(false) }
 
+    var editingProfile by remember { mutableStateOf(false) }
+
     var authUiState by remember {
         mutableStateOf(AuthUiState.Loading)
     }
@@ -183,7 +181,6 @@ private fun NexoApp(
 
     val coroutineScope = rememberCoroutineScope()
 
-    // Observe the real Supabase authentication session.
     LaunchedEffect(Unit) {
         NexoSupabase.client.auth.sessionStatus.collect { status ->
 
@@ -196,15 +193,16 @@ private fun NexoApp(
                 is SessionStatus.NotAuthenticated -> {
                     authUiState = AuthUiState.SignedOut
                     selected = Tab.Home
+                    editingProfile = false
                     legalDocument = null
                 }
 
                 SessionStatus.Initializing -> {
-                    // Only show loading during initial app startup.
+                    // Initial app startup.
                 }
 
                 is SessionStatus.RefreshFailure -> {
-                    // Keep the current UI while Supabase handles refresh.
+                    // Keep current UI while Supabase handles refresh.
                 }
             }
         }
@@ -231,7 +229,6 @@ private fun NexoApp(
 
         when {
 
-            // Recovery errors must be visible.
             verificationError != null -> {
                 VerificationErrorScreen(
                     message = verificationError,
@@ -239,12 +236,11 @@ private fun NexoApp(
                 )
             }
 
-            // Password recovery takes priority over normal login
-            // and email verification.
             passwordRecoveryRequested -> {
                 PasswordRecoveryScreen(
                     onCompleted = {
                         selected = Tab.Home
+                        editingProfile = false
                         onPasswordRecoveryCompleted()
                     }
                 )
@@ -254,6 +250,7 @@ private fun NexoApp(
                 EmailVerifiedScreen {
                     authUiState = AuthUiState.SignedIn
                     selected = Tab.Home
+                    editingProfile = false
                     onContinueAfterVerification()
                 }
             }
@@ -267,6 +264,7 @@ private fun NexoApp(
                     onAuthenticated = {
                         authUiState = AuthUiState.SignedIn
                         selected = Tab.Home
+                        editingProfile = false
                     }
                 )
             }
@@ -284,6 +282,7 @@ private fun NexoApp(
                                         selected = selected == tab,
                                         onClick = {
                                             selected = tab
+                                            editingProfile = false
                                         },
                                         icon = {
                                             Icon(
@@ -363,7 +362,22 @@ private fun NexoApp(
                                 }
 
                                 Tab.Profile -> {
-                                    ProfileScreen()
+                                    if (editingProfile) {
+                                        EditProfileScreen(
+                                            onBack = {
+                                                editingProfile = false
+                                            },
+                                            onSaved = {
+                                                editingProfile = false
+                                            }
+                                        )
+                                    } else {
+                                        ProfileScreen(
+                                            onEditProfile = {
+                                                editingProfile = true
+                                            }
+                                        )
+                                    }
                                 }
 
                                 Tab.Settings -> {
@@ -565,14 +579,10 @@ private fun PasswordRecoveryScreen(
                                 errorMessage = ""
 
                                 try {
-                                    // The recovery deep link must have
-                                    // established an authenticated session.
                                     NexoSupabase.client.auth.updateUser {
                                         password = newPassword
                                     }
 
-                                    // Clear the recovery session and return
-                                    // the user to the normal login screen.
                                     NexoSupabase.client.auth.signOut()
 
                                     onCompleted()
@@ -1125,50 +1135,6 @@ private fun SimpleScreen(
         Text(
             "This module is planned for the next development phase.",
             fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-@Composable
-private fun ProfileScreen() {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .padding(20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spacer(Modifier.height(35.dp))
-
-        Box(
-            Modifier
-                .size(92.dp)
-                .clip(CircleShape)
-                .background(
-                    Brush.linearGradient(
-                        listOf(NexoBlue, NexoTeal)
-                    )
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                Icons.Default.Person,
-                null,
-                tint = Color.White,
-                modifier = Modifier.size(48.dp)
-            )
-        }
-
-        Spacer(Modifier.height(15.dp))
-
-        Text(
-            "Your NEXO profile",
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold
-        )
-
-        Text(
-            "Your NEXO profile and account information.",
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
