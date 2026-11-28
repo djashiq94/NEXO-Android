@@ -1,3 +1,4 @@
+
 package com.nexo.community
 
 import android.content.Context
@@ -256,13 +257,19 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
     val scope = rememberCoroutineScope()
     val phoneUtil = remember { PhoneNumberUtil.getInstance() }
 
-    // Controls Terms and Privacy Policy document navigation.
-    // These documents can be opened before the user logs in.
     var legalDocument by remember {
         mutableStateOf<String?>(null)
     }
 
-    // Worldwide country list
+    // Separate Forgot Password screen state.
+    var showForgotPassword by remember {
+        mutableStateOf(false)
+    }
+
+    var recoveryIdentifier by remember {
+        mutableStateOf("")
+    }
+
     val countries = remember {
         Locale.getISOCountries()
             .mapNotNull { region ->
@@ -318,7 +325,6 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
 
-    // ONE mandatory checkbox for both legal documents.
     var termsAndPrivacyAccepted by remember {
         mutableStateOf(false)
     }
@@ -331,7 +337,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
     var loginEmail by remember { mutableStateOf("") }
     var loginPassword by remember { mutableStateOf("") }
 
-    // Screen state
+    // Main screen state
     var isLogin by remember { mutableStateOf(true) }
     var registrationStep by remember { mutableStateOf(1) }
 
@@ -433,7 +439,6 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
         return true
     }
 
-    // Check email and mobile availability
     suspend fun performAvailabilityCheck(): Boolean {
         val internationalPhone = getInternationalPhone()
 
@@ -484,10 +489,8 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
         }
     }
 
-    // Registration: availability check, then one Supabase signup request
     fun registerAccount() {
 
-        // Mandatory single checkbox for both documents.
         if (!termsAndPrivacyAccepted) {
             showMessage(
                 "Please agree to the NEXO Terms & Conditions and acknowledge the Privacy Policy before creating your account."
@@ -532,7 +535,6 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
             message = ""
 
             try {
-                // Recheck immediately before signup.
                 val availability =
                     checkNexoRegistrationAvailability(
                         email = signupEmail,
@@ -580,8 +582,6 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                         put("last_name", signupLastName)
                         put("date_of_birth", signupDob)
                         put("mobile", signupPhone)
-
-                        // Record the single combined acceptance.
                         put("terms_accepted", true)
                         put("terms_version", "1.0")
                         put("privacy_version", "1.0")
@@ -597,8 +597,6 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                 loginEmail = signupEmail
                 loginPassword = ""
                 registrationStep = 1
-
-                // Reset checkbox after successful registration.
                 termsAndPrivacyAccepted = false
 
             } catch (e: Exception) {
@@ -611,7 +609,6 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
         }
     }
 
-    // Email login
     fun loginAccount() {
         val enteredEmail = loginEmail.trim()
         val enteredPassword = loginPassword
@@ -648,31 +645,53 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
         }
     }
 
-    // Password recovery
+    // New password recovery handler.
+    // Email works now; mobile remains available for future OTP implementation.
     fun sendPasswordRecovery() {
-        val recoveryEmail = loginEmail.trim()
+        val identifier = recoveryIdentifier.trim()
 
-        if (!validEmail(recoveryEmail)) {
+        if (identifier.isBlank()) {
             showMessage(
-                "Enter your registered email address first."
+                "Enter your registered email address or mobile number."
             )
+            return
+        }
+
+        if (!validEmail(identifier)) {
+            val looksLikeMobile = identifier.matches(
+                Regex("^[+0-9()\\s-]{7,}$")
+            )
+
+            if (looksLikeMobile) {
+                showMessage(
+                    "Mobile-number recovery is coming soon. Please use your registered email address for now."
+                )
+            } else {
+                showMessage(
+                    "Enter a valid email address or mobile number."
+                )
+            }
             return
         }
 
         isLoading = true
         message = ""
+        isSuccessMessage = false
 
         scope.launch {
             try {
                 NexoSupabase.client.auth.resetPasswordForEmail(
-                    email = recoveryEmail,
+                    email = identifier,
                     redirectUrl = NEXO_REDIRECT_URL
                 )
 
                 showMessage(
-                    "If an account exists for this email, a recovery email will be sent.",
+                    "If an account exists for this email, a recovery email will be sent. Check your inbox and spam folder.",
                     true
                 )
+
+                // Keep the email ready on the login screen.
+                loginEmail = identifier
 
             } catch (e: Exception) {
                 showMessage(
@@ -684,14 +703,39 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
         }
     }
 
-    // Show a legal document before showing the login/registration screen.
-    // Back from the document returns to the previous registration step.
+    // Legal document screen
     if (legalDocument != null) {
 
         LegalDocumentScreen(
             title = legalDocument ?: "Terms & Conditions",
             onBack = {
                 legalDocument = null
+            }
+        )
+
+    } else if (showForgotPassword) {
+
+        // Dedicated Forgot Password screen.
+        ForgotPasswordScreen(
+            identifier = recoveryIdentifier,
+            onIdentifierChange = {
+                recoveryIdentifier = it
+                message = ""
+            },
+            isLoading = isLoading,
+            message = message,
+            isSuccessMessage = isSuccessMessage,
+            onSendRecovery = {
+                sendPasswordRecovery()
+            },
+            onBackToLogin = {
+                if (validEmail(recoveryIdentifier)) {
+                    loginEmail = recoveryIdentifier.trim()
+                }
+
+                showForgotPassword = false
+                message = ""
+                isSuccessMessage = false
             }
         )
 
@@ -765,7 +809,12 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                         horizontalArrangement = Arrangement.End
                     ) {
                         TextButton(
-                            onClick = { sendPasswordRecovery() },
+                            onClick = {
+                                recoveryIdentifier = loginEmail
+                                message = ""
+                                isSuccessMessage = false
+                                showForgotPassword = true
+                            },
                             enabled = !isLoading
                         ) {
                             Text("Forgot password?")
@@ -848,7 +897,6 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
 
                     when (registrationStep) {
 
-                        // Step 1: Personal information
                         1 -> {
                             Text(
                                 "Personal Information",
@@ -952,7 +1000,6 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                             )
                         }
 
-                        // Step 2: Contact information
                         2 -> {
                             Text(
                                 "Contact Information",
@@ -1036,7 +1083,6 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                             )
                         }
 
-                        // Step 3: Password
                         3 -> {
                             Text(
                                 "Account Security",
@@ -1088,7 +1134,6 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                             Text("• At least one special character")
                         }
 
-                        // Step 4: Verification and review
                         4 -> {
                             Text(
                                 "Verification Method",
@@ -1192,7 +1237,6 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
 
                             Spacer(modifier = Modifier.height(8.dp))
 
-                            // One checkbox only, covering both documents.
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.Top
@@ -1217,7 +1261,6 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
 
                                     Spacer(modifier = Modifier.height(12.dp))
 
-                                    // Clickable Terms document link.
                                     Text(
                                         text = "View Terms & Conditions",
                                         color = MaterialTheme.colorScheme.primary,
@@ -1230,7 +1273,6 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
 
                                     Spacer(modifier = Modifier.height(8.dp))
 
-                                    // Clickable Privacy document link.
                                     Text(
                                         text = "View Privacy Policy",
                                         color = MaterialTheme.colorScheme.primary,
@@ -1360,8 +1402,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
     }
 
     // Searchable country dialog.
-    // It is hidden while a legal document is open.
-    if (countryDialogOpen && legalDocument == null) {
+    if (countryDialogOpen && legalDocument == null && !showForgotPassword) {
         Dialog(
             onDismissRequest = {
                 countryDialogOpen = false
@@ -1470,6 +1511,124 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                         Text("Close")
                     }
                 }
+            }
+        }
+    }
+}
+
+// Dedicated Forgot Password screen.
+@Composable
+private fun ForgotPasswordScreen(
+    identifier: String,
+    onIdentifierChange: (String) -> Unit,
+    isLoading: Boolean,
+    message: String,
+    isSuccessMessage: Boolean,
+    onSendRecovery: () -> Unit,
+    onBackToLogin: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Spacer(modifier = Modifier.height(48.dp))
+
+            Text(
+                text = "NEXO",
+                style = MaterialTheme.typography.displayMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+
+            Text("Your World. Your People.")
+
+            Spacer(modifier = Modifier.height(48.dp))
+
+            Text(
+                text = "Forgot Password?",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = "Enter the email address or mobile number registered with your NEXO account.",
+                style = MaterialTheme.typography.bodyMedium
+            )
+
+            Spacer(modifier = Modifier.height(28.dp))
+
+            OutlinedTextField(
+                value = identifier,
+                onValueChange = onIdentifierChange,
+                label = {
+                    Text("Registered email or mobile number")
+                },
+                placeholder = {
+                    Text("Email address or mobile number")
+                },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                enabled = !isLoading,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Text
+                )
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = "Email recovery is available now. Mobile-number recovery will be added soon.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Button(
+                onClick = onSendRecovery,
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !isLoading
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.height(20.dp),
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text("Send Recovery Link")
+                }
+            }
+
+            if (message.isNotBlank()) {
+                Spacer(modifier = Modifier.height(20.dp))
+
+                Text(
+                    text = message,
+                    color = if (isSuccessMessage) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.error
+                    },
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            TextButton(
+                onClick = onBackToLogin,
+                enabled = !isLoading
+            ) {
+                Text("Back to Log In")
             }
         }
     }
