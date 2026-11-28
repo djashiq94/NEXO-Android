@@ -167,7 +167,10 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(
-                    onClick = onLogout,
+                    onClick = {
+    showLogoutDialog = false
+    onLogout()
+},
                     enabled = !isLoggingOut
                 ) {
                     if (isLoggingOut) {
