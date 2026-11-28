@@ -42,13 +42,18 @@ jobs:
           test -f app/build.gradle.kts
           test -f app/src/main/java/com/nexo/community/MainActivity.kt
           echo "Project files verified successfully."
-
-      - name: Build fresh APK with detailed logs
+          
+      - name: Build fresh APK with Kotlin diagnostics
         id: build
         continue-on-error: true
         run: |
-          set -o pipefail
-          gradle -p . clean assembleDebug --stacktrace --info 2>&1 | tee build-log.txt
+          set +e
+          gradle -p . clean assembleDebug --stacktrace --info --console=plain 2>&1 | tee build-log.txt
+          BUILD_STATUS=${PIPESTATUS[0]}
+          echo "BUILD_STATUS=$BUILD_STATUS"
+          echo "========== KOTLIN COMPILATION ERRORS =========="
+          grep -n -E '(^e: |\.kt:[0-9]+:[0-9]+: error:|Unresolved reference|Expecting|Type mismatch|Overload resolution ambiguity)' build-log.txt || true
+          exit "$BUILD_STATUS"
 
       - name: Upload complete build log
         if: always()
