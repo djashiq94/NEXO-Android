@@ -1,4 +1,3 @@
-
 package com.nexo.community
 
 import android.content.Context
@@ -45,9 +44,14 @@ import androidx.compose.ui.window.Dialog
 import com.google.i18n.phonenumbers.PhoneNumberUtil
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import java.time.LocalDate
 import java.time.Period
 import java.util.Locale
@@ -55,11 +59,114 @@ import java.util.Locale
 private const val NEXO_REDIRECT_URL =
     "com.nexo.community://login-callback"
 
+private const val NEXO_AVAILABILITY_URL =
+    "https://ruerfdxpbywfyqtgzopi.supabase.co/functions/v1/nexo-registration-check"
+
+// Replace this with the SAME public publishable/anon key
+// already used in SupabaseClient.kt.
+// Never put a service-role key here.
+private const val NEXO_PUBLIC_KEY =
+    "sb_publishable_gJ-hFFeg5VaKAU6dFUn_GQ_JuUFbHvK"
+
 private data class NexoCountry(
     val region: String,
     val name: String,
     val callingCode: String
 )
+
+private data class AvailabilityResult(
+    val emailTaken: Boolean = false,
+    val mobileTaken: Boolean = false,
+    val error: String? = null
+)
+
+private suspend fun checkNexoRegistrationAvailability(
+    email: String,
+    mobile: String
+): AvailabilityResult = withContext(Dispatchers.IO) {
+
+    var connection: HttpURLConnection? = null
+
+    try {
+        if (
+            NEXO_PUBLIC_KEY ==
+            "PASTE_YOUR_EXISTING_PUBLISHABLE_KEY_HERE"
+        ) {
+            return@withContext AvailabilityResult(
+                error = "Add your existing Supabase public key in AuthScreen.kt first."
+            )
+        }
+
+        connection = (URL(NEXO_AVAILABILITY_URL)
+            .openConnection() as HttpURLConnection).apply {
+
+            requestMethod = "POST"
+            connectTimeout = 15000
+            readTimeout = 15000
+            doOutput = true
+
+            setRequestProperty(
+                "Content-Type",
+                "application/json"
+            )
+
+            setRequestProperty(
+                "apikey",
+                NEXO_PUBLIC_KEY
+            )
+        }
+
+        val requestBody = JSONObject().apply {
+            put("email", email.trim().lowercase(Locale.ROOT))
+            put("mobile", mobile.trim())
+        }
+
+        connection.outputStream.use { output ->
+            output.write(
+                requestBody.toString().toByteArray(Charsets.UTF_8)
+            )
+        }
+
+        val statusCode = connection.responseCode
+
+        val responseText = (
+            if (statusCode in 200..299) {
+                connection.inputStream
+            } else {
+                connection.errorStream
+            }
+        )?.bufferedReader()?.use { it.readText() } ?: ""
+
+        val response = JSONObject(responseText)
+
+        if (statusCode == 429) {
+            return@withContext AvailabilityResult(
+                error = "Too many checks. Please wait a minute and try again."
+            )
+        }
+
+        if (statusCode !in 200..299) {
+            return@withContext AvailabilityResult(
+                error = response.optString(
+                    "error",
+                    "Could not check registration availability. Please try again."
+                )
+            )
+        }
+
+        AvailabilityResult(
+            emailTaken = response.optBoolean("email_taken"),
+            mobileTaken = response.optBoolean("mobile_taken")
+        )
+
+    } catch (e: Exception) {
+        AvailabilityResult(
+            error = "Unable to check email and mobile availability. Check your internet connection and try again."
+        )
+    } finally {
+        connection?.disconnect()
+    }
+}
 
 private fun detectPhoneCountry(context: Context): String {
     val supported = Locale.getISOCountries().toSet()
@@ -106,7 +213,8 @@ private fun validateDateOfBirth(
     day: String
 ): String? {
     return try {
-        if (year.length != 4 ||
+        if (
+            year.length != 4 ||
             month.length !in 1..2 ||
             day.length !in 1..2
         ) {
@@ -172,7 +280,6 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
             .sortedBy { it.name }
     }
 
-    // Network country, SIM country, device locale, Bangladesh fallback
     var selectedRegion by remember {
         mutableStateOf(detectPhoneCountry(context))
     }
@@ -205,8 +312,10 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
 
-    var termsAccepted by remember { mutableStateOf(false) }
-    var privacyAccepted by remember { mutableStateOf(false) }
+    // One combined Terms + Privacy checkbox
+    var termsAndPrivacyAccepted by remember {
+        mutableStateOf(false)
+    }
 
     var verificationMethod by remember {
         mutableStateOf("email")
@@ -256,12 +365,16 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
         when (registrationStep) {
             1 -> {
                 if (!validPersonName(firstName.trim())) {
-                    showMessage("Enter a valid first name using English letters.")
+                    showMessage(
+                        "Enter a valid first name using English letters."
+                    )
                     return false
                 }
 
                 if (!validPersonName(lastName.trim())) {
-                    showMessage("Enter a valid last name using English letters.")
+                    showMessage(
+                        "Enter a valid last name using English letters."
+                    )
                     return false
                 }
 
@@ -284,7 +397,9 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                 }
 
                 if (getInternationalPhone() == null) {
-                    showMessage("Enter a valid mobile number for the selected country.")
+                    showMessage(
+                        "Enter a valid mobile number for the selected country."
+                    )
                     return false
                 }
             }
@@ -312,11 +427,62 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
         return true
     }
 
-    // Registration: one Supabase signup request only
+    // Check email and mobile availability
+    suspend fun performAvailabilityCheck(): Boolean {
+        val internationalPhone = getInternationalPhone()
+
+        if (internationalPhone == null) {
+            showMessage("Please enter a valid mobile number.")
+            return false
+        }
+
+        isLoading = true
+        message = ""
+
+        try {
+            val result = checkNexoRegistrationAvailability(
+                email = email.trim(),
+                mobile = internationalPhone
+            )
+
+            if (result.error != null) {
+                showMessage(result.error)
+                return false
+            }
+
+            if (result.emailTaken && result.mobileTaken) {
+                showMessage(
+                    "This email address and mobile number are already registered. Please log in or use different details."
+                )
+                return false
+            }
+
+            if (result.emailTaken) {
+                showMessage(
+                    "This email address is already registered. Please log in or use another email address."
+                )
+                return false
+            }
+
+            if (result.mobileTaken) {
+                showMessage(
+                    "This mobile number is already registered. Please use another mobile number."
+                )
+                return false
+            }
+
+            return true
+
+        } finally {
+            isLoading = false
+        }
+    }
+
+    // Registration: availability check, then one Supabase signup request
     fun registerAccount() {
-        if (!termsAccepted || !privacyAccepted) {
+        if (!termsAndPrivacyAccepted) {
             showMessage(
-                "You must accept the Terms and Conditions and Privacy Policy."
+                "You must accept the NEXO Terms and Conditions and Privacy Policy."
             )
             return
         }
@@ -335,23 +501,65 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
             return
         }
 
-        // Capture values before entering the Supabase builder.
         val signupEmail = email.trim()
         val signupPassword = password
         val signupFirstName = firstName.trim()
         val signupLastName = lastName.trim()
-        val signupDob = "%04d-%02d-%02d".format(
-            birthYear.toInt(),
-            birthMonth.toInt(),
-            birthDay.toInt()
-        )
+
+        val signupDob = try {
+            "%04d-%02d-%02d".format(
+                birthYear.toInt(),
+                birthMonth.toInt(),
+                birthDay.toInt()
+            )
+        } catch (_: Exception) {
+            showMessage("Please enter a valid date of birth.")
+            return
+        }
+
         val signupPhone = internationalPhone
 
-        isLoading = true
-        message = ""
-
         scope.launch {
+            isLoading = true
+            message = ""
+
             try {
+                // Recheck immediately before signup.
+                val availability =
+                    checkNexoRegistrationAvailability(
+                        email = signupEmail,
+                        mobile = signupPhone
+                    )
+
+                if (availability.error != null) {
+                    showMessage(availability.error)
+                    return@launch
+                }
+
+                if (
+                    availability.emailTaken &&
+                    availability.mobileTaken
+                ) {
+                    showMessage(
+                        "This email address and mobile number are already registered. Please log in or use different details."
+                    )
+                    return@launch
+                }
+
+                if (availability.emailTaken) {
+                    showMessage(
+                        "This email address is already registered. Please log in or use another email address."
+                    )
+                    return@launch
+                }
+
+                if (availability.mobileTaken) {
+                    showMessage(
+                        "This mobile number is already registered. Please use another mobile number."
+                    )
+                    return@launch
+                }
+
                 NexoSupabase.client.auth.signUpWith(
                     Email,
                     redirectUrl = NEXO_REDIRECT_URL
@@ -379,6 +587,8 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                 loginEmail = signupEmail
                 loginPassword = ""
                 registrationStep = 1
+
+                termsAndPrivacyAccepted = false
 
             } catch (e: Exception) {
                 showMessage(
@@ -432,7 +642,9 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
         val recoveryEmail = loginEmail.trim()
 
         if (!validEmail(recoveryEmail)) {
-            showMessage("Enter your registered email address first.")
+            showMessage(
+                "Enter your registered email address first."
+            )
             return
         }
 
@@ -517,7 +729,8 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                     label = { Text("Password") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
+                    visualTransformation =
+                        PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Password
                     )
@@ -559,7 +772,8 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                         isLogin = false
                         registrationStep = 1
                         message = ""
-                    }
+                    },
+                    enabled = !isLoading
                 ) {
                     Text("Create a new NEXO account")
                 }
@@ -653,12 +867,15 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement =
+                                Arrangement.spacedBy(8.dp)
                         ) {
                             OutlinedTextField(
                                 value = birthYear,
                                 onValueChange = {
-                                    birthYear = it.filter(Char::isDigit).take(4)
+                                    birthYear = it
+                                        .filter(Char::isDigit)
+                                        .take(4)
                                 },
                                 label = { Text("Year") },
                                 placeholder = { Text("2000") },
@@ -672,7 +889,9 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                             OutlinedTextField(
                                 value = birthMonth,
                                 onValueChange = {
-                                    birthMonth = it.filter(Char::isDigit).take(2)
+                                    birthMonth = it
+                                        .filter(Char::isDigit)
+                                        .take(2)
                                 },
                                 label = { Text("Month") },
                                 placeholder = { Text("01") },
@@ -686,7 +905,9 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                             OutlinedTextField(
                                 value = birthDay,
                                 onValueChange = {
-                                    birthDay = it.filter(Char::isDigit).take(2)
+                                    birthDay = it
+                                        .filter(Char::isDigit)
+                                        .take(2)
                                 },
                                 label = { Text("Day") },
                                 placeholder = { Text("01") },
@@ -806,7 +1027,8 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                             label = { Text("Password *") },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
-                            visualTransformation = PasswordVisualTransformation(),
+                            visualTransformation =
+                                PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Password
                             )
@@ -820,7 +1042,8 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                             label = { Text("Confirm password *") },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
-                            visualTransformation = PasswordVisualTransformation(),
+                            visualTransformation =
+                                PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Password
                             )
@@ -922,26 +1145,34 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                         )
 
                         Text("Name: $firstName $lastName")
-                        Text("Date of birth: $birthYear-$birthMonth-$birthDay")
+                        Text(
+                            "Date of birth: $birthYear-$birthMonth-$birthDay"
+                        )
                         Text("Email: $email")
-                        Text("Mobile: ${getInternationalPhone() ?: "Invalid number"}")
+                        Text(
+                            "Mobile: ${
+                                getInternationalPhone() ?: "Invalid number"
+                            }"
+                        )
 
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Checkbox(
-                                checked = termsAccepted,
-                                onCheckedChange = { termsAccepted = it }
+                                checked = termsAndPrivacyAccepted,
+                                onCheckedChange = {
+                                    termsAndPrivacyAccepted = it
+                                }
                             )
-                            Text("I accept the NEXO Terms and Conditions.")
-                        }
 
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(
-                                checked = privacyAccepted,
-                                onCheckedChange = { privacyAccepted = it }
-                            )
-                            Text("I have read and accept the Privacy Policy.")
+                            Column {
+                                Text(
+                                    "I agree to the NEXO Terms and Conditions"
+                                )
+                                Text("and Privacy Policy.")
+                            }
                         }
                     }
                 }
@@ -967,12 +1198,30 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
 
                     Button(
                         onClick = {
-                            if (registrationStep < 4) {
-                                if (validateCurrentStep()) {
-                                    registrationStep++
+                            when {
+                                registrationStep == 2 -> {
+                                    if (validateCurrentStep()) {
+                                        scope.launch {
+                                            val available =
+                                                performAvailabilityCheck()
+
+                                            if (available) {
+                                                registrationStep = 3
+                                                message = ""
+                                            }
+                                        }
+                                    }
                                 }
-                            } else {
-                                registerAccount()
+
+                                registrationStep < 4 -> {
+                                    if (validateCurrentStep()) {
+                                        registrationStep++
+                                    }
+                                }
+
+                                else -> {
+                                    registerAccount()
+                                }
                             }
                         },
                         modifier = Modifier.weight(1f),
@@ -987,6 +1236,8 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                             Text(
                                 if (registrationStep == 4) {
                                     "Create Account"
+                                } else if (registrationStep == 2) {
+                                    "Check & Continue"
                                 } else {
                                     "Continue"
                                 }
