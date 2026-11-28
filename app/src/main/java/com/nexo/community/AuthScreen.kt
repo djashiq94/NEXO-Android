@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.google.i18n.phonenumbers.PhoneNumberUtil
@@ -62,8 +63,7 @@ private const val NEXO_REDIRECT_URL =
 private const val NEXO_AVAILABILITY_URL =
     "https://ruerfdxpbywfyqtgzopi.supabase.co/functions/v1/nexo-registration-check"
 
-// Replace this with the SAME public publishable/anon key
-// already used in SupabaseClient.kt.
+// Keep the same public publishable/anon key used in SupabaseClient.kt.
 // Never put a service-role key here.
 private const val NEXO_PUBLIC_KEY =
     "sb_publishable_gJ-hFFeg5VaKAU6dFUn_GQ_JuUFbHvK"
@@ -256,6 +256,12 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
     val scope = rememberCoroutineScope()
     val phoneUtil = remember { PhoneNumberUtil.getInstance() }
 
+    // Controls Terms and Privacy Policy document navigation.
+    // These documents can be opened before the user logs in.
+    var legalDocument by remember {
+        mutableStateOf<String?>(null)
+    }
+
     // Worldwide country list
     val countries = remember {
         Locale.getISOCountries()
@@ -312,7 +318,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
 
-    // One combined Terms + Privacy checkbox
+    // ONE mandatory checkbox for both legal documents.
     var termsAndPrivacyAccepted by remember {
         mutableStateOf(false)
     }
@@ -480,9 +486,11 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
 
     // Registration: availability check, then one Supabase signup request
     fun registerAccount() {
+
+        // Mandatory single checkbox for both documents.
         if (!termsAndPrivacyAccepted) {
             showMessage(
-                "You must accept the NEXO Terms and Conditions and Privacy Policy."
+                "Please agree to the NEXO Terms & Conditions and acknowledge the Privacy Policy before creating your account."
             )
             return
         }
@@ -572,6 +580,8 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                         put("last_name", signupLastName)
                         put("date_of_birth", signupDob)
                         put("mobile", signupPhone)
+
+                        // Record the single combined acceptance.
                         put("terms_accepted", true)
                         put("terms_version", "1.0")
                         put("privacy_version", "1.0")
@@ -588,6 +598,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                 loginPassword = ""
                 registrationStep = 1
 
+                // Reset checkbox after successful registration.
                 termsAndPrivacyAccepted = false
 
             } catch (e: Exception) {
@@ -673,558 +684,99 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
         }
     }
 
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+    // Show a legal document before showing the login/registration screen.
+    // Back from the document returns to the previous registration step.
+    if (legalDocument != null) {
+
+        LegalDocumentScreen(
+            title = legalDocument ?: "Terms & Conditions",
+            onBack = {
+                legalDocument = null
+            }
+        )
+
+    } else {
+
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
         ) {
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Text(
-                text = "NEXO",
-                style = MaterialTheme.typography.displayMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-
-            Text("Your World. Your People.")
-
-            Spacer(modifier = Modifier.height(28.dp))
-
-            if (isLogin) {
-
-                Text(
-                    "Welcome back",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Text("Log in to your NEXO account.")
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                OutlinedTextField(
-                    value = loginEmail,
-                    onValueChange = { loginEmail = it },
-                    label = { Text("Email address") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Email
-                    )
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                OutlinedTextField(
-                    value = loginPassword,
-                    onValueChange = { loginPassword = it },
-                    label = { Text("Password") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    visualTransformation =
-                        PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Password
-                    )
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    TextButton(
-                        onClick = { sendPasswordRecovery() },
-                        enabled = !isLoading
-                    ) {
-                        Text("Forgot password?")
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Button(
-                    onClick = { loginAccount() },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !isLoading
-                ) {
-                    if (isLoading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.height(20.dp),
-                            strokeWidth = 2.dp
-                        )
-                    } else {
-                        Text("Log In")
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                TextButton(
-                    onClick = {
-                        isLogin = false
-                        registrationStep = 1
-                        message = ""
-                    },
-                    enabled = !isLoading
-                ) {
-                    Text("Create a new NEXO account")
-                }
-
-            } else {
-
                 Text(
-                    "Create your account",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Text(
-                    "Registration • Step $registrationStep of 4",
+                    text = "NEXO",
+                    style = MaterialTheme.typography.displayMedium,
+                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Text("Your World. Your People.")
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    listOf(
-                        "Personal",
-                        "Contact",
-                        "Security",
-                        "Verify"
-                    ).forEachIndexed { index, title ->
-                        Text(
-                            text = if (registrationStep == index + 1) {
-                                "● $title"
-                            } else {
-                                title
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (registrationStep == index + 1) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            }
+                Spacer(modifier = Modifier.height(28.dp))
+
+                if (isLogin) {
+
+                    Text(
+                        "Welcome back",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Text("Log in to your NEXO account.")
+
+                    Spacer(modifier = Modifier.height(24.dp))
+
+                    OutlinedTextField(
+                        value = loginEmail,
+                        onValueChange = { loginEmail = it },
+                        label = { Text("Email address") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Email
                         )
-                    }
-                }
+                    )
 
-                Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                when (registrationStep) {
-
-                    // Step 1: Personal information
-                    1 -> {
-                        Text(
-                            "Personal Information",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
+                    OutlinedTextField(
+                        value = loginPassword,
+                        onValueChange = { loginPassword = it },
+                        label = { Text("Password") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        visualTransformation =
+                            PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password
                         )
+                    )
 
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        OutlinedTextField(
-                            value = firstName,
-                            onValueChange = { firstName = it },
-                            label = { Text("First name *") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true
-                        )
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        OutlinedTextField(
-                            value = lastName,
-                            onValueChange = { lastName = it },
-                            label = { Text("Last name *") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true
-                        )
-
-                        Spacer(modifier = Modifier.height(20.dp))
-
-                        Text(
-                            "Date of birth",
-                            fontWeight = FontWeight.SemiBold
-                        )
-
-                        Text(
-                            "Your date of birth will remain private by default.",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement =
-                                Arrangement.spacedBy(8.dp)
-                        ) {
-                            OutlinedTextField(
-                                value = birthYear,
-                                onValueChange = {
-                                    birthYear = it
-                                        .filter(Char::isDigit)
-                                        .take(4)
-                                },
-                                label = { Text("Year") },
-                                placeholder = { Text("2000") },
-                                modifier = Modifier.weight(1.4f),
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Number
-                                )
-                            )
-
-                            OutlinedTextField(
-                                value = birthMonth,
-                                onValueChange = {
-                                    birthMonth = it
-                                        .filter(Char::isDigit)
-                                        .take(2)
-                                },
-                                label = { Text("Month") },
-                                placeholder = { Text("01") },
-                                modifier = Modifier.weight(1f),
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Number
-                                )
-                            )
-
-                            OutlinedTextField(
-                                value = birthDay,
-                                onValueChange = {
-                                    birthDay = it
-                                        .filter(Char::isDigit)
-                                        .take(2)
-                                },
-                                label = { Text("Day") },
-                                placeholder = { Text("01") },
-                                modifier = Modifier.weight(1f),
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Number
-                                )
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        Text(
-                            "You must be at least 13 years old to register. Additional parental consent may be required by applicable law.",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-
-                    // Step 2: Contact information
-                    2 -> {
-                        Text(
-                            "Contact Information",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        OutlinedTextField(
-                            value = email,
-                            onValueChange = { email = it },
-                            label = { Text("Email address *") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Email
-                            )
-                        )
-
-                        Spacer(modifier = Modifier.height(20.dp))
-
-                        Text(
-                            "Mobile number",
-                            fontWeight = FontWeight.SemiBold
-                        )
-
-                        Text(
-                            "The initial country is detected from your mobile network when available. You can also select another country.",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        OutlinedButton(
-                            onClick = {
-                                countrySearch = ""
-                                countryDialogOpen = true
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                "${selectedCountry?.name ?: "Select country"} " +
-                                    "(${selectedCountry?.callingCode ?: ""})"
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        OutlinedTextField(
-                            value = phoneNumber,
-                            onValueChange = {
-                                phoneNumber = it.filter { character ->
-                                    character.isDigit() ||
-                                        character == '+' ||
-                                        character == ' ' ||
-                                        character == '-' ||
-                                        character == '(' ||
-                                        character == ')'
-                                }
-                            },
-                            label = { Text("Mobile number *") },
-                            leadingIcon = {
-                                Text(
-                                    selectedCountry?.callingCode ?: "",
-                                    fontWeight = FontWeight.Bold
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Phone
-                            )
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Text(
-                            "Enter your number without the country code. NEXO will add the selected calling code.",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-
-                    // Step 3: Password
-                    3 -> {
-                        Text(
-                            "Account Security",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        OutlinedTextField(
-                            value = password,
-                            onValueChange = { password = it },
-                            label = { Text("Password *") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            visualTransformation =
-                                PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Password
-                            )
-                        )
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        OutlinedTextField(
-                            value = confirmPassword,
-                            onValueChange = { confirmPassword = it },
-                            label = { Text("Confirm password *") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            visualTransformation =
-                                PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Password
-                            )
-                        )
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        Text(
-                            "Password requirements:",
-                            fontWeight = FontWeight.SemiBold
-                        )
-
-                        Text("• At least 8 characters")
-                        Text("• At least one uppercase letter")
-                        Text("• At least one lowercase letter")
-                        Text("• At least one number")
-                        Text("• At least one special character")
-                    }
-
-                    // Step 4: Verification and review
-                    4 -> {
-                        Text(
-                            "Verification Method",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    verificationMethod = "email"
-                                },
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = verificationMethod == "email",
-                                onClick = {
-                                    verificationMethod = "email"
-                                }
-                            )
-
-                            Column {
-                                Text(
-                                    "Email verification",
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    email,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    verificationMethod = "mobile"
-                                },
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = verificationMethod == "mobile",
-                                onClick = {
-                                    verificationMethod = "mobile"
-                                }
-                            )
-
-                            Column {
-                                Text(
-                                    "Mobile OTP verification",
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    "SMS provider setup required",
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                        }
-
-                        if (verificationMethod == "mobile") {
-                            Text(
-                                "Mobile OTP is not available until an SMS provider is configured in Supabase. Select email verification to register now.",
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(20.dp))
-                        Divider()
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        Text(
-                            "Review your information",
-                            fontWeight = FontWeight.Bold
-                        )
-
-                        Text("Name: $firstName $lastName")
-                        Text(
-                            "Date of birth: $birthYear-$birthMonth-$birthDay"
-                        )
-                        Text("Email: $email")
-                        Text(
-                            "Mobile: ${
-                                getInternationalPhone() ?: "Invalid number"
-                            }"
-                        )
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Checkbox(
-                                checked = termsAndPrivacyAccepted,
-                                onCheckedChange = {
-                                    termsAndPrivacyAccepted = it
-                                }
-                            )
-
-                            Column {
-                                Text(
-                                    "I agree to the NEXO Terms and Conditions"
-                                )
-                                Text("and Privacy Policy.")
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    if (registrationStep > 1) {
-                        OutlinedButton(
-                            onClick = {
-                                registrationStep--
-                                message = ""
-                            },
-                            modifier = Modifier.weight(1f),
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(
+                            onClick = { sendPasswordRecovery() },
                             enabled = !isLoading
                         ) {
-                            Text("Back")
+                            Text("Forgot password?")
                         }
                     }
 
+                    Spacer(modifier = Modifier.height(12.dp))
+
                     Button(
-                        onClick = {
-                            when {
-                                registrationStep == 2 -> {
-                                    if (validateCurrentStep()) {
-                                        scope.launch {
-                                            val available =
-                                                performAvailabilityCheck()
-
-                                            if (available) {
-                                                registrationStep = 3
-                                                message = ""
-                                            }
-                                        }
-                                    }
-                                }
-
-                                registrationStep < 4 -> {
-                                    if (validateCurrentStep()) {
-                                        registrationStep++
-                                    }
-                                }
-
-                                else -> {
-                                    registerAccount()
-                                }
-                            }
-                        },
-                        modifier = Modifier.weight(1f),
+                        onClick = { loginAccount() },
+                        modifier = Modifier.fillMaxWidth(),
                         enabled = !isLoading
                     ) {
                         if (isLoading) {
@@ -1233,53 +785,583 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                                 strokeWidth = 2.dp
                             )
                         } else {
+                            Text("Log In")
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    TextButton(
+                        onClick = {
+                            isLogin = false
+                            registrationStep = 1
+                            termsAndPrivacyAccepted = false
+                            message = ""
+                        },
+                        enabled = !isLoading
+                    ) {
+                        Text("Create a new NEXO account")
+                    }
+
+                } else {
+
+                    Text(
+                        "Create your account",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Text(
+                        "Registration • Step $registrationStep of 4",
+                        color = MaterialTheme.colorScheme.primary
+                    )
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        listOf(
+                            "Personal",
+                            "Contact",
+                            "Security",
+                            "Verify"
+                        ).forEachIndexed { index, title ->
                             Text(
-                                if (registrationStep == 4) {
-                                    "Create Account"
-                                } else if (registrationStep == 2) {
-                                    "Check & Continue"
+                                text = if (registrationStep == index + 1) {
+                                    "● $title"
                                 } else {
-                                    "Continue"
+                                    title
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (registrationStep == index + 1) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
                                 }
                             )
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    when (registrationStep) {
+
+                        // Step 1: Personal information
+                        1 -> {
+                            Text(
+                                "Personal Information",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            OutlinedTextField(
+                                value = firstName,
+                                onValueChange = { firstName = it },
+                                label = { Text("First name *") },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true
+                            )
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            OutlinedTextField(
+                                value = lastName,
+                                onValueChange = { lastName = it },
+                                label = { Text("Last name *") },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true
+                            )
+
+                            Spacer(modifier = Modifier.height(20.dp))
+
+                            Text(
+                                "Date of birth",
+                                fontWeight = FontWeight.SemiBold
+                            )
+
+                            Text(
+                                "Your date of birth will remain private by default.",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement =
+                                    Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedTextField(
+                                    value = birthYear,
+                                    onValueChange = {
+                                        birthYear = it
+                                            .filter(Char::isDigit)
+                                            .take(4)
+                                    },
+                                    label = { Text("Year") },
+                                    placeholder = { Text("2000") },
+                                    modifier = Modifier.weight(1.4f),
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(
+                                        keyboardType = KeyboardType.Number
+                                    )
+                                )
+
+                                OutlinedTextField(
+                                    value = birthMonth,
+                                    onValueChange = {
+                                        birthMonth = it
+                                            .filter(Char::isDigit)
+                                            .take(2)
+                                    },
+                                    label = { Text("Month") },
+                                    placeholder = { Text("01") },
+                                    modifier = Modifier.weight(1f),
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(
+                                        keyboardType = KeyboardType.Number
+                                    )
+                                )
+
+                                OutlinedTextField(
+                                    value = birthDay,
+                                    onValueChange = {
+                                        birthDay = it
+                                            .filter(Char::isDigit)
+                                            .take(2)
+                                    },
+                                    label = { Text("Day") },
+                                    placeholder = { Text("01") },
+                                    modifier = Modifier.weight(1f),
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(
+                                        keyboardType = KeyboardType.Number
+                                    )
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            Text(
+                                "You must be at least 13 years old to register. Additional parental consent may be required by applicable law.",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+
+                        // Step 2: Contact information
+                        2 -> {
+                            Text(
+                                "Contact Information",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            OutlinedTextField(
+                                value = email,
+                                onValueChange = { email = it },
+                                label = { Text("Email address *") },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Email
+                                )
+                            )
+
+                            Spacer(modifier = Modifier.height(20.dp))
+
+                            Text(
+                                "Mobile number",
+                                fontWeight = FontWeight.SemiBold
+                            )
+
+                            Text(
+                                "The initial country is detected from your mobile network when available. You can also select another country.",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            OutlinedButton(
+                                onClick = {
+                                    countrySearch = ""
+                                    countryDialogOpen = true
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    "${selectedCountry?.name ?: "Select country"} " +
+                                        "(${selectedCountry?.callingCode ?: ""})"
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            OutlinedTextField(
+                                value = phoneNumber,
+                                onValueChange = {
+                                    phoneNumber = it.filter { character ->
+                                        character.isDigit() ||
+                                            character == '+' ||
+                                            character == ' ' ||
+                                            character == '-' ||
+                                            character == '(' ||
+                                            character == ')'
+                                    }
+                                },
+                                label = { Text("Mobile number *") },
+                                leadingIcon = {
+                                    Text(
+                                        selectedCountry?.callingCode ?: "",
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Phone
+                                )
+                            )
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            Text(
+                                "Enter your number without the country code. NEXO will add the selected calling code.",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+
+                        // Step 3: Password
+                        3 -> {
+                            Text(
+                                "Account Security",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            OutlinedTextField(
+                                value = password,
+                                onValueChange = { password = it },
+                                label = { Text("Password *") },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                visualTransformation =
+                                    PasswordVisualTransformation(),
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Password
+                                )
+                            )
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            OutlinedTextField(
+                                value = confirmPassword,
+                                onValueChange = { confirmPassword = it },
+                                label = { Text("Confirm password *") },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                visualTransformation =
+                                    PasswordVisualTransformation(),
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Password
+                                )
+                            )
+
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            Text(
+                                "Password requirements:",
+                                fontWeight = FontWeight.SemiBold
+                            )
+
+                            Text("• At least 8 characters")
+                            Text("• At least one uppercase letter")
+                            Text("• At least one lowercase letter")
+                            Text("• At least one number")
+                            Text("• At least one special character")
+                        }
+
+                        // Step 4: Verification and review
+                        4 -> {
+                            Text(
+                                "Verification Method",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        verificationMethod = "email"
+                                    },
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = verificationMethod == "email",
+                                    onClick = {
+                                        verificationMethod = "email"
+                                    }
+                                )
+
+                                Column {
+                                    Text(
+                                        "Email verification",
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        email,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        verificationMethod = "mobile"
+                                    },
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = verificationMethod == "mobile",
+                                    onClick = {
+                                        verificationMethod = "mobile"
+                                    }
+                                )
+
+                                Column {
+                                    Text(
+                                        "Mobile OTP verification",
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        "SMS provider setup required",
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                            }
+
+                            if (verificationMethod == "mobile") {
+                                Text(
+                                    "Mobile OTP is not available until an SMS provider is configured in Supabase. Select email verification to register now.",
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(20.dp))
+                            Divider()
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            Text(
+                                "Review your information",
+                                fontWeight = FontWeight.Bold
+                            )
+
+                            Text("Name: $firstName $lastName")
+                            Text(
+                                "Date of birth: $birthYear-$birthMonth-$birthDay"
+                            )
+                            Text("Email: $email")
+                            Text(
+                                "Mobile: ${
+                                    getInternationalPhone() ?: "Invalid number"
+                                }"
+                            )
+
+                            Spacer(modifier = Modifier.height(20.dp))
+                            Divider()
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            Text(
+                                "Terms & Conditions and Privacy Policy",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            // One checkbox only, covering both documents.
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Checkbox(
+                                    checked = termsAndPrivacyAccepted,
+                                    onCheckedChange = {
+                                        termsAndPrivacyAccepted = it
+                                        message = ""
+                                    }
+                                )
+
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(top = 12.dp)
+                                ) {
+                                    Text(
+                                        "I agree to the NEXO Terms & Conditions and confirm that I have read and understood the Privacy Policy.",
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+
+                                    Spacer(modifier = Modifier.height(12.dp))
+
+                                    // Clickable Terms document link.
+                                    Text(
+                                        text = "View Terms & Conditions",
+                                        color = MaterialTheme.colorScheme.primary,
+                                        textDecoration = TextDecoration.Underline,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        modifier = Modifier.clickable {
+                                            legalDocument = "Terms & Conditions"
+                                        }
+                                    )
+
+                                    Spacer(modifier = Modifier.height(8.dp))
+
+                                    // Clickable Privacy document link.
+                                    Text(
+                                        text = "View Privacy Policy",
+                                        color = MaterialTheme.colorScheme.primary,
+                                        textDecoration = TextDecoration.Underline,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        modifier = Modifier.clickable {
+                                            legalDocument = "Privacy Policy"
+                                        }
+                                    )
+                                }
+                            }
+
+                            if (!termsAndPrivacyAccepted) {
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                Text(
+                                    "This checkbox is mandatory to create your NEXO account.",
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(24.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        if (registrationStep > 1) {
+                            OutlinedButton(
+                                onClick = {
+                                    registrationStep--
+                                    message = ""
+                                },
+                                modifier = Modifier.weight(1f),
+                                enabled = !isLoading
+                            ) {
+                                Text("Back")
+                            }
+                        }
+
+                        Button(
+                            onClick = {
+                                when {
+                                    registrationStep == 2 -> {
+                                        if (validateCurrentStep()) {
+                                            scope.launch {
+                                                val available =
+                                                    performAvailabilityCheck()
+
+                                                if (available) {
+                                                    registrationStep = 3
+                                                    message = ""
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    registrationStep < 4 -> {
+                                        if (validateCurrentStep()) {
+                                            registrationStep++
+                                            message = ""
+                                        }
+                                    }
+
+                                    else -> {
+                                        registerAccount()
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                            enabled = !isLoading
+                        ) {
+                            if (isLoading) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.height(20.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Text(
+                                    if (registrationStep == 4) {
+                                        "Create Account"
+                                    } else if (registrationStep == 2) {
+                                        "Check & Continue"
+                                    } else {
+                                        "Continue"
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    TextButton(
+                        onClick = {
+                            isLogin = true
+                            registrationStep = 1
+                            termsAndPrivacyAccepted = false
+                            message = ""
+                        },
+                        enabled = !isLoading
+                    ) {
+                        Text("Already have an account? Log in")
+                    }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                if (message.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                TextButton(
-                    onClick = {
-                        isLogin = true
-                        registrationStep = 1
-                        message = ""
-                    },
-                    enabled = !isLoading
-                ) {
-                    Text("Already have an account? Log in")
+                    Text(
+                        text = message,
+                        color = if (isSuccessMessage) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.error
+                        },
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                 }
+
+                Spacer(modifier = Modifier.height(32.dp))
             }
-
-            if (message.isNotBlank()) {
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Text(
-                    text = message,
-                    color = if (isSuccessMessage) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.error
-                    },
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-
-            Spacer(modifier = Modifier.height(32.dp))
         }
     }
 
-    // Searchable country dialog
-    if (countryDialogOpen) {
+    // Searchable country dialog.
+    // It is hidden while a legal document is open.
+    if (countryDialogOpen && legalDocument == null) {
         Dialog(
             onDismissRequest = {
                 countryDialogOpen = false
