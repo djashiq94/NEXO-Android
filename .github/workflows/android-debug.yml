@@ -41,9 +41,23 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f app/src/main/java/com/nexo/community/MainActivity.kt
+          test -f NEXO-Android-Icon-Resources.zip
           echo "Project files verified successfully."
 
-      - name: Build fresh APK with Kotlin diagnostics
+      - name: Install NEXO icon resources
+        run: |
+          unzip -o NEXO-Android-Icon-Resources.zip -d .
+
+          echo "Checking launcher icon resources..."
+          test -f app/src/main/res/mipmap-mdpi/ic_launcher.png
+          test -f app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          test -f app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+          test -f app/src/main/res/drawable-nodpi/ic_launcher_foreground.png
+          test -f app/src/main/res/values/nexo_icon_colors.xml
+
+          echo "NEXO icon resources installed successfully."
+
+      - name: Build APK with Kotlin diagnostics
         id: build
         continue-on-error: true
         shell: bash
@@ -86,3 +100,4 @@ jobs:
             echo "NEXO APK build failed. Download NEXO-build-log to inspect the error."
             exit 1
           fi
+          
