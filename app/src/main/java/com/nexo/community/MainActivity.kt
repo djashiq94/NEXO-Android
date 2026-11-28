@@ -1,4 +1,3 @@
-
 package com.nexo.community
 
 import android.content.Intent
@@ -106,8 +105,10 @@ private enum class Tab(val label: String) {
     Discover("Discover"),
     Groups("Groups"),
     Notifications("Alerts"),
-    Profile("Profile")
+    Profile("Profile"),
+    Settings("Settings")
 }
+
 
 @Composable
 private fun NexoApp(
@@ -119,6 +120,9 @@ private fun NexoApp(
     var selected by remember { mutableStateOf(Tab.Home) }
     var dark by remember { mutableStateOf(false) }
     var authenticated by remember { mutableStateOf(false) }
+
+    // Holds the legal document currently being viewed.
+    var legalDocument by remember { mutableStateOf<String?>(null) }
 
     val colorScheme = if (dark) {
         darkColorScheme(
@@ -167,66 +171,114 @@ private fun NexoApp(
             else -> {
                 Scaffold(
                     containerColor = MaterialTheme.colorScheme.background,
+
                     bottomBar = {
-                        NavigationBar {
-                            Tab.values().forEach { tab ->
-                                NavigationBarItem(
-                                    selected = selected == tab,
-                                    onClick = { selected = tab },
-                                    icon = {
-                                        Icon(
-                                            when (tab) {
-                                                Tab.Home -> Icons.Default.Home
-                                                Tab.Discover -> Icons.Default.Explore
-                                                Tab.Groups -> Icons.Default.Groups
-                                                Tab.Notifications -> Icons.Default.Notifications
-                                                Tab.Profile -> Icons.Default.Person
-                                            },
-                                            contentDescription = tab.label
-                                        )
-                                    },
-                                    label = {
-                                        Text(tab.label)
-                                    }
-                                )
+                        // Hide bottom navigation while viewing a legal document.
+                        if (legalDocument == null) {
+                            NavigationBar {
+                                Tab.values().forEach { tab ->
+                                    NavigationBarItem(
+                                        selected = selected == tab,
+                                        onClick = {
+                                            selected = tab
+                                        },
+                                        icon = {
+                                            Icon(
+                                                when (tab) {
+                                                    Tab.Home -> Icons.Default.Home
+                                                    Tab.Discover -> Icons.Default.Explore
+                                                    Tab.Groups -> Icons.Default.Groups
+                                                    Tab.Notifications -> Icons.Default.Notifications
+                                                    Tab.Profile -> Icons.Default.Person
+                                                    Tab.Settings -> Icons.Default.Settings
+                                                },
+                                                contentDescription = tab.label
+                                            )
+                                        },
+                                        label = {
+                                            Text(tab.label)
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
                 ) { padding ->
+
                     Column(
                         Modifier
                             .fillMaxSize()
                             .padding(padding)
                     ) {
-                        NexoTopBar(
-                            dark = dark,
-                            onThemeToggle = {
-                                dark = !dark
+
+                        // Legal document screen.
+                        if (legalDocument != null) {
+
+                            LegalDocumentScreen(
+                                title = legalDocument!!,
+                                onBack = {
+                                    legalDocument = null
+                                }
+                            )
+
+                        } else {
+
+                            NexoTopBar(
+                                dark = dark,
+                                onThemeToggle = {
+                                    dark = !dark
+                                }
+                            )
+
+                            when (selected) {
+
+                                Tab.Home -> {
+                                    FeedScreen()
+                                }
+
+                                Tab.Discover -> {
+                                    SimpleScreen(
+                                        "Discover NEXO",
+                                        "Find people, communities, events and topics.",
+                                        Icons.Default.Explore
+                                    )
+                                }
+
+                                Tab.Groups -> {
+                                    SimpleScreen(
+                                        "Your communities",
+                                        "Groups and community spaces will appear here.",
+                                        Icons.Default.Groups
+                                    )
+                                }
+
+                                Tab.Notifications -> {
+                                    SimpleScreen(
+                                        "Notifications",
+                                        "Friend requests, replies, reactions and updates will appear here.",
+                                        Icons.Default.Notifications
+                                    )
+                                }
+
+                                Tab.Profile -> {
+                                    ProfileScreen()
+                                }
+
+                                Tab.Settings -> {
+                                    SettingsScreen(
+                                        onOpenTerms = {
+                                            legalDocument = "Terms & Conditions"
+                                        },
+                                        onOpenPrivacy = {
+                                            legalDocument = "Privacy Policy"
+                                        },
+                                        darkMode = dark,
+                                        onDarkModeChange = {
+                                            dark = it
+                                        }
+                                    )
+                                }
                             }
-                        )
-
-                        when (selected) {
-                            Tab.Home -> FeedScreen()
-
-                            Tab.Discover -> SimpleScreen(
-                                "Discover NEXO",
-                                "Find people, communities, events and topics.",
-                                Icons.Default.Explore
-                            )
-
-                            Tab.Groups -> SimpleScreen(
-                                "Your communities",
-                                "Groups and community spaces will appear here.",
-                                Icons.Default.Groups
-                            )
-
-                            Tab.Notifications -> SimpleScreen(
-                                "Notifications",
-                                "Friend requests, replies, reactions and updates will appear here.",
-                                Icons.Default.Notifications
-                            )
-
-                            Tab.Profile -> ProfileScreen()
                         }
                     }
                 }
