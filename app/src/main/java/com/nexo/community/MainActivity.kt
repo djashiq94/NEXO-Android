@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -21,6 +22,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.jan.supabase.auth.auth
@@ -38,6 +41,9 @@ class MainActivity : ComponentActivity() {
     private val verificationCompleted = mutableStateOf(false)
     private val verificationError = mutableStateOf<String?>(null)
 
+    // Password recovery has its own screen.
+    private val passwordRecoveryRequested = mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -47,10 +53,19 @@ class MainActivity : ComponentActivity() {
             NexoApp(
                 verificationCompleted = verificationCompleted.value,
                 verificationError = verificationError.value,
+                passwordRecoveryRequested = passwordRecoveryRequested.value,
+
                 onContinueAfterVerification = {
                     verificationCompleted.value = false
                 },
+
                 onDismissVerificationError = {
+                    verificationError.value = null
+                },
+
+                onPasswordRecoveryCompleted = {
+                    passwordRecoveryRequested.value = false
+                    verificationCompleted.value = false
                     verificationError.value = null
                 }
             )
@@ -72,6 +87,15 @@ class MainActivity : ComponentActivity() {
             "https://nexo.invalid/?${callbackUri?.fragment.orEmpty()}"
         )
 
+        // Supabase recovery links identify themselves with type=recovery.
+        // This can be in the URL query or fragment.
+        val authType =
+            callbackUri?.getQueryParameter("type")
+                ?: fragmentUri.getQueryParameter("type")
+
+        val isPasswordRecovery =
+            authType.equals("recovery", ignoreCase = true)
+
         val errorDescription =
             callbackUri?.getQueryParameter("error_description")
                 ?: fragmentUri.getQueryParameter("error_description")
@@ -79,6 +103,8 @@ class MainActivity : ComponentActivity() {
                 ?: fragmentUri.getQueryParameter("error")
 
         if (!errorDescription.isNullOrBlank()) {
+
+            passwordRecoveryRequested.value = false
             verificationCompleted.value = false
 
             verificationError.value =
@@ -86,17 +112,27 @@ class MainActivity : ComponentActivity() {
                     errorDescription.contains("expired", ignoreCase = true) ||
                     errorDescription.contains("otp", ignoreCase = true)
                 ) {
-                    "This verification link has expired or is no longer valid. Please request a new verification email."
+                    "This link has expired or is no longer valid. Please request a new email link."
                 } else {
-                    "We couldn't verify your email. Please try again with a new verification link."
+                    "We couldn't complete this request. Please try again with a new email link."
                 }
         }
 
         NexoSupabase.client.handleDeeplinks(
             intent = intent,
+
             onSessionSuccess = {
-                verificationCompleted.value = true
-                verificationError.value = null
+                if (isPasswordRecovery) {
+                    // Do not show the email verification screen.
+                    passwordRecoveryRequested.value = true
+                    verificationCompleted.value = false
+                    verificationError.value = null
+                } else {
+                    // Normal email confirmation.
+                    verificationCompleted.value = true
+                    verificationError.value = null
+                    passwordRecoveryRequested.value = false
+                }
             }
         )
     }
@@ -121,8 +157,10 @@ private enum class AuthUiState {
 private fun NexoApp(
     verificationCompleted: Boolean,
     verificationError: String?,
+    passwordRecoveryRequested: Boolean,
     onContinueAfterVerification: () -> Unit,
-    onDismissVerificationError: () -> Unit
+    onDismissVerificationError: () -> Unit,
+    onPasswordRecoveryCompleted: () -> Unit
 ) {
     var selected by remember { mutableStateOf(Tab.Home) }
     var dark by remember { mutableStateOf(false) }
@@ -162,14 +200,11 @@ private fun NexoApp(
                 }
 
                 SessionStatus.Initializing -> {
-                    // Only show loading during the initial app startup.
-                    // Do not sign out a user when Android temporarily
-                    // resets the session status in the background.
+                    // Only show loading during initial app startup.
                 }
 
                 is SessionStatus.RefreshFailure -> {
-                    // Supabase may retry a failed refresh.
-                    // Keep the current UI state while it retries.
+                    // Keep the current UI while Supabase handles refresh.
                 }
             }
         }
@@ -196,19 +231,31 @@ private fun NexoApp(
 
         when {
 
+            // Recovery errors must be visible.
+            verificationError != null -> {
+                VerificationErrorScreen(
+                    message = verificationError,
+                    onBackToSignIn = onDismissVerificationError
+                )
+            }
+
+            // Password recovery takes priority over normal login
+            // and email verification.
+            passwordRecoveryRequested -> {
+                PasswordRecoveryScreen(
+                    onCompleted = {
+                        selected = Tab.Home
+                        onPasswordRecoveryCompleted()
+                    }
+                )
+            }
+
             verificationCompleted -> {
                 EmailVerifiedScreen {
                     authUiState = AuthUiState.SignedIn
                     selected = Tab.Home
                     onContinueAfterVerification()
                 }
-            }
-
-            verificationError != null -> {
-                VerificationErrorScreen(
-                    message = verificationError,
-                    onBackToSignIn = onDismissVerificationError
-                )
             }
 
             authUiState == AuthUiState.Loading -> {
@@ -358,6 +405,205 @@ private fun NexoApp(
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PasswordRecoveryScreen(
+    onCompleted: () -> Unit
+) {
+    var newPassword by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+
+    var isLoading by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf("") }
+
+    val scope = rememberCoroutineScope()
+
+    val passwordPattern = remember {
+        Regex(
+            "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z0-9]).{8,}$"
+        )
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+
+            Text(
+                "NEXO",
+                style = MaterialTheme.typography.displayMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+
+            Spacer(Modifier.height(24.dp))
+
+            Icon(
+                Icons.Default.LockReset,
+                contentDescription = "Reset password",
+                modifier = Modifier.size(64.dp),
+                tint = MaterialTheme.colorScheme.primary
+            )
+
+            Spacer(Modifier.height(20.dp))
+
+            Text(
+                "Create a New Password",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold
+            )
+
+            Spacer(Modifier.height(10.dp))
+
+            Text(
+                "Enter a new password for your NEXO account.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(Modifier.height(26.dp))
+
+            OutlinedTextField(
+                value = newPassword,
+                onValueChange = {
+                    newPassword = it
+                    errorMessage = ""
+                },
+                label = { Text("New password") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                enabled = !isLoading,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Password
+                )
+            )
+
+            Spacer(Modifier.height(14.dp))
+
+            OutlinedTextField(
+                value = confirmPassword,
+                onValueChange = {
+                    confirmPassword = it
+                    errorMessage = ""
+                },
+                label = { Text("Confirm new password") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                enabled = !isLoading,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Password
+                )
+            )
+
+            Spacer(Modifier.height(18.dp))
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                )
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp)
+                ) {
+                    Text(
+                        "Password requirements",
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    Spacer(Modifier.height(6.dp))
+
+                    Text("• At least 8 characters")
+                    Text("• At least one uppercase letter")
+                    Text("• At least one lowercase letter")
+                    Text("• At least one number")
+                    Text("• At least one special character")
+                }
+            }
+
+            if (errorMessage.isNotBlank()) {
+                Spacer(Modifier.height(16.dp))
+
+                Text(
+                    errorMessage,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+
+            Spacer(Modifier.height(24.dp))
+
+            Button(
+                onClick = {
+
+                    when {
+                        !passwordPattern.matches(newPassword) -> {
+                            errorMessage =
+                                "Your password does not meet all the requirements."
+                        }
+
+                        newPassword != confirmPassword -> {
+                            errorMessage = "Passwords do not match."
+                        }
+
+                        else -> {
+                            scope.launch {
+                                isLoading = true
+                                errorMessage = ""
+
+                                try {
+                                    // The recovery deep link must have
+                                    // established an authenticated session.
+                                    NexoSupabase.client.auth.updateUser {
+                                        password = newPassword
+                                    }
+
+                                    // Clear the recovery session and return
+                                    // the user to the normal login screen.
+                                    NexoSupabase.client.auth.signOut()
+
+                                    onCompleted()
+
+                                } catch (e: Exception) {
+                                    errorMessage =
+                                        e.message
+                                            ?: "Password could not be updated. Your recovery link may have expired. Please request a new one."
+                                } finally {
+                                    isLoading = false
+                                }
+                            }
+                        }
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp),
+                enabled = !isLoading,
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(21.dp),
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text(
+                        "Update Password",
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }
