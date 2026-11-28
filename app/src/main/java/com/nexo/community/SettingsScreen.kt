@@ -8,7 +8,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -19,8 +19,14 @@ fun SettingsScreen(
     onOpenTerms: () -> Unit,
     onOpenPrivacy: () -> Unit,
     darkMode: Boolean,
-    onDarkModeChange: (Boolean) -> Unit
+    onDarkModeChange: (Boolean) -> Unit,
+    onLogout: () -> Unit,
+    isLoggingOut: Boolean,
+    logoutError: String?,
+    onDismissLogoutError: () -> Unit
 ) {
+    var showLogoutDialog by remember { mutableStateOf(false) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -124,6 +130,87 @@ fun SettingsScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+
+        SettingsSection(title = "Account Actions") {
+            SettingsItem(
+                icon = Icons.Default.Logout,
+                title = "Log out",
+                description = "Sign out of your NEXO account on this device.",
+                onClick = {
+                    showLogoutDialog = true
+                }
+            )
+        }
+    }
+
+    if (showLogoutDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                if (!isLoggingOut) {
+                    showLogoutDialog = false
+                }
+            },
+            icon = {
+                Icon(
+                    Icons.Default.Logout,
+                    contentDescription = null
+                )
+            },
+            title = {
+                Text("Log out of NEXO?")
+            },
+            text = {
+                Text(
+                    "Are you sure you want to log out? " +
+                        "You will need to sign in again to access your account."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = onLogout,
+                    enabled = !isLoggingOut
+                ) {
+                    if (isLoggingOut) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Text(
+                            "Log out",
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showLogoutDialog = false
+                    },
+                    enabled = !isLoggingOut
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    if (logoutError != null) {
+        AlertDialog(
+            onDismissRequest = onDismissLogoutError,
+            title = {
+                Text("Logout unsuccessful")
+            },
+            text = {
+                Text(logoutError)
+            },
+            confirmButton = {
+                TextButton(onClick = onDismissLogoutError) {
+                    Text("OK")
+                }
+            }
+        )
     }
 }
 
