@@ -1,21 +1,140 @@
 
 package com.nexo.community
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+
+private data class PreparedPhoto(
+    val bytes: ByteArray,
+    val bitmap: Bitmap
+)
+
+private fun preparePhoto(
+    context: Context,
+    uri: Uri
+): PreparedPhoto {
+    val resolver = context.contentResolver
+
+    val bounds = BitmapFactory.Options().apply {
+        inJustDecodeBounds = true
+    }
+
+    resolver.openInputStream(uri)?.use {
+        BitmapFactory.decodeStream(it, null, bounds)
+    } ?: throw IllegalStateException("Unable to open selected image.")
+
+    require(bounds.outWidth > 0 && bounds.outHeight > 0) {
+        "The selected image could not be read."
+    }
+
+    var sampleSize = 1
+
+    while (
+        bounds.outWidth / sampleSize > 2000 ||
+        bounds.outHeight / sampleSize > 2000
+    ) {
+        sampleSize *= 2
+    }
+
+    val options = BitmapFactory.Options().apply {
+        inSampleSize = sampleSize
+    }
+
+    var bitmap = resolver.openInputStream(uri)?.use {
+        BitmapFactory.decodeStream(it, null, options)
+    } ?: throw IllegalStateException("Unable to decode selected image.")
+
+    val maxDimension = 1600
+
+    if (bitmap.width > maxDimension || bitmap.height > maxDimension) {
+        val scale = minOf(
+            maxDimension.toFloat() / bitmap.width,
+            maxDimension.toFloat() / bitmap.height
+        )
+
+        val resized = Bitmap.createScaledBitmap(
+            bitmap,
+            (bitmap.width * scale).toInt().coerceAtLeast(1),
+            (bitmap.height * scale).toInt().coerceAtLeast(1),
+            true
+        )
+
+        if (resized !== bitmap) {
+            bitmap.recycle()
+        }
+
+        bitmap = resized
+    }
+
+    var quality = 90
+    var bytes: ByteArray
+
+    while (true) {
+        val output = ByteArrayOutputStream()
+
+        bitmap.compress(
+            Bitmap.CompressFormat.JPEG,
+            quality,
+            output
+        )
+
+        bytes = output.toByteArray()
+
+        if (bytes.size <= 1_800_000) {
+            break
+        }
+
+        if (quality > 50) {
+            quality -= 10
+        } else {
+            val smaller = Bitmap.createScaledBitmap(
+                bitmap,
+                (bitmap.width * 0.8f).toInt().coerceAtLeast(1),
+                (bitmap.height * 0.8f).toInt().coerceAtLeast(1),
+                true
+            )
+
+            if (smaller !== bitmap) {
+                bitmap.recycle()
+            }
+
+            bitmap = smaller
+            quality = 80
+        }
+    }
+
+    return PreparedPhoto(bytes, bitmap)
+}
 
 @Composable
 fun EditProfileScreen(
     onBack: () -> Unit = {},
     onSaved: () -> Unit = {}
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+
     var profile by remember { mutableStateOf<NexoProfile?>(null) }
 
     var firstName by remember { mutableStateOf("") }
@@ -25,12 +144,69 @@ fun EditProfileScreen(
     var city by remember { mutableStateOf("") }
     var hometown by remember { mutableStateOf("") }
 
+    var profilePhotoBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var coverPhotoBytes by remember { mutableStateOf<ByteArray?>(null) }
+
+    var profilePreview by remember { mutableStateOf<Bitmap?>(null) }
+    var coverPreview by remember { mutableStateOf<Bitmap?>(null) }
+
     var isLoading by remember { mutableStateOf(true) }
     var isSaving by remember { mutableStateOf(false) }
+    var isUploadingProfile by remember { mutableStateOf(false) }
+    var isUploadingCover by remember { mutableStateOf(false) }
+
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var successMessage by remember { mutableStateOf<String?>(null) }
 
     val scope = rememberCoroutineScope()
+
+    val profilePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    errorMessage = null
+                    successMessage = null
+
+                    val prepared = withContext(Dispatchers.IO) {
+                        preparePhoto(context, uri)
+                    }
+
+                    profilePhotoBytes = prepared.bytes
+                    profilePreview = prepared.bitmap
+                    successMessage = "Profile photo selected. Tap Upload Profile Photo."
+                } catch (e: Exception) {
+                    errorMessage = e.message
+                        ?: "Unable to prepare profile photo."
+                }
+            }
+        }
+    }
+
+    val coverPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    errorMessage = null
+                    successMessage = null
+
+                    val prepared = withContext(Dispatchers.IO) {
+                        preparePhoto(context, uri)
+                    }
+
+                    coverPhotoBytes = prepared.bytes
+                    coverPreview = prepared.bitmap
+                    successMessage = "Cover photo selected. Tap Upload Cover Photo."
+                } catch (e: Exception) {
+                    errorMessage = e.message
+                        ?: "Unable to prepare cover photo."
+                }
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         try {
@@ -75,6 +251,173 @@ fun EditProfileScreen(
                 Text("Back")
             }
         } else {
+
+            // Profile photo section
+            Text(
+                text = "Profile Picture",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                if (profilePreview != null) {
+                    Image(
+                        bitmap = profilePreview!!.asImageBitmap(),
+                        contentDescription = "Selected profile picture",
+                        modifier = Modifier
+                            .size(120.dp)
+                            .clip(CircleShape)
+                    )
+                } else {
+                    Surface(
+                        modifier = Modifier
+                            .size(120.dp)
+                            .clip(CircleShape),
+                        color = MaterialTheme.colorScheme.secondaryContainer
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text("No new photo")
+                        }
+                    }
+                }
+            }
+
+            OutlinedButton(
+                onClick = {
+                    profilePicker.launch("image/*")
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !isUploadingProfile && !isUploadingCover
+            ) {
+                Text("Choose Profile Picture")
+            }
+
+            Button(
+                onClick = {
+                    val bytes = profilePhotoBytes ?: return@Button
+
+                    scope.launch {
+                        isUploadingProfile = true
+                        errorMessage = null
+                        successMessage = null
+
+                        try {
+                            ProfileRepository.uploadProfilePhoto(bytes)
+                            profilePhotoBytes = null
+                            successMessage = "Profile picture uploaded successfully."
+                        } catch (e: Exception) {
+                            errorMessage = e.message
+                                ?: "Unable to upload profile picture."
+                        } finally {
+                            isUploadingProfile = false
+                        }
+                    }
+                },
+                enabled = profilePhotoBytes != null &&
+                    !isUploadingProfile &&
+                    !isUploadingCover,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                if (isUploadingProfile) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text("Upload Profile Photo")
+                }
+            }
+
+            HorizontalDivider()
+
+            // Cover photo section
+            Text(
+                text = "Cover Photo",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+
+            if (coverPreview != null) {
+                Image(
+                    bitmap = coverPreview!!.asImageBitmap(),
+                    contentDescription = "Selected cover photo",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(170.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                )
+            } else {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(120.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("No new cover photo")
+                    }
+                }
+            }
+
+            OutlinedButton(
+                onClick = {
+                    coverPicker.launch("image/*")
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !isUploadingProfile && !isUploadingCover
+            ) {
+                Text("Choose Cover Photo")
+            }
+
+            Button(
+                onClick = {
+                    val bytes = coverPhotoBytes ?: return@Button
+
+                    scope.launch {
+                        isUploadingCover = true
+                        errorMessage = null
+                        successMessage = null
+
+                        try {
+                            ProfileRepository.uploadCoverPhoto(bytes)
+                            coverPhotoBytes = null
+                            successMessage = "Cover photo uploaded successfully."
+                        } catch (e: Exception) {
+                            errorMessage = e.message
+                                ?: "Unable to upload cover photo."
+                        } finally {
+                            isUploadingCover = false
+                        }
+                    }
+                },
+                enabled = coverPhotoBytes != null &&
+                    !isUploadingProfile &&
+                    !isUploadingCover,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                if (isUploadingCover) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text("Upload Cover Photo")
+                }
+            }
+
+            HorizontalDivider()
+
+            // Existing profile information
+            Text(
+                text = "Personal Information",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+
             OutlinedTextField(
                 value = firstName,
                 onValueChange = { firstName = it },
@@ -208,7 +551,9 @@ fun EditProfileScreen(
                         }
                     }
                 },
-                enabled = !isSaving,
+                enabled = !isSaving &&
+                    !isUploadingProfile &&
+                    !isUploadingCover,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 if (isSaving) {
@@ -223,7 +568,9 @@ fun EditProfileScreen(
 
             OutlinedButton(
                 onClick = onBack,
-                enabled = !isSaving,
+                enabled = !isSaving &&
+                    !isUploadingProfile &&
+                    !isUploadingCover,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Cancel")
