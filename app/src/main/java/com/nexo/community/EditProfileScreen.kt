@@ -36,31 +36,36 @@ private fun preparePhoto(
     context: Context,
     uri: Uri
 ): PreparedPhoto {
-    val resolver = context.contentResolver
 
-    fun decodeImage(options: BitmapFactory.Options): Bitmap {
-        val stream = resolver.openInputStream(uri)
-            ?: throw IllegalStateException(
-                "Android could not access this image. Please select another photo."
-            )
-
-        return stream.use {
-            BitmapFactory.decodeStream(it, null, options)
-        } ?: throw IllegalStateException(
-            "This image format could not be decoded. Please choose a JPG, PNG or WebP image."
+    // Read the selected Gallery image completely into memory.
+    val imageBytes = context.contentResolver
+        .openInputStream(uri)
+        ?.use { it.readBytes() }
+        ?: throw IllegalStateException(
+            "Unable to read the selected image from Gallery."
         )
+
+    require(imageBytes.isNotEmpty()) {
+        "Gallery returned an empty image. Please select another photo."
     }
 
+    // Read image dimensions without creating a full bitmap.
     val bounds = BitmapFactory.Options().apply {
         inJustDecodeBounds = true
     }
 
-    decodeImage(bounds).recycle()
+    BitmapFactory.decodeByteArray(
+        imageBytes,
+        0,
+        imageBytes.size,
+        bounds
+    )
 
     require(bounds.outWidth > 0 && bounds.outHeight > 0) {
-        "The selected image is invalid or unsupported."
+        "Android could not recognize this image. Please try another JPG or PNG."
     }
 
+    // Reduce memory usage for large photos.
     var sampleSize = 1
 
     while (
@@ -70,16 +75,23 @@ private fun preparePhoto(
         sampleSize *= 2
     }
 
-    var bitmap = decodeImage(
+    var bitmap = BitmapFactory.decodeByteArray(
+        imageBytes,
+        0,
+        imageBytes.size,
         BitmapFactory.Options().apply {
             inSampleSize = sampleSize
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
+    ) ?: throw IllegalStateException(
+        "Image data was received, but Android could not decode it. Please try another photo."
     )
 
+    // Resize to a maximum dimension of 1600 pixels.
     val maxDimension = 1600
 
     if (bitmap.width > maxDimension || bitmap.height > maxDimension) {
+
         val scale = minOf(
             maxDimension.toFloat() / bitmap.width,
             maxDimension.toFloat() / bitmap.height
@@ -92,23 +104,37 @@ private fun preparePhoto(
             true
         )
 
-        if (resized !== bitmap) bitmap.recycle()
+        if (resized !== bitmap) {
+            bitmap.recycle()
+        }
+
         bitmap = resized
     }
 
+    // Compress JPEG to remain below the 1.8 MB upload limit.
     var quality = 90
     var bytes: ByteArray
 
     while (true) {
+
         val output = ByteArrayOutputStream()
-        bitmap.compress(Bitmap.CompressFormat.JPEG, quality, output)
+
+        bitmap.compress(
+            Bitmap.CompressFormat.JPEG,
+            quality,
+            output
+        )
+
         bytes = output.toByteArray()
 
-        if (bytes.size <= 1_800_000) break
+        if (bytes.size <= 1_800_000) {
+            break
+        }
 
         if (quality > 50) {
             quality -= 10
         } else {
+
             val smaller = Bitmap.createScaledBitmap(
                 bitmap,
                 (bitmap.width * 0.8f).toInt().coerceAtLeast(1),
@@ -116,13 +142,19 @@ private fun preparePhoto(
                 true
             )
 
-            if (smaller !== bitmap) bitmap.recycle()
+            if (smaller !== bitmap) {
+                bitmap.recycle()
+            }
+
             bitmap = smaller
             quality = 80
         }
     }
 
-    return PreparedPhoto(bytes, bitmap)
+    return PreparedPhoto(
+        bytes = bytes,
+        bitmap = bitmap
+    )
 }
 
 @Composable
@@ -130,6 +162,7 @@ fun EditProfileScreen(
     onBack: () -> Unit = {},
     onSaved: () -> Unit = {}
 ) {
+
     val context = androidx.compose.ui.platform.LocalContext.current
 
     var profile by remember { mutableStateOf<NexoProfile?>(null) }
@@ -157,8 +190,13 @@ fun EditProfileScreen(
 
     val scope = rememberCoroutineScope()
 
-    suspend fun selectPhoto(uri: Uri, isProfile: Boolean) {
+    suspend fun selectPhoto(
+        uri: Uri,
+        isProfile: Boolean
+    ) {
+
         try {
+
             errorMessage = null
             successMessage = null
 
@@ -167,27 +205,38 @@ fun EditProfileScreen(
             }
 
             if (isProfile) {
+
                 profilePreview?.recycle()
+
                 profilePhotoBytes = prepared.bytes
                 profilePreview = prepared.bitmap
+
                 successMessage =
                     "Profile photo selected. Tap Upload Profile Photo."
+
             } else {
+
                 coverPreview?.recycle()
+
                 coverPhotoBytes = prepared.bytes
                 coverPreview = prepared.bitmap
+
                 successMessage =
                     "Cover photo selected. Tap Upload Cover Photo."
             }
+
         } catch (e: Exception) {
+
             errorMessage = e.message
-                ?: "Unable to open the selected image."
+                ?: "Unable to prepare the selected image."
         }
     }
 
+    // Profile photo picker.
     val profilePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
+
         if (uri != null) {
             scope.launch {
                 selectPhoto(uri, true)
@@ -195,9 +244,11 @@ fun EditProfileScreen(
         }
     }
 
+    // Cover photo picker.
     val coverPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
+
         if (uri != null) {
             scope.launch {
                 selectPhoto(uri, false)
@@ -205,9 +256,13 @@ fun EditProfileScreen(
         }
     }
 
+    // Load existing profile information.
     LaunchedEffect(Unit) {
+
         try {
+
             val loaded = ProfileRepository.loadCurrentProfile()
+
             profile = loaded
 
             firstName = loaded.firstName
@@ -216,9 +271,14 @@ fun EditProfileScreen(
             bio = loaded.bio.orEmpty()
             city = loaded.city.orEmpty()
             hometown = loaded.hometown.orEmpty()
+
         } catch (e: Exception) {
-            errorMessage = e.message ?: "Unable to load profile."
+
+            errorMessage = e.message
+                ?: "Unable to load profile."
+
         } finally {
+
             isLoading = false
         }
     }
@@ -230,6 +290,7 @@ fun EditProfileScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+
         Text(
             text = "Edit Profile",
             style = MaterialTheme.typography.headlineMedium,
@@ -237,8 +298,11 @@ fun EditProfileScreen(
         )
 
         if (isLoading) {
+
             CircularProgressIndicator()
+
         } else if (profile == null) {
+
             Text(
                 text = errorMessage ?: "Profile could not be loaded.",
                 color = MaterialTheme.colorScheme.error
@@ -247,7 +311,11 @@ fun EditProfileScreen(
             Button(onClick = onBack) {
                 Text("Back")
             }
+
         } else {
+
+            // PROFILE PICTURE
+
             Text(
                 text = "Profile Picture",
                 style = MaterialTheme.typography.titleLarge,
@@ -258,7 +326,9 @@ fun EditProfileScreen(
                 modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
+
                 if (profilePreview != null) {
+
                     Image(
                         bitmap = profilePreview!!.asImageBitmap(),
                         contentDescription = "Selected profile picture",
@@ -266,14 +336,19 @@ fun EditProfileScreen(
                             .size(120.dp)
                             .clip(CircleShape)
                     )
+
                 } else {
+
                     Surface(
                         modifier = Modifier
                             .size(120.dp)
                             .clip(CircleShape),
                         color = MaterialTheme.colorScheme.secondaryContainer
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
+
+                        Box(
+                            contentAlignment = Alignment.Center
+                        ) {
                             Text("No new photo")
                         }
                     }
@@ -296,41 +371,57 @@ fun EditProfileScreen(
 
             Button(
                 onClick = {
+
                     val bytes = profilePhotoBytes ?: return@Button
 
                     scope.launch {
+
                         isUploadingProfile = true
                         errorMessage = null
                         successMessage = null
 
                         try {
+
                             ProfileRepository.uploadProfilePhoto(bytes)
+
                             profilePhotoBytes = null
+
                             successMessage =
                                 "Profile picture uploaded successfully."
+
                         } catch (e: Exception) {
+
                             errorMessage = e.message
                                 ?: "Unable to upload profile picture."
+
                         } finally {
+
                             isUploadingProfile = false
                         }
                     }
                 },
                 enabled = profilePhotoBytes != null &&
-                    !isUploadingProfile && !isUploadingCover,
+                    !isUploadingProfile &&
+                    !isUploadingCover,
                 modifier = Modifier.fillMaxWidth()
             ) {
+
                 if (isUploadingProfile) {
+
                     CircularProgressIndicator(
                         modifier = Modifier.size(20.dp),
                         strokeWidth = 2.dp
                     )
+
                 } else {
+
                     Text("Upload Profile Photo")
                 }
             }
 
             HorizontalDivider()
+
+            // COVER PHOTO
 
             Text(
                 text = "Cover Photo",
@@ -339,6 +430,7 @@ fun EditProfileScreen(
             )
 
             if (coverPreview != null) {
+
                 Image(
                     bitmap = coverPreview!!.asImageBitmap(),
                     contentDescription = "Selected cover photo",
@@ -347,7 +439,9 @@ fun EditProfileScreen(
                         .height(170.dp)
                         .clip(RoundedCornerShape(12.dp))
                 )
+
             } else {
+
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -355,7 +449,10 @@ fun EditProfileScreen(
                     color = MaterialTheme.colorScheme.primaryContainer,
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+
+                    Box(
+                        contentAlignment = Alignment.Center
+                    ) {
                         Text("No new cover photo")
                     }
                 }
@@ -377,41 +474,57 @@ fun EditProfileScreen(
 
             Button(
                 onClick = {
+
                     val bytes = coverPhotoBytes ?: return@Button
 
                     scope.launch {
+
                         isUploadingCover = true
                         errorMessage = null
                         successMessage = null
 
                         try {
+
                             ProfileRepository.uploadCoverPhoto(bytes)
+
                             coverPhotoBytes = null
+
                             successMessage =
                                 "Cover photo uploaded successfully."
+
                         } catch (e: Exception) {
+
                             errorMessage = e.message
                                 ?: "Unable to upload cover photo."
+
                         } finally {
+
                             isUploadingCover = false
                         }
                     }
                 },
                 enabled = coverPhotoBytes != null &&
-                    !isUploadingProfile && !isUploadingCover,
+                    !isUploadingProfile &&
+                    !isUploadingCover,
                 modifier = Modifier.fillMaxWidth()
             ) {
+
                 if (isUploadingCover) {
+
                     CircularProgressIndicator(
                         modifier = Modifier.size(20.dp),
                         strokeWidth = 2.dp
                     )
+
                 } else {
+
                     Text("Upload Cover Photo")
                 }
             }
 
             HorizontalDivider()
+
+            // PERSONAL INFORMATION
 
             Text(
                 text = "Personal Information",
@@ -437,10 +550,14 @@ fun EditProfileScreen(
 
             OutlinedTextField(
                 value = username,
-                onValueChange = { username = it.lowercase() },
+                onValueChange = {
+                    username = it.lowercase()
+                },
                 label = { Text("Username") },
                 supportingText = {
-                    Text("4–20 characters: lowercase letters, numbers, dots and underscores.")
+                    Text(
+                        "4–20 characters: lowercase letters, numbers, dots and underscores."
+                    )
                 },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -471,7 +588,10 @@ fun EditProfileScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
+            // STATUS MESSAGES
+
             errorMessage?.let {
+
                 Text(
                     text = it,
                     color = MaterialTheme.colorScheme.error
@@ -479,14 +599,18 @@ fun EditProfileScreen(
             }
 
             successMessage?.let {
+
                 Text(
                     text = it,
                     color = MaterialTheme.colorScheme.primary
                 )
             }
 
+            // SAVE PROFILE
+
             Button(
                 onClick = {
+
                     errorMessage = null
                     successMessage = null
 
@@ -495,8 +619,10 @@ fun EditProfileScreen(
                     val cleanUsername = username.trim().lowercase()
 
                     when {
+
                         cleanFirstName.isBlank() ||
                             cleanLastName.isBlank() -> {
+
                             errorMessage =
                                 "First name and last name are required."
                         }
@@ -504,31 +630,41 @@ fun EditProfileScreen(
                         !cleanFirstName.matches(
                             Regex("^[A-Za-z][A-Za-z '-]*$")
                         ) -> {
-                            errorMessage = "Please enter a valid first name."
+
+                            errorMessage =
+                                "Please enter a valid first name."
                         }
 
                         !cleanLastName.matches(
                             Regex("^[A-Za-z][A-Za-z '-]*$")
                         ) -> {
-                            errorMessage = "Please enter a valid last name."
+
+                            errorMessage =
+                                "Please enter a valid last name."
                         }
 
                         !cleanUsername.matches(
                             Regex("^[a-z0-9._]{4,20}$")
                         ) -> {
+
                             errorMessage =
                                 "Username must be 4–20 characters and use only lowercase letters, numbers, dots or underscores."
                         }
 
                         bio.length > 500 -> {
-                            errorMessage = "Bio cannot exceed 500 characters."
+
+                            errorMessage =
+                                "Bio cannot exceed 500 characters."
                         }
 
                         else -> {
+
                             isSaving = true
 
                             scope.launch {
+
                                 try {
+
                                     ProfileRepository.saveProfile(
                                         NexoProfileUpdate(
                                             firstName = cleanFirstName,
@@ -542,11 +678,16 @@ fun EditProfileScreen(
 
                                     successMessage =
                                         "Profile updated successfully."
+
                                     onSaved()
+
                                 } catch (e: Exception) {
+
                                     errorMessage = e.message
                                         ?: "Unable to save profile. Please try again."
+
                                 } finally {
+
                                     isSaving = false
                                 }
                             }
@@ -558,12 +699,16 @@ fun EditProfileScreen(
                     !isUploadingCover,
                 modifier = Modifier.fillMaxWidth()
             ) {
+
                 if (isSaving) {
+
                     CircularProgressIndicator(
                         modifier = Modifier.size(20.dp),
                         strokeWidth = 2.dp
                     )
+
                 } else {
+
                     Text("Save Changes")
                 }
             }
