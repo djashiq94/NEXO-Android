@@ -7,6 +7,8 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.storage.storage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlin.time.Duration.Companion.minutes
 
 @Serializable
@@ -19,47 +21,6 @@ private data class ProfilePhotoPathUpdate(
 private data class CoverPhotoPathUpdate(
     @SerialName("cover_photo_url")
     val coverPhotoUrl: String
-)
-
-// Friends & Follow RPC parameters
-
-@Serializable
-private data class SendFriendRequestParams(
-    @SerialName("p_receiver_id")
-    val receiverId: String
-)
-
-@Serializable
-private data class RespondFriendRequestParams(
-    @SerialName("p_request_id")
-    val requestId: String,
-
-    @SerialName("p_decision")
-    val decision: String
-)
-
-@Serializable
-private data class CancelFriendRequestParams(
-    @SerialName("p_request_id")
-    val requestId: String
-)
-
-@Serializable
-private data class FollowUserParams(
-    @SerialName("p_following_id")
-    val followingId: String
-)
-
-@Serializable
-private data class UnfollowUserParams(
-    @SerialName("p_following_id")
-    val followingId: String
-)
-
-@Serializable
-private data class RelationshipStatusParams(
-    @SerialName("p_other_user_id")
-    val otherUserId: String
 )
 
 object ProfileRepository {
@@ -268,7 +229,7 @@ object ProfileRepository {
     }
 
     // --------------------------------------------------
-    // FRIEND REQUESTS
+    // SEND FRIEND REQUEST
     // --------------------------------------------------
 
     suspend fun sendFriendRequest(
@@ -283,10 +244,16 @@ object ProfileRepository {
         return NexoSupabase.client.postgrest
             .rpc(
                 function = "nexo_send_friend_request",
-                parameters = SendFriendRequestParams(receiverId)
+                parameters = buildJsonObject {
+                    put("p_receiver_id", receiverId)
+                }
             )
             .decodeSingle<NexoRelationshipActionResult>()
     }
+
+    // --------------------------------------------------
+    // ACCEPT / REJECT FRIEND REQUEST
+    // --------------------------------------------------
 
     suspend fun acceptFriendRequest(
         requestId: String
@@ -325,13 +292,17 @@ object ProfileRepository {
         return NexoSupabase.client.postgrest
             .rpc(
                 function = "nexo_respond_friend_request",
-                parameters = RespondFriendRequestParams(
-                    requestId = requestId,
-                    decision = decision
-                )
+                parameters = buildJsonObject {
+                    put("p_request_id", requestId)
+                    put("p_decision", decision)
+                }
             )
             .decodeSingle<NexoRelationshipActionResult>()
     }
+
+    // --------------------------------------------------
+    // CANCEL FRIEND REQUEST
+    // --------------------------------------------------
 
     suspend fun cancelFriendRequest(
         requestId: String
@@ -345,13 +316,15 @@ object ProfileRepository {
         return NexoSupabase.client.postgrest
             .rpc(
                 function = "nexo_cancel_friend_request",
-                parameters = CancelFriendRequestParams(requestId)
+                parameters = buildJsonObject {
+                    put("p_request_id", requestId)
+                }
             )
             .decodeSingle<NexoRelationshipActionResult>()
     }
 
     // --------------------------------------------------
-    // FOLLOW / UNFOLLOW
+    // FOLLOW USER
     // --------------------------------------------------
 
     suspend fun followUser(
@@ -366,10 +339,16 @@ object ProfileRepository {
         return NexoSupabase.client.postgrest
             .rpc(
                 function = "nexo_follow_user",
-                parameters = FollowUserParams(followingId)
+                parameters = buildJsonObject {
+                    put("p_following_id", followingId)
+                }
             )
             .decodeSingle<NexoRelationshipActionResult>()
     }
+
+    // --------------------------------------------------
+    // UNFOLLOW USER
+    // --------------------------------------------------
 
     suspend fun unfollowUser(
         followingId: String
@@ -383,13 +362,15 @@ object ProfileRepository {
         return NexoSupabase.client.postgrest
             .rpc(
                 function = "nexo_unfollow_user",
-                parameters = UnfollowUserParams(followingId)
+                parameters = buildJsonObject {
+                    put("p_following_id", followingId)
+                }
             )
             .decodeSingle<NexoRelationshipActionResult>()
     }
 
     // --------------------------------------------------
-    // RELATIONSHIP STATUS
+    // GET RELATIONSHIP STATUS
     // --------------------------------------------------
 
     suspend fun getRelationshipStatus(
@@ -404,7 +385,9 @@ object ProfileRepository {
         return NexoSupabase.client.postgrest
             .rpc(
                 function = "nexo_get_relationship_status",
-                parameters = RelationshipStatusParams(otherUserId)
+                parameters = buildJsonObject {
+                    put("p_other_user_id", otherUserId)
+                }
             )
             .decodeSingle<NexoRelationshipStatus>()
     }
