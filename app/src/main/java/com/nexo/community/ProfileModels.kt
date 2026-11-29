@@ -1,4 +1,3 @@
-
 package com.nexo.community
 
 import kotlinx.serialization.SerialName
@@ -189,4 +188,37 @@ data class NexoRelationshipActionResult(
     val status: String,
     @SerialName("request_id")
     val requestId: String? = null
+)
+
+// =====================================================
+// INCOMING FRIEND REQUEST
+// =====================================================
+
+@Serializable
+data class NexoIncomingFriendRequest(
+    @SerialName("request_id")
+    val requestId: String,
+
+    @SerialName("sender_user_id")
+    val senderUserId: String,
+
+    @SerialName("sender_member_id")
+    val senderMemberId: Long,
+
+    val username: String? = null,
+
+    @SerialName("first_name")
+    val firstName: String? = null,
+
+    @SerialName("last_name")
+    val lastName: String? = null,
+
+    @SerialName("profile_photo_url")
+    val profilePhotoUrl: String? = null,
+
+    val bio: String? = null,
+    val city: String? = null,
+
+    @SerialName("created_at")
+    val createdAt: String? = null
 )
