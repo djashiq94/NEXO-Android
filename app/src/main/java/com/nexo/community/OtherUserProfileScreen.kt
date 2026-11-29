@@ -1,0 +1,1018 @@
+
+package com.nexo.community
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.net.URL
+
+@Composable
+fun OtherUserProfileScreen(
+    userId: String,
+    onBack: () -> Unit
+) {
+    var profile by remember(userId) {
+        mutableStateOf<NexoOtherMemberProfile?>(null)
+    }
+
+    var profilePhoto by remember(userId) {
+        mutableStateOf<Bitmap?>(null)
+    }
+
+    var coverPhoto by remember(userId) {
+        mutableStateOf<Bitmap?>(null)
+    }
+
+    var isLoading by remember(userId) {
+        mutableStateOf(true)
+    }
+
+    var isActionLoading by remember {
+        mutableStateOf(false)
+    }
+
+    var errorMessage by remember {
+        mutableStateOf<String?>(null)
+    }
+
+    var successMessage by remember {
+        mutableStateOf<String?>(null)
+    }
+
+    var incomingRequestId by remember {
+        mutableStateOf<String?>(null)
+    }
+
+    var outgoingRequestId by remember {
+        mutableStateOf<String?>(null)
+    }
+
+    var showUnfriendDialog by remember {
+        mutableStateOf(false)
+    }
+
+    val scope = rememberCoroutineScope()
+
+    fun loadProfile() {
+        scope.launch {
+            isLoading = true
+            errorMessage = null
+
+            try {
+                val loadedProfile =
+                    ProfileRepository.loadOtherMemberProfile(userId)
+
+                profile = loadedProfile
+
+                profilePhoto = null
+                coverPhoto = null
+
+                incomingRequestId = null
+
+                // Retrieve the incoming request ID when one exists.
+                if (loadedProfile.incomingRequestPending) {
+                    try {
+                        val requests =
+                            ProfileRepository.loadIncomingFriendRequests()
+
+                        incomingRequestId = requests
+                            .firstOrNull {
+                                it.senderUserId == userId
+                            }
+                            ?.requestId
+                    } catch (_: Exception) {
+                        incomingRequestId = null
+                    }
+                }
+
+                // Load only photos returned by the privacy-filtered RPC.
+                if (loadedProfile.canViewProfileDetails) {
+
+                    loadedProfile.profilePhotoUrl
+                        ?.takeIf { it.isNotBlank() }
+                        ?.let { path ->
+                            try {
+                                val signedUrl =
+                                    ProfileRepository.getOtherMemberPhotoSignedUrl(
+                                        memberUserId = userId,
+                                        path = path
+                                    )
+
+                                profilePhoto =
+                                    downloadMemberPhoto(signedUrl)
+
+                            } catch (_: Exception) {
+                                profilePhoto = null
+                            }
+                        }
+
+                    loadedProfile.coverPhotoUrl
+                        ?.takeIf { it.isNotBlank() }
+                        ?.let { path ->
+                            try {
+                                val signedUrl =
+                                    ProfileRepository.getOtherMemberPhotoSignedUrl(
+                                        memberUserId = userId,
+                                        path = path
+                                    )
+
+                                coverPhoto =
+                                    downloadMemberPhoto(signedUrl)
+
+                            } catch (_: Exception) {
+                                coverPhoto = null
+                            }
+                        }
+                }
+
+            } catch (e: Exception) {
+                profile = null
+                errorMessage =
+                    e.message ?: "Unable to load this member's profile."
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+
+    fun refreshAfterAction(message: String) {
+        successMessage = message
+        loadProfile()
+    }
+
+    fun sendRequest() {
+        if (isActionLoading) return
+
+        scope.launch {
+            isActionLoading = true
+            errorMessage = null
+            successMessage = null
+
+            try {
+                val result =
+                    ProfileRepository.sendFriendRequest(userId)
+
+                if (result.success) {
+                    outgoingRequestId = result.requestId
+                    refreshAfterAction("Friend request sent.")
+                } else {
+                    errorMessage = result.status
+                }
+
+            } catch (e: Exception) {
+                errorMessage =
+                    e.message ?: "Unable to send friend request."
+            } finally {
+                isActionLoading = false
+            }
+        }
+    }
+
+    fun cancelRequest() {
+        val requestId = outgoingRequestId ?: return
+        if (isActionLoading) return
+
+        scope.launch {
+            isActionLoading = true
+            errorMessage = null
+            successMessage = null
+
+            try {
+                val result =
+                    ProfileRepository.cancelFriendRequest(requestId)
+
+                if (result.success) {
+                    outgoingRequestId = null
+                    refreshAfterAction("Friend request cancelled.")
+                } else {
+                    errorMessage = result.status
+                }
+
+            } catch (e: Exception) {
+                errorMessage =
+                    e.message ?: "Unable to cancel friend request."
+            } finally {
+                isActionLoading = false
+            }
+        }
+    }
+
+    fun respondToRequest(accept: Boolean) {
+        val requestId = incomingRequestId ?: return
+        if (isActionLoading) return
+
+        scope.launch {
+            isActionLoading = true
+            errorMessage = null
+            successMessage = null
+
+            try {
+                val result = if (accept) {
+                    ProfileRepository.acceptFriendRequest(requestId)
+                } else {
+                    ProfileRepository.rejectFriendRequest(requestId)
+                }
+
+                if (result.success) {
+                    incomingRequestId = null
+
+                    refreshAfterAction(
+                        if (accept) {
+                            "Friend request accepted."
+                        } else {
+                            "Friend request rejected."
+                        }
+                    )
+                } else {
+                    errorMessage = result.status
+                }
+
+            } catch (e: Exception) {
+                errorMessage =
+                    e.message ?: "Unable to respond to friend request."
+            } finally {
+                isActionLoading = false
+            }
+        }
+    }
+
+    fun followMember() {
+        if (isActionLoading) return
+
+        scope.launch {
+            isActionLoading = true
+            errorMessage = null
+            successMessage = null
+
+            try {
+                val result =
+                    ProfileRepository.followUser(userId)
+
+                if (result.success) {
+                    refreshAfterAction("You are now following this member.")
+                } else {
+                    errorMessage = result.status
+                }
+
+            } catch (e: Exception) {
+                errorMessage =
+                    e.message ?: "Unable to follow this member."
+            } finally {
+                isActionLoading = false
+            }
+        }
+    }
+
+    fun unfollowMember() {
+        if (isActionLoading) return
+
+        scope.launch {
+            isActionLoading = true
+            errorMessage = null
+            successMessage = null
+
+            try {
+                val result =
+                    ProfileRepository.unfollowUser(userId)
+
+                if (result.success) {
+                    refreshAfterAction("You have unfollowed this member.")
+                } else {
+                    errorMessage = result.status
+                }
+
+            } catch (e: Exception) {
+                errorMessage =
+                    e.message ?: "Unable to unfollow this member."
+            } finally {
+                isActionLoading = false
+            }
+        }
+    }
+
+    fun unfriendMember() {
+        if (isActionLoading) return
+
+        showUnfriendDialog = false
+
+        scope.launch {
+            isActionLoading = true
+            errorMessage = null
+            successMessage = null
+
+            try {
+                val result =
+                    ProfileRepository.unfriendUser(userId)
+
+                if (result.success) {
+                    refreshAfterAction("Friend removed successfully.")
+                } else {
+                    errorMessage = result.status
+                }
+
+            } catch (e: Exception) {
+                errorMessage =
+                    e.message ?: "Unable to unfriend this member."
+            } finally {
+                isActionLoading = false
+            }
+        }
+    }
+
+    LaunchedEffect(userId) {
+        loadProfile()
+    }
+
+    BackHandler {
+        onBack()
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+
+        // Profile toolbar
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    Icons.Default.ArrowBack,
+                    contentDescription = "Back"
+                )
+            }
+
+            Text(
+                "Member Profile",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+
+            Spacer(Modifier.weight(1f))
+
+            IconButton(
+                onClick = { loadProfile() },
+                enabled = !isLoading
+            ) {
+                Icon(
+                    Icons.Default.Refresh,
+                    contentDescription = "Refresh profile"
+                )
+            }
+        }
+
+        when {
+
+            isLoading && profile == null -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
+            }
+
+            profile == null -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        Icons.Default.Person,
+                        contentDescription = null,
+                        modifier = Modifier.size(58.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Spacer(Modifier.height(14.dp))
+
+                    Text(
+                        errorMessage ?: "This profile is unavailable.",
+                        color = MaterialTheme.colorScheme.error
+                    )
+
+                    Spacer(Modifier.height(18.dp))
+
+                    Button(onClick = { loadProfile() }) {
+                        Text("Try Again")
+                    }
+                }
+            }
+
+            else -> {
+                val member = profile!!
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                ) {
+
+                    // Cover photo
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(185.dp)
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        Color(0xFF356AE6),
+                                        Color(0xFF7652D6),
+                                        Color(0xFF16A6A1)
+                                    )
+                                )
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        coverPhoto?.let { bitmap ->
+                            Image(
+                                bitmap = bitmap.asImageBitmap(),
+                                contentDescription = "Cover photo",
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop
+                            )
+                        }
+                    }
+
+                    // Profile photo
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .offset(y = (-48).dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(112.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surface)
+                                .padding(5.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(
+                                            Color(0xFF7652D6),
+                                            Color(0xFF356AE6)
+                                        )
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (profilePhoto != null) {
+                                Image(
+                                    bitmap = profilePhoto!!.asImageBitmap(),
+                                    contentDescription = "Profile photo",
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop
+                                )
+                            } else {
+                                val initials = listOfNotNull(
+                                    member.firstName
+                                        ?.firstOrNull()
+                                        ?.uppercaseChar(),
+                                    member.lastName
+                                        ?.firstOrNull()
+                                        ?.uppercaseChar()
+                                ).joinToString("").ifBlank { "N" }
+
+                                Text(
+                                    initials,
+                                    color = Color.White,
+                                    fontSize = 32.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .offset(y = (-35).dp)
+                            .padding(horizontal = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+
+                        val fullName = listOfNotNull(
+                            member.firstName?.takeIf { it.isNotBlank() },
+                            member.lastName?.takeIf { it.isNotBlank() }
+                        ).joinToString(" ").ifBlank {
+                            member.username ?: "NEXO Member"
+                        }
+
+                        Text(
+                            fullName,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+
+                        member.username?.let {
+                            Text(
+                                "@$it",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+
+                        Text(
+                            "Member ID: ${member.memberId}",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+
+                        if (member.isFollowedBy) {
+                            Spacer(Modifier.height(5.dp))
+
+                            Text(
+                                "Follows you",
+                                color = MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+
+                        Spacer(Modifier.height(16.dp))
+
+                        // Relationship actions
+                        if (member.isFriend) {
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(9.dp)
+                            ) {
+                                Button(
+                                    onClick = {
+                                        showUnfriendDialog = true
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    enabled = !isActionLoading
+                                ) {
+                                    Text("Friends")
+                                }
+
+                                OutlinedButton(
+                                    onClick = { showUnfriendDialog = true },
+                                    modifier = Modifier.weight(1f),
+                                    enabled = !isActionLoading
+                                ) {
+                                    Text("Unfriend")
+                                }
+                            }
+
+                        } else if (member.incomingRequestPending) {
+
+                            if (incomingRequestId != null) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                ) {
+                                    Button(
+                                        onClick = {
+                                            respondToRequest(true)
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                        enabled = !isActionLoading
+                                    ) {
+                                        Text("Accept")
+                                    }
+
+                                    OutlinedButton(
+                                        onClick = {
+                                            respondToRequest(false)
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                        enabled = !isActionLoading
+                                    ) {
+                                        Text("Reject")
+                                    }
+                                }
+                            } else {
+                                OutlinedButton(
+                                    onClick = {},
+                                    modifier = Modifier.fillMaxWidth(),
+                                    enabled = false
+                                ) {
+                                    Text("Friend request received")
+                                }
+                            }
+
+                        } else if (member.outgoingRequestPending) {
+
+                            if (outgoingRequestId != null) {
+                                OutlinedButton(
+                                    onClick = { cancelRequest() },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    enabled = !isActionLoading
+                                ) {
+                                    Text("Cancel Request")
+                                }
+                            } else {
+                                OutlinedButton(
+                                    onClick = {},
+                                    modifier = Modifier.fillMaxWidth(),
+                                    enabled = false
+                                ) {
+                                    Text("Request Pending")
+                                }
+                            }
+
+                        } else {
+                            Button(
+                                onClick = { sendRequest() },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !isActionLoading
+                            ) {
+                                Text("Add Friend")
+                            }
+                        }
+
+                        Spacer(Modifier.height(9.dp))
+
+                        // Follow is independent from friendship.
+                        if (member.isFollowing) {
+                            OutlinedButton(
+                                onClick = { unfollowMember() },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !isActionLoading
+                            ) {
+                                Text("Unfollow")
+                            }
+                        } else {
+                            OutlinedButton(
+                                onClick = { followMember() },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !isActionLoading
+                            ) {
+                                Text("Follow")
+                            }
+                        }
+
+                        if (isActionLoading) {
+                            Spacer(Modifier.height(12.dp))
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(24.dp),
+                                strokeWidth = 2.dp
+                            )
+                        }
+
+                        // Messages
+                        if (errorMessage != null) {
+                            Spacer(Modifier.height(12.dp))
+
+                            ProfileMessageCard(
+                                message = errorMessage!!,
+                                isError = true,
+                                onDismiss = {
+                                    errorMessage = null
+                                }
+                            )
+                        }
+
+                        if (successMessage != null) {
+                            Spacer(Modifier.height(12.dp))
+
+                            ProfileMessageCard(
+                                message = successMessage!!,
+                                isError = false,
+                                onDismiss = {
+                                    successMessage = null
+                                }
+                            )
+                        }
+
+                        Spacer(Modifier.height(18.dp))
+
+                        // Restricted profile
+                        if (!member.canViewProfileDetails) {
+
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(18.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor =
+                                        MaterialTheme.colorScheme.surface
+                                )
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(22.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Icon(
+                                        Icons.Default.Lock,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(38.dp),
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+
+                                    Spacer(Modifier.height(12.dp))
+
+                                    Text(
+                                        "This profile is private",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+
+                                    Spacer(Modifier.height(6.dp))
+
+                                    Text(
+                                        "This member has limited who can view their profile information.",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                }
+                            }
+
+                        } else {
+
+                            // Relationship counts
+                            if (member.canViewFriendList) {
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(17.dp),
+                                    colors = CardDefaults.cardColors(
+                                        containerColor =
+                                            MaterialTheme.colorScheme.surface
+                                    )
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 17.dp),
+                                        horizontalArrangement =
+                                            Arrangement.SpaceEvenly
+                                    ) {
+                                        ProfileCount(
+                                            value = member.friendsCount,
+                                            label = "Friends"
+                                        )
+
+                                        ProfileCount(
+                                            value = member.followersCount,
+                                            label = "Followers"
+                                        )
+
+                                        ProfileCount(
+                                            value = member.followingCount,
+                                            label = "Following"
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(Modifier.height(16.dp))
+
+                            // About section
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(17.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor =
+                                        MaterialTheme.colorScheme.surface
+                                )
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(16.dp)
+                                ) {
+                                    Text(
+                                        "About",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold
+                                    )
+
+                                    Spacer(Modifier.height(12.dp))
+
+                                    if (!member.bio.isNullOrBlank()) {
+                                        ProfileDetailRow(
+                                            label = "Bio",
+                                            value = member.bio
+                                        )
+                                    }
+
+                                    if (!member.city.isNullOrBlank()) {
+                                        ProfileDetailRow(
+                                            label = "Current city",
+                                            value = member.city
+                                        )
+                                    }
+
+                                    if (!member.hometown.isNullOrBlank()) {
+                                        ProfileDetailRow(
+                                            label = "Hometown",
+                                            value = member.hometown
+                                        )
+                                    }
+
+                                    if (!member.dateOfBirth.isNullOrBlank()) {
+                                        ProfileDetailRow(
+                                            label = "Date of birth",
+                                            value = member.dateOfBirth
+                                        )
+                                    }
+
+                                    if (
+                                        member.bio.isNullOrBlank() &&
+                                        member.city.isNullOrBlank() &&
+                                        member.hometown.isNullOrBlank() &&
+                                        member.dateOfBirth.isNullOrBlank()
+                                    ) {
+                                        Text(
+                                            "No additional information available.",
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(30.dp))
+                    }
+                }
+            }
+        }
+    }
+
+    if (showUnfriendDialog) {
+        val memberName = listOfNotNull(
+            profile?.firstName?.takeIf { it.isNotBlank() },
+            profile?.lastName?.takeIf { it.isNotBlank() }
+        ).joinToString(" ").ifBlank {
+            profile?.username ?: "this member"
+        }
+
+        AlertDialog(
+            onDismissRequest = {
+                showUnfriendDialog = false
+            },
+            title = {
+                Text("Unfriend member?")
+            },
+            text = {
+                Text(
+                    "Are you sure you want to remove $memberName from your friends? Your following relationship will remain unchanged."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { unfriendMember() }
+                ) {
+                    Text(
+                        "Unfriend",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showUnfriendDialog = false
+                    }
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+}
+
+private suspend fun downloadMemberPhoto(
+    signedUrl: String
+): Bitmap? {
+    return withContext(Dispatchers.IO) {
+        try {
+            URL(signedUrl).openStream().use { stream ->
+                BitmapFactory.decodeStream(stream)
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+}
+
+@Composable
+private fun ProfileCount(
+    value: Long?,
+    label: String
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            value?.toString() ?: "0",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary
+        )
+
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun ProfileDetailRow(
+    label: String,
+    value: String
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 7.dp)
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.SemiBold
+        )
+
+        Spacer(Modifier.height(3.dp))
+
+        Text(
+            value,
+            style = MaterialTheme.typography.bodyMedium
+        )
+    }
+}
+
+@Composable
+private fun ProfileMessageCard(
+    message: String,
+    isError: Boolean,
+    onDismiss: () -> Unit
+) {
+    val containerColor = if (isError) {
+        MaterialTheme.colorScheme.errorContainer
+    } else {
+        MaterialTheme.colorScheme.secondaryContainer
+    }
+
+    val contentColor = if (isError) {
+        MaterialTheme.colorScheme.onErrorContainer
+    } else {
+        MaterialTheme.colorScheme.onSecondaryContainer
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = containerColor
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                message,
+                modifier = Modifier.weight(1f),
+                color = contentColor,
+                style = MaterialTheme.typography.bodySmall
+            )
+
+            TextButton(onClick = onDismiss) {
+                Text("OK", color = contentColor)
+            }
+        }
+    }
+}
