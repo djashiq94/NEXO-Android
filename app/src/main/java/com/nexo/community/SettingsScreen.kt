@@ -1,3 +1,4 @@
+
 package com.nexo.community
 
 import androidx.compose.foundation.clickable
@@ -23,7 +24,8 @@ fun SettingsScreen(
     onLogout: () -> Unit,
     isLoggingOut: Boolean,
     logoutError: String?,
-    onDismissLogoutError: () -> Unit
+    onDismissLogoutError: () -> Unit,
+    onOpenPrivacySettings: () -> Unit = {}
 ) {
     var showLogoutDialog by remember { mutableStateOf(false) }
 
@@ -86,7 +88,7 @@ fun SettingsScreen(
                 icon = Icons.Default.Security,
                 title = "Privacy settings",
                 description = "Manage your privacy preferences.",
-                onClick = {}
+                onClick = onOpenPrivacySettings
             )
 
             SettingsItem(
@@ -168,9 +170,9 @@ fun SettingsScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-    showLogoutDialog = false
-    onLogout()
-},
+                        showLogoutDialog = false
+                        onLogout()
+                    },
                     enabled = !isLoggingOut
                 ) {
                     if (isLoggingOut) {
