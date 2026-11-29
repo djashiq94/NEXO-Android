@@ -1,3 +1,4 @@
+
 package com.nexo.community
 
 import androidx.compose.foundation.layout.Arrangement
@@ -8,9 +9,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -19,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,6 +51,10 @@ fun DiscoverScreen() {
     var offset by remember { mutableStateOf(0) }
     var hasMore by remember { mutableStateOf(false) }
 
+    var memberToUnfriend by remember {
+        mutableStateOf<NexoDiscoverMember?>(null)
+    }
+
     val members = remember {
         mutableStateListOf<NexoDiscoverMember>()
     }
@@ -72,7 +80,6 @@ fun DiscoverScreen() {
 
             incomingRequests.clear()
             incomingRequests.addAll(requests)
-
         } catch (e: Exception) {
             errorMessage = e.message
                 ?: "Unable to load incoming friend requests."
@@ -123,9 +130,96 @@ fun DiscoverScreen() {
         }
     }
 
-    // Load incoming requests whenever Discover opens.
     LaunchedEffect(Unit) {
         loadIncomingRequests()
+    }
+
+    // =====================================================
+    // UNFRIEND CONFIRMATION DIALOG
+    // =====================================================
+
+    memberToUnfriend?.let { member ->
+
+        val displayName = listOfNotNull(
+            member.firstName?.takeIf { it.isNotBlank() },
+            member.lastName?.takeIf { it.isNotBlank() }
+        ).joinToString(" ").ifBlank {
+            member.username?.let { "@$it" } ?: "this member"
+        }
+
+        AlertDialog(
+            onDismissRequest = {
+                if (member.userId !in busyUsers) {
+                    memberToUnfriend = null
+                }
+            },
+            title = {
+                Text("Unfriend member?")
+            },
+            text = {
+                Text(
+                    "Are you sure you want to remove $displayName " +
+                        "from your friends? This will not change your " +
+                        "following status."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = member.userId !in busyUsers,
+                    onClick = {
+                        scope.launch {
+                            if (member.userId in busyUsers) {
+                                return@launch
+                            }
+
+                            busyUsers.add(member.userId)
+
+                            try {
+                                val result =
+                                    ProfileRepository.unfriendUser(
+                                        member.userId
+                                    )
+
+                                if (result.success) {
+                                    val index = members.indexOfFirst {
+                                        it.userId == member.userId
+                                    }
+
+                                    if (index >= 0) {
+                                        members[index] =
+                                            members[index].copy(
+                                                isFriend = false
+                                            )
+                                    }
+
+                                    memberToUnfriend = null
+                                    errorMessage = null
+                                } else {
+                                    errorMessage = result.status
+                                }
+                            } catch (e: Exception) {
+                                errorMessage = e.message
+                                    ?: "Unable to unfriend this member."
+                            } finally {
+                                busyUsers.remove(member.userId)
+                            }
+                        }
+                    }
+                ) {
+                    Text("Unfriend")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = member.userId !in busyUsers,
+                    onClick = {
+                        memberToUnfriend = null
+                    }
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 
     Column(
@@ -428,6 +522,10 @@ fun DiscoverScreen() {
                         }
                     },
 
+                    onUnfriend = {
+                        memberToUnfriend = member
+                    },
+
                     onFollow = {
                         scope.launch {
                             if (member.userId in busyUsers) {
@@ -622,6 +720,7 @@ private fun MemberCard(
     member: NexoDiscoverMember,
     isBusy: Boolean,
     onSendRequest: () -> Unit,
+    onUnfriend: () -> Unit,
     onFollow: () -> Unit,
     onUnfollow: () -> Unit
 ) {
@@ -679,11 +778,26 @@ private fun MemberCard(
             Spacer(modifier = Modifier.height(12.dp))
 
             if (member.isFriend) {
-                Text(
-                    text = "Already Friends",
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Friends",
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    Spacer(modifier = Modifier.weight(1f))
+
+                    OutlinedButton(
+                        onClick = onUnfriend,
+                        enabled = !isBusy
+                    ) {
+                        Text("Unfriend")
+                    }
+                }
             } else if (member.incomingRequestPending) {
                 Text(
                     text = "They sent you a friend request",
