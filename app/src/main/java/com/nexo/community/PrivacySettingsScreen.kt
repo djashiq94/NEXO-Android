@@ -1,0 +1,457 @@
+
+package com.nexo.community
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+
+@Composable
+fun PrivacySettingsScreen(
+    onBack: () -> Unit
+) {
+    var privacy by remember {
+        mutableStateOf<NexoProfilePrivacy?>(null)
+    }
+
+    var loading by remember { mutableStateOf(true) }
+    var saving by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var successMessage by remember { mutableStateOf<String?>(null) }
+
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        loading = true
+        errorMessage = null
+
+        try {
+            privacy = ProfileRepository.loadPrivacySettings()
+        } catch (e: Exception) {
+            errorMessage = e.message ?: "Unable to load privacy settings."
+        } finally {
+            loading = false
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = onBack) {
+                Text("← Back")
+            }
+
+            Text(
+                text = "Privacy Settings",
+                style = MaterialTheme.typography.headlineSmall
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        if (loading) {
+            CircularProgressIndicator(
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            )
+        } else if (privacy == null) {
+            Text(
+                text = errorMessage ?: "Privacy settings could not be loaded.",
+                color = MaterialTheme.colorScheme.error
+            )
+        } else {
+            val current = privacy!!
+
+            Text(
+                text = "Discovery",
+                style = MaterialTheme.typography.titleLarge
+            )
+
+            Text(
+                text = "Choose how other people can find your account.",
+                style = MaterialTheme.typography.bodyMedium
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            SwitchSetting(
+                title = "Allow name discovery",
+                description = "Allow people to find you using your first and last name.",
+                checked = current.allowNameDiscovery,
+                onCheckedChange = {
+                    privacy = current.copy(allowNameDiscovery = it)
+                    successMessage = null
+                }
+            )
+
+            SwitchSetting(
+                title = "Allow username discovery",
+                description = "Allow people to find you using your username.",
+                checked = current.allowUsernameDiscovery,
+                onCheckedChange = {
+                    privacy = current.copy(allowUsernameDiscovery = it)
+                    successMessage = null
+                }
+            )
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            Text(
+                text = "Profile Privacy",
+                style = MaterialTheme.typography.titleLarge
+            )
+
+            PrivacyChoice(
+                title = "Profile visibility",
+                description = "Controls who can view your profile details.",
+                selectedValue = current.profileVisibility,
+                options = listOf(
+                    "public" to "Public",
+                    "friends" to "Friends",
+                    "only_me" to "Only me"
+                ),
+                onSelect = {
+                    privacy = current.copy(profileVisibility = it)
+                    successMessage = null
+                }
+            )
+
+            PrivacyChoice(
+                title = "Date of birth visibility",
+                description = "Controls who can see your date of birth.",
+                selectedValue = current.dobVisibility,
+                options = listOf(
+                    "public" to "Public",
+                    "friends" to "Friends",
+                    "only_me" to "Only me"
+                ),
+                onSelect = {
+                    privacy = current.copy(dobVisibility = it)
+                    successMessage = null
+                }
+            )
+
+            PrivacyChoice(
+                title = "Friend-list visibility",
+                description = "Controls who can see your friends.",
+                selectedValue = current.friendListVisibility,
+                options = listOf(
+                    "public" to "Public",
+                    "friends" to "Friends",
+                    "only_me" to "Only me",
+                    "custom" to "Custom"
+                ),
+                onSelect = {
+                    privacy = current.copy(friendListVisibility = it)
+                    successMessage = null
+                }
+            )
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            Text(
+                text = "Activity Privacy",
+                style = MaterialTheme.typography.titleLarge
+            )
+
+            PrivacyChoice(
+                title = "Online status",
+                description = "Choose who can see when you are online.",
+                selectedValue = current.onlineStatusVisibility,
+                options = listOf(
+                    "public" to "Everyone",
+                    "friends" to "Friends",
+                    "nobody" to "Nobody"
+                ),
+                onSelect = {
+                    privacy = current.copy(onlineStatusVisibility = it)
+                    successMessage = null
+                }
+            )
+
+            PrivacyChoice(
+                title = "Last active",
+                description = "Choose who can see when you were last active.",
+                selectedValue = current.lastActiveVisibility,
+                options = listOf(
+                    "public" to "Everyone",
+                    "friends" to "Friends",
+                    "nobody" to "Nobody"
+                ),
+                onSelect = {
+                    privacy = current.copy(lastActiveVisibility = it)
+                    successMessage = null
+                }
+            )
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            Text(
+                text = "Friend & Follow Permissions",
+                style = MaterialTheme.typography.titleLarge
+            )
+
+            PrivacyChoice(
+                title = "Who can send you friend requests?",
+                description = "Choose who is allowed to send you a friend request.",
+                selectedValue = current.friendRequestPermission,
+                options = listOf(
+                    "everyone" to "Everyone",
+                    "friends_of_friends" to "Friends of friends",
+                    "nobody" to "Nobody"
+                ),
+                onSelect = {
+                    privacy = current.copy(friendRequestPermission = it)
+                    successMessage = null
+                }
+            )
+
+            PrivacyChoice(
+                title = "Who can follow you?",
+                description = "Choose who is allowed to follow your account.",
+                selectedValue = current.followingPermission,
+                options = listOf(
+                    "everyone" to "Everyone",
+                    "friends" to "Friends",
+                    "nobody" to "Nobody"
+                ),
+                onSelect = {
+                    privacy = current.copy(followingPermission = it)
+                    successMessage = null
+                }
+            )
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            if (current.friendListVisibility == "custom") {
+                Text(
+                    text = "Custom friend-list visibility is stored, but custom audience management is not available in this screen yet.",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+
+            if (errorMessage != null) {
+                Text(
+                    text = errorMessage!!,
+                    color = MaterialTheme.colorScheme.error
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+
+            if (successMessage != null) {
+                Text(
+                    text = successMessage!!,
+                    color = MaterialTheme.colorScheme.primary
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+
+            Button(
+                onClick = {
+                    val settings = privacy ?: return@Button
+
+                    scope.launch {
+                        saving = true
+                        errorMessage = null
+                        successMessage = null
+
+                        try {
+                            ProfileRepository.savePrivacySettings(
+                                NexoProfilePrivacyUpdate(
+                                    profileVisibility = settings.profileVisibility,
+                                    dobVisibility = settings.dobVisibility,
+                                    friendListVisibility = settings.friendListVisibility,
+                                    onlineStatusVisibility = settings.onlineStatusVisibility,
+                                    lastActiveVisibility = settings.lastActiveVisibility,
+                                    friendRequestPermission = settings.friendRequestPermission,
+                                    followingPermission = settings.followingPermission,
+                                    allowNameDiscovery = settings.allowNameDiscovery,
+                                    allowUsernameDiscovery = settings.allowUsernameDiscovery
+                                )
+                            )
+
+                            successMessage = "Privacy settings saved successfully."
+                        } catch (e: Exception) {
+                            errorMessage = e.message ?: "Unable to save privacy settings."
+                        } finally {
+                            saving = false
+                        }
+                    }
+                },
+                enabled = !saving && !loading,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                if (saving) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.height(20.dp),
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text("Save Privacy Settings")
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+private fun SwitchSetting(
+    title: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 5.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange
+            )
+        }
+    }
+}
+
+@Composable
+private fun PrivacyChoice(
+    title: String,
+    description: String,
+    selectedValue: String,
+    options: List<Pair<String, String>>,
+    onSelect: (String) -> Unit
+) {
+    var showDialog by remember { mutableStateOf(false) }
+
+    val selectedLabel = options.firstOrNull {
+        it.first == selectedValue
+    }?.second ?: selectedValue
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 5.dp)
+            .clickable { showDialog = true }
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium
+            )
+
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Text(
+                text = "Current: $selectedLabel  ▾",
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+    }
+
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = { showDialog = false },
+            title = { Text(title) },
+            text = {
+                Column {
+                    options.forEach { option ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onSelect(option.first)
+                                    showDialog = false
+                                }
+                                .padding(vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = selectedValue == option.first,
+                                onClick = {
+                                    onSelect(option.first)
+                                    showDialog = false
+                                }
+                            )
+
+                            Text(
+                                text = option.second,
+                                modifier = Modifier.padding(start = 8.dp)
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showDialog = false }) {
+                    Text("Close")
+                }
+            }
+        )
+    }
+}
