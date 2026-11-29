@@ -1,3 +1,4 @@
+
 package com.nexo.community
 
 import android.content.Intent
@@ -40,7 +41,6 @@ class MainActivity : ComponentActivity() {
 
     private val verificationCompleted = mutableStateOf(false)
     private val verificationError = mutableStateOf<String?>(null)
-
     private val passwordRecoveryRequested = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -100,7 +100,6 @@ class MainActivity : ComponentActivity() {
                 ?: fragmentUri.getQueryParameter("error")
 
         if (!errorDescription.isNullOrBlank()) {
-
             passwordRecoveryRequested.value = false
             verificationCompleted.value = false
 
@@ -117,7 +116,6 @@ class MainActivity : ComponentActivity() {
 
         NexoSupabase.client.handleDeeplinks(
             intent = intent,
-
             onSessionSuccess = {
                 if (isPasswordRecovery) {
                     passwordRecoveryRequested.value = true
@@ -167,6 +165,11 @@ private fun NexoApp(
         mutableStateOf(false)
     }
 
+    // UUID of the member whose profile is currently open.
+    var selectedMemberUserId by remember {
+        mutableStateOf<String?>(null)
+    }
+
     var authUiState by remember {
         mutableStateOf(AuthUiState.Loading)
     }
@@ -187,7 +190,6 @@ private fun NexoApp(
 
     LaunchedEffect(Unit) {
         NexoSupabase.client.auth.sessionStatus.collect { status ->
-
             when (status) {
 
                 is SessionStatus.Authenticated -> {
@@ -199,6 +201,7 @@ private fun NexoApp(
                     selected = Tab.Home
                     editingProfile = false
                     editingPrivacySettings = false
+                    selectedMemberUserId = null
                     legalDocument = null
                 }
 
@@ -247,6 +250,7 @@ private fun NexoApp(
                         selected = Tab.Home
                         editingProfile = false
                         editingPrivacySettings = false
+                        selectedMemberUserId = null
                         onPasswordRecoveryCompleted()
                     }
                 )
@@ -258,6 +262,7 @@ private fun NexoApp(
                     selected = Tab.Home
                     editingProfile = false
                     editingPrivacySettings = false
+                    selectedMemberUserId = null
                     onContinueAfterVerification()
                 }
             }
@@ -273,6 +278,7 @@ private fun NexoApp(
                         selected = Tab.Home
                         editingProfile = false
                         editingPrivacySettings = false
+                        selectedMemberUserId = null
                     }
                 )
             }
@@ -284,6 +290,7 @@ private fun NexoApp(
 
                     bottomBar = {
                         if (
+                            selectedMemberUserId == null &&
                             legalDocument == null &&
                             !editingPrivacySettings
                         ) {
@@ -295,6 +302,7 @@ private fun NexoApp(
                                             selected = tab
                                             editingProfile = false
                                             editingPrivacySettings = false
+                                            selectedMemberUserId = null
                                         },
                                         icon = {
                                             Icon(
@@ -343,6 +351,17 @@ private fun NexoApp(
                                 }
                             )
 
+                        } else if (selectedMemberUserId != null) {
+
+                            // Shared profile screen for every other member.
+                            // The selected tab remains unchanged underneath.
+                            OtherUserProfileScreen(
+                                userId = selectedMemberUserId!!,
+                                onBack = {
+                                    selectedMemberUserId = null
+                                }
+                            )
+
                         } else {
 
                             NexoTopBar(
@@ -359,11 +378,19 @@ private fun NexoApp(
                                 }
 
                                 Tab.Discover -> {
-                                    DiscoverScreen()
+                                    DiscoverScreen(
+                                        onOpenMemberProfile = { memberUserId ->
+                                            selectedMemberUserId = memberUserId
+                                        }
+                                    )
                                 }
 
                                 Tab.Friends -> {
-                                    FriendsScreen()
+                                    FriendsScreen(
+                                        onOpenMemberProfile = { memberUserId ->
+                                            selectedMemberUserId = memberUserId
+                                        }
+                                    )
                                 }
 
                                 Tab.Groups -> {
@@ -586,7 +613,6 @@ private fun PasswordRecoveryScreen(
 
             Button(
                 onClick = {
-
                     when {
                         !passwordPattern.matches(newPassword) -> {
                             errorMessage =
