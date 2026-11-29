@@ -1,4 +1,3 @@
-
 package com.nexo.community
 
 import io.github.jan.supabase.auth.auth
@@ -34,9 +33,7 @@ object ProfileRepository {
             )
     }
 
-    // --------------------------------------------------
     // PROFILE
-    // --------------------------------------------------
 
     suspend fun loadCurrentProfile(): NexoProfile {
         val userId = requireUserId()
@@ -77,9 +74,7 @@ object ProfileRepository {
             .decodeSingle<NexoProfilePrivacy>()
     }
 
-    // --------------------------------------------------
     // SAVE PROFILE
-    // --------------------------------------------------
 
     suspend fun saveProfile(
         update: NexoProfileUpdate
@@ -129,9 +124,7 @@ object ProfileRepository {
         return loadPrivacySettings()
     }
 
-    // --------------------------------------------------
     // PROFILE PHOTO
-    // --------------------------------------------------
 
     suspend fun uploadProfilePhoto(
         jpegBytes: ByteArray
@@ -168,9 +161,7 @@ object ProfileRepository {
         return path
     }
 
-    // --------------------------------------------------
     // COVER PHOTO
-    // --------------------------------------------------
 
     suspend fun uploadCoverPhoto(
         jpegBytes: ByteArray
@@ -207,9 +198,7 @@ object ProfileRepository {
         return path
     }
 
-    // --------------------------------------------------
     // SIGNED PHOTO URL
-    // --------------------------------------------------
 
     suspend fun getPhotoSignedUrl(
         path: String
@@ -228,9 +217,7 @@ object ProfileRepository {
             )
     }
 
-    // --------------------------------------------------
     // SEND FRIEND REQUEST
-    // --------------------------------------------------
 
     suspend fun sendFriendRequest(
         receiverId: String
@@ -248,12 +235,10 @@ object ProfileRepository {
                     put("p_receiver_id", receiverId)
                 }
             )
-            .decodeSingle<NexoRelationshipActionResult>()
+            .decodeAs<NexoRelationshipActionResult>()
     }
 
-    // --------------------------------------------------
     // ACCEPT / REJECT FRIEND REQUEST
-    // --------------------------------------------------
 
     suspend fun acceptFriendRequest(
         requestId: String
@@ -297,12 +282,10 @@ object ProfileRepository {
                     put("p_decision", decision)
                 }
             )
-            .decodeSingle<NexoRelationshipActionResult>()
+            .decodeAs<NexoRelationshipActionResult>()
     }
 
-    // --------------------------------------------------
     // CANCEL FRIEND REQUEST
-    // --------------------------------------------------
 
     suspend fun cancelFriendRequest(
         requestId: String
@@ -320,12 +303,10 @@ object ProfileRepository {
                     put("p_request_id", requestId)
                 }
             )
-            .decodeSingle<NexoRelationshipActionResult>()
+            .decodeAs<NexoRelationshipActionResult>()
     }
 
-    // --------------------------------------------------
     // FOLLOW USER
-    // --------------------------------------------------
 
     suspend fun followUser(
         followingId: String
@@ -343,12 +324,10 @@ object ProfileRepository {
                     put("p_following_id", followingId)
                 }
             )
-            .decodeSingle<NexoRelationshipActionResult>()
+            .decodeAs<NexoRelationshipActionResult>()
     }
 
-    // --------------------------------------------------
     // UNFOLLOW USER
-    // --------------------------------------------------
 
     suspend fun unfollowUser(
         followingId: String
@@ -366,12 +345,10 @@ object ProfileRepository {
                     put("p_following_id", followingId)
                 }
             )
-            .decodeSingle<NexoRelationshipActionResult>()
+            .decodeAs<NexoRelationshipActionResult>()
     }
 
-    // --------------------------------------------------
     // GET RELATIONSHIP STATUS
-    // --------------------------------------------------
 
     suspend fun getRelationshipStatus(
         otherUserId: String
@@ -389,6 +366,6 @@ object ProfileRepository {
                     put("p_other_user_id", otherUserId)
                 }
             )
-            .decodeSingle<NexoRelationshipStatus>()
+            .decodeAs<NexoRelationshipStatus>()
     }
 }
