@@ -1,6 +1,7 @@
 
 package com.nexo.community
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,7 +38,9 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 @Composable
-fun DiscoverScreen() {
+fun DiscoverScreen(
+    onOpenMemberProfile: (String) -> Unit = {}
+) {
 
     val scope = rememberCoroutineScope()
 
@@ -303,6 +306,9 @@ fun DiscoverScreen() {
                     IncomingRequestCard(
                         request = request,
                         isBusy = request.requestId in busyRequests,
+                        onOpenProfile = {
+                            onOpenMemberProfile(request.senderUserId)
+                        },
 
                         onAccept = {
                             scope.launch {
@@ -483,6 +489,9 @@ fun DiscoverScreen() {
                 MemberCard(
                     member = member,
                     isBusy = member.userId in busyUsers,
+                    onOpenProfile = {
+                        onOpenMemberProfile(member.userId)
+                    },
 
                     onSendRequest = {
                         scope.launch {
@@ -630,6 +639,7 @@ fun DiscoverScreen() {
 private fun IncomingRequestCard(
     request: NexoIncomingFriendRequest,
     isBusy: Boolean,
+    onOpenProfile: () -> Unit,
     onAccept: () -> Unit,
     onReject: () -> Unit
 ) {
@@ -637,7 +647,9 @@ private fun IncomingRequestCard(
     val displayName = listOfNotNull(
         request.firstName?.takeIf { it.isNotBlank() },
         request.lastName?.takeIf { it.isNotBlank() }
-    ).joinToString(" ")
+    ).joinToString(" ").ifBlank {
+        request.username?.let { "@$it" } ?: "NEXO Member"
+    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -650,32 +662,37 @@ private fun IncomingRequestCard(
             modifier = Modifier.padding(14.dp)
         ) {
 
-            Text(
-                text = displayName.ifBlank {
-                    request.username?.let { "@$it" }
-                        ?: "NEXO Member"
-                },
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-
-            request.username?.let {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenProfile)
+            ) {
                 Text(
-                    text = "@$it",
+                    text = displayName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+
+                request.username?.let {
+                    Text(
+                        text = "@$it",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                Text(
+                    text = "Member ID: ${request.senderMemberId}",
                     style = MaterialTheme.typography.bodySmall
                 )
-            }
 
-            Text(
-                text = "Member ID: ${request.senderMemberId}",
-                style = MaterialTheme.typography.bodySmall
-            )
-
-            request.city?.takeIf { it.isNotBlank() }?.let {
-                Text(
-                    text = "City: $it",
-                    style = MaterialTheme.typography.bodySmall
-                )
+                request.city?.takeIf { it.isNotBlank() }?.let {
+                    Text(
+                        text = "City: $it",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -718,6 +735,7 @@ private fun IncomingRequestCard(
 private fun MemberCard(
     member: NexoDiscoverMember,
     isBusy: Boolean,
+    onOpenProfile: () -> Unit,
     onSendRequest: () -> Unit,
     onUnfriend: () -> Unit,
     onFollow: () -> Unit,
@@ -727,7 +745,9 @@ private fun MemberCard(
     val displayName = listOfNotNull(
         member.firstName?.takeIf { it.isNotBlank() },
         member.lastName?.takeIf { it.isNotBlank() }
-    ).joinToString(" ")
+    ).joinToString(" ").ifBlank {
+        member.username?.let { "@$it" } ?: "NEXO Member"
+    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -741,37 +761,42 @@ private fun MemberCard(
             modifier = Modifier.padding(16.dp)
         ) {
 
-            Text(
-                text = displayName.ifBlank {
-                    member.username?.let { "@$it" }
-                        ?: "NEXO Member"
-                },
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-
-            member.username?.let {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenProfile)
+            ) {
                 Text(
-                    text = "@$it",
+                    text = displayName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+
+                member.username?.let {
+                    Text(
+                        text = "@$it",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                Text(
+                    text = "Member ID: ${member.memberId}",
                     style = MaterialTheme.typography.bodySmall
                 )
-            }
 
-            Text(
-                text = "Member ID: ${member.memberId}",
-                style = MaterialTheme.typography.bodySmall
-            )
+                member.bio?.takeIf { it.isNotBlank() }?.let {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(it)
+                }
 
-            member.bio?.takeIf { it.isNotBlank() }?.let {
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(it)
-            }
-
-            member.city?.takeIf { it.isNotBlank() }?.let {
-                Text(
-                    text = "City: $it",
-                    style = MaterialTheme.typography.bodySmall
-                )
+                member.city?.takeIf { it.isNotBlank() }?.let {
+                    Text(
+                        text = "City: $it",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
