@@ -41,6 +41,7 @@ fun DiscoverScreen() {
     var searchText by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
     var isLoadingMore by remember { mutableStateOf(false) }
+    var isLoadingRequests by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var hasSearched by remember { mutableStateOf(false) }
     var offset by remember { mutableStateOf(0) }
@@ -50,8 +51,34 @@ fun DiscoverScreen() {
         mutableStateListOf<NexoDiscoverMember>()
     }
 
+    val incomingRequests = remember {
+        mutableStateListOf<NexoIncomingFriendRequest>()
+    }
+
     val busyUsers = remember {
         mutableStateListOf<String>()
+    }
+
+    val busyRequests = remember {
+        mutableStateListOf<String>()
+    }
+
+    suspend fun loadIncomingRequests() {
+        isLoadingRequests = true
+
+        try {
+            val requests =
+                ProfileRepository.loadIncomingFriendRequests()
+
+            incomingRequests.clear()
+            incomingRequests.addAll(requests)
+
+        } catch (e: Exception) {
+            errorMessage = e.message
+                ?: "Unable to load incoming friend requests."
+        } finally {
+            isLoadingRequests = false
+        }
     }
 
     fun searchMembers(loadMore: Boolean = false) {
@@ -69,27 +96,36 @@ fun DiscoverScreen() {
 
             hasSearched = true
 
-            val result = DiscoverRepository.searchMembers(
-                search = searchText,
-                limit = 20,
-                offset = if (loadMore) offset else 0
-            )
+            try {
+                val result = DiscoverRepository.searchMembers(
+                    search = searchText,
+                    limit = 20,
+                    offset = if (loadMore) offset else 0
+                )
 
-            if (result.success) {
-                members.addAll(result.members)
-                offset = members.size
-                hasMore = result.members.size == 20
-                errorMessage = null
-            } else {
-                errorMessage = result.error
-                if (!loadMore) {
-                    members.clear()
+                if (result.success) {
+                    members.addAll(result.members)
+                    offset = members.size
+                    hasMore = result.members.size == 20
+                } else {
+                    errorMessage = result.error
+                    if (!loadMore) {
+                        members.clear()
+                    }
                 }
+            } catch (e: Exception) {
+                errorMessage = e.message
+                    ?: "Unable to search members."
+            } finally {
+                isLoading = false
+                isLoadingMore = false
             }
-
-            isLoading = false
-            isLoadingMore = false
         }
+    }
+
+    // Load incoming requests whenever Discover opens.
+    LaunchedEffect(Unit) {
+        loadIncomingRequests()
     }
 
     Column(
@@ -111,7 +147,173 @@ fun DiscoverScreen() {
             style = MaterialTheme.typography.bodyMedium
         )
 
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // =================================================
+        // INCOMING FRIEND REQUESTS
+        // =================================================
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "Incoming Friend Requests",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+
+            OutlinedButton(
+                onClick = {
+                    scope.launch {
+                        loadIncomingRequests()
+                    }
+                },
+                enabled = !isLoadingRequests
+            ) {
+                Text("Refresh")
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        if (isLoadingRequests && incomingRequests.isEmpty()) {
+            CircularProgressIndicator(
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            )
+        } else if (incomingRequests.isEmpty()) {
+            Text(
+                text = "You have no pending friend requests.",
+                style = MaterialTheme.typography.bodyMedium
+            )
+        } else {
+            Text(
+                text = "${incomingRequests.size} pending request(s)",
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodySmall
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            LazyColumn(
+                modifier = Modifier.height(
+                    minOf(incomingRequests.size * 150, 450).dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(
+                    items = incomingRequests,
+                    key = { it.requestId }
+                ) { request ->
+
+                    IncomingRequestCard(
+                        request = request,
+                        isBusy = request.requestId in busyRequests,
+
+                        onAccept = {
+                            scope.launch {
+                                if (request.requestId in busyRequests) {
+                                    return@launch
+                                }
+
+                                busyRequests.add(request.requestId)
+
+                                try {
+                                    val result =
+                                        ProfileRepository.acceptFriendRequest(
+                                            request.requestId
+                                        )
+
+                                    if (result.success) {
+                                        incomingRequests.removeAll {
+                                            it.requestId == request.requestId
+                                        }
+
+                                        val memberIndex =
+                                            members.indexOfFirst {
+                                                it.userId == request.senderUserId
+                                            }
+
+                                        if (memberIndex >= 0) {
+                                            members[memberIndex] =
+                                                members[memberIndex].copy(
+                                                    isFriend = true,
+                                                    incomingRequestPending = false,
+                                                    outgoingRequestPending = false
+                                                )
+                                        }
+                                    } else {
+                                        errorMessage = result.status
+                                    }
+                                } catch (e: Exception) {
+                                    errorMessage = e.message
+                                        ?: "Unable to accept friend request."
+                                } finally {
+                                    busyRequests.remove(request.requestId)
+                                }
+                            }
+                        },
+
+                        onReject = {
+                            scope.launch {
+                                if (request.requestId in busyRequests) {
+                                    return@launch
+                                }
+
+                                busyRequests.add(request.requestId)
+
+                                try {
+                                    val result =
+                                        ProfileRepository.rejectFriendRequest(
+                                            request.requestId
+                                        )
+
+                                    if (result.success) {
+                                        incomingRequests.removeAll {
+                                            it.requestId == request.requestId
+                                        }
+
+                                        val memberIndex =
+                                            members.indexOfFirst {
+                                                it.userId == request.senderUserId
+                                            }
+
+                                        if (memberIndex >= 0) {
+                                            members[memberIndex] =
+                                                members[memberIndex].copy(
+                                                    incomingRequestPending = false
+                                                )
+                                        }
+                                    } else {
+                                        errorMessage = result.status
+                                    }
+                                } catch (e: Exception) {
+                                    errorMessage = e.message
+                                        ?: "Unable to reject friend request."
+                                } finally {
+                                    busyRequests.remove(request.requestId)
+                                }
+                            }
+                        }
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        // =================================================
+        // MEMBER SEARCH
+        // =================================================
+
+        Text(
+            text = "Find Members",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
 
         OutlinedTextField(
             value = searchText,
@@ -132,25 +334,27 @@ fun DiscoverScreen() {
             },
             modifier = Modifier.fillMaxWidth(),
             enabled = searchText.isNotBlank() &&
-                    !isLoading &&
-                    !isLoadingMore
+                !isLoading &&
+                !isLoadingMore
         ) {
             Text("Search Members")
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        if (isLoading) {
-            CircularProgressIndicator(
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            )
-        }
+        Spacer(modifier = Modifier.height(12.dp))
 
         errorMessage?.let {
             Text(
                 text = it,
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodyMedium
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+
+        if (isLoading) {
+            CircularProgressIndicator(
+                modifier = Modifier.align(Alignment.CenterHorizontally)
             )
         }
 
@@ -186,8 +390,13 @@ fun DiscoverScreen() {
                 MemberCard(
                     member = member,
                     isBusy = member.userId in busyUsers,
+
                     onSendRequest = {
                         scope.launch {
+                            if (member.userId in busyUsers) {
+                                return@launch
+                            }
+
                             busyUsers.add(member.userId)
 
                             try {
@@ -208,19 +417,23 @@ fun DiscoverScreen() {
                                             )
                                     }
                                 } else {
-                                    errorMessage =
-                                        result.status
+                                    errorMessage = result.status
                                 }
                             } catch (e: Exception) {
-                                errorMessage =
-                                    e.message ?: "Unable to send request."
+                                errorMessage = e.message
+                                    ?: "Unable to send request."
                             } finally {
                                 busyUsers.remove(member.userId)
                             }
                         }
                     },
+
                     onFollow = {
                         scope.launch {
+                            if (member.userId in busyUsers) {
+                                return@launch
+                            }
+
                             busyUsers.add(member.userId)
 
                             try {
@@ -241,19 +454,23 @@ fun DiscoverScreen() {
                                             )
                                     }
                                 } else {
-                                    errorMessage =
-                                        result.status
+                                    errorMessage = result.status
                                 }
                             } catch (e: Exception) {
-                                errorMessage =
-                                    e.message ?: "Unable to follow member."
+                                errorMessage = e.message
+                                    ?: "Unable to follow member."
                             } finally {
                                 busyUsers.remove(member.userId)
                             }
                         }
                     },
+
                     onUnfollow = {
                         scope.launch {
+                            if (member.userId in busyUsers) {
+                                return@launch
+                            }
+
                             busyUsers.add(member.userId)
 
                             try {
@@ -274,12 +491,11 @@ fun DiscoverScreen() {
                                             )
                                     }
                                 } else {
-                                    errorMessage =
-                                        result.status
+                                    errorMessage = result.status
                                 }
                             } catch (e: Exception) {
-                                errorMessage =
-                                    e.message ?: "Unable to unfollow member."
+                                errorMessage = e.message
+                                    ?: "Unable to unfollow member."
                             } finally {
                                 busyUsers.remove(member.userId)
                             }
@@ -308,6 +524,98 @@ fun DiscoverScreen() {
         }
     }
 }
+
+// =====================================================
+// INCOMING REQUEST CARD
+// =====================================================
+
+@Composable
+private fun IncomingRequestCard(
+    request: NexoIncomingFriendRequest,
+    isBusy: Boolean,
+    onAccept: () -> Unit,
+    onReject: () -> Unit
+) {
+
+    val displayName = listOfNotNull(
+        request.firstName?.takeIf { it.isNotBlank() },
+        request.lastName?.takeIf { it.isNotBlank() }
+    ).joinToString(" ")
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = 2.dp
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp)
+        ) {
+
+            Text(
+                text = displayName.ifBlank {
+                    request.username?.let { "@$it" }
+                        ?: "NEXO Member"
+                },
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+
+            request.username?.let {
+                Text(
+                    text = "@$it",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+
+            Text(
+                text = "Member ID: ${request.senderMemberId}",
+                style = MaterialTheme.typography.bodySmall
+            )
+
+            request.city?.takeIf { it.isNotBlank() }?.let {
+                Text(
+                    text = "City: $it",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+
+                Button(
+                    onClick = onAccept,
+                    enabled = !isBusy,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Accept")
+                }
+
+                OutlinedButton(
+                    onClick = onReject,
+                    enabled = !isBusy,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Reject")
+                }
+
+                if (isBusy) {
+                    CircularProgressIndicator()
+                }
+            }
+        }
+    }
+}
+
+// =====================================================
+// DISCOVER MEMBER CARD
+// =====================================================
 
 @Composable
 private fun MemberCard(
