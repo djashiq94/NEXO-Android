@@ -340,6 +340,29 @@ object ProfileRepository {
     }
 
     // =====================================================
+    // UNFRIEND USER
+    // =====================================================
+
+    suspend fun unfriendUser(
+        otherUserId: String
+    ): NexoRelationshipActionResult {
+        requireUserId()
+
+        require(otherUserId.isNotBlank()) {
+            "Invalid member ID."
+        }
+
+        return NexoSupabase.client.postgrest
+            .rpc(
+                function = "nexo_unfriend_user",
+                parameters = buildJsonObject {
+                    put("p_other_user_id", otherUserId)
+                }
+            )
+            .decodeAs<NexoRelationshipActionResult>()
+    }
+
+    // =====================================================
     // FOLLOW USER
     // =====================================================
 
