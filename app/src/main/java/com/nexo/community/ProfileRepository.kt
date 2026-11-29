@@ -33,7 +33,9 @@ object ProfileRepository {
             )
     }
 
+    // =====================================================
     // PROFILE
+    // =====================================================
 
     suspend fun loadCurrentProfile(): NexoProfile {
         val userId = requireUserId()
@@ -74,7 +76,9 @@ object ProfileRepository {
             .decodeSingle<NexoProfilePrivacy>()
     }
 
+    // =====================================================
     // SAVE PROFILE
+    // =====================================================
 
     suspend fun saveProfile(
         update: NexoProfileUpdate
@@ -124,7 +128,9 @@ object ProfileRepository {
         return loadPrivacySettings()
     }
 
+    // =====================================================
     // PROFILE PHOTO
+    // =====================================================
 
     suspend fun uploadProfilePhoto(
         jpegBytes: ByteArray
@@ -161,7 +167,9 @@ object ProfileRepository {
         return path
     }
 
+    // =====================================================
     // COVER PHOTO
+    // =====================================================
 
     suspend fun uploadCoverPhoto(
         jpegBytes: ByteArray
@@ -198,7 +206,9 @@ object ProfileRepository {
         return path
     }
 
+    // =====================================================
     // SIGNED PHOTO URL
+    // =====================================================
 
     suspend fun getPhotoSignedUrl(
         path: String
@@ -217,7 +227,25 @@ object ProfileRepository {
             )
     }
 
+    // =====================================================
+    // INCOMING FRIEND REQUESTS
+    // =====================================================
+
+    suspend fun loadIncomingFriendRequests():
+        List<NexoIncomingFriendRequest> {
+
+        requireUserId()
+
+        return NexoSupabase.client.postgrest
+            .rpc(
+                function = "nexo_get_incoming_friend_requests"
+            )
+            .decodeList<NexoIncomingFriendRequest>()
+    }
+
+    // =====================================================
     // SEND FRIEND REQUEST
+    // =====================================================
 
     suspend fun sendFriendRequest(
         receiverId: String
@@ -238,7 +266,9 @@ object ProfileRepository {
             .decodeAs<NexoRelationshipActionResult>()
     }
 
+    // =====================================================
     // ACCEPT / REJECT FRIEND REQUEST
+    // =====================================================
 
     suspend fun acceptFriendRequest(
         requestId: String
@@ -285,7 +315,9 @@ object ProfileRepository {
             .decodeAs<NexoRelationshipActionResult>()
     }
 
+    // =====================================================
     // CANCEL FRIEND REQUEST
+    // =====================================================
 
     suspend fun cancelFriendRequest(
         requestId: String
@@ -306,7 +338,9 @@ object ProfileRepository {
             .decodeAs<NexoRelationshipActionResult>()
     }
 
+    // =====================================================
     // FOLLOW USER
+    // =====================================================
 
     suspend fun followUser(
         followingId: String
@@ -327,7 +361,9 @@ object ProfileRepository {
             .decodeAs<NexoRelationshipActionResult>()
     }
 
+    // =====================================================
     // UNFOLLOW USER
+    // =====================================================
 
     suspend fun unfollowUser(
         followingId: String
@@ -348,7 +384,9 @@ object ProfileRepository {
             .decodeAs<NexoRelationshipActionResult>()
     }
 
+    // =====================================================
     // GET RELATIONSHIP STATUS
+    // =====================================================
 
     suspend fun getRelationshipStatus(
         otherUserId: String
