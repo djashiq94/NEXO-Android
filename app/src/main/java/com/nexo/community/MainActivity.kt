@@ -163,6 +163,10 @@ private fun NexoApp(
 
     var editingProfile by remember { mutableStateOf(false) }
 
+    var editingPrivacySettings by remember {
+        mutableStateOf(false)
+    }
+
     var authUiState by remember {
         mutableStateOf(AuthUiState.Loading)
     }
@@ -194,6 +198,7 @@ private fun NexoApp(
                     authUiState = AuthUiState.SignedOut
                     selected = Tab.Home
                     editingProfile = false
+                    editingPrivacySettings = false
                     legalDocument = null
                 }
 
@@ -241,6 +246,7 @@ private fun NexoApp(
                     onCompleted = {
                         selected = Tab.Home
                         editingProfile = false
+                        editingPrivacySettings = false
                         onPasswordRecoveryCompleted()
                     }
                 )
@@ -251,6 +257,7 @@ private fun NexoApp(
                     authUiState = AuthUiState.SignedIn
                     selected = Tab.Home
                     editingProfile = false
+                    editingPrivacySettings = false
                     onContinueAfterVerification()
                 }
             }
@@ -265,6 +272,7 @@ private fun NexoApp(
                         authUiState = AuthUiState.SignedIn
                         selected = Tab.Home
                         editingProfile = false
+                        editingPrivacySettings = false
                     }
                 )
             }
@@ -275,7 +283,10 @@ private fun NexoApp(
                     containerColor = MaterialTheme.colorScheme.background,
 
                     bottomBar = {
-                        if (legalDocument == null) {
+                        if (
+                            legalDocument == null &&
+                            !editingPrivacySettings
+                        ) {
                             NavigationBar {
                                 Tab.values().forEach { tab ->
                                     NavigationBarItem(
@@ -283,6 +294,7 @@ private fun NexoApp(
                                         onClick = {
                                             selected = tab
                                             editingProfile = false
+                                            editingPrivacySettings = false
                                         },
                                         icon = {
                                             Icon(
@@ -314,7 +326,15 @@ private fun NexoApp(
                             .padding(padding)
                     ) {
 
-                        if (legalDocument != null) {
+                        if (editingPrivacySettings) {
+
+                            PrivacySettingsScreen(
+                                onBack = {
+                                    editingPrivacySettings = false
+                                }
+                            )
+
+                        } else if (legalDocument != null) {
 
                             LegalDocumentScreen(
                                 title = legalDocument!!,
@@ -414,6 +434,9 @@ private fun NexoApp(
                                         logoutError = logoutError,
                                         onDismissLogoutError = {
                                             logoutError = null
+                                        },
+                                        onOpenPrivacySettings = {
+                                            editingPrivacySettings = true
                                         }
                                     )
                                 }
