@@ -23,6 +23,70 @@ private data class CoverPhotoPathUpdate(
     val coverPhotoUrl: String
 )
 
+/**
+ * Privacy-filtered profile information returned by:
+ * public.nexo_get_member_profile(p_member_user_id)
+ */
+@Serializable
+data class NexoOtherMemberProfile(
+    @SerialName("user_id")
+    val userId: String,
+
+    @SerialName("member_id")
+    val memberId: Long,
+
+    val username: String? = null,
+
+    @SerialName("first_name")
+    val firstName: String? = null,
+
+    @SerialName("last_name")
+    val lastName: String? = null,
+
+    @SerialName("profile_photo_url")
+    val profilePhotoUrl: String? = null,
+
+    @SerialName("cover_photo_url")
+    val coverPhotoUrl: String? = null,
+
+    val bio: String? = null,
+    val city: String? = null,
+    val hometown: String? = null,
+
+    @SerialName("date_of_birth")
+    val dateOfBirth: String? = null,
+
+    @SerialName("is_friend")
+    val isFriend: Boolean = false,
+
+    @SerialName("is_following")
+    val isFollowing: Boolean = false,
+
+    @SerialName("is_followed_by")
+    val isFollowedBy: Boolean = false,
+
+    @SerialName("outgoing_request_pending")
+    val outgoingRequestPending: Boolean = false,
+
+    @SerialName("incoming_request_pending")
+    val incomingRequestPending: Boolean = false,
+
+    @SerialName("friends_count")
+    val friendsCount: Long? = null,
+
+    @SerialName("followers_count")
+    val followersCount: Long? = null,
+
+    @SerialName("following_count")
+    val followingCount: Long? = null,
+
+    @SerialName("can_view_profile_details")
+    val canViewProfileDetails: Boolean = false,
+
+    @SerialName("can_view_friend_list")
+    val canViewFriendList: Boolean = false
+)
+
 object ProfileRepository {
 
     private const val PHOTO_BUCKET = "nexo-profile-media"
@@ -35,7 +99,7 @@ object ProfileRepository {
     }
 
     // =====================================================
-    // PROFILE
+    // CURRENT MEMBER PROFILE
     // =====================================================
 
     suspend fun loadCurrentProfile(): NexoProfile {
@@ -51,6 +115,48 @@ object ProfileRepository {
             .decodeSingle<NexoProfile>()
     }
 
+    // =====================================================
+    // OTHER MEMBER PROFILE
+    // =====================================================
+
+    /**
+     * Loads another member's profile through the secure RPC.
+     *
+     * Privacy filtering is performed by Supabase.
+     * Do not replace this with direct table queries.
+     */
+    suspend fun loadOtherMemberProfile(
+        memberUserId: String
+    ): NexoOtherMemberProfile {
+        val currentUserId = requireUserId()
+
+        require(memberUserId.isNotBlank()) {
+            "Invalid member ID."
+        }
+
+        require(memberUserId != currentUserId) {
+            "Use loadCurrentProfile() to load your own profile."
+        }
+
+        val profiles = NexoSupabase.client.postgrest
+            .rpc(
+                function = "nexo_get_member_profile",
+                parameters = buildJsonObject {
+                    put("p_member_user_id", memberUserId)
+                }
+            )
+            .decodeList<NexoOtherMemberProfile>()
+
+        return profiles.singleOrNull()
+            ?: throw IllegalStateException(
+                "This member's profile is unavailable."
+            )
+    }
+
+    // =====================================================
+    // PRIVATE INFORMATION
+    // =====================================================
+
     suspend fun loadPrivateInfo(): NexoPrivateInfo {
         val userId = requireUserId()
 
@@ -63,6 +169,10 @@ object ProfileRepository {
             }
             .decodeSingle<NexoPrivateInfo>()
     }
+
+    // =====================================================
+    // PRIVACY SETTINGS
+    // =====================================================
 
     suspend fun loadPrivacySettings(): NexoProfilePrivacy {
         val userId = requireUserId()
@@ -130,7 +240,7 @@ object ProfileRepository {
     }
 
     // =====================================================
-    // PROFILE PHOTO
+    // PROFILE PHOTO UPLOAD
     // =====================================================
 
     suspend fun uploadProfilePhoto(
@@ -169,7 +279,7 @@ object ProfileRepository {
     }
 
     // =====================================================
-    // COVER PHOTO
+    // COVER PHOTO UPLOAD
     // =====================================================
 
     suspend fun uploadCoverPhoto(
@@ -208,9 +318,13 @@ object ProfileRepository {
     }
 
     // =====================================================
-    // SIGNED PHOTO URL
+    // OWN PHOTO SIGNED URL
     // =====================================================
 
+    /**
+     * Existing owner-only photo access.
+     * Keep this restriction for the current member's profile.
+     */
     suspend fun getPhotoSignedUrl(
         path: String
     ): String {
@@ -218,6 +332,53 @@ object ProfileRepository {
 
         require(path.startsWith("$userId/")) {
             "You cannot access another member's private photo."
+        }
+
+        return NexoSupabase.client.storage
+            .from(PHOTO_BUCKET)
+            .createSignedUrl(
+                path = path,
+                expiresIn = 60.minutes
+            )
+    }
+
+    // =====================================================
+    // OTHER MEMBER PHOTO SIGNED URL
+    // =====================================================
+
+    /**
+     * Requests a signed URL for another member's profile
+     * or cover photo.
+     *
+     * Supabase Storage SELECT policies enforce the actual
+     * access permission. This client-side path validation
+     * is an additional safeguard, not the security boundary.
+     */
+    suspend fun getOtherMemberPhotoSignedUrl(
+        memberUserId: String,
+        path: String
+    ): String {
+        val currentUserId = requireUserId()
+
+        require(memberUserId.isNotBlank()) {
+            "Invalid member ID."
+        }
+
+        require(memberUserId != currentUserId) {
+            "Use getPhotoSignedUrl() for your own photos."
+        }
+
+        val allowedProfilePath =
+            "$memberUserId/profile/profile.jpg"
+
+        val allowedCoverPath =
+            "$memberUserId/cover/cover.jpg"
+
+        require(
+            path == allowedProfilePath ||
+                path == allowedCoverPath
+        ) {
+            "Invalid member photo path."
         }
 
         return NexoSupabase.client.storage
