@@ -1,4 +1,272 @@
 
+package com.nexo.community
+
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.storage.storage
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlin.time.Duration.Companion.minutes
+
+@Serializable
+private data class ProfilePhotoPathUpdate(
+    @SerialName("profile_photo_url")
+    val profilePhotoUrl: String
+)
+
+@Serializable
+private data class CoverPhotoPathUpdate(
+    @SerialName("cover_photo_url")
+    val coverPhotoUrl: String
+)
+
+object ProfileRepository {
+
+    private const val PHOTO_BUCKET = "nexo-profile-media"
+
+    private fun requireUserId(): String {
+        return NexoSupabase.client.auth.currentUserOrNull()?.id
+            ?: throw IllegalStateException(
+                "You must be logged in to access your profile."
+            )
+    }
+
+    // =====================================================
+    // PROFILE
+    // =====================================================
+
+    suspend fun loadCurrentProfile(): NexoProfile {
+        val userId = requireUserId()
+
+        return NexoSupabase.client
+            .from("profiles")
+            .select {
+                filter {
+                    eq("id", userId)
+                }
+            }
+            .decodeSingle<NexoProfile>()
+    }
+
+    suspend fun loadPrivateInfo(): NexoPrivateInfo {
+        val userId = requireUserId()
+
+        return NexoSupabase.client
+            .from("member_private")
+            .select {
+                filter {
+                    eq("user_id", userId)
+                }
+            }
+            .decodeSingle<NexoPrivateInfo>()
+    }
+
+    suspend fun loadPrivacySettings(): NexoProfilePrivacy {
+        val userId = requireUserId()
+
+        return NexoSupabase.client
+            .from("profile_privacy")
+            .select {
+                filter {
+                    eq("user_id", userId)
+                }
+            }
+            .decodeSingle<NexoProfilePrivacy>()
+    }
+
+    // =====================================================
+    // SAVE PROFILE
+    // =====================================================
+
+    suspend fun saveProfile(
+        update: NexoProfileUpdate
+    ): NexoProfile {
+        val userId = requireUserId()
+
+        NexoSupabase.client
+            .from("profiles")
+            .update(update) {
+                filter {
+                    eq("id", userId)
+                }
+            }
+
+        return loadCurrentProfile()
+    }
+
+    suspend fun savePrivateInfo(
+        update: NexoPrivateInfoUpdate
+    ): NexoPrivateInfo {
+        val userId = requireUserId()
+
+        NexoSupabase.client
+            .from("member_private")
+            .update(update) {
+                filter {
+                    eq("user_id", userId)
+                }
+            }
+
+        return loadPrivateInfo()
+    }
+
+    suspend fun savePrivacySettings(
+        update: NexoProfilePrivacyUpdate
+    ): NexoProfilePrivacy {
+        val userId = requireUserId()
+
+        NexoSupabase.client
+            .from("profile_privacy")
+            .update(update) {
+                filter {
+                    eq("user_id", userId)
+                }
+            }
+
+        return loadPrivacySettings()
+    }
+
+    // =====================================================
+    // PROFILE PHOTO
+    // =====================================================
+
+    suspend fun uploadProfilePhoto(
+        jpegBytes: ByteArray
+    ): String {
+        val userId = requireUserId()
+
+        require(jpegBytes.isNotEmpty()) {
+            "The selected profile photo is empty."
+        }
+
+        val path = "$userId/profile/profile.jpg"
+
+        NexoSupabase.client.storage
+            .from(PHOTO_BUCKET)
+            .upload(
+                path = path,
+                data = jpegBytes
+            ) {
+                upsert = true
+            }
+
+        NexoSupabase.client
+            .from("profiles")
+            .update(
+                ProfilePhotoPathUpdate(
+                    profilePhotoUrl = path
+                )
+            ) {
+                filter {
+                    eq("id", userId)
+                }
+            }
+
+        return path
+    }
+
+    // =====================================================
+    // COVER PHOTO
+    // =====================================================
+
+    suspend fun uploadCoverPhoto(
+        jpegBytes: ByteArray
+    ): String {
+        val userId = requireUserId()
+
+        require(jpegBytes.isNotEmpty()) {
+            "The selected cover photo is empty."
+        }
+
+        val path = "$userId/cover/cover.jpg"
+
+        NexoSupabase.client.storage
+            .from(PHOTO_BUCKET)
+            .upload(
+                path = path,
+                data = jpegBytes
+            ) {
+                upsert = true
+            }
+
+        NexoSupabase.client
+            .from("profiles")
+            .update(
+                CoverPhotoPathUpdate(
+                    coverPhotoUrl = path
+                )
+            ) {
+                filter {
+                    eq("id", userId)
+                }
+            }
+
+        return path
+    }
+
+    // =====================================================
+    // SIGNED PHOTO URL
+    // =====================================================
+
+    suspend fun getPhotoSignedUrl(
+        path: String
+    ): String {
+        val userId = requireUserId()
+
+        require(path.startsWith("$userId/")) {
+            "You cannot access another member's private photo."
+        }
+
+        return NexoSupabase.client.storage
+            .from(PHOTO_BUCKET)
+            .createSignedUrl(
+                path = path,
+                expiresIn = 60.minutes
+            )
+    }
+
+    // =====================================================
+    // INCOMING FRIEND REQUESTS
+    // =====================================================
+
+    suspend fun loadIncomingFriendRequests():
+        List<NexoIncomingFriendRequest> {
+
+        requireUserId()
+
+        return NexoSupabase.client.postgrest
+            .rpc(
+                function = "nexo_get_incoming_friend_requests"
+            )
+            .decodeList<NexoIncomingFriendRequest>()
+    }
+
+    // =====================================================
+    // SEND FRIEND REQUEST
+    // =====================================================
+
+    suspend fun sendFriendRequest(
+        receiverId: String
+    ): NexoRelationshipActionResult {
+        requireUserId()
+
+        require(receiverId.isNotBlank()) {
+            "Invalid member ID."
+        }
+
+        return NexoSupabase.client.postgrest
+            .rpc(
+                function = "nexo_send_friend_request",
+                parameters = buildJsonObject {
+                    put("p_receiver_id", receiverId)
+                }
+            )
+            .decodeAs<NexoRelationshipActionResult>()
+    }
+
     // =====================================================
     // ACCEPT / REJECT FRIEND REQUEST
     // =====================================================
@@ -47,3 +315,96 @@
             )
             .decodeAs<NexoRelationshipActionResult>()
     }
+
+    // =====================================================
+    // CANCEL FRIEND REQUEST
+    // =====================================================
+
+    suspend fun cancelFriendRequest(
+        requestId: String
+    ): NexoRelationshipActionResult {
+        requireUserId()
+
+        require(requestId.isNotBlank()) {
+            "Invalid friend request ID."
+        }
+
+        return NexoSupabase.client.postgrest
+            .rpc(
+                function = "nexo_cancel_friend_request",
+                parameters = buildJsonObject {
+                    put("p_request_id", requestId)
+                }
+            )
+            .decodeAs<NexoRelationshipActionResult>()
+    }
+
+    // =====================================================
+    // FOLLOW USER
+    // =====================================================
+
+    suspend fun followUser(
+        followingId: String
+    ): NexoRelationshipActionResult {
+        requireUserId()
+
+        require(followingId.isNotBlank()) {
+            "Invalid member ID."
+        }
+
+        return NexoSupabase.client.postgrest
+            .rpc(
+                function = "nexo_follow_user",
+                parameters = buildJsonObject {
+                    put("p_following_id", followingId)
+                }
+            )
+            .decodeAs<NexoRelationshipActionResult>()
+    }
+
+    // =====================================================
+    // UNFOLLOW USER
+    // =====================================================
+
+    suspend fun unfollowUser(
+        followingId: String
+    ): NexoRelationshipActionResult {
+        requireUserId()
+
+        require(followingId.isNotBlank()) {
+            "Invalid member ID."
+        }
+
+        return NexoSupabase.client.postgrest
+            .rpc(
+                function = "nexo_unfollow_user",
+                parameters = buildJsonObject {
+                    put("p_following_id", followingId)
+                }
+            )
+            .decodeAs<NexoRelationshipActionResult>()
+    }
+
+    // =====================================================
+    // GET RELATIONSHIP STATUS
+    // =====================================================
+
+    suspend fun getRelationshipStatus(
+        otherUserId: String
+    ): NexoRelationshipStatus {
+        requireUserId()
+
+        require(otherUserId.isNotBlank()) {
+            "Invalid member ID."
+        }
+
+        return NexoSupabase.client.postgrest
+            .rpc(
+                function = "nexo_get_relationship_status",
+                parameters = buildJsonObject {
+                    put("p_other_user_id", otherUserId)
+                }
+            )
+            .decodeAs<NexoRelationshipStatus>()
+    }
+}
