@@ -1,4 +1,3 @@
-
 package com.nexo.community
 
 import android.content.Intent
@@ -338,11 +337,7 @@ private fun NexoApp(
                                 }
 
                                 Tab.Discover -> {
-                                    SimpleScreen(
-                                        "Discover NEXO",
-                                        "Find people, communities, events and topics.",
-                                        Icons.Default.Explore
-                                    )
+                                    DiscoverScreen()
                                 }
 
                                 Tab.Groups -> {
