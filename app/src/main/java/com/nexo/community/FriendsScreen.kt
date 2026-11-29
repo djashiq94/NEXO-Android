@@ -1,6 +1,8 @@
+
 package com.nexo.community
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,7 +25,9 @@ import kotlinx.coroutines.launch
 private const val FRIENDS_PAGE_SIZE = 30
 
 @Composable
-fun FriendsScreen() {
+fun FriendsScreen(
+    onOpenMemberProfile: (String) -> Unit = {}
+) {
 
     var friends by remember {
         mutableStateOf<List<NexoFriendListMember>>(emptyList())
@@ -348,6 +352,9 @@ fun FriendsScreen() {
                         FriendListCard(
                             friend = friend,
                             isBusy = friend.userId in busyUserIds,
+                            onOpenProfile = {
+                                onOpenMemberProfile(friend.userId)
+                            },
                             onFollow = {
                                 followMember(friend)
                             },
@@ -449,6 +456,7 @@ fun FriendsScreen() {
 private fun FriendListCard(
     friend: NexoFriendListMember,
     isBusy: Boolean,
+    onOpenProfile: () -> Unit,
     onFollow: () -> Unit,
     onUnfollow: () -> Unit,
     onUnfriend: () -> Unit
@@ -481,7 +489,9 @@ private fun FriendListCard(
         ) {
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenProfile),
                 verticalAlignment = Alignment.CenterVertically
             ) {
 
@@ -516,7 +526,8 @@ private fun FriendListCard(
                     Text(
                         fullName,
                         fontWeight = FontWeight.SemiBold,
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary
                     )
 
                     friend.username?.let {
