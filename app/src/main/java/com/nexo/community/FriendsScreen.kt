@@ -9,7 +9,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,23 +24,37 @@ private const val FRIENDS_PAGE_SIZE = 30
 
 @Composable
 fun FriendsScreen() {
+
     var friends by remember {
         mutableStateOf<List<NexoFriendListMember>>(emptyList())
     }
 
     var isLoading by remember { mutableStateOf(true) }
     var isLoadingMore by remember { mutableStateOf(false) }
+
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var successMessage by remember { mutableStateOf<String?>(null) }
+
     var hasMore by remember { mutableStateOf(true) }
+
+    var busyUserIds by remember {
+        mutableStateOf<Set<String>>(emptySet())
+    }
+
+    var friendToUnfriend by remember {
+        mutableStateOf<NexoFriendListMember?>(null)
+    }
 
     val scope = rememberCoroutineScope()
 
     fun loadFriends(refresh: Boolean) {
+
         if (isLoadingMore || (isLoading && !refresh)) return
 
         if (refresh) {
             isLoading = true
             errorMessage = null
+            successMessage = null
             hasMore = true
         } else {
             isLoadingMore = true
@@ -57,22 +70,128 @@ fun FriendsScreen() {
                 )
 
                 if (result.success) {
-                    if (refresh) {
-                        friends = result.friends
+                    friends = if (refresh) {
+                        result.friends
                     } else {
-                        friends = friends + result.friends
+                        friends + result.friends
                     }
 
                     hasMore = result.friends.size == FRIENDS_PAGE_SIZE
                     errorMessage = null
+
                 } else {
-                    errorMessage = result.error ?: "Unable to load friends."
+                    errorMessage =
+                        result.error ?: "Unable to load friends."
                 }
+
             } catch (e: Exception) {
-                errorMessage = e.message ?: "Unable to load friends."
+                errorMessage =
+                    e.message ?: "Unable to load friends."
             } finally {
                 isLoading = false
                 isLoadingMore = false
+            }
+        }
+    }
+
+    fun updateFriendFollowing(
+        userId: String,
+        following: Boolean
+    ) {
+        friends = friends.map { friend ->
+            if (friend.userId == userId) {
+                friend.copy(isFollowing = following)
+            } else {
+                friend
+            }
+        }
+    }
+
+    fun startRelationshipAction(userId: String) {
+        busyUserIds = busyUserIds + userId
+        errorMessage = null
+        successMessage = null
+    }
+
+    fun finishRelationshipAction(userId: String) {
+        busyUserIds = busyUserIds - userId
+    }
+
+    fun followMember(friend: NexoFriendListMember) {
+        if (friend.userId in busyUserIds) return
+
+        startRelationshipAction(friend.userId)
+
+        scope.launch {
+            try {
+                val result = ProfileRepository.followUser(friend.userId)
+
+                if (result.success) {
+                    updateFriendFollowing(friend.userId, true)
+                    successMessage = "You are now following this friend."
+                } else {
+                    errorMessage = result.status
+                }
+
+            } catch (e: Exception) {
+                errorMessage =
+                    e.message ?: "Unable to follow this member."
+            } finally {
+                finishRelationshipAction(friend.userId)
+            }
+        }
+    }
+
+    fun unfollowMember(friend: NexoFriendListMember) {
+        if (friend.userId in busyUserIds) return
+
+        startRelationshipAction(friend.userId)
+
+        scope.launch {
+            try {
+                val result = ProfileRepository.unfollowUser(friend.userId)
+
+                if (result.success) {
+                    updateFriendFollowing(friend.userId, false)
+                    successMessage = "You have unfollowed this friend."
+                } else {
+                    errorMessage = result.status
+                }
+
+            } catch (e: Exception) {
+                errorMessage =
+                    e.message ?: "Unable to unfollow this member."
+            } finally {
+                finishRelationshipAction(friend.userId)
+            }
+        }
+    }
+
+    fun confirmUnfriend(friend: NexoFriendListMember) {
+        if (friend.userId in busyUserIds) return
+
+        startRelationshipAction(friend.userId)
+        friendToUnfriend = null
+
+        scope.launch {
+            try {
+                val result = ProfileRepository.unfriendUser(friend.userId)
+
+                if (result.success) {
+                    friends = friends.filterNot {
+                        it.userId == friend.userId
+                    }
+
+                    successMessage = "Friend removed successfully."
+                } else {
+                    errorMessage = result.status
+                }
+
+            } catch (e: Exception) {
+                errorMessage =
+                    e.message ?: "Unable to unfriend this member."
+            } finally {
+                finishRelationshipAction(friend.userId)
             }
         }
     }
@@ -86,6 +205,7 @@ fun FriendsScreen() {
             .fillMaxSize()
             .padding(horizontal = 14.dp)
     ) {
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -121,27 +241,56 @@ fun FriendsScreen() {
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 12.dp),
+                    .padding(bottom = 10.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.errorContainer
                 )
             ) {
-                Column(Modifier.padding(14.dp)) {
+                Column(Modifier.padding(12.dp)) {
                     Text(
-                        errorMessage ?: "Something went wrong.",
+                        errorMessage ?: "",
                         color = MaterialTheme.colorScheme.onErrorContainer
                     )
 
                     TextButton(
-                        onClick = { loadFriends(refresh = true) }
+                        onClick = { errorMessage = null }
                     ) {
-                        Text("Try again")
+                        Text("Dismiss")
+                    }
+                }
+            }
+        }
+
+        if (successMessage != null) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer
+                )
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        successMessage ?: "",
+                        modifier = Modifier.weight(1f),
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+
+                    TextButton(
+                        onClick = { successMessage = null }
+                    ) {
+                        Text("OK")
                     }
                 }
             }
         }
 
         when {
+
             isLoading && friends.isEmpty() -> {
                 Box(
                     modifier = Modifier.fillMaxSize(),
@@ -190,17 +339,33 @@ fun FriendsScreen() {
                     contentPadding = PaddingValues(bottom = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+
                     items(
                         items = friends,
                         key = { it.userId }
                     ) { friend ->
-                        FriendListCard(friend)
+
+                        FriendListCard(
+                            friend = friend,
+                            isBusy = friend.userId in busyUserIds,
+                            onFollow = {
+                                followMember(friend)
+                            },
+                            onUnfollow = {
+                                unfollowMember(friend)
+                            },
+                            onUnfriend = {
+                                friendToUnfriend = friend
+                            }
+                        )
                     }
 
                     if (hasMore) {
                         item {
                             Button(
-                                onClick = { loadFriends(refresh = false) },
+                                onClick = {
+                                    loadFriends(refresh = false)
+                                },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = 10.dp),
@@ -233,16 +398,68 @@ fun FriendsScreen() {
             }
         }
     }
+
+    friendToUnfriend?.let { friend ->
+
+        val name = listOfNotNull(
+            friend.firstName?.takeIf { it.isNotBlank() },
+            friend.lastName?.takeIf { it.isNotBlank() }
+        ).joinToString(" ").ifBlank {
+            friend.username ?: "this member"
+        }
+
+        AlertDialog(
+            onDismissRequest = {
+                friendToUnfriend = null
+            },
+            title = {
+                Text("Unfriend member?")
+            },
+            text = {
+                Text(
+                    "Are you sure you want to remove $name from your friends? Your following relationship will remain unchanged."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmUnfriend(friend)
+                    }
+                ) {
+                    Text(
+                        "Unfriend",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        friendToUnfriend = null
+                    }
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
 }
 
 @Composable
 private fun FriendListCard(
-    friend: NexoFriendListMember
+    friend: NexoFriendListMember,
+    isBusy: Boolean,
+    onFollow: () -> Unit,
+    onUnfollow: () -> Unit,
+    onUnfriend: () -> Unit
 ) {
+
     val fullName = listOfNotNull(
         friend.firstName?.takeIf { it.isNotBlank() },
         friend.lastName?.takeIf { it.isNotBlank() }
-    ).joinToString(" ").ifBlank { friend.username ?: "NEXO Member" }
+    ).joinToString(" ").ifBlank {
+        friend.username ?: "NEXO Member"
+    }
 
     val initials = listOfNotNull(
         friend.firstName?.firstOrNull(),
@@ -258,103 +475,151 @@ private fun FriendListCard(
             containerColor = MaterialTheme.colorScheme.surface
         )
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
+
+        Column(
+            modifier = Modifier.padding(14.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(52.dp)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                Color(0xFF7652D6),
-                                Color(0xFF356AE6)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+
+                Box(
+                    modifier = Modifier
+                        .size(52.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    Color(0xFF7652D6),
+                                    Color(0xFF356AE6)
+                                )
                             )
-                        )
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    initials,
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleMedium
-                )
-            }
-
-            Spacer(Modifier.width(12.dp))
-
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(
-                    fullName,
-                    fontWeight = FontWeight.SemiBold,
-                    style = MaterialTheme.typography.titleMedium
-                )
-
-                friend.username?.let {
-                    Text(
-                        "@$it",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-
-                if (!friend.city.isNullOrBlank()) {
-                    Text(
-                        friend.city,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-
-                Spacer(Modifier.height(7.dp))
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        ),
+                    contentAlignment = Alignment.Center
                 ) {
-                    SuggestionChip(
-                        onClick = {},
-                        label = { Text("Friends") },
-                        icon = {
-                            Icon(
-                                Icons.Default.People,
-                                contentDescription = null,
-                                modifier = Modifier.size(15.dp)
-                            )
-                        }
+                    Text(
+                        initials,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleMedium
                     )
                 }
 
-                if (friend.isFollowing || friend.isFollowedBy) {
+                Spacer(Modifier.width(12.dp))
+
+                Column(
+                    modifier = Modifier.weight(1f)
+                ) {
+
                     Text(
-                        when {
-                            friend.isFollowing && friend.isFollowedBy ->
-                                "You follow each other"
-
-                            friend.isFollowing ->
-                                "You follow this member"
-
-                            else ->
-                                "Follows you"
-                        },
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.labelSmall
+                        fullName,
+                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.titleMedium
                     )
+
+                    friend.username?.let {
+                        Text(
+                            "@$it",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+
+                    if (!friend.city.isNullOrBlank()) {
+                        Text(
+                            friend.city,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+
+                    Spacer(Modifier.height(5.dp))
+
+                    Text(
+                        "Friends",
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    if (friend.isFollowing || friend.isFollowedBy) {
+                        Text(
+                            when {
+                                friend.isFollowing && friend.isFollowedBy ->
+                                    "You follow each other"
+
+                                friend.isFollowing ->
+                                    "You follow this member"
+
+                                else ->
+                                    "Follows you"
+                            },
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
                 }
             }
 
-            Icon(
-                Icons.Default.Person,
-                contentDescription = "Friend",
-                tint = MaterialTheme.colorScheme.primary
+            Spacer(Modifier.height(12.dp))
+
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant
             )
+
+            Spacer(Modifier.height(9.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+
+                if (friend.isFollowing) {
+                    OutlinedButton(
+                        onClick = onUnfollow,
+                        enabled = !isBusy,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        if (isBusy) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Text("Unfollow")
+                        }
+                    }
+                } else {
+                    Button(
+                        onClick = onFollow,
+                        enabled = !isBusy,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        if (isBusy) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Text("Follow")
+                        }
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = onUnfriend,
+                    enabled = !isBusy,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Unfriend")
+                }
+            }
         }
     }
 }
