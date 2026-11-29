@@ -95,6 +95,7 @@ fun OtherUserProfileScreen(
                 coverPhoto = null
 
                 incomingRequestId = null
+                outgoingRequestId = null
 
                 // Retrieve the incoming request ID when one exists.
                 if (loadedProfile.incomingRequestPending) {
@@ -109,6 +110,20 @@ fun OtherUserProfileScreen(
                             ?.requestId
                     } catch (_: Exception) {
                         incomingRequestId = null
+                    }
+                }
+
+                // Retrieve the outgoing request ID when one exists.
+                if (loadedProfile.outgoingRequestPending) {
+                    try {
+                        outgoingRequestId =
+                            ProfileRepository.getOutgoingFriendRequestId(
+                                receiverId = userId
+                            )
+                    } catch (e: Exception) {
+                        outgoingRequestId = null
+                        errorMessage =
+                            e.message ?: "Unable to load the pending friend request."
                     }
                 }
 
