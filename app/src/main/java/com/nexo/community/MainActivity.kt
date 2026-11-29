@@ -136,6 +136,7 @@ class MainActivity : ComponentActivity() {
 private enum class Tab(val label: String) {
     Home("Home"),
     Discover("Discover"),
+    Friends("Friends"),
     Groups("Groups"),
     Notifications("Alerts"),
     Profile("Profile"),
@@ -288,6 +289,7 @@ private fun NexoApp(
                                                 when (tab) {
                                                     Tab.Home -> Icons.Default.Home
                                                     Tab.Discover -> Icons.Default.Explore
+                                                    Tab.Friends -> Icons.Default.People
                                                     Tab.Groups -> Icons.Default.Groups
                                                     Tab.Notifications -> Icons.Default.Notifications
                                                     Tab.Profile -> Icons.Default.Person
@@ -338,6 +340,10 @@ private fun NexoApp(
 
                                 Tab.Discover -> {
                                     DiscoverScreen()
+                                }
+
+                                Tab.Friends -> {
+                                    FriendsScreen()
                                 }
 
                                 Tab.Groups -> {
