@@ -587,27 +587,15 @@ fun OtherUserProfileScreen(
                         // Relationship actions
                         if (member.isFriend) {
 
-                            Row(
+                            // One Friends button opens the unfriend confirmation.
+                            Button(
+                                onClick = {
+                                    showUnfriendDialog = true
+                                },
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                enabled = !isActionLoading
                             ) {
-                                Button(
-                                    onClick = {
-                                        showUnfriendDialog = true
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                    enabled = !isActionLoading
-                                ) {
-                                    Text("Friends")
-                                }
-
-                                OutlinedButton(
-                                    onClick = { showUnfriendDialog = true },
-                                    modifier = Modifier.weight(1f),
-                                    enabled = !isActionLoading
-                                ) {
-                                    Text("Unfriend")
-                                }
+                                Text("Friends")
                             }
 
                         } else if (member.incomingRequestPending) {
