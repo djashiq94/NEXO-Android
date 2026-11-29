@@ -23,6 +23,12 @@ private data class CoverPhotoPathUpdate(
     val coverPhotoUrl: String
 )
 
+@Serializable
+private data class OutgoingFriendRequestIdResponse(
+    @SerialName("request_id")
+    val requestId: String
+)
+
 /**
  * Privacy-filtered profile information returned by:
  * public.nexo_get_member_profile(p_member_user_id)
@@ -119,12 +125,6 @@ object ProfileRepository {
     // OTHER MEMBER PROFILE
     // =====================================================
 
-    /**
-     * Loads another member's profile through the secure RPC.
-     *
-     * Privacy filtering is performed by Supabase.
-     * Do not replace this with direct table queries.
-     */
     suspend fun loadOtherMemberProfile(
         memberUserId: String
     ): NexoOtherMemberProfile {
@@ -321,10 +321,6 @@ object ProfileRepository {
     // OWN PHOTO SIGNED URL
     // =====================================================
 
-    /**
-     * Existing owner-only photo access.
-     * Keep this restriction for the current member's profile.
-     */
     suspend fun getPhotoSignedUrl(
         path: String
     ): String {
@@ -346,14 +342,6 @@ object ProfileRepository {
     // OTHER MEMBER PHOTO SIGNED URL
     // =====================================================
 
-    /**
-     * Requests a signed URL for another member's profile
-     * or cover photo.
-     *
-     * Supabase Storage SELECT policies enforce the actual
-     * access permission. This client-side path validation
-     * is an additional safeguard, not the security boundary.
-     */
     suspend fun getOtherMemberPhotoSignedUrl(
         memberUserId: String,
         path: String
@@ -475,6 +463,35 @@ object ProfileRepository {
                 }
             )
             .decodeAs<NexoRelationshipActionResult>()
+    }
+
+    // =====================================================
+    // GET OUTGOING FRIEND REQUEST ID
+    // =====================================================
+
+    suspend fun getOutgoingFriendRequestId(
+        receiverId: String
+    ): String? {
+        val currentUserId = requireUserId()
+
+        require(receiverId.isNotBlank()) {
+            "Invalid member ID."
+        }
+
+        require(receiverId != currentUserId) {
+            "Cannot retrieve a friend request for yourself."
+        }
+
+        return NexoSupabase.client.postgrest
+            .rpc(
+                function = "nexo_get_outgoing_friend_request",
+                parameters = buildJsonObject {
+                    put("p_receiver_id", receiverId)
+                }
+            )
+            .decodeList<OutgoingFriendRequestIdResponse>()
+            .firstOrNull()
+            ?.requestId
     }
 
     // =====================================================
