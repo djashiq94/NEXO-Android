@@ -1,11 +1,16 @@
 
 package com.nexo.community
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -189,6 +194,22 @@ private fun NexoApp(
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
 
+    // Prevent repeated permission requests during the same app session.
+    var notificationPermissionRequested by remember {
+        mutableStateOf(false)
+    }
+
+    // Android notification permission launcher.
+    val notificationPermissionLauncher =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.RequestPermission()
+        ) { isGranted ->
+            android.util.Log.d(
+                "NEXO_PUSH",
+                "Notification permission granted: $isGranted"
+            )
+        }
+
     LaunchedEffect(Unit) {
         NexoSupabase.client.auth.sessionStatus.collect { status ->
             when (status) {
@@ -198,6 +219,24 @@ private fun NexoApp(
 
                     // Retrieve and register the current FCM token.
                     NexoPushManager.syncToken(context.applicationContext)
+
+                    // Request notification permission on Android 13+.
+                    if (
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        !notificationPermissionRequested
+                    ) {
+                        notificationPermissionRequested = true
+
+                        if (
+                            context.checkSelfPermission(
+                                Manifest.permission.POST_NOTIFICATIONS
+                            ) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            notificationPermissionLauncher.launch(
+                                Manifest.permission.POST_NOTIFICATIONS
+                            )
+                        }
+                    }
                 }
 
                 is SessionStatus.NotAuthenticated -> {
