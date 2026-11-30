@@ -95,19 +95,20 @@ object MessagingRepository {
     }
 
     // Start a direct conversation or reopen an existing one.
-    // The database function enforces the recipient's messaging privacy.
     suspend fun startDirectConversation(
         recipientId: String
     ): NexoMessagingResult<String> {
         return try {
-            if (currentUserId() == null) {
+            val userId = currentUserId()
+
+            if (userId == null) {
                 return NexoMessagingResult(
                     success = false,
                     error = "Please sign in again."
                 )
             }
 
-            if (recipientId.isBlank() || recipientId == currentUserId()) {
+            if (recipientId.isBlank() || recipientId == userId) {
                 return NexoMessagingResult(
                     success = false,
                     error = "Invalid recipient."
@@ -186,8 +187,8 @@ object MessagingRepository {
         }
     }
 
-    // Load message history.
-    // Fetch newest messages first, then reverse them for chat display.
+    // Load message history, newest first from database,
+    // then reverse for chronological chat display.
     suspend fun loadMessages(
         conversationId: String,
         limit: Int = 50
@@ -207,7 +208,7 @@ object MessagingRepository {
                         eq("conversation_id", conversationId)
                     }
                     order("created_at", Order.DESCENDING)
-                    limit(limit.coerceIn(1, 100))
+                    limit(limit.coerceIn(1, 100).toLong())
                 }
                 .decodeList<NexoMessageRow>()
                 .reversed()
@@ -224,7 +225,7 @@ object MessagingRepository {
         }
     }
 
-    // Load unread counts for the signed-in user.
+    // Load unread counts.
     suspend fun loadUnreadCounts():
         NexoMessagingResult<List<NexoUnreadCountRow>> {
         return try {
@@ -251,7 +252,7 @@ object MessagingRepository {
         }
     }
 
-    // Mark a whole conversation as read.
+    // Mark an entire conversation as read.
     suspend fun markConversationRead(
         conversationId: String
     ): NexoMessagingResult<Boolean> {
@@ -350,9 +351,9 @@ object MessagingRepository {
         }
     }
 
-    // Load direct conversations and their latest messages.
-    // Friend information is supplied by the existing FriendsRepository
-    // because profile RLS does not allow reading other users' profiles.
+    // Load direct conversations.
+    // Friend details are obtained from FriendsRepository data,
+    // not by reading other members' profiles directly.
     suspend fun loadMyConversations(
         friends: List<NexoFriendListMember>,
         unreadCounts: List<NexoUnreadCountRow> = emptyList(),
@@ -365,20 +366,24 @@ object MessagingRepository {
                     error = "Please sign in again."
                 )
 
+            // Load the signed-in user's memberships.
+            // Null checks are applied in Kotlin for SDK compatibility.
             val memberships = NexoSupabase.client.postgrest
                 .from("conversation_members")
                 .select {
                     filter {
                         eq("user_id", userId)
-                        isNull("left_at")
-                        isNull("archived_at")
                     }
                 }
                 .decodeList<NexoConversationMemberRow>()
+                .filter {
+                    it.leftAt == null && it.archivedAt == null
+                }
 
             val summaries = mutableListOf<NexoConversationSummary>()
 
             for (membership in memberships.take(limit.coerceIn(1, 100))) {
+
                 val conversationRows = NexoSupabase.client.postgrest
                     .from("conversations")
                     .select {
@@ -395,15 +400,18 @@ object MessagingRepository {
                     continue
                 }
 
+                // Load active members of this conversation.
                 val memberRows = NexoSupabase.client.postgrest
                     .from("conversation_members")
                     .select {
                         filter {
                             eq("conversation_id", conversation.id)
-                            isNull("left_at")
                         }
                     }
                     .decodeList<NexoConversationMemberRow>()
+                    .filter {
+                        it.leftAt == null
+                    }
 
                 val otherMember = memberRows.firstOrNull {
                     it.userId != userId
@@ -413,6 +421,7 @@ object MessagingRepository {
                     it.userId == otherMember?.userId
                 }
 
+                // Load latest message.
                 val latestMessages = NexoSupabase.client.postgrest
                     .from("messages")
                     .select {
@@ -420,7 +429,7 @@ object MessagingRepository {
                             eq("conversation_id", conversation.id)
                         }
                         order("created_at", Order.DESCENDING)
-                        limit(1)
+                        limit(1L)
                     }
                     .decodeList<NexoMessageRow>()
 
@@ -433,7 +442,9 @@ object MessagingRepository {
                 val displayName = friend?.let {
                     listOfNotNull(it.firstName, it.lastName)
                         .joinToString(" ")
-                        .ifBlank { it.username ?: "NEXO Member" }
+                        .ifBlank {
+                            it.username ?: "NEXO Member"
+                        }
                 } ?: "NEXO Member"
 
                 summaries.add(
