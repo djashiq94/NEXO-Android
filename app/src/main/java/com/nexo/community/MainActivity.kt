@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -165,7 +166,6 @@ private fun NexoApp(
         mutableStateOf(false)
     }
 
-    // UUID of the member whose profile is currently open.
     var selectedMemberUserId by remember {
         mutableStateOf<String?>(null)
     }
@@ -187,6 +187,7 @@ private fun NexoApp(
     }
 
     val coroutineScope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     LaunchedEffect(Unit) {
         NexoSupabase.client.auth.sessionStatus.collect { status ->
@@ -194,6 +195,9 @@ private fun NexoApp(
 
                 is SessionStatus.Authenticated -> {
                     authUiState = AuthUiState.SignedIn
+
+                    // Retrieve and register the current FCM token.
+                    NexoPushManager.syncToken(context.applicationContext)
                 }
 
                 is SessionStatus.NotAuthenticated -> {
@@ -353,8 +357,6 @@ private fun NexoApp(
 
                         } else if (selectedMemberUserId != null) {
 
-                            // Shared profile screen for every other member.
-                            // The selected tab remains unchanged underneath.
                             OtherUserProfileScreen(
                                 userId = selectedMemberUserId!!,
                                 onBack = {
