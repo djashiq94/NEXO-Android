@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -29,6 +30,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -116,6 +120,82 @@ private fun formatMessageTime(createdAt: String?): String {
 
     } catch (_: Exception) {
         ""
+    }
+}
+
+
+@Composable
+private fun MessageImageAttachment(
+    attachment: NexoMessageAttachmentRow
+) {
+    val context = LocalContext.current
+    var signedUrl by remember(attachment.id) { mutableStateOf<String?>(null) }
+    var previewFailed by remember(attachment.id) { mutableStateOf(false) }
+    var retryCount by remember(attachment.id) { mutableIntStateOf(0) }
+
+    LaunchedEffect(attachment.id, retryCount) {
+        signedUrl = null
+        previewFailed = false
+        val result = MessagingRepository.getAttachmentSignedUrl(attachment)
+        if (result.success && !result.data.isNullOrBlank()) {
+            signedUrl = result.data
+        } else {
+            previewFailed = true
+        }
+    }
+
+    if (signedUrl != null) {
+        AsyncImage(
+            model = signedUrl,
+            contentDescription = attachment.fileName ?: "Image attachment",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 280.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable {
+                    try {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(Uri.parse(signedUrl), attachment.mimeType ?: "image/*")
+                            }
+                        )
+                    } catch (_: Exception) {
+                        android.widget.Toast.makeText(
+                            context,
+                            "No app is available to open this image.",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+        )
+    } else if (previewFailed) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "Image preview unavailable",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            TextButton(onClick = { retryCount++ }) {
+                Text("Retry")
+            }
+        }
+    } else {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(140.dp),
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+        }
     }
 }
 
@@ -1191,38 +1271,44 @@ fun ChatScreen(
 
                                     if (message.deletedAt == null) {
                                         messageAttachments[message.id].orEmpty().forEach { attachment ->
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Text(
-                                                    "📎 " + (attachment.fileName ?: "Attachment"),
-                                                    modifier = Modifier.weight(1f),
-                                                    color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    style = MaterialTheme.typography.bodySmall
+                                            if (attachment.mimeType.orEmpty().startsWith("image/")) {
+                                                MessageImageAttachment(
+                                                    attachment = attachment
                                                 )
-                                                TextButton(
-                                                    onClick = {
-                                                        scope.launch {
-                                                            val signed = MessagingRepository.getAttachmentSignedUrl(attachment)
-                                                            if (signed.success && !signed.data.isNullOrBlank()) {
-                                                                try {
-                                                                    context.startActivity(
-                                                                        Intent(Intent.ACTION_VIEW).apply {
-                                                                            setDataAndType(
-                                                                                Uri.parse(signed.data),
-                                                                                attachment.mimeType ?: "*/*"
-                                                                            )
-                                                                        }
-                                                                    )
-                                                                } catch (_: Exception) {
-                                                                    errorMessage = "No app is available to open this attachment."
+                                            } else {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Text(
+                                                        "📎 " + (attachment.fileName ?: "Attachment"),
+                                                        modifier = Modifier.weight(1f),
+                                                        color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        style = MaterialTheme.typography.bodySmall
+                                                    )
+                                                    TextButton(
+                                                        onClick = {
+                                                            scope.launch {
+                                                                val signed = MessagingRepository.getAttachmentSignedUrl(attachment)
+                                                                if (signed.success && !signed.data.isNullOrBlank()) {
+                                                                    try {
+                                                                        context.startActivity(
+                                                                            Intent(Intent.ACTION_VIEW).apply {
+                                                                                setDataAndType(
+                                                                                    Uri.parse(signed.data),
+                                                                                    attachment.mimeType ?: "*/*"
+                                                                                )
+                                                                            }
+                                                                        )
+                                                                    } catch (_: Exception) {
+                                                                        errorMessage = "No app is available to open this attachment."
+                                                                    }
+                                                                } else {
+                                                                    errorMessage = "Attachment could not be opened. Please try again."
                                                                 }
-                                                            } else {
-                                                                errorMessage = "Attachment could not be opened. Please try again."
                                                             }
-                                                        }
-                                                    },
-                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                                                ) {
-                                                    Text("Open", color = if (isMine) Color.White else MaterialTheme.colorScheme.primary)
+                                                        },
+                                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                                    ) {
+                                                        Text("Open", color = if (isMine) Color.White else MaterialTheme.colorScheme.primary)
+                                                    }
                                                 }
                                             }
                                         }
