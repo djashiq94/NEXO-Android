@@ -151,7 +151,8 @@ private enum class Tab(val label: String) {
     Groups("Groups"),
     Notifications("Alerts"),
     Profile("Profile"),
-    Settings("Settings")
+    Settings("Settings"),
+    More("More")
 }
 
 private enum class AuthUiState {
@@ -210,6 +211,7 @@ private fun NexoApp(
     val systemDark = isSystemInDarkTheme()
 
     var selected by remember { mutableStateOf(Tab.Home) }
+    var moreMenuExpanded by remember { mutableStateOf(false) }
     var dark by remember { mutableStateOf(systemDark) }
 
     var themeOwnerId by remember {
@@ -525,18 +527,22 @@ private fun NexoApp(
                             !editingPrivacySettings
                         ) {
                             NavigationBar {
-                                Tab.values().forEach { tab ->
+                                listOf(Tab.Profile, Tab.Notifications, Tab.Friends, Tab.Messages, Tab.More).forEach { tab ->
                                     NavigationBarItem(
-                                        selected = selected == tab,
+                                        selected = tab != Tab.More && selected == tab,
                                         onClick = {
-                                            selected = tab
-                                            editingProfile = false
-                                            editingPrivacySettings = false
-                                            selectedMemberUserId = null
-                                            selectedConversationId = null
-                                            selectedConversationUserName = ""
-                                            selectedConversationOtherUserId = null
-                                            selectedConversationIsGroup = false
+                                            if (tab == Tab.More) {
+                                                moreMenuExpanded = true
+                                            } else {
+                                                selected = tab
+                                                editingProfile = false
+                                                editingPrivacySettings = false
+                                                selectedMemberUserId = null
+                                                selectedConversationId = null
+                                                selectedConversationUserName = ""
+                                                selectedConversationOtherUserId = null
+                                                selectedConversationIsGroup = false
+                                            }
                                         },
                                         icon = {
                                             Icon(
@@ -549,13 +555,12 @@ private fun NexoApp(
                                                     Tab.Notifications -> Icons.Default.Notifications
                                                     Tab.Profile -> Icons.Default.Person
                                                     Tab.Settings -> Icons.Default.Settings
+                                                    Tab.More -> Icons.Default.MoreHoriz
                                                 },
                                                 contentDescription = tab.label
                                             )
                                         },
-                                        label = {
-                                            Text(tab.label)
-                                        }
+                                        label = { Text(tab.label) }
                                     )
                                 }
                             }
@@ -627,6 +632,25 @@ private fun NexoApp(
 
                             NexoTopBar(
                                 dark = dark,
+                                moreMenuExpanded = moreMenuExpanded,
+                                onMoreMenuExpandedChange = { moreMenuExpanded = it },
+                                onSearch = {
+                                    selected = Tab.Discover
+                                    editingProfile = false
+                                    editingPrivacySettings = false
+                                    selectedMemberUserId = null
+                                },
+                                onNavigate = { destination ->
+                                    selected = destination
+                                    moreMenuExpanded = false
+                                    editingProfile = false
+                                    editingPrivacySettings = false
+                                    selectedMemberUserId = null
+                                    selectedConversationId = null
+                                    selectedConversationUserName = ""
+                                    selectedConversationOtherUserId = null
+                                    selectedConversationIsGroup = false
+                                },
                                 onThemeToggle = {
                                     val newDarkMode = !dark
 
@@ -728,6 +752,10 @@ private fun NexoApp(
                                             }
                                         )
                                     }
+                                }
+
+                                Tab.More -> {
+                                    LiveFeedScreen()
                                 }
 
                                 Tab.Settings -> {
@@ -1136,6 +1164,10 @@ private fun VerificationErrorScreen(
 @Composable
 private fun NexoTopBar(
     dark: Boolean,
+    moreMenuExpanded: Boolean,
+    onMoreMenuExpandedChange: (Boolean) -> Unit,
+    onSearch: () -> Unit,
+    onNavigate: (Tab) -> Unit,
     onThemeToggle: () -> Unit
 ) {
     Row(
@@ -1189,11 +1221,34 @@ private fun NexoTopBar(
             )
         }
 
-        IconButton(onClick = {}) {
-            Icon(
-                Icons.Default.Search,
-                contentDescription = "Search"
-            )
+        IconButton(onClick = onSearch) {
+            Icon(Icons.Default.Search, contentDescription = "Search and discover")
+        }
+
+        Box {
+            IconButton(onClick = { onMoreMenuExpandedChange(true) }) {
+                Icon(Icons.Default.MoreVert, contentDescription = "More options")
+            }
+            DropdownMenu(
+                expanded = moreMenuExpanded,
+                onDismissRequest = { onMoreMenuExpandedChange(false) }
+            ) {
+                DropdownMenuItem(
+                    text = { Text("Home") },
+                    leadingIcon = { Icon(Icons.Default.Home, null) },
+                    onClick = { onNavigate(Tab.Home) }
+                )
+                DropdownMenuItem(
+                    text = { Text("Groups") },
+                    leadingIcon = { Icon(Icons.Default.Groups, null) },
+                    onClick = { onNavigate(Tab.Groups) }
+                )
+                DropdownMenuItem(
+                    text = { Text("Settings") },
+                    leadingIcon = { Icon(Icons.Default.Settings, null) },
+                    onClick = { onNavigate(Tab.Settings) }
+                )
+            }
         }
     }
 }
