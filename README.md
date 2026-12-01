@@ -61,6 +61,7 @@ This is a live, incrementally developed application—not the original starter p
 - Supabase Security Advisor reported 84 authenticated-executable `SECURITY DEFINER` functions, 20 RLS-enabled tables with no policies, and leaked-password protection disabled. These are audit findings, not proof that every object is exploitable: inspect function authorization, table grants and intended private-schema access individually. Do not blanket-revoke or add broad policies.
 - Performance Advisor also reported RLS init-plan opportunities, unindexed foreign keys, a duplicate index and unused indexes. Do not drop indexes without workload evidence.
 - Privacy settings currently expose a `custom` friend-list visibility value, but the app explicitly says custom audience management is not implemented.
+- **Confirmed Step 1 defect:** the privacy UI/database store online and last-active visibility as `public` / `friends` / `nobody`, but `public.nexo_presence_can_view` checks for `everyone`. The Everyone option therefore does not currently behave as intended for other viewers. Fix this through a tracked, reconciled migration and verify with two accounts before marking complete.
 - The post feature currently supports text; post photo/video attachments, edit, share, reporting/moderation and a complete comment-management experience remain to be implemented or verified.
 - Existing database rows are test data. Do not delete or modify user data during audits.
 
@@ -88,6 +89,7 @@ Work through one step at a time. At the end of each step: build, inspect the rel
 - [x] Inspect live public tables, RLS status, migration history and Security/Performance Advisor findings.
 - [x] Inspect current privacy UI/repository and core profile policies/grants.
 - [ ] Reconcile repository migrations with the live database without reapplying existing DDL.
+- [ ] Fix the confirmed presence visibility enum mismatch (`public` vs `everyone`) using a tracked migration; verify online and last-active visibility with two accounts.
 - [ ] Audit each high-impact `SECURITY DEFINER` RPC used by Auth, Profiles/Privacy, Friends, Posts, Groups, Messaging and Notifications.
 - [ ] Verify table grants and intentional no-policy tables; document why each is private or add only the narrowly required policy.
 - [ ] Run a focused two-account acceptance test matrix for auth, profile/privacy, friend/follow, groups, messaging, notifications and posts.
