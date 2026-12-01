@@ -682,11 +682,10 @@ private fun FriendListCard(
                 ) {
                     if (isMessaging) {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            strokeWidth = 2.dp
-                        )
+    modifier = Modifier.size(16.dp),
+    strokeWidth = 2.dp,
+    color = MaterialTheme.colorScheme.onPrimary
+)
                     } else {
                         Text("Message")
                     }
