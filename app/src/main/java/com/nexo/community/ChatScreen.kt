@@ -1,6 +1,11 @@
 package com.nexo.community
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -10,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.*
@@ -20,7 +26,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -61,6 +71,10 @@ fun ChatScreen(
         mutableStateListOf<NexoMessageRow>()
     }
 
+    val messageAttachments = remember(conversationId) {
+        mutableStateMapOf<String, List<NexoMessageAttachmentRow>>()
+    }
+
     val messageReceipts = remember(conversationId) {
         mutableStateMapOf<String, NexoMessageReceiptRow>()
     }
@@ -77,6 +91,8 @@ fun ChatScreen(
         mutableStateOf(true)
     }
 
+    var isUploadingAttachment by remember { mutableStateOf(false) }
+
     var isSending by remember {
         mutableStateOf(false)
     }
@@ -86,6 +102,7 @@ fun ChatScreen(
     }
 
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val listState = rememberLazyListState()
 
     BackHandler {
@@ -198,6 +215,18 @@ fun ChatScreen(
 
                 refreshMessageReceipts(loadedMessages)
 
+                val attachmentResult = MessagingRepository.loadMessageAttachments(
+                    loadedMessages.map { it.id }
+                )
+                if (attachmentResult.success) {
+                    messageAttachments.clear()
+                    attachmentResult.data.orEmpty()
+                        .groupBy { it.messageId }
+                        .forEach { (messageId, rows) ->
+                            messageAttachments[messageId] = rows
+                        }
+                }
+
             } else {
                 errorMessage = safeError(
                     result.error,
@@ -209,6 +238,76 @@ fun ChatScreen(
                 "Unable to load this conversation. Please try again."
         } finally {
             isLoading = false
+        }
+    }
+
+    val attachmentPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null && !isUploadingAttachment && !isSending) {
+            scope.launch {
+                isUploadingAttachment = true
+                errorMessage = null
+                try {
+                    val fileData = withContext(Dispatchers.IO) {
+                        val mimeType = context.contentResolver.getType(uri)
+                            ?: throw IllegalArgumentException("Unsupported file type.")
+                        val allowedTypes = setOf(
+                            "image/jpeg", "image/png", "image/webp", "video/mp4",
+                            "audio/mp4", "audio/aac", "audio/mpeg", "audio/ogg",
+                            "audio/webm", "application/pdf"
+                        )
+                        require(mimeType in allowedTypes) { "This file type is not supported." }
+
+                        val fileName = context.contentResolver.query(
+                            uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
+                        )?.use { cursor ->
+                            if (cursor.moveToFirst()) {
+                                cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME))
+                            } else null
+                        } ?: "attachment"
+
+                        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                            val output = ByteArrayOutputStream()
+                            val buffer = ByteArray(8192)
+                            var total = 0
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                require(total <= 10 * 1024 * 1024) {
+                                    "Attachments must be 10 MB or smaller."
+                                }
+                                output.write(buffer, 0, count)
+                            }
+                            output.toByteArray()
+                        } ?: throw IllegalArgumentException("The selected file could not be read.")
+                        Triple(fileName, mimeType, bytes)
+                    }
+
+                    val result = MessagingRepository.uploadAndSendAttachment(
+                        conversationId = conversationId,
+                        originalFileName = fileData.first,
+                        mimeType = fileData.second,
+                        bytes = fileData.third
+                    )
+                    if (result.success) {
+                        loadConversation()
+                    } else {
+                        errorMessage = safeError(
+                            result.error,
+                            "Attachment could not be sent. Please try again."
+                        )
+                    }
+                } catch (e: Exception) {
+                    errorMessage = safeError(
+                        e.message,
+                        "Attachment could not be sent. Please try again."
+                    )
+                } finally {
+                    isUploadingAttachment = false
+                }
+            }
         }
     }
 
@@ -385,7 +484,7 @@ fun ChatScreen(
                                             vertical = 10.dp
                                         )
                                 ) {
-                                    Text(
+                                    if (!message.body.isNullOrBlank()) Text(
                                         message.body.orEmpty(),
                                         color = if (isMine) {
                                             Color.White
@@ -394,6 +493,45 @@ fun ChatScreen(
                                         },
                                         style = MaterialTheme.typography.bodyLarge
                                     )
+
+                                    Spacer(Modifier.height(4.dp))
+
+                                    messageAttachments[message.id].orEmpty().forEach { attachment ->
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                "📎 " + (attachment.fileName ?: "Attachment"),
+                                                modifier = Modifier.weight(1f),
+                                                color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
+                                            TextButton(
+                                                onClick = {
+                                                    scope.launch {
+                                                        val signed = MessagingRepository.getAttachmentSignedUrl(attachment)
+                                                        if (signed.success && !signed.data.isNullOrBlank()) {
+                                                            try {
+                                                                context.startActivity(
+                                                                    Intent(Intent.ACTION_VIEW).apply {
+                                                                        setDataAndType(
+                                                                            Uri.parse(signed.data),
+                                                                            attachment.mimeType ?: "*/*"
+                                                                        )
+                                                                    }
+                                                                )
+                                                            } catch (_: Exception) {
+                                                                errorMessage = "No app is available to open this attachment."
+                                                            }
+                                                        } else {
+                                                            errorMessage = "Attachment could not be opened. Please try again."
+                                                        }
+                                                    }
+                                                },
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                            ) {
+                                                Text("Open", color = if (isMine) Color.White else MaterialTheme.colorScheme.primary)
+                                            }
+                                        }
+                                    }
 
                                     Spacer(Modifier.height(4.dp))
 
@@ -456,6 +594,27 @@ fun ChatScreen(
                 ),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            IconButton(
+                onClick = {
+                    if (!isUploadingAttachment && !isSending) {
+                        attachmentPicker.launch(
+                            arrayOf(
+                                "image/jpeg", "image/png", "image/webp", "video/mp4",
+                                "audio/mp4", "audio/aac", "audio/mpeg", "audio/ogg",
+                                "audio/webm", "application/pdf"
+                            )
+                        )
+                    }
+                },
+                enabled = !isUploadingAttachment && !isSending
+            ) {
+                if (isUploadingAttachment) {
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                } else {
+                    Icon(Icons.Default.AttachFile, contentDescription = "Attach file")
+                }
+            }
+
             OutlinedTextField(
                 value = messageDraft,
                 onValueChange = {
@@ -467,7 +626,7 @@ fun ChatScreen(
                 placeholder = {
                     Text("Write a message...")
                 },
-                enabled = !isSending,
+                enabled = !isSending && !isUploadingAttachment,
                 maxLines = 4,
                 shape = RoundedCornerShape(24.dp),
                 keyboardOptions = KeyboardOptions(
@@ -514,7 +673,7 @@ fun ChatScreen(
                         }
                     }
                 },
-                enabled = messageDraft.isNotBlank() && !isSending
+                enabled = messageDraft.isNotBlank() && !isSending && !isUploadingAttachment
             ) {
                 if (isSending) {
                     CircularProgressIndicator(
