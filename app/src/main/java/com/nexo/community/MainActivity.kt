@@ -425,11 +425,16 @@ private fun NexoApp(
                         } else if (selectedMemberUserId != null) {
 
                             OtherUserProfileScreen(
-                                userId = selectedMemberUserId!!,
-                                onBack = {
-                                    selectedMemberUserId = null
-                                }
-                            )
+    userId = selectedMemberUserId!!,
+    onBack = {
+        selectedMemberUserId = null
+    },
+    onOpenConversation = { conversationId, otherUserName ->
+        selectedConversationId = conversationId
+        selectedConversationUserName = otherUserName
+        selectedMemberUserId = null
+    }
+)
 
                         } else {
 
