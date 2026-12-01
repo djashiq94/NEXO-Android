@@ -1,4 +1,3 @@
-
 package com.nexo.community
 
 import android.graphics.Bitmap
@@ -32,8 +31,12 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.collect
 import java.net.URL
 import java.util.Locale
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun OtherUserProfileScreen(
@@ -83,6 +86,15 @@ fun OtherUserProfileScreen(
 
     var showUnfriendDialog by remember {
         mutableStateOf(false)
+    }
+
+    // Online status and last-seen state
+    var isMemberOnline by remember(userId) {
+        mutableStateOf(false)
+    }
+
+    var lastActiveAt by remember(userId) {
+        mutableStateOf<String?>(null)
     }
 
     val scope = rememberCoroutineScope()
@@ -464,8 +476,30 @@ fun OtherUserProfileScreen(
         }
     }
 
+    // Load the member profile.
     LaunchedEffect(userId) {
         loadProfile()
+    }
+
+    // Observe live online presence and retrieve last-seen
+    // information when the member is offline.
+    LaunchedEffect(userId) {
+        try {
+            PresenceRepository.observeOnlineStatus(userId).collect { online ->
+
+                isMemberOnline = online
+
+                if (online) {
+                    lastActiveAt = null
+                } else {
+                    lastActiveAt =
+                        PresenceRepository.getLastActive(userId)
+                }
+            }
+        } catch (e: Exception) {
+            isMemberOnline = false
+            lastActiveAt = null
+        }
     }
 
     BackHandler {
@@ -670,6 +704,44 @@ fun OtherUserProfileScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.labelSmall
                         )
+
+                        // ONLINE STATUS / LAST SEEN
+                        Spacer(Modifier.height(7.dp))
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(9.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (isMemberOnline) {
+                                            Color(0xFF22C55E)
+                                        } else {
+                                            MaterialTheme.colorScheme.outline
+                                        }
+                                    )
+                            )
+
+                            Spacer(Modifier.width(7.dp))
+
+                            Text(
+                                text = if (isMemberOnline) {
+                                    "Online"
+                                } else {
+                                    formatNexoLastSeen(lastActiveAt)
+                                },
+                                color = if (isMemberOnline) {
+                                    Color(0xFF16A34A)
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
 
                         if (member.isFollowedBy) {
                             Spacer(Modifier.height(5.dp))
@@ -1038,6 +1110,28 @@ fun OtherUserProfileScreen(
                 }
             }
         )
+    }
+}
+
+private fun formatNexoLastSeen(timestamp: String?): String {
+    if (timestamp.isNullOrBlank()) {
+        return "Last seen unavailable"
+    }
+
+    return try {
+        val instant = Instant.parse(timestamp)
+
+        val formatter = DateTimeFormatter.ofPattern(
+            "dd MMM yyyy, hh:mm a",
+            Locale.getDefault()
+        )
+
+        "Last seen " + instant
+            .atZone(ZoneId.systemDefault())
+            .format(formatter)
+
+    } catch (_: Exception) {
+        "Last seen unavailable"
     }
 }
 
