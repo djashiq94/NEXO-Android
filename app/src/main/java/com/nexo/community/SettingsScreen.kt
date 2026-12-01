@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -73,6 +74,8 @@ fun SettingsScreen(
                 )
             }
         }
+
+        NotificationPreferencesSection()
 
         SettingsSection(title = "Account") {
             SettingsItem(
@@ -215,6 +218,157 @@ fun SettingsScreen(
                     Text("OK")
                 }
             }
+        )
+    }
+}
+
+
+@Composable
+private fun NotificationPreferencesSection() {
+    val scope = rememberCoroutineScope()
+    var preferences by remember { mutableStateOf<NexoNotificationPreferences?>(null) }
+    var isLoading by remember { mutableStateOf(true) }
+    var isSaving by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    suspend fun loadPreferences() {
+        isLoading = true
+        errorMessage = null
+        val result = NotificationPreferencesRepository.load()
+        if (result.success) {
+            preferences = result.data
+        } else {
+            errorMessage = result.error ?: "Notification preferences could not be loaded."
+        }
+        isLoading = false
+    }
+
+    LaunchedEffect(Unit) {
+        loadPreferences()
+    }
+
+    fun updatePreference(key: String, enabled: Boolean) {
+        scope.launch {
+            isSaving = true
+            errorMessage = null
+            val result = NotificationPreferencesRepository.updateBoolean(key, enabled)
+            if (result.success) {
+                preferences = result.data
+            } else {
+                errorMessage = result.error ?: "Your change could not be saved."
+            }
+            isSaving = false
+        }
+    }
+
+    SettingsSection(title = "Notifications") {
+        Text(
+            "Choose which NEXO activity can send you notifications.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        when {
+            isLoading && preferences == null -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                }
+            }
+
+            preferences == null -> {
+                Text(
+                    errorMessage ?: "Notification preferences are unavailable.",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+                TextButton(onClick = { scope.launch { loadPreferences() } }) {
+                    Text("Try again")
+                }
+            }
+
+            else -> {
+                val current = preferences!!
+                NotificationPreferenceRow(
+                    title = "Messages",
+                    description = "Direct message notifications",
+                    checked = current.messagesEnabled,
+                    enabled = !isSaving,
+                    onCheckedChange = { updatePreference("messages_enabled", it) }
+                )
+                NotificationPreferenceRow(
+                    title = "Group activity",
+                    description = "Messages and activity in your groups",
+                    checked = current.groupNotificationsEnabled,
+                    enabled = !isSaving,
+                    onCheckedChange = { updatePreference("group_notifications_enabled", it) }
+                )
+                NotificationPreferenceRow(
+                    title = "Friend requests",
+                    description = "New friend requests and responses",
+                    checked = current.friendRequestsEnabled,
+                    enabled = !isSaving,
+                    onCheckedChange = { updatePreference("friend_requests_enabled", it) }
+                )
+                NotificationPreferenceRow(
+                    title = "Reactions",
+                    description = "Reactions to your activity",
+                    checked = current.reactionsEnabled,
+                    enabled = !isSaving,
+                    onCheckedChange = { updatePreference("reactions_enabled", it) }
+                )
+                NotificationPreferenceRow(
+                    title = "Comments",
+                    description = "Comments and replies to your activity",
+                    checked = current.commentsEnabled,
+                    enabled = !isSaving,
+                    onCheckedChange = { updatePreference("comments_enabled", it) }
+                )
+                if (isSaving) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+            }
+        }
+
+        if (errorMessage != null && preferences != null) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                errorMessage!!,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
+}
+
+@Composable
+private fun NotificationPreferenceRow(
+    title: String,
+    description: String,
+    checked: Boolean,
+    enabled: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.Medium)
+            Text(
+                description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            enabled = enabled
         )
     }
 }
