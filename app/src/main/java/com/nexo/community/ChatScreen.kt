@@ -33,9 +33,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
+import io.github.jan.supabase.realtime.RealtimeChannel
+import io.github.jan.supabase.realtime.broadcastFlow
+import io.github.jan.supabase.realtime.channel
+import io.github.jan.supabase.realtime.realtime
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.collect
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import java.io.ByteArrayOutputStream
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -43,6 +54,12 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+
+@Serializable
+private data class NexoTypingPayload(
+    @SerialName("userId") val userId: String,
+    @SerialName("isTyping") val isTyping: Boolean
+)
 
 private fun formatMessageTime(createdAt: String?): String {
     if (createdAt.isNullOrBlank()) return ""
@@ -115,6 +132,19 @@ fun ChatScreen(
 
     var currentUserId by remember(conversationId) {
         mutableStateOf<String?>(null)
+    }
+
+    var typingChannel by remember(conversationId) {
+        mutableStateOf<RealtimeChannel?>(null)
+    }
+    var isOtherUserTyping by remember(conversationId) {
+        mutableStateOf(false)
+    }
+    var isTypingBroadcastActive by remember(conversationId) {
+        mutableStateOf(false)
+    }
+    var typingStopJob by remember(conversationId) {
+        mutableStateOf<Job?>(null)
     }
 
     var canPinGroupMessages by remember(conversationId) {
@@ -452,6 +482,86 @@ fun ChatScreen(
 
     LaunchedEffect(conversationId) {
         loadConversation()
+    }
+
+    LaunchedEffect(conversationId, currentUserId) {
+        val myUserId = currentUserId ?: return@LaunchedEffect
+        val channel = NexoSupabase.client.channel("nexo:typing:$conversationId") {
+            isPrivate = true
+            broadcast {
+                receiveOwnBroadcasts = false
+            }
+        }
+        val collector = launch {
+            channel.broadcastFlow<NexoTypingPayload>("typing").collect { payload ->
+                if (payload.userId != myUserId) {
+                    isOtherUserTyping = payload.isTyping
+                }
+            }
+        }
+
+        try {
+            channel.subscribe(blockUntilSubscribed = true)
+            typingChannel = channel
+            awaitCancellation()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            isOtherUserTyping = false
+        } finally {
+            typingStopJob?.cancel()
+            try {
+                channel.broadcast("typing", NexoTypingPayload(myUserId, false))
+            } catch (_: Exception) {
+                // Channel may already be disconnected.
+            }
+            collector.cancel()
+            typingChannel = null
+            isTypingBroadcastActive = false
+            isOtherUserTyping = false
+            try {
+                NexoSupabase.client.realtime.removeChannel(channel)
+            } catch (_: Exception) {
+                // Best-effort cleanup when leaving a conversation.
+            }
+        }
+    }
+
+    fun publishTyping(isTyping: Boolean) {
+        val myUserId = currentUserId ?: return
+        val channel = typingChannel ?: return
+        typingStopJob?.cancel()
+
+        if (isTyping) {
+            if (!isTypingBroadcastActive) {
+                isTypingBroadcastActive = true
+                scope.launch {
+                    try {
+                        channel.broadcast("typing", NexoTypingPayload(myUserId, true))
+                    } catch (_: Exception) {
+                        // Typing is best-effort and must not interrupt messaging.
+                    }
+                }
+            }
+            typingStopJob = scope.launch {
+                delay(1800)
+                isTypingBroadcastActive = false
+                try {
+                    channel.broadcast("typing", NexoTypingPayload(myUserId, false))
+                } catch (_: Exception) {
+                    // Typing is best-effort and must not interrupt messaging.
+                }
+            }
+        } else if (isTypingBroadcastActive) {
+            isTypingBroadcastActive = false
+            scope.launch {
+                try {
+                    channel.broadcast("typing", NexoTypingPayload(myUserId, false))
+                } catch (_: Exception) {
+                    // Typing is best-effort and must not interrupt messaging.
+                }
+            }
+        }
     }
 
     fun updateConversationMute(durationSeconds: Long?) {
@@ -1167,6 +1277,18 @@ fun ChatScreen(
 
         HorizontalDivider()
 
+        if (isOtherUserTyping) {
+            Text(
+                if (isGroupConversation) "A member is typing…" else "$otherUserName is typing…",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 2.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall
+            )
+        }
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1204,6 +1326,7 @@ fun ChatScreen(
                 onValueChange = {
                     if (it.length <= 10000) {
                         messageDraft = it
+                        publishTyping(it.isNotBlank())
                     }
                 },
                 modifier = Modifier.weight(1f),
@@ -1256,6 +1379,7 @@ fun ChatScreen(
                                 }
 
                                 if (result.success) {
+                                    publishTyping(false)
                                     messageDraft = ""
                                     editingMessage = null
                                     replyingToMessage = null
