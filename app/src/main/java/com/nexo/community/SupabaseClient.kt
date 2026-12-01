@@ -5,6 +5,7 @@ import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.storage.Storage
+import io.github.jan.supabase.realtime.Realtime
 
 object NexoSupabase {
 
@@ -27,5 +28,8 @@ object NexoSupabase {
 
         // Profile and cover photo storage
         install(Storage)
+
+        // Live online/offline presence
+        install(Realtime)
     }
 }
