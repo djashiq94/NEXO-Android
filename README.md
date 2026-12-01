@@ -173,6 +173,11 @@ This README is the current working roadmap and implementation ledger. Restrict f
 - Supabase migration: `20261201164809_nexo_discreet_restrict_friend_messaging.sql`. Two-account runtime verification remains required.
 
 
+### Animated GIF messages (1 December 2026)
+- Chat image attachments now use Coil's GIF decoder module, so uploaded `image/gif` attachments render as animated images inside the conversation rather than as static first-frame previews.
+- API 28+ uses Android's `ImageDecoderDecoder`; API 26–27 uses `GifDecoder` to preserve support for the app's minimum Android version.
+- GIFs continue to use the existing private message-media bucket, signed-URL access, 10 MB attachment limit and conversation membership policies.
+
 ### Disappearing-message retention cleanup (1 December 2026)
 - Added the scheduled `nexo-message-expiry-worker` Edge Function. It selects at most 100 messages whose `expires_at` has passed, removes their private Storage objects in batches, then deletes the expired message rows (dependent receipts, reactions, attachment metadata and message actions cascade through foreign keys).
 - The worker requires a Gateway-verified JWT and separately checks the `service_role` claim. It uses only server-side Supabase credentials; no service key is shipped in Android.

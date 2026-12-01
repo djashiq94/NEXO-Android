@@ -45,6 +45,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import coil.ImageLoader
+import coil.decode.GifDecoder
+import coil.decode.ImageDecoderDecoder
 import coil.compose.AsyncImage
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -281,7 +284,8 @@ private fun VoiceMessageAttachment(
 
 @Composable
 private fun MessageImageAttachment(
-    attachment: NexoMessageAttachmentRow
+    attachment: NexoMessageAttachmentRow,
+    imageLoader: ImageLoader
 ) {
     val context = LocalContext.current
     var signedUrl by remember(attachment.id) { mutableStateOf<String?>(null) }
@@ -302,6 +306,7 @@ private fun MessageImageAttachment(
     if (signedUrl != null) {
         AsyncImage(
             model = signedUrl,
+            imageLoader = imageLoader,
             contentDescription = attachment.fileName ?: "Image attachment",
             contentScale = ContentScale.Fit,
             modifier = Modifier
@@ -526,6 +531,17 @@ fun ChatScreen(
 
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val gifImageLoader = remember(context.applicationContext) {
+        ImageLoader.Builder(context.applicationContext)
+            .components {
+                if (Build.VERSION.SDK_INT >= 28) {
+                    add(ImageDecoderDecoder.Factory())
+                } else {
+                    add(GifDecoder.Factory())
+                }
+            }
+            .build()
+    }
     val listState = rememberLazyListState()
 
     var otherUserOnline by remember(conversationId) {
@@ -1633,7 +1649,8 @@ fun ChatScreen(
                                         messageAttachments[message.id].orEmpty().forEach { attachment ->
                                             if (attachment.mimeType.orEmpty().startsWith("image/")) {
                                                 MessageImageAttachment(
-                                                    attachment = attachment
+                                                    attachment = attachment,
+                                                    imageLoader = gifImageLoader
                                                 )
                                             } else if (attachment.mimeType.orEmpty().startsWith("audio/")) {
                                                 VoiceMessageAttachment(
