@@ -39,7 +39,7 @@ This is a live, incrementally developed application—not the original starter p
 - Discover/member lookup and friend/follow relationship operations (send, accept/reject, cancel, unfriend, follow/unfollow).
 - Other-member profile view using a privacy-filtered backend RPC.
 - Groups repository and UI: group creation/listing, invitations, accept/decline/revoke, member listing, role changes, member removal, leave group, invite policy and group avatar/profile operations.
-- Messaging repository and UI with text/attachment support and message actions such as reactions, edit/delete, reply/forward, pin/star, search, reports and privacy controls. Individual flows still require end-to-end verification.
+- Messaging repository and UI with text/attachment support and message actions such as reactions, edit/delete, reply/forward, pin/star, search, reports and privacy controls. Private Supabase Realtime typing broadcasts are implemented for direct and group conversations; group indicators track members independently and expire stale states. Device-level two-account verification remains pending.
 - Notification preference repository and settings UI, including message/group/friend-request/reaction/comment preferences and quiet-hours schedule controls.
 - Home connected to a Supabase-backed text-post feed: create, visibility, load/refresh, reaction and delete.
 - Post comment submission and comment-list retrieval UI; comment retrieval uses the `nexo_posts_get_comments` RPC.

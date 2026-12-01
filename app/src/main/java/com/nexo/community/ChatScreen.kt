@@ -254,8 +254,10 @@ fun ChatScreen(
     var typingChannel by remember(conversationId) {
         mutableStateOf<RealtimeChannel?>(null)
     }
-    var isOtherUserTyping by remember(conversationId) {
-        mutableStateOf(false)
+    // Track each remote sender independently so one group member's "stopped"
+    // event cannot hide another member who is still typing.
+    val typingUsers = remember(conversationId) {
+        mutableStateMapOf<String, Long>()
     }
     var isTypingBroadcastActive by remember(conversationId) {
         mutableStateOf(false)
@@ -643,7 +645,11 @@ fun ChatScreen(
         val collector = launch {
             channel.broadcastFlow<NexoTypingPayload>("typing").collect { payload ->
                 if (payload.userId != myUserId) {
-                    isOtherUserTyping = payload.isTyping
+                    if (payload.isTyping) {
+                        typingUsers[payload.userId] = System.currentTimeMillis()
+                    } else {
+                        typingUsers.remove(payload.userId)
+                    }
                 }
             }
         }
@@ -655,7 +661,7 @@ fun ChatScreen(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            isOtherUserTyping = false
+            typingUsers.clear()
         } finally {
             typingStopJob?.cancel()
             try {
@@ -666,12 +672,25 @@ fun ChatScreen(
             collector.cancel()
             typingChannel = null
             isTypingBroadcastActive = false
-            isOtherUserTyping = false
+            typingUsers.clear()
             try {
                 NexoSupabase.client.realtime.removeChannel(channel)
             } catch (_: Exception) {
                 // Best-effort cleanup when leaving a conversation.
             }
+        }
+    }
+
+    // Broadcasts are intentionally ephemeral. Remove a sender's indicator
+    // if their device disconnects before it can publish the final false event.
+    LaunchedEffect(conversationId) {
+        while (true) {
+            delay(2500)
+            val staleBefore = System.currentTimeMillis() - 6000
+            typingUsers.entries
+                .filter { it.value < staleBefore }
+                .map { it.key }
+                .forEach { typingUsers.remove(it) }
         }
     }
 
@@ -1441,9 +1460,13 @@ fun ChatScreen(
 
         HorizontalDivider()
 
-        if (isOtherUserTyping) {
+        if (typingUsers.isNotEmpty()) {
+            val typingCount = typingUsers.size
             Text(
-                if (isGroupConversation) "A member is typing…" else "$otherUserName is typing…",
+                if (isGroupConversation) {
+                    if (typingCount == 1) "1 member is typing…"
+                    else "$typingCount members are typing…"
+                } else "$otherUserName is typing…",
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(MaterialTheme.colorScheme.surface)
