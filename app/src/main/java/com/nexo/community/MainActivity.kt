@@ -57,17 +57,21 @@ class MainActivity : ComponentActivity() {
     private val verificationCompleted = mutableStateOf(false)
     private val verificationError = mutableStateOf<String?>(null)
     private val passwordRecoveryRequested = mutableStateOf(false)
+    private val notificationConversationId = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         handleAuthIntent(intent)
+        notificationConversationId.value = intent.getStringExtra("conversation_id")
 
         setContent {
             NexoApp(
                 verificationCompleted = verificationCompleted.value,
                 verificationError = verificationError.value,
                 passwordRecoveryRequested = passwordRecoveryRequested.value,
+                notificationConversationId = notificationConversationId.value,
+                onNotificationConversationHandled = { notificationConversationId.value = null },
 
                 onContinueAfterVerification = {
                     verificationCompleted.value = false
@@ -90,6 +94,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleAuthIntent(intent)
+        intent.getStringExtra("conversation_id")?.let { notificationConversationId.value = it }
     }
 
     private fun handleAuthIntent(intent: Intent?) {
@@ -169,6 +174,8 @@ private fun NexoApp(
     verificationCompleted: Boolean,
     verificationError: String?,
     passwordRecoveryRequested: Boolean,
+    notificationConversationId: String?,
+    onNotificationConversationHandled: () -> Unit,
     onContinueAfterVerification: () -> Unit,
     onDismissVerificationError: () -> Unit,
     onPasswordRecoveryCompleted: () -> Unit
@@ -708,6 +715,8 @@ private fun NexoApp(
 
                                 Tab.Messages -> {
                                     MessagesScreen(
+                                        openConversationId = notificationConversationId,
+                                        onNotificationConversationHandled = onNotificationConversationHandled,
                                         onOpenConversation = { conversation ->
                                             selectedConversationId = conversation.conversationId
                                             selectedConversationUserName = conversation.otherUserName
