@@ -435,6 +435,19 @@ fun ChatScreen(
         mutableStateOf(false)
     }
 
+    var disappearingTimerSeconds by remember(conversationId) {
+        mutableIntStateOf(0)
+    }
+    var selectedDisappearingTimerSeconds by remember(conversationId) {
+        mutableIntStateOf(0)
+    }
+    var showDisappearingTimerDialog by remember(conversationId) {
+        mutableStateOf(false)
+    }
+    var isUpdatingDisappearingTimer by remember(conversationId) {
+        mutableStateOf(false)
+    }
+
     var messageDraft by remember {
         mutableStateOf("")
     }
@@ -616,6 +629,12 @@ fun ChatScreen(
                 }
             } else {
                 true
+            }
+
+            val timerResult = MessagingRepository.loadConversationDisappearingTimer(conversationId)
+            if (timerResult.success) {
+                disappearingTimerSeconds = timerResult.data ?: 0
+                selectedDisappearingTimerSeconds = disappearingTimerSeconds
             }
 
             val mutedResult = MessagingRepository.loadMutedConversations()
@@ -1150,6 +1169,17 @@ fun ChatScreen(
                     expanded = showConversationMenu,
                     onDismissRequest = { showConversationMenu = false }
                 ) {
+                    if (!isGroupConversation || canPinGroupMessages) {
+                        DropdownMenuItem(
+                            text = { Text("Disappearing messages") },
+                            onClick = {
+                                selectedDisappearingTimerSeconds = disappearingTimerSeconds
+                                showDisappearingTimerDialog = true
+                                showConversationMenu = false
+                            },
+                            enabled = !isUpdatingDisappearingTimer
+                        )
+                    }
                     if (isConversationMuted) {
                         DropdownMenuItem(
                             text = { Text("Unmute notifications") },
@@ -2158,6 +2188,89 @@ fun ChatScreen(
                     onClick = { forwardingMessage = null },
                     enabled = !isForwarding
                 ) { Text("Close") }
+            }
+        )
+    }
+
+
+    if (showDisappearingTimerDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                if (!isUpdatingDisappearingTimer) showDisappearingTimerDialog = false
+            },
+            title = { Text("Disappearing messages") },
+            text = {
+                Column {
+                    Text(
+                        "The countdown starts when the first recipient reads a new message. " +
+                            "Changing this setting affects new messages."
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    listOf(
+                        0 to "Off",
+                        86400 to "24 hours",
+                        604800 to "7 days",
+                        7776000 to "90 days"
+                    ).forEach { option ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { selectedDisappearingTimerSeconds = option.first },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = selectedDisappearingTimerSeconds == option.first,
+                                onClick = { selectedDisappearingTimerSeconds = option.first }
+                            )
+                            Text(option.second)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !isUpdatingDisappearingTimer,
+                    onClick = {
+                        scope.launch {
+                            isUpdatingDisappearingTimer = true
+                            val result = MessagingRepository.setConversationDisappearingTimer(
+                                conversationId,
+                                selectedDisappearingTimerSeconds
+                            )
+                            if (result.success && result.data == true) {
+                                disappearingTimerSeconds = selectedDisappearingTimerSeconds
+                                statusMessage = when (disappearingTimerSeconds) {
+                                    0 -> "Disappearing messages turned off for new messages."
+                                    86400 -> "New messages will disappear after 24 hours."
+                                    604800 -> "New messages will disappear after 7 days."
+                                    else -> "New messages will disappear after 90 days."
+                                }
+                                showDisappearingTimerDialog = false
+                            } else {
+                                errorMessage = safeError(
+                                    result.error,
+                                    "Disappearing-message setting could not be updated."
+                                )
+                            }
+                            isUpdatingDisappearingTimer = false
+                        }
+                    }
+                ) {
+                    if (isUpdatingDisappearingTimer) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Text("Save")
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !isUpdatingDisappearingTimer,
+                    onClick = { showDisappearingTimerDialog = false }
+                ) { Text("Cancel") }
             }
         )
     }

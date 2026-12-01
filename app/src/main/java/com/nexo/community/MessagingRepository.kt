@@ -46,7 +46,9 @@ data class NexoConversationRow(
     @SerialName("created_at")
     val createdAt: String? = null,
     @SerialName("updated_at")
-    val updatedAt: String? = null
+    val updatedAt: String? = null,
+    @SerialName("disappearing_timer_seconds")
+    val disappearingTimerSeconds: Int = 0
 )
 
 @Serializable
@@ -925,5 +927,49 @@ object MessagingRepository {
             )
         }
     }
+
+
+    suspend fun loadConversationDisappearingTimer(
+        conversationId: String
+    ): NexoMessagingResult<Int> {
+        return try {
+            if (currentUserId() == null || conversationId.isBlank()) {
+                return NexoMessagingResult(false, error = "Please sign in again.")
+            }
+            val rows = NexoSupabase.client.postgrest
+                .from("conversations")
+                .select {
+                    filter { eq("id", conversationId) }
+                }
+                .decodeList<NexoConversationRow>()
+            val row = rows.firstOrNull()
+                ?: return NexoMessagingResult(false, error = "Conversation unavailable.")
+            NexoMessagingResult(true, data = row.disappearingTimerSeconds)
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = e.message ?: "Timer setting could not be loaded.")
+        }
+    }
+
+    suspend fun setConversationDisappearingTimer(
+        conversationId: String,
+        timerSeconds: Int
+    ): NexoMessagingResult<Boolean> {
+        if (conversationId.isBlank() || timerSeconds !in setOf(0, 86400, 604800, 7776000)) {
+            return NexoMessagingResult(false, error = "Invalid disappearing-message timer.")
+        }
+        return try {
+            val result = callRpc<Boolean>(
+                "nexo_messaging_set_disappearing_timer",
+                buildJsonObject {
+                    put("p_conversation_id", conversationId)
+                    put("p_timer_seconds", timerSeconds)
+                }
+            )
+            NexoMessagingResult(true, data = result)
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = e.message ?: "Timer setting could not be updated.")
+        }
+    }
+
 
 }
