@@ -93,6 +93,10 @@ fun OtherUserProfileScreen(
         mutableStateOf(false)
     }
 
+    var isRestrictedByMe by remember(userId) {
+        mutableStateOf(false)
+    }
+
     var showBlockDialog by remember {
         mutableStateOf(false)
     }
@@ -177,6 +181,11 @@ fun OtherUserProfileScreen(
 
                 isBlockedByMe = try {
                     ProfileRepository.isUserBlockedByMe(userId)
+                } catch (_: Exception) {
+                    false
+                }
+                isRestrictedByMe = try {
+                    ProfileRepository.isUserRestrictedByMe(userId)
                 } catch (_: Exception) {
                     false
                 }
@@ -534,6 +543,39 @@ fun OtherUserProfileScreen(
                 errorMessage = friendlyError(
                     e.message,
                     if (shouldBlock) "Unable to block this member." else "Unable to unblock this member."
+                )
+            } finally {
+                isActionLoading = false
+            }
+        }
+    }
+
+    fun updateMemberRestrictionStatus(shouldRestrict: Boolean) {
+        if (isActionLoading || isBlockedByMe) return
+        scope.launch {
+            isActionLoading = true
+            errorMessage = null
+            successMessage = null
+            try {
+                val result = if (shouldRestrict) {
+                    ProfileRepository.restrictUser(userId)
+                } else {
+                    ProfileRepository.unrestrictUser(userId)
+                }
+                if (result) {
+                    isRestrictedByMe = shouldRestrict
+                    successMessage = if (shouldRestrict) {
+                        "Member restricted. Your friendship and follow relationship remain unchanged."
+                    } else {
+                        "Member restriction removed."
+                    }
+                } else {
+                    errorMessage = "Unable to update the restriction setting."
+                }
+            } catch (e: Exception) {
+                errorMessage = friendlyError(
+                    e.message,
+                    if (shouldRestrict) "Unable to restrict this member." else "Unable to remove this restriction."
                 )
             } finally {
                 isActionLoading = false
@@ -973,6 +1015,23 @@ fun OtherUserProfileScreen(
                             Text(
                                 if (isBlockedByMe) "Unblock member" else "Block member",
                                 color = MaterialTheme.colorScheme.error
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = { updateMemberRestrictionStatus(!isRestrictedByMe) },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !isActionLoading && !isMessagingLoading && !isBlockedByMe
+                        ) {
+                            Text(if (isRestrictedByMe) "Remove restriction" else "Restrict member")
+                        }
+
+                        if (isRestrictedByMe) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                "This member is restricted. Your friendship and follow status are unchanged.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall
                             )
                         }
 

@@ -104,6 +104,16 @@ data class NexoBlockedMember(
     @SerialName("blocked_at") val blockedAt: String? = null
 )
 
+@Serializable
+data class NexoRestrictedMember(
+    @SerialName("restricted_user_id") val restrictedUserId: String,
+    val username: String? = null,
+    @SerialName("first_name") val firstName: String? = null,
+    @SerialName("last_name") val lastName: String? = null,
+    @SerialName("profile_photo_url") val profilePhotoUrl: String? = null,
+    @SerialName("restricted_at") val restrictedAt: String? = null
+)
+
 object ProfileRepository {
 
     private const val PHOTO_BUCKET = "nexo-profile-media"
@@ -662,6 +672,40 @@ object ProfileRepository {
         return NexoSupabase.client.postgrest
             .rpc(function = "nexo_get_blocked_users")
             .decodeList<NexoBlockedMember>()
+    }
+
+    // RESTRICTED MEMBERS
+    suspend fun isUserRestrictedByMe(otherUserId: String): Boolean {
+        requireUserId()
+        require(otherUserId.isNotBlank()) { "Invalid member ID." }
+        return NexoSupabase.client.postgrest.rpc(
+            function = "nexo_is_user_restricted_by_me",
+            parameters = buildJsonObject { put("p_other_user_id", otherUserId) }
+        ).decodeAs<Boolean>()
+    }
+
+    suspend fun restrictUser(otherUserId: String): Boolean {
+        requireUserId()
+        require(otherUserId.isNotBlank()) { "Invalid member ID." }
+        return NexoSupabase.client.postgrest.rpc(
+            function = "nexo_restrict_user",
+            parameters = buildJsonObject { put("p_restricted_user_id", otherUserId) }
+        ).decodeAs<Boolean>()
+    }
+
+    suspend fun unrestrictUser(otherUserId: String): Boolean {
+        requireUserId()
+        require(otherUserId.isNotBlank()) { "Invalid member ID." }
+        return NexoSupabase.client.postgrest.rpc(
+            function = "nexo_unrestrict_user",
+            parameters = buildJsonObject { put("p_restricted_user_id", otherUserId) }
+        ).decodeAs<Boolean>()
+    }
+
+    suspend fun loadRestrictedUsers(): List<NexoRestrictedMember> {
+        requireUserId()
+        return NexoSupabase.client.postgrest.rpc(function = "nexo_get_restricted_users")
+            .decodeList<NexoRestrictedMember>()
     }
 
 }

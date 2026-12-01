@@ -48,6 +48,9 @@ fun PrivacySettingsScreen(
     var blockedMembers by remember { mutableStateOf<List<NexoBlockedMember>>(emptyList()) }
     var blockedMembersLoading by remember { mutableStateOf(true) }
     var unblockingMemberIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var restrictedMembers by remember { mutableStateOf<List<NexoRestrictedMember>>(emptyList()) }
+    var restrictedMembersLoading by remember { mutableStateOf(true) }
+    var unrestrictingMemberIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     val scope = rememberCoroutineScope()
 
@@ -74,6 +77,29 @@ fun PrivacySettingsScreen(
         }
     }
 
+    fun unrestrictMember(member: NexoRestrictedMember) {
+        if (member.restrictedUserId in unrestrictingMemberIds) return
+        unrestrictingMemberIds = unrestrictingMemberIds + member.restrictedUserId
+        errorMessage = null
+        successMessage = null
+        scope.launch {
+            try {
+                if (ProfileRepository.unrestrictUser(member.restrictedUserId)) {
+                    restrictedMembers = restrictedMembers.filterNot {
+                        it.restrictedUserId == member.restrictedUserId
+                    }
+                    successMessage = "Restriction removed successfully."
+                } else {
+                    errorMessage = "Unable to remove this restriction."
+                }
+            } catch (e: Exception) {
+                errorMessage = e.message ?: "Unable to remove this restriction."
+            } finally {
+                unrestrictingMemberIds = unrestrictingMemberIds - member.restrictedUserId
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
         loading = true
         errorMessage = null
@@ -84,6 +110,17 @@ fun PrivacySettingsScreen(
             errorMessage = e.message ?: "Unable to load privacy settings."
         } finally {
             loading = false
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        restrictedMembersLoading = true
+        try {
+            restrictedMembers = ProfileRepository.loadRestrictedUsers()
+        } catch (e: Exception) {
+            errorMessage = e.message ?: "Unable to load restricted members."
+        } finally {
+            restrictedMembersLoading = false
         }
     }
 
@@ -293,6 +330,62 @@ fun PrivacySettingsScreen(
 
 
             Spacer(modifier = Modifier.height(20.dp))
+
+            Spacer(modifier = Modifier.height(20.dp))
+            Text(text = "Restricted Members", style = MaterialTheme.typography.titleLarge)
+            Text(
+                text = "Restricting someone does not remove your friendship or follow relationship.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            when {
+                restrictedMembersLoading -> CircularProgressIndicator(
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                )
+                restrictedMembers.isEmpty() -> Text(
+                    "You haven't restricted anyone.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                else -> restrictedMembers.forEach { member ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    listOfNotNull(
+                                        member.firstName?.takeIf { it.isNotBlank() },
+                                        member.lastName?.takeIf { it.isNotBlank() }
+                                    ).joinToString(" ").ifBlank { member.username ?: "NEXO Member" },
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                member.username?.let {
+                                    Text(
+                                        "@$it",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            TextButton(
+                                onClick = { unrestrictMember(member) },
+                                enabled = member.restrictedUserId !in unrestrictingMemberIds
+                            ) {
+                                if (member.restrictedUserId in unrestrictingMemberIds) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.height(18.dp),
+                                        strokeWidth = 2.dp
+                                    )
+                                } else Text("Unrestrict")
+                            }
+                        }
+                    }
+                }
+            }
 
             Text(
                 text = "Blocked Members",
