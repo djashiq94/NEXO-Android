@@ -17,6 +17,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -127,6 +129,22 @@ fun ChatScreen(
 
     var errorMessage by remember {
         mutableStateOf<String?>(null)
+    }
+
+    var isSearchVisible by remember(conversationId) {
+        mutableStateOf(false)
+    }
+
+    var searchQuery by remember(conversationId) {
+        mutableStateOf("")
+    }
+
+    var searchResults by remember(conversationId) {
+        mutableStateOf<List<NexoMessageSearchResult>>(emptyList())
+    }
+
+    var isSearching by remember(conversationId) {
+        mutableStateOf(false)
     }
 
     val scope = rememberCoroutineScope()
@@ -424,6 +442,16 @@ fun ChatScreen(
             }
 
             IconButton(
+                onClick = { isSearchVisible = !isSearchVisible },
+                enabled = !isLoading
+            ) {
+                Icon(
+                    Icons.Default.Search,
+                    contentDescription = "Search messages"
+                )
+            }
+
+            IconButton(
                 onClick = {
                     scope.launch {
                         loadConversation()
@@ -435,6 +463,109 @@ fun ChatScreen(
                     Icons.Default.Refresh,
                     contentDescription = "Refresh messages"
                 )
+            }
+        }
+
+        if (isSearchVisible) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    label = { Text("Search messages") },
+                    enabled = !isSearching
+                )
+                IconButton(
+                    onClick = {
+                        scope.launch {
+                            isSearching = true
+                            errorMessage = null
+                            val result = MessagingRepository.searchMessages(
+                                conversationId = conversationId,
+                                query = searchQuery,
+                                limit = 50
+                            )
+                            if (result.success) {
+                                searchResults = result.data.orEmpty()
+                                if (searchResults.isEmpty()) {
+                                    errorMessage = "No matching messages found."
+                                }
+                            } else {
+                                errorMessage = "Message search failed. Please try again."
+                            }
+                            isSearching = false
+                        }
+                    },
+                    enabled = searchQuery.trim().length >= 2 && !isSearching
+                ) {
+                    if (isSearching) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Icon(Icons.Default.Search, contentDescription = "Run message search")
+                    }
+                }
+                IconButton(
+                    onClick = {
+                        isSearchVisible = false
+                        searchQuery = ""
+                        searchResults = emptyList()
+                    }
+                ) {
+                    Icon(Icons.Default.Close, contentDescription = "Close search")
+                }
+            }
+
+            if (searchResults.isNotEmpty()) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 190.dp)
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    items(searchResults, key = { it.messageId }) { item ->
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 3.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            shape = RoundedCornerShape(8.dp),
+                            onClick = {
+                                val index = messages.indexOfFirst { it.id == item.messageId }
+                                if (index >= 0) {
+                                    scope.launch {
+                                        listState.animateScrollToItem(index)
+                                    }
+                                } else {
+                                    errorMessage = "Message found, but it is outside the messages currently loaded. Refresh or load older messages to view it."
+                                }
+                            }
+                        ) {
+                            Column(Modifier.padding(10.dp)) {
+                                Text(
+                                    item.messageBody,
+                                    maxLines = 2,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                Text(
+                                    formatMessageTime(item.messageCreatedAt),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 
