@@ -1,3 +1,4 @@
+
 package com.nexo.community
 
 import io.github.jan.supabase.auth.auth
@@ -58,6 +59,18 @@ data class NexoMessageRow(
     val editedAt: String? = null,
     @SerialName("deleted_at")
     val deletedAt: String? = null
+)
+
+@Serializable
+data class NexoMessageReceiptRow(
+    @SerialName("message_id")
+    val messageId: String,
+    @SerialName("user_id")
+    val userId: String,
+    @SerialName("delivered_at")
+    val deliveredAt: String? = null,
+    @SerialName("read_at")
+    val readAt: String? = null
 )
 
 @Serializable
@@ -224,6 +237,46 @@ object MessagingRepository {
         }
     }
 
+    // Load receipts for individual messages.
+    suspend fun loadMessageReceipts(
+        messageIds: List<String>
+    ): NexoMessagingResult<List<NexoMessageReceiptRow>> {
+        return try {
+            if (currentUserId() == null) {
+                return NexoMessagingResult(
+                    success = false,
+                    error = "Please sign in again."
+                )
+            }
+
+            if (messageIds.isEmpty()) {
+                return NexoMessagingResult(
+                    success = true,
+                    data = emptyList()
+                )
+            }
+
+            val receipts = NexoSupabase.client.postgrest
+                .from("message_receipts")
+                .select {
+                    filter {
+                        isIn("message_id", messageIds)
+                    }
+                }
+                .decodeList<NexoMessageReceiptRow>()
+
+            NexoMessagingResult(
+                success = true,
+                data = receipts
+            )
+        } catch (e: Exception) {
+            NexoMessagingResult(
+                success = false,
+                error = e.message ?: "Unable to load message receipts."
+            )
+        }
+    }
+
     // Load unread counts.
     suspend fun loadUnreadCounts():
         NexoMessagingResult<List<NexoUnreadCountRow>> {
@@ -366,7 +419,6 @@ object MessagingRepository {
                 )
 
             // Load the signed-in user's memberships.
-            // Null checks are applied in Kotlin for SDK compatibility.
             val memberships = NexoSupabase.client.postgrest
                 .from("conversation_members")
                 .select {
