@@ -1,0 +1,350 @@
+package com.nexo.community
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+
+@Composable
+fun ChatScreen(
+    conversationId: String,
+    otherUserName: String,
+    onBack: () -> Unit
+) {
+    val messages = remember {
+        mutableStateListOf<NexoMessageRow>()
+    }
+
+    var currentUserId by remember {
+        mutableStateOf<String?>(null)
+    }
+
+    var messageDraft by remember {
+        mutableStateOf("")
+    }
+
+    var isLoading by remember {
+        mutableStateOf(true)
+    }
+
+    var isSending by remember {
+        mutableStateOf(false)
+    }
+
+    var errorMessage by remember {
+        mutableStateOf<String?>(null)
+    }
+
+    val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+
+    suspend fun loadConversation() {
+        isLoading = messages.isEmpty()
+        errorMessage = null
+
+        try {
+            currentUserId = MessagingRepository.currentUserId()
+
+            val result = MessagingRepository.loadMessages(
+                conversationId = conversationId,
+                limit = 100
+            )
+
+            if (result.success) {
+                messages.clear()
+                messages.addAll(result.data.orEmpty())
+
+                MessagingRepository.markConversationRead(
+                    conversationId
+                )
+            } else {
+                errorMessage = result.error
+                    ?: "Unable to load messages. Please try again."
+            }
+        } catch (e: Exception) {
+            errorMessage = e.message
+                ?: "Unable to load this conversation."
+        } finally {
+            isLoading = false
+        }
+    }
+
+    LaunchedEffect(conversationId) {
+        loadConversation()
+    }
+
+    LaunchedEffect(messages.size) {
+        if (messages.isNotEmpty()) {
+            listState.animateScrollToItem(
+                messages.lastIndex
+            )
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+
+        // Chat header
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(horizontal = 8.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back"
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    otherUserName,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium
+                )
+
+                Text(
+                    "Direct message",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+
+            IconButton(
+                onClick = {
+                    scope.launch {
+                        loadConversation()
+                    }
+                },
+                enabled = !isLoading
+            ) {
+                Icon(
+                    Icons.Default.Refresh,
+                    contentDescription = "Refresh messages"
+                )
+            }
+        }
+
+        HorizontalDivider()
+
+        // Message history
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        ) {
+            when {
+                isLoading && messages.isEmpty() -> {
+                    CircularProgressIndicator(
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
+
+                messages.isEmpty() && errorMessage == null -> {
+                    Text(
+                        "No messages yet. Start the conversation!",
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(24.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                else -> {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            horizontal = 14.dp,
+                            vertical = 16.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(
+                            items = messages,
+                            key = { it.id }
+                        ) { message ->
+
+                            val isMine =
+                                message.senderId == currentUserId
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement =
+                                    if (isMine) Arrangement.End
+                                    else Arrangement.Start
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .widthIn(max = 300.dp)
+                                        .background(
+                                            color = if (isMine) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.surfaceVariant
+                                            },
+                                            shape = RoundedCornerShape(
+                                                topStart = 17.dp,
+                                                topEnd = 17.dp,
+                                                bottomStart = if (isMine) 17.dp else 4.dp,
+                                                bottomEnd = if (isMine) 4.dp else 17.dp
+                                            )
+                                        )
+                                        .padding(
+                                            horizontal = 14.dp,
+                                            vertical = 10.dp
+                                        )
+                                ) {
+                                    Text(
+                                        message.body.orEmpty(),
+                                        color = if (isMine) {
+                                            Color.White
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        style = MaterialTheme.typography.bodyLarge
+                                    )
+
+                                    Spacer(Modifier.height(4.dp))
+
+                                    Text(
+                                        message.createdAt
+                                            ?.substringAfter("T")
+                                            ?.take(5)
+                                            ?: "",
+                                        color = if (isMine) {
+                                            Color.White.copy(alpha = 0.75f)
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (errorMessage != null) {
+            Text(
+                text = errorMessage!!,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(
+                    horizontal = 14.dp,
+                    vertical = 6.dp
+                ),
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+
+        // Message composer
+        HorizontalDivider()
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface)
+                .navigationBarsPadding()
+                .padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedTextField(
+                value = messageDraft,
+                onValueChange = {
+                    if (it.length <= 10000) {
+                        messageDraft = it
+                    }
+                },
+                modifier = Modifier.weight(1f),
+                placeholder = {
+                    Text("Write a message...")
+                },
+                enabled = !isSending,
+                maxLines = 4,
+                shape = RoundedCornerShape(24.dp),
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences
+                )
+            )
+
+            Spacer(Modifier.width(8.dp))
+
+            IconButton(
+                onClick = {
+                    val textToSend = messageDraft.trim()
+
+                    if (
+                        textToSend.isNotEmpty() &&
+                        !isSending
+                    ) {
+                        scope.launch {
+                            isSending = true
+                            errorMessage = null
+
+                            try {
+                                val result =
+                                    MessagingRepository.sendTextMessage(
+                                        conversationId = conversationId,
+                                        message = textToSend
+                                    )
+
+                                if (result.success) {
+                                    messageDraft = ""
+                                    loadConversation()
+                                } else {
+                                    errorMessage = result.error
+                                        ?: "Message could not be sent."
+                                }
+                            } catch (e: Exception) {
+                                errorMessage = e.message
+                                    ?: "Message could not be sent."
+                            } finally {
+                                isSending = false
+                            }
+                        }
+                    }
+                },
+                enabled = messageDraft.isNotBlank() && !isSending
+            ) {
+                if (isSending) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(22.dp),
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Icon(
+                        Icons.Default.Send,
+                        contentDescription = "Send message",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
+    }
+}
