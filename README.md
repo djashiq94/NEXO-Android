@@ -173,6 +173,9 @@ This README is the current working roadmap and implementation ledger. Restrict f
 - Supabase migration: `20261201164809_nexo_discreet_restrict_friend_messaging.sql`. Two-account runtime verification remains required.
 
 
+### Chat history pagination (1 December 2026)
+- Chat history supports loading older messages in 100-message pages while preserving the current scroll position. Attachment, reaction, and receipt metadata is fetched for each older page.
+
 ### Animated GIF messages (1 December 2026)
 - Chat image attachments now use Coil's GIF decoder module, so uploaded `image/gif` attachments render as animated images inside the conversation rather than as static first-frame previews.
 - API 28+ uses Android's `ImageDecoderDecoder`; API 26–27 uses `GifDecoder` to preserve support for the app's minimum Android version.

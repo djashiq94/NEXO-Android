@@ -324,7 +324,8 @@ object MessagingRepository {
     // then reverse for chronological chat display.
     suspend fun loadMessages(
         conversationId: String,
-        limit: Int = 50
+        limit: Int = 50,
+        offset: Int = 0
     ): NexoMessagingResult<List<NexoMessageRow>> {
         return try {
             if (currentUserId() == null) {
@@ -341,7 +342,10 @@ object MessagingRepository {
                         eq("conversation_id", conversationId)
                     }
                     order("created_at", Order.DESCENDING)
-                    limit(limit.coerceIn(1, 100).toLong())
+                    range(
+                        offset.coerceAtLeast(0).toLong(),
+                        (offset.coerceAtLeast(0) + limit.coerceIn(1, 100) - 1).toLong()
+                    )
                 }
                 .decodeList<NexoMessageRow>()
                 .reversed()

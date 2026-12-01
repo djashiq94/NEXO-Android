@@ -468,6 +468,12 @@ fun ChatScreen(
         mutableStateOf(true)
     }
 
+    var isLoadingOlderMessages by remember(conversationId) { mutableStateOf(false) }
+    var hasOlderMessages by remember(conversationId) { mutableStateOf(false) }
+    var pendingPrependCount by remember(conversationId) { mutableIntStateOf(0) }
+    var preservedFirstVisibleIndex by remember(conversationId) { mutableIntStateOf(0) }
+    var preservedFirstVisibleOffset by remember(conversationId) { mutableIntStateOf(0) }
+
     var isUploadingAttachment by remember { mutableStateOf(false) }
     var isRecordingVoice by remember(conversationId) { mutableStateOf(false) }
     var voiceRecordingFile by remember(conversationId) { mutableStateOf<File?>(null) }
@@ -674,11 +680,14 @@ fun ChatScreen(
 
             val result = MessagingRepository.loadMessages(
                 conversationId = conversationId,
-                limit = 100
+                limit = 100,
+                offset = 0
             )
 
             if (result.success) {
                 val loadedMessages = result.data.orEmpty()
+                hasOlderMessages = loadedMessages.size == 100
+                pendingPrependCount = 0
 
                 messages.clear()
                 messages.addAll(loadedMessages)
@@ -765,6 +774,70 @@ fun ChatScreen(
                 "Unable to load this conversation. Please try again."
         } finally {
             isLoading = false
+        }
+    }
+
+    suspend fun loadOlderMessages() {
+        if (isLoadingOlderMessages || !hasOlderMessages || messages.isEmpty()) return
+
+        isLoadingOlderMessages = true
+        errorMessage = null
+        try {
+            preservedFirstVisibleIndex = listState.firstVisibleItemIndex
+            preservedFirstVisibleOffset = listState.firstVisibleItemScrollOffset
+
+            val result = MessagingRepository.loadMessages(
+                conversationId = conversationId,
+                limit = 100,
+                offset = messages.size
+            )
+            if (!result.success) {
+                errorMessage = safeError(result.error, "Older messages could not be loaded. Please try again.")
+                return
+            }
+
+            val page = result.data.orEmpty()
+            val existingIds = messages.mapTo(mutableSetOf()) { it.id }
+            val olderMessages = page.filterNot { it.id in existingIds }
+            if (olderMessages.isEmpty()) {
+                hasOlderMessages = false
+                return
+            }
+
+            pendingPrependCount = olderMessages.size
+            messages.addAll(0, olderMessages)
+            hasOlderMessages = page.size == 100
+
+            val ids = olderMessages.map { it.id }
+            val attachmentResult = MessagingRepository.loadMessageAttachments(ids)
+            if (attachmentResult.success) {
+                attachmentResult.data.orEmpty()
+                    .groupBy { it.messageId }
+                    .forEach { (messageId, rows) -> messageAttachments[messageId] = rows }
+            }
+
+            val reactionResult = MessagingRepository.loadMessageReactions(ids)
+            if (reactionResult.success) {
+                reactionResult.data.orEmpty()
+                    .groupBy { it.messageId }
+                    .forEach { (messageId, rows) -> messageReactions[messageId] = rows }
+            }
+
+            val myUserId = currentUserId
+            if (!myUserId.isNullOrBlank()) {
+                val receiptResult = MessagingRepository.loadMessageReceipts(
+                    olderMessages.filter { it.senderId == myUserId }.map { it.id }
+                )
+                if (receiptResult.success) {
+                    receiptResult.data.orEmpty()
+                        .filter { it.userId != myUserId }
+                        .forEach { messageReceipts[it.messageId] = it }
+                }
+            }
+        } catch (_: Exception) {
+            errorMessage = "Older messages could not be loaded. Please try again."
+        } finally {
+            isLoadingOlderMessages = false
         }
     }
 
@@ -1115,9 +1188,14 @@ fun ChatScreen(
 
     LaunchedEffect(messages.size) {
         if (messages.isNotEmpty()) {
-            listState.animateScrollToItem(
-                messages.lastIndex
-            )
+            if (pendingPrependCount > 0) {
+                val targetIndex = (preservedFirstVisibleIndex + pendingPrependCount)
+                    .coerceIn(0, messages.lastIndex)
+                listState.scrollToItem(targetIndex, preservedFirstVisibleOffset)
+                pendingPrependCount = 0
+            } else {
+                listState.animateScrollToItem(messages.lastIndex)
+            }
         }
     }
 
@@ -1383,9 +1461,30 @@ fun ChatScreen(
                 }
 
                 else -> {
-                    LazyColumn(
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        if (hasOlderMessages) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                TextButton(
+                                    onClick = { scope.launch { loadOlderMessages() } },
+                                    enabled = !isLoadingOlderMessages
+                                ) {
+                                    if (isLoadingOlderMessages) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(16.dp),
+                                            strokeWidth = 2.dp
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                    }
+                                    Text(if (isLoadingOlderMessages) "Loading older messages…" else "Load older messages")
+                                }
+                            }
+                        }
+                        LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
                         contentPadding = PaddingValues(
                             horizontal = 14.dp,
                             vertical = 16.dp
@@ -1771,6 +1870,7 @@ fun ChatScreen(
                                 }
                             }
                         }
+                    }
                     }
                 }
             }
