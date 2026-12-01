@@ -1,3 +1,4 @@
+
 package com.nexo.community
 
 import android.util.Log
@@ -5,13 +6,8 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.realtime.RealtimeChannel
 import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.realtime
-import kotlinx.serialization.Serializable
-
-@Serializable
-private data class NexoPresencePayload(
-    val userId: String,
-    val onlineAt: Long
-)
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 object PresenceRepository {
 
@@ -29,7 +25,6 @@ object PresenceRepository {
             "User ID cannot be blank."
         }
 
-        // Avoid creating duplicate subscriptions.
         if (
             activeUserId == userId &&
             activeChannel != null
@@ -37,41 +32,34 @@ object PresenceRepository {
             return
         }
 
-        // Remove any previous user's presence channel.
         stopTracking()
 
         val topic = "nexo:presence:$userId"
 
         val channel = NexoSupabase.client.channel(topic) {
-            // Required for the existing Realtime authorization policies.
             isPrivate = true
         }
 
         try {
 
-            // Wait until Supabase confirms subscription.
             channel.subscribe(
                 blockUntilSubscribed = true
             )
 
-            // Publish this user's online state.
+            // SDK 3.0.1 expects a JsonObject here.
             channel.track(
-                NexoPresencePayload(
-                    userId = userId,
-                    onlineAt = System.currentTimeMillis()
-                )
+                buildJsonObject {
+                    put("userId", userId)
+                    put("onlineAt", System.currentTimeMillis())
+                }
             )
 
             activeChannel = channel
             activeUserId = userId
 
-            // Record the latest activity timestamp.
             updateLastActiveSafely()
 
-            Log.d(
-                TAG,
-                "Presence tracking started."
-            )
+            Log.d(TAG, "Presence tracking started.")
 
         } catch (e: Exception) {
 
@@ -85,11 +73,7 @@ object PresenceRepository {
                 )
             }
 
-            Log.e(
-                TAG,
-                "Could not start presence tracking.",
-                e
-            )
+            Log.e(TAG, "Could not start presence tracking.", e)
 
             throw e
         }
@@ -111,30 +95,15 @@ object PresenceRepository {
         activeUserId = null
 
         try {
-
-            // Update last seen before leaving the channel.
             updateLastActiveSafely()
-
         } finally {
-
             try {
+                NexoSupabase.client.realtime.removeChannel(channel)
 
-                NexoSupabase.client.realtime.removeChannel(
-                    channel
-                )
-
-                Log.d(
-                    TAG,
-                    "Presence tracking stopped."
-                )
+                Log.d(TAG, "Presence tracking stopped.")
 
             } catch (e: Exception) {
-
-                Log.w(
-                    TAG,
-                    "Could not remove presence channel.",
-                    e
-                )
+                Log.w(TAG, "Could not remove presence channel.", e)
             }
         }
     }
@@ -145,15 +114,11 @@ object PresenceRepository {
     private suspend fun updateLastActiveSafely() {
 
         try {
-
             NexoSupabase.client.postgrest.rpc(
                 "nexo_presence_update_last_active"
             )
 
         } catch (e: Exception) {
-
-            // Presence should still work if the timestamp
-            // update temporarily fails due to connectivity.
             Log.w(
                 TAG,
                 "Could not update last-active timestamp.",
