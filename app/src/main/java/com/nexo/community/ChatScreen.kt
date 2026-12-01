@@ -556,7 +556,7 @@ fun ChatScreen(
                 delay(1800)
                 isTypingBroadcastActive = false
                 try {
-                    channel.broadcast("typing", NexoTypingPayload(myUserId, false))
+                    channel.broadcast("typing", typingPayloadJson(myUserId, false))
                 } catch (_: Exception) {
                     // Typing is best-effort and must not interrupt messaging.
                 }
@@ -565,7 +565,7 @@ fun ChatScreen(
             isTypingBroadcastActive = false
             scope.launch {
                 try {
-                    channel.broadcast("typing", NexoTypingPayload(myUserId, false))
+                    channel.broadcast("typing", typingPayloadJson(myUserId, false))
                 } catch (_: Exception) {
                     // Typing is best-effort and must not interrupt messaging.
                 }
