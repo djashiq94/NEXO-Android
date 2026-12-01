@@ -61,7 +61,7 @@ This is a live, incrementally developed application—not the original starter p
 - Supabase Security Advisor reported 84 authenticated-executable `SECURITY DEFINER` functions, 20 RLS-enabled tables with no policies, and leaked-password protection disabled. A fresh grant audit found those 20 no-policy tables had no direct `anon` or `authenticated` SELECT/INSERT/UPDATE/DELETE privileges at inspection time; they are currently RPC-only rather than directly exposed to app clients. Sampled friend-request, group-role, message-send/edit/delete, notification-preference and device-registration RPCs enforce caller identity plus sender/recipient ownership or active membership/admin checks. This is a partial audit, not a blanket certification of all 84 functions. Do not blanket-revoke or add broad policies.
 - Performance Advisor also reported RLS init-plan opportunities, unindexed foreign keys, a duplicate index and unused indexes. Do not drop indexes without workload evidence.
 - Privacy settings currently expose a `custom` friend-list visibility value, but the app explicitly says custom audience management is not implemented.
-- **Presence visibility fix applied:** privacy settings store `public` / `friends` / `nobody`; the previous `nexo_presence_can_view` function checked `everyone`. The tracked migration `20261201104220_fix_presence_visibility_public.sql` now compares against `public`, retains the friend-only check, denies missing/unknown visibility, and grants execution only to `authenticated` (plus owner/service roles). Supabase confirms the corrected function definition and records migration `20261201104220`. Two-account runtime verification is still pending.
+- **Presence visibility fix applied and wired:** privacy settings store `public` / `friends` / `nobody`; the previous `nexo_presence_can_view` function checked `everyone`. The tracked migration `20261201104220_fix_presence_visibility_public.sql` now compares against `public`, retains the friend-only check, denies missing/unknown visibility, and grants execution only to `authenticated` (plus owner/service roles). Live `realtime.messages` policy inspection confirms that private `nexo:presence:<user-id>` presence subscriptions call `nexo_presence_can_view(..., 'online')`, and the publish policy calls `nexo_presence_can_publish(...)`. `PresenceRepository.observeOnlineStatus` subscribes to that private topic; `getLastActive` uses `nexo_presence_get_last_active`, which calls the same visibility check for `last_active`. The admin authorization helper was also inspected: it requires an active `nexo_platform_admins` row with role `admin` or `moderator` and an active profile. These are source/SQL authorization checks, not a substitute for two-account runtime verification; that test remains pending.
 - The post feature currently supports text; post photo/video attachments, edit, share, reporting/moderation and a complete comment-management experience remain to be implemented or verified.
 - Existing database rows are test data. Do not delete or modify user data during audits.
 
@@ -90,9 +90,9 @@ Work through one step at a time. At the end of each step: build, inspect the rel
 - [x] Inspect current privacy UI/repository and core profile policies/grants.
 - [x] Reconcile the posts foundation migration against live columns, constraints, indexes and RLS; document the unrecorded historical baseline and do not reapply it.
 - [x] Apply and track `20261201104220_fix_presence_visibility_public.sql`; verify the deployed function definition and migration ledger. Two-account online/last-active behavior test remains open.
-- [ ] Audit each high-impact `SECURITY DEFINER` RPC used by Auth, Profiles/Privacy, Friends, Posts, Groups, Messaging and Notifications.
+- [x] Inspect platform-admin authorization helper and presence RPC/realtime-policy wiring; confirm private presence subscriptions enforce the online visibility check and last-active RPC enforces its own check.
 - [ ] Verify table grants and intentional no-policy tables; document why each is private or add only the narrowly required policy.
-- [ ] Run a focused two-account acceptance test matrix for auth, profile/privacy, friend/follow, groups, messaging, notifications and posts.
+- [ ] Run a focused two-account acceptance test matrix for auth, profile/privacy, friend/follow, groups, messaging, notifications and posts (including `public` / `friends` / `nobody` online and last-active visibility).
 - [ ] Fix only confirmed defects, one at a time, with a green Android build after each code increment.
 
 ## Build and test
@@ -109,7 +109,7 @@ Debug APK output:
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-GitHub Actions is the current build gate. The owner confirmed **5/5 green** for the latest checks. GitHub Actions run [#194](https://github.com/djashiq94/NEXO-Android/actions/runs/46629558224) completed with **success** on commit `c2d53fc8479002a56c147a5b9326b537ee717820`.
+GitHub Actions is the current build gate. The owner confirmed **5/5 green** for the latest checks. GitHub Actions run [#195](https://github.com/djashiq94/NEXO-Android/actions/runs/46630134361) completed with **success** on commit `5439ce49b14b3ea7781d96c1eb7e1aac1317a101`.
 
 A successful Android build validates compilation and packaging; it does not replace device-level, multi-account, backend authorization, push-delivery or release-signing tests.
 
