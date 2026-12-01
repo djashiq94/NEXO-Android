@@ -632,7 +632,7 @@ private fun NexoApp(
                             when (selected) {
 
                                 Tab.Home -> {
-                                    FeedScreen()
+                                    LiveFeedScreen()
                                 }
 
                                 Tab.Discover -> {
