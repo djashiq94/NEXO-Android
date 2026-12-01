@@ -109,7 +109,7 @@ Debug APK output:
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-GitHub Actions is the current build gate. The owner confirmed the prior README update passed **2/2 green**. The current migration-only commits are being checked by the latest workflow run; do not treat that build as passed until Actions reports success.
+GitHub Actions is the current build gate. The owner confirmed **5/5 green** for the latest checks. GitHub Actions run [#194](https://github.com/djashiq94/NEXO-Android/actions/runs/46629558224) completed with **success** on commit `c2d53fc8479002a56c147a5b9326b537ee717820`.
 
 A successful Android build validates compilation and packaging; it does not replace device-level, multi-account, backend authorization, push-delivery or release-signing tests.
 
