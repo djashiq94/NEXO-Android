@@ -719,7 +719,7 @@ fun OtherUserProfileScreen(
                             modifier = Modifier.fillMaxWidth(),
                             enabled = !isMessagingLoading && !isActionLoading,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = NexoTeal
+                                containerColor = Color(0xFF16A6A1)
                             )
                         ) {
                             if (isMessagingLoading) {
