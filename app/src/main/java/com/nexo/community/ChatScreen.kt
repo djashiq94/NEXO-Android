@@ -13,6 +13,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -374,6 +375,11 @@ fun ChatScreen(
 
     val messageReactions = remember(conversationId) {
         mutableStateMapOf<String, List<NexoMessageReactionRow>>()
+    }
+
+    // Message actions are contextual: reveal only after a deliberate long press.
+    var selectedActionMessage by remember(conversationId) {
+        mutableStateOf<NexoMessageRow?>(null)
     }
 
     var selectedReactionMessage by remember(conversationId) {
@@ -1406,6 +1412,10 @@ fun ChatScreen(
                             ) {
                                 Column(
                                     modifier = Modifier
+                                        .combinedClickable(
+                                            onClick = { selectedActionMessage = null },
+                                            onLongClick = { selectedActionMessage = message }
+                                        )
                                         .widthIn(max = 300.dp)
                                         .background(
                                             color = if (isMine) {
@@ -1467,7 +1477,7 @@ fun ChatScreen(
                                         }
                                     }
 
-                                    if (message.deletedAt == null) {
+                                    if (message.deletedAt == null && selectedActionMessage?.id == message.id) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.Start
