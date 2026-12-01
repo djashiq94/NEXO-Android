@@ -24,6 +24,7 @@ import kotlinx.serialization.json.put
 
 private const val NEXO_PUSH_PREFS = "nexo_push_preferences"
 private const val NEXO_FCM_TOKEN_KEY = "fcm_token"
+private const val NEXO_DEVICE_ID_KEY = "registered_device_id"
 private const val NEXO_CHANNEL_ID = "nexo_notifications"
 
 class NexoFirebaseMessagingService : FirebaseMessagingService() {
@@ -145,6 +146,40 @@ object NexoPushManager {
             }
     }
 
+
+    suspend fun unregisterCurrentDevice(context: Context): Boolean {
+        val preferences = context.getSharedPreferences(
+            NEXO_PUSH_PREFS,
+            Context.MODE_PRIVATE
+        )
+        val deviceId = preferences.getString(NEXO_DEVICE_ID_KEY, null)
+            ?: return true
+
+        if (NexoSupabase.client.auth.currentUserOrNull() == null) {
+            return false
+        }
+
+        return try {
+            NexoSupabase.client.postgrest.rpc(
+                function = "nexo_push_remove_device",
+                parameters = buildJsonObject {
+                    put("p_device_id", deviceId)
+                }
+            ).decodeAs<Boolean>()
+
+            // A successful RPC means the device is no longer eligible for pushes.
+            preferences.edit().remove(NEXO_DEVICE_ID_KEY).apply()
+            true
+        } catch (e: Exception) {
+            android.util.Log.e(
+                "NEXO_PUSH",
+                "Could not unregister this device before sign-out.",
+                e
+            )
+            false
+        }
+    }
+
     fun registerTokenIfAuthenticated(
         context: Context,
         token: String
@@ -168,7 +203,7 @@ object NexoPushManager {
                     null
                 }
 
-                NexoSupabase.client.postgrest.rpc(
+                val deviceId = NexoSupabase.client.postgrest.rpc(
                     function = "nexo_push_register_device",
                     parameters = buildJsonObject {
                         put("p_device_token", token)
@@ -178,7 +213,14 @@ object NexoPushManager {
                             put("p_app_version", appVersion)
                         }
                     }
-                )
+                ).decodeAs<String>()
+
+                context.getSharedPreferences(
+                    NEXO_PUSH_PREFS,
+                    Context.MODE_PRIVATE
+                ).edit()
+                    .putString(NEXO_DEVICE_ID_KEY, deviceId)
+                    .apply()
             } catch (e: Exception) {
                 android.util.Log.e(
                     "NEXO_PUSH",

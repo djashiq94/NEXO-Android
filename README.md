@@ -9,7 +9,7 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 | App version | `0.2.0` (versionCode 2) |
 | Language / UI | Kotlin 2.x project, Jetpack Compose, Material 3 |
 | Backend | Supabase (Postgres, Auth, Storage, Realtime, Edge Functions) |
-| Firebase | Firebase Cloud Messaging integration |
+| Firebase | Firebase Cloud Messaging integration with queued server delivery and device registration |
 | Development branch | `main` only |
 | Build validation | GitHub Actions — Android debug APK |
 
