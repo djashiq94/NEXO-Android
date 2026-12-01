@@ -1,3 +1,4 @@
+
 package com.nexo.community
 
 import android.Manifest
@@ -34,9 +35,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.handleDeeplinks
 import io.github.jan.supabase.auth.status.SessionStatus
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
@@ -165,6 +170,41 @@ private fun NexoApp(
 ) {
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    // Track whether the app is currently in the foreground.
+    var appInForeground by remember(lifecycleOwner) {
+        mutableStateOf(
+            lifecycleOwner.lifecycle.currentState.isAtLeast(
+                Lifecycle.State.STARTED
+            )
+        )
+    }
+
+    DisposableEffect(lifecycleOwner) {
+
+        val observer = LifecycleEventObserver { _, event ->
+
+            when (event) {
+
+                Lifecycle.Event.ON_START -> {
+                    appInForeground = true
+                }
+
+                Lifecycle.Event.ON_STOP -> {
+                    appInForeground = false
+                }
+
+                else -> Unit
+            }
+        }
+
+        lifecycleOwner.lifecycle.addObserver(observer)
+
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
 
     val systemDark = isSystemInDarkTheme()
 
@@ -230,6 +270,7 @@ private fun NexoApp(
             )
         }
 
+    // AUTHENTICATION SESSION
     LaunchedEffect(Unit) {
         NexoSupabase.client.auth.sessionStatus.collect { status ->
             when (status) {
@@ -299,11 +340,61 @@ private fun NexoApp(
         }
     }
 
+    // ONLINE PRESENCE LIFECYCLE
+    //
+    // Signed in + foreground = publish online presence.
+    // Background or signed out = stop publishing presence.
+    //
+    // Supabase Realtime also removes presence when the connection
+    // is disconnected unexpectedly.
+
+    LaunchedEffect(authUiState, appInForeground) {
+
+        if (
+            authUiState == AuthUiState.SignedIn &&
+            appInForeground
+        ) {
+            val userId = MessagingRepository.currentUserId()
+
+            if (!userId.isNullOrBlank()) {
+                try {
+                    PresenceRepository.startTracking(userId)
+
+                    android.util.Log.d(
+                        "NEXO_PRESENCE",
+                        "Online presence started."
+                    )
+
+                } catch (e: CancellationException) {
+                    throw e
+
+                } catch (e: Exception) {
+                    android.util.Log.e(
+                        "NEXO_PRESENCE",
+                        "Could not start online presence.",
+                        e
+                    )
+                }
+            }
+
+        } else {
+
+            try {
+                PresenceRepository.stopTracking()
+            } catch (e: Exception) {
+                android.util.Log.e(
+                    "NEXO_PRESENCE",
+                    "Could not stop online presence.",
+                    e
+                )
+            }
+        }
+    }
+
     // CENTRAL ANDROID BACK NAVIGATION
     //
     // ChatScreen handles its own back action.
-    // This handler is disabled while a conversation is open,
-    // preventing two back handlers from competing.
+    // This handler is disabled while a conversation is open.
 
     BackHandler(
         enabled = authUiState == AuthUiState.SignedIn &&
@@ -630,7 +721,19 @@ private fun NexoApp(
                                                     logoutError = null
 
                                                     try {
+                                                        // Stop presence before ending the session.
+                                                        try {
+                                                            PresenceRepository.stopTracking()
+                                                        } catch (presenceError: Exception) {
+                                                            android.util.Log.w(
+                                                                "NEXO_PRESENCE",
+                                                                "Presence cleanup failed during logout.",
+                                                                presenceError
+                                                            )
+                                                        }
+
                                                         NexoSupabase.client.auth.signOut()
+
                                                     } catch (e: Exception) {
                                                         logoutError =
                                                             "We couldn't complete logout. Please check your internet connection and try again."
