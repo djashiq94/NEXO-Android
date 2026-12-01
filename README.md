@@ -57,11 +57,11 @@ This is a live, incrementally developed application—not the original starter p
 
 - The README was still describing the original starter app and was materially stale; this document replaces that description.
 - The recoverable historical Master Development Report is v1.1, but it is a summary rather than a verbatim archive of all 97 requested history items. The complete 200-question specification and 89-requirement list were not recovered in the available history search. Do not invent missing requirements; continue preserving every requirement that is available and reconcile the complete source documents if they are later supplied or found.
-- The Supabase migration-history listing returned only `20261201102602_nexo_posts_comments_read`, while the repository contains `20261201120000_posts_foundation.sql` and the live post tables/functions exist. Treat this as migration-history drift to reconcile before additional schema changes; do not blindly reapply migrations.
+- The posts foundation migration file (`20261201120000_posts_foundation.sql`) is still absent from Supabase's migration ledger, although the live `posts`, `post_comments` and `post_reactions` columns, constraints, indexes and RLS state match the foundation file's intended objects. Treat those objects as an existing live baseline; do not reapply the foundation DDL or fabricate a history entry. This is documented historical migration drift. The comments-read migration is recorded as `20261201102602_nexo_posts_comments_read`.
 - Supabase Security Advisor reported 84 authenticated-executable `SECURITY DEFINER` functions, 20 RLS-enabled tables with no policies, and leaked-password protection disabled. These are audit findings, not proof that every object is exploitable: inspect function authorization, table grants and intended private-schema access individually. Do not blanket-revoke or add broad policies.
 - Performance Advisor also reported RLS init-plan opportunities, unindexed foreign keys, a duplicate index and unused indexes. Do not drop indexes without workload evidence.
 - Privacy settings currently expose a `custom` friend-list visibility value, but the app explicitly says custom audience management is not implemented.
-- **Confirmed Step 1 defect:** the privacy UI/database store online and last-active visibility as `public` / `friends` / `nobody`, but `public.nexo_presence_can_view` checks for `everyone`. The Everyone option therefore does not currently behave as intended for other viewers. Fix this through a tracked, reconciled migration and verify with two accounts before marking complete.
+- **Presence visibility fix applied:** privacy settings store `public` / `friends` / `nobody`; the previous `nexo_presence_can_view` function checked `everyone`. The tracked migration `20261201104220_fix_presence_visibility_public.sql` now compares against `public`, retains the friend-only check, denies missing/unknown visibility, and grants execution only to `authenticated` (plus owner/service roles). Supabase confirms the corrected function definition and records migration `20261201104220`. Two-account runtime verification is still pending.
 - The post feature currently supports text; post photo/video attachments, edit, share, reporting/moderation and a complete comment-management experience remain to be implemented or verified.
 - Existing database rows are test data. Do not delete or modify user data during audits.
 
@@ -88,8 +88,8 @@ Work through one step at a time. At the end of each step: build, inspect the rel
 - [x] Inspect the current `main` tree, recent commits, Android build workflow and latest build result.
 - [x] Inspect live public tables, RLS status, migration history and Security/Performance Advisor findings.
 - [x] Inspect current privacy UI/repository and core profile policies/grants.
-- [ ] Reconcile repository migrations with the live database without reapplying existing DDL.
-- [ ] Fix the confirmed presence visibility enum mismatch (`public` vs `everyone`) using a tracked migration; verify online and last-active visibility with two accounts.
+- [x] Reconcile the posts foundation migration against live columns, constraints, indexes and RLS; document the unrecorded historical baseline and do not reapply it.
+- [x] Apply and track `20261201104220_fix_presence_visibility_public.sql`; verify the deployed function definition and migration ledger. Two-account online/last-active behavior test remains open.
 - [ ] Audit each high-impact `SECURITY DEFINER` RPC used by Auth, Profiles/Privacy, Friends, Posts, Groups, Messaging and Notifications.
 - [ ] Verify table grants and intentional no-policy tables; document why each is private or add only the narrowly required policy.
 - [ ] Run a focused two-account acceptance test matrix for auth, profile/privacy, friend/follow, groups, messaging, notifications and posts.
@@ -109,11 +109,7 @@ Debug APK output:
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-GitHub Actions is the current build gate. Latest verified run at the time this README was updated:
-
-- Run: [#187 — Fix comment count label interpolation](https://github.com/djashiq94/NEXO-Android/actions/runs/46627416036)
-- Commit: `e88599e5e0af1b8c95663bae66f8732d0a5bb0b2`
-- Result: **success**
+GitHub Actions is the current build gate. The owner confirmed the prior README update passed **2/2 green**. The current migration-only commits are being checked by the latest workflow run; do not treat that build as passed until Actions reports success.
 
 A successful Android build validates compilation and packaging; it does not replace device-level, multi-account, backend authorization, push-delivery or release-signing tests.
 
