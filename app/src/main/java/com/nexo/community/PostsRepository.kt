@@ -2,8 +2,12 @@ package com.nexo.community
 
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.storage.storage
+import io.ktor.http.ContentType
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.util.UUID
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -38,6 +42,22 @@ data class NexoPostComment(
     val body: String,
     @SerialName("created_at") val createdAt: String,
     @SerialName("is_own_comment") val isOwnComment: Boolean = false
+)
+
+
+@Serializable
+data class NexoPostAttachment(
+    @SerialName("attachment_id") val attachmentId: String,
+    @SerialName("post_id") val postId: String,
+    @SerialName("media_type") val mediaType: String,
+    @SerialName("mime_type") val mimeType: String,
+    @SerialName("storage_bucket") val storageBucket: String,
+    @SerialName("storage_path") val storagePath: String,
+    @SerialName("file_name") val fileName: String,
+    @SerialName("file_size_bytes") val fileSizeBytes: Long,
+    @SerialName("sort_order") val sortOrder: Int,
+    @SerialName("created_at") val createdAt: String,
+    @kotlinx.serialization.Transient val signedUrl: String? = null
 )
 
 data class NexoPostsResult(
@@ -134,6 +154,108 @@ object PostsRepository {
                 function = "nexo_posts_delete",
                 parameters = buildJsonObject { put("p_post_id", postId) }
             ).decodeAs<Boolean>()
+        }
+    }
+
+
+    suspend fun createPostDraft(content: String, visibility: String): Result<String> {
+        return runCatching {
+            requireUserId()
+            require(content.trim().length <= 5000) { "Posts can contain up to 5,000 characters." }
+            require(visibility in setOf("public", "friends", "followers", "only_me")) {
+                "Invalid post visibility."
+            }
+            NexoSupabase.client.postgrest.rpc(
+                function = "nexo_posts_create_draft",
+                parameters = buildJsonObject {
+                    put("p_content", content.trim())
+                    put("p_visibility", visibility)
+                }
+            ).decodeAs<String>()
+        }
+    }
+
+    suspend fun uploadPostAttachment(
+        postId: String,
+        originalFileName: String,
+        mimeType: String,
+        bytes: ByteArray,
+        sortOrder: Int
+    ): Result<String> {
+        return runCatching {
+            val userId = requireUserId()
+            require(mimeType in setOf("image/jpeg", "image/png", "image/webp", "video/mp4")) {
+                "Only JPG, PNG, WebP images and MP4 videos are supported."
+            }
+            require(bytes.isNotEmpty() && bytes.size <= 25 * 1024 * 1024) {
+                "Each photo or video must be 25 MB or smaller."
+            }
+            require(sortOrder in 0..9) { "A post can contain up to 10 media files." }
+            val safeName = originalFileName
+                .substringAfterLast('/')
+                .substringAfterLast('\\')
+                .replace(Regex("[^A-Za-z0-9._-]"), "_")
+                .take(120)
+                .ifBlank { "media" }
+            val storagePath = "$userId/$postId/${UUID.randomUUID()}_$safeName"
+
+            NexoSupabase.client.storage.from("nexo-post-media").upload(
+                path = storagePath,
+                data = bytes
+            ) {
+                contentType = ContentType.parse(mimeType)
+            }
+
+            NexoSupabase.client.postgrest.rpc(
+                function = "nexo_posts_register_attachment",
+                parameters = buildJsonObject {
+                    put("p_post_id", postId)
+                    put("p_storage_path", storagePath)
+                    put("p_file_name", safeName)
+                    put("p_mime_type", mimeType)
+                    put("p_file_size_bytes", bytes.size.toLong())
+                    put("p_sort_order", sortOrder)
+                }
+            ).decodeAs<String>()
+        }
+    }
+
+    suspend fun publishPostDraft(postId: String): Result<Boolean> {
+        return runCatching {
+            requireUserId()
+            NexoSupabase.client.postgrest.rpc(
+                function = "nexo_posts_publish_draft",
+                parameters = buildJsonObject { put("p_post_id", postId) }
+            ).decodeAs<Boolean>()
+        }
+    }
+
+    suspend fun discardPostDraft(postId: String): Result<Boolean> {
+        return runCatching {
+            requireUserId()
+            NexoSupabase.client.postgrest.rpc(
+                function = "nexo_posts_discard_draft",
+                parameters = buildJsonObject { put("p_post_id", postId) }
+            ).decodeAs<Boolean>()
+        }
+    }
+
+    suspend fun loadPostAttachments(postId: String): Result<List<NexoPostAttachment>> {
+        return runCatching {
+            requireUserId()
+            val attachments = NexoSupabase.client.postgrest.rpc(
+                function = "nexo_posts_get_attachments",
+                parameters = buildJsonObject { put("p_post_id", postId) }
+            ).decodeList<NexoPostAttachment>()
+            attachments.map { attachment ->
+                require(attachment.storageBucket == "nexo-post-media") {
+                    "Invalid post media storage location."
+                }
+                val signedUrl = NexoSupabase.client.storage
+                    .from(attachment.storageBucket)
+                    .createSignedUrl(attachment.storagePath, expiresIn = 60.minutes)
+                attachment.copy(signedUrl = signedUrl)
+            }
         }
     }
 

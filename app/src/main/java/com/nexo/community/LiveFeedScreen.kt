@@ -1,13 +1,23 @@
 package com.nexo.community
 
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PlayCircleOutline
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Send
@@ -16,10 +26,53 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+
+private data class SelectedPostMediaFile(
+    val fileName: String,
+    val mimeType: String,
+    val bytes: ByteArray
+)
+
+private fun readSelectedPostMedia(context: android.content.Context, uri: android.net.Uri): SelectedPostMediaFile {
+    val resolver = context.contentResolver
+    val mimeType = resolver.getType(uri)?.lowercase()
+        ?: throw IllegalArgumentException("The selected file type could not be identified.")
+    require(mimeType in setOf("image/jpeg", "image/png", "image/webp", "video/mp4")) {
+        "Only JPG, PNG, WebP images and MP4 videos are supported."
+    }
+    val fileName = resolver.query(
+        uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null
+    )?.use { cursor ->
+        if (cursor.moveToFirst()) {
+            cursor.getString(cursor.getColumnIndexOrThrow(android.provider.OpenableColumns.DISPLAY_NAME))
+        } else null
+    } ?: "media"
+    val bytes = resolver.openInputStream(uri)?.use { input ->
+        val output = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        var total = 0
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            require(total <= 25 * 1024 * 1024) { "Each photo or video must be 25 MB or smaller." }
+            output.write(buffer, 0, count)
+        }
+        output.toByteArray()
+    } ?: throw IllegalArgumentException("The selected file could not be read.")
+    require(bytes.isNotEmpty()) { "The selected file is empty." }
+    return SelectedPostMediaFile(fileName, mimeType, bytes)
+}
 
 @Composable
 fun LiveFeedScreen() {
@@ -32,6 +85,11 @@ fun LiveFeedScreen() {
     var loading by remember { mutableStateOf(true) }
     var posting by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var selectedMediaUris by remember { mutableStateOf(emptyList<Uri>()) }
+    val context = LocalContext.current
+    val mediaPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 10)
+    ) { uris -> selectedMediaUris = uris.take(10) }
 
     fun refresh() {
         scope.launch {
@@ -70,7 +128,64 @@ fun LiveFeedScreen() {
                         shape = RoundedCornerShape(15.dp),
                         supportingText = { Text("${draft.length}/5000") }
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(10.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedButton(
+                            onClick = {
+                                mediaPicker.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                                )
+                            },
+                            enabled = !posting && selectedMediaUris.size < 10
+                        ) {
+                            Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Add photos/videos")
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Text("${selectedMediaUris.size}/10", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (selectedMediaUris.isNotEmpty()) {
+                        LazyRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            contentPadding = PaddingValues(vertical = 8.dp)
+                        ) {
+                            items(selectedMediaUris.size) { index ->
+                                val uri = selectedMediaUris[index]
+                                val mime = remember(uri) { context.contentResolver.getType(uri).orEmpty() }
+                                Box(
+                                    Modifier.size(88.dp).clip(RoundedCornerShape(12.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                ) {
+                                    if (mime.startsWith("image/")) {
+                                        AsyncImage(
+                                            model = uri,
+                                            contentDescription = "Selected photo",
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentScale = ContentScale.Crop
+                                        )
+                                    } else {
+                                        Column(
+                                            Modifier.fillMaxSize(),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center
+                                        ) {
+                                            Icon(Icons.Default.PlayCircleOutline, contentDescription = null, modifier = Modifier.size(30.dp))
+                                            Text("Video", fontSize = 11.sp)
+                                        }
+                                    }
+                                    IconButton(
+                                        onClick = { selectedMediaUris = selectedMediaUris.filterIndexed { i, _ -> i != index } },
+                                        modifier = Modifier.align(Alignment.TopEnd).size(28.dp)
+                                    ) {
+                                        Icon(Icons.Default.Close, contentDescription = "Remove media", tint = MaterialTheme.colorScheme.onSurface)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box {
                             OutlinedButton(onClick = { visibilityMenu = true }) {
@@ -92,19 +207,46 @@ fun LiveFeedScreen() {
                         }
                         Spacer(Modifier.weight(1f))
                         Button(
-                            enabled = draft.isNotBlank() && !posting,
+                            enabled = (draft.isNotBlank() || selectedMediaUris.isNotEmpty()) && !posting,
                             onClick = {
+                                val mediaToUpload = selectedMediaUris.toList()
+                                val caption = draft
                                 scope.launch {
                                     posting = true
                                     error = null
-                                    val result = PostsRepository.createPost(draft, visibility)
-                                    if (result.isSuccess) {
+                                    try {
+                                        if (mediaToUpload.isEmpty()) {
+                                            PostsRepository.createPost(caption, visibility).getOrThrow()
+                                        } else {
+                                            val postId = PostsRepository.createPostDraft(caption, visibility).getOrThrow()
+                                            try {
+                                                mediaToUpload.forEachIndexed { index, uri ->
+                                                    val file = withContext(Dispatchers.IO) {
+                                                        readSelectedPostMedia(context, uri)
+                                                    }
+                                                    PostsRepository.uploadPostAttachment(
+                                                        postId = postId,
+                                                        originalFileName = file.fileName,
+                                                        mimeType = file.mimeType,
+                                                        bytes = file.bytes,
+                                                        sortOrder = index
+                                                    ).getOrThrow()
+                                                }
+                                                val published = PostsRepository.publishPostDraft(postId).getOrThrow()
+                                                check(published) { "Your post could not be published." }
+                                            } catch (uploadError: Exception) {
+                                                PostsRepository.discardPostDraft(postId)
+                                                throw uploadError
+                                            }
+                                        }
                                         draft = ""
+                                        selectedMediaUris = emptyList()
                                         refresh()
-                                    } else {
-                                        error = result.exceptionOrNull()?.message ?: "Your post could not be published."
+                                    } catch (e: Exception) {
+                                        error = e.message ?: "Your post could not be published."
+                                    } finally {
+                                        posting = false
                                     }
-                                    posting = false
                                 }
                             }
                         ) {
@@ -115,7 +257,7 @@ fun LiveFeedScreen() {
                             Text("Post")
                         }
                     }
-                    Text("Text posts are live. Photo and video attachments are the next feed step.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Photos and MP4 videos up to 25 MB each · up to 10 files per post.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -197,7 +339,29 @@ private fun LivePostCard(
     var commentsError by remember(post.postId) { mutableStateOf<String?>(null) }
     var submittingComment by remember(post.postId) { mutableStateOf(false) }
     var deleteMenu by remember(post.postId) { mutableStateOf(false) }
+    var postMedia by remember(post.postId) { mutableStateOf(emptyList<NexoPostAttachment>()) }
+    var mediaError by remember(post.postId) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    LaunchedEffect(post.postId) {
+        val mediaResult = PostsRepository.loadPostAttachments(post.postId)
+        if (mediaResult.isSuccess) postMedia = mediaResult.getOrDefault(emptyList())
+        else mediaError = mediaResult.exceptionOrNull()?.message ?: "Post media could not be loaded."
+    }
+
+    fun openPostMedia(media: NexoPostAttachment) {
+        val url = media.signedUrl ?: return
+        runCatching {
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(Uri.parse(url), media.mimeType)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        }.onFailure {
+            mediaError = "No compatible app could open this media."
+        }
+    }
 
     LaunchedEffect(commentDialog) {
         if (commentDialog) {
@@ -234,7 +398,43 @@ private fun LivePostCard(
                 }
             }
             Spacer(Modifier.height(12.dp))
-            Text(post.content, fontSize = 14.sp, lineHeight = 21.sp)
+            if (post.content.isNotBlank()) {
+                Text(post.content, fontSize = 14.sp, lineHeight = 21.sp)
+                if (postMedia.isNotEmpty()) Spacer(Modifier.height(10.dp))
+            }
+            postMedia.forEach { media ->
+                if (media.mediaType == "image" && !media.signedUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = media.signedUrl,
+                        contentDescription = media.fileName,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { openPostMedia(media) },
+                        contentScale = ContentScale.Crop
+                    )
+                } else if (media.mediaType == "video") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .clickable { openPostMedia(media) }
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.PlayCircleOutline, contentDescription = "Play video", modifier = Modifier.size(42.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Video", fontWeight = FontWeight.SemiBold)
+                            Text(media.fileName, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                            Text("Tap to play", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            if (mediaError != null) {
+                Text(mediaError.orEmpty(), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+            }
             HorizontalDivider(Modifier.padding(top = 13.dp, bottom = 5.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onLike) {

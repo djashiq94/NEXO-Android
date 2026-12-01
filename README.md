@@ -44,8 +44,9 @@ This is a live, incrementally developed application—not the original starter p
 - Block/unblock foundation is implemented: members can block or unblock from another member's profile and manage their blocked list in Privacy Settings. The database enforces blocks across direct messaging, friend requests and follows; pending requests, existing friendships and follows between the pair are removed when a block is applied. Existing direct conversations and their messages are hidden for both users while blocked; shared group conversations remain unaffected. Two-account runtime verification remains pending.
 - Restrict mode foundation is implemented: members can restrict/unrestrict from another member's profile and manage the restricted list in Privacy Settings. Restrict is directional and does not remove friendships or follows. Existing direct chats are moved into the restrictor's incoming Message Requests; future direct-chat attempts from the restricted member are routed to requests. Message sending and attachment upload remain gated while a request is pending/declined; accepting a request explicitly restores messaging. Block rules still take precedence. Two-account runtime verification remains pending.
 - Notification preference repository and settings UI, including message/group/friend-request/reaction/comment preferences and quiet-hours schedule controls.
-- Home connected to a Supabase-backed text-post feed: create, visibility, load/refresh, reaction and delete.
+- Home connected to a Supabase-backed post feed: text/caption creation, visibility, load/refresh, reaction and delete.
 - Post comment submission and comment-list retrieval UI; comment retrieval uses the `nexo_posts_get_comments` RPC.
+- Post photo/video attachments implemented in source: a dedicated private `nexo-post-media` bucket, up to 10 JPEG/PNG/WebP images or MP4 videos per post, 25 MB per file, draft-to-publish flow, metadata registration RPCs and audience-checked signed media URLs. Two-account upload/view authorization testing remains pending; physical storage cleanup on post deletion and abandoned-upload cleanup are separate follow-up work.
 - Presence lifecycle integration and Firebase Cloud Messaging device-token integration.
 
 ### Live Supabase inventory observed
@@ -76,7 +77,7 @@ Work through one step at a time. At the end of each step: build, inspect the rel
 |---|---|---|---|
 | 1 | **Foundation verification and privacy/security audit** — reconcile source/history, verify auth/session, profile/privacy and relationship authorization; inspect grants/RLS and SECURITY DEFINER RPCs; verify current Groups/Messaging/Notifications/Posts wiring. | Baseline matrix, confirmed critical flows, prioritized security findings, no regressions; any fix gets a green build and verified SQL/API behavior. | **In progress** |
 | 2 | **Finish core profile and social privacy** — custom friend-list audience if supported by the approved requirements/schema; profile/private-info edit and media behavior; relationship edge cases. | Every visible setting persists and is enforced for a second user, including denied cases. | Planned |
-| 3 | **Complete Posts and Home Feed** — photo/video attachments with secure post-media storage, edit, share, full comment actions, reaction consistency, pagination/refresh and moderation/report hooks. | Two-account visibility tests; upload/view/delete authorization; feed/comment/reaction tests; green build. | Planned |
+| 3 | **Complete Posts and Home Feed** — photo/video attachments with secure post-media storage, edit, share, full comment actions, reaction consistency, pagination/refresh and moderation/report hooks. | Two-account visibility tests; upload/view/delete authorization; feed/comment/reaction tests; green build. | **In progress** |
 | 4 | **Complete Groups** — verify create/invite/accept/decline/leave, roles, removal, avatar, privacy and group conversations against live backend. | Member/role matrix and two-account end-to-end tests; unauthorized actions denied. | Planned |
 | 5 | **Complete Messaging** — validate delivery/read receipts, attachments, reactions, edit/delete, reply/forward, pins/stars, search, reports, mute/privacy and encryption state. | Two-account and multi-device tests; no cross-conversation data exposure; documented encryption limitations. | Planned |
 | 6 | **Notifications and presence** — verify FCM token lifecycle, push-worker delivery, preference filtering, quiet hours/timezones, mute settings and online/last-active privacy. | Device-token and delivery tests; every preference demonstrably affects delivery; presence respects visibility. | Planned |
@@ -112,7 +113,7 @@ Debug APK output:
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-GitHub Actions is the current build gate. The owner confirmed **5/5 green** for the latest checks. GitHub Actions run [#196](https://github.com/djashiq94/NEXO-Android/actions/runs/46630820779) completed with **success** on commit `48c0a66ca2a1b55cf08280b69302c1d20f007aec`.
+GitHub Actions is the current build gate. Builds [#241](https://github.com/djashiq94/NEXO-Android/actions/runs/46681541631) and [#242](https://github.com/djashiq94/NEXO-Android/actions/runs/46681777575) completed successfully before the post-media work. The current post-media change must pass a fresh build before it is considered compile-verified.
 
 A successful Android build validates compilation and packaging; it does not replace device-level, multi-account, backend authorization, push-delivery or release-signing tests.
 
