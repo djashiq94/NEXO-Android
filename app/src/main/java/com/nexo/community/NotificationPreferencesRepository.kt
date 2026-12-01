@@ -52,6 +52,34 @@ object NotificationPreferencesRepository {
         }
     }
 
+    suspend fun updateQuietHours(
+        enabled: Boolean, start: String, end: String, timezone: String
+    ): NexoNotificationPreferencesResult {
+        val timePattern = Regex("^([01]?[0-9]|2[0-3]):[0-5][0-9]$")
+        if (!timePattern.matches(start) || !timePattern.matches(end) || timezone.isBlank()) {
+            return NexoNotificationPreferencesResult(success = false, error = "Enter valid 24-hour times (HH:mm).")
+        }
+        return try {
+            if (MessagingRepository.currentUserId().isNullOrBlank()) {
+                return NexoNotificationPreferencesResult(success = false, error = "Please sign in again.")
+            }
+            val updated = NexoSupabase.client.postgrest.rpc(
+                function = "nexo_notifications_update_preferences",
+                parameters = buildJsonObject {
+                    put("p_preferences", buildJsonObject {
+                        put("quiet_hours_enabled", enabled)
+                        put("quiet_hours_start", start)
+                        put("quiet_hours_end", end)
+                        put("timezone", timezone)
+                    })
+                }
+            ).decodeAs<NexoNotificationPreferences>()
+            NexoNotificationPreferencesResult(success = true, data = updated)
+        } catch (e: Exception) {
+            NexoNotificationPreferencesResult(success = false, error = e.message ?: "Quiet hours could not be saved.")
+        }
+    }
+
     suspend fun updateBoolean(
         preference: String,
         enabled: Boolean
