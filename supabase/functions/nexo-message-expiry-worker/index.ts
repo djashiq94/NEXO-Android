@@ -28,19 +28,24 @@ Deno.serve(async (request: Request) => {
   }
 
   try {
-    const { data: expired, error: messageError } = await supabase
+    const cleanupCutoff = new Date().toISOString();
+    // Expired messages and "delete for everyone" tombstones both need their
+    // private attachment objects removed before their rows are purged.
+    // "Delete for me" only writes message_deletions and is intentionally excluded.
+    const cleanupFilter = `expires_at.lte.${cleanupCutoff},deleted_at.not.is.null`;
+    const { data: pendingCleanup, error: messageError } = await supabase
       .from("messages")
       .select("id")
-      .not("expires_at", "is", null)
-      .lte("expires_at", new Date().toISOString())
-      .order("expires_at", { ascending: true })
+      .or(cleanupFilter)
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
       .limit(100);
     if (messageError) throw messageError;
-    if (!expired?.length) {
+    if (!pendingCleanup?.length) {
       return Response.json({ success: true, deleted_messages: 0, deleted_files: 0 });
     }
 
-    const ids = expired.map((row: { id: string }) => row.id);
+    const ids = pendingCleanup.map((row: { id: string }) => row.id);
     const { data: attachments, error: attachmentError } = await supabase
       .from("message_attachments")
       .select("storage_bucket,storage_path")
