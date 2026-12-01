@@ -66,7 +66,7 @@ fun MessagesScreen(
 
             if (result.success) {
                 val page = result.data.orEmpty()
-                val pendingConversationIds = if (reset && !showArchived) {
+                if (reset && !showArchived) {
                     val requestsResult = MessagingRepository.loadMyMessageRequests()
                     if (requestsResult.success) {
                         requests.clear()
@@ -74,6 +74,11 @@ fun MessagesScreen(
                     } else {
                         errorMessage = requestsResult.error ?: "Unable to load message requests."
                     }
+                }
+                // Apply the same request exclusion to every inbox page. Filtering
+                // only the first page allowed pending request conversations to
+                // appear in the regular inbox after the user scrolled further.
+                val pendingConversationIds = if (!showArchived) {
                     requests.filter { it.status == "pending" }
                         .map { it.conversationId }
                         .toSet()
