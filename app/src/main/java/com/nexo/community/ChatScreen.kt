@@ -8,6 +8,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -145,6 +147,26 @@ fun ChatScreen(
 
     var isSearching by remember(conversationId) {
         mutableStateOf(false)
+    }
+
+    var forwardingMessage by remember(conversationId) {
+        mutableStateOf<NexoMessageRow?>(null)
+    }
+
+    var forwardDestinations by remember(conversationId) {
+        mutableStateOf<List<NexoConversationSummary>>(emptyList())
+    }
+
+    var isLoadingForwardDestinations by remember(conversationId) {
+        mutableStateOf(false)
+    }
+
+    var isForwarding by remember(conversationId) {
+        mutableStateOf(false)
+    }
+
+    var statusMessage by remember(conversationId) {
+        mutableStateOf<String?>(null)
     }
 
     val scope = rememberCoroutineScope()
@@ -720,6 +742,51 @@ fun ChatScreen(
                                                 contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
                                             ) { Text("Reply", style = MaterialTheme.typography.labelSmall) }
 
+                                            if (message.messageType == "text") {
+                                                TextButton(
+                                                    onClick = {
+                                                        forwardingMessage = message
+                                                        forwardDestinations = emptyList()
+                                                        isLoadingForwardDestinations = true
+                                                        isForwarding = false
+                                                        statusMessage = null
+                                                        scope.launch {
+                                                            try {
+                                                                val friendsResult = FriendsRepository.loadMyFriends(limit = 100)
+                                                                if (!friendsResult.success) {
+                                                                    errorMessage = safeError(
+                                                                        friendsResult.error,
+                                                                        "Available conversations could not be loaded. Please try again."
+                                                                    )
+                                                                } else {
+                                                                    val conversationsResult = MessagingRepository.loadMyConversations(
+                                                                        friends = friendsResult.friends,
+                                                                        limit = 100
+                                                                    )
+                                                                    if (conversationsResult.success) {
+                                                                        forwardDestinations = conversationsResult.data.orEmpty()
+                                                                            .filter {
+                                                                                it.conversationType.equals("direct", ignoreCase = true) &&
+                                                                                    it.conversationId != conversationId
+                                                                            }
+                                                                    } else {
+                                                                        errorMessage = safeError(
+                                                                            conversationsResult.error,
+                                                                            "Available conversations could not be loaded. Please try again."
+                                                                        )
+                                                                    }
+                                                                }
+                                                            } catch (_: Exception) {
+                                                                errorMessage = "Available conversations could not be loaded. Please try again."
+                                                            } finally {
+                                                                isLoadingForwardDestinations = false
+                                                            }
+                                                        }
+                                                    },
+                                                    contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
+                                                ) { Text("Forward", style = MaterialTheme.typography.labelSmall) }
+                                            }
+
                                             if (isMine && message.messageType == "text") {
                                                 TextButton(
                                                     onClick = {
@@ -912,6 +979,15 @@ fun ChatScreen(
             }
         }
 
+        if (statusMessage != null) {
+            Text(
+                text = statusMessage!!,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+
         if (errorMessage != null) {
             Text(
                 text = errorMessage!!,
@@ -1079,6 +1155,96 @@ fun ChatScreen(
                 }
             }
         }
+    }
+
+    forwardingMessage?.let { sourceMessage ->
+        AlertDialog(
+            onDismissRequest = {
+                if (!isForwarding) forwardingMessage = null
+            },
+            title = { Text("Forward message") },
+            text = {
+                Column {
+                    Text(
+                        sourceMessage.body.orEmpty(),
+                        maxLines = 3,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    when {
+                        isLoadingForwardDestinations -> {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                            }
+                        }
+                        forwardDestinations.isEmpty() -> {
+                            Text(
+                                "No other direct conversations are available to forward this message to.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        else -> {
+                            Column(
+                                modifier = Modifier
+                                    .heightIn(max = 340.dp)
+                                    .verticalScroll(rememberScrollState())
+                            ) {
+                                forwardDestinations.forEach { destination ->
+                                    TextButton(
+                                        onClick = {
+                                            if (!isForwarding) {
+                                                scope.launch {
+                                                    isForwarding = true
+                                                    errorMessage = null
+                                                    statusMessage = null
+                                                    try {
+                                                        val result = MessagingRepository.forwardTextMessage(
+                                                            sourceMessageId = sourceMessage.id,
+                                                            destinationConversationId = destination.conversationId
+                                                        )
+                                                        if (result.success) {
+                                                            forwardingMessage = null
+                                                            statusMessage = "Message forwarded to ${destination.otherUserName}."
+                                                        } else {
+                                                            errorMessage = safeError(
+                                                                result.error,
+                                                                "Message could not be forwarded. Please try again."
+                                                            )
+                                                        }
+                                                    } catch (_: Exception) {
+                                                        errorMessage = "Message could not be forwarded. Please try again."
+                                                    } finally {
+                                                        isForwarding = false
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        enabled = !isForwarding,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            destination.otherUserName.ifBlank { "Direct conversation" },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            textAlign = androidx.compose.ui.text.style.TextAlign.Start
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { forwardingMessage = null },
+                    enabled = !isForwarding
+                ) { Text("Close") }
+            }
+        )
     }
 
     deletingMessage?.let { target ->
