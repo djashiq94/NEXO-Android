@@ -9,7 +9,7 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 | App version | `0.2.0` (versionCode 2) |
 | Language / UI | Kotlin 2.x project, Jetpack Compose, Material 3 |
 | Backend | Supabase (Postgres, Auth, Storage, Realtime, Edge Functions) |
-| Firebase | Firebase Cloud Messaging integration with queued server delivery and device registration |
+| Firebase | Firebase Cloud Messaging integration with queued server delivery, multi-device registration, and device unregistration before sign-out |
 | Development branch | `main` only |
 | Build validation | GitHub Actions — Android debug APK |
 
@@ -27,7 +27,7 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 10. Update this README and the development checklist after each completed milestone.
 
 ## Current implementation
-- Messaging inbox controls added in source: server-paged inbox/archive membership retrieval, per-member archive/unarchive and mark-unread RPCs, unread-marker persistence, and conversation/recent-message search. Build and runtime verification are pending.
+- Messaging inbox controls added in source: server-paged inbox/archive membership retrieval, per-member archive/unarchive and mark-unread RPCs, unread-marker persistence, and conversation/recent-message search. Build verification passed in #245; two-account runtime verification remains pending.
  snapshot
 
 This is a live, incrementally developed application—not the original starter project. The list below reflects the source tree and live database inspection performed on 1 December 2026. A green compile is not proof that every flow has passed end-to-end runtime testing.
