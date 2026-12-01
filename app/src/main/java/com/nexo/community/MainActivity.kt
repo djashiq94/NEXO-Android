@@ -240,6 +240,10 @@ private fun NexoApp(
         mutableStateOf("")
     }
 
+    var selectedConversationIsGroup by remember {
+        mutableStateOf(false)
+    }
+
     var authUiState by remember {
         mutableStateOf(AuthUiState.Loading)
     }
@@ -566,9 +570,11 @@ private fun NexoApp(
                             ChatScreen(
                                 conversationId = selectedConversationId!!,
                                 otherUserName = selectedConversationUserName,
+                                isGroupConversation = selectedConversationIsGroup,
                                 onBack = {
                                     selectedConversationId = null
                                     selectedConversationUserName = ""
+                                    selectedConversationIsGroup = false
                                 }
                             )
 
@@ -643,6 +649,7 @@ private fun NexoApp(
                                             selectedMemberUserId = memberUserId
                                         },
                                         onOpenConversation = { conversationId, friend ->
+                                            selectedConversationIsGroup = false
                                             selectedConversationId = conversationId
 
                                             selectedConversationUserName =
@@ -660,6 +667,7 @@ private fun NexoApp(
                                 Tab.Groups -> {
                                     GroupsScreen(
                                         onOpenGroup = { conversationId, groupTitle ->
+                                            selectedConversationIsGroup = true
                                             selectedConversationId = conversationId
                                             selectedConversationUserName = groupTitle
                                         }
