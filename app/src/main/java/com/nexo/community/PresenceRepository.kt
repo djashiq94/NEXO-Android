@@ -3,7 +3,6 @@ package com.nexo.community
 
 import android.util.Log
 import io.github.jan.supabase.postgrest.postgrest
-import io.github.jan.supabase.postgrest.decodeAs
 import io.github.jan.supabase.realtime.RealtimeChannel
 import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.presenceDataFlow
@@ -14,12 +13,13 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.parseToJsonElement
 
 @Serializable
 data class NexoPresencePayload(
@@ -70,7 +70,11 @@ object PresenceRepository {
             try {
                 NexoSupabase.client.realtime.removeChannel(channel)
             } catch (cleanupError: Exception) {
-                Log.w(TAG, "Could not clean up failed presence channel.", cleanupError)
+                Log.w(
+                    TAG,
+                    "Could not clean up failed presence channel.",
+                    cleanupError
+                )
             }
 
             Log.e(TAG, "Could not start presence tracking.", e)
@@ -101,6 +105,9 @@ object PresenceRepository {
         }
     }
 
+    /**
+     * Observes another user's online status in real time.
+     */
     fun observeOnlineStatus(userId: String): Flow<Boolean> =
         channelFlow {
             require(userId.isNotBlank()) {
@@ -136,14 +143,18 @@ object PresenceRepository {
                 try {
                     NexoSupabase.client.realtime.removeChannel(channel)
                 } catch (e: Exception) {
-                    Log.w(TAG, "Could not remove presence viewer channel.", e)
+                    Log.w(
+                        TAG,
+                        "Could not remove presence viewer channel.",
+                        e
+                    )
                 }
             }
         }
 
     /**
-     * Returns the last-active timestamp as an ISO timestamp.
-     * Returns null when privacy rules prevent access or no timestamp exists.
+     * Retrieves the last-active timestamp through the secure RPC.
+     * Returns null when unavailable or hidden by privacy settings.
      */
     suspend fun getLastActive(userId: String): String? {
         require(userId.isNotBlank()) {
@@ -151,21 +162,27 @@ object PresenceRepository {
         }
 
         return try {
-            val result = NexoSupabase.client.postgrest.rpc(
+            val response = NexoSupabase.client.postgrest.rpc(
                 "nexo_presence_get_last_active",
                 buildJsonObject {
                     put("p_target_user_id", userId)
                 }
-            ).decodeAs<JsonElement>()
+            )
 
-            when (result) {
+            val json = Json.parseToJsonElement(response.data)
+
+            when (json) {
                 JsonNull -> null
-                is JsonPrimitive -> result.contentOrNull
+                is JsonPrimitive -> json.contentOrNull
                 else -> null
             }
 
         } catch (e: Exception) {
-            Log.w(TAG, "Could not retrieve last-active timestamp.", e)
+            Log.w(
+                TAG,
+                "Could not retrieve last-active timestamp.",
+                e
+            )
             null
         }
     }
@@ -176,7 +193,11 @@ object PresenceRepository {
                 "nexo_presence_update_last_active"
             )
         } catch (e: Exception) {
-            Log.w(TAG, "Could not update last-active timestamp.", e)
+            Log.w(
+                TAG,
+                "Could not update last-active timestamp.",
+                e
+            )
         }
     }
 }
