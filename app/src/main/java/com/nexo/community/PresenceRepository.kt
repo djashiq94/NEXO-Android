@@ -6,8 +6,20 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.realtime.RealtimeChannel
 import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.realtime
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+
+@Serializable
+data class NexoPresencePayload(
+    val userId: String,
+    val onlineAt: Long
+)
 
 object PresenceRepository {
 
@@ -16,21 +28,12 @@ object PresenceRepository {
     private var activeChannel: RealtimeChannel? = null
     private var activeUserId: String? = null
 
-    /**
-     * Starts live presence for the signed-in user.
-     */
     suspend fun startTracking(userId: String) {
-
         require(userId.isNotBlank()) {
             "User ID cannot be blank."
         }
 
-        if (
-            activeUserId == userId &&
-            activeChannel != null
-        ) {
-            return
-        }
+        if (activeUserId == userId && activeChannel != null) return
 
         stopTracking()
 
@@ -41,12 +44,8 @@ object PresenceRepository {
         }
 
         try {
+            channel.subscribe(blockUntilSubscribed = true)
 
-            channel.subscribe(
-                blockUntilSubscribed = true
-            )
-
-            // SDK 3.0.1 expects a JsonObject here.
             channel.track(
                 buildJsonObject {
                     put("userId", userId)
@@ -62,7 +61,6 @@ object PresenceRepository {
             Log.d(TAG, "Presence tracking started.")
 
         } catch (e: Exception) {
-
             try {
                 NexoSupabase.client.realtime.removeChannel(channel)
             } catch (cleanupError: Exception) {
@@ -74,16 +72,11 @@ object PresenceRepository {
             }
 
             Log.e(TAG, "Could not start presence tracking.", e)
-
             throw e
         }
     }
 
-    /**
-     * Stops live presence and records the last-active timestamp.
-     */
     suspend fun stopTracking() {
-
         val channel = activeChannel
 
         if (channel == null) {
@@ -99,9 +92,7 @@ object PresenceRepository {
         } finally {
             try {
                 NexoSupabase.client.realtime.removeChannel(channel)
-
                 Log.d(TAG, "Presence tracking stopped.")
-
             } catch (e: Exception) {
                 Log.w(TAG, "Could not remove presence channel.", e)
             }
@@ -109,15 +100,61 @@ object PresenceRepository {
     }
 
     /**
-     * Calls the existing secure Supabase RPC.
+     * Observes another user's online status.
+     * Emits true when presence is detected and false when absent.
      */
-    private suspend fun updateLastActiveSafely() {
+    fun observeOnlineStatus(userId: String): Flow<Boolean> =
+        channelFlow {
+            require(userId.isNotBlank()) {
+                "User ID cannot be blank."
+            }
 
+            val topic = "nexo:presence:$userId"
+
+            val channel = NexoSupabase.client.channel(topic) {
+                isPrivate = true
+            }
+
+            val presenceFlow =
+                channel.presenceDataFlow<NexoPresencePayload>()
+
+            val collector = launch {
+                presenceFlow.collect { presences ->
+                    send(
+                        presences.any { presence ->
+                            presence.userId == userId
+                        }
+                    )
+                }
+            }
+
+            try {
+                send(false)
+
+                channel.subscribe(blockUntilSubscribed = true)
+
+                awaitCancellation()
+
+            } finally {
+                collector.cancel()
+
+                try {
+                    NexoSupabase.client.realtime.removeChannel(channel)
+                } catch (e: Exception) {
+                    Log.w(
+                        TAG,
+                        "Could not remove presence viewer channel.",
+                        e
+                    )
+                }
+            }
+        }
+
+    private suspend fun updateLastActiveSafely() {
         try {
             NexoSupabase.client.postgrest.rpc(
                 "nexo_presence_update_last_active"
             )
-
         } catch (e: Exception) {
             Log.w(
                 TAG,
