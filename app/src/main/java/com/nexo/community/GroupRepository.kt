@@ -14,6 +14,7 @@ data class NexoGroupConversation(
     @SerialName("conversation_type") val conversationType: String,
     val title: String? = null,
     val description: String? = null,
+    @SerialName("avatar_path") val avatarPath: String? = null,
     @SerialName("created_at") val createdAt: String,
     @SerialName("updated_at") val updatedAt: String? = null,
     @SerialName("member_invite_policy") val memberInvitePolicy: String = "admins_only"
@@ -37,6 +38,19 @@ data class NexoGroupInvitation(
     @SerialName("created_at") val createdAt: String
 )
 
+@Serializable
+data class NexoPendingGroupInvitation(
+    @SerialName("invitation_id") val invitationId: String,
+    @SerialName("invited_user_id") val invitedUserId: String,
+    @SerialName("invited_by") val invitedBy: String,
+    @SerialName("created_at") val createdAt: String
+)
+
+data class NexoGroupMemberDetails(
+    val membership: NexoGroupMemberRow,
+    val profile: NexoOtherMemberProfile?
+)
+
 data class NexoGroupSummary(
     val conversation: NexoGroupConversation,
     val memberCount: Int,
@@ -55,14 +69,15 @@ object GroupRepository {
             .filter { it.conversationType == "group" }
         val members = NexoSupabase.client.from("conversation_members")
             .select().decodeList<NexoGroupMemberRow>()
-        val myMemberships = members.filter { it.userId == userId && it.leftAt == null }
+        val activeMembers = members.filter { it.leftAt == null }
+        val myMemberships = activeMembers.filter { it.userId == userId }
             .associateBy { it.conversationId }
 
         return conversations.mapNotNull { group ->
             val mine = myMemberships[group.id] ?: return@mapNotNull null
             NexoGroupSummary(
                 group,
-                members.count { it.conversationId == group.id && it.leftAt == null },
+                activeMembers.count { it.conversationId == group.id },
                 mine.memberRole
             )
         }.sortedByDescending { it.conversation.updatedAt ?: it.conversation.createdAt }
@@ -72,6 +87,39 @@ object GroupRepository {
         requireUserId()
         return NexoSupabase.client.postgrest.rpc("nexo_groups_get_my_invitations")
             .decodeList<NexoGroupInvitation>()
+    }
+
+    suspend fun loadGroupMembers(conversationId: String): List<NexoGroupMemberDetails> {
+        requireUserId()
+        require(conversationId.isNotBlank()) { "Invalid group." }
+        val rows = NexoSupabase.client.from("conversation_members")
+            .select {
+                filter { eq("conversation_id", conversationId) }
+            }
+            .decodeList<NexoGroupMemberRow>()
+            .filter { it.leftAt == null }
+
+        return rows.map { row ->
+            val profile = try {
+                if (row.userId == requireUserId()) {
+                    null
+                } else {
+                    ProfileRepository.loadOtherMemberProfile(row.userId)
+                }
+            } catch (_: Exception) {
+                null
+            }
+            NexoGroupMemberDetails(row, profile)
+        }.sortedWith(compareBy<NexoGroupMemberDetails> { if (it.membership.memberRole == "admin") 0 else 1 }
+            .thenBy { it.profile?.firstName.orEmpty() })
+    }
+
+    suspend fun loadPendingInvitations(conversationId: String): List<NexoPendingGroupInvitation> {
+        requireUserId()
+        return NexoSupabase.client.postgrest.rpc(
+            "nexo_groups_get_pending_invitations",
+            buildJsonObject { put("p_conversation_id", conversationId) }
+        ).decodeList<NexoPendingGroupInvitation>()
     }
 
     suspend fun createGroup(title: String, description: String?): String {
@@ -100,6 +148,82 @@ object GroupRepository {
         NexoSupabase.client.postgrest.rpc(
             "nexo_groups_decline_invitation",
             buildJsonObject { put("p_invitation_id", id) }
+        ).decodeAs<Boolean>()
+    }
+
+    suspend fun inviteMember(conversationId: String, userId: String): String {
+        requireUserId()
+        require(conversationId.isNotBlank() && userId.isNotBlank()) { "Select a member to invite." }
+        return NexoSupabase.client.postgrest.rpc(
+            "nexo_groups_invite",
+            buildJsonObject {
+                put("p_conversation_id", conversationId)
+                put("p_invited_user_id", userId)
+            }
+        ).decodeAs<String>()
+    }
+
+    suspend fun revokeInvitation(invitationId: String) {
+        requireUserId()
+        NexoSupabase.client.postgrest.rpc(
+            "nexo_groups_revoke_invitation",
+            buildJsonObject { put("p_invitation_id", invitationId) }
+        ).decodeAs<Boolean>()
+    }
+
+    suspend fun changeMemberRole(conversationId: String, userId: String, newRole: String) {
+        requireUserId()
+        require(newRole == "admin" || newRole == "member") { "Invalid group role." }
+        NexoSupabase.client.postgrest.rpc(
+            "nexo_groups_change_member_role",
+            buildJsonObject {
+                put("p_conversation_id", conversationId)
+                put("p_member_id", userId)
+                put("p_new_role", newRole)
+            }
+        ).decodeAs<Boolean>()
+    }
+
+    suspend fun removeMember(conversationId: String, userId: String) {
+        requireUserId()
+        NexoSupabase.client.postgrest.rpc(
+            "nexo_groups_remove_member",
+            buildJsonObject {
+                put("p_conversation_id", conversationId)
+                put("p_member_id", userId)
+            }
+        ).decodeAs<Boolean>()
+    }
+
+    suspend fun setInvitePolicy(conversationId: String, policy: String) {
+        requireUserId()
+        require(policy == "admins_only" || policy == "all_members") { "Invalid invitation policy." }
+        NexoSupabase.client.postgrest.rpc(
+            "nexo_groups_set_invite_policy",
+            buildJsonObject {
+                put("p_conversation_id", conversationId)
+                put("p_policy", policy)
+            }
+        ).decodeAs<Boolean>()
+    }
+
+    suspend fun updateGroupProfile(
+        conversationId: String,
+        title: String,
+        description: String?,
+        avatarPath: String?
+    ) {
+        requireUserId()
+        require(title.isNotBlank() && title.trim().length <= 80) { "Group name must be 1-80 characters." }
+        require((description?.length ?: 0) <= 500) { "Description is too long." }
+        NexoSupabase.client.postgrest.rpc(
+            "nexo_groups_update_profile",
+            buildJsonObject {
+                put("p_conversation_id", conversationId)
+                put("p_title", title.trim())
+                put("p_description", description?.trim()?.takeIf { it.isNotEmpty() })
+                put("p_avatar_path", avatarPath)
+            }
         ).decodeAs<Boolean>()
     }
 
