@@ -46,6 +46,7 @@ fun MessagesScreen(
             nextOffset = 0
             hasMore = false
             conversations.clear()
+            if (!showArchived) requests.clear()
             errorMessage = null
         } else {
             if (isLoadingMore || !hasMore) return
@@ -111,7 +112,10 @@ fun MessagesScreen(
         refreshInbox()
     }
 
-    LaunchedEffect(openConversationId, isLoading, conversations.size, hasMore) {
+    // Re-run after each page finishes, even when request-only pages add no
+    // visible conversations. This is required to locate notification targets
+    // beyond filtered Message Request rows.
+    LaunchedEffect(openConversationId, isLoading, isLoadingMore, conversations.size, hasMore) {
         val targetId = openConversationId ?: return@LaunchedEffect
         if (showArchived || isLoading) return@LaunchedEffect
         val match = conversations.firstOrNull { it.conversationId == targetId }
