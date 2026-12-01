@@ -54,8 +54,8 @@ fun GroupsScreen(onOpenGroup: (String, String) -> Unit) {
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(!showInvitations, { showInvitations = false }, label = { Text("My groups (\${groups.size})") }, leadingIcon = { Icon(Icons.Default.Groups, null) })
-            FilterChip(showInvitations, { showInvitations = true }, label = { Text("Invitations (\${invitations.size})") })
+            FilterChip(!showInvitations, { showInvitations = false }, label = { Text("My groups (${groups.size})") }, leadingIcon = { Icon(Icons.Default.Groups, null) })
+            FilterChip(showInvitations, { showInvitations = true }, label = { Text("Invitations (${invitations.size})") })
         }
         if (loading) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -75,7 +75,7 @@ fun GroupsScreen(onOpenGroup: (String, String) -> Unit) {
                                     Spacer(Modifier.width(10.dp))
                                     Column(Modifier.weight(1f)) {
                                         Text(group.conversation.title ?: "Untitled group", fontWeight = FontWeight.SemiBold)
-                                        Text("\${group.memberCount} members · \${group.myRole.replaceFirstChar { it.uppercase() }}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("${group.memberCount} members · ${group.myRole.replaceFirstChar { it.uppercase() }}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     IconButton(onClick = { leaveTarget = group }) { Icon(Icons.Default.ExitToApp, "Leave group") }
                                 }
@@ -149,7 +149,7 @@ fun GroupsScreen(onOpenGroup: (String, String) -> Unit) {
         AlertDialog(
             onDismissRequest = { if (!working) leaveTarget = null },
             title = { Text("Leave group?") },
-            text = { Text("You will leave \${group.conversation.title ?: "this group"}. A sole group admin must promote another admin before leaving.") },
+            text = { Text("You will leave ${group.conversation.title ?: "this group"}. A sole group admin must promote another admin before leaving.") },
             confirmButton = {
                 TextButton(enabled = !working, onClick = { scope.launch {
                     working = true; error = null
