@@ -254,7 +254,7 @@ private fun LivePostCard(
     if (commentDialog) {
         AlertDialog(
             onDismissRequest = { if (!submittingComment) commentDialog = false },
-            title = { Text("Comments (\${post.commentCount})") },
+            title = { Text("Comments (${post.commentCount})") },
             text = {
                 Column(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp),
