@@ -103,6 +103,20 @@ data class NexoConversationSummary(
 )
 
 @Serializable
+data class NexoMessageRequestRow(
+    @SerialName("request_id") val requestId: String,
+    @SerialName("conversation_id") val conversationId: String,
+    @SerialName("requester_id") val requesterId: String,
+    @SerialName("recipient_id") val recipientId: String,
+    val status: String,
+    @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("responded_at") val respondedAt: String? = null,
+    val direction: String,
+    @SerialName("requester_name") val requesterName: String? = null,
+    @SerialName("requester_photo_url") val requesterPhotoUrl: String? = null
+)
+
+@Serializable
 data class NexoMutedConversationRow(
     @SerialName("conversation_id") val conversationId: String,
     @SerialName("muted_until") val mutedUntil: String
@@ -174,6 +188,43 @@ object MessagingRepository {
 
     fun currentUserId(): String? {
         return NexoSupabase.client.auth.currentUserOrNull()?.id
+    }
+
+    suspend fun loadMyMessageRequests(): NexoMessagingResult<List<NexoMessageRequestRow>> {
+        return try {
+            if (currentUserId() == null) {
+                return NexoMessagingResult(success = false, error = "Please sign in again.")
+            }
+            val requests = NexoSupabase.client.postgrest
+                .rpc("nexo_messaging_get_my_message_requests")
+                .decodeList<NexoMessageRequestRow>()
+            NexoMessagingResult(success = true, data = requests)
+        } catch (e: Exception) {
+            NexoMessagingResult(success = false, error = e.message ?: "Unable to load message requests.")
+        }
+    }
+
+    suspend fun respondToMessageRequest(
+        requestId: String,
+        accept: Boolean
+    ): NexoMessagingResult<Boolean> {
+        return try {
+            if (currentUserId() == null) {
+                return NexoMessagingResult(success = false, error = "Please sign in again.")
+            }
+            val updated = NexoSupabase.client.postgrest
+                .rpc(
+                    "nexo_messaging_respond_to_message_request",
+                    parameters = buildJsonObject {
+                        put("p_request_id", requestId)
+                        put("p_accept", accept)
+                    }
+                )
+                .decodeAs<Boolean>()
+            NexoMessagingResult(success = true, data = updated)
+        } catch (e: Exception) {
+            NexoMessagingResult(success = false, error = e.message ?: "Unable to update message request.")
+        }
     }
 
     // Start a direct conversation or reopen an existing one.

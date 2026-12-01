@@ -296,10 +296,18 @@ fun OtherUserProfileScreen(
                             member?.username ?: "NEXO Member"
                         }
 
-                    onOpenConversation(
-                        result.data!!,
-                        otherUserName
-                    )
+                    val requestResult = MessagingRepository.loadMyMessageRequests()
+                    val pendingRequest = requestResult.data.orEmpty().firstOrNull {
+                        it.conversationId == result.data && it.direction == "outgoing" && it.status == "pending"
+                    }
+                    if (pendingRequest != null) {
+                        successMessage = "Message request sent. You can chat after this member accepts."
+                    } else {
+                        onOpenConversation(
+                            result.data!!,
+                            otherUserName
+                        )
+                    }
                 } else {
                     errorMessage = friendlyError(
                         result.error,

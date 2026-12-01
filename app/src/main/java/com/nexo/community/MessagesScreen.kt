@@ -25,6 +25,7 @@ fun MessagesScreen(
     onOpenConversation: (NexoConversationSummary) -> Unit
 ) {
     val conversations = remember { mutableStateListOf<NexoConversationSummary>() }
+    val requests = remember { mutableStateListOf<NexoMessageRequestRow>() }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -41,12 +42,25 @@ fun MessagesScreen(
                 unreadCounts = unreadResult.data.orEmpty(),
                 limit = 100
             )
+            val requestsResult = MessagingRepository.loadMyMessageRequests()
 
             if (result.success) {
                 conversations.clear()
-                conversations.addAll(result.data.orEmpty())
+                val pendingConversationIds = requestsResult.data.orEmpty()
+                    .filter { it.status == "pending" }
+                    .map { it.conversationId }
+                    .toSet()
+                conversations.addAll(
+                    result.data.orEmpty().filterNot { it.conversationId in pendingConversationIds }
+                )
             } else {
                 errorMessage = result.error ?: "Unable to load messages."
+            }
+            if (requestsResult.success) {
+                requests.clear()
+                requests.addAll(requestsResult.data.orEmpty())
+            } else if (errorMessage == null) {
+                errorMessage = requestsResult.error ?: "Unable to load message requests."
             }
         } catch (_: Exception) {
             errorMessage = "Unable to load messages. Please try again."
@@ -91,6 +105,73 @@ fun MessagesScreen(
         }
 
         HorizontalDivider()
+
+        val incomingRequests = requests.filter { it.direction == "incoming" && it.status == "pending" }
+        val outgoingRequests = requests.filter { it.direction == "outgoing" && it.status == "pending" }
+
+        if (incomingRequests.isNotEmpty() || outgoingRequests.isNotEmpty()) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (incomingRequests.isNotEmpty()) {
+                    Text("Message requests (${incomingRequests.size})", fontWeight = FontWeight.Bold)
+                    incomingRequests.forEach { request ->
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    request.requesterName?.takeIf { it.isNotBlank() } ?: "NEXO member",
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    "Wants to start a conversation with you.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = {
+                                        scope.launch {
+                                            val response = MessagingRepository.respondToMessageRequest(request.requestId, true)
+                                            if (response.success) {
+                                                refreshInbox()
+                                                onOpenConversation(
+                                                    NexoConversationSummary(
+                                                        conversationId = request.conversationId,
+                                                        conversationType = "direct",
+                                                        otherUserId = request.requesterId,
+                                                        otherUserName = request.requesterName?.takeIf { it.isNotBlank() } ?: "NEXO member",
+                                                        otherUserPhoto = request.requesterPhotoUrl
+                                                    )
+                                                )
+                                            } else {
+                                                errorMessage = response.error ?: "Unable to accept request."
+                                            }
+                                        }
+                                    }) { Text("Accept") }
+                                    OutlinedButton(onClick = {
+                                        scope.launch {
+                                            val response = MessagingRepository.respondToMessageRequest(request.requestId, false)
+                                            if (response.success) refreshInbox()
+                                            else errorMessage = response.error ?: "Unable to decline request."
+                                        }
+                                    }) { Text("Decline") }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (outgoingRequests.isNotEmpty()) {
+                    Text("Sent requests", fontWeight = FontWeight.SemiBold)
+                    outgoingRequests.forEach {
+                        Text(
+                            "Your message request is waiting for the recipient to accept.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
 
         when {
             isLoading && conversations.isEmpty() -> {
