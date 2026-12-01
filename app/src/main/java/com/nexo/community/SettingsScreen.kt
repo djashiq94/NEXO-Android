@@ -230,6 +230,8 @@ private fun NotificationPreferencesSection() {
     var isLoading by remember { mutableStateOf(true) }
     var isSaving by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var quietStart by remember { mutableStateOf("22:00") }
+    var quietEnd by remember { mutableStateOf("07:00") }
 
     suspend fun loadPreferences() {
         isLoading = true
@@ -237,6 +239,10 @@ private fun NotificationPreferencesSection() {
         val result = NotificationPreferencesRepository.load()
         if (result.success) {
             preferences = result.data
+            result.data?.let {
+                quietStart = it.quietHoursStart?.take(5) ?: "22:00"
+                quietEnd = it.quietHoursEnd?.take(5) ?: "07:00"
+            }
         } else {
             errorMessage = result.error ?: "Notification preferences could not be loaded."
         }
@@ -328,6 +334,44 @@ private fun NotificationPreferencesSection() {
                     enabled = !isSaving,
                     onCheckedChange = { updatePreference("comments_enabled", it) }
                 )
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                NotificationPreferenceRow(
+                    title = "Quiet hours",
+                    description = "Pause push notifications during your chosen hours",
+                    checked = current.quietHoursEnabled,
+                    enabled = !isSaving,
+                    onCheckedChange = { enabled ->
+                        scope.launch {
+                            isSaving = true
+                            errorMessage = null
+                            val result = NotificationPreferencesRepository.updateQuietHours(enabled, quietStart, quietEnd, current.timezone)
+                            if (result.success) preferences = result.data
+                            else errorMessage = result.error ?: "Quiet hours could not be saved."
+                            isSaving = false
+                        }
+                    }
+                )
+                if (current.quietHoursEnabled) {
+                    Text("Quiet-hours schedule (" + current.timezone + ")", style = MaterialTheme.typography.labelMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(value = quietStart, onValueChange = { quietStart = it.take(5) }, label = { Text("Start (HH:mm)") }, singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(value = quietEnd, onValueChange = { quietEnd = it.take(5) }, label = { Text("End (HH:mm)") }, singleLine = true, modifier = Modifier.weight(1f))
+                    }
+                    Text("Use 24-hour time. These hours follow the timezone shown above.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton(
+                        enabled = !isSaving && quietStart.matches(Regex("^([01]?[0-9]|2[0-3]):[0-5][0-9]$")) && quietEnd.matches(Regex("^([01]?[0-9]|2[0-3]):[0-5][0-9]$")),
+                        onClick = {
+                            scope.launch {
+                                isSaving = true
+                                errorMessage = null
+                                val result = NotificationPreferencesRepository.updateQuietHours(true, quietStart, quietEnd, current.timezone)
+                                if (result.success) preferences = result.data
+                                else errorMessage = result.error ?: "Quiet hours could not be saved."
+                                isSaving = false
+                            }
+                        }
+                    ) { Text("Save quiet-hours schedule") }
+                }
                 if (isSaving) {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
