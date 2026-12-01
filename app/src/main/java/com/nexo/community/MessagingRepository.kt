@@ -118,9 +118,9 @@ data class NexoMessageAttachmentRow(
     @SerialName("message_id") val messageId: String,
     @SerialName("storage_bucket") val storageBucket: String,
     @SerialName("storage_path") val storagePath: String,
-    @SerialName("file_name") val fileName: String,
-    @SerialName("mime_type") val mimeType: String,
-    @SerialName("file_size_bytes") val fileSizeBytes: Long,
+    @SerialName("file_name") val fileName: String? = null,
+    @SerialName("mime_type") val mimeType: String? = null,
+    @SerialName("file_size_bytes") val fileSizeBytes: Long? = null,
     val width: Int? = null,
     val height: Int? = null,
     @SerialName("duration_seconds") val durationSeconds: Double? = null
