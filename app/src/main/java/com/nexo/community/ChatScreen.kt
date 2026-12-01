@@ -54,7 +54,8 @@ private fun formatMessageTime(createdAt: String?): String {
 fun ChatScreen(
     conversationId: String,
     otherUserName: String,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    isGroupConversation: Boolean = false
 ) {
     val messages = remember(conversationId) {
         mutableStateListOf<NexoMessageRow>()
@@ -259,7 +260,7 @@ fun ChatScreen(
                 )
 
                 Text(
-                    "Direct message",
+                    if (isGroupConversation) "Group conversation" else "Direct message",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )
