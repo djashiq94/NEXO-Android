@@ -47,6 +47,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collect
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.io.ByteArrayOutputStream
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -60,6 +63,12 @@ private data class NexoTypingPayload(
     @SerialName("userId") val userId: String,
     @SerialName("isTyping") val isTyping: Boolean
 )
+
+private fun typingPayloadJson(userId: String, isTyping: Boolean): JsonObject =
+    buildJsonObject {
+        put("userId", userId)
+        put("isTyping", isTyping)
+    }
 
 private fun formatMessageTime(createdAt: String?): String {
     if (createdAt.isNullOrBlank()) return ""
@@ -511,7 +520,7 @@ fun ChatScreen(
         } finally {
             typingStopJob?.cancel()
             try {
-                channel.broadcast("typing", NexoTypingPayload(myUserId, false))
+                channel.broadcast("typing", typingPayloadJson(myUserId, false))
             } catch (_: Exception) {
                 // Channel may already be disconnected.
             }
@@ -537,7 +546,7 @@ fun ChatScreen(
                 isTypingBroadcastActive = true
                 scope.launch {
                     try {
-                        channel.broadcast("typing", NexoTypingPayload(myUserId, true))
+                        channel.broadcast("typing", typingPayloadJson(myUserId, true))
                     } catch (_: Exception) {
                         // Typing is best-effort and must not interrupt messaging.
                     }
