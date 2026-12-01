@@ -171,3 +171,12 @@ This README is the current working roadmap and implementation ledger. Restrict f
 - Unrestrict restores ordinary messaging immediately without a Message Request acceptance step.
 - Restrict does not create/repurpose Message Requests. Genuine non-friend requests remain governed by existing privacy rules. Block still prevents messaging.
 - Supabase migration: `20261201164809_nexo_discreet_restrict_friend_messaging.sql`. Two-account runtime verification remains required.
+
+
+### Disappearing-message retention cleanup (1 December 2026)
+- Added the scheduled `nexo-message-expiry-worker` Edge Function. It selects at most 100 messages whose `expires_at` has passed, removes their private Storage objects in batches, then deletes the expired message rows (dependent receipts, reactions, attachment metadata and message actions cascade through foreign keys).
+- The worker requires a Gateway-verified JWT and separately checks the `service_role` claim. It uses only server-side Supabase credentials; no service key is shipped in Android.
+- Scheduled every five minutes through pg_cron using the existing Vault-held Supabase URL and service-role secret.
+- Function source: `supabase/functions/nexo-message-expiry-worker/index.ts`.
+- Migration: `20261201224000_nexo_message_expiry_cleanup_worker.sql`.
+- This is backend automation; user-requested consolidated device testing remains deferred until the messaging implementation work is complete.
