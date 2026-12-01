@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -117,6 +118,18 @@ fun ChatScreen(
     }
 
     var canPinGroupMessages by remember(conversationId) {
+        mutableStateOf(false)
+    }
+
+    var isConversationMuted by remember(conversationId) {
+        mutableStateOf(false)
+    }
+
+    var showConversationMenu by remember(conversationId) {
+        mutableStateOf(false)
+    }
+
+    var isUpdatingMute by remember(conversationId) {
         mutableStateOf(false)
     }
 
@@ -263,6 +276,12 @@ fun ChatScreen(
                 }
             } else {
                 true
+            }
+
+            val mutedResult = MessagingRepository.loadMutedConversations()
+            if (mutedResult.success) {
+                isConversationMuted = mutedResult.data.orEmpty()
+                    .any { it.conversationId == conversationId }
             }
 
             val result = MessagingRepository.loadMessages(
@@ -435,6 +454,41 @@ fun ChatScreen(
         loadConversation()
     }
 
+    fun updateConversationMute(durationSeconds: Long?) {
+        scope.launch {
+            isUpdatingMute = true
+            errorMessage = null
+            statusMessage = null
+            try {
+                val mutedUntil = durationSeconds?.let {
+                    Instant.now().plusSeconds(it).toString()
+                }
+                val result = MessagingRepository.setConversationMuted(
+                    conversationId = conversationId,
+                    mutedUntil = mutedUntil
+                )
+                if (result.success && result.data == true) {
+                    isConversationMuted = durationSeconds != null
+                    statusMessage = if (isConversationMuted) {
+                        "Conversation notifications muted."
+                    } else {
+                        "Conversation notifications unmuted."
+                    }
+                } else {
+                    errorMessage = safeError(
+                        result.error,
+                        "Notification settings could not be updated. Please try again."
+                    )
+                }
+            } catch (_: Exception) {
+                errorMessage = "Notification settings could not be updated. Please try again."
+            } finally {
+                isUpdatingMute = false
+                showConversationMenu = false
+            }
+        }
+    }
+
     LaunchedEffect(messages.size) {
         if (messages.isNotEmpty()) {
             listState.animateScrollToItem(
@@ -493,6 +547,52 @@ fun ChatScreen(
                     Icons.Default.Search,
                     contentDescription = "Search messages"
                 )
+            }
+
+            Box {
+                IconButton(
+                    onClick = { showConversationMenu = true },
+                    enabled = !isUpdatingMute
+                ) {
+                    Icon(
+                        Icons.Default.MoreVert,
+                        contentDescription = "Conversation options"
+                    )
+                }
+
+                DropdownMenu(
+                    expanded = showConversationMenu,
+                    onDismissRequest = { showConversationMenu = false }
+                ) {
+                    if (isConversationMuted) {
+                        DropdownMenuItem(
+                            text = { Text("Unmute notifications") },
+                            onClick = { updateConversationMute(null) },
+                            enabled = !isUpdatingMute
+                        )
+                    } else {
+                        DropdownMenuItem(
+                            text = { Text("Mute for 1 hour") },
+                            onClick = { updateConversationMute(60L * 60L) },
+                            enabled = !isUpdatingMute
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Mute for 8 hours") },
+                            onClick = { updateConversationMute(8L * 60L * 60L) },
+                            enabled = !isUpdatingMute
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Mute for 24 hours") },
+                            onClick = { updateConversationMute(24L * 60L * 60L) },
+                            enabled = !isUpdatingMute
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Mute for 7 days") },
+                            onClick = { updateConversationMute(7L * 24L * 60L * 60L) },
+                            enabled = !isUpdatingMute
+                        )
+                    }
+                }
             }
 
             IconButton(
