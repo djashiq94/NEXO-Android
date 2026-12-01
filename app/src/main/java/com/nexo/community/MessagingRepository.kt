@@ -5,10 +5,14 @@ import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.storage.storage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.JsonObject
+import java.util.UUID
+import kotlin.time.Duration.Companion.minutes
 
 // -------------------- DATA MODELS --------------------
 
@@ -96,6 +100,60 @@ data class NexoMessagingResult<T>(
     val success: Boolean,
     val data: T? = null,
     val error: String? = null
+)
+
+
+@Serializable
+data class NexoMessageReactionRow(
+    @SerialName("message_id") val messageId: String,
+    @SerialName("user_id") val userId: String,
+    val reaction: String,
+    @SerialName("created_at") val createdAt: String? = null
+)
+
+@Serializable
+data class NexoMessageAttachmentRow(
+    val id: String,
+    @SerialName("message_id") val messageId: String,
+    @SerialName("storage_bucket") val storageBucket: String,
+    @SerialName("storage_path") val storagePath: String,
+    @SerialName("file_name") val fileName: String,
+    @SerialName("mime_type") val mimeType: String,
+    @SerialName("file_size_bytes") val fileSizeBytes: Long,
+    val width: Int? = null,
+    val height: Int? = null,
+    @SerialName("duration_seconds") val durationSeconds: Double? = null
+)
+
+@Serializable
+data class NexoMessageSearchResult(
+    @SerialName("message_id") val messageId: String,
+    @SerialName("conversation_id") val conversationId: String,
+    @SerialName("sender_id") val senderId: String? = null,
+    @SerialName("message_body") val messageBody: String,
+    @SerialName("message_created_at") val messageCreatedAt: String,
+    @SerialName("message_edited_at") val messageEditedAt: String? = null
+)
+
+@Serializable
+data class NexoPinnedMessageRow(
+    @SerialName("message_id") val messageId: String,
+    @SerialName("conversation_id") val conversationId: String,
+    @SerialName("sender_id") val senderId: String? = null,
+    @SerialName("message_body") val messageBody: String,
+    @SerialName("message_created_at") val messageCreatedAt: String,
+    @SerialName("pinned_by") val pinnedBy: String,
+    @SerialName("pinned_at") val pinnedAt: String
+)
+
+@Serializable
+data class NexoStarredMessageRow(
+    @SerialName("message_id") val messageId: String,
+    @SerialName("conversation_id") val conversationId: String,
+    @SerialName("sender_id") val senderId: String? = null,
+    @SerialName("message_body") val messageBody: String,
+    @SerialName("message_created_at") val messageCreatedAt: String,
+    @SerialName("starred_at") val starredAt: String
 )
 
 // -------------------- REPOSITORY --------------------
@@ -525,4 +583,288 @@ object MessagingRepository {
             )
         }
     }
+
+    private suspend inline fun <reified T> callRpc(
+        function: String,
+        parameters: JsonObject? = null
+    ): T {
+        return if (parameters == null) {
+            NexoSupabase.client.postgrest.rpc(function).decodeAs<T>()
+        } else {
+            NexoSupabase.client.postgrest.rpc(function, parameters).decodeAs<T>()
+        }
+    }
+
+    suspend fun addReaction(messageId: String, reaction: String): NexoMessagingResult<Boolean> =
+        runMessageAction("nexo_messaging_add_reaction", buildJsonObject {
+            put("p_message_id", messageId)
+            put("p_reaction", reaction)
+        })
+
+    suspend fun removeReaction(messageId: String, reaction: String): NexoMessagingResult<Boolean> =
+        runMessageAction("nexo_messaging_remove_reaction", buildJsonObject {
+            put("p_message_id", messageId)
+            put("p_reaction", reaction)
+        })
+
+    suspend fun editTextMessage(messageId: String, newBody: String): NexoMessagingResult<Boolean> =
+        runMessageAction("nexo_messaging_edit_text", buildJsonObject {
+            put("p_message_id", messageId)
+            put("p_new_body", newBody.trim())
+        })
+
+    suspend fun deleteMessage(messageId: String, deleteFor: String): NexoMessagingResult<Boolean> =
+        runMessageAction("nexo_messaging_delete_message", buildJsonObject {
+            put("p_message_id", messageId)
+            put("p_delete_for", deleteFor)
+        })
+
+    suspend fun replyTextMessage(
+        conversationId: String,
+        replyToMessageId: String,
+        body: String
+    ): NexoMessagingResult<String> = runMessageAction("nexo_messaging_reply_text", buildJsonObject {
+        put("p_conversation_id", conversationId)
+        put("p_reply_to_message_id", replyToMessageId)
+        put("p_body", body.trim())
+    })
+
+    suspend fun forwardTextMessage(
+        sourceMessageId: String,
+        destinationConversationId: String
+    ): NexoMessagingResult<String> = runMessageAction("nexo_messaging_forward_text", buildJsonObject {
+        put("p_source_message_id", sourceMessageId)
+        put("p_destination_conversation_id", destinationConversationId)
+    })
+
+    suspend fun pinMessage(messageId: String): NexoMessagingResult<Boolean> =
+        runMessageAction("nexo_messaging_pin_message", buildJsonObject {
+            put("p_message_id", messageId)
+        })
+
+    suspend fun unpinMessage(messageId: String): NexoMessagingResult<Boolean> =
+        runMessageAction("nexo_messaging_unpin_message", buildJsonObject {
+            put("p_message_id", messageId)
+        })
+
+    suspend fun starMessage(messageId: String): NexoMessagingResult<Boolean> =
+        runMessageAction("nexo_messaging_star_message", buildJsonObject {
+            put("p_message_id", messageId)
+        })
+
+    suspend fun unstarMessage(messageId: String): NexoMessagingResult<Boolean> =
+        runMessageAction("nexo_messaging_unstar_message", buildJsonObject {
+            put("p_message_id", messageId)
+        })
+
+    private suspend fun runMessageAction(
+        function: String,
+        parameters: JsonObject
+    ): NexoMessagingResult<Boolean> {
+        return try {
+            if (currentUserId() == null) {
+                return NexoMessagingResult(false, error = "Please sign in again.")
+            }
+            NexoMessagingResult(true, data = callRpc<Boolean>(function, parameters))
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = e.message ?: "Message action failed.")
+        }
+    }
+
+    private suspend fun <T> runMessageAction(
+        function: String,
+        parameters: JsonObject,
+        decode: suspend () -> T
+    ): NexoMessagingResult<T> {
+        return try {
+            if (currentUserId() == null) {
+                return NexoMessagingResult(false, error = "Please sign in again.")
+            }
+            NexoMessagingResult(true, data = decode())
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = e.message ?: "Message action failed.")
+        }
+    }
+
+    suspend fun searchMessages(
+        conversationId: String,
+        query: String,
+        limit: Int = 30,
+        offset: Int = 0
+    ): NexoMessagingResult<List<NexoMessageSearchResult>> {
+        return try {
+            val rows = callRpc<List<NexoMessageSearchResult>>(
+                "nexo_messaging_search_messages",
+                buildJsonObject {
+                    put("p_conversation_id", conversationId)
+                    put("p_search_query", query.trim())
+                    put("p_limit", limit.coerceIn(1, 100))
+                    put("p_offset", offset.coerceAtLeast(0))
+                }
+            )
+            NexoMessagingResult(true, data = rows)
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = e.message ?: "Message search failed.")
+        }
+    }
+
+    suspend fun loadPinnedMessages(
+        conversationId: String,
+        limit: Int = 50,
+        offset: Int = 0
+    ): NexoMessagingResult<List<NexoPinnedMessageRow>> {
+        return try {
+            val rows = callRpc<List<NexoPinnedMessageRow>>(
+                "nexo_messaging_get_pinned_messages",
+                buildJsonObject {
+                    put("p_conversation_id", conversationId)
+                    put("p_limit", limit.coerceIn(1, 100))
+                    put("p_offset", offset.coerceAtLeast(0))
+                }
+            )
+            NexoMessagingResult(true, data = rows)
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = e.message ?: "Pinned messages could not be loaded.")
+        }
+    }
+
+    suspend fun loadStarredMessages(
+        limit: Int = 50,
+        offset: Int = 0
+    ): NexoMessagingResult<List<NexoStarredMessageRow>> {
+        return try {
+            val rows = callRpc<List<NexoStarredMessageRow>>(
+                "nexo_messaging_get_my_starred_messages",
+                buildJsonObject {
+                    put("p_limit", limit.coerceIn(1, 100))
+                    put("p_offset", offset.coerceAtLeast(0))
+                }
+            )
+            NexoMessagingResult(true, data = rows)
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = e.message ?: "Starred messages could not be loaded.")
+        }
+    }
+
+    suspend fun loadMessageReactions(
+        messageIds: List<String>
+    ): NexoMessagingResult<List<NexoMessageReactionRow>> {
+        return try {
+            if (messageIds.isEmpty()) return NexoMessagingResult(true, data = emptyList())
+            val rows = NexoSupabase.client.from("message_reactions")
+                .select {
+                    filter { isIn("message_id", messageIds) }
+                }
+                .decodeList<NexoMessageReactionRow>()
+            NexoMessagingResult(true, data = rows)
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = e.message ?: "Reactions could not be loaded.")
+        }
+    }
+
+    suspend fun loadMessageAttachments(
+        messageIds: List<String>
+    ): NexoMessagingResult<List<NexoMessageAttachmentRow>> {
+        return try {
+            if (messageIds.isEmpty()) return NexoMessagingResult(true, data = emptyList())
+            val rows = NexoSupabase.client.from("message_attachments")
+                .select {
+                    filter { isIn("message_id", messageIds) }
+                }
+                .decodeList<NexoMessageAttachmentRow>()
+            NexoMessagingResult(true, data = rows)
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = e.message ?: "Attachments could not be loaded.")
+        }
+    }
+
+    suspend fun uploadAndSendAttachment(
+        conversationId: String,
+        originalFileName: String,
+        mimeType: String,
+        bytes: ByteArray
+    ): NexoMessagingResult<String> {
+        return try {
+            val userId = currentUserId()
+                ?: return NexoMessagingResult(false, error = "Please sign in again.")
+            val allowedTypes = setOf(
+                "image/jpeg", "image/png", "image/webp", "video/mp4",
+                "audio/mp4", "audio/aac", "audio/mpeg", "audio/ogg",
+                "audio/webm", "application/pdf"
+            )
+            require(mimeType in allowedTypes) { "This file type is not supported." }
+            require(bytes.isNotEmpty() && bytes.size <= 10 * 1024 * 1024) {
+                "Attachments must be between 1 byte and 10 MB."
+            }
+            require(conversationId.isNotBlank()) { "Invalid conversation." }
+
+            val safeName = originalFileName
+                .substringAfterLast('/')
+                .substringAfterLast('\\')
+                .replace(Regex("[^A-Za-z0-9._-]"), "_")
+                .take(100)
+                .ifBlank { "attachment" }
+            val storagePath = "$userId/$conversationId/${UUID.randomUUID()}_$safeName"
+
+            NexoSupabase.client.storage.from("nexo-message-media").upload(
+                path = storagePath,
+                data = bytes
+            )
+
+            val messageId = callRpc<String>(
+                "nexo_messaging_send_attachment",
+                buildJsonObject {
+                    put("p_conversation_id", conversationId)
+                    put("p_storage_path", storagePath)
+                }
+            )
+            NexoMessagingResult(true, data = messageId)
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = e.message ?: "Attachment could not be sent.")
+        }
+    }
+
+    suspend fun getAttachmentSignedUrl(
+        attachment: NexoMessageAttachmentRow
+    ): NexoMessagingResult<String> {
+        return try {
+            require(attachment.storageBucket == "nexo-message-media") {
+                "Invalid attachment storage location."
+            }
+            val url = NexoSupabase.client.storage
+                .from(attachment.storageBucket)
+                .createSignedUrl(attachment.storagePath, expiresIn = 60.minutes)
+            NexoMessagingResult(true, data = url)
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = e.message ?: "Attachment could not be opened.")
+        }
+    }
+
+    suspend fun submitMessageReport(
+        reason: String,
+        details: String?,
+        messageId: String?,
+        reportedUserId: String?
+    ): NexoMessagingResult<String> {
+        return try {
+            val reportId = callRpc<String>(
+                "nexo_messaging_submit_report",
+                buildJsonObject {
+                    put("p_reason", reason)
+                    put("p_details", details)
+                    put("p_message_id", messageId)
+                    put("p_reported_user_id", reportedUserId)
+                }
+            )
+            NexoMessagingResult(true, data = reportId)
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = e.message ?: "Report could not be submitted.")
+        }
+    }
+
+    suspend fun updateMessagingPrivacy(setting: String): NexoMessagingResult<Boolean> =
+        runMessageAction("nexo_messaging_update_privacy", buildJsonObject {
+            put("p_allow_messages_from", setting)
+        })
+
 }
