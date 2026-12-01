@@ -182,6 +182,22 @@ data class NexoStarredMessageRow(
     @SerialName("starred_at") val starredAt: String
 )
 
+@Serializable
+data class NexoInboxConversationRow(
+    @SerialName("conversation_id")
+    val conversationId: String,
+    @SerialName("conversation_type")
+    val conversationType: String,
+    @SerialName("conversation_title")
+    val conversationTitle: String? = null,
+    @SerialName("other_user_id")
+    val otherUserId: String? = null,
+    @SerialName("last_message_body")
+    val lastMessageBody: String? = null,
+    @SerialName("last_message_created_at")
+    val lastMessageCreatedAt: String? = null
+)
+
 // -------------------- REPOSITORY --------------------
 
 object MessagingRepository {
@@ -569,9 +585,8 @@ object MessagingRepository {
         }
     }
 
-    // Load direct conversations.
-    // Friend details are obtained from FriendsRepository data,
-    // not by reading other members' profiles directly.
+    // Load a paginated inbox page using one summary RPC instead of N+1
+    // conversation/member/latest-message requests for every inbox row.
     suspend fun loadMyConversations(
         friends: List<NexoFriendListMember>,
         unreadCounts: List<NexoUnreadCountRow> = emptyList(),
@@ -580,17 +595,17 @@ object MessagingRepository {
         includeArchived: Boolean = false
     ): NexoMessagingResult<List<NexoConversationSummary>> {
         return try {
-            val userId = currentUserId()
-                ?: return NexoMessagingResult(
+            if (currentUserId() == null) {
+                return NexoMessagingResult(
                     success = false,
                     error = "Please sign in again."
                 )
+            }
 
-            // The server returns only this member's active inbox/archive page.
             val pageLimit = limit.coerceIn(1, 100)
             val pageOffset = offset.coerceIn(0, 100000)
-            val memberships = callRpc<List<NexoConversationMemberRow>>(
-                "nexo_messaging_get_my_conversation_memberships",
+            val inboxRows = callRpc<List<NexoInboxConversationRow>>(
+                "nexo_messaging_get_my_inbox_summaries",
                 buildJsonObject {
                     put("p_archived", includeArchived)
                     put("p_limit", pageLimit)
@@ -598,97 +613,42 @@ object MessagingRepository {
                 }
             )
 
-            val summaries = mutableListOf<NexoConversationSummary>()
+            // Keep peer display data sourced from the existing privacy-filtered
+            // friends result; the inbox RPC returns only the peer's user id.
+            val friendsByUserId = friends.associateBy { it.userId }
+            val unreadByConversation = unreadCounts.associate {
+                it.conversationId to it.unreadCount
+            }
 
-            for (membership in memberships) {
-
-                val conversationRows = NexoSupabase.client.postgrest
-                    .from("conversations")
-                    .select {
-                        filter {
-                            eq("id", membership.conversationId)
-                        }
-                    }
-                    .decodeList<NexoConversationRow>()
-
-                val conversation = conversationRows.firstOrNull()
-                    ?: continue
-
-                // Include both direct and group conversations in the unified inbox.
-                // Group conversations use their conversation title; direct conversations
-                // resolve the other member through the already-loaded friends list.
-
-                // Load active members of this conversation.
-                val memberRows = NexoSupabase.client.postgrest
-                    .from("conversation_members")
-                    .select {
-                        filter {
-                            eq("conversation_id", conversation.id)
-                        }
-                    }
-                    .decodeList<NexoConversationMemberRow>()
-                    .filter {
-                        it.leftAt == null
-                    }
-
-                val otherMember = memberRows.firstOrNull {
-                    it.userId != userId
-                }
-
-                val friend = friends.firstOrNull {
-                    it.userId == otherMember?.userId
-                }
-
-                // Load latest message.
-                val latestMessages = NexoSupabase.client.postgrest
-                    .from("messages")
-                    .select {
-                        filter {
-                            eq("conversation_id", conversation.id)
-                        }
-                        order("created_at", Order.DESCENDING)
-                        limit(1L)
-                    }
-                    .decodeList<NexoMessageRow>()
-
-                val latestMessage = latestMessages.firstOrNull()
-
-                val unread = unreadCounts.firstOrNull {
-                    it.conversationId == conversation.id
-                }?.unreadCount ?: 0L
-
-                val isDirect = conversation.conversationType == "direct"
+            val summaries = inboxRows.map { row ->
+                val isDirect = row.conversationType == "direct"
+                val friend = if (isDirect) friendsByUserId[row.otherUserId] else null
                 val displayName = if (!isDirect) {
-                    conversation.title?.takeIf { it.isNotBlank() } ?: "Group conversation"
+                    row.conversationTitle?.takeIf { it.isNotBlank() }
+                        ?: "Group conversation"
                 } else {
                     friend?.let {
                         listOfNotNull(it.firstName, it.lastName)
                             .joinToString(" ")
-                            .ifBlank {
-                                it.username ?: "NEXO Member"
-                            }
+                            .ifBlank { it.username ?: "NEXO Member" }
                     } ?: "NEXO Member"
                 }
 
-                summaries.add(
-                    NexoConversationSummary(
-                        conversationId = conversation.id,
-                        conversationType = conversation.conversationType,
-                        otherUserId = if (isDirect) otherMember?.userId else null,
-                        otherUserName = displayName,
-                        otherUserPhoto = if (isDirect) friend?.profilePhotoUrl else null,
-                        lastMessage = latestMessage?.body,
-                        lastMessageTime = latestMessage?.createdAt,
-                        unreadCount = unread
-                    )
+                NexoConversationSummary(
+                    conversationId = row.conversationId,
+                    conversationType = row.conversationType,
+                    otherUserId = if (isDirect) row.otherUserId else null,
+                    otherUserName = displayName,
+                    otherUserPhoto = if (isDirect) friend?.profilePhotoUrl else null,
+                    lastMessage = row.lastMessageBody,
+                    lastMessageTime = row.lastMessageCreatedAt,
+                    unreadCount = unreadByConversation[row.conversationId] ?: 0L
                 )
             }
 
             NexoMessagingResult(
                 success = true,
-                data = summaries.sortedByDescending {
-                    it.lastMessageTime ?: ""
-                }
+                data = summaries
             )
         } catch (e: Exception) {
             NexoMessagingResult(
