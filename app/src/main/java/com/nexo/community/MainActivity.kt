@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -165,18 +166,15 @@ private fun NexoApp(
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
 
-    // Follow the device theme when an account has not selected a preference.
     val systemDark = isSystemInDarkTheme()
 
     var selected by remember { mutableStateOf(Tab.Home) }
     var dark by remember { mutableStateOf(systemDark) }
 
-    // Tracks which account currently owns the displayed theme preference.
     var themeOwnerId by remember {
         mutableStateOf<String?>(null)
     }
 
-    // Local persistent storage for account-specific theme preferences.
     val themePreferences = remember(context) {
         context.getSharedPreferences(
             "nexo_theme_preferences",
@@ -238,7 +236,6 @@ private fun NexoApp(
 
                 is SessionStatus.Authenticated -> {
 
-                    // Load the theme belonging to the authenticated account.
                     val accountId = MessagingRepository.currentUserId()
 
                     if (
@@ -279,10 +276,7 @@ private fun NexoApp(
 
                     authUiState = AuthUiState.SignedOut
 
-                    // Clear the previous account's theme ownership.
                     themeOwnerId = null
-
-                    // Use the system theme while signed out.
                     dark = systemDark
 
                     selected = Tab.Home
@@ -301,6 +295,47 @@ private fun NexoApp(
                 is SessionStatus.RefreshFailure -> {
                     // Keep current UI while Supabase handles refresh.
                 }
+            }
+        }
+    }
+
+    // CENTRAL ANDROID BACK NAVIGATION
+    //
+    // ChatScreen handles its own back action.
+    // This handler is disabled while a conversation is open,
+    // preventing two back handlers from competing.
+
+    BackHandler(
+        enabled = authUiState == AuthUiState.SignedIn &&
+            selectedConversationId == null &&
+            (
+                selectedMemberUserId != null ||
+                editingPrivacySettings ||
+                legalDocument != null ||
+                editingProfile ||
+                selected != Tab.Home
+            )
+    ) {
+        when {
+
+            selectedMemberUserId != null -> {
+                selectedMemberUserId = null
+            }
+
+            editingPrivacySettings -> {
+                editingPrivacySettings = false
+            }
+
+            legalDocument != null -> {
+                legalDocument = null
+            }
+
+            editingProfile -> {
+                editingProfile = false
+            }
+
+            selected != Tab.Home -> {
+                selected = Tab.Home
             }
         }
     }
@@ -486,7 +521,6 @@ private fun NexoApp(
 
                                     dark = newDarkMode
 
-                                    // Save the preference for this account only.
                                     themeOwnerId?.let { accountId ->
                                         themePreferences.edit()
                                             .putBoolean(
@@ -580,7 +614,6 @@ private fun NexoApp(
 
                                             dark = newDarkMode
 
-                                            // Save the Settings screen change too.
                                             themeOwnerId?.let { accountId ->
                                                 themePreferences.edit()
                                                     .putBoolean(
