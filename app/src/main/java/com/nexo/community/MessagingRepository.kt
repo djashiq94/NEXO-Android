@@ -10,6 +10,7 @@ import io.ktor.http.ContentType
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.JsonObject
 import java.util.UUID
@@ -97,6 +98,12 @@ data class NexoConversationSummary(
     val lastMessage: String? = null,
     val lastMessageTime: String? = null,
     val unreadCount: Long = 0
+)
+
+@Serializable
+data class NexoMutedConversationRow(
+    @SerialName("conversation_id") val conversationId: String,
+    @SerialName("muted_until") val mutedUntil: String
 )
 
 data class NexoMessagingResult<T>(
@@ -876,5 +883,47 @@ object MessagingRepository {
         runMessageAction("nexo_messaging_update_privacy", buildJsonObject {
             put("p_allow_messages_from", setting)
         })
+
+    suspend fun loadMutedConversations(): NexoMessagingResult<List<NexoMutedConversationRow>> {
+        return try {
+            val rows = callRpc<List<NexoMutedConversationRow>>(
+                "nexo_notifications_get_my_muted_conversations"
+            )
+            NexoMessagingResult(success = true, data = rows)
+        } catch (e: Exception) {
+            NexoMessagingResult(
+                success = false,
+                error = e.message ?: "Muted conversations could not be loaded."
+            )
+        }
+    }
+
+    suspend fun setConversationMuted(
+        conversationId: String,
+        mutedUntil: String?
+    ): NexoMessagingResult<Boolean> {
+        if (conversationId.isBlank()) {
+            return NexoMessagingResult(success = false, error = "Invalid conversation.")
+        }
+        return try {
+            val result = callRpc<Boolean>(
+                "nexo_notifications_set_conversation_mute",
+                buildJsonObject {
+                    put("p_conversation_id", conversationId)
+                    if (mutedUntil == null) {
+                        put("p_muted_until", JsonNull)
+                    } else {
+                        put("p_muted_until", mutedUntil)
+                    }
+                }
+            )
+            NexoMessagingResult(success = true, data = result)
+        } catch (e: Exception) {
+            NexoMessagingResult(
+                success = false,
+                error = e.message ?: "Conversation notification settings could not be updated."
+            )
+        }
+    }
 
 }
