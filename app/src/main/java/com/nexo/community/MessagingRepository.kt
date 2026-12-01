@@ -862,7 +862,7 @@ object MessagingRepository {
             val userId = currentUserId()
                 ?: return NexoMessagingResult(false, error = "Please sign in again.")
             val allowedTypes = setOf(
-                "image/jpeg", "image/png", "image/webp", "video/mp4",
+                "image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4",
                 "audio/mp4", "audio/aac", "audio/mpeg", "audio/ogg",
                 "audio/webm", "application/pdf"
             )
