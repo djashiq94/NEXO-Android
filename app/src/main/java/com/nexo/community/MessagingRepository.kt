@@ -63,7 +63,9 @@ data class NexoMessageRow(
     @SerialName("edited_at")
     val editedAt: String? = null,
     @SerialName("deleted_at")
-    val deletedAt: String? = null
+    val deletedAt: String? = null,
+    @SerialName("reply_to_message_id")
+    val replyToMessageId: String? = null
 )
 
 @Serializable
