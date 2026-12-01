@@ -458,6 +458,26 @@ object MessagingRepository {
         }
     }
 
+    suspend fun setConversationArchived(
+        conversationId: String,
+        archived: Boolean
+    ): NexoMessagingResult<Boolean> = runMessageAction(
+        "nexo_messaging_set_conversation_archived",
+        buildJsonObject {
+            put("p_conversation_id", conversationId)
+            put("p_archived", archived)
+        }
+    )
+
+    suspend fun markConversationUnread(
+        conversationId: String
+    ): NexoMessagingResult<Boolean> = runMessageAction(
+        "nexo_messaging_mark_conversation_unread",
+        buildJsonObject {
+            put("p_conversation_id", conversationId)
+        }
+    )
+
     // Mark an individual message as delivered.
     suspend fun markMessageDelivered(
         messageId: String
@@ -530,7 +550,9 @@ object MessagingRepository {
     suspend fun loadMyConversations(
         friends: List<NexoFriendListMember>,
         unreadCounts: List<NexoUnreadCountRow> = emptyList(),
-        limit: Int = 50
+        limit: Int = 30,
+        offset: Int = 0,
+        includeArchived: Boolean = false
     ): NexoMessagingResult<List<NexoConversationSummary>> {
         return try {
             val userId = currentUserId()
@@ -539,22 +561,21 @@ object MessagingRepository {
                     error = "Please sign in again."
                 )
 
-            // Load the signed-in user's memberships.
-            val memberships = NexoSupabase.client.postgrest
-                .from("conversation_members")
-                .select {
-                    filter {
-                        eq("user_id", userId)
-                    }
+            // The server returns only this member's active inbox/archive page.
+            val pageLimit = limit.coerceIn(1, 100)
+            val pageOffset = offset.coerceIn(0, 100000)
+            val memberships = callRpc<List<NexoConversationMemberRow>>(
+                "nexo_messaging_get_my_conversation_memberships",
+                buildJsonObject {
+                    put("p_archived", includeArchived)
+                    put("p_limit", pageLimit)
+                    put("p_offset", pageOffset)
                 }
-                .decodeList<NexoConversationMemberRow>()
-                .filter {
-                    it.leftAt == null && it.archivedAt == null
-                }
+            )
 
             val summaries = mutableListOf<NexoConversationSummary>()
 
-            for (membership in memberships.take(limit.coerceIn(1, 100))) {
+            for (membership in memberships) {
 
                 val conversationRows = NexoSupabase.client.postgrest
                     .from("conversations")

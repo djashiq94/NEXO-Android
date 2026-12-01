@@ -9,6 +9,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
@@ -27,50 +29,86 @@ fun MessagesScreen(
     val conversations = remember { mutableStateListOf<NexoConversationSummary>() }
     val requests = remember { mutableStateListOf<NexoMessageRequestRow>() }
     var isLoading by remember { mutableStateOf(true) }
+    var isLoadingMore by remember { mutableStateOf(false) }
+    var hasMore by remember { mutableStateOf(false) }
+    var nextOffset by remember { mutableIntStateOf(0) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+    var showArchived by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val pageSize = 30
 
-    suspend fun refreshInbox() {
-        isLoading = conversations.isEmpty()
-        errorMessage = null
+    suspend fun loadInboxPage(reset: Boolean) {
+        if (reset) {
+            isLoading = true
+            nextOffset = 0
+            hasMore = false
+            conversations.clear()
+            errorMessage = null
+        } else {
+            if (isLoadingMore || !hasMore) return
+            isLoadingMore = true
+        }
 
+        val pageOffset = if (reset) 0 else nextOffset
         try {
             val friendsResult = FriendsRepository.loadMyFriends(limit = 100)
             val unreadResult = MessagingRepository.loadUnreadCounts()
             val result = MessagingRepository.loadMyConversations(
                 friends = friendsResult.friends,
                 unreadCounts = unreadResult.data.orEmpty(),
-                limit = 100
+                limit = pageSize,
+                offset = pageOffset,
+                includeArchived = showArchived
             )
-            val requestsResult = MessagingRepository.loadMyMessageRequests()
 
             if (result.success) {
-                conversations.clear()
-                val pendingConversationIds = requestsResult.data.orEmpty()
-                    .filter { it.status == "pending" }
-                    .map { it.conversationId }
-                    .toSet()
-                conversations.addAll(
-                    result.data.orEmpty().filterNot { it.conversationId in pendingConversationIds }
-                )
+                val page = result.data.orEmpty()
+                val pendingConversationIds = if (reset && !showArchived) {
+                    val requestsResult = MessagingRepository.loadMyMessageRequests()
+                    if (requestsResult.success) {
+                        requests.clear()
+                        requests.addAll(requestsResult.data.orEmpty())
+                    } else {
+                        errorMessage = requestsResult.error ?: "Unable to load message requests."
+                    }
+                    requests.filter { it.status == "pending" }
+                        .map { it.conversationId }
+                        .toSet()
+                } else {
+                    emptySet()
+                }
+
+                val visiblePage = page.filterNot { it.conversationId in pendingConversationIds }
+                if (reset) conversations.clear()
+                val existingIds = conversations.map { it.conversationId }.toSet()
+                conversations.addAll(visiblePage.filterNot { it.conversationId in existingIds })
+                nextOffset = pageOffset + pageSize
+                hasMore = page.size == pageSize
             } else {
-                errorMessage = result.error ?: "Unable to load messages."
-            }
-            if (requestsResult.success) {
-                requests.clear()
-                requests.addAll(requestsResult.data.orEmpty())
-            } else if (errorMessage == null) {
-                errorMessage = requestsResult.error ?: "Unable to load message requests."
+                errorMessage = result.error ?: "Unable to load conversations."
             }
         } catch (_: Exception) {
             errorMessage = "Unable to load messages. Please try again."
         } finally {
             isLoading = false
+            isLoadingMore = false
         }
     }
 
-    LaunchedEffect(Unit) {
+    suspend fun refreshInbox() {
+        loadInboxPage(reset = true)
+    }
+
+    LaunchedEffect(showArchived) {
         refreshInbox()
+    }
+
+    val filteredConversations = conversations.filter { conversation ->
+        val query = searchQuery.trim()
+        query.isBlank() ||
+            conversation.otherUserName.contains(query, ignoreCase = true) ||
+            conversation.lastMessage.orEmpty().contains(query, ignoreCase = true)
     }
 
     Column(
@@ -86,30 +124,61 @@ fun MessagesScreen(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    "Messages",
+                    if (showArchived) "Archived messages" else "Messages",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    "Your direct and group conversations",
+                    if (showArchived) "Conversations archived only for you"
+                    else "Your direct and group conversations",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             IconButton(
                 onClick = { scope.launch { refreshInbox() } },
-                enabled = !isLoading
+                enabled = !isLoading && !isLoadingMore
             ) {
                 Icon(Icons.Default.Refresh, contentDescription = "Refresh inbox")
             }
         }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = !showArchived,
+                onClick = { if (showArchived) showArchived = false },
+                label = { Text("Inbox") }
+            )
+            FilterChip(
+                selected = showArchived,
+                onClick = { if (!showArchived) showArchived = true },
+                label = { Text("Archived") }
+            )
+        }
+
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            singleLine = true,
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            placeholder = { Text("Search conversations or recent messages") },
+            trailingIcon = {
+                if (searchQuery.isNotEmpty()) {
+                    TextButton(onClick = { searchQuery = "" }) { Text("Clear") }
+                }
+            }
+        )
 
         HorizontalDivider()
 
         val incomingRequests = requests.filter { it.direction == "incoming" && it.status == "pending" }
         val outgoingRequests = requests.filter { it.direction == "outgoing" && it.status == "pending" }
 
-        if (incomingRequests.isNotEmpty() || outgoingRequests.isNotEmpty()) {
+        if (!showArchived && (incomingRequests.isNotEmpty() || outgoingRequests.isNotEmpty())) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -173,116 +242,165 @@ fun MessagesScreen(
             }
         }
 
-        when {
-            isLoading && conversations.isEmpty() -> {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
+        if (errorMessage != null && conversations.isEmpty() && !isLoading) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(errorMessage.orEmpty(), color = MaterialTheme.colorScheme.error)
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = { scope.launch { refreshInbox() } }) { Text("Try again") }
             }
-
-            errorMessage != null && conversations.isEmpty() -> {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(28.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(errorMessage.orEmpty(), color = MaterialTheme.colorScheme.error)
-                    Spacer(Modifier.height(12.dp))
-                    Button(onClick = { scope.launch { refreshInbox() } }) {
-                        Text("Try again")
-                    }
-                }
+        } else if (isLoading && conversations.isEmpty()) {
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
             }
-
-            conversations.isEmpty() -> {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(32.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(
-                        Icons.Default.Chat,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(42.dp)
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Text("No conversations yet", fontWeight = FontWeight.SemiBold)
-                    Text(
-                        "Open a friend's profile or the Groups tab to start a conversation.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+        } else if (filteredConversations.isEmpty()) {
+            Column(
+                modifier = Modifier.fillMaxWidth().weight(1f).padding(32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    if (showArchived) Icons.Default.Chat else Icons.Default.Chat,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(42.dp)
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    if (searchQuery.isNotBlank()) "No matching conversations"
+                    else if (showArchived) "No archived conversations"
+                    else "No conversations yet",
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    if (searchQuery.isNotBlank()) "Try another name or search term."
+                    else if (showArchived) "Conversations you archive will appear here."
+                    else "Open a friend's profile or the Groups tab to start a conversation.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
+        } else {
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(vertical = 8.dp)
+            ) {
+                items(filteredConversations, key = { it.conversationId }) { conversation ->
+                    val isGroup = conversation.conversationType != "direct"
+                    var menuExpanded by remember(conversation.conversationId) { mutableStateOf(false) }
+                    var isUpdating by remember(conversation.conversationId) { mutableStateOf(false) }
 
-            else -> {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(vertical = 8.dp)
-                ) {
-                    items(conversations, key = { it.conversationId }) { conversation ->
-                        val isGroup = conversation.conversationType != "direct"
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onOpenConversation(conversation) }
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenConversation(conversation) }
+                            .padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            modifier = Modifier.size(48.dp),
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.secondaryContainer
                         ) {
-                            Surface(
-                                modifier = Modifier.size(48.dp),
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.secondaryContainer
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        if (isGroup) Icons.Default.Groups else Icons.Default.Person,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSecondaryContainer
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    conversation.otherUserName,
-                                    fontWeight = if (conversation.unreadCount > 0) {
-                                        FontWeight.Bold
-                                    } else {
-                                        FontWeight.SemiBold
-                                    },
-                                    maxLines = 1
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    if (isGroup) Icons.Default.Groups else Icons.Default.Person,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer
                                 )
-                                Text(
-                                    conversation.lastMessage?.takeIf { it.isNotBlank() }
-                                        ?: "No messages yet",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1
-                                )
-                            }
-                            if (conversation.unreadCount > 0) {
-                                Spacer(Modifier.width(8.dp))
-                                Surface(
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.primary
-                                ) {
-                                    Text(
-                                        conversation.unreadCount.coerceAtMost(99).toString(),
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                        color = MaterialTheme.colorScheme.onPrimary,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
                             }
                         }
-                        HorizontalDivider(
-                            modifier = Modifier.padding(start = 76.dp),
-                            color = MaterialTheme.colorScheme.outlineVariant
-                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                conversation.otherUserName,
+                                fontWeight = if (conversation.unreadCount > 0) FontWeight.Bold else FontWeight.SemiBold,
+                                maxLines = 1
+                            )
+                            Text(
+                                conversation.lastMessage?.takeIf { it.isNotBlank() } ?: "No messages yet",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
+                            )
+                        }
+                        if (conversation.unreadCount > 0) {
+                            Spacer(Modifier.width(8.dp))
+                            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
+                                Text(
+                                    conversation.unreadCount.coerceAtMost(99).toString(),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                        Box {
+                            IconButton(
+                                onClick = { menuExpanded = true },
+                                enabled = !isUpdating
+                            ) {
+                                Icon(Icons.Default.MoreVert, contentDescription = "Conversation options")
+                            }
+                            DropdownMenu(
+                                expanded = menuExpanded,
+                                onDismissRequest = { menuExpanded = false }
+                            ) {
+                                if (!showArchived) {
+                                    DropdownMenuItem(
+                                        text = { Text("Mark as unread") },
+                                        onClick = {
+                                            menuExpanded = false
+                                            scope.launch {
+                                                isUpdating = true
+                                                val result = MessagingRepository.markConversationUnread(conversation.conversationId)
+                                                if (result.success) refreshInbox()
+                                                else errorMessage = result.error ?: "Could not mark conversation unread."
+                                                isUpdating = false
+                                            }
+                                        }
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text(if (showArchived) "Unarchive" else "Archive") },
+                                    onClick = {
+                                        menuExpanded = false
+                                        scope.launch {
+                                            isUpdating = true
+                                            val result = MessagingRepository.setConversationArchived(
+                                                conversation.conversationId,
+                                                archived = !showArchived
+                                            )
+                                            if (result.success) refreshInbox()
+                                            else errorMessage = result.error ?: "Could not update archive status."
+                                            isUpdating = false
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = 76.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+                }
+                if (hasMore && searchQuery.isBlank()) {
+                    item(key = "load_more") {
+                        Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                            OutlinedButton(
+                                onClick = { scope.launch { loadInboxPage(reset = false) } },
+                                enabled = !isLoadingMore
+                            ) {
+                                if (isLoadingMore) {
+                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    Spacer(Modifier.width(8.dp))
+                                }
+                                Text(if (isLoadingMore) "Loading…" else "Load more")
+                            }
+                        }
                     }
                 }
             }

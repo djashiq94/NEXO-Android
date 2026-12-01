@@ -26,7 +26,9 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 9. Do not weaken RLS or broaden table grants just to make a client request work. Audit authorization at the database boundary.
 10. Update this README and the development checklist after each completed milestone.
 
-## Current implementation snapshot
+## Current implementation
+- Messaging inbox controls added in source: server-paged inbox/archive membership retrieval, per-member archive/unarchive and mark-unread RPCs, unread-marker persistence, and conversation/recent-message search. Build and runtime verification are pending.
+ snapshot
 
 This is a live, incrementally developed application—not the original starter project. The list below reflects the source tree and live database inspection performed on 1 December 2026. A green compile is not proof that every flow has passed end-to-end runtime testing.
 
