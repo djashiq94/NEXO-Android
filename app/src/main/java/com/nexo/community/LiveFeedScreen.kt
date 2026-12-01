@@ -159,12 +159,11 @@ fun LiveFeedScreen() {
                         }
                     },
                     onComment = { body ->
-                        scope.launch {
-                            val result = PostsRepository.addComment(post.postId, body)
-                            if (result.isSuccess) {
-                                posts = posts.map { if (it.postId == post.postId) it.copy(commentCount = it.commentCount + 1) else it }
-                            } else error = result.exceptionOrNull()?.message ?: "Comment could not be added."
+                        val result = PostsRepository.addComment(post.postId, body)
+                        if (result.isSuccess) {
+                            posts = posts.map { if (it.postId == post.postId) it.copy(commentCount = it.commentCount + 1) else it }
                         }
+                        result
                     },
                     onDelete = {
                         scope.launch {
@@ -188,12 +187,28 @@ private fun LivePostCard(
     post: NexoPost,
     isOwnPost: Boolean,
     onLike: () -> Unit,
-    onComment: (String) -> Unit,
+    onComment: suspend (String) -> Result<Unit>,
     onDelete: () -> Unit
 ) {
     var commentDialog by remember(post.postId) { mutableStateOf(false) }
     var commentDraft by remember(post.postId) { mutableStateOf("") }
+    var comments by remember(post.postId) { mutableStateOf(emptyList<NexoPostComment>()) }
+    var commentsLoading by remember(post.postId) { mutableStateOf(false) }
+    var commentsError by remember(post.postId) { mutableStateOf<String?>(null) }
+    var submittingComment by remember(post.postId) { mutableStateOf(false) }
     var deleteMenu by remember(post.postId) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(commentDialog) {
+        if (commentDialog) {
+            commentsLoading = true
+            commentsError = null
+            val result = PostsRepository.loadComments(post.postId)
+            if (result.isSuccess) comments = result.getOrDefault(emptyList())
+            else commentsError = result.exceptionOrNull()?.message ?: "Comments could not be loaded."
+            commentsLoading = false
+        }
+    }
 
     Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(15.dp)) {
@@ -238,25 +253,80 @@ private fun LivePostCard(
 
     if (commentDialog) {
         AlertDialog(
-            onDismissRequest = { commentDialog = false },
-            title = { Text("Add a comment") },
+            onDismissRequest = { if (!submittingComment) commentDialog = false },
+            title = { Text("Comments (\${post.commentCount})") },
             text = {
-                OutlinedTextField(
-                    value = commentDraft,
-                    onValueChange = { commentDraft = it.take(2000) },
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Write a comment…") },
-                    minLines = 2,
-                    maxLines = 5
-                )
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    when {
+                        commentsLoading -> Box(Modifier.fillMaxWidth().padding(14.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                        commentsError != null -> Text(commentsError.orEmpty(), color = MaterialTheme.colorScheme.error)
+                        comments.isEmpty() -> Text("No comments yet. Start the conversation.")
+                        else -> LazyColumn(
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 230.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            items(comments, key = { it.commentId }) { comment ->
+                                Column(Modifier.fillMaxWidth()) {
+                                    Text(
+                                        comment.authorName.ifBlank { "NEXO member" } +
+                                            (if (comment.isOwnComment) " · You" else ""),
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 13.sp
+                                    )
+                                    Text(comment.body, fontSize = 14.sp)
+                                    Text(
+                                        comment.createdAt.replace("T", " ").take(16),
+                                        fontSize = 10.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = commentDraft,
+                        onValueChange = { commentDraft = it.take(2000) },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("Write a comment…") },
+                        minLines = 2,
+                        maxLines = 4,
+                        enabled = !submittingComment
+                    )
+                }
             },
             confirmButton = {
                 TextButton(
-                    enabled = commentDraft.isNotBlank(),
-                    onClick = { onComment(commentDraft); commentDraft = ""; commentDialog = false }
-                ) { Text("Comment") }
+                    enabled = commentDraft.isNotBlank() && !submittingComment,
+                    onClick = {
+                        val body = commentDraft
+                        scope.launch {
+                            submittingComment = true
+                            commentsError = null
+                            val result = onComment(body)
+                            if (result.isSuccess) {
+                                commentDraft = ""
+                                val refreshed = PostsRepository.loadComments(post.postId)
+                                if (refreshed.isSuccess) comments = refreshed.getOrDefault(emptyList())
+                                else commentsError = refreshed.exceptionOrNull()?.message ?: "Comment was added, but the list could not refresh."
+                            } else {
+                                commentsError = result.exceptionOrNull()?.message ?: "Comment could not be added."
+                            }
+                            submittingComment = false
+                        }
+                    }
+                ) {
+                    if (submittingComment) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    else Text("Comment")
+                }
             },
-            dismissButton = { TextButton(onClick = { commentDialog = false }) { Text("Cancel") } }
+            dismissButton = {
+                TextButton(onClick = { commentDialog = false }, enabled = !submittingComment) { Text("Close") }
+            }
         )
     }
 }
