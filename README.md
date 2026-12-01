@@ -163,3 +163,11 @@ A successful Android build validates compilation and packaging; it does not repl
 ## Documentation status
 
 This README is the current working roadmap and implementation ledger. Restrict foundation and messaging enforcement migrations are tracked in source control; Builds #239 and #240 were green. End-to-end two-account verification remains open. It is not a substitute for the missing verbatim 200-question specification, 89-requirement list or complete 97-item conversation archive. When those source artifacts are recovered, merge them into a traceable requirement-to-feature-to-test matrix without removing or silently changing existing decisions.
+
+### Discreet Restrict behavior (approved 1 December 2026)
+- Existing friends can message while restricted; messages remain in the normal conversation and contribute to the normal inbox unread count.
+- Suppress message push notifications for the person who restricted the sender (no push sound or OS notification badge from that message). Do not suppress the message or inbox unread count.
+- Sender receives no notice or Message Request status revealing Restrict.
+- Unrestrict restores ordinary messaging immediately without a Message Request acceptance step.
+- Restrict does not create/repurpose Message Requests. Genuine non-friend requests remain governed by existing privacy rules. Block still prevents messaging.
+- Supabase migration: `20261201213000_nexo_discreet_restrict_friend_messaging.sql`. Two-account runtime verification remains required.
