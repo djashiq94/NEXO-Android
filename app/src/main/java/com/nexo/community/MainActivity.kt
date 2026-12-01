@@ -11,6 +11,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -161,8 +162,27 @@ private fun NexoApp(
     onDismissVerificationError: () -> Unit,
     onPasswordRecoveryCompleted: () -> Unit
 ) {
+    val coroutineScope = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    // Follow the device theme when an account has not selected a preference.
+    val systemDark = isSystemInDarkTheme()
+
     var selected by remember { mutableStateOf(Tab.Home) }
-    var dark by remember { mutableStateOf(false) }
+    var dark by remember { mutableStateOf(systemDark) }
+
+    // Tracks which account currently owns the displayed theme preference.
+    var themeOwnerId by remember {
+        mutableStateOf<String?>(null)
+    }
+
+    // Local persistent storage for account-specific theme preferences.
+    val themePreferences = remember(context) {
+        context.getSharedPreferences(
+            "nexo_theme_preferences",
+            android.content.Context.MODE_PRIVATE
+        )
+    }
 
     var editingProfile by remember { mutableStateOf(false) }
 
@@ -198,9 +218,6 @@ private fun NexoApp(
         mutableStateOf<String?>(null)
     }
 
-    val coroutineScope = rememberCoroutineScope()
-    val context = LocalContext.current
-
     var notificationPermissionRequested by remember {
         mutableStateOf(false)
     }
@@ -220,6 +237,22 @@ private fun NexoApp(
             when (status) {
 
                 is SessionStatus.Authenticated -> {
+
+                    // Load the theme belonging to the authenticated account.
+                    val accountId = MessagingRepository.currentUserId()
+
+                    if (
+                        !accountId.isNullOrBlank() &&
+                        themeOwnerId != accountId
+                    ) {
+                        themeOwnerId = accountId
+
+                        dark = themePreferences.getBoolean(
+                            "dark_mode_$accountId",
+                            systemDark
+                        )
+                    }
+
                     authUiState = AuthUiState.SignedIn
 
                     NexoPushManager.syncToken(context.applicationContext)
@@ -243,7 +276,15 @@ private fun NexoApp(
                 }
 
                 is SessionStatus.NotAuthenticated -> {
+
                     authUiState = AuthUiState.SignedOut
+
+                    // Clear the previous account's theme ownership.
+                    themeOwnerId = null
+
+                    // Use the system theme while signed out.
+                    dark = systemDark
+
                     selected = Tab.Home
                     editingProfile = false
                     editingPrivacySettings = false
@@ -425,23 +466,35 @@ private fun NexoApp(
                         } else if (selectedMemberUserId != null) {
 
                             OtherUserProfileScreen(
-    userId = selectedMemberUserId!!,
-    onBack = {
-        selectedMemberUserId = null
-    },
-    onOpenConversation = { conversationId, otherUserName ->
-        selectedConversationId = conversationId
-        selectedConversationUserName = otherUserName
-        selectedMemberUserId = null
-    }
-)
+                                userId = selectedMemberUserId!!,
+                                onBack = {
+                                    selectedMemberUserId = null
+                                },
+                                onOpenConversation = { conversationId, otherUserName ->
+                                    selectedConversationId = conversationId
+                                    selectedConversationUserName = otherUserName
+                                    selectedMemberUserId = null
+                                }
+                            )
 
                         } else {
 
                             NexoTopBar(
                                 dark = dark,
                                 onThemeToggle = {
-                                    dark = !dark
+                                    val newDarkMode = !dark
+
+                                    dark = newDarkMode
+
+                                    // Save the preference for this account only.
+                                    themeOwnerId?.let { accountId ->
+                                        themePreferences.edit()
+                                            .putBoolean(
+                                                "dark_mode_$accountId",
+                                                newDarkMode
+                                            )
+                                            .apply()
+                                    }
                                 }
                             )
 
@@ -523,8 +576,19 @@ private fun NexoApp(
                                             legalDocument = "Privacy Policy"
                                         },
                                         darkMode = dark,
-                                        onDarkModeChange = {
-                                            dark = it
+                                        onDarkModeChange = { newDarkMode ->
+
+                                            dark = newDarkMode
+
+                                            // Save the Settings screen change too.
+                                            themeOwnerId?.let { accountId ->
+                                                themePreferences.edit()
+                                                    .putBoolean(
+                                                        "dark_mode_$accountId",
+                                                        newDarkMode
+                                                    )
+                                                    .apply()
+                                            }
                                         },
                                         onLogout = {
                                             if (!logoutInProgress) {
