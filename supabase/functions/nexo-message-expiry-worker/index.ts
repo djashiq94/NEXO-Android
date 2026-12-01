@@ -74,7 +74,7 @@ Deno.serve(async (request: Request) => {
       .from("messages")
       .delete()
       .in("id", ids)
-      .lte("expires_at", new Date().toISOString())
+      .or(cleanupFilter)
       .select("id");
     if (deleteError) throw deleteError;
 
