@@ -1,62 +1,132 @@
-# NEXO Android — Starter Project
+# NEXO — Your World. Your People.
 
-**Brand:** NEXO  
-**Tagline:** Your World. Your People.  
-**Package:** `com.nexo.community`  
-**Version:** `0.1.0`
+Android-first community platform built with Kotlin, Jetpack Compose and Supabase.
 
-## Current status
+| Item | Current value |
+|---|---|
+| Android package | `com.nexo.community` |
+| Android SDK | compile / target 35; minimum 26 |
+| App version | `0.2.0` (versionCode 2) |
+| Language / UI | Kotlin 2.x project, Jetpack Compose, Material 3 |
+| Backend | Supabase (Postgres, Auth, Storage, Realtime, Edge Functions) |
+| Firebase | Firebase Cloud Messaging integration |
+| Development branch | `main` only |
+| Build validation | GitHub Actions — Android debug APK |
 
-This is the initial Android application foundation built with Kotlin and Jetpack Compose.
+## Development rules
 
-Implemented in this starter:
-- NEXO visual identity and adaptive light/dark appearance toggle
-- Bottom navigation shell
-- Feed screen with sample posts
-- Post composer UI preview
-- Discover, Groups, Notifications and Profile screen placeholders
-- Material 3 components and responsive Compose layouts
+1. Work directly on `main`. Do not create feature branches or pull requests unless the owner explicitly asks.
+2. Work in small, reviewable increments. Each meaningful code change must trigger the Android GitHub Actions build.
+3. Do not call a task complete until the relevant build is green and its database/API behavior has been verified where possible.
+4. Inspect the current source, live Supabase schema, RLS, grants, functions and storage policies before changing a feature.
+5. Preserve existing functionality. Prefer focused patches over replacing whole files or modules.
+6. Reuse existing tables, RPCs, buckets and Edge Functions when they satisfy the requirement. Do not create duplicate infrastructure.
+7. Keep database migrations in source control and reconcile migration history with the live database before further schema changes.
+8. Never put Supabase service-role/secret keys or other credentials in Android code, Git, logs or documentation.
+9. Do not weaken RLS or broaden table grants just to make a client request work. Audit authorization at the database boundary.
+10. Update this README and the development checklist after each completed milestone.
 
-Not yet implemented:
-- Real registration/login or social sign-in
-- Backend API or database
-- Live posts, comments, reactions or sharing
-- Photo/video uploads
-- Messaging, calls or push notifications
-- Admin, moderation, payments or other advanced modules
+## Current implementation snapshot
 
-The sample feed is explicitly demo content. UI controls that require a backend are not represented as completed functionality.
+This is a live, incrementally developed application—not the original starter project. The list below reflects the source tree and live database inspection performed on 1 December 2026. A green compile is not proof that every flow has passed end-to-end runtime testing.
 
-## Requirements
+### Implemented in the current source
 
-- Android Studio with Android SDK 35
-- JDK 17
-- Gradle 8.9-compatible environment (Android Gradle Plugin 8.7.3)
+- Supabase authentication/session handling, email verification flow and password recovery UI.
+- Persistent signed-in session handling; explicit logout returns the app to the signed-out flow.
+- Profile and private-profile information repositories, profile/cover image upload paths, signed media URL helpers.
+- Privacy settings UI and repository for profile visibility, date-of-birth visibility, friend-list visibility, online/last-active visibility, discovery toggles, friend-request permission and following permission.
+- Discover/member lookup and friend/follow relationship operations (send, accept/reject, cancel, unfriend, follow/unfollow).
+- Other-member profile view using a privacy-filtered backend RPC.
+- Groups repository and UI: group creation/listing, invitations, accept/decline/revoke, member listing, role changes, member removal, leave group, invite policy and group avatar/profile operations.
+- Messaging repository and UI with text/attachment support and message actions such as reactions, edit/delete, reply/forward, pin/star, search, reports and privacy controls. Individual flows still require end-to-end verification.
+- Notification preference repository and settings UI, including message/group/friend-request/reaction/comment preferences and quiet-hours schedule controls.
+- Home connected to a Supabase-backed text-post feed: create, visibility, load/refresh, reaction and delete.
+- Post comment submission and comment-list retrieval UI; comment retrieval uses the `nexo_posts_get_comments` RPC.
+- Presence lifecycle integration and Firebase Cloud Messaging device-token integration.
 
-## Build
+### Live Supabase inventory observed
 
-Open this folder in Android Studio, allow Gradle sync, then use:
+- 33 tables in the `public` schema; all 33 had RLS enabled at audit time.
+- The database contains profile/privacy, consent, friend/follow, messaging, groups/invitations, notification preferences, device/push queue, encryption, moderation/admin and post/comment/reaction tables.
+- `posts`, `post_comments` and `post_reactions` existed and had zero rows at the time of inspection.
+- Private buckets previously established for profile, group and message media: `nexo-profile-media`, `nexo-group-media`, `nexo-message-media`.
+- Edge Functions previously identified: `nexo-registration-check` and `nexo-push-worker`. Their current deployed versions and runtime health must be checked during the relevant phase.
+
+### Important gaps / audit findings
+
+- The README was still describing the original starter app and was materially stale; this document replaces that description.
+- The recoverable historical Master Development Report is v1.1, but it is a summary rather than a verbatim archive of all 97 requested history items. The complete 200-question specification and 89-requirement list were not recovered in the available history search. Do not invent missing requirements; continue preserving every requirement that is available and reconcile the complete source documents if they are later supplied or found.
+- The Supabase migration-history listing returned only `20261201102602_nexo_posts_comments_read`, while the repository contains `20261201120000_posts_foundation.sql` and the live post tables/functions exist. Treat this as migration-history drift to reconcile before additional schema changes; do not blindly reapply migrations.
+- Supabase Security Advisor reported 84 authenticated-executable `SECURITY DEFINER` functions, 20 RLS-enabled tables with no policies, and leaked-password protection disabled. These are audit findings, not proof that every object is exploitable: inspect function authorization, table grants and intended private-schema access individually. Do not blanket-revoke or add broad policies.
+- Performance Advisor also reported RLS init-plan opportunities, unindexed foreign keys, a duplicate index and unused indexes. Do not drop indexes without workload evidence.
+- Privacy settings currently expose a `custom` friend-list visibility value, but the app explicitly says custom audience management is not implemented.
+- The post feature currently supports text; post photo/video attachments, edit, share, reporting/moderation and a complete comment-management experience remain to be implemented or verified.
+- Existing database rows are test data. Do not delete or modify user data during audits.
+
+## Master development roadmap
+
+Work through one step at a time. At the end of each step: build, inspect the relevant database/API behavior, record test evidence, update this checklist, then proceed.
+
+| Step | Scope | Exit criteria | Status |
+|---|---|---|---|
+| 1 | **Foundation verification and privacy/security audit** — reconcile source/history, verify auth/session, profile/privacy and relationship authorization; inspect grants/RLS and SECURITY DEFINER RPCs; verify current Groups/Messaging/Notifications/Posts wiring. | Baseline matrix, confirmed critical flows, prioritized security findings, no regressions; any fix gets a green build and verified SQL/API behavior. | **In progress** |
+| 2 | **Finish core profile and social privacy** — custom friend-list audience if supported by the approved requirements/schema; profile/private-info edit and media behavior; relationship edge cases. | Every visible setting persists and is enforced for a second user, including denied cases. | Planned |
+| 3 | **Complete Posts and Home Feed** — photo/video attachments with secure post-media storage, edit, share, full comment actions, reaction consistency, pagination/refresh and moderation/report hooks. | Two-account visibility tests; upload/view/delete authorization; feed/comment/reaction tests; green build. | Planned |
+| 4 | **Complete Groups** — verify create/invite/accept/decline/leave, roles, removal, avatar, privacy and group conversations against live backend. | Member/role matrix and two-account end-to-end tests; unauthorized actions denied. | Planned |
+| 5 | **Complete Messaging** — validate delivery/read receipts, attachments, reactions, edit/delete, reply/forward, pins/stars, search, reports, mute/privacy and encryption state. | Two-account and multi-device tests; no cross-conversation data exposure; documented encryption limitations. | Planned |
+| 6 | **Notifications and presence** — verify FCM token lifecycle, push-worker delivery, preference filtering, quiet hours/timezones, mute settings and online/last-active privacy. | Device-token and delivery tests; every preference demonstrably affects delivery; presence respects visibility. | Planned |
+| 7 | **Events and RSVP** — schema only after requirements and data model review; create/edit/delete, invitations, RSVP, calendar/map details and privacy. | End-to-end event lifecycle and access-control tests. | Planned |
+| 8 | **Albums, memories and media library** — private storage, ownership, sharing/audience, upload lifecycle, metadata and deletion. | Two-account access tests and safe storage cleanup. | Planned |
+| 9 | **Administration and moderation** — platform-admin authorization, reports, review actions, audit history, suspension/appeals and abuse controls. | Admin-only access proven; immutable/auditable actions; ordinary users denied. | Planned |
+| 10 | **Hardening, QA and release readiness** — resolve security findings, performance/index review, accessibility, crash/error handling, backup/recovery, privacy/legal review, signing and release pipeline. | Release checklist passed; no unresolved critical/high security issues; signed release build verified. | Planned |
+
+## Step 1 — active work checklist
+
+- [x] Review the recoverable Master Development Report v1.1 summary and NEXO project decisions.
+- [x] Inspect the current `main` tree, recent commits, Android build workflow and latest build result.
+- [x] Inspect live public tables, RLS status, migration history and Security/Performance Advisor findings.
+- [x] Inspect current privacy UI/repository and core profile policies/grants.
+- [ ] Reconcile repository migrations with the live database without reapplying existing DDL.
+- [ ] Audit each high-impact `SECURITY DEFINER` RPC used by Auth, Profiles/Privacy, Friends, Posts, Groups, Messaging and Notifications.
+- [ ] Verify table grants and intentional no-policy tables; document why each is private or add only the narrowly required policy.
+- [ ] Run a focused two-account acceptance test matrix for auth, profile/privacy, friend/follow, groups, messaging, notifications and posts.
+- [ ] Fix only confirmed defects, one at a time, with a green Android build after each code increment.
+
+## Build and test
+
+Local debug build (Android SDK 35, JDK 17):
 
 ```bash
 ./gradlew assembleDebug
 ```
 
-If a Gradle wrapper is not present, let Android Studio generate/download the compatible Gradle wrapper, or run the build from an installed Gradle 8.9 environment.
+Debug APK output:
 
-Expected debug APK output:
+```
+app/build/outputs/apk/debug/app-debug.apk
+```
 
-`app/build/outputs/apk/debug/app-debug.apk`
+GitHub Actions is the current build gate. Latest verified run at the time this README was updated:
 
-## Next engineering milestones
+- Run: [#187 — Fix comment count label interpolation](https://github.com/djashiq94/NEXO-Android/actions/runs/46627416036)
+- Commit: `e88599e5e0af1b8c95663bae66f8732d0a5bb0b2`
+- Result: **success**
 
-1. Add backend contract and environment configuration.
-2. Implement authentication, verification and account recovery.
-3. Implement profiles, privacy and social connections.
-4. Implement real feed, posts, comments, reactions and media storage.
-5. Add messaging, notifications and groups.
-6. Add events, memories and remaining product modules.
-7. Implement administration, moderation, security and analytics.
-8. Add integration, accessibility, security and performance tests.
-9. Configure signing and release builds.
+A successful Android build validates compilation and packaging; it does not replace device-level, multi-account, backend authorization, push-delivery or release-signing tests.
 
-Do not ship a production release until authentication, authorization, privacy, backend integration and security testing are complete.
+## Product decisions to preserve
+
+- Product name: **NEXO**; tagline: **Your World. Your People.**
+- Android-first delivery; current project is Kotlin + Jetpack Compose.
+- Visual identity: blue `#356AE6`, purple `#7652D6`, teal `#16A6A1`; light/dark appearance follows device setting with user override.
+- Official launcher emblem is the approved text-free blue/green/orange interconnected-people mark on a deep navy/blue background.
+- Keep users signed in across app restarts until they explicitly log out.
+- Registration requires first name, last name, international mobile number, date of birth, email and password; email confirmation is mandatory. Mobile OTP remains deferred.
+- Duplicate email/mobile checks must be backed by server-side uniqueness safeguards; do not leak account-existence information unnecessarily.
+- Use a single development branch, `main`, unless the owner explicitly changes this instruction.
+- Preserve existing RLS, least-privilege grants and private media access; never expose service-role credentials in the Android app.
+
+## Documentation status
+
+This README is the current working roadmap and implementation ledger. It is not a substitute for the missing verbatim 200-question specification, 89-requirement list or complete 97-item conversation archive. When those source artifacts are recovered, merge them into a traceable requirement-to-feature-to-test matrix without removing or silently changing existing decisions.
