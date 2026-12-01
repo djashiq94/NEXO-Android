@@ -28,6 +28,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -484,21 +485,27 @@ fun OtherUserProfileScreen(
     // Observe live online presence and retrieve last-seen
     // information when the member is offline.
     LaunchedEffect(userId) {
+        // Load last-seen immediately instead of waiting for the first
+        // Realtime presence event to arrive.
+        lastActiveAt = PresenceRepository.getLastActive(userId)
+
         try {
             PresenceRepository.observeOnlineStatus(userId).collect { online ->
-
                 isMemberOnline = online
 
-                if (online) {
-                    lastActiveAt = null
+                lastActiveAt = if (online) {
+                    null
                 } else {
-                    lastActiveAt =
-                        PresenceRepository.getLastActive(userId)
+                    PresenceRepository.getLastActive(userId)
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
+            // Realtime can fail independently of the last-seen RPC.
+            // Keep the timestamp visible when the privacy rules allow it.
             isMemberOnline = false
-            lastActiveAt = null
+            lastActiveAt = PresenceRepository.getLastActive(userId)
         }
     }
 
@@ -1119,7 +1126,11 @@ private fun formatNexoLastSeen(timestamp: String?): String {
     }
 
     return try {
-        val instant = Instant.parse(timestamp)
+        val instant = try {
+            Instant.parse(timestamp)
+        } catch (_: Exception) {
+            java.time.OffsetDateTime.parse(timestamp).toInstant()
+        }
 
         val formatter = DateTimeFormatter.ofPattern(
             "dd MMM yyyy, hh:mm a",
