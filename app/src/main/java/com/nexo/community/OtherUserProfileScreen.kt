@@ -1,3 +1,4 @@
+
 package com.nexo.community
 
 import android.graphics.Bitmap
@@ -32,6 +33,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.URL
+import java.util.Locale
 
 @Composable
 fun OtherUserProfileScreen(
@@ -85,6 +87,62 @@ fun OtherUserProfileScreen(
 
     val scope = rememberCoroutineScope()
 
+    // Convert technical backend errors into safe messages.
+    fun friendlyError(
+        rawMessage: String?,
+        fallback: String
+    ): String {
+        val raw = rawMessage.orEmpty()
+        val normalized = raw.lowercase(Locale.ROOT)
+
+        return when {
+            normalized.contains("not accepting private messages") ||
+            normalized.contains("cannot send private messages") ||
+            normalized.contains("friends only") -> {
+                "This member isn't accepting private messages from you. You can send a friend request or check back later."
+            }
+
+            normalized.contains("recipient") &&
+            normalized.contains("privacy") -> {
+                "This member's messaging privacy settings don't allow this conversation."
+            }
+
+            normalized.contains("blocked") -> {
+                "This conversation isn't available."
+            }
+
+            normalized.contains("permission denied") ||
+            normalized.contains("row-level security") ||
+            normalized.contains("unauthorized") ||
+            normalized.contains("forbidden") -> {
+                "You don't currently have permission to start this conversation."
+            }
+
+            normalized.contains("network") ||
+            normalized.contains("timeout") ||
+            normalized.contains("connection") -> {
+                "Unable to connect. Please check your internet connection and try again."
+            }
+
+            normalized.contains("jwt") ||
+            normalized.contains("token") ||
+            normalized.contains("authorization") ||
+            normalized.contains("bearer") ||
+            normalized.contains("http method") ||
+            normalized.contains("headers") ||
+            normalized.contains("postgrest") ||
+            normalized.contains("supabase") ||
+            normalized.contains("https://") ||
+            normalized.contains("http://") -> {
+                fallback
+            }
+
+            raw.isBlank() -> fallback
+
+            else -> fallback
+        }
+    }
+
     fun loadProfile() {
         scope.launch {
             isLoading = true
@@ -123,10 +181,10 @@ fun OtherUserProfileScreen(
                             ProfileRepository.getOutgoingFriendRequestId(
                                 receiverId = userId
                             )
-                    } catch (e: Exception) {
+                    } catch (_: Exception) {
                         outgoingRequestId = null
                         errorMessage =
-                            e.message ?: "Unable to load the pending friend request."
+                            "Unable to load the pending friend request."
                     }
                 }
 
@@ -169,10 +227,10 @@ fun OtherUserProfileScreen(
                         }
                 }
 
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 profile = null
                 errorMessage =
-                    e.message ?: "Unable to load this member's profile."
+                    "Unable to load this member's profile. Please try again."
             } finally {
                 isLoading = false
             }
@@ -216,14 +274,17 @@ fun OtherUserProfileScreen(
                         otherUserName
                     )
                 } else {
-                    errorMessage =
-                        result.error
-                            ?: "Unable to start this conversation. The member may not accept messages."
+                    errorMessage = friendlyError(
+                        result.error,
+                        "Unable to start this conversation. Please try again later."
+                    )
                 }
 
             } catch (e: Exception) {
-                errorMessage =
-                    e.message ?: "Unable to start this conversation."
+                errorMessage = friendlyError(
+                    e.message,
+                    "Unable to start this conversation. Please try again later."
+                )
             } finally {
                 isMessagingLoading = false
             }
@@ -249,9 +310,8 @@ fun OtherUserProfileScreen(
                     errorMessage = result.status
                 }
 
-            } catch (e: Exception) {
-                errorMessage =
-                    e.message ?: "Unable to send friend request."
+            } catch (_: Exception) {
+                errorMessage = "Unable to send friend request."
             } finally {
                 isActionLoading = false
             }
@@ -278,9 +338,8 @@ fun OtherUserProfileScreen(
                     errorMessage = result.status
                 }
 
-            } catch (e: Exception) {
-                errorMessage =
-                    e.message ?: "Unable to cancel friend request."
+            } catch (_: Exception) {
+                errorMessage = "Unable to cancel friend request."
             } finally {
                 isActionLoading = false
             }
@@ -317,9 +376,8 @@ fun OtherUserProfileScreen(
                     errorMessage = result.status
                 }
 
-            } catch (e: Exception) {
-                errorMessage =
-                    e.message ?: "Unable to respond to friend request."
+            } catch (_: Exception) {
+                errorMessage = "Unable to respond to friend request."
             } finally {
                 isActionLoading = false
             }
@@ -344,9 +402,8 @@ fun OtherUserProfileScreen(
                     errorMessage = result.status
                 }
 
-            } catch (e: Exception) {
-                errorMessage =
-                    e.message ?: "Unable to follow this member."
+            } catch (_: Exception) {
+                errorMessage = "Unable to follow this member."
             } finally {
                 isActionLoading = false
             }
@@ -371,9 +428,8 @@ fun OtherUserProfileScreen(
                     errorMessage = result.status
                 }
 
-            } catch (e: Exception) {
-                errorMessage =
-                    e.message ?: "Unable to unfollow this member."
+            } catch (_: Exception) {
+                errorMessage = "Unable to unfollow this member."
             } finally {
                 isActionLoading = false
             }
@@ -400,9 +456,8 @@ fun OtherUserProfileScreen(
                     errorMessage = result.status
                 }
 
-            } catch (e: Exception) {
-                errorMessage =
-                    e.message ?: "Unable to unfriend this member."
+            } catch (_: Exception) {
+                errorMessage = "Unable to unfriend this member."
             } finally {
                 isActionLoading = false
             }
