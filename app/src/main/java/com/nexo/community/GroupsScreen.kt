@@ -1,5 +1,11 @@
 package com.nexo.community
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -15,8 +21,48 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import kotlin.math.max
+
+
+private suspend fun prepareGroupAvatar(context: Context, uri: Uri): ByteArray =
+    withContext(Dispatchers.IO) {
+        val source = context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it)
+        } ?: throw IllegalStateException("Android could not read this photo.")
+
+        val scale = minOf(1f, 1280f / max(source.width, source.height))
+        val bitmap = if (scale < 1f) {
+            Bitmap.createScaledBitmap(
+                source,
+                (source.width * scale).toInt().coerceAtLeast(1),
+                (source.height * scale).toInt().coerceAtLeast(1),
+                true
+            )
+        } else source
+
+        var quality = 86
+        var bytes: ByteArray
+        do {
+            val output = ByteArrayOutputStream()
+            bitmap.compress(Bitmap.CompressFormat.JPEG, quality, output)
+            bytes = output.toByteArray()
+            quality -= 8
+        } while (bytes.size > 5 * 1024 * 1024 && quality >= 46)
+
+        if (bitmap !== source) bitmap.recycle()
+        source.recycle()
+
+        require(bytes.size <= 5 * 1024 * 1024) {
+            "Please choose a smaller group photo."
+        }
+        bytes
+    }
 
 @Composable
 fun GroupsScreen(onOpenGroup: (String, String) -> Unit) {
@@ -226,6 +272,38 @@ private fun GroupManagementDialog(
     var loading by remember { mutableStateOf(true) }
     var working by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var avatarPath by remember(group.conversation.id) { mutableStateOf(group.conversation.avatarPath) }
+    val context = LocalContext.current
+
+    val avatarPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                working = true
+                error = null
+                try {
+                    val imageBytes = prepareGroupAvatar(context, uri)
+                    val uploadedPath = GroupRepository.uploadGroupAvatar(
+                        group.conversation.id,
+                        imageBytes
+                    )
+                    GroupRepository.updateGroupProfile(
+                        group.conversation.id,
+                        title,
+                        description,
+                        uploadedPath
+                    )
+                    avatarPath = uploadedPath
+                    onChanged()
+                } catch (e: Exception) {
+                    error = e.message ?: "Group photo could not be uploaded."
+                } finally {
+                    working = false
+                }
+            }
+        }
+    }
 
     suspend fun reload() {
         loading = true
@@ -276,6 +354,18 @@ private fun GroupManagementDialog(
                         minLines = 2,
                         enabled = !working
                     )
+                    OutlinedButton(
+                        onClick = { avatarPicker.launch("image/*") },
+                        enabled = !working,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (avatarPath == null) "Add group photo" else "Change group photo")
+                    }
+                    Text(
+                        "Group photos are stored privately and are only accessible to active group members.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     Button(
                         onClick = {
                             scope.launch {
@@ -286,7 +376,7 @@ private fun GroupManagementDialog(
                                         group.conversation.id,
                                         title,
                                         description,
-                                        group.conversation.avatarPath
+                                        avatarPath
                                     )
                                     onChanged()
                                 } catch (e: Exception) {
