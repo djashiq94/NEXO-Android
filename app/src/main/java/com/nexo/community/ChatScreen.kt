@@ -1,5 +1,6 @@
 package com.nexo.community
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.statusBarsPadding
 import kotlinx.coroutines.launch
 
 @Composable
@@ -54,6 +56,11 @@ fun ChatScreen(
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
 
+    // Handle Android system back button and gesture.
+    BackHandler {
+        onBack()
+    }
+
     suspend fun loadConversation() {
         isLoading = messages.isEmpty()
         errorMessage = null
@@ -67,12 +74,40 @@ fun ChatScreen(
             )
 
             if (result.success) {
-                messages.clear()
-                messages.addAll(result.data.orEmpty())
+                val loadedMessages = result.data.orEmpty()
 
+                messages.clear()
+                messages.addAll(loadedMessages)
+
+                // Mark the conversation as read.
                 MessagingRepository.markConversationRead(
                     conversationId
                 )
+
+                // Mark incoming messages as delivered and read.
+                val myUserId = currentUserId
+
+                if (!myUserId.isNullOrBlank()) {
+                    loadedMessages
+                        .filter {
+                            it.senderId != null &&
+                            it.senderId != myUserId
+                        }
+                        .forEach { message ->
+                            try {
+                                MessagingRepository.markMessageDelivered(
+                                    message.id
+                                )
+
+                                MessagingRepository.markMessageRead(
+                                    message.id
+                                )
+                            } catch (_: Exception) {
+                                // Keep message loading working
+                                // even if receipt updates fail.
+                            }
+                        }
+                }
             } else {
                 errorMessage = result.error
                     ?: "Unable to load messages. Please try again."
@@ -103,15 +138,21 @@ fun ChatScreen(
             .background(MaterialTheme.colorScheme.background)
     ) {
 
-        // Chat header
+        // Chat header with status-bar spacing.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .statusBarsPadding()
                 .background(MaterialTheme.colorScheme.surface)
-                .padding(horizontal = 8.dp, vertical = 10.dp),
+                .padding(
+                    horizontal = 8.dp,
+                    vertical = 6.dp
+                ),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) {
+            IconButton(
+                onClick = onBack
+            ) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Back"
@@ -151,7 +192,7 @@ fun ChatScreen(
 
         HorizontalDivider()
 
-        // Message history
+        // Message history.
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -231,18 +272,38 @@ fun ChatScreen(
 
                                     Spacer(Modifier.height(4.dp))
 
-                                    Text(
-                                        message.createdAt
-                                            ?.substringAfter("T")
-                                            ?.take(5)
-                                            ?: "",
-                                        color = if (isMine) {
-                                            Color.White.copy(alpha = 0.75f)
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.End,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            message.createdAt
+                                                ?.substringAfter("T")
+                                                ?.take(5)
+                                                ?: "",
+                                            color = if (isMine) {
+                                                Color.White.copy(alpha = 0.75f)
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            style = MaterialTheme.typography.labelSmall
+                                        )
+
+                                        // Basic sent indicator.
+                                        // Delivered/read status will be
+                                        // connected to receipt records next.
+                                        if (isMine) {
+                                            Spacer(Modifier.width(5.dp))
+
+                                            Text(
+                                                "✓",
+                                                color = Color.White.copy(alpha = 0.85f),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -263,7 +324,7 @@ fun ChatScreen(
             )
         }
 
-        // Message composer
+        // Message composer.
         HorizontalDivider()
 
         Row(
@@ -271,7 +332,10 @@ fun ChatScreen(
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surface)
                 .navigationBarsPadding()
-                .padding(horizontal = 10.dp, vertical = 9.dp),
+                .padding(
+                    horizontal = 10.dp,
+                    vertical = 9.dp
+                ),
             verticalAlignment = Alignment.CenterVertically
         ) {
             OutlinedTextField(
