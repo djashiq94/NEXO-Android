@@ -24,6 +24,8 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun MessagesScreen(
+    openConversationId: String? = null,
+    onNotificationConversationHandled: () -> Unit = {},
     onOpenConversation: (NexoConversationSummary) -> Unit
 ) {
     val conversations = remember { mutableStateListOf<NexoConversationSummary>() }
@@ -102,6 +104,20 @@ fun MessagesScreen(
 
     LaunchedEffect(showArchived) {
         refreshInbox()
+    }
+
+    LaunchedEffect(openConversationId, isLoading, conversations.size, hasMore) {
+        val targetId = openConversationId ?: return@LaunchedEffect
+        if (showArchived || isLoading) return@LaunchedEffect
+        val match = conversations.firstOrNull { it.conversationId == targetId }
+        if (match != null) {
+            onOpenConversation(match)
+            onNotificationConversationHandled()
+        } else if (hasMore && !isLoadingMore) {
+            loadInboxPage(reset = false)
+        } else if (!hasMore) {
+            onNotificationConversationHandled()
+        }
     }
 
     val filteredConversations = conversations.filter { conversation ->
