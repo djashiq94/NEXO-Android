@@ -170,4 +170,4 @@ This README is the current working roadmap and implementation ledger. Restrict f
 - Sender receives no notice or Message Request status revealing Restrict.
 - Unrestrict restores ordinary messaging immediately without a Message Request acceptance step.
 - Restrict does not create/repurpose Message Requests. Genuine non-friend requests remain governed by existing privacy rules. Block still prevents messaging.
-- Supabase migration: `20261201213000_nexo_discreet_restrict_friend_messaging.sql`. Two-account runtime verification remains required.
+- Supabase migration: `20261201164809_nexo_discreet_restrict_friend_messaging.sql`. Two-account runtime verification remains required.
