@@ -1,3 +1,4 @@
+
 package com.nexo.community
 
 import androidx.activity.compose.BackHandler
@@ -20,8 +21,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.statusBarsPadding
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 @Composable
 fun ChatScreen(
@@ -29,11 +30,15 @@ fun ChatScreen(
     otherUserName: String,
     onBack: () -> Unit
 ) {
-    val messages = remember {
+    val messages = remember(conversationId) {
         mutableStateListOf<NexoMessageRow>()
     }
 
-    var currentUserId by remember {
+    val messageReceipts = remember(conversationId) {
+        mutableStateMapOf<String, NexoMessageReceiptRow>()
+    }
+
+    var currentUserId by remember(conversationId) {
         mutableStateOf<String?>(null)
     }
 
@@ -56,9 +61,67 @@ fun ChatScreen(
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
 
-    // Handle Android system back button and gesture.
     BackHandler {
         onBack()
+    }
+
+    fun safeError(raw: String?, fallback: String): String {
+        val value = raw.orEmpty().lowercase(Locale.ROOT)
+
+        return when {
+            value.contains("network") ||
+            value.contains("timeout") ||
+            value.contains("connection") ->
+                "Please check your internet connection and try again."
+
+            value.contains("jwt") ||
+            value.contains("token") ||
+            value.contains("authorization") ||
+            value.contains("bearer") ||
+            value.contains("headers") ||
+            value.contains("postgrest") ||
+            value.contains("supabase") ||
+            value.contains("https://") ||
+            value.contains("http://") ||
+            value.contains("row-level security") ||
+            value.contains("permission denied") ->
+                fallback
+
+            else -> fallback
+        }
+    }
+
+    suspend fun refreshMessageReceipts(
+        loadedMessages: List<NexoMessageRow>
+    ) {
+        val myUserId = currentUserId ?: return
+
+        val messageIds = loadedMessages
+            .filter { it.senderId == myUserId }
+            .map { it.id }
+            .distinct()
+
+        if (messageIds.isEmpty()) {
+            messageReceipts.clear()
+            return
+        }
+
+        try {
+            val result =
+                MessagingRepository.loadMessageReceipts(messageIds)
+
+            if (result.success) {
+                messageReceipts.clear()
+
+                result.data.orEmpty()
+                    .filter { it.userId != myUserId }
+                    .forEach { receipt ->
+                        messageReceipts[receipt.messageId] = receipt
+                    }
+            }
+        } catch (_: Exception) {
+            // Receipt loading must never interrupt messaging.
+        }
     }
 
     suspend fun loadConversation() {
@@ -103,18 +166,23 @@ fun ChatScreen(
                                     message.id
                                 )
                             } catch (_: Exception) {
-                                // Keep message loading working
-                                // even if receipt updates fail.
+                                // Keep message loading working.
                             }
                         }
                 }
+
+                // Load actual receipt status for outgoing messages.
+                refreshMessageReceipts(loadedMessages)
+
             } else {
-                errorMessage = result.error
-                    ?: "Unable to load messages. Please try again."
+                errorMessage = safeError(
+                    result.error,
+                    "Unable to load messages. Please try again."
+                )
             }
-        } catch (e: Exception) {
-            errorMessage = e.message
-                ?: "Unable to load this conversation."
+        } catch (_: Exception) {
+            errorMessage =
+                "Unable to load this conversation. Please try again."
         } finally {
             isLoading = false
         }
@@ -138,7 +206,7 @@ fun ChatScreen(
             .background(MaterialTheme.colorScheme.background)
     ) {
 
-        // Chat header with status-bar spacing.
+        // Chat header with Android status-bar spacing.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -233,76 +301,95 @@ fun ChatScreen(
                             val isMine =
                                 message.senderId == currentUserId
 
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement =
-                                    if (isMine) Arrangement.End
-                                    else Arrangement.Start
+                            val receipt =
+                                if (isMine) {
+                                    messageReceipts[message.id]
+                                } else {
+                                    null
+                                }
+
+                            val receiptTextColor =
+                                when {
+                                    receipt?.readAt != null ->
+                                        Color(0xFF16A6A1)
+
+                                    receipt?.deliveredAt != null ->
+                                        Color.White.copy(alpha = 0.9f)
+
+                                    else ->
+                                        Color.White.copy(alpha = 0.75f)
+                                }
+
+                            val receiptSymbol =
+                                when {
+                                    receipt?.deliveredAt != null -> "✓✓"
+                                    else -> "✓"
+                                }
+
+                            Column(
+                                modifier = Modifier
+                                    .widthIn(max = 300.dp)
+                                    .background(
+                                        color = if (isMine) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceVariant
+                                        },
+                                        shape = RoundedCornerShape(
+                                            topStart = 17.dp,
+                                            topEnd = 17.dp,
+                                            bottomStart = if (isMine) 17.dp else 4.dp,
+                                            bottomEnd = if (isMine) 4.dp else 17.dp
+                                        )
+                                    )
+                                    .padding(
+                                        horizontal = 14.dp,
+                                        vertical = 10.dp
+                                    )
+                                    .align(
+                                        if (isMine) Alignment.End
+                                        else Alignment.Start
+                                    )
                             ) {
-                                Column(
-                                    modifier = Modifier
-                                        .widthIn(max = 300.dp)
-                                        .background(
-                                            color = if (isMine) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.surfaceVariant
-                                            },
-                                            shape = RoundedCornerShape(
-                                                topStart = 17.dp,
-                                                topEnd = 17.dp,
-                                                bottomStart = if (isMine) 17.dp else 4.dp,
-                                                bottomEnd = if (isMine) 4.dp else 17.dp
-                                            )
-                                        )
-                                        .padding(
-                                            horizontal = 14.dp,
-                                            vertical = 10.dp
-                                        )
+                                Text(
+                                    message.body.orEmpty(),
+                                    color = if (isMine) {
+                                        Color.White
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    style = MaterialTheme.typography.bodyLarge
+                                )
+
+                                Spacer(Modifier.height(4.dp))
+
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.End,
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
-                                        message.body.orEmpty(),
+                                        message.createdAt
+                                            ?.substringAfter("T")
+                                            ?.take(5)
+                                            ?: "",
                                         color = if (isMine) {
-                                            Color.White
+                                            Color.White.copy(alpha = 0.75f)
                                         } else {
                                             MaterialTheme.colorScheme.onSurfaceVariant
                                         },
-                                        style = MaterialTheme.typography.bodyLarge
+                                        style = MaterialTheme.typography.labelSmall
                                     )
 
-                                    Spacer(Modifier.height(4.dp))
+                                    if (isMine) {
+                                        Spacer(Modifier.width(5.dp))
 
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.End,
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
                                         Text(
-                                            message.createdAt
-                                                ?.substringAfter("T")
-                                                ?.take(5)
-                                                ?: "",
-                                            color = if (isMine) {
-                                                Color.White.copy(alpha = 0.75f)
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                            },
-                                            style = MaterialTheme.typography.labelSmall
+                                            receiptSymbol,
+                                            color = receiptTextColor,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold
                                         )
-
-                                        // Basic sent indicator.
-                                        // Delivered/read status will be
-                                        // connected to receipt records next.
-                                        if (isMine) {
-                                            Spacer(Modifier.width(5.dp))
-
-                                            Text(
-                                                "✓",
-                                                color = Color.White.copy(alpha = 0.85f),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
                                     }
                                 }
                             }
@@ -382,12 +469,14 @@ fun ChatScreen(
                                     messageDraft = ""
                                     loadConversation()
                                 } else {
-                                    errorMessage = result.error
-                                        ?: "Message could not be sent."
+                                    errorMessage = safeError(
+                                        result.error,
+                                        "Message could not be sent. Please try again."
+                                    )
                                 }
-                            } catch (e: Exception) {
-                                errorMessage = e.message
-                                    ?: "Message could not be sent."
+                            } catch (_: Exception) {
+                                errorMessage =
+                                    "Message could not be sent. Please try again."
                             } finally {
                                 isSending = false
                             }
