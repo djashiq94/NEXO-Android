@@ -93,6 +93,21 @@ object GroupRepository {
             .decodeList<NexoGroupInvitation>()
     }
 
+    suspend fun currentMemberRole(conversationId: String): String? {
+        val userId = requireUserId()
+        require(conversationId.isNotBlank()) { "Invalid group." }
+        return NexoSupabase.client.from("conversation_members")
+            .select {
+                filter {
+                    eq("conversation_id", conversationId)
+                    eq("user_id", userId)
+                }
+            }
+            .decodeList<NexoGroupMemberRow>()
+            .firstOrNull { it.leftAt == null }
+            ?.memberRole
+    }
+
     suspend fun loadGroupMembers(conversationId: String): List<NexoGroupMemberDetails> {
         requireUserId()
         require(conversationId.isNotBlank()) { "Invalid group." }
