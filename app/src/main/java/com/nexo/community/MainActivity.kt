@@ -221,6 +221,13 @@ private fun NexoApp(
     val systemDark = isSystemInDarkTheme()
 
     var selected by remember { mutableStateOf(Tab.Home) }
+
+    // Notification taps must open the Messages tab before its inbox can
+    // resolve the target conversation, including when the app was on Home.
+    LaunchedEffect(notificationConversationId) {
+        if (notificationConversationId != null) selected = Tab.Messages
+    }
+
     var moreMenuExpanded by remember { mutableStateOf(false) }
     var dark by remember { mutableStateOf(systemDark) }
 
