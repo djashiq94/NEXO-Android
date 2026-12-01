@@ -1,4 +1,3 @@
-
 package com.nexo.community
 
 import android.Manifest
@@ -14,11 +13,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -175,6 +174,15 @@ private fun NexoApp(
         mutableStateOf<String?>(null)
     }
 
+    // Active direct conversation
+    var selectedConversationId by remember {
+        mutableStateOf<String?>(null)
+    }
+
+    var selectedConversationUserName by remember {
+        mutableStateOf("")
+    }
+
     var authUiState by remember {
         mutableStateOf(AuthUiState.Loading)
     }
@@ -194,12 +202,10 @@ private fun NexoApp(
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
 
-    // Prevent repeated permission requests during the same app session.
     var notificationPermissionRequested by remember {
         mutableStateOf(false)
     }
 
-    // Android notification permission launcher.
     val notificationPermissionLauncher =
         rememberLauncherForActivityResult(
             contract = ActivityResultContracts.RequestPermission()
@@ -217,10 +223,8 @@ private fun NexoApp(
                 is SessionStatus.Authenticated -> {
                     authUiState = AuthUiState.SignedIn
 
-                    // Retrieve and register the current FCM token.
                     NexoPushManager.syncToken(context.applicationContext)
 
-                    // Request notification permission on Android 13+.
                     if (
                         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                         !notificationPermissionRequested
@@ -245,6 +249,8 @@ private fun NexoApp(
                     editingProfile = false
                     editingPrivacySettings = false
                     selectedMemberUserId = null
+                    selectedConversationId = null
+                    selectedConversationUserName = ""
                     legalDocument = null
                 }
 
@@ -294,6 +300,7 @@ private fun NexoApp(
                         editingProfile = false
                         editingPrivacySettings = false
                         selectedMemberUserId = null
+                        selectedConversationId = null
                         onPasswordRecoveryCompleted()
                     }
                 )
@@ -306,6 +313,7 @@ private fun NexoApp(
                     editingProfile = false
                     editingPrivacySettings = false
                     selectedMemberUserId = null
+                    selectedConversationId = null
                     onContinueAfterVerification()
                 }
             }
@@ -322,6 +330,7 @@ private fun NexoApp(
                         editingProfile = false
                         editingPrivacySettings = false
                         selectedMemberUserId = null
+                        selectedConversationId = null
                     }
                 )
             }
@@ -334,6 +343,7 @@ private fun NexoApp(
                     bottomBar = {
                         if (
                             selectedMemberUserId == null &&
+                            selectedConversationId == null &&
                             legalDocument == null &&
                             !editingPrivacySettings
                         ) {
@@ -346,6 +356,7 @@ private fun NexoApp(
                                             editingProfile = false
                                             editingPrivacySettings = false
                                             selectedMemberUserId = null
+                                            selectedConversationId = null
                                         },
                                         icon = {
                                             Icon(
@@ -374,10 +385,27 @@ private fun NexoApp(
                     Column(
                         Modifier
                             .fillMaxSize()
-                            .padding(padding)
+                            .padding(
+                                if (selectedConversationId != null) {
+                                    PaddingValues(0.dp)
+                                } else {
+                                    padding
+                                }
+                            )
                     ) {
 
-                        if (editingPrivacySettings) {
+                        if (selectedConversationId != null) {
+
+                            ChatScreen(
+                                conversationId = selectedConversationId!!,
+                                otherUserName = selectedConversationUserName,
+                                onBack = {
+                                    selectedConversationId = null
+                                    selectedConversationUserName = ""
+                                }
+                            )
+
+                        } else if (editingPrivacySettings) {
 
                             PrivacySettingsScreen(
                                 onBack = {
@@ -430,6 +458,17 @@ private fun NexoApp(
                                     FriendsScreen(
                                         onOpenMemberProfile = { memberUserId ->
                                             selectedMemberUserId = memberUserId
+                                        },
+                                        onOpenConversation = { conversationId, friend ->
+                                            selectedConversationId = conversationId
+                                            selectedConversationUserName =
+                                                listOf(
+                                                    friend.firstName,
+                                                    friend.lastName
+                                                )
+                                                    .filter { it.isNotBlank() }
+                                                    .joinToString(" ")
+                                                    .ifBlank { "NEXO Member" }
                                         }
                                     )
                                 }
