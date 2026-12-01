@@ -1,4 +1,3 @@
-
 package com.nexo.community
 
 import android.graphics.Bitmap
@@ -16,6 +15,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -36,7 +36,8 @@ import java.net.URL
 @Composable
 fun OtherUserProfileScreen(
     userId: String,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenConversation: (String, String) -> Unit = { _, _ -> }
 ) {
     var profile by remember(userId) {
         mutableStateOf<NexoOtherMemberProfile?>(null)
@@ -55,6 +56,10 @@ fun OtherUserProfileScreen(
     }
 
     var isActionLoading by remember {
+        mutableStateOf(false)
+    }
+
+    var isMessagingLoading by remember {
         mutableStateOf(false)
     }
 
@@ -97,7 +102,6 @@ fun OtherUserProfileScreen(
                 incomingRequestId = null
                 outgoingRequestId = null
 
-                // Retrieve the incoming request ID when one exists.
                 if (loadedProfile.incomingRequestPending) {
                     try {
                         val requests =
@@ -113,7 +117,6 @@ fun OtherUserProfileScreen(
                     }
                 }
 
-                // Retrieve the outgoing request ID when one exists.
                 if (loadedProfile.outgoingRequestPending) {
                     try {
                         outgoingRequestId =
@@ -127,7 +130,6 @@ fun OtherUserProfileScreen(
                     }
                 }
 
-                // Load only photos returned by the privacy-filtered RPC.
                 if (loadedProfile.canViewProfileDetails) {
 
                     loadedProfile.profilePhotoUrl
@@ -180,6 +182,52 @@ fun OtherUserProfileScreen(
     fun refreshAfterAction(message: String) {
         successMessage = message
         loadProfile()
+    }
+
+    fun openMessageConversation() {
+        if (isMessagingLoading || isActionLoading) return
+
+        scope.launch {
+            isMessagingLoading = true
+            errorMessage = null
+            successMessage = null
+
+            try {
+                val result =
+                    MessagingRepository.startDirectConversation(
+                        recipientId = userId
+                    )
+
+                if (result.success && !result.data.isNullOrBlank()) {
+                    val member = profile
+
+                    val otherUserName = listOf(
+                        member?.firstName.orEmpty(),
+                        member?.lastName.orEmpty()
+                    )
+                        .filter { it.isNotBlank() }
+                        .joinToString(" ")
+                        .ifBlank {
+                            member?.username ?: "NEXO Member"
+                        }
+
+                    onOpenConversation(
+                        result.data!!,
+                        otherUserName
+                    )
+                } else {
+                    errorMessage =
+                        result.error
+                            ?: "Unable to start this conversation. The member may not accept messages."
+                }
+
+            } catch (e: Exception) {
+                errorMessage =
+                    e.message ?: "Unable to start this conversation."
+            } finally {
+                isMessagingLoading = false
+            }
+        }
     }
 
     fun sendRequest() {
@@ -375,7 +423,6 @@ fun OtherUserProfileScreen(
             .background(MaterialTheme.colorScheme.background)
     ) {
 
-        // Profile toolbar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -459,7 +506,6 @@ fun OtherUserProfileScreen(
                         .verticalScroll(rememberScrollState())
                 ) {
 
-                    // Cover photo
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -485,7 +531,6 @@ fun OtherUserProfileScreen(
                         }
                     }
 
-                    // Profile photo
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -584,16 +629,15 @@ fun OtherUserProfileScreen(
 
                         Spacer(Modifier.height(16.dp))
 
-                        // Relationship actions
+                        // Friendship actions
                         if (member.isFriend) {
 
-                            // One Friends button opens the unfriend confirmation.
                             Button(
                                 onClick = {
                                     showUnfriendDialog = true
                                 },
                                 modifier = Modifier.fillMaxWidth(),
-                                enabled = !isActionLoading
+                                enabled = !isActionLoading && !isMessagingLoading
                             ) {
                                 Text("Friends")
                             }
@@ -610,7 +654,7 @@ fun OtherUserProfileScreen(
                                             respondToRequest(true)
                                         },
                                         modifier = Modifier.weight(1f),
-                                        enabled = !isActionLoading
+                                        enabled = !isActionLoading && !isMessagingLoading
                                     ) {
                                         Text("Accept")
                                     }
@@ -620,7 +664,7 @@ fun OtherUserProfileScreen(
                                             respondToRequest(false)
                                         },
                                         modifier = Modifier.weight(1f),
-                                        enabled = !isActionLoading
+                                        enabled = !isActionLoading && !isMessagingLoading
                                     ) {
                                         Text("Reject")
                                     }
@@ -641,7 +685,7 @@ fun OtherUserProfileScreen(
                                 OutlinedButton(
                                     onClick = { cancelRequest() },
                                     modifier = Modifier.fillMaxWidth(),
-                                    enabled = !isActionLoading
+                                    enabled = !isActionLoading && !isMessagingLoading
                                 ) {
                                     Text("Cancel Request")
                                 }
@@ -659,9 +703,40 @@ fun OtherUserProfileScreen(
                             Button(
                                 onClick = { sendRequest() },
                                 modifier = Modifier.fillMaxWidth(),
-                                enabled = !isActionLoading
+                                enabled = !isActionLoading && !isMessagingLoading
                             ) {
                                 Text("Add Friend")
+                            }
+                        }
+
+                        Spacer(Modifier.height(9.dp))
+
+                        // Message button
+                        Button(
+                            onClick = {
+                                openMessageConversation()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !isMessagingLoading && !isActionLoading,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = NexoTeal
+                            )
+                        ) {
+                            if (isMessagingLoading) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(19.dp),
+                                    color = Color.White,
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(Modifier.width(9.dp))
+                                Text("Opening conversation...")
+                            } else {
+                                Icon(
+                                    Icons.Default.Chat,
+                                    contentDescription = null
+                                )
+                                Spacer(Modifier.width(9.dp))
+                                Text("Message")
                             }
                         }
 
@@ -672,7 +747,7 @@ fun OtherUserProfileScreen(
                             OutlinedButton(
                                 onClick = { unfollowMember() },
                                 modifier = Modifier.fillMaxWidth(),
-                                enabled = !isActionLoading
+                                enabled = !isActionLoading && !isMessagingLoading
                             ) {
                                 Text("Unfollow")
                             }
@@ -680,7 +755,7 @@ fun OtherUserProfileScreen(
                             OutlinedButton(
                                 onClick = { followMember() },
                                 modifier = Modifier.fillMaxWidth(),
-                                enabled = !isActionLoading
+                                enabled = !isActionLoading && !isMessagingLoading
                             ) {
                                 Text("Follow")
                             }
@@ -694,7 +769,6 @@ fun OtherUserProfileScreen(
                             )
                         }
 
-                        // Messages
                         if (errorMessage != null) {
                             Spacer(Modifier.height(12.dp))
 
@@ -721,7 +795,6 @@ fun OtherUserProfileScreen(
 
                         Spacer(Modifier.height(18.dp))
 
-                        // Restricted profile
                         if (!member.canViewProfileDetails) {
 
                             Card(
@@ -765,7 +838,6 @@ fun OtherUserProfileScreen(
 
                         } else {
 
-                            // Relationship counts
                             if (member.canViewFriendList) {
                                 Card(
                                     modifier = Modifier.fillMaxWidth(),
@@ -802,7 +874,6 @@ fun OtherUserProfileScreen(
 
                             Spacer(Modifier.height(16.dp))
 
-                            // About section
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(17.dp),
