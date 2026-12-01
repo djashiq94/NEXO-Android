@@ -2,6 +2,12 @@ package com.nexo.community
 
 import android.content.Intent
 import android.net.Uri
+import android.Manifest
+import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.MediaPlayer
+import android.media.MediaRecorder
+import android.os.Build
 import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -24,6 +30,11 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -55,6 +66,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -123,6 +135,147 @@ private fun formatMessageTime(createdAt: String?): String {
     }
 }
 
+
+
+private fun formatVoiceDuration(totalSeconds: Int): String {
+    val safeSeconds = totalSeconds.coerceAtLeast(0)
+    return "${safeSeconds / 60}:${(safeSeconds % 60).toString().padStart(2, '0')}"
+}
+
+@Composable
+private fun VoiceMessageAttachment(
+    attachment: NexoMessageAttachmentRow,
+    isMine: Boolean
+) {
+    var isLoading by remember(attachment.id) { mutableStateOf(true) }
+    var isPrepared by remember(attachment.id) { mutableStateOf(false) }
+    var isPlaying by remember(attachment.id) { mutableStateOf(false) }
+    var durationMs by remember(attachment.id) { mutableIntStateOf(0) }
+    var positionMs by remember(attachment.id) { mutableIntStateOf(0) }
+    var playbackError by remember(attachment.id) { mutableStateOf(false) }
+    val player = remember(attachment.id) { MediaPlayer() }
+
+    DisposableEffect(player) {
+        onDispose {
+            try {
+                player.setOnPreparedListener(null)
+                player.setOnCompletionListener(null)
+                player.setOnErrorListener(null)
+                player.release()
+            } catch (_: Exception) {
+                // The player may already have been released.
+            }
+        }
+    }
+
+    LaunchedEffect(attachment.id) {
+        val signed = MessagingRepository.getAttachmentSignedUrl(attachment)
+        if (!signed.success || signed.data.isNullOrBlank()) {
+            isLoading = false
+            playbackError = true
+            return@LaunchedEffect
+        }
+        try {
+            player.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+            )
+            player.setOnPreparedListener { preparedPlayer ->
+                durationMs = preparedPlayer.duration.coerceAtLeast(0)
+                isPrepared = true
+                isLoading = false
+            }
+            player.setOnCompletionListener {
+                isPlaying = false
+                positionMs = 0
+            }
+            player.setOnErrorListener { _, _, _ ->
+                playbackError = true
+                isLoading = false
+                isPlaying = false
+                true
+            }
+            player.setDataSource(signed.data)
+            player.prepareAsync()
+        } catch (_: Exception) {
+            isLoading = false
+            playbackError = true
+        }
+    }
+
+    LaunchedEffect(isPlaying, isPrepared) {
+        while (isPlaying && isPrepared) {
+            try {
+                positionMs = player.currentPosition.coerceAtLeast(0)
+            } catch (_: Exception) {
+                isPlaying = false
+            }
+            delay(300)
+        }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                if (isMine) Color.White.copy(alpha = 0.14f)
+                else MaterialTheme.colorScheme.surface
+            )
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(
+            onClick = {
+                try {
+                    if (isPlaying) {
+                        player.pause()
+                        isPlaying = false
+                    } else if (isPrepared) {
+                        if (positionMs >= durationMs && durationMs > 0) {
+                            player.seekTo(0)
+                            positionMs = 0
+                        }
+                        player.start()
+                        isPlaying = true
+                    }
+                } catch (_: Exception) {
+                    playbackError = true
+                    isPlaying = false
+                }
+            },
+            enabled = isPrepared && !playbackError
+        ) {
+            Icon(
+                if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                contentDescription = if (isPlaying) "Pause voice message" else "Play voice message",
+                tint = if (isMine) Color.White else MaterialTheme.colorScheme.primary
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                "Voice message",
+                color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                when {
+                    playbackError -> "Audio unavailable"
+                    isLoading -> "Loading audio…"
+                    else -> "${formatVoiceDuration(positionMs / 1000)} / ${formatVoiceDuration(durationMs / 1000)}"
+                },
+                color = if (isMine) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall
+            )
+        }
+        if (isLoading) {
+            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+        }
+    }
+}
 
 @Composable
 private fun MessageImageAttachment(
@@ -291,6 +444,12 @@ fun ChatScreen(
     }
 
     var isUploadingAttachment by remember { mutableStateOf(false) }
+    var isRecordingVoice by remember(conversationId) { mutableStateOf(false) }
+    var voiceRecordingFile by remember(conversationId) { mutableStateOf<File?>(null) }
+    var voiceRecorder by remember(conversationId) { mutableStateOf<MediaRecorder?>(null) }
+    var voiceRecordingStartedAt by remember(conversationId) { mutableLongStateOf(0L) }
+    var voiceRecordingElapsedSeconds by remember(conversationId) { mutableIntStateOf(0) }
+    var isSendingVoice by remember(conversationId) { mutableStateOf(false) }
 
     var isSending by remember {
         mutableStateOf(false)
@@ -406,6 +565,146 @@ fun ChatScreen(
                 fallback
 
             else -> fallback
+        }
+    }
+
+
+    fun startVoiceRecording() {
+        if (isRecordingVoice || voiceRecordingFile != null) return
+        val outputFile = File(context.cacheDir, "nexo_voice_${System.currentTimeMillis()}.m4a")
+        var recorder: MediaRecorder? = null
+        try {
+            val activeRecorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                MediaRecorder(context)
+            } else {
+                @Suppress("DEPRECATION")
+                MediaRecorder()
+            }
+            recorder = activeRecorder
+            activeRecorder.setAudioSource(MediaRecorder.AudioSource.MIC)
+            activeRecorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            activeRecorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            activeRecorder.setAudioSamplingRate(44100)
+            activeRecorder.setAudioEncodingBitRate(96000)
+            activeRecorder.setOutputFile(outputFile.absolutePath)
+            activeRecorder.prepare()
+            activeRecorder.start()
+            voiceRecorder = activeRecorder
+            voiceRecordingFile = outputFile
+            voiceRecordingStartedAt = System.currentTimeMillis()
+            voiceRecordingElapsedSeconds = 0
+            isRecordingVoice = true
+            errorMessage = null
+        } catch (_: Exception) {
+            try { recorder?.release() } catch (_: Exception) {}
+            outputFile.delete()
+            errorMessage = "Voice recording could not start. Check microphone permission and try again."
+        }
+    }
+
+    fun stopVoiceRecording() {
+        val recorder = voiceRecorder
+        val file = voiceRecordingFile
+        try {
+            recorder?.stop()
+        } catch (_: Exception) {
+            file?.delete()
+            voiceRecordingFile = null
+            errorMessage = "The recording was too short. Please try again."
+        } finally {
+            try { recorder?.release() } catch (_: Exception) {}
+            voiceRecorder = null
+            isRecordingVoice = false
+        }
+        if (voiceRecordingFile != null) {
+            val elapsed = ((System.currentTimeMillis() - voiceRecordingStartedAt) / 1000L).toInt()
+            if (file == null || !file.exists() || file.length() < 512L || elapsed < 1) {
+                file?.delete()
+                voiceRecordingFile = null
+                voiceRecordingElapsedSeconds = 0
+                if (errorMessage == null) errorMessage = "The recording was too short. Please try again."
+            } else {
+                voiceRecordingElapsedSeconds = elapsed
+            }
+        }
+    }
+
+    fun discardVoiceRecording() {
+        if (isRecordingVoice) {
+            try { voiceRecorder?.stop() } catch (_: Exception) {}
+            try { voiceRecorder?.release() } catch (_: Exception) {}
+            voiceRecorder = null
+            isRecordingVoice = false
+        }
+        voiceRecordingFile?.delete()
+        voiceRecordingFile = null
+        voiceRecordingElapsedSeconds = 0
+    }
+
+    fun sendVoiceRecording() {
+        val file = voiceRecordingFile ?: return
+        if (isSendingVoice || isUploadingAttachment) return
+        scope.launch {
+            isSendingVoice = true
+            isUploadingAttachment = true
+            errorMessage = null
+            try {
+                val bytes = withContext(Dispatchers.IO) {
+                    require(file.exists() && file.length() in 1..(10L * 1024L * 1024L)) {
+                        "Voice messages must be 10 MB or smaller."
+                    }
+                    file.readBytes()
+                }
+                val result = MessagingRepository.uploadAndSendAttachment(
+                    conversationId = conversationId,
+                    originalFileName = "voice-message-${System.currentTimeMillis()}.m4a",
+                    mimeType = "audio/mp4",
+                    bytes = bytes
+                )
+                if (result.success) {
+                    file.delete()
+                    voiceRecordingFile = null
+                    voiceRecordingElapsedSeconds = 0
+                    loadConversation()
+                } else {
+                    errorMessage = safeError(result.error, "Voice message could not be sent. Please try again.")
+                }
+            } catch (e: Exception) {
+                errorMessage = safeError(e.message, "Voice message could not be sent. Please try again.")
+            } finally {
+                isUploadingAttachment = false
+                isSendingVoice = false
+            }
+        }
+    }
+
+    val recordAudioPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            startVoiceRecording()
+        } else {
+            errorMessage = "Microphone permission is needed to record a voice message."
+        }
+    }
+
+    LaunchedEffect(isRecordingVoice, voiceRecordingStartedAt) {
+        while (isRecordingVoice) {
+            voiceRecordingElapsedSeconds =
+                ((System.currentTimeMillis() - voiceRecordingStartedAt) / 1000L).toInt()
+            if (voiceRecordingElapsedSeconds >= 300) {
+                stopVoiceRecording()
+                break
+            }
+            delay(1000)
+        }
+    }
+
+    DisposableEffect(conversationId) {
+        onDispose {
+            try { voiceRecorder?.stop() } catch (_: Exception) {}
+            try { voiceRecorder?.release() } catch (_: Exception) {}
+            voiceRecordingFile?.delete()
         }
     }
 
@@ -1294,6 +1593,11 @@ fun ChatScreen(
                                                 MessageImageAttachment(
                                                     attachment = attachment
                                                 )
+                                            } else if (attachment.mimeType.orEmpty().startsWith("audio/")) {
+                                                VoiceMessageAttachment(
+                                                    attachment = attachment,
+                                                    isMine = isMine
+                                                )
                                             } else {
                                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                                     Text(
@@ -1476,6 +1780,44 @@ fun ChatScreen(
             )
         }
 
+        if (isRecordingVoice) {
+            Text(
+                "Recording voice message · ${formatVoiceDuration(voiceRecordingElapsedSeconds)}",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(start = 18.dp, end = 18.dp, top = 4.dp),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.labelMedium
+            )
+        }
+
+        if (voiceRecordingFile != null && !isRecordingVoice) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.Mic, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Column(modifier = Modifier.weight(1f).padding(start = 8.dp)) {
+                    Text("Voice message ready", style = MaterialTheme.typography.bodyMedium)
+                    Text(formatVoiceDuration(voiceRecordingElapsedSeconds), style = MaterialTheme.typography.labelSmall)
+                }
+                IconButton(onClick = { discardVoiceRecording() }, enabled = !isSendingVoice) {
+                    Icon(Icons.Default.Delete, contentDescription = "Discard voice message")
+                }
+                IconButton(onClick = { sendVoiceRecording() }, enabled = !isSendingVoice && !isUploadingAttachment) {
+                    if (isSendingVoice) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Default.Send, contentDescription = "Send voice message", tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+        }
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1508,6 +1850,37 @@ fun ChatScreen(
                 }
             }
 
+            IconButton(
+                onClick = {
+                    if (isRecordingVoice) {
+                        stopVoiceRecording()
+                    } else if (
+                        messageDraft.isBlank() &&
+                        voiceRecordingFile == null &&
+                        !isUploadingAttachment &&
+                        !isSending
+                    ) {
+                        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                            startVoiceRecording()
+                        } else {
+                            recordAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        }
+                    }
+                },
+                enabled = isRecordingVoice || (
+                    messageDraft.isBlank() &&
+                    voiceRecordingFile == null &&
+                    !isUploadingAttachment &&
+                    !isSending
+                )
+            ) {
+                Icon(
+                    if (isRecordingVoice) Icons.Default.Stop else Icons.Default.Mic,
+                    contentDescription = if (isRecordingVoice) "Stop voice recording" else "Record voice message",
+                    tint = if (isRecordingVoice) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                )
+            }
+
             OutlinedTextField(
                 value = messageDraft,
                 onValueChange = {
@@ -1526,7 +1899,7 @@ fun ChatScreen(
                         }
                     )
                 },
-                enabled = !isSending && !isUploadingAttachment,
+                enabled = !isSending && !isUploadingAttachment && !isRecordingVoice && voiceRecordingFile == null,
                 maxLines = 4,
                 shape = RoundedCornerShape(24.dp),
                 keyboardOptions = KeyboardOptions(
