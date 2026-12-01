@@ -16,7 +16,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -542,6 +541,12 @@ fun ChatScreen(
             }
             .build()
     }
+
+    DisposableEffect(gifImageLoader) {
+        onDispose {
+            gifImageLoader.shutdown()
+        }
+    }
     val listState = rememberLazyListState()
 
     var otherUserOnline by remember(conversationId) {
@@ -775,7 +780,7 @@ fun ChatScreen(
                         val mimeType = context.contentResolver.getType(uri)
                             ?: throw IllegalArgumentException("Unsupported file type.")
                         val allowedTypes = setOf(
-                            "image/jpeg", "image/png", "image/webp", "video/mp4",
+                            "image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4",
                             "audio/mp4", "audio/aac", "audio/mpeg", "audio/ogg",
                             "audio/webm", "application/pdf"
                         )

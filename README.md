@@ -178,6 +178,8 @@ This README is the current working roadmap and implementation ledger. Restrict f
 - API 28+ uses Android's `ImageDecoderDecoder`; API 26–27 uses `GifDecoder` to preserve support for the app's minimum Android version.
 - GIFs continue to use the existing private message-media bucket, signed-URL access, 10 MB attachment limit and conversation membership policies.
 
+- The attachment picker explicitly accepts `image/gif` (up to the existing 10 MB attachment limit), so the animated GIF renderer is reachable through the in-app upload flow. The per-conversation Coil image loader is shut down when the chat screen leaves composition.
+
 ### Disappearing-message retention cleanup (1 December 2026)
 - Added the scheduled `nexo-message-expiry-worker` Edge Function. It selects at most 100 messages whose `expires_at` has passed, removes their private Storage objects in batches, then deletes the expired message rows (dependent receipts, reactions, attachment metadata and message actions cascade through foreign keys).
 - The worker requires a Gateway-verified JWT and separately checks the `service_role` claim. It uses only server-side Supabase credentials; no service key is shipped in Android.
