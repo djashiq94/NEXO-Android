@@ -6,6 +6,7 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.storage.storage
+import io.ktor.http.ContentType
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -809,7 +810,9 @@ object MessagingRepository {
             NexoSupabase.client.storage.from("nexo-message-media").upload(
                 path = storagePath,
                 data = bytes
-            )
+            ) {
+                contentType = ContentType.parse(mimeType)
+            }
 
             val messageId = callRpc<String>(
                 "nexo_messaging_send_attachment",
