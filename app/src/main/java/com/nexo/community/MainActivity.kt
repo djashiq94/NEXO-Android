@@ -17,8 +17,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -174,7 +174,6 @@ private fun NexoApp(
         mutableStateOf<String?>(null)
     }
 
-    // Active direct conversation
     var selectedConversationId by remember {
         mutableStateOf<String?>(null)
     }
@@ -357,6 +356,7 @@ private fun NexoApp(
                                             editingPrivacySettings = false
                                             selectedMemberUserId = null
                                             selectedConversationId = null
+                                            selectedConversationUserName = ""
                                         },
                                         icon = {
                                             Icon(
@@ -461,10 +461,11 @@ private fun NexoApp(
                                         },
                                         onOpenConversation = { conversationId, friend ->
                                             selectedConversationId = conversationId
+
                                             selectedConversationUserName =
                                                 listOf(
-                                                    friend.firstName,
-                                                    friend.lastName
+                                                    friend.firstName.orEmpty(),
+                                                    friend.lastName.orEmpty()
                                                 )
                                                     .filter { it.isNotBlank() }
                                                     .joinToString(" ")
@@ -1089,8 +1090,11 @@ private fun FeedScreen() {
             )
         }
 
-        items(posts) { post ->
-            PostCard(post)
+        items(
+            count = posts.size,
+            key = { index -> index }
+        ) { index ->
+            PostCard(posts[index])
         }
 
         item {
