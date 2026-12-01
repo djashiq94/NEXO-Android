@@ -895,21 +895,35 @@ object MessagingRepository {
                 .ifBlank { "attachment" }
             val storagePath = "$userId/$conversationId/${UUID.randomUUID()}_$safeName"
 
-            NexoSupabase.client.storage.from("nexo-message-media").upload(
+            val messageBucket = NexoSupabase.client.storage.from("nexo-message-media")
+            messageBucket.upload(
                 path = storagePath,
                 data = bytes
             ) {
                 contentType = ContentType.parse(mimeType)
             }
 
-            val messageId = callRpc<String>(
-                "nexo_messaging_send_attachment",
-                buildJsonObject {
-                    put("p_conversation_id", conversationId)
-                    put("p_storage_path", storagePath)
+            try {
+                val messageId = callRpc<String>(
+                    "nexo_messaging_send_attachment",
+                    buildJsonObject {
+                        put("p_conversation_id", conversationId)
+                        put("p_storage_path", storagePath)
+                    }
+                )
+                NexoMessagingResult(true, data = messageId)
+            } catch (sendError: Exception) {
+                // The upload is intentionally performed before the message RPC so
+                // Storage RLS can validate the sender and conversation. If the RPC
+                // rejects the upload, remove the still-unregistered object to avoid
+                // leaving private orphan files behind.
+                try {
+                    messageBucket.delete(storagePath)
+                } catch (_: Exception) {
+                    // Best-effort cleanup only; preserve the original send error.
                 }
-            )
-            NexoMessagingResult(true, data = messageId)
+                throw sendError
+            }
         } catch (e: Exception) {
             NexoMessagingResult(false, error = e.message ?: "Attachment could not be sent.")
         }
