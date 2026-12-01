@@ -658,10 +658,11 @@ private fun NexoApp(
                                 }
 
                                 Tab.Groups -> {
-                                    SimpleScreen(
-                                        "Your communities",
-                                        "Groups and community spaces will appear here.",
-                                        Icons.Default.Groups
+                                    GroupsScreen(
+                                        onOpenGroup = { conversationId, groupTitle ->
+                                            selectedConversationId = conversationId
+                                            selectedConversationUserName = groupTitle
+                                        }
                                     )
                                 }
 
