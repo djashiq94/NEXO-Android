@@ -91,6 +91,7 @@ class NexoFirebaseMessagingService : FirebaseMessagingService() {
 
         val launchIntent =
             packageManager.getLaunchIntentForPackage(packageName)?.apply {
+                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 conversationId?.let { putExtra("conversation_id", it) }
                 eventType?.let { putExtra("event_type", it) }
                 notificationId?.let { putExtra("notification_id", it) }
