@@ -19,7 +19,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
-import kotlinx.serialization.json.parseToJsonElement
 
 @Serializable
 data class NexoPresencePayload(
@@ -70,11 +69,7 @@ object PresenceRepository {
             try {
                 NexoSupabase.client.realtime.removeChannel(channel)
             } catch (cleanupError: Exception) {
-                Log.w(
-                    TAG,
-                    "Could not clean up failed presence channel.",
-                    cleanupError
-                )
+                Log.w(TAG, "Could not clean up failed presence channel.", cleanupError)
             }
 
             Log.e(TAG, "Could not start presence tracking.", e)
@@ -105,9 +100,6 @@ object PresenceRepository {
         }
     }
 
-    /**
-     * Observes another user's online status in real time.
-     */
     fun observeOnlineStatus(userId: String): Flow<Boolean> =
         channelFlow {
             require(userId.isNotBlank()) {
@@ -143,19 +135,11 @@ object PresenceRepository {
                 try {
                     NexoSupabase.client.realtime.removeChannel(channel)
                 } catch (e: Exception) {
-                    Log.w(
-                        TAG,
-                        "Could not remove presence viewer channel.",
-                        e
-                    )
+                    Log.w(TAG, "Could not remove presence viewer channel.", e)
                 }
             }
         }
 
-    /**
-     * Retrieves the last-active timestamp through the secure RPC.
-     * Returns null when unavailable or hidden by privacy settings.
-     */
     suspend fun getLastActive(userId: String): String? {
         require(userId.isNotBlank()) {
             "User ID cannot be blank."
@@ -178,11 +162,7 @@ object PresenceRepository {
             }
 
         } catch (e: Exception) {
-            Log.w(
-                TAG,
-                "Could not retrieve last-active timestamp.",
-                e
-            )
+            Log.w(TAG, "Could not retrieve last-active timestamp.", e)
             null
         }
     }
@@ -193,11 +173,7 @@ object PresenceRepository {
                 "nexo_presence_update_last_active"
             )
         } catch (e: Exception) {
-            Log.w(
-                TAG,
-                "Could not update last-active timestamp.",
-                e
-            )
+            Log.w(TAG, "Could not update last-active timestamp.", e)
         }
     }
 }
