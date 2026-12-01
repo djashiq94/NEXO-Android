@@ -87,6 +87,18 @@ fun ChatScreen(
         mutableStateOf<NexoMessageRow?>(null)
     }
 
+    var replyingToMessage by remember(conversationId) {
+        mutableStateOf<NexoMessageRow?>(null)
+    }
+
+    var editingMessage by remember(conversationId) {
+        mutableStateOf<NexoMessageRow?>(null)
+    }
+
+    var deletingMessage by remember(conversationId) {
+        mutableStateOf<NexoMessageRow?>(null)
+    }
+
     var currentUserId by remember(conversationId) {
         mutableStateOf<String?>(null)
     }
@@ -504,15 +516,68 @@ fun ChatScreen(
                                             vertical = 10.dp
                                         )
                                 ) {
-                                    if (!message.body.isNullOrBlank()) Text(
-                                        message.body.orEmpty(),
-                                        color = if (isMine) {
-                                            Color.White
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
-                                        style = MaterialTheme.typography.bodyLarge
-                                    )
+                                    message.replyToMessageId?.let { replyId ->
+                                        val original = messages.firstOrNull { it.id == replyId }
+                                        if (original != null) {
+                                            Text(
+                                                "↪ Replying to: " + (original.body ?: "Attachment"),
+                                                color = if (isMine) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.primary,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                maxLines = 2
+                                            )
+                                        }
+                                    }
+
+                                    if (message.deletedAt != null) {
+                                        Text(
+                                            "Message deleted",
+                                            color = if (isMine) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
+                                        )
+                                    } else if (!message.body.isNullOrBlank()) {
+                                        Text(
+                                            message.body.orEmpty(),
+                                            color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = MaterialTheme.typography.bodyLarge
+                                        )
+                                        if (message.editedAt != null) {
+                                            Text(
+                                                "Edited",
+                                                color = if (isMine) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                style = MaterialTheme.typography.labelSmall
+                                            )
+                                        }
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.Start
+                                    ) {
+                                        TextButton(
+                                            onClick = {
+                                                replyingToMessage = message
+                                                editingMessage = null
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
+                                        ) { Text("Reply", style = MaterialTheme.typography.labelSmall) }
+
+                                        if (isMine && message.messageType == "text" && message.deletedAt == null) {
+                                            TextButton(
+                                                onClick = {
+                                                    editingMessage = message
+                                                    replyingToMessage = null
+                                                    messageDraft = message.body.orEmpty()
+                                                },
+                                                contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
+                                            ) { Text("Edit", style = MaterialTheme.typography.labelSmall) }
+                                        }
+
+                                        TextButton(
+                                            onClick = { deletingMessage = message },
+                                            contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
+                                        ) { Text("Delete", style = MaterialTheme.typography.labelSmall) }
+                                    }
 
                                     Spacer(Modifier.height(4.dp))
 
@@ -638,6 +703,35 @@ fun ChatScreen(
             )
         }
 
+        if (replyingToMessage != null || editingMessage != null) {
+            val contextMessage = editingMessage ?: replyingToMessage
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        if (editingMessage != null) "Editing message" else "Replying to message",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        contextMessage?.body ?: "Attachment",
+                        maxLines = 1,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                TextButton(onClick = {
+                    replyingToMessage = null
+                    editingMessage = null
+                    messageDraft = ""
+                }) { Text("Cancel") }
+            }
+        }
+
         HorizontalDivider()
 
         Row(
@@ -681,7 +775,13 @@ fun ChatScreen(
                 },
                 modifier = Modifier.weight(1f),
                 placeholder = {
-                    Text("Write a message...")
+                    Text(
+                        when {
+                            editingMessage != null -> "Edit your message..."
+                            replyingToMessage != null -> "Write a reply..."
+                            else -> "Write a message..."
+                        }
+                    )
                 },
                 enabled = !isSending && !isUploadingAttachment,
                 maxLines = 4,
@@ -706,14 +806,26 @@ fun ChatScreen(
                             errorMessage = null
 
                             try {
-                                val result =
-                                    MessagingRepository.sendTextMessage(
+                                val result = when {
+                                    editingMessage != null -> MessagingRepository.editTextMessage(
+                                        editingMessage!!.id,
+                                        textToSend
+                                    )
+                                    replyingToMessage != null -> MessagingRepository.replyTextMessage(
+                                        conversationId,
+                                        replyingToMessage!!.id,
+                                        textToSend
+                                    )
+                                    else -> MessagingRepository.sendTextMessage(
                                         conversationId = conversationId,
                                         message = textToSend
                                     )
+                                }
 
                                 if (result.success) {
                                     messageDraft = ""
+                                    editingMessage = null
+                                    replyingToMessage = null
                                     loadConversation()
                                 } else {
                                     errorMessage = safeError(
@@ -746,6 +858,37 @@ fun ChatScreen(
                 }
             }
         }
+    }
+
+    deletingMessage?.let { target ->
+        AlertDialog(
+            onDismissRequest = { deletingMessage = null },
+            title = { Text("Delete message?") },
+            text = { Text("Choose whether to remove this message only from your view or for everyone.") },
+            confirmButton = {
+                Column(horizontalAlignment = Alignment.End) {
+                    TextButton(onClick = {
+                        deletingMessage = null
+                        scope.launch {
+                            val result = MessagingRepository.deleteMessage(target.id, "me")
+                            if (result.success) loadConversation()
+                            else errorMessage = "Message could not be deleted. Please try again."
+                        }
+                    }) { Text("Delete for me") }
+                    if (target.senderId == currentUserId) {
+                        TextButton(onClick = {
+                            deletingMessage = null
+                            scope.launch {
+                                val result = MessagingRepository.deleteMessage(target.id, "everyone")
+                                if (result.success) loadConversation()
+                                else errorMessage = "Message could not be deleted for everyone."
+                            }
+                        }) { Text("Delete for everyone") }
+                    }
+                    TextButton(onClick = { deletingMessage = null }) { Text("Cancel") }
+                }
+            }
+        )
     }
 
     val reactionOptions = listOf("👍", "❤️", "😂", "😮", "😢", "😡", "🙏", "👏")
