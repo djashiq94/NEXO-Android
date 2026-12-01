@@ -1,4 +1,3 @@
-
 package com.nexo.community
 
 import androidx.activity.compose.BackHandler
@@ -22,7 +21,34 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.Locale
+
+private fun formatMessageTime(createdAt: String?): String {
+    if (createdAt.isNullOrBlank()) return ""
+
+    return try {
+        val instant = try {
+            Instant.parse(createdAt)
+        } catch (_: Exception) {
+            OffsetDateTime.parse(createdAt).toInstant()
+        }
+
+        val localTime = instant.atZone(ZoneId.systemDefault())
+
+        DateTimeFormatter
+            .ofLocalizedTime(FormatStyle.SHORT)
+            .withLocale(Locale.getDefault())
+            .format(localTime)
+
+    } catch (_: Exception) {
+        ""
+    }
+}
 
 @Composable
 fun ChatScreen(
@@ -142,12 +168,10 @@ fun ChatScreen(
                 messages.clear()
                 messages.addAll(loadedMessages)
 
-                // Mark the conversation as read.
                 MessagingRepository.markConversationRead(
                     conversationId
                 )
 
-                // Mark incoming messages as delivered and read.
                 val myUserId = currentUserId
 
                 if (!myUserId.isNullOrBlank()) {
@@ -171,7 +195,6 @@ fun ChatScreen(
                         }
                 }
 
-                // Load actual receipt status for outgoing messages.
                 refreshMessageReceipts(loadedMessages)
 
             } else {
@@ -206,7 +229,6 @@ fun ChatScreen(
             .background(MaterialTheme.colorScheme.background)
     ) {
 
-        // Chat header with Android status-bar spacing.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -260,7 +282,6 @@ fun ChatScreen(
 
         HorizontalDivider()
 
-        // Message history.
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -326,8 +347,6 @@ fun ChatScreen(
                                     else -> "✓"
                                 }
 
-                            // FIX: Use Row alignment instead of
-                            // Modifier.align() on the message Column.
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = if (isMine) {
@@ -383,10 +402,7 @@ fun ChatScreen(
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Text(
-                                            message.createdAt
-                                                ?.substringAfter("T")
-                                                ?.take(5)
-                                                ?: "",
+                                            formatMessageTime(message.createdAt),
                                             color = if (isMine) {
                                                 Color.White.copy(alpha = 0.75f)
                                             } else {
@@ -426,7 +442,6 @@ fun ChatScreen(
             )
         }
 
-        // Message composer.
         HorizontalDivider()
 
         Row(
