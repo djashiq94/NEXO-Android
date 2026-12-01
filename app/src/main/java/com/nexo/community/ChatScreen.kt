@@ -569,145 +569,6 @@ fun ChatScreen(
     }
 
 
-    fun startVoiceRecording() {
-        if (isRecordingVoice || voiceRecordingFile != null) return
-        val outputFile = File(context.cacheDir, "nexo_voice_${System.currentTimeMillis()}.m4a")
-        var recorder: MediaRecorder? = null
-        try {
-            val activeRecorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                MediaRecorder(context)
-            } else {
-                @Suppress("DEPRECATION")
-                MediaRecorder()
-            }
-            recorder = activeRecorder
-            activeRecorder.setAudioSource(MediaRecorder.AudioSource.MIC)
-            activeRecorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-            activeRecorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-            activeRecorder.setAudioSamplingRate(44100)
-            activeRecorder.setAudioEncodingBitRate(96000)
-            activeRecorder.setOutputFile(outputFile.absolutePath)
-            activeRecorder.prepare()
-            activeRecorder.start()
-            voiceRecorder = activeRecorder
-            voiceRecordingFile = outputFile
-            voiceRecordingStartedAt = System.currentTimeMillis()
-            voiceRecordingElapsedSeconds = 0
-            isRecordingVoice = true
-            errorMessage = null
-        } catch (_: Exception) {
-            try { recorder?.release() } catch (_: Exception) {}
-            outputFile.delete()
-            errorMessage = "Voice recording could not start. Check microphone permission and try again."
-        }
-    }
-
-    fun stopVoiceRecording() {
-        val recorder = voiceRecorder
-        val file = voiceRecordingFile
-        try {
-            recorder?.stop()
-        } catch (_: Exception) {
-            file?.delete()
-            voiceRecordingFile = null
-            errorMessage = "The recording was too short. Please try again."
-        } finally {
-            try { recorder?.release() } catch (_: Exception) {}
-            voiceRecorder = null
-            isRecordingVoice = false
-        }
-        if (voiceRecordingFile != null) {
-            val elapsed = ((System.currentTimeMillis() - voiceRecordingStartedAt) / 1000L).toInt()
-            if (file == null || !file.exists() || file.length() < 512L || elapsed < 1) {
-                file?.delete()
-                voiceRecordingFile = null
-                voiceRecordingElapsedSeconds = 0
-                if (errorMessage == null) errorMessage = "The recording was too short. Please try again."
-            } else {
-                voiceRecordingElapsedSeconds = elapsed
-            }
-        }
-    }
-
-    fun discardVoiceRecording() {
-        if (isRecordingVoice) {
-            try { voiceRecorder?.stop() } catch (_: Exception) {}
-            try { voiceRecorder?.release() } catch (_: Exception) {}
-            voiceRecorder = null
-            isRecordingVoice = false
-        }
-        voiceRecordingFile?.delete()
-        voiceRecordingFile = null
-        voiceRecordingElapsedSeconds = 0
-    }
-
-    fun sendVoiceRecording() {
-        val file = voiceRecordingFile ?: return
-        if (isSendingVoice || isUploadingAttachment) return
-        scope.launch {
-            isSendingVoice = true
-            isUploadingAttachment = true
-            errorMessage = null
-            try {
-                val bytes = withContext(Dispatchers.IO) {
-                    require(file.exists() && file.length() in 1..(10L * 1024L * 1024L)) {
-                        "Voice messages must be 10 MB or smaller."
-                    }
-                    file.readBytes()
-                }
-                val result = MessagingRepository.uploadAndSendAttachment(
-                    conversationId = conversationId,
-                    originalFileName = "voice-message-${System.currentTimeMillis()}.m4a",
-                    mimeType = "audio/mp4",
-                    bytes = bytes
-                )
-                if (result.success) {
-                    file.delete()
-                    voiceRecordingFile = null
-                    voiceRecordingElapsedSeconds = 0
-                    loadConversation()
-                } else {
-                    errorMessage = safeError(result.error, "Voice message could not be sent. Please try again.")
-                }
-            } catch (e: Exception) {
-                errorMessage = safeError(e.message, "Voice message could not be sent. Please try again.")
-            } finally {
-                isUploadingAttachment = false
-                isSendingVoice = false
-            }
-        }
-    }
-
-    val recordAudioPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            startVoiceRecording()
-        } else {
-            errorMessage = "Microphone permission is needed to record a voice message."
-        }
-    }
-
-    LaunchedEffect(isRecordingVoice, voiceRecordingStartedAt) {
-        while (isRecordingVoice) {
-            voiceRecordingElapsedSeconds =
-                ((System.currentTimeMillis() - voiceRecordingStartedAt) / 1000L).toInt()
-            if (voiceRecordingElapsedSeconds >= 300) {
-                stopVoiceRecording()
-                break
-            }
-            delay(1000)
-        }
-    }
-
-    DisposableEffect(conversationId) {
-        onDispose {
-            try { voiceRecorder?.stop() } catch (_: Exception) {}
-            try { voiceRecorder?.release() } catch (_: Exception) {}
-            voiceRecordingFile?.delete()
-        }
-    }
-
     suspend fun refreshMessageReceipts(
         loadedMessages: List<NexoMessageRow>
     ) {
@@ -926,6 +787,145 @@ fun ChatScreen(
                     isUploadingAttachment = false
                 }
             }
+        }
+    }
+
+    fun startVoiceRecording() {
+        if (isRecordingVoice || voiceRecordingFile != null) return
+        val outputFile = File(context.cacheDir, "nexo_voice_${System.currentTimeMillis()}.m4a")
+        var recorder: MediaRecorder? = null
+        try {
+            val activeRecorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                MediaRecorder(context)
+            } else {
+                @Suppress("DEPRECATION")
+                MediaRecorder()
+            }
+            recorder = activeRecorder
+            activeRecorder.setAudioSource(MediaRecorder.AudioSource.MIC)
+            activeRecorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            activeRecorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            activeRecorder.setAudioSamplingRate(44100)
+            activeRecorder.setAudioEncodingBitRate(96000)
+            activeRecorder.setOutputFile(outputFile.absolutePath)
+            activeRecorder.prepare()
+            activeRecorder.start()
+            voiceRecorder = activeRecorder
+            voiceRecordingFile = outputFile
+            voiceRecordingStartedAt = System.currentTimeMillis()
+            voiceRecordingElapsedSeconds = 0
+            isRecordingVoice = true
+            errorMessage = null
+        } catch (_: Exception) {
+            try { recorder?.release() } catch (_: Exception) {}
+            outputFile.delete()
+            errorMessage = "Voice recording could not start. Check microphone permission and try again."
+        }
+    }
+
+    fun stopVoiceRecording() {
+        val recorder = voiceRecorder
+        val file = voiceRecordingFile
+        try {
+            recorder?.stop()
+        } catch (_: Exception) {
+            file?.delete()
+            voiceRecordingFile = null
+            errorMessage = "The recording was too short. Please try again."
+        } finally {
+            try { recorder?.release() } catch (_: Exception) {}
+            voiceRecorder = null
+            isRecordingVoice = false
+        }
+        if (voiceRecordingFile != null) {
+            val elapsed = ((System.currentTimeMillis() - voiceRecordingStartedAt) / 1000L).toInt()
+            if (file == null || !file.exists() || file.length() < 512L || elapsed < 1) {
+                file?.delete()
+                voiceRecordingFile = null
+                voiceRecordingElapsedSeconds = 0
+                if (errorMessage == null) errorMessage = "The recording was too short. Please try again."
+            } else {
+                voiceRecordingElapsedSeconds = elapsed
+            }
+        }
+    }
+
+    fun discardVoiceRecording() {
+        if (isRecordingVoice) {
+            try { voiceRecorder?.stop() } catch (_: Exception) {}
+            try { voiceRecorder?.release() } catch (_: Exception) {}
+            voiceRecorder = null
+            isRecordingVoice = false
+        }
+        voiceRecordingFile?.delete()
+        voiceRecordingFile = null
+        voiceRecordingElapsedSeconds = 0
+    }
+
+    fun sendVoiceRecording() {
+        val file = voiceRecordingFile ?: return
+        if (isSendingVoice || isUploadingAttachment) return
+        scope.launch {
+            isSendingVoice = true
+            isUploadingAttachment = true
+            errorMessage = null
+            try {
+                val bytes = withContext(Dispatchers.IO) {
+                    require(file.exists() && file.length() in 1..(10L * 1024L * 1024L)) {
+                        "Voice messages must be 10 MB or smaller."
+                    }
+                    file.readBytes()
+                }
+                val result = MessagingRepository.uploadAndSendAttachment(
+                    conversationId = conversationId,
+                    originalFileName = "voice-message-${System.currentTimeMillis()}.m4a",
+                    mimeType = "audio/mp4",
+                    bytes = bytes
+                )
+                if (result.success) {
+                    file.delete()
+                    voiceRecordingFile = null
+                    voiceRecordingElapsedSeconds = 0
+                    loadConversation()
+                } else {
+                    errorMessage = safeError(result.error, "Voice message could not be sent. Please try again.")
+                }
+            } catch (e: Exception) {
+                errorMessage = safeError(e.message, "Voice message could not be sent. Please try again.")
+            } finally {
+                isUploadingAttachment = false
+                isSendingVoice = false
+            }
+        }
+    }
+
+    val recordAudioPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            startVoiceRecording()
+        } else {
+            errorMessage = "Microphone permission is needed to record a voice message."
+        }
+    }
+
+    LaunchedEffect(isRecordingVoice, voiceRecordingStartedAt) {
+        while (isRecordingVoice) {
+            voiceRecordingElapsedSeconds =
+                ((System.currentTimeMillis() - voiceRecordingStartedAt) / 1000L).toInt()
+            if (voiceRecordingElapsedSeconds >= 300) {
+                stopVoiceRecording()
+                break
+            }
+            delay(1000)
+        }
+    }
+
+    DisposableEffect(conversationId) {
+        onDispose {
+            try { voiceRecorder?.stop() } catch (_: Exception) {}
+            try { voiceRecorder?.release() } catch (_: Exception) {}
+            voiceRecordingFile?.delete()
         }
     }
 
