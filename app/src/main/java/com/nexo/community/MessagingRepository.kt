@@ -585,7 +585,7 @@ object MessagingRepository {
         }
     }
 
-    private suspend inline fun <reified T> callRpc(
+    private suspend inline fun <reified T : Any> callRpc(
         function: String,
         parameters: JsonObject? = null
     ): T {
@@ -624,19 +624,33 @@ object MessagingRepository {
         conversationId: String,
         replyToMessageId: String,
         body: String
-    ): NexoMessagingResult<String> = runMessageAction("nexo_messaging_reply_text", buildJsonObject {
-        put("p_conversation_id", conversationId)
-        put("p_reply_to_message_id", replyToMessageId)
-        put("p_body", body.trim())
-    })
+    ): NexoMessagingResult<String> {
+        return try {
+            val result = callRpc<String>("nexo_messaging_reply_text", buildJsonObject {
+                put("p_conversation_id", conversationId)
+                put("p_reply_to_message_id", replyToMessageId)
+                put("p_body", body.trim())
+            })
+            NexoMessagingResult(true, data = result)
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = e.message ?: "Reply could not be sent.")
+        }
+    }
 
     suspend fun forwardTextMessage(
         sourceMessageId: String,
         destinationConversationId: String
-    ): NexoMessagingResult<String> = runMessageAction("nexo_messaging_forward_text", buildJsonObject {
-        put("p_source_message_id", sourceMessageId)
-        put("p_destination_conversation_id", destinationConversationId)
-    })
+    ): NexoMessagingResult<String> {
+        return try {
+            val result = callRpc<String>("nexo_messaging_forward_text", buildJsonObject {
+                put("p_source_message_id", sourceMessageId)
+                put("p_destination_conversation_id", destinationConversationId)
+            })
+            NexoMessagingResult(true, data = result)
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = e.message ?: "Message could not be forwarded.")
+        }
+    }
 
     suspend fun pinMessage(messageId: String): NexoMessagingResult<Boolean> =
         runMessageAction("nexo_messaging_pin_message", buildJsonObject {
@@ -672,20 +686,6 @@ object MessagingRepository {
         }
     }
 
-    private suspend fun <T> runMessageAction(
-        function: String,
-        parameters: JsonObject,
-        decode: suspend () -> T
-    ): NexoMessagingResult<T> {
-        return try {
-            if (currentUserId() == null) {
-                return NexoMessagingResult(false, error = "Please sign in again.")
-            }
-            NexoMessagingResult(true, data = decode())
-        } catch (e: Exception) {
-            NexoMessagingResult(false, error = e.message ?: "Message action failed.")
-        }
-    }
 
     suspend fun searchMessages(
         conversationId: String,
