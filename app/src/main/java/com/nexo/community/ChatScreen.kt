@@ -79,6 +79,14 @@ fun ChatScreen(
         mutableStateMapOf<String, NexoMessageReceiptRow>()
     }
 
+    val messageReactions = remember(conversationId) {
+        mutableStateMapOf<String, List<NexoMessageReactionRow>>()
+    }
+
+    var selectedReactionMessage by remember(conversationId) {
+        mutableStateOf<NexoMessageRow?>(null)
+    }
+
     var currentUserId by remember(conversationId) {
         mutableStateOf<String?>(null)
     }
@@ -215,8 +223,10 @@ fun ChatScreen(
 
                 refreshMessageReceipts(loadedMessages)
 
+                val messageIds = loadedMessages.map { it.id }
+
                 val attachmentResult = MessagingRepository.loadMessageAttachments(
-                    loadedMessages.map { it.id }
+                    messageIds
                 )
                 if (attachmentResult.success) {
                     messageAttachments.clear()
@@ -224,6 +234,16 @@ fun ChatScreen(
                         .groupBy { it.messageId }
                         .forEach { (messageId, rows) ->
                             messageAttachments[messageId] = rows
+                        }
+                }
+
+                val reactionResult = MessagingRepository.loadMessageReactions(messageIds)
+                if (reactionResult.success) {
+                    messageReactions.clear()
+                    reactionResult.data.orEmpty()
+                        .groupBy { it.messageId }
+                        .forEach { (messageId, rows) ->
+                            messageReactions[messageId] = rows
                         }
                 }
 
@@ -533,13 +553,50 @@ fun ChatScreen(
                                         }
                                     }
 
-                                    Spacer(Modifier.height(4.dp))
+                                    val reactionsForMessage = messageReactions[message.id].orEmpty()
+                                    if (reactionsForMessage.isNotEmpty()) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.Start,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            reactionsForMessage
+                                                .groupBy { it.reaction }
+                                                .forEach { (reaction, reactionRows) ->
+                                                    TextButton(
+                                                        onClick = {
+                                                            scope.launch {
+                                                                val alreadyReacted = reactionRows.any {
+                                                                    it.userId == currentUserId
+                                                                }
+                                                                val result = if (alreadyReacted) {
+                                                                    MessagingRepository.removeReaction(message.id, reaction)
+                                                                } else {
+                                                                    MessagingRepository.addReaction(message.id, reaction)
+                                                                }
+                                                                if (result.success) loadConversation()
+                                                                else errorMessage = "Reaction could not be updated. Please try again."
+                                                            }
+                                                        },
+                                                        contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)
+                                                    ) {
+                                                        Text("$reaction ${reactionRows.size}")
+                                                    }
+                                                }
+                                        }
+                                    }
 
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.End,
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
+                                        TextButton(
+                                            onClick = { selectedReactionMessage = message },
+                                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                                        ) {
+                                            Text("＋ React", style = MaterialTheme.typography.labelSmall)
+                                        }
                                         Text(
                                             formatMessageTime(message.createdAt),
                                             color = if (isMine) {
@@ -689,5 +746,49 @@ fun ChatScreen(
                 }
             }
         }
+    }
+
+    val reactionOptions = listOf("👍", "❤️", "😂", "😮", "😢", "😡", "🙏", "👏")
+    selectedReactionMessage?.let { selectedMessage ->
+        AlertDialog(
+            onDismissRequest = { selectedReactionMessage = null },
+            title = { Text("React to message") },
+            text = {
+                Column {
+                    reactionOptions.chunked(4).forEach { rowOptions ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            rowOptions.forEach { reaction ->
+                                TextButton(
+                                    onClick = {
+                                        selectedReactionMessage = null
+                                        scope.launch {
+                                            val result = MessagingRepository.addReaction(
+                                                selectedMessage.id,
+                                                reaction
+                                            )
+                                            if (result.success) {
+                                                loadConversation()
+                                            } else {
+                                                errorMessage = "Reaction could not be added. Please try again."
+                                            }
+                                        }
+                                    }
+                                ) {
+                                    Text(reaction, style = MaterialTheme.typography.headlineSmall)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { selectedReactionMessage = null }) {
+                    Text("Close")
+                }
+            }
+        )
     }
 }
