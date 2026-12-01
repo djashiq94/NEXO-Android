@@ -99,6 +99,10 @@ fun ChatScreen(
         mutableStateOf<NexoMessageRow?>(null)
     }
 
+    var starredMessageIds by remember(conversationId) {
+        mutableStateOf<Set<String>>(emptySet())
+    }
+
     var currentUserId by remember(conversationId) {
         mutableStateOf<String?>(null)
     }
@@ -257,6 +261,14 @@ fun ChatScreen(
                         .forEach { (messageId, rows) ->
                             messageReactions[messageId] = rows
                         }
+                }
+
+                val starredResult = MessagingRepository.loadStarredMessages(limit = 100)
+                if (starredResult.success) {
+                    starredMessageIds = starredResult.data.orEmpty()
+                        .filter { it.conversationId == conversationId }
+                        .map { it.messageId }
+                        .toSet()
                 }
 
             } else {
@@ -578,6 +590,34 @@ fun ChatScreen(
                                                 onClick = { deletingMessage = message },
                                                 contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
                                             ) { Text("Delete", style = MaterialTheme.typography.labelSmall) }
+
+                                            val isStarred = starredMessageIds.contains(message.id)
+                                            TextButton(
+                                                onClick = {
+                                                    scope.launch {
+                                                        val result = if (isStarred) {
+                                                            MessagingRepository.unstarMessage(message.id)
+                                                        } else {
+                                                            MessagingRepository.starMessage(message.id)
+                                                        }
+                                                        if (result.success) {
+                                                            starredMessageIds = if (isStarred) {
+                                                                starredMessageIds - message.id
+                                                            } else {
+                                                                starredMessageIds + message.id
+                                                            }
+                                                        } else {
+                                                            errorMessage = "Starred message could not be updated. Please try again."
+                                                        }
+                                                    }
+                                                },
+                                                contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
+                                            ) {
+                                                Text(
+                                                    if (isStarred) "★ Unstar" else "☆ Star",
+                                                    style = MaterialTheme.typography.labelSmall
+                                                )
+                                            }
                                         }
                                     }
 
