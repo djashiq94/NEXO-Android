@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 private const val FRIENDS_PAGE_SIZE = 30
+private val NEXO_MESSAGE_TEAL = Color(0xFF16A6A1)
 
 @Composable
 fun FriendsScreen(
@@ -671,10 +672,17 @@ private fun FriendListCard(
                     }
                 }
 
+                // NEXO teal Message button, matching OtherUserProfileScreen.
                 Button(
                     onClick = onMessage,
                     enabled = !isMessaging && !isBusy,
                     modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = NEXO_MESSAGE_TEAL,
+                        contentColor = Color.White,
+                        disabledContainerColor = NEXO_MESSAGE_TEAL.copy(alpha = 0.45f),
+                        disabledContentColor = Color.White.copy(alpha = 0.75f)
+                    ),
                     contentPadding = PaddingValues(
                         horizontal = 6.dp,
                         vertical = 8.dp
@@ -682,10 +690,10 @@ private fun FriendListCard(
                 ) {
                     if (isMessaging) {
                         CircularProgressIndicator(
-    modifier = Modifier.size(16.dp),
-    strokeWidth = 2.dp,
-    color = MaterialTheme.colorScheme.onPrimary
-)
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = Color.White
+                        )
                     } else {
                         Text("Message")
                     }
