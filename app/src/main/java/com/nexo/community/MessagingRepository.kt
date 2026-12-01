@@ -359,7 +359,7 @@ object MessagingRepository {
                     order("created_at", Order.DESCENDING)
                     order("id", Order.DESCENDING)
                     if (useCursor) {
-                        limit(pageLimit)
+                        limit(pageLimit.toLong())
                     } else {
                         val safeOffset = offset.coerceAtLeast(0)
                         range(
