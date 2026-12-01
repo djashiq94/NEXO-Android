@@ -7,6 +7,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -168,6 +169,14 @@ fun ChatScreen(
     var statusMessage by remember(conversationId) {
         mutableStateOf<String?>(null)
     }
+
+    var reportingMessage by remember(conversationId) {
+        mutableStateOf<NexoMessageRow?>(null)
+    }
+
+    var reportReason by remember(conversationId) { mutableStateOf("") }
+    var reportDetails by remember(conversationId) { mutableStateOf("") }
+    var isSubmittingReport by remember(conversationId) { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -742,6 +751,19 @@ fun ChatScreen(
                                                 contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
                                             ) { Text("Reply", style = MaterialTheme.typography.labelSmall) }
 
+                                            if (!isMine && message.senderId != null) {
+                                                TextButton(
+                                                    onClick = {
+                                                        reportingMessage = message
+                                                        reportReason = ""
+                                                        reportDetails = ""
+                                                        errorMessage = null
+                                                        statusMessage = null
+                                                    },
+                                                    contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
+                                                ) { Text("Report", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error) }
+                                            }
+
                                             if (message.messageType == "text") {
                                                 TextButton(
                                                     onClick = {
@@ -1156,6 +1178,101 @@ fun ChatScreen(
                 }
             }
         }
+    }
+
+    reportingMessage?.let { sourceMessage ->
+        val reasons = listOf(
+            "harassment_bullying" to "Harassment or bullying",
+            "hate_discrimination" to "Hate or discrimination",
+            "threats_intimidation" to "Threats or intimidation",
+            "spam_scam" to "Spam or scam",
+            "impersonation" to "Impersonation",
+            "privacy_violation" to "Privacy violation",
+            "inappropriate_content" to "Inappropriate content",
+            "other" to "Other"
+        )
+        AlertDialog(
+            onDismissRequest = { if (!isSubmittingReport) reportingMessage = null },
+            title = { Text("Report message") },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 520.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text("Choose the reason that best describes the issue.", style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(8.dp))
+                    reasons.forEach { (value, label) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = !isSubmittingReport) { reportReason = value }
+                                .padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = reportReason == value,
+                                onClick = { reportReason = value },
+                                enabled = !isSubmittingReport
+                            )
+                            Text(label, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = reportDetails,
+                        onValueChange = { if (it.length <= 2000) reportDetails = it },
+                        label = { Text("Additional details (optional)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2,
+                        maxLines = 4,
+                        enabled = !isSubmittingReport,
+                        supportingText = { Text("${reportDetails.length}/2000") }
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (reportReason.isNotBlank() && !isSubmittingReport) {
+                            scope.launch {
+                                isSubmittingReport = true
+                                errorMessage = null
+                                statusMessage = null
+                                try {
+                                    val result = MessagingRepository.submitMessageReport(
+                                        reason = reportReason,
+                                        details = reportDetails.trim().takeIf { it.isNotEmpty() },
+                                        messageId = sourceMessage.id,
+                                        reportedUserId = sourceMessage.senderId
+                                    )
+                                    if (result.success) {
+                                        reportingMessage = null
+                                        statusMessage = "Report submitted. Thank you for helping keep NEXO safe."
+                                    } else {
+                                        errorMessage = safeError(result.error, "Report could not be submitted. Please try again.")
+                                    }
+                                } catch (_: Exception) {
+                                    errorMessage = "Report could not be submitted. Please try again."
+                                } finally {
+                                    isSubmittingReport = false
+                                }
+                            }
+                        }
+                    },
+                    enabled = reportReason.isNotBlank() && !isSubmittingReport
+                ) {
+                    if (isSubmittingReport) CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                    else Text("Submit report")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { reportingMessage = null },
+                    enabled = !isSubmittingReport
+                ) { Text("Cancel") }
+            }
+        )
     }
 
     forwardingMessage?.let { sourceMessage ->
