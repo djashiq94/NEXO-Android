@@ -50,10 +50,22 @@ class NexoFirebaseMessagingService : FirebaseMessagingService() {
             ?: message.notification?.body
             ?: "You have a new notification."
 
-        showNotification(title, body)
+        showNotification(
+            title = title,
+            body = body,
+            conversationId = message.data["conversation_id"],
+            eventType = message.data["event_type"],
+            notificationId = message.data["notification_id"]
+        )
     }
 
-    private fun showNotification(title: String, body: String) {
+    private fun showNotification(
+        title: String,
+        body: String,
+        conversationId: String?,
+        eventType: String?,
+        notificationId: String?
+    ) {
         if (
             Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(
@@ -78,12 +90,16 @@ class NexoFirebaseMessagingService : FirebaseMessagingService() {
         }
 
         val launchIntent =
-            packageManager.getLaunchIntentForPackage(packageName)
+            packageManager.getLaunchIntentForPackage(packageName)?.apply {
+                conversationId?.let { putExtra("conversation_id", it) }
+                eventType?.let { putExtra("event_type", it) }
+                notificationId?.let { putExtra("notification_id", it) }
+            }
 
         val pendingIntent = launchIntent?.let {
             PendingIntent.getActivity(
                 this,
-                1001,
+                (notificationId ?: conversationId ?: System.currentTimeMillis().toString()).hashCode(),
                 it,
                 PendingIntent.FLAG_UPDATE_CURRENT or
                     PendingIntent.FLAG_IMMUTABLE
