@@ -1200,6 +1200,44 @@ fun OtherUserProfileScreen(
             }
         )
     }
+
+
+    if (showBlockDialog) {
+        val memberName = listOfNotNull(
+            profile?.firstName?.takeIf { it.isNotBlank() },
+            profile?.lastName?.takeIf { it.isNotBlank() }
+        ).joinToString(" ").ifBlank {
+            profile?.username ?: "this member"
+        }
+
+        AlertDialog(
+            onDismissRequest = { showBlockDialog = false },
+            title = { Text("Block $memberName?") },
+            text = {
+                Text(
+                    "They won't be able to message you, send friend requests, or follow you. " +
+                        "Your existing direct conversation will be hidden while the block is active. " +
+                        "Shared group conversations are not affected."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { updateMemberBlockStatus(true) },
+                    enabled = !isActionLoading
+                ) {
+                    Text("Block", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showBlockDialog = false },
+                    enabled = !isActionLoading
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
 }
 
 private fun formatNexoLastSeen(timestamp: String?): String {
@@ -1330,43 +1368,6 @@ private fun ProfileMessageCard(
                 Text("OK", color = contentColor)
             }
         }
-    }
-
-    if (showBlockDialog) {
-        val memberName = listOfNotNull(
-            profile?.firstName?.takeIf { it.isNotBlank() },
-            profile?.lastName?.takeIf { it.isNotBlank() }
-        ).joinToString(" ").ifBlank {
-            profile?.username ?: "this member"
-        }
-
-        AlertDialog(
-            onDismissRequest = { showBlockDialog = false },
-            title = { Text("Block $memberName?") },
-            text = {
-                Text(
-                    "They won't be able to message you, send friend requests, or follow you. " +
-                        "Your existing direct conversation will be hidden while the block is active. " +
-                        "Shared group conversations are not affected."
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = { updateMemberBlockStatus(true) },
-                    enabled = !isActionLoading
-                ) {
-                    Text("Block", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showBlockDialog = false },
-                    enabled = !isActionLoading
-                ) {
-                    Text("Cancel")
-                }
-            }
-        )
     }
 
 
