@@ -326,70 +326,85 @@ fun ChatScreen(
                                     else -> "✓"
                                 }
 
-                            Column(
-                                modifier = Modifier
-                                    .widthIn(max = 300.dp)
-                                    .background(
-                                        color = if (isMine) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.surfaceVariant
-                                        },
-                                        shape = RoundedCornerShape(
-                                            topStart = 17.dp,
-                                            topEnd = 17.dp,
-                                            bottomStart = if (isMine) 17.dp else 4.dp,
-                                            bottomEnd = if (isMine) 4.dp else 17.dp
-                                        )
-                                    )
-                                    .padding(
-                                        horizontal = 14.dp,
-                                        vertical = 10.dp
-                                    )
-                                    .align(
-                                        if (isMine) Alignment.End
-                                        else Alignment.Start
-                                    )
+                            // FIX: Use Row alignment instead of
+                            // Modifier.align() on the message Column.
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = if (isMine) {
+                                    Arrangement.End
+                                } else {
+                                    Arrangement.Start
+                                }
                             ) {
-                                Text(
-                                    message.body.orEmpty(),
-                                    color = if (isMine) {
-                                        Color.White
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                    style = MaterialTheme.typography.bodyLarge
-                                )
-
-                                Spacer(Modifier.height(4.dp))
-
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.End,
-                                    modifier = Modifier.fillMaxWidth()
+                                Column(
+                                    modifier = Modifier
+                                        .widthIn(max = 300.dp)
+                                        .background(
+                                            color = if (isMine) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.surfaceVariant
+                                            },
+                                            shape = RoundedCornerShape(
+                                                topStart = 17.dp,
+                                                topEnd = 17.dp,
+                                                bottomStart = if (isMine) {
+                                                    17.dp
+                                                } else {
+                                                    4.dp
+                                                },
+                                                bottomEnd = if (isMine) {
+                                                    4.dp
+                                                } else {
+                                                    17.dp
+                                                }
+                                            )
+                                        )
+                                        .padding(
+                                            horizontal = 14.dp,
+                                            vertical = 10.dp
+                                        )
                                 ) {
                                     Text(
-                                        message.createdAt
-                                            ?.substringAfter("T")
-                                            ?.take(5)
-                                            ?: "",
+                                        message.body.orEmpty(),
                                         color = if (isMine) {
-                                            Color.White.copy(alpha = 0.75f)
+                                            Color.White
                                         } else {
                                             MaterialTheme.colorScheme.onSurfaceVariant
                                         },
-                                        style = MaterialTheme.typography.labelSmall
+                                        style = MaterialTheme.typography.bodyLarge
                                     )
 
-                                    if (isMine) {
-                                        Spacer(Modifier.width(5.dp))
+                                    Spacer(Modifier.height(4.dp))
 
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.End,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
                                         Text(
-                                            receiptSymbol,
-                                            color = receiptTextColor,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold
+                                            message.createdAt
+                                                ?.substringAfter("T")
+                                                ?.take(5)
+                                                ?: "",
+                                            color = if (isMine) {
+                                                Color.White.copy(alpha = 0.75f)
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            style = MaterialTheme.typography.labelSmall
                                         )
+
+                                        if (isMine) {
+                                            Spacer(Modifier.width(5.dp))
+
+                                            Text(
+                                                receiptSymbol,
+                                                color = receiptTextColor,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
                                     }
                                 }
                             }
