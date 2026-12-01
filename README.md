@@ -41,6 +41,7 @@ This is a live, incrementally developed application—not the original starter p
 - Groups repository and UI: group creation/listing, invitations, accept/decline/revoke, member listing, role changes, member removal, leave group, invite policy and group avatar/profile operations.
 - Messaging repository and UI with text/attachment support and message actions such as reactions, edit/delete, reply/forward, pin/star, search, reports and privacy controls. Private Supabase Realtime typing broadcasts are implemented for direct and group conversations; group indicators track members independently and expire stale states. Device-level two-account verification remains pending.
 - Disappearing-message timers are implemented for direct and group conversations: Off, 24 hours, 7 days or 90 days. Either direct participant may change the setting; only group admins may change it. The timer starts on the first recipient read (for groups, the first recipient to read starts the shared message expiry). The existing `messages.expires_at` field is reused; no duplicate expiry column/table was added. Existing message-access and search checks hide messages after expiry. Expiry currently makes messages unavailable in the app; physical database/media cleanup is a separate retention task. Two-account device verification remains pending.
+- Block/unblock foundation is implemented: members can block or unblock from another member's profile and manage their blocked list in Privacy Settings. The database enforces blocks across direct messaging, friend requests and follows; pending requests, existing friendships and follows between the pair are removed when a block is applied. Existing direct conversations and their messages are hidden for both users while blocked; shared group conversations remain unaffected. Two-account runtime verification remains pending. Restrict mode, message requests and trusted/safe-contact controls are not yet implemented.
 - Notification preference repository and settings UI, including message/group/friend-request/reaction/comment preferences and quiet-hours schedule controls.
 - Home connected to a Supabase-backed text-post feed: create, visibility, load/refresh, reaction and delete.
 - Post comment submission and comment-list retrieval UI; comment retrieval uses the `nexo_posts_get_comments` RPC.
@@ -48,7 +49,7 @@ This is a live, incrementally developed application—not the original starter p
 
 ### Live Supabase inventory observed
 
-- 33 tables in the `public` schema; all 33 had RLS enabled at audit time.
+- 34 tables in the `public` schema; all 34 have RLS enabled after the block/unblock foundation migration.
 - The database contains profile/privacy, consent, friend/follow, messaging, groups/invitations, notification preferences, device/push queue, encryption, moderation/admin and post/comment/reaction tables.
 - `posts`, `post_comments` and `post_reactions` existed and had zero rows at the time of inspection.
 - Private buckets previously established for profile, group and message media: `nexo-profile-media`, `nexo-group-media`, `nexo-message-media`.

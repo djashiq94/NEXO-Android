@@ -89,6 +89,14 @@ fun OtherUserProfileScreen(
         mutableStateOf(false)
     }
 
+    var isBlockedByMe by remember(userId) {
+        mutableStateOf(false)
+    }
+
+    var showBlockDialog by remember {
+        mutableStateOf(false)
+    }
+
     // Online status and last-seen state
     var isMemberOnline by remember(userId) {
         mutableStateOf(false)
@@ -166,6 +174,12 @@ fun OtherUserProfileScreen(
                     ProfileRepository.loadOtherMemberProfile(userId)
 
                 profile = loadedProfile
+
+                isBlockedByMe = try {
+                    ProfileRepository.isUserBlockedByMe(userId)
+                } catch (_: Exception) {
+                    false
+                }
 
                 profilePhoto = null
                 coverPhoto = null
@@ -477,6 +491,48 @@ fun OtherUserProfileScreen(
         }
     }
 
+
+    fun updateMemberBlockStatus(shouldBlock: Boolean) {
+        if (isActionLoading) return
+        showBlockDialog = false
+
+        scope.launch {
+            isActionLoading = true
+            errorMessage = null
+            successMessage = null
+
+            try {
+                val result = if (shouldBlock) {
+                    ProfileRepository.blockUser(userId)
+                } else {
+                    ProfileRepository.unblockUser(userId)
+                }
+
+                if (result) {
+                    isBlockedByMe = shouldBlock
+                    if (shouldBlock) {
+                        isMemberOnline = false
+                        lastActiveAt = null
+                    }
+                    successMessage = if (shouldBlock) {
+                        "Member blocked. Direct messaging and relationship actions are disabled."
+                    } else {
+                        "Member unblocked. You can interact again if their privacy settings allow it."
+                    }
+                } else {
+                    errorMessage = "Unable to update the block setting."
+                }
+            } catch (e: Exception) {
+                errorMessage = friendlyError(
+                    e.message,
+                    if (shouldBlock) "Unable to block this member." else "Unable to unblock this member."
+                )
+            } finally {
+                isActionLoading = false
+            }
+        }
+    }
+
     // Load the member profile.
     LaunchedEffect(userId) {
         loadProfile()
@@ -771,7 +827,7 @@ fun OtherUserProfileScreen(
                                     showUnfriendDialog = true
                                 },
                                 modifier = Modifier.fillMaxWidth(),
-                                enabled = !isActionLoading && !isMessagingLoading
+                                enabled = !isBlockedByMe && !isActionLoading && !isMessagingLoading
                             ) {
                                 Text("Friends")
                             }
@@ -788,7 +844,7 @@ fun OtherUserProfileScreen(
                                             respondToRequest(true)
                                         },
                                         modifier = Modifier.weight(1f),
-                                        enabled = !isActionLoading && !isMessagingLoading
+                                        enabled = !isBlockedByMe && !isActionLoading && !isMessagingLoading
                                     ) {
                                         Text("Accept")
                                     }
@@ -798,7 +854,7 @@ fun OtherUserProfileScreen(
                                             respondToRequest(false)
                                         },
                                         modifier = Modifier.weight(1f),
-                                        enabled = !isActionLoading && !isMessagingLoading
+                                        enabled = !isBlockedByMe && !isActionLoading && !isMessagingLoading
                                     ) {
                                         Text("Reject")
                                     }
@@ -819,7 +875,7 @@ fun OtherUserProfileScreen(
                                 OutlinedButton(
                                     onClick = { cancelRequest() },
                                     modifier = Modifier.fillMaxWidth(),
-                                    enabled = !isActionLoading && !isMessagingLoading
+                                    enabled = !isBlockedByMe && !isActionLoading && !isMessagingLoading
                                 ) {
                                     Text("Cancel Request")
                                 }
@@ -837,7 +893,7 @@ fun OtherUserProfileScreen(
                             Button(
                                 onClick = { sendRequest() },
                                 modifier = Modifier.fillMaxWidth(),
-                                enabled = !isActionLoading && !isMessagingLoading
+                                enabled = !isBlockedByMe && !isActionLoading && !isMessagingLoading
                             ) {
                                 Text("Add Friend")
                             }
@@ -851,7 +907,7 @@ fun OtherUserProfileScreen(
                                 openMessageConversation()
                             },
                             modifier = Modifier.fillMaxWidth(),
-                            enabled = !isMessagingLoading && !isActionLoading,
+                            enabled = !isBlockedByMe && !isMessagingLoading && !isActionLoading,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = Color(0xFF16A6A1)
                             )
@@ -881,7 +937,7 @@ fun OtherUserProfileScreen(
                             OutlinedButton(
                                 onClick = { unfollowMember() },
                                 modifier = Modifier.fillMaxWidth(),
-                                enabled = !isActionLoading && !isMessagingLoading
+                                enabled = !isBlockedByMe && !isActionLoading && !isMessagingLoading
                             ) {
                                 Text("Unfollow")
                             }
@@ -889,10 +945,36 @@ fun OtherUserProfileScreen(
                             OutlinedButton(
                                 onClick = { followMember() },
                                 modifier = Modifier.fillMaxWidth(),
-                                enabled = !isActionLoading && !isMessagingLoading
+                                enabled = !isBlockedByMe && !isActionLoading && !isMessagingLoading
                             ) {
                                 Text("Follow")
                             }
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                if (isBlockedByMe) {
+                                    updateMemberBlockStatus(false)
+                                } else {
+                                    showBlockDialog = true
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !isActionLoading && !isMessagingLoading
+                        ) {
+                            Text(
+                                if (isBlockedByMe) "Unblock member" else "Block member",
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+
+                        if (isBlockedByMe) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                "You have blocked this member. Direct messages and relationship actions are disabled.",
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall
+                            )
                         }
 
                         if (isActionLoading) {
@@ -1249,4 +1331,43 @@ private fun ProfileMessageCard(
             }
         }
     }
+
+    if (showBlockDialog) {
+        val memberName = listOfNotNull(
+            profile?.firstName?.takeIf { it.isNotBlank() },
+            profile?.lastName?.takeIf { it.isNotBlank() }
+        ).joinToString(" ").ifBlank {
+            profile?.username ?: "this member"
+        }
+
+        AlertDialog(
+            onDismissRequest = { showBlockDialog = false },
+            title = { Text("Block $memberName?") },
+            text = {
+                Text(
+                    "They won't be able to message you, send friend requests, or follow you. " +
+                        "Your existing direct conversation will be hidden while the block is active. " +
+                        "Shared group conversations are not affected."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { updateMemberBlockStatus(true) },
+                    enabled = !isActionLoading
+                ) {
+                    Text("Block", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showBlockDialog = false },
+                    enabled = !isActionLoading
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+
 }
