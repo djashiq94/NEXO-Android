@@ -71,6 +71,35 @@ This is a live, incrementally developed application—not the original starter p
 - The post feature currently supports text; post photo/video attachments, edit, share, reporting/moderation and a complete comment-management experience remain to be implemented or verified.
 - Existing database rows are test data. Do not delete or modify user data during audits.
 
+## Approved UI/UX direction — preserve this requirement
+
+Approved by the owner on 1 December 2026, based on the two supplied screenshots. This is part of the existing NEXO scope; do not restart the app or replace its backend.
+
+### Messenger-inspired conversation screen
+- Follow familiar Messenger interaction patterns while retaining NEXO branding and accessibility.
+- Keep message action controls hidden during normal viewing.
+- A **500 ms press-and-hold** on an individual message reveals its contextual action menu.
+- Show only permitted actions applicable to the selected message: Reply, React, Forward, Report, Delete and Pin, plus other existing supported actions.
+- Keep reactions, reply context, delivery/read status, timestamps, attachments and composer clear.
+- Preserve existing messaging, privacy, block/restrict/request rules, disappearing messages and backend authorization.
+- Do not permanently display the Reply/Report/Forward/Delete/Pin action row beneath every message.
+
+### Facebook-inspired main/home experience
+- Use a familiar social-network home/feed layout with profile/account header, horizontally scrolling Stories/shortcuts, friends/online entry and a readable feed with post creation and photo/video content.
+- Organize secondary destinations in a navigation drawer/menu, including Creator Dashboard, Saved, Memories, Help and Support, Settings and Privacy, and other already-approved sections.
+- Use expandable menu groups where appropriate and keep core navigation easy to find.
+- Support responsive layouts and existing device-following light/dark theme behavior.
+- Facebook is a usability reference only. Keep NEXO's own logo, name, visual identity, colors and original assets; do not copy Facebook trademarks or proprietary assets.
+
+### Implementation order and acceptance
+1. Finish the already-approved messaging backend/features and required compile fixes.
+2. Implement the 500 ms message long-press/context-menu interaction and Messenger-inspired conversation layout.
+3. Redesign the Home/feed and navigation using the requirements above.
+4. Apply shared visual components consistently without breaking existing functionality.
+5. Verify long-press behavior, action permissions, navigation, feed rendering, light/dark mode and small-screen layouts; then complete consolidated multi-account runtime testing.
+
+These are approved requirements, not optional suggestions. Update this section and roadmap status as work progresses. A green compile alone does not mean the redesign is complete.
+
 ## Master development roadmap
 
 Work through one step at a time. At the end of each step: build, inspect the relevant database/API behavior, record test evidence, update this checklist, then proceed.
@@ -79,9 +108,9 @@ Work through one step at a time. At the end of each step: build, inspect the rel
 |---|---|---|---|
 | 1 | **Foundation verification and privacy/security audit** — reconcile source/history, verify auth/session, profile/privacy and relationship authorization; inspect grants/RLS and SECURITY DEFINER RPCs; verify current Groups/Messaging/Notifications/Posts wiring. | Baseline matrix, confirmed critical flows, prioritized security findings, no regressions; any fix gets a green build and verified SQL/API behavior. | **In progress** |
 | 2 | **Finish core profile and social privacy** — custom friend-list audience if supported by the approved requirements/schema; profile/private-info edit and media behavior; relationship edge cases. | Every visible setting persists and is enforced for a second user, including denied cases. | Planned |
-| 3 | **Complete Posts and Home Feed** — photo/video attachments with secure post-media storage, edit, share, full comment actions, reaction consistency, pagination/refresh and moderation/report hooks. | Two-account visibility tests; upload/view/delete authorization; feed/comment/reaction tests; green build. | **In progress** |
+| 3 | **Complete Posts and Home Feed** — photo/video attachments with secure post-media storage, edit, share, full comment actions, reaction consistency, pagination/refresh and moderation/report hooks. | Two-account visibility tests; upload/view/delete authorization; feed/comment/reaction tests; approved Facebook-inspired Home/feed/navigation verified in light/dark mode; green build. | **In progress** |
 | 4 | **Complete Groups** — verify create/invite/accept/decline/leave, roles, removal, avatar, privacy and group conversations against live backend. | Member/role matrix and two-account end-to-end tests; unauthorized actions denied. | Planned |
-| 5 | **Complete Messaging** — validate delivery/read receipts, attachments, reactions, edit/delete, reply/forward, pins/stars, search, reports, mute/privacy and encryption state. | Two-account and multi-device tests; no cross-conversation data exposure; documented encryption limitations. | Planned |
+| 5 | **Complete Messaging** — validate delivery/read receipts, attachments, reactions, edit/delete, reply/forward, pins/stars, search, reports, mute/privacy and encryption state. | Two-account and multi-device tests; no cross-conversation data exposure; documented encryption limitations; approved Messenger-inspired chat layout and 500 ms long-press contextual menu verified. | Planned |
 | 6 | **Notifications and presence** — verify FCM token lifecycle, push-worker delivery, preference filtering, quiet hours/timezones, mute settings and online/last-active privacy. | Device-token and delivery tests; every preference demonstrably affects delivery; presence respects visibility. | Planned |
 | 7 | **Events and RSVP** — schema only after requirements and data model review; create/edit/delete, invitations, RSVP, calendar/map details and privacy. | End-to-end event lifecycle and access-control tests. | Planned |
 | 8 | **Albums, memories and media library** — private storage, ownership, sharing/audience, upload lifecycle, metadata and deletion. | Two-account access tests and safe storage cleanup. | Planned |
