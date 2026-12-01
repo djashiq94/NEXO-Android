@@ -550,76 +550,80 @@ fun ChatScreen(
                                         }
                                     }
 
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.Start
-                                    ) {
-                                        TextButton(
-                                            onClick = {
-                                                replyingToMessage = message
-                                                editingMessage = null
-                                            },
-                                            contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
-                                        ) { Text("Reply", style = MaterialTheme.typography.labelSmall) }
-
-                                        if (isMine && message.messageType == "text" && message.deletedAt == null) {
+                                    if (message.deletedAt == null) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.Start
+                                        ) {
                                             TextButton(
                                                 onClick = {
-                                                    editingMessage = message
-                                                    replyingToMessage = null
-                                                    messageDraft = message.body.orEmpty()
+                                                    replyingToMessage = message
+                                                    editingMessage = null
                                                 },
                                                 contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
-                                            ) { Text("Edit", style = MaterialTheme.typography.labelSmall) }
-                                        }
+                                            ) { Text("Reply", style = MaterialTheme.typography.labelSmall) }
 
-                                        TextButton(
-                                            onClick = { deletingMessage = message },
-                                            contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
-                                        ) { Text("Delete", style = MaterialTheme.typography.labelSmall) }
+                                            if (isMine && message.messageType == "text") {
+                                                TextButton(
+                                                    onClick = {
+                                                        editingMessage = message
+                                                        replyingToMessage = null
+                                                        messageDraft = message.body.orEmpty()
+                                                    },
+                                                    contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
+                                                ) { Text("Edit", style = MaterialTheme.typography.labelSmall) }
+                                            }
+
+                                            TextButton(
+                                                onClick = { deletingMessage = message },
+                                                contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
+                                            ) { Text("Delete", style = MaterialTheme.typography.labelSmall) }
+                                        }
                                     }
 
                                     Spacer(Modifier.height(4.dp))
 
-                                    messageAttachments[message.id].orEmpty().forEach { attachment ->
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(
-                                                "📎 " + (attachment.fileName ?: "Attachment"),
-                                                modifier = Modifier.weight(1f),
-                                                color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                style = MaterialTheme.typography.bodySmall
-                                            )
-                                            TextButton(
-                                                onClick = {
-                                                    scope.launch {
-                                                        val signed = MessagingRepository.getAttachmentSignedUrl(attachment)
-                                                        if (signed.success && !signed.data.isNullOrBlank()) {
-                                                            try {
-                                                                context.startActivity(
-                                                                    Intent(Intent.ACTION_VIEW).apply {
-                                                                        setDataAndType(
-                                                                            Uri.parse(signed.data),
-                                                                            attachment.mimeType ?: "*/*"
-                                                                        )
-                                                                    }
-                                                                )
-                                                            } catch (_: Exception) {
-                                                                errorMessage = "No app is available to open this attachment."
+                                    if (message.deletedAt == null) {
+                                        messageAttachments[message.id].orEmpty().forEach { attachment ->
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text(
+                                                    "📎 " + (attachment.fileName ?: "Attachment"),
+                                                    modifier = Modifier.weight(1f),
+                                                    color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    style = MaterialTheme.typography.bodySmall
+                                                )
+                                                TextButton(
+                                                    onClick = {
+                                                        scope.launch {
+                                                            val signed = MessagingRepository.getAttachmentSignedUrl(attachment)
+                                                            if (signed.success && !signed.data.isNullOrBlank()) {
+                                                                try {
+                                                                    context.startActivity(
+                                                                        Intent(Intent.ACTION_VIEW).apply {
+                                                                            setDataAndType(
+                                                                                Uri.parse(signed.data),
+                                                                                attachment.mimeType ?: "*/*"
+                                                                            )
+                                                                        }
+                                                                    )
+                                                                } catch (_: Exception) {
+                                                                    errorMessage = "No app is available to open this attachment."
+                                                                }
+                                                            } else {
+                                                                errorMessage = "Attachment could not be opened. Please try again."
                                                             }
-                                                        } else {
-                                                            errorMessage = "Attachment could not be opened. Please try again."
                                                         }
-                                                    }
-                                                },
-                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                                            ) {
-                                                Text("Open", color = if (isMine) Color.White else MaterialTheme.colorScheme.primary)
+                                                    },
+                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                                ) {
+                                                    Text("Open", color = if (isMine) Color.White else MaterialTheme.colorScheme.primary)
+                                                }
                                             }
                                         }
                                     }
 
                                     val reactionsForMessage = messageReactions[message.id].orEmpty()
-                                    if (reactionsForMessage.isNotEmpty()) {
+                                    if (message.deletedAt == null && reactionsForMessage.isNotEmpty()) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.Start,
@@ -656,11 +660,13 @@ fun ChatScreen(
                                         horizontalArrangement = Arrangement.End,
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        TextButton(
-                                            onClick = { selectedReactionMessage = message },
-                                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                                        ) {
-                                            Text("＋ React", style = MaterialTheme.typography.labelSmall)
+                                        if (message.deletedAt == null) {
+                                            TextButton(
+                                                onClick = { selectedReactionMessage = message },
+                                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                                            ) {
+                                                Text("＋ React", style = MaterialTheme.typography.labelSmall)
+                                            }
                                         }
                                         Text(
                                             formatMessageTime(message.createdAt),
