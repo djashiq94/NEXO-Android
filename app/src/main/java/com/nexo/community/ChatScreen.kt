@@ -70,6 +70,33 @@ private fun typingPayloadJson(userId: String, isTyping: Boolean): JsonObject =
         put("isTyping", isTyping)
     }
 
+
+private fun formatLastSeen(value: String?): String {
+    if (value.isNullOrBlank()) return "unavailable"
+    return try {
+        val instant = try {
+            Instant.parse(value)
+        } catch (_: Exception) {
+            OffsetDateTime.parse(value).toInstant()
+        }
+        val local = instant.atZone(ZoneId.systemDefault())
+        val now = java.time.ZonedDateTime.now()
+        val minutes = java.time.Duration.between(local, now).toMinutes().coerceAtLeast(0)
+        when {
+            minutes < 1 -> "just now"
+            minutes < 60 -> "${minutes}m ago"
+            minutes < 1440 -> "${minutes / 60}h ago"
+            minutes < 10080 -> "${minutes / 1440}d ago"
+            else -> DateTimeFormatter
+                .ofLocalizedDateTime(FormatStyle.MEDIUM)
+                .withLocale(Locale.getDefault())
+                .format(local)
+        }
+    } catch (_: Exception) {
+        "unavailable"
+    }
+}
+
 private fun formatMessageTime(createdAt: String?): String {
     if (createdAt.isNullOrBlank()) return ""
 
@@ -97,7 +124,8 @@ fun ChatScreen(
     conversationId: String,
     otherUserName: String,
     onBack: () -> Unit,
-    isGroupConversation: Boolean = false
+    isGroupConversation: Boolean = false,
+    otherUserId: String? = null
 ) {
     val messages = remember(conversationId) {
         mutableStateListOf<NexoMessageRow>()
@@ -237,6 +265,37 @@ fun ChatScreen(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val listState = rememberLazyListState()
+
+    var otherUserOnline by remember(conversationId) {
+        mutableStateOf<Boolean?>(null)
+    }
+    var otherUserLastActive by remember(conversationId) {
+        mutableStateOf<String?>(null)
+    }
+
+    LaunchedEffect(otherUserId, isGroupConversation) {
+        otherUserOnline = null
+        otherUserLastActive = null
+
+        if (!isGroupConversation && !otherUserId.isNullOrBlank()) {
+            otherUserLastActive = PresenceRepository.getLastActive(otherUserId)
+
+            try {
+                PresenceRepository.observeOnlineStatus(otherUserId).collect { online ->
+                    otherUserOnline = online
+                    if (online) {
+                        otherUserLastActive = null
+                    } else {
+                        otherUserLastActive = PresenceRepository.getLastActive(otherUserId)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Keep the independently loaded last-seen value if Realtime is unavailable.
+            }
+        }
+    }
 
     BackHandler {
         onBack()
@@ -652,8 +711,18 @@ fun ChatScreen(
                 )
 
                 Text(
-                    if (isGroupConversation) "Group conversation" else "Direct message",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    when {
+                        isGroupConversation -> "Group conversation"
+                        otherUserOnline == true -> "Online"
+                        otherUserLastActive != null -> "Last seen ${formatLastSeen(otherUserLastActive)}"
+                        otherUserOnline == false -> "Last seen unavailable"
+                        else -> "Checking active status…"
+                    },
+                    color = if (otherUserOnline == true) {
+                        Color(0xFF16A34A)
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                     style = MaterialTheme.typography.bodySmall
                 )
             }
