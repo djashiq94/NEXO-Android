@@ -147,6 +147,7 @@ private enum class Tab(val label: String) {
     Home("Home"),
     Discover("Discover"),
     Friends("Friends"),
+    Messages("Messages"),
     Groups("Groups"),
     Notifications("Alerts"),
     Profile("Profile"),
@@ -535,6 +536,7 @@ private fun NexoApp(
                                                     Tab.Home -> Icons.Default.Home
                                                     Tab.Discover -> Icons.Default.Explore
                                                     Tab.Friends -> Icons.Default.People
+                                                    Tab.Messages -> Icons.Default.Chat
                                                     Tab.Groups -> Icons.Default.Groups
                                                     Tab.Notifications -> Icons.Default.Notifications
                                                     Tab.Profile -> Icons.Default.Person
@@ -660,6 +662,17 @@ private fun NexoApp(
                                                     .filter { it.isNotBlank() }
                                                     .joinToString(" ")
                                                     .ifBlank { "NEXO Member" }
+                                        }
+                                    )
+                                }
+
+                                Tab.Messages -> {
+                                    MessagesScreen(
+                                        onOpenConversation = { conversation ->
+                                            selectedConversationId = conversation.conversationId
+                                            selectedConversationUserName = conversation.otherUserName
+                                            selectedConversationIsGroup =
+                                                conversation.conversationType != "direct"
                                         }
                                     )
                                 }
