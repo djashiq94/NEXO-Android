@@ -6,6 +6,9 @@ on:
     branches:
       - main
       - nexo/groups-feature
+  pull_request:
+    branches:
+      - main
 
 jobs:
   build:
