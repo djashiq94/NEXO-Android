@@ -46,7 +46,7 @@ This is a live, incrementally developed application—not the original starter p
 - Notification preference repository and settings UI, including message/group/friend-request/reaction/comment preferences and quiet-hours schedule controls.
 - Home connected to a Supabase-backed post feed: text/caption creation, visibility, load/refresh, reaction and delete.
 - Post comment submission and comment-list retrieval UI; comment retrieval uses the `nexo_posts_get_comments` RPC.
-- Post photo/video attachments implemented in source: a dedicated private `nexo-post-media` bucket, up to 10 JPEG/PNG/WebP images or MP4 videos per post, 25 MB per file, draft-to-publish flow, metadata registration RPCs and audience-checked signed media URLs. Two-account upload/view authorization testing remains pending; physical storage cleanup on post deletion and abandoned-upload cleanup are separate follow-up work.
+- Post photo/video attachments implemented in source: a dedicated private `nexo-post-media` bucket, up to 10 JPEG/PNG/WebP images or MP4 videos per post (enforced by a database unique index), 25 MB per file, draft-to-publish flow, metadata registration RPCs and audience-checked signed media URLs. Two-account upload/view authorization testing remains pending; physical storage cleanup on post deletion and abandoned-upload cleanup are separate follow-up work.
 - Presence lifecycle integration and Firebase Cloud Messaging device-token integration.
 
 ### Live Supabase inventory observed
@@ -113,7 +113,7 @@ Debug APK output:
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-GitHub Actions is the current build gate. Builds [#241](https://github.com/djashiq94/NEXO-Android/actions/runs/46681541631) and [#242](https://github.com/djashiq94/NEXO-Android/actions/runs/46681777575) completed successfully before the post-media work. The current post-media change must pass a fresh build before it is considered compile-verified.
+GitHub Actions is the current build gate. Builds [#241](https://github.com/djashiq94/NEXO-Android/actions/runs/46681541631) and [#242](https://github.com/djashiq94/NEXO-Android/actions/runs/46681777575) completed successfully before the post-media work. Post-media Android source passed Build [#243](https://github.com/djashiq94/NEXO-Android/actions/runs/46687895479) on commit `8e5f53dd14fc58a192a4ec97d102ad8ca2358355`; the database-side 10-file limit migration is included in the next build.
 
 A successful Android build validates compilation and packaging; it does not replace device-level, multi-account, backend authorization, push-delivery or release-signing tests.
 
