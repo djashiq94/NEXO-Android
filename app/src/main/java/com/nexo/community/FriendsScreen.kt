@@ -26,7 +26,8 @@ private const val FRIENDS_PAGE_SIZE = 30
 
 @Composable
 fun FriendsScreen(
-    onOpenMemberProfile: (String) -> Unit = {}
+    onOpenMemberProfile: (String) -> Unit = {},
+    onOpenConversation: (String, NexoFriendListMember) -> Unit = { _, _ -> }
 ) {
 
     var friends by remember {
@@ -42,6 +43,10 @@ fun FriendsScreen(
     var hasMore by remember { mutableStateOf(true) }
 
     var busyUserIds by remember {
+        mutableStateOf<Set<String>>(emptySet())
+    }
+
+    var messagingUserIds by remember {
         mutableStateOf<Set<String>>(emptySet())
     }
 
@@ -167,6 +172,38 @@ fun FriendsScreen(
                     e.message ?: "Unable to unfollow this member."
             } finally {
                 finishRelationshipAction(friend.userId)
+            }
+        }
+    }
+
+    fun openMessageConversation(friend: NexoFriendListMember) {
+        if (
+            friend.userId in messagingUserIds ||
+            friend.userId in busyUserIds
+        ) return
+
+        messagingUserIds = messagingUserIds + friend.userId
+        errorMessage = null
+        successMessage = null
+
+        scope.launch {
+            try {
+                val result = MessagingRepository.startDirectConversation(
+                    recipientId = friend.userId
+                )
+
+                if (result.success && !result.data.isNullOrBlank()) {
+                    onOpenConversation(result.data!!, friend)
+                } else {
+                    errorMessage = result.error
+                        ?: "Unable to open this conversation."
+                }
+
+            } catch (e: Exception) {
+                errorMessage =
+                    e.message ?: "Unable to open this conversation."
+            } finally {
+                messagingUserIds = messagingUserIds - friend.userId
             }
         }
     }
@@ -352,6 +389,7 @@ fun FriendsScreen(
                         FriendListCard(
                             friend = friend,
                             isBusy = friend.userId in busyUserIds,
+                            isMessaging = friend.userId in messagingUserIds,
                             onOpenProfile = {
                                 onOpenMemberProfile(friend.userId)
                             },
@@ -360,6 +398,9 @@ fun FriendsScreen(
                             },
                             onUnfollow = {
                                 unfollowMember(friend)
+                            },
+                            onMessage = {
+                                openMessageConversation(friend)
                             },
                             onUnfriend = {
                                 friendToUnfriend = friend
@@ -456,9 +497,11 @@ fun FriendsScreen(
 private fun FriendListCard(
     friend: NexoFriendListMember,
     isBusy: Boolean,
+    isMessaging: Boolean,
     onOpenProfile: () -> Unit,
     onFollow: () -> Unit,
     onUnfollow: () -> Unit,
+    onMessage: () -> Unit,
     onUnfriend: () -> Unit
 ) {
 
@@ -584,15 +627,19 @@ private fun FriendListCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
 
                 if (friend.isFollowing) {
                     OutlinedButton(
                         onClick = onUnfollow,
-                        enabled = !isBusy,
-                        modifier = Modifier.weight(1f)
+                        enabled = !isBusy && !isMessaging,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(
+                            horizontal = 6.dp,
+                            vertical = 8.dp
+                        )
                     ) {
                         if (isBusy) {
                             CircularProgressIndicator(
@@ -606,8 +653,12 @@ private fun FriendListCard(
                 } else {
                     Button(
                         onClick = onFollow,
-                        enabled = !isBusy,
-                        modifier = Modifier.weight(1f)
+                        enabled = !isBusy && !isMessaging,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(
+                            horizontal = 6.dp,
+                            vertical = 8.dp
+                        )
                     ) {
                         if (isBusy) {
                             CircularProgressIndicator(
@@ -620,12 +671,37 @@ private fun FriendListCard(
                     }
                 }
 
+                Button(
+                    onClick = onMessage,
+                    enabled = !isMessaging && !isBusy,
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(
+                        horizontal = 6.dp,
+                        vertical = 8.dp
+                    )
+                ) {
+                    if (isMessaging) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Text("Message")
+                    }
+                }
+
                 OutlinedButton(
                     onClick = onUnfriend,
-                    enabled = !isBusy,
+                    enabled = !isBusy && !isMessaging,
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = MaterialTheme.colorScheme.error
+                    ),
+                    contentPadding = PaddingValues(
+                        horizontal = 6.dp,
+                        vertical = 8.dp
                     )
                 ) {
                     Text("Unfriend")
