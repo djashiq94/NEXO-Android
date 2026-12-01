@@ -28,6 +28,18 @@ data class NexoPostReactionResult(
     @SerialName("reaction_count") val reactionCount: Long
 )
 
+@Serializable
+data class NexoPostComment(
+    @SerialName("comment_id") val commentId: String,
+    @SerialName("author_id") val authorId: String,
+    @SerialName("author_name") val authorName: String = "",
+    val username: String? = null,
+    @SerialName("profile_photo_url") val profilePhotoUrl: String? = null,
+    val body: String,
+    @SerialName("created_at") val createdAt: String,
+    @SerialName("is_own_comment") val isOwnComment: Boolean = false
+)
+
 data class NexoPostsResult(
     val success: Boolean,
     val posts: List<NexoPost> = emptyList(),
@@ -97,6 +109,21 @@ object PostsRepository {
                 }
             ).decodeAs<String>()
             Unit
+        }
+    }
+
+
+    suspend fun loadComments(postId: String, limit: Int = 50, offset: Int = 0): Result<List<NexoPostComment>> {
+        return runCatching {
+            requireUserId()
+            NexoSupabase.client.postgrest.rpc(
+                function = "nexo_posts_get_comments",
+                parameters = buildJsonObject {
+                    put("p_post_id", postId)
+                    put("p_limit", limit.coerceIn(1, 100))
+                    put("p_offset", offset.coerceAtLeast(0))
+                }
+            ).decodeList<NexoPostComment>()
         }
     }
 
