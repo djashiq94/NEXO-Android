@@ -241,6 +241,10 @@ private fun NexoApp(
         mutableStateOf("")
     }
 
+    var selectedConversationOtherUserId by remember {
+        mutableStateOf<String?>(null)
+    }
+
     var selectedConversationIsGroup by remember {
         mutableStateOf(false)
     }
@@ -331,6 +335,8 @@ private fun NexoApp(
                     selectedMemberUserId = null
                     selectedConversationId = null
                     selectedConversationUserName = ""
+                    selectedConversationOtherUserId = null
+                    selectedConversationIsGroup = false
                     legalDocument = null
                 }
 
@@ -529,6 +535,8 @@ private fun NexoApp(
                                             selectedMemberUserId = null
                                             selectedConversationId = null
                                             selectedConversationUserName = ""
+                                            selectedConversationOtherUserId = null
+                                            selectedConversationIsGroup = false
                                         },
                                         icon = {
                                             Icon(
@@ -572,10 +580,12 @@ private fun NexoApp(
                             ChatScreen(
                                 conversationId = selectedConversationId!!,
                                 otherUserName = selectedConversationUserName,
+                                otherUserId = selectedConversationOtherUserId,
                                 isGroupConversation = selectedConversationIsGroup,
                                 onBack = {
                                     selectedConversationId = null
                                     selectedConversationUserName = ""
+                                    selectedConversationOtherUserId = null
                                     selectedConversationIsGroup = false
                                 }
                             )
@@ -607,6 +617,8 @@ private fun NexoApp(
                                 onOpenConversation = { conversationId, otherUserName ->
                                     selectedConversationId = conversationId
                                     selectedConversationUserName = otherUserName
+                                    selectedConversationOtherUserId = selectedMemberUserId
+                                    selectedConversationIsGroup = false
                                     selectedMemberUserId = null
                                 }
                             )
@@ -653,6 +665,7 @@ private fun NexoApp(
                                         onOpenConversation = { conversationId, friend ->
                                             selectedConversationIsGroup = false
                                             selectedConversationId = conversationId
+                                            selectedConversationOtherUserId = friend.userId
 
                                             selectedConversationUserName =
                                                 listOf(
@@ -673,6 +686,8 @@ private fun NexoApp(
                                             selectedConversationUserName = conversation.otherUserName
                                             selectedConversationIsGroup =
                                                 conversation.conversationType != "direct"
+                                            selectedConversationOtherUserId =
+                                                if (conversation.conversationType == "direct") conversation.otherUserId else null
                                         }
                                     )
                                 }
@@ -683,6 +698,7 @@ private fun NexoApp(
                                             selectedConversationIsGroup = true
                                             selectedConversationId = conversationId
                                             selectedConversationUserName = groupTitle
+                                            selectedConversationOtherUserId = null
                                         }
                                     )
                                 }
