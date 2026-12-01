@@ -175,6 +175,7 @@ This README is the current working roadmap and implementation ledger. Restrict f
 
 ### Chat history pagination (1 December 2026)
 - Chat history supports loading older messages in 100-message pages while preserving the current scroll position. Attachment, reaction, and receipt metadata is fetched for each older page.
+- Older-page requests use a stable composite cursor (created_at, then message UUID) rather than a moving row offset. New messages arriving while the user pages backward therefore do not shift the historical page boundary, and messages with identical timestamps remain ordered deterministically.
 
 ### Animated GIF messages (1 December 2026)
 - Chat image attachments now use Coil's GIF decoder module, so uploaded `image/gif` attachments render as animated images inside the conversation rather than as static first-frame previews.

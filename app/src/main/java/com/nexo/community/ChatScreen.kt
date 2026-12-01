@@ -786,9 +786,12 @@ fun ChatScreen(
             preservedFirstVisibleIndex = listState.firstVisibleItemIndex
             preservedFirstVisibleOffset = listState.firstVisibleItemScrollOffset
 
+            val oldestMessage = messages.first()
             val result = MessagingRepository.loadMessages(
                 conversationId = conversationId,
                 limit = 100,
+                beforeCreatedAt = oldestMessage.createdAt,
+                beforeId = oldestMessage.id,
                 offset = messages.size
             )
             if (!result.success) {

@@ -325,7 +325,9 @@ object MessagingRepository {
     suspend fun loadMessages(
         conversationId: String,
         limit: Int = 50,
-        offset: Int = 0
+        offset: Int = 0,
+        beforeCreatedAt: String? = null,
+        beforeId: String? = null
     ): NexoMessagingResult<List<NexoMessageRow>> {
         return try {
             if (currentUserId() == null) {
@@ -335,17 +337,36 @@ object MessagingRepository {
                 )
             }
 
+            val pageLimit = limit.coerceIn(1, 100)
+            val useCursor = !beforeCreatedAt.isNullOrBlank() && !beforeId.isNullOrBlank()
             val messages = NexoSupabase.client.postgrest
                 .from("messages")
                 .select {
                     filter {
                         eq("conversation_id", conversationId)
+                        if (useCursor) {
+                            // Composite cursor prevents new incoming messages from shifting
+                            // the next page and handles messages sharing the same timestamp.
+                            or {
+                                lt("created_at", beforeCreatedAt!!)
+                                and {
+                                    eq("created_at", beforeCreatedAt)
+                                    lt("id", beforeId!!)
+                                }
+                            }
+                        }
                     }
                     order("created_at", Order.DESCENDING)
-                    range(
-                        offset.coerceAtLeast(0).toLong(),
-                        (offset.coerceAtLeast(0) + limit.coerceIn(1, 100) - 1).toLong()
-                    )
+                    order("id", Order.DESCENDING)
+                    if (useCursor) {
+                        limit(pageLimit)
+                    } else {
+                        val safeOffset = offset.coerceAtLeast(0)
+                        range(
+                            safeOffset.toLong(),
+                            (safeOffset + pageLimit - 1).toLong()
+                        )
+                    }
                 }
                 .decodeList<NexoMessageRow>()
                 .reversed()
