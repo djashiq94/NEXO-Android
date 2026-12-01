@@ -506,9 +506,9 @@ object MessagingRepository {
                 val conversation = conversationRows.firstOrNull()
                     ?: continue
 
-                if (conversation.conversationType != "direct") {
-                    continue
-                }
+                // Include both direct and group conversations in the unified inbox.
+                // Group conversations use their conversation title; direct conversations
+                // resolve the other member through the already-loaded friends list.
 
                 // Load active members of this conversation.
                 val memberRows = NexoSupabase.client.postgrest
@@ -549,21 +549,26 @@ object MessagingRepository {
                     it.conversationId == conversation.id
                 }?.unreadCount ?: 0L
 
-                val displayName = friend?.let {
-                    listOfNotNull(it.firstName, it.lastName)
-                        .joinToString(" ")
-                        .ifBlank {
-                            it.username ?: "NEXO Member"
-                        }
-                } ?: "NEXO Member"
+                val isDirect = conversation.conversationType == "direct"
+                val displayName = if (!isDirect) {
+                    conversation.title?.takeIf { it.isNotBlank() } ?: "Group conversation"
+                } else {
+                    friend?.let {
+                        listOfNotNull(it.firstName, it.lastName)
+                            .joinToString(" ")
+                            .ifBlank {
+                                it.username ?: "NEXO Member"
+                            }
+                    } ?: "NEXO Member"
+                }
 
                 summaries.add(
                     NexoConversationSummary(
                         conversationId = conversation.id,
                         conversationType = conversation.conversationType,
-                        otherUserId = otherMember?.userId,
+                        otherUserId = if (isDirect) otherMember?.userId else null,
                         otherUserName = displayName,
-                        otherUserPhoto = friend?.profilePhotoUrl,
+                        otherUserPhoto = if (isDirect) friend?.profilePhotoUrl else null,
                         lastMessage = latestMessage?.body,
                         lastMessageTime = latestMessage?.createdAt,
                         unreadCount = unread
