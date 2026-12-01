@@ -3,10 +3,12 @@ package com.nexo.community
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.storage.storage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.util.UUID
 
 @Serializable
 data class NexoGroupConversation(
@@ -58,6 +60,8 @@ data class NexoGroupSummary(
 )
 
 object GroupRepository {
+    private const val GROUP_MEDIA_BUCKET = "nexo-group-media"
+
     private fun requireUserId() =
         NexoSupabase.client.auth.currentUserOrNull()?.id
             ?: throw IllegalStateException("Please sign in to view your groups.")
@@ -101,17 +105,16 @@ object GroupRepository {
 
         return rows.map { row ->
             val profile = try {
-                if (row.userId == requireUserId()) {
-                    null
-                } else {
-                    ProfileRepository.loadOtherMemberProfile(row.userId)
-                }
+                if (row.userId == requireUserId()) null
+                else ProfileRepository.loadOtherMemberProfile(row.userId)
             } catch (_: Exception) {
                 null
             }
             NexoGroupMemberDetails(row, profile)
-        }.sortedWith(compareBy<NexoGroupMemberDetails> { if (it.membership.memberRole == "admin") 0 else 1 }
-            .thenBy { it.profile?.firstName.orEmpty() })
+        }.sortedWith(
+            compareBy<NexoGroupMemberDetails> { if (it.membership.memberRole == "admin") 0 else 1 }
+                .thenBy { it.profile?.firstName.orEmpty() }
+        )
     }
 
     suspend fun loadPendingInvitations(conversationId: String): List<NexoPendingGroupInvitation> {
@@ -205,6 +208,18 @@ object GroupRepository {
                 put("p_policy", policy)
             }
         ).decodeAs<Boolean>()
+    }
+
+    suspend fun uploadGroupAvatar(conversationId: String, jpegBytes: ByteArray): String {
+        val userId = requireUserId()
+        require(conversationId.isNotBlank() && jpegBytes.isNotEmpty()) { "Select a valid group photo." }
+        require(jpegBytes.size <= 5 * 1024 * 1024) { "Group photo must be smaller than 5 MB." }
+        val path = "$conversationId/$userId/${UUID.randomUUID()}.jpg"
+        NexoSupabase.client.storage.from(GROUP_MEDIA_BUCKET).upload(
+            path = path,
+            data = jpegBytes
+        )
+        return path
     }
 
     suspend fun updateGroupProfile(
