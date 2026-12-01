@@ -14,6 +14,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -377,6 +379,11 @@ fun ChatScreen(
     }
 
     var selectedReactionMessage by remember(conversationId) {
+        mutableStateOf<NexoMessageRow?>(null)
+    }
+
+    // Contextual actions are intentionally hidden until a 500 ms long press.
+    var selectedActionMessage by remember(conversationId) {
         mutableStateOf<NexoMessageRow?>(null)
     }
 
@@ -1407,6 +1414,13 @@ fun ChatScreen(
                                 Column(
                                     modifier = Modifier
                                         .widthIn(max = 300.dp)
+                                        .pointerInput(message.id) {
+                                            detectTapGestures(
+                                                onLongPress = {
+                                                    selectedActionMessage = message
+                                                }
+                                            )
+                                        }
                                         .background(
                                             color = if (isMine) {
                                                 MaterialTheme.colorScheme.primary
@@ -1467,7 +1481,9 @@ fun ChatScreen(
                                         }
                                     }
 
-                                    if (message.deletedAt == null) {
+                                    if (message.deletedAt == null &&
+                                        selectedActionMessage?.id == message.id
+                                    ) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.Start
