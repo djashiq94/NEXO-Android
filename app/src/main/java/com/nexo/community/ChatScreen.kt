@@ -750,6 +750,7 @@ fun ChatScreen(
                                                         isLoadingForwardDestinations = true
                                                         isForwarding = false
                                                         statusMessage = null
+                                                        errorMessage = null
                                                         scope.launch {
                                                             try {
                                                                 val friendsResult = FriendsRepository.loadMyFriends(limit = 100)
