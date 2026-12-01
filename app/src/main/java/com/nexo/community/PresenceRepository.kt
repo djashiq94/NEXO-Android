@@ -8,8 +8,8 @@ import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.realtime
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -64,11 +64,7 @@ object PresenceRepository {
             try {
                 NexoSupabase.client.realtime.removeChannel(channel)
             } catch (cleanupError: Exception) {
-                Log.w(
-                    TAG,
-                    "Could not clean up failed presence channel.",
-                    cleanupError
-                )
+                Log.w(TAG, "Could not clean up failed presence channel.", cleanupError)
             }
 
             Log.e(TAG, "Could not start presence tracking.", e)
@@ -100,8 +96,7 @@ object PresenceRepository {
     }
 
     /**
-     * Observes another user's online status.
-     * Emits true when presence is detected and false when absent.
+     * Observes another user's online status in real time.
      */
     fun observeOnlineStatus(userId: String): Flow<Boolean> =
         channelFlow {
@@ -109,27 +104,36 @@ object PresenceRepository {
                 "User ID cannot be blank."
             }
 
+            val output = this
             val topic = "nexo:presence:$userId"
 
             val channel = NexoSupabase.client.channel(topic) {
                 isPrivate = true
             }
 
-            val presenceFlow =
-                channel.presenceDataFlow<NexoPresencePayload>()
+            val presenceFlow = channel.presenceChangeFlow()
 
             val collector = launch {
-                presenceFlow.collect { presences ->
-                    send(
-                        presences.any { presence ->
-                            presence.userId == userId
-                        }
-                    )
+                presenceFlow.collect { action ->
+
+                    val joined =
+                        action.decodeJoinsAs<NexoPresencePayload>()
+
+                    val left =
+                        action.decodeLeavesAs<NexoPresencePayload>()
+
+                    if (joined.any { it.userId == userId }) {
+                        output.send(true)
+                    }
+
+                    if (left.any { it.userId == userId }) {
+                        output.send(false)
+                    }
                 }
             }
 
             try {
-                send(false)
+                output.send(false)
 
                 channel.subscribe(blockUntilSubscribed = true)
 
@@ -141,11 +145,7 @@ object PresenceRepository {
                 try {
                     NexoSupabase.client.realtime.removeChannel(channel)
                 } catch (e: Exception) {
-                    Log.w(
-                        TAG,
-                        "Could not remove presence viewer channel.",
-                        e
-                    )
+                    Log.w(TAG, "Could not remove presence viewer channel.", e)
                 }
             }
         }
@@ -156,11 +156,7 @@ object PresenceRepository {
                 "nexo_presence_update_last_active"
             )
         } catch (e: Exception) {
-            Log.w(
-                TAG,
-                "Could not update last-active timestamp.",
-                e
-            )
+            Log.w(TAG, "Could not update last-active timestamp.", e)
         }
     }
 }
