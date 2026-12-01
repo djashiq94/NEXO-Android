@@ -7,4 +7,7 @@ plugins {
 
     // Google Services plugin for Firebase
     id("com.google.gms.google-services") version "4.4.2" apply false
+
+    // Firebase Crashlytics Gradle plugin
+    id("com.google.firebase.crashlytics") version "3.0.8" apply false
 }
