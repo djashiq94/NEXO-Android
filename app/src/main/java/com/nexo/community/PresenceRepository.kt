@@ -1,4 +1,3 @@
-
 package com.nexo.community
 
 import android.util.Log
@@ -7,7 +6,12 @@ import io.github.jan.supabase.realtime.RealtimeChannel
 import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.presenceDataFlow
 import io.github.jan.supabase.realtime.realtime
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collect
@@ -29,9 +33,14 @@ data class NexoPresencePayload(
 object PresenceRepository {
 
     private const val TAG = "NEXO_PRESENCE"
+    private const val HEARTBEAT_INTERVAL_MS = 60_000L
+
+    private val heartbeatScope =
+        CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private var activeChannel: RealtimeChannel? = null
     private var activeUserId: String? = null
+    private var heartbeatJob: Job? = null
 
     suspend fun startTracking(userId: String) {
         require(userId.isNotBlank()) {
@@ -41,6 +50,10 @@ object PresenceRepository {
         if (activeUserId == userId && activeChannel != null) return
 
         stopTracking()
+
+        // Record activity before connecting to Realtime. This keeps last-seen
+        // useful even when a transient websocket/subscription error occurs.
+        updateLastActiveSafely()
 
         val topic = "nexo:presence:$userId"
 
@@ -61,7 +74,18 @@ object PresenceRepository {
             activeChannel = channel
             activeUserId = userId
 
-            updateLastActiveSafely()
+            // Refresh last_active_at while the app remains in the foreground.
+            // This also preserves a useful timestamp if Android kills the app
+            // before its normal background lifecycle callback can run.
+            heartbeatJob?.cancel()
+            heartbeatJob = heartbeatScope.launch {
+                while (activeUserId == userId) {
+                    delay(HEARTBEAT_INTERVAL_MS)
+                    if (activeUserId == userId) {
+                        updateLastActiveSafely()
+                    }
+                }
+            }
 
             Log.d(TAG, "Presence tracking started.")
 
@@ -78,6 +102,9 @@ object PresenceRepository {
     }
 
     suspend fun stopTracking() {
+        heartbeatJob?.cancel()
+        heartbeatJob = null
+
         val channel = activeChannel
 
         if (channel == null) {
@@ -153,12 +180,22 @@ object PresenceRepository {
                 }
             )
 
-            val json = Json.parseToJsonElement(response.data)
+            // PostgREST scalar timestamps are normally JSON strings, but
+            // tolerate a plain timestamp too so a formatting variation does
+            // not silently turn a valid last-seen value into "unavailable".
+            val raw = response.data.trim()
+            if (raw.isBlank() || raw == "null") {
+                null
+            } else {
+                val parsed = runCatching {
+                    Json.parseToJsonElement(raw)
+                }.getOrNull()
 
-            when (json) {
-                JsonNull -> null
-                is JsonPrimitive -> json.contentOrNull
-                else -> null
+                when (parsed) {
+                    JsonNull -> null
+                    is JsonPrimitive -> parsed.contentOrNull
+                    else -> raw.removeSurrounding("\"", "\"")
+                }
             }
 
         } catch (e: Exception) {
@@ -169,9 +206,10 @@ object PresenceRepository {
 
     private suspend fun updateLastActiveSafely() {
         try {
-            NexoSupabase.client.postgrest.rpc(
+            val result = NexoSupabase.client.postgrest.rpc(
                 "nexo_presence_update_last_active"
             )
+            Log.d(TAG, "Last-active timestamp refreshed.")
         } catch (e: Exception) {
             Log.w(TAG, "Could not update last-active timestamp.", e)
         }
