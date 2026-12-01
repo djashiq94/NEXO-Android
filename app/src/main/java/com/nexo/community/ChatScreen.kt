@@ -103,6 +103,10 @@ fun ChatScreen(
         mutableStateOf<Set<String>>(emptySet())
     }
 
+    var pinnedMessageIds by remember(conversationId) {
+        mutableStateOf<Set<String>>(emptySet())
+    }
+
     var currentUserId by remember(conversationId) {
         mutableStateOf<String?>(null)
     }
@@ -267,6 +271,16 @@ fun ChatScreen(
                 if (starredResult.success) {
                     starredMessageIds = starredResult.data.orEmpty()
                         .filter { it.conversationId == conversationId }
+                        .map { it.messageId }
+                        .toSet()
+                }
+
+                val pinnedResult = MessagingRepository.loadPinnedMessages(
+                    conversationId = conversationId,
+                    limit = 100
+                )
+                if (pinnedResult.success) {
+                    pinnedMessageIds = pinnedResult.data.orEmpty()
                         .map { it.messageId }
                         .toSet()
                 }
@@ -590,6 +604,36 @@ fun ChatScreen(
                                                 onClick = { deletingMessage = message },
                                                 contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
                                             ) { Text("Delete", style = MaterialTheme.typography.labelSmall) }
+
+                                            if (!isGroupConversation) {
+                                                val isPinned = pinnedMessageIds.contains(message.id)
+                                                TextButton(
+                                                    onClick = {
+                                                        scope.launch {
+                                                            val result = if (isPinned) {
+                                                                MessagingRepository.unpinMessage(message.id)
+                                                            } else {
+                                                                MessagingRepository.pinMessage(message.id)
+                                                            }
+                                                            if (result.success) {
+                                                                pinnedMessageIds = if (isPinned) {
+                                                                    pinnedMessageIds - message.id
+                                                                } else {
+                                                                    pinnedMessageIds + message.id
+                                                                }
+                                                            } else {
+                                                                errorMessage = "Message pin could not be updated. Please try again."
+                                                            }
+                                                        }
+                                                    },
+                                                    contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
+                                                ) {
+                                                    Text(
+                                                        if (isPinned) "Unpin" else "Pin",
+                                                        style = MaterialTheme.typography.labelSmall
+                                                    )
+                                                }
+                                            }
 
                                             val isStarred = starredMessageIds.contains(message.id)
                                             TextButton(
