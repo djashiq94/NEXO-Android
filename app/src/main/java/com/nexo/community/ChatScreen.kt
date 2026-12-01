@@ -2202,8 +2202,8 @@ fun ChatScreen(
             text = {
                 Column {
                     Text(
-                        "The countdown starts when the first recipient reads a new message. " +
-                            "Changing this setting affects new messages."
+                        "The countdown starts when the first recipient reads a message. " +
+                            "Changing this setting applies to messages that have not yet been read."
                     )
                     Spacer(Modifier.height(10.dp))
                     listOf(
