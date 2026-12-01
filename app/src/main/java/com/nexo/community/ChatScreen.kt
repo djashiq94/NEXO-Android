@@ -116,6 +116,10 @@ fun ChatScreen(
         mutableStateOf<String?>(null)
     }
 
+    var canPinGroupMessages by remember(conversationId) {
+        mutableStateOf(false)
+    }
+
     var messageDraft by remember {
         mutableStateOf("")
     }
@@ -251,6 +255,15 @@ fun ChatScreen(
 
         try {
             currentUserId = MessagingRepository.currentUserId()
+            canPinGroupMessages = if (isGroupConversation) {
+                try {
+                    GroupRepository.currentMemberRole(conversationId) == "admin"
+                } catch (_: Exception) {
+                    false
+                }
+            } else {
+                true
+            }
 
             val result = MessagingRepository.loadMessages(
                 conversationId = conversationId,
@@ -826,7 +839,7 @@ fun ChatScreen(
                                                 contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
                                             ) { Text("Delete", style = MaterialTheme.typography.labelSmall) }
 
-                                            if (!isGroupConversation) {
+                                            if (!isGroupConversation || canPinGroupMessages) {
                                                 val isPinned = pinnedMessageIds.contains(message.id)
                                                 TextButton(
                                                     onClick = {
