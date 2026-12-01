@@ -1,4 +1,3 @@
-
 package com.nexo.community
 
 import io.github.jan.supabase.auth.auth
@@ -90,7 +89,7 @@ data class NexoMessagingResult<T>(
 
 object MessagingRepository {
 
-    private fun currentUserId(): String? {
+    fun currentUserId(): String? {
         return NexoSupabase.client.auth.currentUserOrNull()?.id
     }
 
