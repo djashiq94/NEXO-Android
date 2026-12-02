@@ -1158,8 +1158,6 @@ object MessagingRepository {
     }
 
 
-}
-
     suspend fun createConversationAlbum(conversationId: String, title: String): NexoMessagingResult<String> {
         return try {
             require(conversationId.isNotBlank() && title.trim().length in 1..80) { "Enter an album name (1–80 characters)." }
@@ -1208,7 +1206,7 @@ object MessagingRepository {
                 "Albums support JPEG, PNG, WebP, GIF and MP4 files."
             }
             require(bytes.isNotEmpty() && bytes.size <= 10 * 1024 * 1024) { "Album media must be 10 MB or smaller." }
-            val safeName = fileName.substringAfterLast('/').substringAfterLast('\\\\')
+            val safeName = fileName.substringAfterLast('/').substringAfterLast('\\')
                 .replace(Regex("[^A-Za-z0-9._-]"), "_").take(120).ifBlank { "album_media" }
             val path = "$userId/$conversationId/albums/$albumId/${UUID.randomUUID()}_$safeName"
             val bucket = NexoSupabase.client.storage.from("nexo-message-media")
@@ -1252,5 +1250,4 @@ object MessagingRepository {
             NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Album media could not be removed."))
         }
     }
-
-
+}
