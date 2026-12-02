@@ -98,6 +98,9 @@ fun OtherUserProfileScreen(
     var memberFriendsHasMore by remember(userId) {
         mutableStateOf(true)
     }
+    var memberRelationshipListType by remember(userId) {
+        mutableStateOf("friends")
+    }
 
     var incomingRequestId by remember {
         mutableStateOf<String?>(null)
@@ -191,7 +194,10 @@ fun OtherUserProfileScreen(
     }
 
 
-    fun loadMemberFriends(refresh: Boolean) {
+    fun loadMemberFriends(
+        refresh: Boolean,
+        listType: String = memberRelationshipListType
+    ) {
         if (memberFriendsLoading || memberFriendsLoadingMore) return
 
         if (refresh) {
@@ -205,11 +211,21 @@ fun OtherUserProfileScreen(
 
         scope.launch {
             try {
-                val result = FriendsRepository.loadMemberFriends(
-                    targetUserId = userId,
-                    limit = 30,
-                    offset = if (refresh) 0 else memberFriends.size
-                )
+                val offset = if (refresh) 0 else memberFriends.size
+                val result = if (listType == "friends") {
+                    FriendsRepository.loadMemberFriends(
+                        targetUserId = userId,
+                        limit = 30,
+                        offset = offset
+                    )
+                } else {
+                    FriendsRepository.loadMemberFollowList(
+                        targetUserId = userId,
+                        listType = listType,
+                        limit = 30,
+                        offset = offset
+                    )
+                }
 
                 if (result.success) {
                     memberFriends = if (refresh) {
@@ -220,15 +236,25 @@ fun OtherUserProfileScreen(
                     memberFriendsHasMore = result.friends.size == 30
                     memberFriendsError = null
                 } else {
-                    memberFriendsError = "This member's friend list is unavailable."
+                    memberFriendsError = "This member's list is unavailable."
                 }
             } catch (_: Exception) {
-                memberFriendsError = "Unable to load this member's friends. Please try again."
+                memberFriendsError = "Unable to load this member's list. Please try again."
             } finally {
                 memberFriendsLoading = false
                 memberFriendsLoadingMore = false
             }
         }
+    }
+
+    fun openMemberRelationshipList(listType: String) {
+        if (listType !in setOf("friends", "followers", "following")) return
+        memberRelationshipListType = listType
+        memberFriends = emptyList()
+        memberFriendsError = null
+        memberFriendsHasMore = true
+        showMemberFriendsDialog = true
+        loadMemberFriends(refresh = true, listType = listType)
     }
 
     fun loadProfile() {
@@ -1204,21 +1230,24 @@ fun OtherUserProfileScreen(
                                             value = member.friendsCount,
                                             label = "Friends",
                                             onClick = {
-                                                showMemberFriendsDialog = true
-                                                if (memberFriends.isEmpty()) {
-                                                    loadMemberFriends(refresh = true)
-                                                }
+                                                openMemberRelationshipList("friends")
                                             }
                                         )
 
                                         ProfileCount(
                                             value = member.followersCount,
-                                            label = "Followers"
+                                            label = "Followers",
+                                            onClick = {
+                                                openMemberRelationshipList("followers")
+                                            }
                                         )
 
                                         ProfileCount(
                                             value = member.followingCount,
-                                            label = "Following"
+                                            label = "Following",
+                                            onClick = {
+                                                openMemberRelationshipList("following")
+                                            }
                                         )
                                     }
                                 }
@@ -1306,7 +1335,15 @@ fun OtherUserProfileScreen(
 
         AlertDialog(
             onDismissRequest = { showMemberFriendsDialog = false },
-            title = { Text("$memberName's friends") },
+            title = {
+                Text(
+                    "$memberName's " + when (memberRelationshipListType) {
+                        "followers" -> "followers"
+                        "following" -> "following"
+                        else -> "friends"
+                    }
+                )
+            },
             text = {
                 Column {
                     when {
