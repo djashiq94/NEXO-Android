@@ -1055,6 +1055,43 @@ object MessagingRepository {
     }
 
 
+    suspend fun loadConversationChatTheme(
+        conversationId: String
+    ): NexoMessagingResult<String> {
+        if (conversationId.isBlank()) return NexoMessagingResult(false, error = "Invalid conversation.")
+        return try {
+            val theme = callRpc<String>(
+                "nexo_messaging_get_chat_theme",
+                buildJsonObject { put("p_conversation_id", conversationId) }
+            )
+            NexoMessagingResult(true, data = theme)
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Chat theme could not be loaded."))
+        }
+    }
+
+    suspend fun setConversationChatTheme(
+        conversationId: String,
+        theme: String
+    ): NexoMessagingResult<Boolean> {
+        val allowedThemes = setOf("default", "ocean", "forest", "sunset", "lavender", "midnight")
+        if (conversationId.isBlank() || theme !in allowedThemes) {
+            return NexoMessagingResult(false, error = "Invalid chat theme.")
+        }
+        return try {
+            val updated = callRpc<Boolean>(
+                "nexo_messaging_set_chat_theme",
+                buildJsonObject {
+                    put("p_conversation_id", conversationId)
+                    put("p_theme", theme)
+                }
+            )
+            NexoMessagingResult(true, data = updated)
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Chat theme could not be updated."))
+        }
+    }
+
     suspend fun loadConversationDisappearingTimer(
         conversationId: String
     ): NexoMessagingResult<Int> {
