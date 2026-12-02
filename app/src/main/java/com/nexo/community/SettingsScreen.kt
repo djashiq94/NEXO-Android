@@ -43,7 +43,15 @@ fun SettingsScreen(
             val result = DiagnosticsRepository.loadRecentDatabaseAudit()
             databaseAuditEvents = if (result.success) {
                 result.rows.map { row ->
-                    "[${'
+                    "[" + row.occurredAt + "] table=" + row.tableName + "; operation=" + row.operation +
+                        "; changed_columns=" + row.changedColumns.joinToString() + "; transaction_id=" + row.transactionId
+                }
+            } else {
+                listOf("Database audit unavailable: " + (result.error ?: "unknown error"))
+            }
+            diagnosticText = CallDiagnostics.exportText(databaseAuditEvents)
+        }
+    }
 
     Column(
         modifier = Modifier
