@@ -133,6 +133,31 @@ object PostsRepository {
     }
 
 
+    suspend fun updateComment(commentId: String, body: String): Result<Boolean> {
+        return runCatching {
+            requireUserId()
+            require(body.trim().isNotEmpty()) { "Write a comment first." }
+            require(body.trim().length <= 2000) { "Comments can contain up to 2,000 characters." }
+            NexoSupabase.client.postgrest.rpc(
+                function = "nexo_posts_update_comment",
+                parameters = buildJsonObject {
+                    put("p_comment_id", commentId)
+                    put("p_body", body.trim())
+                }
+            ).decodeAs<Boolean>()
+        }
+    }
+
+    suspend fun deleteComment(commentId: String): Result<Boolean> {
+        return runCatching {
+            requireUserId()
+            NexoSupabase.client.postgrest.rpc(
+                function = "nexo_posts_delete_comment",
+                parameters = buildJsonObject { put("p_comment_id", commentId) }
+            ).decodeAs<Boolean>()
+        }
+    }
+
     suspend fun loadComments(postId: String, limit: Int = 50, offset: Int = 0): Result<List<NexoPostComment>> {
         return runCatching {
             requireUserId()
