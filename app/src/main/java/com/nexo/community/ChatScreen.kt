@@ -57,9 +57,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.jan.supabase.realtime.RealtimeChannel
 import io.github.jan.supabase.realtime.PostgresAction
 import io.github.jan.supabase.postgrest.query.filter.FilterOperator
@@ -655,11 +652,9 @@ fun ChatScreen(
 
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
     var isStartingCall by remember(conversationId) { mutableStateOf(false) }
     var incomingCall by remember(conversationId) { mutableStateOf<NexoCallSessionRow?>(null) }
     var activeCallId by remember(conversationId) { mutableStateOf<String?>(null) }
-    var callUiPendingResume by remember(conversationId) { mutableStateOf(false) }
 
     fun openCallUi(result: NexoCallResult) {
         val token = result.authToken
@@ -671,11 +666,14 @@ fun ChatScreen(
         }
         try {
             activeCallId = callId
-            launchNexoRealtimeKitMeeting(context, token, type)
-            callUiPendingResume = true
+            launchNexoRealtimeKitMeeting(context, token, type) {
+                scope.launch {
+                    CallRepository.endCall(callId)
+                    if (activeCallId == callId) activeCallId = null
+                }
+            }
         } catch (_: Exception) {
             activeCallId = null
-            callUiPendingResume = false
             scope.launch { CallRepository.endCall(callId) }
             errorMessage = "Unable to open the calling screen. Check your camera and microphone permissions."
         }
@@ -691,23 +689,6 @@ fun ChatScreen(
             else errorMessage = result.error ?: "Unable to start the call."
             isStartingCall = false
         }
-    }
-
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME && callUiPendingResume) {
-                val callId = activeCallId
-                callUiPendingResume = false
-                if (!callId.isNullOrBlank()) {
-                    scope.launch {
-                        CallRepository.endCall(callId)
-                        if (activeCallId == callId) activeCallId = null
-                    }
-                }
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     LaunchedEffect(conversationId) {
