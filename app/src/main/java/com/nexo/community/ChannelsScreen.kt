@@ -1,0 +1,373 @@
+package com.nexo.community
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+
+@Composable
+fun ChannelsScreen(onOpenChannel: (String, String) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var channels by remember { mutableStateOf<List<NexoBroadcastChannel>>(emptyList()) }
+    var search by remember { mutableStateOf("") }
+    var showSubscribed by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(true) }
+    var workingChannelId by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var showCreateDialog by remember { mutableStateOf(false) }
+    var titleDraft by remember { mutableStateOf("") }
+    var descriptionDraft by remember { mutableStateOf("") }
+    var creating by remember { mutableStateOf(false) }
+    var manageChannel by remember { mutableStateOf<NexoBroadcastChannel?>(null) }
+
+    suspend fun refresh() {
+        loading = true
+        error = null
+        try {
+            channels = ChannelRepository.discover(search)
+        } catch (e: Exception) {
+            error = e.message ?: "Channels could not be loaded."
+        } finally {
+            loading = false
+        }
+    }
+
+    LaunchedEffect(Unit) { refresh() }
+
+    val visibleChannels = channels.filter { !showSubscribed || it.isSubscribed }
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Broadcast channels", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(
+                    "Follow public channels for updates from their publishers.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Button(onClick = { showCreateDialog = true }, enabled = !creating) { Text("Create") }
+        }
+
+        OutlinedTextField(
+            value = search,
+            onValueChange = { search = it.take(80) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("Search public channels") },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            shape = RoundedCornerShape(14.dp)
+        )
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(!showSubscribed, { showSubscribed = false }, label = { Text("Discover") })
+            FilterChip(
+                showSubscribed,
+                { showSubscribed = true },
+                label = { Text("Following (" + channels.count { it.isSubscribed }.toString() + ")") }
+            )
+            OutlinedButton(onClick = { scope.launch { refresh() } }, enabled = !loading) {
+                Text("Search")
+            }
+        }
+
+        if (loading) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        } else {
+            error?.let {
+                Text(it, color = MaterialTheme.colorScheme.error)
+                OutlinedButton(onClick = { scope.launch { refresh() } }) { Text("Try again") }
+            }
+
+            if (visibleChannels.isEmpty() && error == null) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        if (showSubscribed) "You are not following any channels yet."
+                        else "No public channels found. Create the first one.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(visibleChannels, key = { it.conversationId }) { channel ->
+                        Card(shape = RoundedCornerShape(18.dp)) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        Icons.Default.Groups,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(34.dp)
+                                    )
+                                    Spacer(Modifier.size(10.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(channel.title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
+                                        val label = channel.subscriberCount.toString() + " subscribers" +
+                                            if (channel.isPublisher) " · Publisher" else if (channel.isSubscribed) " · Following" else ""
+                                        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                channel.description?.takeIf { it.isNotBlank() }?.let {
+                                    Text(it, style = MaterialTheme.typography.bodyMedium)
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    if (channel.isSubscribed) {
+                                        Button(
+                                            onClick = { onOpenChannel(channel.conversationId, channel.title) },
+                                            modifier = Modifier.weight(1f)
+                                        ) { Text("Open channel") }
+
+                                        if (channel.isPublisher) {
+                                            OutlinedButton(
+                                                onClick = { manageChannel = channel },
+                                                modifier = Modifier.weight(1f)
+                                            ) { Text("Publishers") }
+                                        } else {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    workingChannelId = channel.conversationId
+                                                    scope.launch {
+                                                        try {
+                                                            ChannelRepository.leave(channel.conversationId)
+                                                            refresh()
+                                                        } catch (e: Exception) {
+                                                            error = e.message ?: "Could not leave channel."
+                                                        } finally {
+                                                            workingChannelId = null
+                                                        }
+                                                    }
+                                                },
+                                                modifier = Modifier.weight(1f),
+                                                enabled = workingChannelId == null
+                                            ) {
+                                                Text(if (workingChannelId == channel.conversationId) "Leaving…" else "Leave")
+                                            }
+                                        }
+                                    } else {
+                                        Button(
+                                            onClick = {
+                                                workingChannelId = channel.conversationId
+                                                scope.launch {
+                                                    try {
+                                                        ChannelRepository.join(channel.conversationId)
+                                                        refresh()
+                                                    } catch (e: Exception) {
+                                                        error = e.message ?: "Could not follow channel."
+                                                    } finally {
+                                                        workingChannelId = null
+                                                    }
+                                                }
+                                            },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            enabled = workingChannelId == null
+                                        ) {
+                                            Text(if (workingChannelId == channel.conversationId) "Following…" else "Follow channel")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showCreateDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!creating) showCreateDialog = false },
+            title = { Text("Create a public channel") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Only publishers can post. Any signed-in NEXO member can discover and follow your channel.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = titleDraft,
+                        onValueChange = { titleDraft = it.take(80) },
+                        label = { Text("Channel name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = descriptionDraft,
+                        onValueChange = { descriptionDraft = it.take(500) },
+                        label = { Text("Description (optional)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2,
+                        maxLines = 4
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = titleDraft.isNotBlank() && !creating,
+                    onClick = {
+                        creating = true
+                        scope.launch {
+                            try {
+                                val id = ChannelRepository.create(titleDraft, descriptionDraft)
+                                showCreateDialog = false
+                                val cleanTitle = titleDraft.trim()
+                                titleDraft = ""
+                                descriptionDraft = ""
+                                refresh()
+                                onOpenChannel(id, cleanTitle)
+                            } catch (e: Exception) {
+                                error = e.message ?: "Channel could not be created."
+                            } finally {
+                                creating = false
+                            }
+                        }
+                    }
+                ) { Text(if (creating) "Creating…" else "Create channel") }
+            },
+            dismissButton = {
+                TextButton(onClick = { if (!creating) showCreateDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    manageChannel?.let { channel ->
+        ChannelPublishersDialog(
+            channelId = channel.conversationId,
+            channelTitle = channel.title,
+            onDismiss = { manageChannel = null },
+            onChanged = { scope.launch { refresh() } }
+        )
+    }
+}
+
+@Composable
+private fun ChannelPublishersDialog(
+    channelId: String,
+    channelTitle: String,
+    onDismiss: () -> Unit,
+    onChanged: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var members by remember(channelId) { mutableStateOf<List<NexoChannelMember>>(emptyList()) }
+    var loading by remember(channelId) { mutableStateOf(true) }
+    var workingUserId by remember(channelId) { mutableStateOf<String?>(null) }
+    var error by remember(channelId) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(channelId) {
+        try {
+            members = ChannelRepository.loadMembers(channelId)
+        } catch (e: Exception) {
+            error = e.message ?: "Channel members could not be loaded."
+        } finally {
+            loading = false
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (workingUserId == null) onDismiss() },
+        title = { Text("Publishers · " + channelTitle) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Publishers can post messages and manage other publishers. Names follow each member's discovery privacy settings.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (loading) {
+                    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                } else {
+                    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(members, key = { it.userId }) { member ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(member.displayName, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        if (member.memberRole == "admin") "Publisher" else "Subscriber",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                TextButton(
+                                    enabled = workingUserId == null,
+                                    onClick = {
+                                        workingUserId = member.userId
+                                        scope.launch {
+                                            try {
+                                                ChannelRepository.setPublisher(
+                                                    channelId,
+                                                    member.userId,
+                                                    member.memberRole != "admin"
+                                                )
+                                                members = ChannelRepository.loadMembers(channelId)
+                                                onChanged()
+                                            } catch (e: Exception) {
+                                                error = e.message ?: "Publisher access could not be changed."
+                                            } finally {
+                                                workingUserId = null
+                                            }
+                                        }
+                                    }
+                                ) {
+                                    Text(if (member.memberRole == "admin") "Remove" else "Promote")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } }
+    )
+}
