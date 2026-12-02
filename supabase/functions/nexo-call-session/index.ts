@@ -245,45 +245,17 @@ Deno.serve(async (request: Request) => {
     if (callError || !call) return json({ error: "Call not found." }, 404);
 
     if (action === "join") {
-      if (participant.status !== "invited" && participant.status !== "joined") {
-        return json({ error: "This call invitation is no longer available." }, 409);
-      }
-      if (!["ringing", "active"].includes(call.status)) return json({ error: "This call has ended." }, 409);
-      if (participant.status === "invited" && Date.now() - new Date(call.created_at).getTime() > 90_000) {
-        const now = new Date().toISOString();
-        await admin.from("call_participants")
-          .update({ status: "missed", left_at: now })
-          .eq("id", participant.id)
-          .eq("status", "invited");
-        const { count: otherJoined } = await admin.from("call_participants")
-          .select("id", { count: "exact", head: true })
-          .eq("call_id", callId)
-          .not("joined_at", "is", null)
-          .neq("user_id", call.initiated_by);
-        if ((otherJoined ?? 0) === 0) {
-          await admin.from("call_participants")
-            .update({ status: "missed", left_at: now })
-            .eq("call_id", callId)
-            .eq("status", "invited");
-          await admin.from("call_sessions")
-            .update({ status: "missed", ended_at: now })
-            .eq("id", callId)
-            .in("status", ["ringing", "active"]);
-        }
-        return json({ error: "This call invitation has expired." }, 410);
-      }
       const { data: profile } = await admin.from("profiles")
         .select("first_name, last_name, account_status")
         .eq("id", userId)
         .maybeSingle();
-      if (!profile || profile.account_status !== "active") return json({ error: "This account cannot join calls." }, 403);
+      if (!profile || profile.account_status !== "active") {
+        return json({ error: "This account cannot join calls." }, 403);
+      }
       const displayName = [profile.first_name, profile.last_name].filter(Boolean).join(" ").slice(0, 80) || "NEXO member";
-      const authToken = await addProviderParticipant(
-        call.provider_meeting_id,
-        userId,
-        displayName,
-        "group_call_guest",
-      );
+
+      // Claim the invitation atomically before issuing a provider token. This
+      // serializes acceptance against decline/cancel/end and centralizes expiry.
       const { data: transition, error: transitionError } = await admin.rpc(
         "nexo_call_transition",
         { p_call_id: callId, p_user_id: userId, p_action: "join" },
@@ -296,7 +268,27 @@ Deno.serve(async (request: Request) => {
           expired ? 410 : 409,
         );
       }
-      return json({ call_id: callId, call_type: call.call_type, auth_token: authToken });
+
+      try {
+        const authToken = await addProviderParticipant(
+          call.provider_meeting_id,
+          userId,
+          displayName,
+          "group_call_guest",
+        );
+        return json({ call_id: callId, call_type: call.call_type, auth_token: authToken });
+      } catch (error) {
+        // Roll back only a newly claimed join. A repeated join must not leave
+        // a participant who was already connected before this request.
+        if (!transition.already_joined) {
+          const { error: rollbackError } = await admin.rpc(
+            "nexo_call_transition",
+            { p_call_id: callId, p_user_id: userId, p_action: "end" },
+          );
+          if (rollbackError) console.warn("Could not roll back a failed provider join.");
+        }
+        throw error;
+      }
     }
 
     if (action === "decline") {
