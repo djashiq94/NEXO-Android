@@ -53,6 +53,8 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import io.github.jan.supabase.realtime.RealtimeChannel
+import io.github.jan.supabase.realtime.PostgresAction
+import io.github.jan.supabase.realtime.postgresChangeFlow
 import io.github.jan.supabase.realtime.broadcastFlow
 import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.realtime
@@ -1055,6 +1057,56 @@ fun ChatScreen(
 
     LaunchedEffect(conversationId) {
         loadConversation()
+    }
+
+    LaunchedEffect(conversationId) {
+        val updatesChannel = NexoSupabase.client.channel(
+            "nexo:chat-updates:$conversationId"
+        )
+        val messageChanges = updatesChannel.postgresChangeFlow<PostgresAction>(
+            schema = "public"
+        ) {
+            table = "messages"
+            filter = "conversation_id=eq.$conversationId"
+        }
+        val receiptChanges = updatesChannel.postgresChangeFlow<PostgresAction>(
+            schema = "public"
+        ) {
+            table = "message_receipts"
+        }
+
+        // Subscribe to new/edited/deleted messages for this conversation.
+        // Refresh receipts separately so receipt updates do not cause a message reload loop.
+        val messageCollector = launch {
+            messageChanges.collect {
+                loadConversation()
+            }
+        }
+        val receiptCollector = launch {
+            receiptChanges.collect {
+                refreshMessageReceipts(messages.toList())
+            }
+        }
+
+        try {
+            updatesChannel.subscribe(blockUntilSubscribed = true)
+            awaitCancellation()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            errorMessage = safeError(
+                e.message,
+                "Live message updates are temporarily unavailable. Pull to refresh and try again."
+            )
+        } finally {
+            messageCollector.cancel()
+            receiptCollector.cancel()
+            try {
+                NexoSupabase.client.realtime.removeChannel(updatesChannel)
+            } catch (_: Exception) {
+                // Best-effort cleanup when leaving a conversation.
+            }
+        }
     }
 
     LaunchedEffect(conversationId, currentUserId) {
