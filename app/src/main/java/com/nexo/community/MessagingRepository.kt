@@ -16,6 +16,36 @@ import kotlinx.serialization.json.JsonObject
 import java.util.UUID
 import kotlin.time.Duration.Companion.minutes
 
+// Convert backend/transport exceptions into safe, user-facing messaging errors.
+// Raw PostgREST, Storage, JWT and policy details must never be shown in app UI.
+internal fun nexoSafeMessagingError(rawMessage: String?, fallback: String): String {
+    val value = rawMessage.orEmpty().lowercase()
+    return when {
+        value.contains("network") ||
+            value.contains("timeout") ||
+            value.contains("connection") ||
+            value.contains("failed to fetch") ->
+            "Please check your internet connection and try again."
+
+        value.contains("jwt") ||
+            value.contains("token expired") ||
+            value.contains("invalid token") ||
+            value.contains("authentication required") ||
+            value.contains("session expired") ->
+            "Your session may have expired. Please sign in again."
+
+        value.contains("not accepting private messages") ||
+            value.contains("not accepting messages") ||
+            value.contains("friends only") ->
+            "This member isn't accepting private messages from you. You can send a friend request or check back later."
+
+        value.contains("blocked") ->
+            "This conversation isn't available."
+
+        else -> fallback
+    }
+}
+
 // -------------------- DATA MODELS --------------------
 
 @Serializable
@@ -216,7 +246,7 @@ object MessagingRepository {
                 .decodeList<NexoMessageRequestRow>()
             NexoMessagingResult(success = true, data = requests)
         } catch (e: Exception) {
-            NexoMessagingResult(success = false, error = e.message ?: "Unable to load message requests.")
+            NexoMessagingResult(success = false, error = nexoSafeMessagingError(e.message, "Unable to load message requests."))
         }
     }
 
@@ -239,7 +269,7 @@ object MessagingRepository {
                 .decodeAs<Boolean>()
             NexoMessagingResult(success = true, data = updated)
         } catch (e: Exception) {
-            NexoMessagingResult(success = false, error = e.message ?: "Unable to update message request.")
+            NexoMessagingResult(success = false, error = nexoSafeMessagingError(e.message, "Unable to update message request."))
         }
     }
 
@@ -280,7 +310,7 @@ object MessagingRepository {
         } catch (e: Exception) {
             NexoMessagingResult(
                 success = false,
-                error = e.message ?: "Unable to start conversation."
+                error = nexoSafeMessagingError(e.message, "Unable to start conversation.")
             )
         }
     }
@@ -331,7 +361,7 @@ object MessagingRepository {
         } catch (e: Exception) {
             NexoMessagingResult(
                 success = false,
-                error = e.message ?: "Unable to send message."
+                error = nexoSafeMessagingError(e.message, "Unable to send message.")
             )
         }
     }
@@ -394,7 +424,7 @@ object MessagingRepository {
         } catch (e: Exception) {
             NexoMessagingResult(
                 success = false,
-                error = e.message ?: "Unable to load messages."
+                error = nexoSafeMessagingError(e.message, "Unable to load messages.")
             )
         }
     }
@@ -434,7 +464,7 @@ object MessagingRepository {
         } catch (e: Exception) {
             NexoMessagingResult(
                 success = false,
-                error = e.message ?: "Unable to load message receipts."
+                error = nexoSafeMessagingError(e.message, "Unable to load message receipts.")
             )
         }
     }
@@ -461,7 +491,7 @@ object MessagingRepository {
         } catch (e: Exception) {
             NexoMessagingResult(
                 success = false,
-                error = e.message ?: "Unable to load unread counts."
+                error = nexoSafeMessagingError(e.message, "Unable to load unread counts.")
             )
         }
     }
@@ -494,7 +524,7 @@ object MessagingRepository {
         } catch (e: Exception) {
             NexoMessagingResult(
                 success = false,
-                error = e.message ?: "Unable to mark conversation as read."
+                error = nexoSafeMessagingError(e.message, "Unable to mark conversation as read.")
             )
         }
     }
@@ -547,7 +577,7 @@ object MessagingRepository {
         } catch (e: Exception) {
             NexoMessagingResult(
                 success = false,
-                error = e.message ?: "Unable to update delivery status."
+                error = nexoSafeMessagingError(e.message, "Unable to update delivery status.")
             )
         }
     }
@@ -580,7 +610,7 @@ object MessagingRepository {
         } catch (e: Exception) {
             NexoMessagingResult(
                 success = false,
-                error = e.message ?: "Unable to update read status."
+                error = nexoSafeMessagingError(e.message, "Unable to update read status.")
             )
         }
     }
@@ -653,7 +683,7 @@ object MessagingRepository {
         } catch (e: Exception) {
             NexoMessagingResult(
                 success = false,
-                error = e.message ?: "Unable to load conversations."
+                error = nexoSafeMessagingError(e.message, "Unable to load conversations.")
             )
         }
     }
@@ -706,7 +736,7 @@ object MessagingRepository {
             })
             NexoMessagingResult(true, data = result)
         } catch (e: Exception) {
-            NexoMessagingResult(false, error = e.message ?: "Reply could not be sent.")
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Reply could not be sent."))
         }
     }
 
@@ -721,7 +751,7 @@ object MessagingRepository {
             })
             NexoMessagingResult(true, data = result)
         } catch (e: Exception) {
-            NexoMessagingResult(false, error = e.message ?: "Message could not be forwarded.")
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Message could not be forwarded."))
         }
     }
 
@@ -755,7 +785,7 @@ object MessagingRepository {
             }
             NexoMessagingResult(true, data = callRpc<Boolean>(function, parameters))
         } catch (e: Exception) {
-            NexoMessagingResult(false, error = e.message ?: "Message action failed.")
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Message action failed."))
         }
     }
 
@@ -778,7 +808,7 @@ object MessagingRepository {
             )
             NexoMessagingResult(true, data = rows)
         } catch (e: Exception) {
-            NexoMessagingResult(false, error = e.message ?: "Message search failed.")
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Message search failed."))
         }
     }
 
@@ -798,7 +828,7 @@ object MessagingRepository {
             )
             NexoMessagingResult(true, data = rows)
         } catch (e: Exception) {
-            NexoMessagingResult(false, error = e.message ?: "Pinned messages could not be loaded.")
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Pinned messages could not be loaded."))
         }
     }
 
@@ -816,7 +846,7 @@ object MessagingRepository {
             )
             NexoMessagingResult(true, data = rows)
         } catch (e: Exception) {
-            NexoMessagingResult(false, error = e.message ?: "Starred messages could not be loaded.")
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Starred messages could not be loaded."))
         }
     }
 
@@ -832,7 +862,7 @@ object MessagingRepository {
                 .decodeList<NexoMessageReactionRow>()
             NexoMessagingResult(true, data = rows)
         } catch (e: Exception) {
-            NexoMessagingResult(false, error = e.message ?: "Reactions could not be loaded.")
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Reactions could not be loaded."))
         }
     }
 
@@ -848,7 +878,7 @@ object MessagingRepository {
                 .decodeList<NexoMessageAttachmentRow>()
             NexoMessagingResult(true, data = rows)
         } catch (e: Exception) {
-            NexoMessagingResult(false, error = e.message ?: "Attachments could not be loaded.")
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Attachments could not be loaded."))
         }
     }
 
@@ -910,7 +940,7 @@ object MessagingRepository {
                 throw sendError
             }
         } catch (e: Exception) {
-            NexoMessagingResult(false, error = e.message ?: "Attachment could not be sent.")
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Attachment could not be sent."))
         }
     }
 
@@ -926,7 +956,7 @@ object MessagingRepository {
                 .createSignedUrl(attachment.storagePath, expiresIn = 60.minutes)
             NexoMessagingResult(true, data = url)
         } catch (e: Exception) {
-            NexoMessagingResult(false, error = e.message ?: "Attachment could not be opened.")
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Attachment could not be opened."))
         }
     }
 
@@ -948,7 +978,7 @@ object MessagingRepository {
             )
             NexoMessagingResult(true, data = reportId)
         } catch (e: Exception) {
-            NexoMessagingResult(false, error = e.message ?: "Report could not be submitted.")
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Report could not be submitted."))
         }
     }
 
@@ -966,7 +996,7 @@ object MessagingRepository {
         } catch (e: Exception) {
             NexoMessagingResult(
                 success = false,
-                error = e.message ?: "Muted conversations could not be loaded."
+                error = nexoSafeMessagingError(e.message, "Muted conversations could not be loaded.")
             )
         }
     }
@@ -994,7 +1024,7 @@ object MessagingRepository {
         } catch (e: Exception) {
             NexoMessagingResult(
                 success = false,
-                error = e.message ?: "Conversation notification settings could not be updated."
+                error = nexoSafeMessagingError(e.message, "Conversation notification settings could not be updated.")
             )
         }
     }
@@ -1017,7 +1047,7 @@ object MessagingRepository {
                 ?: return NexoMessagingResult(false, error = "Conversation unavailable.")
             NexoMessagingResult(true, data = row.disappearingTimerSeconds)
         } catch (e: Exception) {
-            NexoMessagingResult(false, error = e.message ?: "Timer setting could not be loaded.")
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Timer setting could not be loaded."))
         }
     }
 
@@ -1038,7 +1068,7 @@ object MessagingRepository {
             )
             NexoMessagingResult(true, data = result)
         } catch (e: Exception) {
-            NexoMessagingResult(false, error = e.message ?: "Timer setting could not be updated.")
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Timer setting could not be updated."))
         }
     }
 
