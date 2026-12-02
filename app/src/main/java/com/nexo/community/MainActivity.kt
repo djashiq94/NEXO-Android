@@ -754,6 +754,7 @@ private fun NexoApp(
                                     GroupsScreen(
                                         onOpenGroup = { conversationId, groupTitle ->
                                             selectedConversationIsGroup = true
+                                            selectedConversationIsChannel = false
                                             selectedConversationId = conversationId
                                             selectedConversationUserName = groupTitle
                                             selectedConversationOtherUserId = null

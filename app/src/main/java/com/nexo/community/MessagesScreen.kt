@@ -209,7 +209,7 @@ fun MessagesScreen(
                 )
                 Text(
                     if (showArchived) "Conversations archived only for you"
-                    else "Your direct and group conversations",
+                    else "Your direct messages, groups and broadcast channels",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -356,7 +356,7 @@ fun MessagesScreen(
                 Text(
                     if (searchQuery.isNotBlank()) "Try another name or search term."
                     else if (showArchived) "Conversations you archive will appear here."
-                    else "Open a friend's profile or the Groups tab to start a conversation.",
+                    else "Open a friend's profile, Groups or Channels to start connecting.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

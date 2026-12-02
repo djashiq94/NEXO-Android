@@ -2115,7 +2115,9 @@ fun ChatScreen(
                                             detectHorizontalDragGestures(
                                                 onHorizontalDrag = { change, dragAmount ->
                                                     dragDistance += dragAmount
-                                                    if (!replyTriggered && dragDistance >= replyThreshold) {
+                                                    if (!replyTriggered && dragDistance >= replyThreshold &&
+                                                        (!isBroadcastChannel || canPublishChannel)
+                                                    ) {
                                                         replyTriggered = true
                                                         change.consume()
                                                         replyingToMessage = message
@@ -2221,14 +2223,16 @@ fun ChatScreen(
                                                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                            TextButton(
-                                                onClick = {
-                                                    selectedActionMessage = null
-                                                    replyingToMessage = message
-                                                    editingMessage = null
-                                                },
-                                                contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
-                                            ) { Text("Reply", style = MaterialTheme.typography.labelSmall) }
+                                            if (!isBroadcastChannel || canPublishChannel) {
+                                                TextButton(
+                                                    onClick = {
+                                                        selectedActionMessage = null
+                                                        replyingToMessage = message
+                                                        editingMessage = null
+                                                    },
+                                                    contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
+                                                ) { Text("Reply", style = MaterialTheme.typography.labelSmall) }
+                                            }
 
                                             TextButton(
                                                 onClick = {
