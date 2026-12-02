@@ -194,7 +194,33 @@ Deno.serve(async (request: Request) => {
 
       try {
         const authToken = await addProviderParticipant(meetingId, userId, displayName, "group_call_host");
-        await admin.from("call_sessions").update({ status: "active", started_at: new Date().toISOString() }).eq("id", call.id);
+        const { error: activateCallError } = await admin.from("call_sessions")
+          .update({ status: "active", started_at: new Date().toISOString() })
+          .eq("id", call.id);
+        if (activateCallError) throw activateCallError;
+
+        // Queue a short-lived push for each invited member. The normal NEXO
+        // worker applies the recipient's calls preference and mute/quiet-hour rules.
+        for (const recipientId of memberIds.filter((id) => id !== userId)) {
+          const { error: enqueueError } = await admin.rpc(
+            "nexo_push_enqueue_to_active_devices",
+            {
+              p_recipient_id: recipientId,
+              p_notification_type: "incoming_call",
+              p_title: "Incoming NEXO call",
+              p_body: callType === "video" ? "Incoming video call" : "Incoming audio call",
+              p_payload: {
+                event_id: call.id,
+                event_type: "incoming_call",
+                conversation_id: conversationId,
+              },
+            },
+          );
+          if (enqueueError) {
+            console.warn("Incoming call notification could not be queued.");
+          }
+        }
+
         return json({ call_id: call.id, call_type: callType, auth_token: authToken });
       } catch (error) {
         await admin.from("call_sessions").update({ status: "cancelled", ended_at: new Date().toISOString() }).eq("id", call.id);
