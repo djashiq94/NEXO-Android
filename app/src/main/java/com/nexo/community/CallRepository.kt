@@ -225,19 +225,6 @@ fun launchNexoRealtimeKitMeeting(
                 Log.i("NEXO_CALL", "RealtimeKit meeting join completed for $callType call.")
             }
 
-            override fun onMeetingRoomJoinFailed(exception: Exception) {
-                Log.e(
-                    "NEXO_CALL",
-                    "RealtimeKit meeting join failed for $callType call: ${exception.message}",
-                    exception
-                )
-                runCatching {
-                    com.google.firebase.crashlytics.FirebaseCrashlytics
-                        .getInstance()
-                        .recordException(exception)
-                }
-            }
-
             override fun onMeetingRoomLeaveCompleted() {
                 Log.i("NEXO_CALL", "RealtimeKit meeting leave completed.")
                 finishCall()
