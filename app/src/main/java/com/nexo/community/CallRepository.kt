@@ -7,6 +7,7 @@ import android.util.Log
 import com.cloudflare.realtimekit.RealtimeKitClient
 import com.cloudflare.realtimekit.RtkMeetingRoomEventListener
 import com.cloudflare.realtimekit.models.RtkMeetingInfo
+import com.cloudflare.realtimekit.models.MeetingError
 import com.cloudflare.realtimekit.ui.RealtimeKitUIBuilder
 import com.cloudflare.realtimekit.ui.RealtimeKitUIInfo
 import io.github.jan.supabase.functions.functions
@@ -223,6 +224,15 @@ fun launchNexoRealtimeKitMeeting(
 
             override fun onMeetingRoomJoinCompleted(meeting: RealtimeKitClient) {
                 Log.i("NEXO_CALL", "RealtimeKit meeting join completed for $callType call.")
+            }
+
+            override fun onMeetingRoomJoinFailed(error: MeetingError) {
+                Log.e("NEXO_CALL", "RealtimeKit socket/room join failed for $callType call: $error")
+                runCatching {
+                    com.google.firebase.crashlytics.FirebaseCrashlytics
+                        .getInstance()
+                        .recordException(error)
+                }
             }
 
             override fun onMeetingRoomLeaveCompleted() {
