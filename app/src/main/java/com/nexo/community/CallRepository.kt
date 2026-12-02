@@ -231,6 +231,16 @@ fun launchNexoRealtimeKitMeeting(
         CallDiagnostics.record("meeting_ui_build_failed", "RealtimeKit UI builder threw an exception.", error)
         throw error
     }
+    // Enable the SDK's documented diagnostic output before initialization.
+    // The diagnostics export collects only filtered, redacted app log lines.
+    runCatching { uiKit.meeting.enableLogging(true) }
+        .onSuccess {
+            CallDiagnostics.record("sdk_logging_enabled", "RealtimeKit SDK diagnostic logging enabled.")
+        }
+        .onFailure { error ->
+            CallDiagnostics.record("sdk_logging_enable_failed", "RealtimeKit SDK logging could not be enabled.", error)
+        }
+
     val endReported = AtomicBoolean(false)
     val finishCall = {
         if (endReported.compareAndSet(false, true)) onCallEnded()
