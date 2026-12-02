@@ -1194,8 +1194,8 @@ fun ChatScreen(
                                         val count = input.read(buffer)
                                         if (count < 0) break
                                         total += count
-                                        require(total <= 10L * 1024L * 1024L) {
-                                            "Attachments must be 10 MB or smaller."
+                                        require(total <= 50L * 1024L * 1024L) {
+                                            "Attachments must be 50 MB or smaller."
                                         }
                                         output.write(buffer, 0, count)
                                     }
@@ -1265,7 +1265,7 @@ fun ChatScreen(
                                         val count = input.read(buffer)
                                         if (count < 0) break
                                         total += count
-                                        require(total <= 10L * 1024L * 1024L) { "Album media must be 10 MB or smaller." }
+                                        require(total <= 50L * 1024L * 1024L) { "Album media must be 50 MB or smaller." }
                                         output.write(buffer, 0, count)
                                     }
                                     require(total > 0L) { "The selected file is empty." }
@@ -1401,17 +1401,14 @@ fun ChatScreen(
             isUploadingAttachment = true
             errorMessage = null
             try {
-                val bytes = withContext(Dispatchers.IO) {
-                    require(file.exists() && file.length() in 1..(10L * 1024L * 1024L)) {
-                        "Voice messages must be 10 MB or smaller."
-                    }
-                    file.readBytes()
+                require(file.exists() && file.length() in 1L..(50L * 1024L * 1024L)) {
+                    "Voice messages must be 50 MB or smaller."
                 }
                 val result = MessagingRepository.uploadAndSendAttachment(
                     conversationId = conversationId,
                     originalFileName = "voice-message-${System.currentTimeMillis()}.m4a",
                     mimeType = "audio/mp4",
-                    bytes = bytes
+                    file = file
                 )
                 if (result.success) {
                     file.delete()
@@ -2875,7 +2872,7 @@ fun ChatScreen(
             text = {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        "Shared with active members of this conversation. Each file is limited to 10 MB.",
+                        "Shared with active members of this conversation. Each file is limited to 50 MB.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
