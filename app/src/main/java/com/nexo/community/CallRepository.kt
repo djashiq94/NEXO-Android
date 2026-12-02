@@ -105,6 +105,9 @@ object CallRepository {
     suspend fun declineCall(callId: String): NexoCallResult =
         invoke(action = "decline", callId = callId)
 
+    suspend fun cancelCall(callId: String): NexoCallResult =
+        invoke(action = "cancel", callId = callId)
+
     suspend fun endCall(callId: String): NexoCallResult =
         invoke(action = "end", callId = callId)
 
