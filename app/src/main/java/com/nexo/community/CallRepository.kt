@@ -118,7 +118,7 @@ object CallRepository {
                         eq("status", "invited")
                     }
                     order("invited_at", Order.DESCENDING)
-                    limit(10)
+                    limit(10L)
                 }
                 .decodeList<NexoCallParticipantRow>()
 
@@ -134,7 +134,7 @@ object CallRepository {
                         eq("status", "ringing")
                     }
                     order("created_at", Order.DESCENDING)
-                    limit(1)
+                    limit(1L)
                 }
                 .decodeList<NexoCallSessionRow>()
                 .firstOrNull()
