@@ -1661,8 +1661,13 @@ fun ChatScreen(
 
                                     if (message.deletedAt == null && selectedActionMessage?.id == message.id) {
                                         Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.Start
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(MaterialTheme.colorScheme.surface)
+                                                .horizontalScroll(rememberScrollState()),
+                                            horizontalArrangement = Arrangement.Start,
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             TextButton(
                                                 onClick = {
