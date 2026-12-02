@@ -6,6 +6,9 @@ import android.content.ContextWrapper
 import android.util.Log
 import com.cloudflare.realtimekit.RealtimeKitClient
 import com.cloudflare.realtimekit.RtkMeetingRoomEventListener
+import com.cloudflare.realtimekit.errors.MeetingError
+import com.cloudflare.realtimekit.meta.SocketConnectionState
+import com.cloudflare.realtimekit.meta.SocketState
 import com.cloudflare.realtimekit.models.RtkMeetingInfo
 import com.cloudflare.realtimekit.ui.RealtimeKitUIBuilder
 import com.cloudflare.realtimekit.ui.RealtimeKitUIInfo
@@ -223,6 +226,36 @@ fun launchNexoRealtimeKitMeeting(
 
             override fun onMeetingRoomJoinCompleted(meeting: RealtimeKitClient) {
                 Log.i("NEXO_CALL", "RealtimeKit meeting join completed for $callType call.")
+            }
+
+            override fun onMeetingRoomJoinFailed(error: MeetingError) {
+                Log.e(
+                    "NEXO_CALL",
+                    "RealtimeKit meeting join failed: ${error.message}; details=${error.details}"
+                )
+                runCatching {
+                    com.google.firebase.crashlytics.FirebaseCrashlytics
+                        .getInstance()
+                        .recordException(error)
+                }
+            }
+
+            override fun onSocketConnectionUpdate(newState: SocketConnectionState) {
+                Log.i(
+                    "NEXO_CALL",
+                    "RealtimeKit socket state=${newState.socketState}; " +
+                        "reconnected=${newState.reconnected}; " +
+                        "attempt=${newState.reconnectionAttempt}; " +
+                        "failed=${newState.isReconnectionFailure}"
+                )
+                if (newState.socketState == SocketState.RECONNECTING &&
+                    newState.reconnectionAttempt == 0
+                ) {
+                    Log.w("NEXO_CALL", "RealtimeKit socket is attempting to reconnect.")
+                }
+                if (newState.isReconnectionFailure) {
+                    Log.e("NEXO_CALL", "RealtimeKit socket reconnection failed.")
+                }
             }
 
             override fun onMeetingRoomLeaveCompleted() {
