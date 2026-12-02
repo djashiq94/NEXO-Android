@@ -86,7 +86,7 @@ object CallDiagnostics {
         val sdkLogs = readFilteredSdkLogcat()
         return buildString {
             appendLine("NEXO RealtimeKit diagnostics")
-            appendLine("App version: 0.2.0")
+            appendLine("App version: 0.2.1 (CIO WebSocket engine test)")
             appendLine("Events: ${snapshot.size}")
             appendLine()
             if (snapshot.isEmpty()) {
