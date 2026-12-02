@@ -7,7 +7,7 @@ import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.storage.Storage
 import io.github.jan.supabase.realtime.Realtime
 import io.github.jan.supabase.functions.Functions
-import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.engine.cio.CIO
 
 object NexoSupabase {
 
@@ -15,9 +15,9 @@ object NexoSupabase {
         supabaseUrl = "https://ruerfdxpbywfyqtgzopi.supabase.co",
         supabaseKey = "sb_publishable_gJ-hFFeg5VaKAU6dFUn_GQ_JuUFbHvK"
     ) {
-        // Supabase Realtime requires WebSocket support. The Ktor Android engine
-        // does not implement WebSocketCapability; use OkHttp explicitly.
-        httpEngine = OkHttp.create()
+        // Supabase Realtime requires WebSocket support. Use Ktor CIO explicitly
+        // to avoid relying on Android's default engine selection.
+        httpEngine = CIO.create()
         install(Auth) {
             host = "login-callback"
             scheme = "com.nexo.community"
