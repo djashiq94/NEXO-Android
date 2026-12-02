@@ -209,7 +209,7 @@ fun launchNexoRealtimeKitMeeting(
         runCatching {
             com.google.firebase.crashlytics.FirebaseCrashlytics
                 .getInstance()
-                .recordException(error)
+                .recordException(IllegalStateException("RealtimeKit meeting join failed: ${error.message}"))
         }
         throw error
     }
