@@ -28,6 +28,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
 
 
@@ -77,7 +79,9 @@ private fun readSelectedPostMedia(context: android.content.Context, uri: android
 }
 
 @Composable
-fun LiveFeedScreen() {
+fun LiveFeedScreen(
+    onOpenMemberProfile: (String) -> Unit = {}
+) {
     val scope = rememberCoroutineScope()
     val currentUserId = remember { PostsRepository.currentUserId() }
     var posts by remember { mutableStateOf(emptyList<NexoPost>()) }
@@ -88,6 +92,10 @@ fun LiveFeedScreen() {
     var posting by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var selectedMediaUris by remember { mutableStateOf(emptyList<Uri>()) }
+    var friends by remember { mutableStateOf(emptyList<NexoFriendListMember>()) }
+    var friendsLoading by remember { mutableStateOf(true) }
+    var friendsError by remember { mutableStateOf<String?>(null) }
+    val onlineStatuses = remember { mutableStateMapOf<String, Boolean>() }
     val context = LocalContext.current
     val mediaPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 10)
@@ -107,7 +115,31 @@ fun LiveFeedScreen() {
         }
     }
 
-    LaunchedEffect(Unit) { refresh() }
+    LaunchedEffect(Unit) {
+        refresh()
+        friendsLoading = true
+        val result = FriendsRepository.loadMyFriends(limit = 20, offset = 0)
+        if (result.success) {
+            friends = result.friends
+            friendsError = null
+        } else {
+            friendsError = result.error ?: "Friends could not be loaded."
+        }
+        friendsLoading = false
+    }
+
+    // Subscribe only to the first 12 visible quick connections. Each private
+    // presence channel applies the target member's existing visibility rules.
+    LaunchedEffect(friends.map { it.userId }) {
+        onlineStatuses.clear()
+        friends.take(12).forEach { friend ->
+            launch {
+                PresenceRepository.observeOnlineStatus(friend.userId).collect { online ->
+                    onlineStatuses[friend.userId] = online
+                }
+            }
+        }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -262,6 +294,16 @@ fun LiveFeedScreen() {
                     Text("Photos and MP4 videos up to 25 MB each · up to 10 files per post.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+        }
+
+        item {
+            HomeConnectionsStrip(
+                friends = friends,
+                loading = friendsLoading,
+                error = friendsError,
+                onlineStatuses = onlineStatuses,
+                onOpenMemberProfile = onOpenMemberProfile
+            )
         }
 
         item {
@@ -778,5 +820,127 @@ private fun LivePostCard(
                 TextButton(onClick = { commentToDelete = null }, enabled = !deletingComment) { Text("Cancel") }
             }
         )
+    }
+}
+
+
+@Composable
+private fun HomeConnectionsStrip(
+    friends: List<NexoFriendListMember>,
+    loading: Boolean,
+    error: String?,
+    onlineStatuses: Map<String, Boolean>,
+    onOpenMemberProfile: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Friends", fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "Quick connections from your community",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Text(
+                if (friends.isNotEmpty()) friends.size.toString() + " loaded" else "",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        when {
+            loading -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(9.dp))
+                    Text("Loading friends…", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            friends.isEmpty() -> {
+                Text(
+                    error ?: "Your accepted friends will appear here.",
+                    modifier = Modifier.padding(vertical = 6.dp),
+                    fontSize = 12.sp,
+                    color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            else -> {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    contentPadding = PaddingValues(vertical = 2.dp)
+                ) {
+                    items(friends.take(12), key = { it.userId }) { friend ->
+                        val displayName = listOfNotNull(
+                            friend.firstName?.takeIf { it.isNotBlank() },
+                            friend.lastName?.takeIf { it.isNotBlank() }
+                        ).joinToString(" ").ifBlank { friend.username ?: "NEXO member" }
+                        val initials = listOfNotNull(
+                            friend.firstName?.firstOrNull(),
+                            friend.lastName?.firstOrNull()
+                        ).joinToString("").ifBlank {
+                            friend.username?.firstOrNull()?.uppercase() ?: "N"
+                        }
+                        val isOnline = onlineStatuses[friend.userId] == true
+
+                        Column(
+                            modifier = Modifier.width(68.dp).clickable {
+                                onOpenMemberProfile(friend.userId)
+                            },
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Box(
+                                modifier = Modifier.size(58.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    initials,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                if (isOnline) {
+                                    Box(
+                                        modifier = Modifier.align(Alignment.BottomEnd)
+                                            .size(16.dp).clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.surface),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.size(10.dp).clip(CircleShape)
+                                                .background(Color(0xFF16A34A))
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(5.dp))
+                            Text(
+                                displayName,
+                                maxLines = 1,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                if (isOnline) "Online" else "Friend",
+                                maxLines = 1,
+                                fontSize = 10.sp,
+                                color = if (isOnline) Color(0xFF16A34A) else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
