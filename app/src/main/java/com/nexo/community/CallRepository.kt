@@ -9,8 +9,8 @@ import android.os.Build
 import android.util.Log
 import com.cloudflare.realtimekit.RealtimeKitClient
 import com.cloudflare.realtimekit.RtkMeetingRoomEventListener
-import com.cloudflare.realtimekit.RtkSelfEventListener
-import com.cloudflare.realtimekit.RtkParticipantEventListener
+import com.cloudflare.realtimekit.self.RtkSelfEventListener
+import com.cloudflare.realtimekit.participants.RtkParticipantEventListener
 import com.cloudflare.realtimekit.RtkRemoteParticipant
 import com.cloudflare.realtimekit.errors.MeetingError
 import com.cloudflare.realtimekit.meta.SocketConnectionState
