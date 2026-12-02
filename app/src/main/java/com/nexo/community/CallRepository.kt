@@ -236,7 +236,7 @@ fun launchNexoRealtimeKitMeeting(
                 runCatching {
                     com.google.firebase.crashlytics.FirebaseCrashlytics
                         .getInstance()
-                        .recordException(error)
+                        .recordException(IllegalStateException("RealtimeKit failure: ${error.message}"))
                 }
             }
 
@@ -277,7 +277,7 @@ fun launchNexoRealtimeKitMeeting(
         runCatching {
             com.google.firebase.crashlytics.FirebaseCrashlytics
                 .getInstance()
-                .recordException(error)
+                .recordException(IllegalStateException("RealtimeKit failure: ${error.message}"))
         }
         throw error
     }
