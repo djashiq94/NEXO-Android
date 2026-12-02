@@ -17,7 +17,7 @@
         android:label="NEXO"
         android:icon="@mipmap/nexo_launcher"
         android:roundIcon="@mipmap/nexo_launcher"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:theme="@style/Theme.Nexo"
         android:supportsRtl="true">
 
         <activity
