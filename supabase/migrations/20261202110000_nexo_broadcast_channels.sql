@@ -964,7 +964,6 @@ BEGIN
 
     RETURN v_rows > 0;
 END;
-$function$
-
+$function$;
 
 commit;
