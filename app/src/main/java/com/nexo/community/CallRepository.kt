@@ -68,6 +68,7 @@ object CallRepository {
         conversationId: String? = null,
         callType: String? = null
     ): NexoCallResult {
+        CallDiagnostics.record("backend_${action}_started", "Calling Supabase call-session function.")
         return try {
             val response = NexoSupabase.client.functions.invoke(
                 function = "nexo-call-session",
@@ -82,8 +83,10 @@ object CallRepository {
                 response.bodyAsText()
             )
             if (!payload.error.isNullOrBlank()) {
+                CallDiagnostics.record("backend_${action}_rejected", "Server returned a call error: ${payload.error}")
                 NexoCallResult(success = false, error = payload.error)
             } else {
+                CallDiagnostics.record("backend_${action}_succeeded", "success=${payload.success == true}; token_present=${!payload.authToken.isNullOrBlank()}; call_type=${payload.callType.orEmpty()}")
                 NexoCallResult(
                     success = payload.success == true || !payload.authToken.isNullOrBlank(),
                     callId = payload.callId,
@@ -93,11 +96,7 @@ object CallRepository {
             }
         } catch (error: Exception) {
             Log.e("NEXO_CALL", "Call API action failed: $action", error)
-            runCatching {
-                com.google.firebase.crashlytics.FirebaseCrashlytics
-                    .getInstance()
-                    .recordException(IllegalStateException("RealtimeKit meeting join failed: ${error.message}"))
-            }
+            CallDiagnostics.record("backend_${action}_exception", "Supabase call-session request threw an exception.", error)
             NexoCallResult(
                 success = false,
                 error = "Calling is temporarily unavailable. Please try again."
@@ -192,7 +191,7 @@ fun launchNexoRealtimeKitMeeting(
         "The app screen is no longer available. Reopen the conversation and try again."
     }
 
-    Log.i("NEXO_CALL", "Preparing RealtimeKit meeting UI for $callType call.")
+    CallDiagnostics.record("meeting_ui_preparing", "Preparing RealtimeKit meeting UI; call_type=$callType.")
     val meetingInfo = RtkMeetingInfo(
         authToken = authToken,
         // Pin the Cloudflare RealtimeKit endpoint explicitly. Core 2.x uses
@@ -209,11 +208,7 @@ fun launchNexoRealtimeKitMeeting(
         RealtimeKitUIBuilder.build(uiKitInfo)
     } catch (error: Exception) {
         Log.e("NEXO_CALL", "RealtimeKit UI construction failed.", error)
-        runCatching {
-            com.google.firebase.crashlytics.FirebaseCrashlytics
-                .getInstance()
-                .recordException(IllegalStateException("RealtimeKit meeting join failed: ${error.message}"))
-        }
+        CallDiagnostics.record("meeting_ui_build_failed", "RealtimeKit UI builder threw an exception.", error)
         throw error
     }
     val endReported = AtomicBoolean(false)
@@ -224,28 +219,24 @@ fun launchNexoRealtimeKitMeeting(
     uiKit.meeting.addMeetingRoomEventListener(
         object : RtkMeetingRoomEventListener {
             override fun onMeetingInitStarted() {
-                Log.i("NEXO_CALL", "RealtimeKit SDK initialization started for $callType call.")
+                CallDiagnostics.record("sdk_initialization_started", "call_type=$callType")
             }
 
             override fun onMeetingInitCompleted(meeting: RealtimeKitClient) {
-                Log.i("NEXO_CALL", "RealtimeKit SDK initialization completed for $callType call.")
+                CallDiagnostics.record("sdk_initialization_completed", "call_type=$callType")
             }
 
             override fun onMeetingInitFailed(error: MeetingError) {
                 Log.e("NEXO_CALL", "RealtimeKit SDK initialization failed: message=${error.message}; error=${error}")
-                runCatching {
-                    com.google.firebase.crashlytics.FirebaseCrashlytics
-                        .getInstance()
-                        .recordException(IllegalStateException("RealtimeKit initialization failed: message=${error.message}; error=${error}"))
-                }
+                CallDiagnostics.record("sdk_initialization_failed", "MeetingError message=${error.message}; full_error=${error}", IllegalStateException("RealtimeKit initialization failed: ${error}"))
             }
 
             override fun onMeetingRoomJoinStarted() {
-                Log.i("NEXO_CALL", "RealtimeKit meeting join started for $callType call.")
+                CallDiagnostics.record("meeting_join_started", "call_type=$callType")
             }
 
             override fun onMeetingRoomJoinCompleted(meeting: RealtimeKitClient) {
-                Log.i("NEXO_CALL", "RealtimeKit meeting join completed for $callType call.")
+                CallDiagnostics.record("meeting_join_completed", "call_type=$callType")
             }
 
             override fun onMeetingRoomJoinFailed(error: MeetingError) {
@@ -253,52 +244,38 @@ fun launchNexoRealtimeKitMeeting(
                     "NEXO_CALL",
                     "RealtimeKit meeting join failed: ${error.message}; error=${error}"
                 )
-                runCatching {
-                    com.google.firebase.crashlytics.FirebaseCrashlytics
-                        .getInstance()
-                        .recordException(IllegalStateException("RealtimeKit room join failed: message=${error.message}; error=${error}"))
-                }
+                CallDiagnostics.record("meeting_join_failed", "MeetingError message=${error.message}; full_error=${error}", IllegalStateException("RealtimeKit room join failed: ${error}"))
             }
 
             override fun onSocketConnectionUpdate(newState: SocketConnectionState) {
-                Log.i(
-                    "NEXO_CALL",
-                    "RealtimeKit socket state=${newState.socketState}; " +
-                        "reconnected=${newState.reconnected}; " +
-                        "attempt=${newState.reconnectionAttempt}; " +
-                        "failed=${newState.isReconnectionFailure}"
-                )
+                CallDiagnostics.record("socket_state", "state=${newState.socketState}; reconnected=${newState.reconnected}; reconnection_attempt=${newState.reconnectionAttempt}; reconnection_failed=${newState.isReconnectionFailure}")
                 if (newState.socketState == SocketState.RECONNECTING &&
                     newState.reconnectionAttempt == 0
                 ) {
-                    Log.w("NEXO_CALL", "RealtimeKit socket is attempting to reconnect.")
+                    CallDiagnostics.record("socket_reconnecting", "RealtimeKit is attempting to reconnect.")
                 }
                 if (newState.isReconnectionFailure) {
-                    Log.e("NEXO_CALL", "RealtimeKit socket reconnection failed.")
+                    CallDiagnostics.record("socket_reconnection_failed", "RealtimeKit reported a reconnection failure.")
                 }
             }
 
             override fun onMeetingRoomLeaveCompleted() {
-                Log.i("NEXO_CALL", "RealtimeKit meeting leave completed.")
+                CallDiagnostics.record("meeting_leave_completed")
                 finishCall()
             }
 
             override fun onMeetingEnded() {
-                Log.i("NEXO_CALL", "RealtimeKit meeting ended.")
+                CallDiagnostics.record("meeting_ended")
                 finishCall()
             }
         }
     )
     try {
-        Log.i("NEXO_CALL", "Launching RealtimeKit meeting activity.")
+        CallDiagnostics.record("meeting_activity_launch_requested", "Calling RealtimeKit UI startMeeting().")
         uiKit.startMeeting()
     } catch (error: Exception) {
         Log.e("NEXO_CALL", "RealtimeKit failed to launch its meeting activity.", error)
-        runCatching {
-            com.google.firebase.crashlytics.FirebaseCrashlytics
-                .getInstance()
-                .recordException(IllegalStateException("RealtimeKit failure: ${error.message}"))
-        }
+        CallDiagnostics.record("meeting_activity_launch_failed", "RealtimeKit startMeeting() threw an exception.", error)
         throw error
     }
 }
