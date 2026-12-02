@@ -97,6 +97,11 @@ fun LiveFeedScreen(
     var friendsError by remember { mutableStateOf<String?>(null) }
     val onlineStatuses = remember { mutableStateMapOf<String, Boolean>() }
     val friendPhotoUrls = remember { mutableStateMapOf<String, String>() }
+    var stories by remember { mutableStateOf(emptyList<NexoStoryRow>()) }
+    var storiesLoading by remember { mutableStateOf(true) }
+    var storiesError by remember { mutableStateOf<String?>(null) }
+    var showStoryCreator by remember { mutableStateOf(false) }
+    var viewingStories by remember { mutableStateOf<List<NexoStoryRow>?>(null) }
     val context = LocalContext.current
     val mediaPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 10)
@@ -118,6 +123,15 @@ fun LiveFeedScreen(
 
     LaunchedEffect(Unit) {
         refresh()
+        storiesLoading = true
+        try {
+            stories = StoriesRepository.loadFeed()
+            storiesError = null
+        } catch (e: Exception) {
+            storiesError = e.message ?: "Stories could not be loaded."
+        } finally {
+            storiesLoading = false
+        }
         friendsLoading = true
         val result = FriendsRepository.loadMyFriends(limit = 20, offset = 0)
         if (result.success) {
@@ -314,6 +328,24 @@ fun LiveFeedScreen(
             }
         }
 
+        item {
+            NexoStoriesStrip(
+                stories = stories,
+                currentUserId = currentUserId,
+                loading = storiesLoading,
+                onCreateStory = { showStoryCreator = true },
+                onOpenStories = { viewingStories = it }
+            )
+        }
+        if (storiesError != null) {
+            item {
+                Text(
+                    storiesError.orEmpty(),
+                    color = MaterialTheme.colorScheme.error,
+                    fontSize = 12.sp
+                )
+            }
+        }
         item {
             HomeConnectionsStrip(
                 friends = friends,
@@ -840,6 +872,36 @@ private fun LivePostCard(
             }
         )
     }
+
+    if (showStoryCreator) {
+        NexoStoryCreateDialog(
+            onDismiss = { showStoryCreator = false },
+            onSubmit = { mediaUri, caption, audience ->
+                if (mediaUri == null) {
+                    StoriesRepository.createTextStory(caption, audience)
+                } else {
+                    StoriesRepository.createMediaStory(context, mediaUri, caption, audience)
+                }
+                stories = StoriesRepository.loadFeed()
+                storiesError = null
+            }
+        )
+    }
+
+    viewingStories?.let { group ->
+        NexoStoryViewerDialog(
+            stories = group,
+            currentUserId = currentUserId,
+            onDismiss = { viewingStories = null },
+            onMarkViewed = { storyId -> StoriesRepository.markViewed(storyId) },
+            onDelete = { storyId ->
+                StoriesRepository.deleteStory(storyId)
+                stories = StoriesRepository.loadFeed()
+                storiesError = null
+            }
+        )
+    }
+
 }
 
 

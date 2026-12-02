@@ -1,0 +1,196 @@
+package com.nexo.community
+
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.storage.storage
+import io.github.jan.supabase.storage.createOrContinueUpload
+import io.ktor.http.ContentType
+import kotlinx.coroutines.flow.first
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.io.File
+import java.io.FileOutputStream
+import java.util.UUID
+import kotlin.time.Duration.Companion.minutes
+
+@Serializable
+data class NexoStoryRow(
+    @SerialName("story_id") val storyId: String,
+    @SerialName("user_id") val userId: String,
+    @SerialName("first_name") val firstName: String? = null,
+    @SerialName("last_name") val lastName: String? = null,
+    val username: String? = null,
+    @SerialName("story_type") val storyType: String,
+    val caption: String = "",
+    @SerialName("media_path") val mediaPath: String? = null,
+    @SerialName("mime_type") val mimeType: String? = null,
+    val visibility: String,
+    @SerialName("created_at") val createdAt: String,
+    @SerialName("expires_at") val expiresAt: String,
+    @SerialName("viewed_by_me") val viewedByMe: Boolean = false,
+    @SerialName("view_count") val viewCount: Long = 0L
+)
+
+object StoriesRepository {
+    private const val BUCKET = "nexo-story-media"
+    private const val MAX_MEDIA_BYTES = 25L * 1024L * 1024L
+    private val allowedImageTypes = setOf("image/jpeg", "image/png", "image/webp")
+
+    fun currentUserId(): String? =
+        NexoSupabase.client.auth.currentUserOrNull()?.id
+
+    suspend fun loadFeed(
+        limit: Int = 100,
+        offset: Int = 0
+    ): List<NexoStoryRow> {
+        require(currentUserId() != null) { "Please sign in again." }
+        return NexoSupabase.client.postgrest.rpc(
+            "nexo_stories_feed",
+            buildJsonObject {
+                put("p_limit", limit.coerceIn(1, 100))
+                put("p_offset", offset.coerceAtLeast(0))
+            }
+        ).decodeList<NexoStoryRow>()
+    }
+
+    suspend fun createTextStory(
+        caption: String,
+        visibility: String
+    ): String {
+        require(caption.isNotBlank()) { "Write something before sharing your story." }
+        require(caption.length <= 1000) { "Stories can contain up to 1,000 characters." }
+        return NexoSupabase.client.postgrest.rpc(
+            "nexo_stories_create",
+            buildJsonObject {
+                put("p_story_type", "text")
+                put("p_caption", caption.trim())
+                put("p_visibility", visibility)
+                put("p_media_path", JsonNull)
+                put("p_mime_type", JsonNull)
+            }
+        ).decodeAs<String>()
+    }
+
+    suspend fun createMediaStory(
+        context: Context,
+        uri: Uri,
+        caption: String,
+        visibility: String
+    ): String {
+        val userId = currentUserId() ?: throw IllegalStateException("Please sign in again.")
+        require(caption.length <= 1000) { "Stories can contain up to 1,000 characters." }
+
+        val resolver = context.contentResolver
+        val mimeType = resolver.getType(uri)?.lowercase()
+            ?: throw IllegalArgumentException("The selected media type could not be identified.")
+        val storyType = when {
+            mimeType in allowedImageTypes -> "image"
+            mimeType == "video/mp4" -> "video"
+            else -> throw IllegalArgumentException("Choose a JPEG, PNG, WebP image or MP4 video.")
+        }
+        val originalName = resolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME))
+            } else null
+        } ?: "story_media"
+
+        val temp = File.createTempFile("nexo_story_", ".upload", context.cacheDir)
+        var uploadedPath: String? = null
+        try {
+            resolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(temp).use { output ->
+                    val buffer = ByteArray(8192)
+                    var total = 0L
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= MAX_MEDIA_BYTES) { "Story media must be 25 MB or smaller." }
+                        output.write(buffer, 0, count)
+                    }
+                    require(total > 0L) { "The selected media file is empty." }
+                }
+            } ?: throw IllegalArgumentException("The selected media file could not be read.")
+
+            val safeName = originalName.substringAfterLast('/').substringAfterLast('\\')
+                .replace(Regex("[^A-Za-z0-9._-]"), "_")
+                .take(100)
+                .ifBlank { "story_media" }
+            val path = "$userId/${UUID.randomUUID()}/$safeName"
+            uploadedPath = path
+
+            val bucket = NexoSupabase.client.storage.from(BUCKET)
+            val upload = bucket.resumable.createOrContinueUpload(path, temp) {
+                contentType = ContentType.parse(mimeType)
+            }
+            upload.startOrResumeUploading()
+            upload.stateFlow.first { it.isDone }
+
+            try {
+                NexoSupabase.client.postgrest.rpc(
+                    "nexo_stories_create",
+                    buildJsonObject {
+                        put("p_story_type", storyType)
+                        put("p_caption", caption.trim())
+                        put("p_visibility", visibility)
+                        put("p_media_path", path)
+                        put("p_mime_type", mimeType)
+                    }
+                ).decodeAs<String>()
+            } catch (error: Exception) {
+                try {
+                    bucket.delete(path)
+                } catch (_: Exception) {
+                    // Keep the original registration error; cleanup is best effort.
+                }
+                throw error
+            }
+        } catch (error: Exception) {
+            if (uploadedPath != null) {
+                try {
+                    NexoSupabase.client.storage.from(BUCKET).delete(uploadedPath!!)
+                } catch (_: Exception) {
+                    // The scheduled cleanup worker handles registered expired stories.
+                }
+            }
+            throw error
+        } finally {
+            temp.delete()
+        }
+    }
+
+    suspend fun getSignedMediaUrl(path: String): String {
+        require(path.isNotBlank()) { "Story media is unavailable." }
+        return NexoSupabase.client.storage
+            .from(BUCKET)
+            .createSignedUrl(path, expiresIn = 30.minutes)
+    }
+
+    suspend fun markViewed(storyId: String): Boolean {
+        require(storyId.isNotBlank()) { "Invalid story." }
+        return NexoSupabase.client.postgrest.rpc(
+            "nexo_stories_mark_viewed",
+            buildJsonObject { put("p_story_id", storyId) }
+        ).decodeAs<Boolean>()
+    }
+
+    suspend fun deleteStory(storyId: String): String {
+        require(storyId.isNotBlank()) { "Invalid story." }
+        return NexoSupabase.client.postgrest.rpc(
+            "nexo_stories_delete",
+            buildJsonObject { put("p_story_id", storyId) }
+        ).decodeAs<String>()
+    }
+}

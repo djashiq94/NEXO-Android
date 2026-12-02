@@ -1,0 +1,499 @@
+package com.nexo.community
+
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.PlayCircleOutline
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import coil.compose.AsyncImage
+import kotlinx.coroutines.launch
+
+@Composable
+fun NexoStoriesStrip(
+    stories: List<NexoStoryRow>,
+    currentUserId: String?,
+    loading: Boolean,
+    onCreateStory: () -> Unit,
+    onOpenStories: (List<NexoStoryRow>) -> Unit
+) {
+    val grouped = stories
+        .groupBy { it.userId }
+        .mapValues { (_, rows) -> rows.sortedByDescending { it.createdAt } }
+    val ordered = grouped.entries.sortedWith(
+        compareBy<Map.Entry<String, List<NexoStoryRow>>> {
+            if (it.key == currentUserId) 0 else 1
+        }.thenByDescending { it.value.firstOrNull()?.createdAt.orEmpty() }
+    )
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Stories", fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "Share a moment that lasts 24 hours",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            TextButton(onClick = onCreateStory) {
+                Icon(Icons.Default.Add, contentDescription = null)
+                Spacer(Modifier.width(3.dp))
+                Text("Add")
+            }
+        }
+
+        if (loading && stories.isEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CircularProgressIndicator(modifier = Modifier.size(17.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(8.dp))
+                Text("Loading stories…", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else {
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(vertical = 3.dp)
+            ) {
+                item(key = "add-story") {
+                    Column(
+                        modifier = Modifier.width(68.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            modifier = Modifier.size(60.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer)
+                                .clickable(onClick = onCreateStory),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.Add,
+                                contentDescription = "Create story",
+                                modifier = Modifier.size(30.dp),
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                        Spacer(Modifier.height(5.dp))
+                        Text("Your story", fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                        Text("Add", fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+
+                items(ordered, key = { it.key }) { entry ->
+                    val rows = entry.value
+                    val latest = rows.first()
+                    val ownerName = listOfNotNull(
+                        latest.firstName?.takeIf { it.isNotBlank() },
+                        latest.lastName?.takeIf { it.isNotBlank() }
+                    ).joinToString(" ").ifBlank { latest.username ?: "NEXO member" }
+                    val initials = listOfNotNull(
+                        latest.firstName?.firstOrNull(),
+                        latest.lastName?.firstOrNull()
+                    ).joinToString("").ifBlank { ownerName.firstOrNull()?.uppercase() ?: "N" }
+                    val allViewed = rows.all { it.viewedByMe }
+                    Column(
+                        modifier = Modifier.width(68.dp).clickable { onOpenStories(rows) },
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            modifier = Modifier.size(60.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (allViewed) MaterialTheme.colorScheme.surfaceVariant
+                                    else MaterialTheme.colorScheme.primary
+                                )
+                                .padding(3.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surface)
+                                .padding(3.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.secondaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                initials,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 17.sp
+                            )
+                        }
+                        Spacer(Modifier.height(5.dp))
+                        Text(
+                            if (entry.key == currentUserId) "Your story" else ownerName,
+                            maxLines = 1,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun NexoStoryCreateDialog(
+    onDismiss: () -> Unit,
+    onSubmit: suspend (Uri?, String, String) -> Unit
+) {
+    var caption by remember { mutableStateOf("") }
+    var selectedMedia by remember { mutableStateOf<Uri?>(null) }
+    var visibility by remember { mutableStateOf("friends") }
+    var audienceExpanded by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        selectedMedia = uri
+        error = null
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!saving) onDismiss() },
+        title = { Text("Create a story") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = caption,
+                    onValueChange = { caption = it.take(1000) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Caption or text") },
+                    placeholder = { Text("Share a moment…") },
+                    minLines = 2,
+                    maxLines = 5,
+                    enabled = !saving,
+                    supportingText = { Text("${caption.length}/1000") }
+                )
+                OutlinedButton(
+                    onClick = {
+                        picker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                        )
+                    },
+                    enabled = !saving,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.Image, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (selectedMedia == null) "Add photo or video" else "Change photo or video")
+                }
+                selectedMedia?.let {
+                    Text(
+                        "Media selected · 25 MB maximum",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Box {
+                    OutlinedButton(
+                        onClick = { audienceExpanded = true },
+                        enabled = !saving,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            "Audience: " + when (visibility) {
+                                "public" -> "Public"
+                                "followers" -> "Followers"
+                                else -> "Friends"
+                            }
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = audienceExpanded,
+                        onDismissRequest = { audienceExpanded = false }
+                    ) {
+                        listOf(
+                            "friends" to "Friends",
+                            "followers" to "Followers",
+                            "public" to "Public"
+                        ).forEach { (value, label) ->
+                            DropdownMenuItem(
+                                text = { Text(label) },
+                                onClick = {
+                                    visibility = value
+                                    audienceExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+                Text(
+                    "Stories disappear after 24 hours. Your audience and blocked-member settings are enforced by NEXO.",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                error?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !saving && (selectedMedia != null || caption.isNotBlank()),
+                onClick = {
+                    scope.launch {
+                        saving = true
+                        error = null
+                        try {
+                            onSubmit(selectedMedia, caption.trim(), visibility)
+                            onDismiss()
+                        } catch (e: Exception) {
+                            error = e.message ?: "Story could not be shared."
+                        } finally {
+                            saving = false
+                        }
+                    }
+                }
+            ) {
+                if (saving) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                else Text("Share story")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !saving) { Text("Cancel") }
+        }
+    )
+}
+
+@Composable
+fun NexoStoryViewerDialog(
+    stories: List<NexoStoryRow>,
+    currentUserId: String?,
+    onDismiss: () -> Unit,
+    onMarkViewed: suspend (String) -> Unit,
+    onDelete: suspend (String) -> Unit
+) {
+    if (stories.isEmpty()) return
+
+    var index by remember(stories) { mutableIntStateOf(0) }
+    var mediaUrl by remember { mutableStateOf<String?>(null) }
+    var loadingMedia by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val story = stories[index.coerceIn(0, stories.lastIndex)]
+    val isOwnStory = story.userId == currentUserId
+    val ownerName = listOfNotNull(
+        story.firstName?.takeIf { it.isNotBlank() },
+        story.lastName?.takeIf { it.isNotBlank() }
+    ).joinToString(" ").ifBlank { story.username ?: "NEXO member" }
+
+    LaunchedEffect(story.storyId) {
+        mediaUrl = null
+        error = null
+        onMarkViewed(story.storyId)
+        val path = story.mediaPath
+        if (!path.isNullOrBlank()) {
+            loadingMedia = true
+            try {
+                mediaUrl = StoriesRepository.getSignedMediaUrl(path)
+            } catch (e: Exception) {
+                error = e.message ?: "Story media could not be opened."
+            } finally {
+                loadingMedia = false
+            }
+        }
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 420.dp, max = 680.dp),
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 6.dp
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(ownerName, fontWeight = FontWeight.Bold)
+                        Text(
+                            "24-hour story · ${story.visibility.replace("_", " ")}",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (isOwnStory) {
+                        Text(
+                            "${story.viewCount} views",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        IconButton(onClick = { confirmDelete = true }) {
+                            Icon(Icons.Default.DeleteOutline, contentDescription = "Delete story")
+                        }
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, contentDescription = "Close story")
+                    }
+                }
+
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(420.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(Color(0xFF182033)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    when (story.storyType) {
+                        "image" -> {
+                            if (loadingMedia) {
+                                CircularProgressIndicator()
+                            } else if (!mediaUrl.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = mediaUrl,
+                                    contentDescription = "Story photo",
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Fit
+                                )
+                            } else {
+                                Text(error ?: "Photo unavailable", color = Color.White)
+                            }
+                        }
+                        "video" -> {
+                            if (loadingMedia) {
+                                CircularProgressIndicator()
+                            } else if (!mediaUrl.isNullOrBlank()) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(
+                                        Icons.Default.PlayCircleOutline,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(64.dp)
+                                    )
+                                    TextButton(onClick = {
+                                        runCatching {
+                                            context.startActivity(
+                                                Intent(Intent.ACTION_VIEW).apply {
+                                                    setDataAndType(Uri.parse(mediaUrl), "video/mp4")
+                                                }
+                                            )
+                                        }.onFailure {
+                                            error = "No compatible video player is available."
+                                        }
+                                    }) {
+                                        Text("Play video", color = Color.White)
+                                    }
+                                }
+                            } else {
+                                Text(error ?: "Video unavailable", color = Color.White)
+                            }
+                        }
+                        else -> {
+                            Text(
+                                story.caption,
+                                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                                color = Color.White,
+                                fontSize = 25.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+
+                if (story.storyType != "text" && story.caption.isNotBlank()) {
+                    Text(story.caption, style = MaterialTheme.typography.bodyMedium)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = { if (index > 0) index-- },
+                        enabled = index > 0
+                    ) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Previous story")
+                    }
+                    Text(
+                        "${index + 1} of ${stories.size}",
+                        modifier = Modifier.weight(1f),
+                        textAlign = TextAlign.Center,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    IconButton(
+                        onClick = { if (index < stories.lastIndex) index++ else onDismiss() },
+                    ) {
+                        Icon(Icons.Default.ArrowForward, contentDescription = "Next story")
+                    }
+                }
+                error?.takeIf { story.storyType != "text" }?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                }
+            }
+        }
+    }
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { if (!deleting) confirmDelete = false },
+            title = { Text("Delete this story?") },
+            text = { Text("This story will disappear for everyone. Its private media will be removed by the cleanup worker.") },
+            confirmButton = {
+                TextButton(
+                    enabled = !deleting,
+                    onClick = {
+                        scope.launch {
+                            deleting = true
+                            try {
+                                onDelete(story.storyId)
+                                confirmDelete = false
+                                onDismiss()
+                            } catch (e: Exception) {
+                                error = e.message ?: "Story could not be deleted."
+                                confirmDelete = false
+                            } finally {
+                                deleting = false
+                            }
+                        }
+                    }
+                ) {
+                    if (deleting) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    else Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }, enabled = !deleting) { Text("Cancel") }
+            }
+        )
+    }
+}
