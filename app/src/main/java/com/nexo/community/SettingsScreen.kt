@@ -76,6 +76,7 @@ fun SettingsScreen(
         }
 
         NotificationPreferencesSection()
+        MessagingReadReceiptPrivacySection()
 
         SettingsSection(title = "Account") {
             SettingsItem(
