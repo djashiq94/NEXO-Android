@@ -46,6 +46,34 @@ jobs:
         with:
           gradle-version: '9.5.0'
 
+      # Capture the exact runtime graph before changing any RealtimeKit/Ktor versions.
+      - name: Inspect resolved Android networking dependencies
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          {
+            echo "===== DEBUG RUNTIME CLASSPATH ====="
+            gradle -p . :app:dependencies --configuration debugRuntimeClasspath --console=plain
+            echo
+            echo "===== KTOR CLIENT AND ENGINES ====="
+            gradle -p . :app:dependencyInsight --dependency ktor-client --configuration debugRuntimeClasspath --console=plain
+            echo
+            echo "===== REALTIMEKIT CORE ====="
+            gradle -p . :app:dependencyInsight --dependency com.cloudflare.realtimekit:core-android --configuration debugRuntimeClasspath --console=plain
+            gradle -p . :app:dependencyInsight --dependency com.cloudflare.realtimekit:core --configuration debugRuntimeClasspath --console=plain
+          } > dependency-report.txt 2>&1
+          cat dependency-report.txt
+
+      - name: Upload resolved dependency report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: NEXO-dependency-report
+          path: dependency-report.txt
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Verify project files
         run: |
           echo "Checking NEXO project..."
