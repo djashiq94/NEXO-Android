@@ -78,6 +78,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.ByteArrayOutputStream
+import java.io.FileOutputStream
 import java.io.File
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -1161,6 +1162,7 @@ fun ChatScreen(
                 isUploadingAttachment = true
                 errorMessage = null
                 try {
+                    var tempUploadFile: File? = null
                     val fileData = withContext(Dispatchers.IO) {
                         val mimeType = context.contentResolver.getType(uri)
                             ?: throw IllegalArgumentException("Unsupported file type.")
@@ -1170,38 +1172,41 @@ fun ChatScreen(
                             "audio/webm", "application/pdf"
                         )
                         require(mimeType in allowedTypes) { "This file type is not supported." }
-
                         val fileName = context.contentResolver.query(
                             uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
                         )?.use { cursor ->
-                            if (cursor.moveToFirst()) {
-                                cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME))
-                            } else null
+                            if (cursor.moveToFirst()) cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) else null
                         } ?: "attachment"
-
-                        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
-                            val output = ByteArrayOutputStream()
-                            val buffer = ByteArray(8192)
-                            var total = 0
-                            while (true) {
-                                val count = input.read(buffer)
-                                if (count < 0) break
-                                total += count
-                                require(total <= 10 * 1024 * 1024) {
-                                    "Attachments must be 10 MB or smaller."
+                        val temp = File.createTempFile("nexo_attachment_", ".upload", context.cacheDir)
+                        try {
+                            context.contentResolver.openInputStream(uri)?.use { input ->
+                                FileOutputStream(temp).use { output ->
+                                    val buffer = ByteArray(8192)
+                                    var total = 0L
+                                    while (true) {
+                                        val count = input.read(buffer)
+                                        if (count < 0) break
+                                        total += count
+                                        require(total <= 10L * 1024L * 1024L) {
+                                            "Attachments must be 10 MB or smaller."
+                                        }
+                                        output.write(buffer, 0, count)
+                                    }
+                                    require(total > 0L) { "The selected file is empty." }
                                 }
-                                output.write(buffer, 0, count)
-                            }
-                            output.toByteArray()
-                        } ?: throw IllegalArgumentException("The selected file could not be read.")
-                        Triple(fileName, mimeType, bytes)
+                            } ?: throw IllegalArgumentException("The selected file could not be read.")
+                            tempUploadFile = temp
+                            Triple(fileName, mimeType, temp)
+                        } catch (e: Exception) {
+                            temp.delete()
+                            throw e
+                        }
                     }
-
                     val result = MessagingRepository.uploadAndSendAttachment(
                         conversationId = conversationId,
                         originalFileName = fileData.first,
                         mimeType = fileData.second,
-                        bytes = fileData.third
+                        file = fileData.third
                     )
                     if (result.success) {
                         loadConversation()
@@ -1217,6 +1222,7 @@ fun ChatScreen(
                         "Attachment could not be sent. Please try again."
                     )
                 } finally {
+                    withContext(Dispatchers.IO) { tempUploadFile?.delete() }
                     isUploadingAttachment = false
                 }
             }
@@ -1232,6 +1238,7 @@ fun ChatScreen(
                 isUploadingAlbumItem = true
                 errorMessage = null
                 try {
+                    var tempAlbumFile: File? = null
                     val data = withContext(Dispatchers.IO) {
                         val mime = context.contentResolver.getType(uri)
                             ?: throw IllegalArgumentException("Unsupported media type.")
@@ -1241,20 +1248,28 @@ fun ChatScreen(
                         val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
                             if (cursor.moveToFirst()) cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) else null
                         } ?: "album_media"
-                        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
-                            val output = ByteArrayOutputStream()
-                            val buffer = ByteArray(8192)
-                            var total = 0
-                            while (true) {
-                                val count = input.read(buffer)
-                                if (count < 0) break
-                                total += count
-                                require(total <= 10 * 1024 * 1024) { "Album media must be 10 MB or smaller." }
-                                output.write(buffer, 0, count)
-                            }
-                            output.toByteArray()
-                        } ?: throw IllegalArgumentException("The selected file could not be read.")
-                        Triple(name, mime, bytes)
+                        val temp = File.createTempFile("nexo_album_", ".upload", context.cacheDir)
+                        try {
+                            context.contentResolver.openInputStream(uri)?.use { input ->
+                                FileOutputStream(temp).use { output ->
+                                    val buffer = ByteArray(8192)
+                                    var total = 0L
+                                    while (true) {
+                                        val count = input.read(buffer)
+                                        if (count < 0) break
+                                        total += count
+                                        require(total <= 10L * 1024L * 1024L) { "Album media must be 10 MB or smaller." }
+                                        output.write(buffer, 0, count)
+                                    }
+                                    require(total > 0L) { "The selected file is empty." }
+                                }
+                            } ?: throw IllegalArgumentException("The selected file could not be read.")
+                            tempAlbumFile = temp
+                            Triple(name, mime, temp)
+                        } catch (e: Exception) {
+                            temp.delete()
+                            throw e
+                        }
                     }
                     val result = MessagingRepository.uploadConversationAlbumItem(
                         conversationId, album.id, data.first, data.second, data.third
@@ -1269,6 +1284,7 @@ fun ChatScreen(
                 } catch (e: Exception) {
                     errorMessage = safeError(e.message, "Media could not be added.")
                 } finally {
+                    withContext(Dispatchers.IO) { tempAlbumFile?.delete() }
                     isUploadingAlbumItem = false
                 }
             }
