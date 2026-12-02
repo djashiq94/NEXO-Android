@@ -228,6 +228,6 @@ This README is the current working roadmap and implementation ledger. Restrict f
 
 ### Phase A — Messenger-style chat UX (2 December 2026)
 - Confirmed that the inbox already exposes **Mark as unread** through each conversation's overflow menu and calls `MessagingRepository.markConversationUnread`; this is implemented and should not be recreated.
-- Added double-tap on a message to open the existing reaction picker. Long-press continues to reveal the existing contextual action tray; ordinary tap continues to dismiss it. This reuses the existing reaction flow and does not change backend behavior or permissions.
-- Source commit: `f557d7b26108157a0414c62686fe10661bbf84f4`. CI verification pending.
-- Remaining Phase A work: floating contextual action presentation, swipe-to-reply, voice-message playback controls, and a shared chat media gallery. Verify each against existing repository behavior before implementing; defer runtime/device acceptance testing until the implementation phase is complete.
+- Added double-tap on a message to open the existing reaction picker. Long-press continues to reveal contextual actions; ordinary tap dismisses them. This reuses the existing reaction flow and does not change backend behavior or permissions. Code CI run #315 and README CI run #316 both passed.
+- Replaced the inline action strip with an elevated Material 3 floating dropdown palette, retaining the existing action callbacks, permission checks, and horizontal scrolling on narrow screens. Source commit: `dfb32eec9febc51fe94cf36c0c09910b30074e96`; CI verification pending.
+- Remaining Phase A work: swipe-to-reply, improved voice-message playback controls, and a shared chat media gallery. Verify each against existing repository behavior before implementing; defer runtime/device acceptance testing until the implementation phase is complete.
