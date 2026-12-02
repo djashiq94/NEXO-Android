@@ -153,7 +153,7 @@ object NexoDiagnostics {
 
     fun snapshot(): List<String> = synchronized(lock) { events.toList() }
 
-    fun exportText(): String {
+    fun exportText(extraDatabaseEvents: List<String> = emptyList()): String {
         val snapshot = snapshot()
         return buildString {
             appendLine("NEXO APP-WIDE DIAGNOSTICS")
@@ -162,6 +162,10 @@ object NexoDiagnostics {
             appendLine("Privacy: credentials, personal values and message contents are redacted/not collected.")
             appendLine()
             snapshot.forEach { appendLine(it) }
+            appendLine()
+            appendLine("SERVER-SIDE DATABASE AUDIT (metadata only; scoped by Supabase RLS)")
+            if (extraDatabaseEvents.isEmpty()) appendLine("No database audit rows loaded in this report refresh.")
+            else extraDatabaseEvents.forEach { appendLine(it) }
         }
     }
 
@@ -182,6 +186,6 @@ object CallDiagnostics {
         NexoDiagnostics.record(stage, detail, error)
 
     fun snapshot(): List<String> = NexoDiagnostics.snapshot()
-    fun exportText(): String = NexoDiagnostics.exportText()
+    fun exportText(extraDatabaseEvents: List<String> = emptyList()): String = NexoDiagnostics.exportText(extraDatabaseEvents)
     fun clear() = NexoDiagnostics.clear()
 }
