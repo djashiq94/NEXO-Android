@@ -78,10 +78,68 @@ Deno.serve(async (request: Request) => {
       .select("id");
     if (deleteError) throw deleteError;
 
+    // Soft-deleted posts retain their post row, but their private media is no
+    // longer viewable and should not remain in Storage indefinitely. Keep
+    // attachment metadata until every corresponding object removal succeeds,
+    // so a failed Storage request is retried by the next scheduled run.
+    const { data: deletedPosts, error: postError } = await supabase
+      .from("posts")
+      .select("id")
+      .eq("status", "deleted")
+      .not("deleted_at", "is", null)
+      .order("deleted_at", { ascending: true })
+      .order("id", { ascending: true })
+      .limit(100);
+    if (postError) throw postError;
+
+    const postIds = (deletedPosts || []).map((row: { id: string }) => row.id);
+    let deletedPostFiles = 0;
+    let deletedPostAttachments = 0;
+
+    if (postIds.length) {
+      const { data: postAttachments, error: postAttachmentError } = await supabase
+        .from("post_attachments")
+        .select("id,storage_bucket,storage_path")
+        .in("post_id", postIds);
+      if (postAttachmentError) throw postAttachmentError;
+
+      const attachmentIds: string[] = [];
+      const postMediaPaths: string[] = [];
+      for (const item of postAttachments || []) {
+        if (item.storage_bucket !== "nexo-post-media" || !item.storage_path) {
+          throw new Error("Unexpected post media storage location");
+        }
+        attachmentIds.push(item.id);
+        postMediaPaths.push(item.storage_path);
+      }
+
+      for (let offset = 0; offset < postMediaPaths.length; offset += 100) {
+        const chunk = postMediaPaths.slice(offset, offset + 100);
+        const { error } = await supabase.storage.from("nexo-post-media").remove(chunk);
+        if (error) throw new Error("Deleted post media cleanup failed");
+        deletedPostFiles += chunk.length;
+      }
+
+      // Remove metadata only after all Storage removals succeeded. If removal
+      // fails, both the object path and metadata remain available for retry.
+      if (attachmentIds.length) {
+        const { data: removedAttachments, error: metadataError } = await supabase
+          .from("post_attachments")
+          .delete()
+          .in("id", attachmentIds)
+          .select("id");
+        if (metadataError) throw metadataError;
+        deletedPostAttachments = removedAttachments?.length || 0;
+      }
+    }
+
     return Response.json({
       success: true,
       deleted_messages: deleted?.length || 0,
-      deleted_files: deletedFiles,
+      deleted_message_files: deletedFiles,
+      processed_deleted_posts: postIds.length,
+      deleted_post_files: deletedPostFiles,
+      deleted_post_attachments: deletedPostAttachments,
     });
   } catch {
     return Response.json({ success: false, error: "Message expiry cleanup failed" }, { status: 500 });
