@@ -206,17 +206,28 @@ object PostsRepository {
                 contentType = ContentType.parse(mimeType)
             }
 
-            NexoSupabase.client.postgrest.rpc(
-                function = "nexo_posts_register_attachment",
-                parameters = buildJsonObject {
-                    put("p_post_id", postId)
-                    put("p_storage_path", storagePath)
-                    put("p_file_name", safeName)
-                    put("p_mime_type", mimeType)
-                    put("p_file_size_bytes", bytes.size.toLong())
-                    put("p_sort_order", sortOrder)
+            try {
+                NexoSupabase.client.postgrest.rpc(
+                    function = "nexo_posts_register_attachment",
+                    parameters = buildJsonObject {
+                        put("p_post_id", postId)
+                        put("p_storage_path", storagePath)
+                        put("p_file_name", safeName)
+                        put("p_mime_type", mimeType)
+                        put("p_file_size_bytes", bytes.size.toLong())
+                        put("p_sort_order", sortOrder)
+                    }
+                ).decodeAs<String>()
+            } catch (registerError: Exception) {
+                // The database may reject metadata after the private object uploads.
+                // Storage RLS permits this owner to delete only their unregistered object.
+                try {
+                    NexoSupabase.client.storage.from("nexo-post-media").delete(storagePath)
+                } catch (_: Exception) {
+                    // Best-effort cleanup; preserve the original registration error.
                 }
-            ).decodeAs<String>()
+                throw registerError
+            }
         }
     }
 
