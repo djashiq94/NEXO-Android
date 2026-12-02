@@ -346,3 +346,11 @@ This README is the current working roadmap and implementation ledger. Restrict f
 - Android app version `0.2.2` (versionCode 4) adds read-only local participant diagnostics to the existing call flow. It records RealtimeKit audio/video enabled states and the SDK-reported microphone/camera permission states after listener registration, SDK initialization, and room join.
 - `RtkSelfEventListener` records `onAudioUpdate` and `onVideoUpdate` callbacks, followed by a fresh state snapshot. This is diagnostic instrumentation only: it does not replace the vendor UI, invoke media toggles, change participant permissions, or modify call-session backend behavior.
 - The purpose is to distinguish an SDK media-state transition from a UI control that receives a tap but produces no SDK state update. No cause or fix is claimed until both phones are tested with the diagnostic build.
+
+
+### App-wide diagnostics and call investigation — 3 December 2026
+- Android app version `0.2.3` (versionCode 5) adds a persistent, metadata-only diagnostic event recorder with action IDs, operation timing, expected-event timeouts, screen/app lifecycle events, call backend/permission events, message-send RPC results, and typing-channel subscription/broadcast events.
+- The Settings diagnostics report includes recent database audit metadata from `public.nexo_diagnostic_audit`. Supabase RLS restricts reads to the authenticated actor. The audit records table name, operation, changed column names, transaction ID and timestamp only; it does not store row values or message contents.
+- The audit trigger is attached to the 141 existing public tables. Writes without an authenticated `auth.uid()` (such as service-role/background writes) are not included. Future tables need the audit trigger added in their migration.
+- Initial UI instrumentation does not yet cover every interactive control. Missing-event alerts are generated only for expected events registered by instrumented flows.
+- Call diagnostics now observe both local media state and remote participant audio/video state. The call UI is not being replaced or force-toggled until device traces identify whether taps fail before SDK state changes or media publication.
