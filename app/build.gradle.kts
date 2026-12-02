@@ -55,6 +55,10 @@ dependencies {
     implementation("io.github.jan-tennert.supabase:postgrest-kt")
     implementation("io.github.jan-tennert.supabase:storage-kt")
     implementation("io.github.jan-tennert.supabase:realtime-kt")
+    implementation("io.github.jan-tennert.supabase:functions-kt")
+
+    // Cloudflare RealtimeKit audio/video calling UI
+    implementation("com.cloudflare.realtimekit:ui-android:3.3.0")
 
     // Ktor Android networking
     implementation("io.ktor:ktor-client-android:3.0.1")
