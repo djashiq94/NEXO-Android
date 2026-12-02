@@ -45,9 +45,9 @@ object CallDiagnostics {
             crashlytics.setCustomKey("nexo_call_last_stage", stage.take(100))
             crashlytics.setCustomKey("nexo_call_last_detail", safeDetail.take(900))
             crashlytics.setCustomKey("nexo_call_last_timestamp", timestamp)
-            if (error != null) {
+            if (error != null || stage.endsWith("_failed")) {
                 crashlytics.recordException(
-                    IllegalStateException("NEXO call diagnostic [$stage]: ${error.javaClass.name}: ${error.message}", error)
+                    IllegalStateException("NEXO call diagnostic [$stage]: $safeDetail", error)
                 )
             }
         }
