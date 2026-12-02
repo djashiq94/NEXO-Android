@@ -67,9 +67,10 @@ dependencies {
     implementation("io.github.jan-tennert.supabase:functions-kt")
 
     // Cloudflare RealtimeKit audio/video calling UI.
-    // UI Kit 3.2.0 improves connection/media recovery; Core 3.3.0 is the latest patch.
+    // Keep the UI Kit and its bundled Core SDK on the same tested release line.
+    // RealtimeKit UI Kit 3.2.0 is explicitly aligned with Core 3.2.0.
+    // Do not force a newer Core version independently of the UI Kit.
     implementation("com.cloudflare.realtimekit:ui-android:3.2.0")
-    implementation("com.cloudflare.realtimekit:core-android:3.3.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 
     // Keep every Ktor module aligned across Supabase and RealtimeKit.
