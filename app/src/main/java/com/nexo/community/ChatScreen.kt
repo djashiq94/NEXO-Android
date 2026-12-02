@@ -1662,11 +1662,20 @@ fun ChatScreen(
                                         ) {
                                             TextButton(
                                                 onClick = {
+                                                    selectedActionMessage = null
                                                     replyingToMessage = message
                                                     editingMessage = null
                                                 },
                                                 contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
                                             ) { Text("Reply", style = MaterialTheme.typography.labelSmall) }
+
+                                            TextButton(
+                                                onClick = {
+                                                    selectedActionMessage = null
+                                                    selectedReactionMessage = message
+                                                },
+                                                contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
+                                            ) { Text("React", style = MaterialTheme.typography.labelSmall) }
 
                                             if (!isMine && message.senderId != null) {
                                                 TextButton(
@@ -1894,14 +1903,6 @@ fun ChatScreen(
                                         horizontalArrangement = Arrangement.End,
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        if (message.deletedAt == null) {
-                                            TextButton(
-                                                onClick = { selectedReactionMessage = message },
-                                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                                            ) {
-                                                Text("＋ React", style = MaterialTheme.typography.labelSmall)
-                                            }
-                                        }
                                         Text(
                                             formatMessageTime(message.createdAt),
                                             color = if (isMine) {
