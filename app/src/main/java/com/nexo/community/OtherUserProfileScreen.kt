@@ -5,6 +5,9 @@ import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -75,6 +78,25 @@ fun OtherUserProfileScreen(
 
     var successMessage by remember {
         mutableStateOf<String?>(null)
+    }
+
+    var showMemberFriendsDialog by remember(userId) {
+        mutableStateOf(false)
+    }
+    var memberFriends by remember(userId) {
+        mutableStateOf<List<NexoFriendListMember>>(emptyList())
+    }
+    var memberFriendsLoading by remember(userId) {
+        mutableStateOf(false)
+    }
+    var memberFriendsLoadingMore by remember(userId) {
+        mutableStateOf(false)
+    }
+    var memberFriendsError by remember(userId) {
+        mutableStateOf<String?>(null)
+    }
+    var memberFriendsHasMore by remember(userId) {
+        mutableStateOf(true)
     }
 
     var incomingRequestId by remember {
@@ -165,6 +187,47 @@ fun OtherUserProfileScreen(
             raw.isBlank() -> fallback
 
             else -> fallback
+        }
+    }
+
+
+    fun loadMemberFriends(refresh: Boolean) {
+        if (memberFriendsLoading || memberFriendsLoadingMore) return
+
+        if (refresh) {
+            memberFriendsLoading = true
+            memberFriendsError = null
+            memberFriendsHasMore = true
+        } else {
+            if (!memberFriendsHasMore) return
+            memberFriendsLoadingMore = true
+        }
+
+        scope.launch {
+            try {
+                val result = FriendsRepository.loadMemberFriends(
+                    targetUserId = userId,
+                    limit = 30,
+                    offset = if (refresh) 0 else memberFriends.size
+                )
+
+                if (result.success) {
+                    memberFriends = if (refresh) {
+                        result.friends
+                    } else {
+                        memberFriends + result.friends
+                    }
+                    memberFriendsHasMore = result.friends.size == 30
+                    memberFriendsError = null
+                } else {
+                    memberFriendsError = "This member's friend list is unavailable."
+                }
+            } catch (_: Exception) {
+                memberFriendsError = "Unable to load this member's friends. Please try again."
+            } finally {
+                memberFriendsLoading = false
+                memberFriendsLoadingMore = false
+            }
         }
     }
 
@@ -1139,7 +1202,13 @@ fun OtherUserProfileScreen(
                                     ) {
                                         ProfileCount(
                                             value = member.friendsCount,
-                                            label = "Friends"
+                                            label = "Friends",
+                                            onClick = {
+                                                showMemberFriendsDialog = true
+                                                if (memberFriends.isEmpty()) {
+                                                    loadMemberFriends(refresh = true)
+                                                }
+                                            }
                                         )
 
                                         ProfileCount(
@@ -1224,6 +1293,120 @@ fun OtherUserProfileScreen(
                 }
             }
         }
+    }
+
+
+    if (showMemberFriendsDialog) {
+        val memberName = listOfNotNull(
+            profile?.firstName?.takeIf { it.isNotBlank() },
+            profile?.lastName?.takeIf { it.isNotBlank() }
+        ).joinToString(" ").ifBlank {
+            profile?.username ?: "Member"
+        }
+
+        AlertDialog(
+            onDismissRequest = { showMemberFriendsDialog = false },
+            title = { Text("$memberName's friends") },
+            text = {
+                Column {
+                    when {
+                        memberFriendsLoading && memberFriends.isEmpty() -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(120.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator()
+                            }
+                        }
+
+                        memberFriendsError != null && memberFriends.isEmpty() -> {
+                            Text(
+                                memberFriendsError ?: "Unable to load friends.",
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+
+                        memberFriends.isEmpty() -> {
+                            Text("No friends to show.")
+                        }
+
+                        else -> {
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 380.dp)
+                            ) {
+                                items(
+                                    items = memberFriends,
+                                    key = { it.userId }
+                                ) { friend ->
+                                    val friendName = listOfNotNull(
+                                        friend.firstName?.takeIf { it.isNotBlank() },
+                                        friend.lastName?.takeIf { it.isNotBlank() }
+                                    ).joinToString(" ").ifBlank {
+                                        friend.username ?: "NEXO Member"
+                                    }
+
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 9.dp)
+                                    ) {
+                                        Text(
+                                            friendName,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        friend.username?.takeIf { it.isNotBlank() }?.let {
+                                            Text(
+                                                "@$it",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                    HorizontalDivider()
+                                }
+
+                                if (memberFriendsHasMore) {
+                                    item {
+                                        TextButton(
+                                            onClick = { loadMemberFriends(refresh = false) },
+                                            enabled = !memberFriendsLoadingMore,
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            if (memberFriendsLoadingMore) {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(18.dp),
+                                                    strokeWidth = 2.dp
+                                                )
+                                            } else {
+                                                Text("Load more")
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (memberFriendsError != null && memberFriends.isNotEmpty()) {
+                        Text(
+                            memberFriendsError ?: "",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showMemberFriendsDialog = false }) {
+                    Text("Close")
+                }
+            }
+        )
     }
 
     if (showUnfriendDialog) {
@@ -1350,9 +1533,13 @@ private suspend fun downloadMemberPhoto(
 @Composable
 private fun ProfileCount(
     value: Long?,
-    label: String
+    label: String,
+    onClick: (() -> Unit)? = null
 ) {
     Column(
+        modifier = Modifier.clickable(enabled = onClick != null) {
+            onClick?.invoke()
+        },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
