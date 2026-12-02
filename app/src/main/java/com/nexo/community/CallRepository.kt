@@ -9,6 +9,7 @@ import android.os.Build
 import android.util.Log
 import com.cloudflare.realtimekit.RealtimeKitClient
 import com.cloudflare.realtimekit.RtkMeetingRoomEventListener
+import com.cloudflare.realtimekit.RtkSelfEventListener
 import com.cloudflare.realtimekit.errors.MeetingError
 import com.cloudflare.realtimekit.meta.SocketConnectionState
 import com.cloudflare.realtimekit.meta.SocketState
@@ -252,6 +253,42 @@ fun launchNexoRealtimeKitMeeting(
             CallDiagnostics.record("sdk_logging_enable_failed", "RealtimeKit SDK logging could not be enabled.", error)
         }
 
+    fun recordLocalMediaSnapshot(meeting: RealtimeKitClient, phase: String) {
+        runCatching {
+            val localUser = meeting.localUser
+            CallDiagnostics.record(
+                "local_media_state",
+                "phase=$phase; audio_enabled=${localUser.audioEnabled}; " +
+                    "video_enabled=${localUser.videoEnabled}; " +
+                    "microphone_permission=${localUser.isMicrophonePermissionGranted}; " +
+                    "camera_permission=${localUser.isCameraPermissionGranted}"
+            )
+        }.onFailure { error ->
+            CallDiagnostics.record(
+                "local_media_state_unavailable",
+                "Could not read local RealtimeKit media state at phase=$phase.",
+                error
+            )
+        }
+    }
+
+    // Observe local media state changes independently of the vendor UI controls.
+    // This records whether a control tap actually changes the SDK's media state.
+    uiKit.meeting.addSelfEventListener(
+        object : RtkSelfEventListener {
+            override fun onAudioUpdate(isEnabled: Boolean) {
+                CallDiagnostics.record("local_audio_update", "enabled=$isEnabled")
+                recordLocalMediaSnapshot(uiKit.meeting, "audio_update")
+            }
+
+            override fun onVideoUpdate(isEnabled: Boolean) {
+                CallDiagnostics.record("local_video_update", "enabled=$isEnabled")
+                recordLocalMediaSnapshot(uiKit.meeting, "video_update")
+            }
+        }
+    )
+    recordLocalMediaSnapshot(uiKit.meeting, "listener_registered")
+
     val endReported = AtomicBoolean(false)
     val finishCall = {
         if (endReported.compareAndSet(false, true)) onCallEnded()
@@ -265,6 +302,7 @@ fun launchNexoRealtimeKitMeeting(
 
             override fun onMeetingInitCompleted(meeting: RealtimeKitClient) {
                 CallDiagnostics.record("sdk_initialization_completed", "call_type=$callType")
+                recordLocalMediaSnapshot(meeting, "initialization_completed")
             }
 
             override fun onMeetingInitFailed(error: MeetingError) {
@@ -278,6 +316,7 @@ fun launchNexoRealtimeKitMeeting(
 
             override fun onMeetingRoomJoinCompleted(meeting: RealtimeKitClient) {
                 CallDiagnostics.record("meeting_join_completed", "call_type=$callType")
+                recordLocalMediaSnapshot(meeting, "room_join_completed")
             }
 
             override fun onMeetingRoomJoinFailed(error: MeetingError) {
