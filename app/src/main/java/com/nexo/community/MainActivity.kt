@@ -7,7 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -52,7 +52,7 @@ private val NexoBlue = Color(0xFF356AE6)
 private val NexoPurple = Color(0xFF7652D6)
 private val NexoTeal = Color(0xFF16A6A1)
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
 
     private val verificationCompleted = mutableStateOf(false)
     private val verificationError = mutableStateOf<String?>(null)
