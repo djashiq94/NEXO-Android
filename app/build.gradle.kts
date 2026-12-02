@@ -25,6 +25,7 @@ android {
     }
 
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -57,8 +58,9 @@ dependencies {
     implementation("io.github.jan-tennert.supabase:realtime-kt")
     implementation("io.github.jan-tennert.supabase:functions-kt")
 
-    // Cloudflare RealtimeKit audio/video calling UI
-    implementation("com.cloudflare.realtimekit:ui-android:3.3.0")
+    // Cloudflare RealtimeKit audio/video calling UI (compatible with compileSdk 35)
+    implementation("com.cloudflare.realtimekit:ui-android:1.1.0")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 
     // Ktor Android networking
     implementation("io.ktor:ktor-client-android:3.0.1")
