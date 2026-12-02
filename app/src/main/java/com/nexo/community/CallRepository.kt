@@ -217,11 +217,34 @@ fun launchNexoRealtimeKitMeeting(
 
     uiKit.meeting.addMeetingRoomEventListener(
         object : RtkMeetingRoomEventListener {
+            override fun onMeetingRoomJoinStarted() {
+                Log.i("NEXO_CALL", "RealtimeKit meeting join started for $callType call.")
+            }
+
+            override fun onMeetingRoomJoinCompleted(meeting: RealtimeKitClient) {
+                Log.i("NEXO_CALL", "RealtimeKit meeting join completed for $callType call.")
+            }
+
+            override fun onMeetingRoomJoinFailed(exception: Exception) {
+                Log.e(
+                    "NEXO_CALL",
+                    "RealtimeKit meeting join failed for $callType call: ${exception.message}",
+                    exception
+                )
+                runCatching {
+                    com.google.firebase.crashlytics.FirebaseCrashlytics
+                        .getInstance()
+                        .recordException(exception)
+                }
+            }
+
             override fun onMeetingRoomLeaveCompleted() {
+                Log.i("NEXO_CALL", "RealtimeKit meeting leave completed.")
                 finishCall()
             }
 
             override fun onMeetingEnded() {
+                Log.i("NEXO_CALL", "RealtimeKit meeting ended.")
                 finishCall()
             }
         }
