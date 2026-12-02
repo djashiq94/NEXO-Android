@@ -923,8 +923,8 @@ object MessagingRepository {
                 "audio/webm", "application/pdf"
             )
             require(mimeType in allowedTypes) { "This file type is not supported." }
-            require(file.isFile && file.length() in 1L..(10L * 1024L * 1024L)) {
-                "Attachments must be between 1 byte and 10 MB."
+            require(file.isFile && file.length() in 1L..(50L * 1024L * 1024L)) {
+                "Attachments must be between 1 byte and 50 MB."
             }
             require(conversationId.isNotBlank()) { "Invalid conversation." }
 
@@ -958,30 +958,6 @@ object MessagingRepository {
                     // Preserve the original registration error; cleanup is best effort.
                 }
                 throw sendError
-            }
-        } catch (e: Exception) {
-            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Attachment could not be sent."))
-        }
-    }
-
-    // Voice clips are already bounded and small; route them through the same
-    // resumable file uploader without retaining a second large in-memory copy.
-    suspend fun uploadAndSendAttachment(
-        conversationId: String,
-        originalFileName: String,
-        mimeType: String,
-        bytes: ByteArray
-    ): NexoMessagingResult<String> {
-        return try {
-            require(bytes.isNotEmpty() && bytes.size <= 10 * 1024 * 1024) {
-                "Attachments must be between 1 byte and 10 MB."
-            }
-            val temp = File.createTempFile("nexo_voice_upload_", ".tmp")
-            try {
-                temp.writeBytes(bytes)
-                uploadAndSendAttachment(conversationId, originalFileName, mimeType, temp)
-            } finally {
-                temp.delete()
             }
         } catch (e: Exception) {
             NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Attachment could not be sent."))
@@ -1226,8 +1202,8 @@ object MessagingRepository {
             require(mimeType in setOf("image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4")) {
                 "Albums support JPEG, PNG, WebP, GIF and MP4 files."
             }
-            require(file.isFile && file.length() in 1L..(10L * 1024L * 1024L)) {
-                "Album media must be between 1 byte and 10 MB."
+            require(file.isFile && file.length() in 1L..(50L * 1024L * 1024L)) {
+                "Album media must be between 1 byte and 50 MB."
             }
             require(conversationId.isNotBlank() && albumId.isNotBlank()) { "Invalid album." }
             val safeName = fileName.substringAfterLast('/').substringAfterLast('\\')
