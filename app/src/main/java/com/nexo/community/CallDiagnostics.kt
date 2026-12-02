@@ -55,8 +55,34 @@ object CallDiagnostics {
 
     fun snapshot(): List<String> = synchronized(lock) { events.toList() }
 
+    private fun readFilteredSdkLogcat(): List<String> = runCatching {
+        val process = ProcessBuilder(
+            "logcat", "-d", "-v", "time", "-t", "2000"
+        ).redirectErrorStream(true).start()
+        val lines = process.inputStream.bufferedReader().use { it.readLines() }
+        process.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)
+
+        val relevant = Regex(
+            "(?i)(realtimekit|cloudflare|\\bdyte\\b|nexo_call|websocket|socket|ktor|okhttp|meetinginit)"
+        )
+        val jwt = Regex("[A-Za-z0-9_-]{12,}\\.[A-Za-z0-9_-]{12,}\\.[A-Za-z0-9_-]{12,}")
+        val sensitive = Regex(
+            "(?i)(authorization|auth[_-]?token|access[_-]?token|token|password|secret)(\\\\s*[:=]\\\\s*)[^\\\\s,;\\\\]\\\\}]+"
+        )
+        lines.asSequence()
+            .filter { relevant.containsMatchIn(it) }
+            .takeLast(120)
+            .map { line ->
+                sensitive.replace(jwt.replace(line) { "[REDACTED_JWT]" }) {
+                    "${it.groupValues[1]}${it.groupValues[2]}[REDACTED]"
+                }.take(500)
+            }
+            .toList()
+    }.getOrElse { emptyList() }
+
     fun exportText(): String {
         val snapshot = snapshot()
+        val sdkLogs = readFilteredSdkLogcat()
         return buildString {
             appendLine("NEXO RealtimeKit diagnostics")
             appendLine("App version: 0.2.0")
@@ -66,6 +92,13 @@ object CallDiagnostics {
                 appendLine("No call diagnostic events recorded in this app session.")
             } else {
                 snapshot.forEach { appendLine(it) }
+            }
+            appendLine()
+            appendLine("Filtered RealtimeKit / networking SDK logcat")
+            if (sdkLogs.isEmpty()) {
+                appendLine("No matching SDK log lines were available. Android may restrict log access on this device.")
+            } else {
+                sdkLogs.forEach { appendLine(it) }
             }
         }
     }
