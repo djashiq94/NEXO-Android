@@ -453,8 +453,7 @@ BEGIN
 
     RETURN v_message_id;
 END;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION public.nexo_messaging_reply_text(p_conversation_id uuid, p_reply_to_message_id uuid, p_body text)
  RETURNS uuid
@@ -594,8 +593,7 @@ BEGIN
 
     RETURN v_message_id;
 END;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION public.nexo_messaging_forward_text(p_source_message_id uuid, p_destination_conversation_id uuid)
  RETURNS uuid
@@ -732,8 +730,7 @@ BEGIN
 
     RETURN v_new_message_id;
 END;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION public.nexo_messaging_can_upload_to_conversation(p_conversation_id uuid, p_storage_path text)
  RETURNS boolean
@@ -837,8 +834,7 @@ BEGIN
         v_recipient_id
     );
 END;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION public.nexo_messaging_can_view_message(p_message_id uuid)
  RETURNS boolean
@@ -892,8 +888,7 @@ AS $function$
                     AND c.conversation_type = 'channel'
               )
         );
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION public.nexo_messaging_pin_message(p_message_id uuid)
  RETURNS boolean
