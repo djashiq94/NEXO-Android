@@ -6,6 +6,9 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.storage.storage
+import io.github.jan.supabase.storage.createOrContinueUpload
+import kotlinx.coroutines.flow.first
+import java.io.File
 import io.ktor.http.ContentType
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -909,8 +912,81 @@ object MessagingRepository {
         conversationId: String,
         originalFileName: String,
         mimeType: String,
+        file: File
+    ): NexoMessagingResult<String> {
+        return try {
+            val userId = currentUserId()
+                ?: return NexoMessagingResult(false, error = "Please sign in again.")
+            val allowedTypes = setOf(
+                "image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4",
+                "audio/mp4", "audio/aac", "audio/mpeg", "audio/ogg",
+                "audio/webm", "application/pdf"
+            )
+            require(mimeType in allowedTypes) { "This file type is not supported." }
+            require(file.isFile && file.length() in 1L..(10L * 1024L * 1024L)) {
+                "Attachments must be between 1 byte and 10 MB."
+            }
+            require(conversationId.isNotBlank()) { "Invalid conversation." }
+
+            val safeName = originalFileName
+                .substringAfterLast('/')
+                .substringAfterLast('\\')
+                .replace(Regex("[^A-Za-z0-9._-]"), "_")
+                .take(100)
+                .ifBlank { "attachment" }
+            val storagePath = "$userId/$conversationId/${UUID.randomUUID()}_$safeName"
+            val messageBucket = NexoSupabase.client.storage.from("nexo-message-media")
+            val upload = messageBucket.resumable.createOrContinueUpload(storagePath, file) {
+                contentType = ContentType.parse(mimeType)
+            }
+            upload.startOrResumeUploading()
+            upload.stateFlow.first { it.isDone }
+
+            try {
+                val messageId = callRpc<String>(
+                    "nexo_messaging_send_attachment",
+                    buildJsonObject {
+                        put("p_conversation_id", conversationId)
+                        put("p_storage_path", storagePath)
+                    }
+                )
+                NexoMessagingResult(true, data = messageId)
+            } catch (sendError: Exception) {
+                try {
+                    messageBucket.delete(storagePath)
+                } catch (_: Exception) {
+                    // Preserve the original registration error; cleanup is best effort.
+                }
+                throw sendError
+            }
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Attachment could not be sent."))
+        }
+    }
+
+    // Small in-memory callers (for example, an already-recorded voice clip) retain
+    // the existing bounded path. Picker-based media uses the file overload above.
+    suspend fun uploadAndSendAttachment(
+        conversationId: String,
+        originalFileName: String,
+        mimeType: String,
         bytes: ByteArray
     ): NexoMessagingResult<String> {
+        return try {
+            require(bytes.isNotEmpty() && bytes.size <= 10 * 1024 * 1024) {
+                "Attachments must be between 1 byte and 10 MB."
+            }
+            val temp = File.createTempFile("nexo_voice_upload_", ".tmp")
+            try {
+                temp.writeBytes(bytes)
+                uploadAndSendAttachment(conversationId, originalFileName, mimeType, temp)
+            } finally {
+                temp.delete()
+            }
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Attachment could not be sent."))
+        }
+    }
         return try {
             val userId = currentUserId()
                 ?: return NexoMessagingResult(false, error = "Please sign in again.")
@@ -1198,8 +1274,42 @@ object MessagingRepository {
         albumId: String,
         fileName: String,
         mimeType: String,
-        bytes: ByteArray
+        file: File
     ): NexoMessagingResult<String> {
+        return try {
+            val userId = currentUserId() ?: return NexoMessagingResult(false, error = "Please sign in again.")
+            require(mimeType in setOf("image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4")) {
+                "Albums support JPEG, PNG, WebP, GIF and MP4 files."
+            }
+            require(file.isFile && file.length() in 1L..(10L * 1024L * 1024L)) {
+                "Album media must be between 1 byte and 10 MB."
+            }
+            val safeName = fileName.substringAfterLast('/').substringAfterLast('\\')
+                .replace(Regex("[^A-Za-z0-9._-]"), "_").take(120).ifBlank { "album_media" }
+            val path = "$userId/$conversationId/albums/$albumId/${UUID.randomUUID()}_$safeName"
+            val bucket = NexoSupabase.client.storage.from("nexo-message-media")
+            val upload = bucket.resumable.createOrContinueUpload(path, file) {
+                contentType = ContentType.parse(mimeType)
+            }
+            upload.startOrResumeUploading()
+            upload.stateFlow.first { it.isDone }
+            try {
+                val itemId = callRpc<String>("nexo_albums_add_item", buildJsonObject {
+                    put("p_album_id", albumId)
+                    put("p_storage_path", path)
+                    put("p_file_name", safeName)
+                    put("p_mime_type", mimeType)
+                    put("p_file_size_bytes", file.length())
+                })
+                NexoMessagingResult(true, data = itemId)
+            } catch (e: Exception) {
+                try { bucket.delete(path) } catch (_: Exception) { }
+                throw e
+            }
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Media could not be added to the album."))
+        }
+    }
         return try {
             val userId = currentUserId() ?: return NexoMessagingResult(false, error = "Please sign in again.")
             require(mimeType in setOf("image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4")) {
