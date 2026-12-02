@@ -326,6 +326,7 @@ This README is the current working roadmap and implementation ledger. Restrict f
 - Android source/build verification does not replace two-account, 24-hour expiry, upload retry or Storage authorization runtime testing. Those remain in the consolidated acceptance matrix.
 
 ### Revocable QR contact discovery — 2 December 2026
+- Migration: `20261202102802_nexo_contact_qr_discovery.sql` (version recorded by the live Supabase migration ledger).
 - Added the private `member_contact_qr_codes` table, with one random UUID code per member, RLS enabled and no direct table grants. The QR encodes only a versioned NEXO contact code, not the member's account UUID, phone number, email or profile fields.
 - Added authenticated owner-scoped RPCs to create/retrieve, rotate and revoke a member's code. Resolving a code returns only the target user ID; it rejects invalid, replaced or disabled codes, self-lookups, inactive accounts, members whose name and username discovery are both disabled, and either direction of a block.
 - Android Discover now offers My QR, Scan QR, copy/share code, paste-code lookup, regenerate and disable actions. The Google Play services code scanner handles camera access outside the app; NEXO does not request CAMERA permission for this feature. Existing privacy-filtered member-profile RPCs supply the profile after the code resolves.

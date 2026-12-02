@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.graphics.Bitmap
 import android.util.Log
@@ -47,6 +48,14 @@ import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.launch
 
 private const val NEXO_CONTACT_QR_PREFIX = "NEXO_CONTACT_V1:"
+
+private tailrec fun Context.findActivity(): Activity? {
+    return when (this) {
+        is Activity -> this
+        is ContextWrapper -> baseContext.findActivity()
+        else -> null
+    }
+}
 
 private object ContactQrCodec {
     private val uuidPattern =
@@ -149,7 +158,7 @@ fun ContactQrActions(
     }
 
     fun startScanner() {
-        val activity = context as? Activity
+        val activity = context.findActivity()
         if (activity == null) {
             actionError = "The QR scanner is unavailable in this screen."
             return
