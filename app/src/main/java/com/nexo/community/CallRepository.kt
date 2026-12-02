@@ -3,6 +3,8 @@ package com.nexo.community
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import com.cloudflare.realtimekit.RealtimeKitClient
+import com.cloudflare.realtimekit.RtkMeetingRoomEventListener
 import com.cloudflare.realtimekit.models.RtkMeetingInfo
 import com.cloudflare.realtimekit.ui.RealtimeKitUIBuilder
 import com.cloudflare.realtimekit.ui.RealtimeKitUIInfo
@@ -16,6 +18,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.util.concurrent.atomic.AtomicBoolean
 
 @Serializable
 data class NexoCallActionResponse(
@@ -163,7 +166,8 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 fun launchNexoRealtimeKitMeeting(
     context: Context,
     authToken: String,
-    callType: String
+    callType: String,
+    onCallEnded: () -> Unit
 ) {
     val activity = context.findActivity()
         ?: throw IllegalStateException("Unable to open the calling screen.")
@@ -177,5 +181,26 @@ fun launchNexoRealtimeKitMeeting(
         activity = activity,
         rtkMeetingInfo = meetingInfo
     )
-    RealtimeKitUIBuilder.build(uiKitInfo).startMeeting()
+    val uiKit = RealtimeKitUIBuilder.build(uiKitInfo)
+    val endReported = AtomicBoolean(false)
+    val finishCall = {
+        if (endReported.compareAndSet(false, true)) onCallEnded()
+    }
+
+    uiKit.meeting.addMeetingRoomEventListener(
+        object : RtkMeetingRoomEventListener {
+            override fun onMeetingRoomLeft() {
+                finishCall()
+            }
+
+            override fun onMeetingEnded() {
+                finishCall()
+            }
+
+            override fun onMeetingRoomJoinFailed(exception: Exception) {
+                finishCall()
+            }
+        }
+    )
+    uiKit.startMeeting()
 }
