@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.jan.supabase.realtime.PostgresAction
+import io.github.jan.supabase.postgrest.query.filter.FilterOperator
 import io.github.jan.supabase.realtime.postgresChangeFlow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
@@ -127,7 +128,7 @@ fun MessagesScreen(
             schema = "public"
         ) {
             table = "conversation_members"
-            filter = "user_id=eq.$userId"
+            filter("user_id", FilterOperator.EQ, userId)
         }
 
         val messageCollector = launch {
