@@ -800,12 +800,21 @@ fun ChatScreen(
         }
         val insertCollector = launch { inserts.collect { refreshIncomingCall() } }
         val updateCollector = launch { updates.collect { refreshIncomingCall() } }
+        // Reconcile periodically as well as through Realtime so expired or
+        // missed invitations cannot leave a stale incoming-call dialog open.
+        val refreshJob = launch {
+            while (true) {
+                delay(5_000)
+                refreshIncomingCall()
+            }
+        }
         try {
             channel.subscribe(blockUntilSubscribed = true)
             awaitCancellation()
         } finally {
             insertCollector.cancel()
             updateCollector.cancel()
+            refreshJob.cancel()
             try { NexoSupabase.client.realtime.removeChannel(channel) } catch (_: Exception) { }
         }
     }
