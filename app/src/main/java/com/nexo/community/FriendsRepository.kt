@@ -108,6 +108,43 @@ object FriendsRepository {
         )
     }
 
+
+    suspend fun loadMemberFriends(
+        targetUserId: String,
+        limit: Int = 50,
+        offset: Int = 0
+    ): NexoFriendsResult {
+        if (targetUserId.isBlank()) {
+            return NexoFriendsResult(
+                success = false,
+                error = "Member friend list is unavailable."
+            )
+        }
+
+        return try {
+            val friends = NexoSupabase.client.postgrest
+                .rpc(
+                    function = "nexo_get_member_friends",
+                    parameters = buildJsonObject {
+                        put("p_target_user_id", targetUserId)
+                        put("p_limit", limit.coerceIn(1, 100))
+                        put("p_offset", offset.coerceAtLeast(0))
+                    }
+                )
+                .decodeList<NexoFriendListMember>()
+
+            NexoFriendsResult(
+                success = true,
+                friends = friends
+            )
+        } catch (e: Exception) {
+            NexoFriendsResult(
+                success = false,
+                error = e.message ?: "Unable to load this member's friends."
+            )
+        }
+    }
+
     suspend fun loadMyFriends(
         limit: Int = 50,
         offset: Int = 0
