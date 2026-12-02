@@ -219,3 +219,6 @@ This README is the current working roadmap and implementation ledger. Restrict f
 
 - Choosing Report, Forward, Edit, Delete, Pin/Unpin or Star/Unstar now closes the contextual action row before opening or completing that action. Android Back dismisses an open contextual action row first; it leaves the conversation only when no contextual row is open. Build #307 [completed successfully](https://github.com/djashiq94/NEXO-Android/actions/runs/46781722919) on commit `1ffe642f7fa8e26ce2f2c42414561ccf95d5f254`.
 - Build #306 [completed successfully](https://github.com/djashiq94/NEXO-Android/actions/runs/46781701176) for the preceding README update.
+
+
+- Contextual message action tray now has a surface background, rounded corners and horizontal scrolling so the full action set remains reachable on narrow screens without changing action permissions. Build #309 exposed a missing `horizontalScroll` import (`Unresolved reference`); the import was added in commit `c6c3adb`, and Build #310 [completed successfully](https://github.com/djashiq94/NEXO-Android/actions/runs/46791333290). Build #309 [failed on that missing import](https://github.com/djashiq94/NEXO-Android/actions/runs/46791318282); it is superseded by the green #310 build.
