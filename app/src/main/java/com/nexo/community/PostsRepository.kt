@@ -147,6 +147,24 @@ object PostsRepository {
         }
     }
 
+    suspend fun updatePost(postId: String, content: String, visibility: String): Result<Boolean> {
+        return runCatching {
+            requireUserId()
+            require(content.trim().length <= 5000) { "Posts can contain up to 5,000 characters." }
+            require(visibility in setOf("public", "friends", "followers", "only_me")) {
+                "Invalid post visibility."
+            }
+            NexoSupabase.client.postgrest.rpc(
+                function = "nexo_posts_update",
+                parameters = buildJsonObject {
+                    put("p_post_id", postId)
+                    put("p_content", content.trim())
+                    put("p_visibility", visibility)
+                }
+            ).decodeAs<Boolean>()
+        }
+    }
+
     suspend fun deletePost(postId: String): Result<Boolean> {
         return runCatching {
             requireUserId()
