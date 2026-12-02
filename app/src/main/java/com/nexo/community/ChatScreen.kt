@@ -163,6 +163,7 @@ private fun VoiceMessageAttachment(
     var durationMs by remember(attachment.id) { mutableIntStateOf(0) }
     var positionMs by remember(attachment.id) { mutableIntStateOf(0) }
     var playbackError by remember(attachment.id) { mutableStateOf(false) }
+    var playbackSpeed by remember(attachment.id) { mutableFloatStateOf(1f) }
     val player = remember(attachment.id) { MediaPlayer() }
 
     DisposableEffect(player) {
@@ -271,6 +272,23 @@ private fun VoiceMessageAttachment(
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium
             )
+            Slider(
+                value = positionMs.coerceIn(0, durationMs.coerceAtLeast(1)).toFloat(),
+                onValueChange = { positionMs = it.toInt() },
+                onValueChangeFinished = {
+                    try {
+                        if (isPrepared && durationMs > 0) {
+                            player.seekTo(positionMs.coerceIn(0, durationMs))
+                        }
+                    } catch (_: Exception) {
+                        playbackError = true
+                        isPlaying = false
+                    }
+                },
+                valueRange = 0f..durationMs.coerceAtLeast(1).toFloat(),
+                enabled = isPrepared && !playbackError && durationMs > 0,
+                modifier = Modifier.fillMaxWidth().height(28.dp)
+            )
             Text(
                 when {
                     playbackError -> "Audio unavailable"
@@ -279,6 +297,30 @@ private fun VoiceMessageAttachment(
                 },
                 color = if (isMine) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelSmall
+            )
+        }
+        TextButton(
+            onClick = {
+                val nextSpeed = when (playbackSpeed) {
+                    1f -> 1.5f
+                    1.5f -> 2f
+                    else -> 1f
+                }
+                try {
+                    if (isPrepared) player.playbackParams = player.playbackParams.setSpeed(nextSpeed)
+                    playbackSpeed = nextSpeed
+                } catch (_: Exception) {
+                    playbackError = true
+                    isPlaying = false
+                }
+            },
+            enabled = isPrepared && !playbackError,
+            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+        ) {
+            Text(
+                "${playbackSpeed}x",
+                color = if (isMine) Color.White else MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelMedium
             )
         }
         if (isLoading) {
