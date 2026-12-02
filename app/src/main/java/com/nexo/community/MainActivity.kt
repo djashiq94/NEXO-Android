@@ -687,7 +687,7 @@ private fun NexoApp(
                             when (selected) {
 
                                 Tab.Home -> {
-                                    LiveFeedScreen()
+                                    LiveFeedScreen(onOpenMemberProfile = { selectedMemberUserId = it })
                                 }
 
                                 Tab.Discover -> {
@@ -774,7 +774,7 @@ private fun NexoApp(
                                 }
 
                                 Tab.More -> {
-                                    LiveFeedScreen()
+                                    LiveFeedScreen(onOpenMemberProfile = { selectedMemberUserId = it })
                                 }
 
                                 Tab.Settings -> {
