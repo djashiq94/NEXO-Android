@@ -393,7 +393,7 @@ A build is not considered a completed milestone until its README entry is commit
 - The current instrumentation does **not** capture every clickable control or every repository/database operation. The report states this limitation honestly. Broad control/repository coverage remains planned.
 - Expected-event timeout alerts exist only for events explicitly registered by instrumented flows.
 - Service-role/background writes without an authenticated `auth.uid()` are excluded from the user-scoped audit table. Any future public table needs the audit trigger added in its migration.
-- The prior call diagnostics implementation included filtered RealtimeKit/networking logcat capture. The PR's replacement recorder removed that export path; inspect whether it can be safely restored without weakening privacy or causing Android runtime failures.
+- Filtered RealtimeKit/networking logcat export has now been restored in source as a best-effort diagnostic section. It filters to SDK/network-related lines, redacts JWT/credential-like values, limits output, and reports unavailable access without interrupting the app. This restoration is not yet build-verified.
 - RealtimeKit remote listener API compatibility with the pinned Android SDK 3.2.0 has not yet been confirmed by a successful Android compile.
 - The known call microphone/camera controls, cross-network socket failure, typing indication, homepage like/comment alerts, and real-time push delivery remain runtime issues until independently diagnosed and verified. Do not assume they share one cause.
 
@@ -409,3 +409,11 @@ A build is not considered a completed milestone until its README entry is commit
 8. **Database audit coverage:** verify the audit records for each instrumented user write, own-user RLS visibility, no cross-user visibility, and correct operation/changed-column metadata. Add triggers for any future public tables in their own migrations.
 9. **Consolidated acceptance:** complete two-account/two-device tests for calling, typing, notifications, messaging and audit privacy. Distinguish build success from runtime acceptance in every report.
 10. **After each green build:** append a dated build entry with the full change list, exact run/commit/version, test evidence, unresolved issues and updated future plan, then commit the README update before starting the next batch.
+
+
+### Pre-build source follow-up — 3 December 2026
+
+- Restored the filtered RealtimeKit/networking SDK logcat section to the app-wide diagnostics export. The helper is best-effort: it filters relevant SDK/network lines, redacts JWT and credential-like values, limits the exported lines, and records an unavailable-access event if Android denies logcat access. It must not interrupt app functionality.
+- Updated `.github/workflows/android-debug.yml` so pushes to `feature/**` branches also run the Android debug build; the existing `main` push, PR-to-main and manual workflow triggers remain.
+- Corrected the README's top-level version and branch metadata to match the 0.2.3 / versionCode 5 PR candidate and added the mandatory build-by-build ledger policy and detailed future plan.
+- These are source/documentation/CI changes only. They are **not yet build-verified**. The first successful run must be recorded below with its exact run number, commit SHA, artifact status and full validation results.
