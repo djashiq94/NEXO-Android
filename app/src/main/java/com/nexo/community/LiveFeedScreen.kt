@@ -440,6 +440,35 @@ fun LiveFeedScreen(
             item { Text(error.orEmpty(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp)) }
         }
     }
+
+    if (showStoryCreator) {
+        NexoStoryCreateDialog(
+            onDismiss = { showStoryCreator = false },
+            onSubmit = { mediaUri, caption, audience ->
+                if (mediaUri == null) {
+                    StoriesRepository.createTextStory(caption, audience)
+                } else {
+                    StoriesRepository.createMediaStory(context, mediaUri, caption, audience)
+                }
+                stories = StoriesRepository.loadFeed()
+                storiesError = null
+            }
+        )
+    }
+
+    viewingStories?.let { group ->
+        NexoStoryViewerDialog(
+            stories = group,
+            currentUserId = currentUserId,
+            onDismiss = { viewingStories = null },
+            onMarkViewed = { storyId -> StoriesRepository.markViewed(storyId) },
+            onDelete = { storyId ->
+                StoriesRepository.deleteStory(storyId)
+                stories = StoriesRepository.loadFeed()
+                storiesError = null
+            }
+        )
+    }
 }
 
 @Composable
@@ -869,35 +898,6 @@ private fun LivePostCard(
             },
             dismissButton = {
                 TextButton(onClick = { commentToDelete = null }, enabled = !deletingComment) { Text("Cancel") }
-            }
-        )
-    }
-
-    if (showStoryCreator) {
-        NexoStoryCreateDialog(
-            onDismiss = { showStoryCreator = false },
-            onSubmit = { mediaUri, caption, audience ->
-                if (mediaUri == null) {
-                    StoriesRepository.createTextStory(caption, audience)
-                } else {
-                    StoriesRepository.createMediaStory(context, mediaUri, caption, audience)
-                }
-                stories = StoriesRepository.loadFeed()
-                storiesError = null
-            }
-        )
-    }
-
-    viewingStories?.let { group ->
-        NexoStoryViewerDialog(
-            stories = group,
-            currentUserId = currentUserId,
-            onDismiss = { viewingStories = null },
-            onMarkViewed = { storyId -> StoriesRepository.markViewed(storyId) },
-            onDelete = { storyId ->
-                StoriesRepository.deleteStory(storyId)
-                stories = StoriesRepository.loadFeed()
-                storiesError = null
             }
         )
     }
