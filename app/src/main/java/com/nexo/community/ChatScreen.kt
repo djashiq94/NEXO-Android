@@ -1161,8 +1161,8 @@ fun ChatScreen(
             scope.launch {
                 isUploadingAttachment = true
                 errorMessage = null
+                var tempUploadFile: File? = null
                 try {
-                    var tempUploadFile: File? = null
                     val fileData = withContext(Dispatchers.IO) {
                         val mimeType = context.contentResolver.getType(uri)
                             ?: throw IllegalArgumentException("Unsupported file type.")
@@ -1237,8 +1237,8 @@ fun ChatScreen(
             scope.launch {
                 isUploadingAlbumItem = true
                 errorMessage = null
+                var tempAlbumFile: File? = null
                 try {
-                    var tempAlbumFile: File? = null
                     val data = withContext(Dispatchers.IO) {
                         val mime = context.contentResolver.getType(uri)
                             ?: throw IllegalArgumentException("Unsupported media type.")
