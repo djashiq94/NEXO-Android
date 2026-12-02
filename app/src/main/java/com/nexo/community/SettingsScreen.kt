@@ -167,7 +167,7 @@ fun SettingsScreen(
             )
 
             Text(
-                text = "Version ${BuildConfig.VERSION_NAME}",
+                text = "Version 0.2.3",
                 modifier = Modifier.padding(12.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -704,7 +704,7 @@ private fun SettingsItem(
             )
 
             Text(
-                text = "Version ${BuildConfig.VERSION_NAME}",
+                text = "Version 0.2.3",
                 modifier = Modifier.padding(12.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1241,7 +1241,7 @@ private fun SettingsItem(
             )
 
             Text(
-                text = "Version ${BuildConfig.VERSION_NAME}",
+                text = "Version 0.2.3",
                 modifier = Modifier.padding(12.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1778,7 +1778,7 @@ private fun SettingsItem(
             )
 
             Text(
-                text = "Version ${BuildConfig.VERSION_NAME}",
+                text = "Version 0.2.3",
                 modifier = Modifier.padding(12.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -2315,7 +2315,7 @@ private fun SettingsItem(
             )
 
             Text(
-                text = "Version ${BuildConfig.VERSION_NAME}",
+                text = "Version 0.2.3",
                 modifier = Modifier.padding(12.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -2855,7 +2855,7 @@ private fun SettingsItem(
             )
 
             Text(
-                text = "Version ${BuildConfig.VERSION_NAME}",
+                text = "Version 0.2.3",
                 modifier = Modifier.padding(12.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -3396,7 +3396,7 @@ private fun SettingsItem(
             )
 
             Text(
-                text = "Version ${BuildConfig.VERSION_NAME}",
+                text = "Version 0.2.3",
                 modifier = Modifier.padding(12.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
