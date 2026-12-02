@@ -33,6 +33,8 @@ import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Pause
@@ -55,6 +57,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.jan.supabase.realtime.RealtimeChannel
 import io.github.jan.supabase.realtime.PostgresAction
 import io.github.jan.supabase.postgrest.query.filter.FilterOperator
@@ -650,6 +655,87 @@ fun ChatScreen(
 
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var isStartingCall by remember(conversationId) { mutableStateOf(false) }
+    var incomingCall by remember(conversationId) { mutableStateOf<NexoCallSessionRow?>(null) }
+    var activeCallId by remember(conversationId) { mutableStateOf<String?>(null) }
+    var callUiPendingResume by remember(conversationId) { mutableStateOf(false) }
+
+    fun openCallUi(result: NexoCallResult) {
+        val token = result.authToken
+        val callId = result.callId
+        val type = result.callType
+        if (token.isNullOrBlank() || callId.isNullOrBlank() || type.isNullOrBlank()) {
+            errorMessage = "The call could not be started. Please try again."
+            return
+        }
+        try {
+            activeCallId = callId
+            launchNexoRealtimeKitMeeting(context, token, type)
+            callUiPendingResume = true
+        } catch (_: Exception) {
+            activeCallId = null
+            callUiPendingResume = false
+            scope.launch { CallRepository.endCall(callId) }
+            errorMessage = "Unable to open the calling screen. Check your camera and microphone permissions."
+        }
+    }
+
+    fun startCall(type: String) {
+        if (isStartingCall) return
+        scope.launch {
+            isStartingCall = true
+            errorMessage = null
+            val result = CallRepository.startCall(conversationId, type)
+            if (result.success) openCallUi(result)
+            else errorMessage = result.error ?: "Unable to start the call."
+            isStartingCall = false
+        }
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && callUiPendingResume) {
+                val callId = activeCallId
+                callUiPendingResume = false
+                if (!callId.isNullOrBlank()) {
+                    scope.launch {
+                        CallRepository.endCall(callId)
+                        if (activeCallId == callId) activeCallId = null
+                    }
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(conversationId) {
+        val userId = MessagingRepository.currentUserId() ?: return@LaunchedEffect
+        suspend fun refreshIncomingCall() {
+            incomingCall = CallRepository.loadIncomingCall(conversationId)
+        }
+        refreshIncomingCall()
+        val channel = NexoSupabase.client.channel("nexo:call-invites:$userId:$conversationId")
+        val inserts = channel.postgresChangeFlow<PostgresAction.Insert>(schema = "public") {
+            table = "call_participants"
+            filter("user_id", FilterOperator.EQ, userId)
+        }
+        val updates = channel.postgresChangeFlow<PostgresAction.Update>(schema = "public") {
+            table = "call_participants"
+            filter("user_id", FilterOperator.EQ, userId)
+        }
+        val insertCollector = launch { inserts.collect { refreshIncomingCall() } }
+        val updateCollector = launch { updates.collect { refreshIncomingCall() } }
+        try {
+            channel.subscribe(blockUntilSubscribed = true)
+            awaitCancellation()
+        } finally {
+            insertCollector.cancel()
+            updateCollector.cancel()
+            try { NexoSupabase.client.realtime.removeChannel(channel) } catch (_: Exception) { }
+        }
+    }
     val gifImageLoader = remember(context.applicationContext) {
         ImageLoader.Builder(context.applicationContext)
             .components {
@@ -1466,6 +1552,20 @@ fun ChatScreen(
                     },
                     style = MaterialTheme.typography.bodySmall
                 )
+            }
+
+            IconButton(
+                onClick = { startCall("audio") },
+                enabled = !isLoading && !isStartingCall
+            ) {
+                Icon(Icons.Default.Call, contentDescription = "Start audio call")
+            }
+
+            IconButton(
+                onClick = { startCall("video") },
+                enabled = !isLoading && !isStartingCall
+            ) {
+                Icon(Icons.Default.Videocam, contentDescription = "Start video call")
             }
 
             IconButton(
@@ -2829,6 +2929,39 @@ fun ChatScreen(
                 TextButton(onClick = { selectedReactionMessage = null }) {
                     Text("Close")
                 }
+            }
+        )
+    }
+    if (incomingCall != null) {
+        val call = incomingCall!!
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text(if (call.callType == "video") "Incoming video call" else "Incoming audio call") },
+            text = {
+                Text(
+                    if (isGroupConversation) "Your group is inviting you to join a call."
+                    else "$otherUserName is calling you."
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        incomingCall = null
+                        scope.launch {
+                            val result = CallRepository.joinCall(call.id)
+                            if (result.success) openCallUi(result)
+                            else errorMessage = result.error ?: "Unable to join the call."
+                        }
+                    }
+                ) { Text("Accept") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        incomingCall = null
+                        scope.launch { CallRepository.declineCall(call.id) }
+                    }
+                ) { Text("Decline") }
             }
         )
     }
