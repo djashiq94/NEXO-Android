@@ -407,6 +407,67 @@ private fun MessageImageAttachment(
 }
 
 @Composable
+private fun MessageGalleryItem(
+    attachment: NexoMessageAttachmentRow,
+    imageLoader: ImageLoader,
+    onOpen: () -> Unit
+) {
+    val context = LocalContext.current
+    var signedUrl by remember(attachment.id) { mutableStateOf<String?>(null) }
+    var failed by remember(attachment.id) { mutableStateOf(false) }
+
+    LaunchedEffect(attachment.id) {
+        val result = MessagingRepository.getAttachmentSignedUrl(attachment)
+        if (result.success && !result.data.isNullOrBlank()) signedUrl = result.data
+        else failed = true
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(enabled = signedUrl != null, onClick = onOpen).padding(vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (attachment.mimeType.orEmpty().startsWith("image/") && signedUrl != null) {
+            AsyncImage(
+                model = signedUrl,
+                imageLoader = imageLoader,
+                contentDescription = attachment.fileName ?: "Shared image",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(8.dp))
+            )
+        } else {
+            Surface(
+                modifier = Modifier.size(64.dp),
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        if (attachment.mimeType.orEmpty().startsWith("video/")) Icons.Default.PlayArrow else Icons.Default.AttachFile,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
+        Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(attachment.fileName ?: "Shared attachment", style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+            Text(
+                buildString {
+                    append(attachment.mimeType ?: "File")
+                    attachment.fileSizeBytes?.let { append(" · ").append(android.text.format.Formatter.formatShortFileSize(context, it)) }
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (failed) Text("Preview unavailable", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+            else if (signedUrl == null) Text("Loading…", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        TextButton(onClick = onOpen, enabled = signedUrl != null) { Text("Open") }
+    }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+}
+
+@Composable
 @OptIn(ExperimentalFoundationApi::class)
 fun ChatScreen(
     conversationId: String,
@@ -490,6 +551,11 @@ fun ChatScreen(
     var showConversationMenu by remember(conversationId) {
         mutableStateOf(false)
     }
+
+    var showMediaGallery by remember(conversationId) { mutableStateOf(false) }
+    var galleryAttachments by remember(conversationId) { mutableStateOf<List<NexoMessageAttachmentRow>>(emptyList()) }
+    var isLoadingMediaGallery by remember(conversationId) { mutableStateOf(false) }
+    var mediaGalleryFilter by remember(conversationId) { mutableStateOf("All") }
 
     var isUpdatingMute by remember(conversationId) {
         mutableStateOf(false)
@@ -1256,6 +1322,52 @@ fun ChatScreen(
         }
     }
 
+    suspend fun loadConversationMedia() {
+        if (isLoadingMediaGallery) return
+        isLoadingMediaGallery = true
+        try {
+            val allMessageIds = mutableListOf<String>()
+            var page = MessagingRepository.loadMessages(conversationId, limit = 100, offset = 0)
+            if (!page.success) {
+                errorMessage = safeError(page.error, "Shared media could not be loaded. Please try again.")
+                return
+            }
+            var batch = page.data.orEmpty()
+            allMessageIds.addAll(batch.map { it.id })
+            while (batch.size == 100) {
+                val oldest = batch.first()
+                if (oldest.createdAt.isNullOrBlank()) break
+                page = MessagingRepository.loadMessages(
+                    conversationId = conversationId,
+                    limit = 100,
+                    beforeCreatedAt = oldest.createdAt,
+                    beforeId = oldest.id
+                )
+                if (!page.success) {
+                    errorMessage = safeError(page.error, "Some older shared media could not be loaded.")
+                    break
+                }
+                batch = page.data.orEmpty()
+                if (batch.isEmpty()) break
+                allMessageIds.addAll(batch.map { it.id })
+            }
+
+            val loaded = mutableListOf<NexoMessageAttachmentRow>()
+            allMessageIds.distinct().chunked(100).forEach { ids ->
+                val result = MessagingRepository.loadMessageAttachments(ids)
+                if (result.success) loaded.addAll(result.data.orEmpty())
+                else errorMessage = safeError(result.error, "Some shared media could not be loaded.")
+            }
+            val messageOrder = allMessageIds.withIndex().associate { it.value to it.index }
+            galleryAttachments = loaded.distinctBy { it.id }
+                .sortedBy { messageOrder[it.messageId] ?: Int.MAX_VALUE }
+        } catch (_: Exception) {
+            errorMessage = "Shared media could not be loaded. Please try again."
+        } finally {
+            isLoadingMediaGallery = false
+        }
+    }
+
     fun updateConversationMute(durationSeconds: Long?) {
         scope.launch {
             isUpdatingMute = true
@@ -1365,6 +1477,15 @@ fun ChatScreen(
                     contentDescription = "Search messages"
                 )
             }
+
+            TextButton(
+                onClick = {
+                    showMediaGallery = true
+                    mediaGalleryFilter = "All"
+                    scope.launch { loadConversationMedia() }
+                },
+                enabled = !isLoading && !isLoadingMediaGallery
+            ) { Text("Media") }
 
             Box {
                 IconButton(
@@ -2296,6 +2417,77 @@ fun ChatScreen(
                 }
             }
         }
+    }
+
+    if (showMediaGallery) {
+        val visibleMedia = galleryAttachments.filter { attachment ->
+            when (mediaGalleryFilter) {
+                "Photos" -> attachment.mimeType.orEmpty().startsWith("image/")
+                "Videos" -> attachment.mimeType.orEmpty().startsWith("video/")
+                "Files" -> !attachment.mimeType.orEmpty().startsWith("image/") &&
+                    !attachment.mimeType.orEmpty().startsWith("video/")
+                else -> true
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { showMediaGallery = false },
+            title = { Text("Shared media") },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        listOf("All", "Photos", "Videos", "Files").forEach { filter ->
+                            FilterChip(
+                                selected = mediaGalleryFilter == filter,
+                                onClick = { mediaGalleryFilter = filter },
+                                label = { Text(filter) }
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    when {
+                        isLoadingMediaGallery -> Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                        visibleMedia.isEmpty() -> Text(
+                            if (galleryAttachments.isEmpty()) "No shared media or files in this conversation yet."
+                            else "No items in this category.",
+                            modifier = Modifier.padding(vertical = 24.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        else -> LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
+                            items(visibleMedia, key = { it.id }) { attachment ->
+                                MessageGalleryItem(
+                                    attachment = attachment,
+                                    imageLoader = gifImageLoader,
+                                    onOpen = {
+                                        scope.launch {
+                                            val signed = MessagingRepository.getAttachmentSignedUrl(attachment)
+                                            if (signed.success && !signed.data.isNullOrBlank()) {
+                                                try {
+                                                    context.startActivity(Intent(Intent.ACTION_VIEW).apply {
+                                                        setDataAndType(Uri.parse(signed.data), attachment.mimeType ?: "*/*")
+                                                    })
+                                                } catch (_: Exception) {
+                                                    errorMessage = "No app is available to open this attachment."
+                                                }
+                                            } else {
+                                                errorMessage = "Attachment could not be opened. Please try again."
+                                            }
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showMediaGallery = false }) { Text("Close") }
+            }
+        )
     }
 
     reportingMessage?.let { sourceMessage ->
