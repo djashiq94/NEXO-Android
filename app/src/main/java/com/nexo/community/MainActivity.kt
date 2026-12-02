@@ -62,7 +62,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        NexoDiagnostics.initialize(applicationContext, BuildConfig.VERSION_NAME)
+        NexoDiagnostics.initialize(applicationContext, packageManager.getPackageInfo(packageName, 0).versionName ?: "unknown")
         handleAuthIntent(intent)
         notificationConversationId.value = intent.getStringExtra("conversation_id")
 
@@ -225,6 +225,10 @@ private fun NexoApp(
     val systemDark = isSystemInDarkTheme()
 
     var selected by remember { mutableStateOf(Tab.Home) }
+
+    LaunchedEffect(selected) {
+        NexoDiagnostics.record("screen_visible", "screen=${selected.name}")
+    }
 
     // Notification taps must open the Messages tab before its inbox can
     // resolve the target conversation, including when the app was on Home.
