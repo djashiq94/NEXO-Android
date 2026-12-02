@@ -23,7 +23,7 @@ object CallDiagnostics {
         val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
             .format(Date())
         val safeDetail = detail
-            .replace(Regex("(?i)(token|authorization|password|secret)\\s*[:=]\\s*[^,; ]+"), "$1=[redacted]")
+            .replace(Regex("(?i)(token|authorization|password|secret)\\s*[:=]\\s*[^,; ]+") { match -> "${match.groupValues[1]}=[redacted]" })
             .take(700)
         val errorDetail = error?.let {
             " | exception=${it.javaClass.name}: ${it.message.orEmpty().take(500)}"
@@ -65,7 +65,7 @@ object CallDiagnostics {
             if (snapshot.isEmpty()) {
                 appendLine("No call diagnostic events recorded in this app session.")
             } else {
-                snapshot.forEach(::appendLine)
+                snapshot.forEach { appendLine(it) }
             }
         }
     }
