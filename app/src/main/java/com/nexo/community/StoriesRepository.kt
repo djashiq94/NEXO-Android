@@ -108,7 +108,7 @@ object StoriesRepository {
 
         val temp = File.createTempFile("nexo_story_", ".upload", context.cacheDir)
         var uploadedPath: String? = null
-        try {
+        return try {
             resolver.openInputStream(uri)?.use { input ->
                 FileOutputStream(temp).use { output ->
                     val buffer = ByteArray(8192)
