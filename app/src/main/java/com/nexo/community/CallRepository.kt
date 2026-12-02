@@ -189,15 +189,11 @@ fun launchNexoRealtimeKitMeeting(
 
     uiKit.meeting.addMeetingRoomEventListener(
         object : RtkMeetingRoomEventListener {
-            override fun onMeetingRoomLeft() {
+            override fun onMeetingRoomLeaveCompleted() {
                 finishCall()
             }
 
             override fun onMeetingEnded() {
-                finishCall()
-            }
-
-            override fun onMeetingRoomJoinFailed(exception: Exception) {
                 finishCall()
             }
         }
