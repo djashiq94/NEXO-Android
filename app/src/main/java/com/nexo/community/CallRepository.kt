@@ -10,6 +10,8 @@ import android.util.Log
 import com.cloudflare.realtimekit.RealtimeKitClient
 import com.cloudflare.realtimekit.RtkMeetingRoomEventListener
 import com.cloudflare.realtimekit.RtkSelfEventListener
+import com.cloudflare.realtimekit.RtkParticipantEventListener
+import com.cloudflare.realtimekit.RtkRemoteParticipant
 import com.cloudflare.realtimekit.errors.MeetingError
 import com.cloudflare.realtimekit.meta.SocketConnectionState
 import com.cloudflare.realtimekit.meta.SocketState
@@ -307,6 +309,25 @@ fun launchNexoRealtimeKitMeeting(
         }
     )
     recordLocalMediaSnapshot(uiKit.meeting, "listener_registered")
+
+    // Observe the other endpoint separately from local media. This distinguishes
+    // a local mute/control failure from a remote participant publishing no track.
+    uiKit.meeting.addParticipantEventListener(
+        object : RtkParticipantEventListener {
+            override fun onAudioUpdate(participant: RtkRemoteParticipant, isEnabled: Boolean) {
+                CallDiagnostics.record("remote_audio_update", "enabled=$isEnabled")
+            }
+
+            override fun onVideoUpdate(participant: RtkRemoteParticipant, isEnabled: Boolean) {
+                CallDiagnostics.record("remote_video_update", "enabled=$isEnabled")
+            }
+
+            override fun onScreenShareUpdate(participant: RtkRemoteParticipant, isEnabled: Boolean) {
+                CallDiagnostics.record("remote_screen_share_update", "enabled=$isEnabled")
+            }
+        }
+    )
+    CallDiagnostics.record("remote_media_listener_registered")
 
     val endReported = AtomicBoolean(false)
     val finishCall = {
