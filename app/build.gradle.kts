@@ -62,7 +62,7 @@ dependencies {
     implementation("io.github.jan-tennert.supabase:functions-kt")
 
     // Cloudflare RealtimeKit audio/video calling UI
-    implementation("com.cloudflare.realtimekit:ui-android:3.1.0")
+    implementation("com.cloudflare.realtimekit:ui-android:1.1.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 
     // Ktor Android networking
