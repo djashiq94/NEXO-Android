@@ -75,7 +75,7 @@ dependencies {
 
     // Keep every Ktor module aligned across Supabase and RealtimeKit.
     implementation(platform("io.ktor:ktor-bom:3.0.1"))
-    implementation("io.ktor:ktor-client-android:3.0.1")
+    implementation("io.ktor:ktor-client-okhttp:3.0.1")
 
     // Firebase Cloud Messaging and Crashlytics
     implementation(platform("com.google.firebase:firebase-bom:34.0.0"))
