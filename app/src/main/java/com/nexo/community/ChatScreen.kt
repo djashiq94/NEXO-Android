@@ -498,7 +498,8 @@ fun ChatScreen(
     otherUserName: String,
     onBack: () -> Unit,
     isGroupConversation: Boolean = false,
-    otherUserId: String? = null
+    otherUserId: String? = null,
+    isBroadcastChannel: Boolean = false
 ) {
     val messages = remember(conversationId) {
         mutableStateListOf<NexoMessageRow>()
@@ -565,6 +566,9 @@ fun ChatScreen(
     }
 
     var canPinGroupMessages by remember(conversationId) {
+        mutableStateOf(false)
+    }
+    var canPublishChannel by remember(conversationId) {
         mutableStateOf(false)
     }
 
@@ -827,7 +831,8 @@ fun ChatScreen(
         requestCallAccess(action = "start", type = type)
     }
 
-    LaunchedEffect(conversationId) {
+    LaunchedEffect(conversationId, isBroadcastChannel) {
+        if (isBroadcastChannel) return@LaunchedEffect
         val userId = MessagingRepository.currentUserId() ?: return@LaunchedEffect
         suspend fun refreshIncomingCall() {
             incomingCall = CallRepository.loadIncomingCall(conversationId)
@@ -986,15 +991,15 @@ fun ChatScreen(
 
         try {
             currentUserId = MessagingRepository.currentUserId()
-            canPinGroupMessages = if (isGroupConversation) {
+            val currentMemberRole = if (isGroupConversation) {
                 try {
-                    GroupRepository.currentMemberRole(conversationId) == "admin"
+                    GroupRepository.currentMemberRole(conversationId)
                 } catch (_: Exception) {
-                    false
+                    null
                 }
-            } else {
-                true
-            }
+            } else null
+            canPinGroupMessages = if (isGroupConversation) currentMemberRole == "admin" else true
+            canPublishChannel = !isBroadcastChannel || currentMemberRole == "admin"
 
             val timerResult = MessagingRepository.loadConversationDisappearingTimer(conversationId)
             if (timerResult.success) {
@@ -1526,7 +1531,8 @@ fun ChatScreen(
         }
     }
 
-    LaunchedEffect(conversationId, currentUserId) {
+    LaunchedEffect(conversationId, currentUserId, isBroadcastChannel) {
+        if (isBroadcastChannel) return@LaunchedEffect
         val myUserId = currentUserId ?: return@LaunchedEffect
         val channel = NexoSupabase.client.channel("nexo:typing:$conversationId") {
             isPrivate = true
@@ -1587,6 +1593,7 @@ fun ChatScreen(
     }
 
     fun publishTyping(isTyping: Boolean) {
+        if (isBroadcastChannel) return
         val myUserId = currentUserId ?: return
         val channel = typingChannel ?: return
         typingStopJob?.cancel()
@@ -1759,6 +1766,7 @@ fun ChatScreen(
 
                 Text(
                     when {
+                        isBroadcastChannel -> if (canPublishChannel) "Broadcast channel · Publisher" else "Broadcast channel · Following"
                         isGroupConversation -> "Group conversation"
                         otherUserOnline == true -> "Online"
                         otherUserLastActive != null -> "Last seen ${formatLastSeen(otherUserLastActive)}"
@@ -1774,18 +1782,20 @@ fun ChatScreen(
                 )
             }
 
-            IconButton(
-                onClick = { startCall("audio") },
-                enabled = !isLoading && !isStartingCall
-            ) {
-                Icon(Icons.Default.Call, contentDescription = "Start audio call")
-            }
-
-            IconButton(
-                onClick = { startCall("video") },
-                enabled = !isLoading && !isStartingCall
-            ) {
-                Icon(Icons.Default.Videocam, contentDescription = "Start video call")
+            if (!isBroadcastChannel) {
+                IconButton(
+                    onClick = { startCall("audio") },
+                    enabled = !isLoading && !isStartingCall
+                ) {
+                    Icon(Icons.Default.Call, contentDescription = "Start audio call")
+                }
+    
+                IconButton(
+                    onClick = { startCall("video") },
+                    enabled = !isLoading && !isStartingCall
+                ) {
+                    Icon(Icons.Default.Videocam, contentDescription = "Start video call")
+                }
             }
 
             IconButton(
@@ -1822,14 +1832,16 @@ fun ChatScreen(
                     expanded = showConversationMenu,
                     onDismissRequest = { showConversationMenu = false }
                 ) {
-                    DropdownMenuItem(
-                        text = { Text("Shared albums") },
-                        onClick = {
-                            showConversationMenu = false
-                            showAlbumsDialog = true
-                            loadConversationAlbums()
-                        }
-                    )
+                    if (!isBroadcastChannel) {
+                        DropdownMenuItem(
+                            text = { Text("Shared albums") },
+                            onClick = {
+                                showConversationMenu = false
+                                showAlbumsDialog = true
+                                loadConversationAlbums()
+                            }
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text("Chat theme") },
                         onClick = {
@@ -1838,7 +1850,7 @@ fun ChatScreen(
                             showConversationMenu = false
                         }
                     )
-                    if (!isGroupConversation || canPinGroupMessages) {
+                    if (!isBroadcastChannel && (!isGroupConversation || canPinGroupMessages)) {
                         DropdownMenuItem(
                             text = { Text("Disappearing messages") },
                             onClick = {
@@ -2559,7 +2571,7 @@ fun ChatScreen(
             )
         }
 
-        if (isRecordingVoice) {
+        if ((!isBroadcastChannel || canPublishChannel) && isRecordingVoice) {
             Text(
                 "Recording voice message · ${formatVoiceDuration(voiceRecordingElapsedSeconds)}",
                 modifier = Modifier
@@ -2571,7 +2583,7 @@ fun ChatScreen(
             )
         }
 
-        if (voiceRecordingFile != null && !isRecordingVoice) {
+        if ((!isBroadcastChannel || canPublishChannel) && voiceRecordingFile != null && !isRecordingVoice) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2597,7 +2609,19 @@ fun ChatScreen(
             }
         }
 
-        Row(
+        if (isBroadcastChannel && !canPublishChannel) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding(),
+                color = MaterialTheme.colorScheme.surfaceVariant
+            ) {
+                Text(
+                    "Only channel publishers can post. You can read and react to channel updates.",
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        } else Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surface)
