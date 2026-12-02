@@ -479,6 +479,33 @@ async function processNotification(
   }
 
   const payload = notification.payload || {};
+  const isIncomingCall = String(notification.notification_type || "").startsWith("incoming_call");
+
+  if (isIncomingCall) {
+    const callId = payload.event_id;
+    if (typeof callId !== "string" || !callId) {
+      await cancelNotification(notification.id, "Incoming call reference is missing");
+      return "cancelled";
+    }
+
+    const { data: call, error: callError } = await supabase
+      .from("call_sessions")
+      .select("status, created_at")
+      .eq("id", callId)
+      .maybeSingle();
+
+    if (callError) throw callError;
+
+    const callIsCurrent = call &&
+      ["ringing", "active"].includes(call.status) &&
+      Date.now() - new Date(call.created_at).getTime() <= 90_000;
+
+    if (!callIsCurrent) {
+      await cancelNotification(notification.id, "Call invitation has expired or ended");
+      return "cancelled";
+    }
+  }
+
   const conversationId = payload.conversation_id;
 
   if (typeof conversationId === "string" && conversationId) {
