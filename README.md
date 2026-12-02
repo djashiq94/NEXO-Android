@@ -150,6 +150,8 @@ GitHub Actions is the current build gate. Builds [#241](https://github.com/djash
 
 Build #303 [completed successfully](https://github.com/djashiq94/NEXO-Android/actions/runs/46780355091) on commit `0a7e64e6f08990fd592111821cfb4f5e19b8878f` (contextual React action refinement).
 
+Build #305 [completed successfully](https://github.com/djashiq94/NEXO-Android/actions/runs/46780955300) on commit `fe562eb57fb893698cb990cd4d5049644e00336a` (dismiss contextual actions after selection).
+
 A successful Android build validates compilation and packaging; it does not replace device-level, multi-account, backend authorization, push-delivery or release-signing tests.
 
 ## Product decisions to preserve
