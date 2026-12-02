@@ -2,7 +2,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
+    // Kotlin is built into Android Gradle Plugin 9.x.
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
     id("com.google.gms.google-services")
@@ -11,7 +11,7 @@ plugins {
 
 android {
     namespace = "com.nexo.community"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.nexo.community"
@@ -66,9 +66,9 @@ dependencies {
     implementation("io.github.jan-tennert.supabase:realtime-kt")
     implementation("io.github.jan-tennert.supabase:functions-kt")
 
-    // Cloudflare RealtimeKit audio/video calling UI
+    // Cloudflare RealtimeKit audio/video calling UI.
+    // UI Kit 3.2.0 improves connection/media recovery; Core 3.3.0 is the latest patch.
     implementation("com.cloudflare.realtimekit:ui-android:3.2.0")
-    // Explicitly use the latest compatible Android Core patch release.
     implementation("com.cloudflare.realtimekit:core-android:3.3.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 
