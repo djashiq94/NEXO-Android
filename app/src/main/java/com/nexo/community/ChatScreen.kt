@@ -132,6 +132,12 @@ private fun formatLastSeen(value: String?): String {
     }
 }
 
+private val NEXO_STICKERS = listOf(
+    "😀", "😂", "🥰", "😍", "😎", "🤔", "😭", "😡",
+    "👍", "👎", "👏", "🙌", "🙏", "❤️", "🔥", "🎉",
+    "💯", "✨", "🤝", "🥳", "🤗", "😴", "🤩", "💐"
+)
+
 private fun chatThemePalette(theme: String): Triple<Color, Color, Color> = when (theme) {
     "ocean" -> Triple(Color(0xFF176B87), Color(0xFFDDF4F7), Color(0xFFEAF7FA))
     "forest" -> Triple(Color(0xFF2F6B4F), Color(0xFFE3F2E8), Color(0xFFF0F7F1))
@@ -609,6 +615,7 @@ fun ChatScreen(
     var messageDraft by remember {
         mutableStateOf("")
     }
+    var showStickerPicker by remember(conversationId) { mutableStateOf(false) }
 
     var isLoading by remember {
         mutableStateOf(true)
@@ -2156,10 +2163,15 @@ fun ChatScreen(
                                             fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
                                         )
                                     } else if (!message.body.isNullOrBlank()) {
+                                        val messageBody = message.body.orEmpty()
                                         Text(
-                                            message.body.orEmpty(),
+                                            messageBody,
                                             color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            style = MaterialTheme.typography.bodyLarge
+                                            style = if (messageBody in NEXO_STICKERS) {
+                                                MaterialTheme.typography.displaySmall
+                                            } else {
+                                                MaterialTheme.typography.bodyLarge
+                                            }
                                         )
                                         if (message.editedAt != null) {
                                             Text(
@@ -2638,6 +2650,14 @@ fun ChatScreen(
                 )
             }
 
+            IconButton(
+                onClick = { showStickerPicker = true },
+                enabled = !isSending && !isUploadingAttachment && !isRecordingVoice &&
+                    voiceRecordingFile == null && editingMessage == null && replyingToMessage == null
+            ) {
+                Text("☺", style = MaterialTheme.typography.headlineSmall)
+            }
+
             OutlinedTextField(
                 value = messageDraft,
                 onValueChange = {
@@ -2732,6 +2752,62 @@ fun ChatScreen(
                 }
             }
         }
+    }
+
+    if (showStickerPicker) {
+        AlertDialog(
+            onDismissRequest = { showStickerPicker = false },
+            title = { Text("Stickers") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    NEXO_STICKERS.chunked(4).forEach { stickerRow ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            stickerRow.forEach { sticker ->
+                                TextButton(
+                                    onClick = {
+                                        showStickerPicker = false
+                                        scope.launch {
+                                            isSending = true
+                                            errorMessage = null
+                                            try {
+                                                val result = MessagingRepository.sendTextMessage(
+                                                    conversationId = conversationId,
+                                                    message = sticker
+                                                )
+                                                if (result.success) {
+                                                    publishTyping(false)
+                                                    loadConversation()
+                                                } else {
+                                                    errorMessage = safeError(
+                                                        result.error,
+                                                        "Sticker could not be sent. Please try again."
+                                                    )
+                                                }
+                                            } catch (_: Exception) {
+                                                errorMessage = "Sticker could not be sent. Please try again."
+                                            } finally {
+                                                isSending = false
+                                            }
+                                        }
+                                    },
+                                    enabled = !isSending,
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                                ) {
+                                    Text(sticker, style = MaterialTheme.typography.headlineMedium)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showStickerPicker = false }) { Text("Close") }
+            }
+        )
     }
 
     if (showAlbumsDialog) {
