@@ -3,6 +3,9 @@ package com.nexo.community
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.Build
 import android.util.Log
 import com.cloudflare.realtimekit.RealtimeKitClient
 import com.cloudflare.realtimekit.RtkMeetingRoomEventListener
@@ -191,6 +194,24 @@ fun launchNexoRealtimeKitMeeting(
         "The app screen is no longer available. Reopen the conversation and try again."
     }
 
+    CallDiagnostics.record("meeting_ui_preparing", "Preparing RealtimeKit meeting UI; call_type=$callType.")
+    val connectivityManager = context.applicationContext
+        .getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+    val network = connectivityManager?.activeNetwork
+    val capabilities = network?.let { connectivityManager.getNetworkCapabilities(it) }
+    val transports = buildList {
+        if (capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true) add("wifi")
+        if (capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true) add("cellular")
+        if (capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true) add("ethernet")
+        if (capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true) add("vpn")
+    }
+    CallDiagnostics.record(
+        "android_environment",
+        "sdk=${Build.VERSION.SDK_INT}; model=${Build.MODEL.take(60)}; " +
+            "transports=${transports.joinToString().ifBlank { "unknown" }}; " +
+            "internet=${capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)}; " +
+            "validated=${capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)}"
+    )
     CallDiagnostics.record("meeting_ui_preparing", "Preparing RealtimeKit meeting UI; call_type=$callType.")
     val meetingInfo = RtkMeetingInfo(
         authToken = authToken,
