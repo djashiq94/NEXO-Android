@@ -5,7 +5,7 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 | Item | Current value |
 |---|---|
 | Android package | `com.nexo.community` |
-| Android SDK | compile / target 35; minimum 26 |
+| Android SDK | compile 36 / target 35; minimum 26 |
 | App version | `0.2.0` (versionCode 2) |
 | Language / UI | Kotlin 2.x project, Jetpack Compose, Material 3 |
 | Backend | Supabase (Postgres, Auth, Storage, Realtime, Edge Functions) |
@@ -28,9 +28,8 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 
 ## Current implementation
 - Messaging inbox controls added in source: server-paged inbox/archive membership retrieval, per-member archive/unarchive and mark-unread RPCs, unread-marker persistence, and conversation/recent-message search. Build verification passed in #245; two-account runtime verification remains pending.
- snapshot
 
-This is a live, incrementally developed application—not the original starter project. The list below reflects the source tree and live database inspection performed on 1 December 2026. A green compile is not proof that every flow has passed end-to-end runtime testing.
+This is a live, incrementally developed application—not the original starter project. The list below reflects the source tree and live database inspection performed on 2 December 2026. A green compile is not proof that every flow has passed end-to-end runtime testing.
 
 ### Implemented in the current source
 
@@ -41,7 +40,7 @@ This is a live, incrementally developed application—not the original starter p
 - Discover/member lookup and friend/follow relationship operations (send, accept/reject, cancel, unfriend, follow/unfollow).
 - Other-member profile view using a privacy-filtered backend RPC.
 - Groups repository and UI: group creation/listing, invitations, accept/decline/revoke, member listing, role changes, member removal, leave group, invite policy and group avatar/profile operations.
-- **Audio/video calling integration in progress:** Cloudflare RealtimeKit app `NEXO Community Calls` has been created (app ID `29abb298-410e-4765-b9f9-04d9dc7ca92a`). Migration `20261202040000_nexo_audio_video_calls.sql` adds `call_sessions` and `call_participants` with RLS; authenticated users can read only their own invitation rows and calls they participate in, while writes remain server-side. The authenticated `nexo-call-session` Edge Function is deployed. Android source now includes the RealtimeKit UI Kit 3.3.0 dependency, audio/video call buttons, incoming-call prompts, and server-issued participant tokens. Cloudflare API-token secrets still need configuration; Android CI and two-account/device verification are pending. Direct calls are restricted to established friends, group calls to active conversation members, and recording/transcription are disabled by default.
+- **Audio/video calling integration in progress:** Cloudflare RealtimeKit app `NEXO Community Calls` is created (app ID `29abb298-410e-4765-b9f9-04d9dc7ca92a`). Migration `20261202040000_nexo_audio_video_calls.sql` is recorded as applied and creates `call_sessions` and `call_participants` with RLS; authenticated users can read only their own invitation rows and calls they participate in, while writes remain server-side. The authenticated `nexo-call-session` Edge Function is active with JWT verification. Android uses `com.cloudflare.realtimekit:ui-android:1.1.0`; the chat screen has audio/video call controls and incoming-call accept/decline UI, and participant tokens are issued server-side. The incoming-call query was corrected to find both `ringing` and `active` sessions (commit `e4c584e`). Cloudflare host preset `can_record` and `transcription_enabled` are explicitly false; meeting creation also disables automatic recording, livestreaming, transcription and summaries. The owner reports the three required Cloudflare secrets have been saved in Supabase Edge Function secrets; their values cannot be read back for verification. Build #347 passed; build #348 is validating the incoming-call fix. Two-account/device and real call-flow verification remain pending. Direct calls are restricted to established friends; group calls are restricted to active conversation members.
 - Messaging repository and UI with text/attachment support and message actions such as reactions, edit/delete, reply/forward, pin/star, search, reports and privacy controls. Private Supabase Realtime typing broadcasts are implemented for direct and group conversations; group indicators track members independently and expire stale states. The inbox now loads each paginated page through one membership-scoped summary RPC that returns direct-peer IDs, group labels and the latest non-deleted/non-expired message preview, replacing per-conversation conversation/member/latest-message fetches. Peer names/photos still come from the existing friends result. Device-level two-account verification remains pending.
 - Disappearing-message timers are implemented for direct and group conversations: Off, 24 hours, 7 days or 90 days. Either direct participant may change the setting; only group admins may change it. The timer starts on the first recipient read (for groups, the first recipient to read starts the shared message expiry). The existing `messages.expires_at` field is reused; no duplicate expiry column/table was added. Existing message-access and search checks hide messages after expiry. Expiry currently makes messages unavailable in the app; physical database/media cleanup is a separate retention task. Two-account device verification remains pending.
 - Block/unblock foundation is implemented: members can block or unblock from another member's profile and manage their blocked list in Privacy Settings. The database enforces blocks across direct messaging, friend requests and follows; pending requests, existing friendships and follows between the pair are removed when a block is applied. Existing direct conversations and their messages are hidden for both users while blocked; shared group conversations remain unaffected. Two-account runtime verification remains pending.
@@ -60,7 +59,7 @@ This is a live, incrementally developed application—not the original starter p
 - The database contains profile/privacy, consent, friend/follow, messaging, call sessions/participants, groups/invitations, notification preferences, device/push queue, encryption, moderation/admin and post/comment/reaction tables.
 - `posts`, `post_comments` and `post_reactions` existed and had zero rows at the time of inspection.
 - Private buckets previously established for profile, group and message media: `nexo-profile-media`, `nexo-group-media`, `nexo-message-media`.
-- Edge Functions currently identified: `nexo-registration-check`, `nexo-push-worker`, `nexo-message-expiry-worker`, and `nexo-call-session`. The call function is deployed with JWT verification; provider API credentials remain to be configured as Edge Function secrets.
+- Edge Functions currently identified: `nexo-registration-check`, `nexo-push-worker`, `nexo-message-expiry-worker`, and `nexo-call-session`. The call function is deployed with JWT verification. The owner reports the required Cloudflare credentials are saved as Edge Function secrets; secret values are intentionally not exposed in repository documentation.
 
 ### Important gaps / audit findings
 
