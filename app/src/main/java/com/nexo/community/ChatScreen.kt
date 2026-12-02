@@ -92,6 +92,12 @@ private data class NexoTypingPayload(
     @SerialName("isTyping") val isTyping: Boolean
 )
 
+private data class PendingCallAction(
+    val action: String,
+    val callType: String,
+    val callId: String? = null
+)
+
 private fun typingPayloadJson(userId: String, isTyping: Boolean): JsonObject =
     buildJsonObject {
         put("userId", userId)
@@ -655,6 +661,7 @@ fun ChatScreen(
     var isStartingCall by remember(conversationId) { mutableStateOf(false) }
     var incomingCall by remember(conversationId) { mutableStateOf<NexoCallSessionRow?>(null) }
     var activeCallId by remember(conversationId) { mutableStateOf<String?>(null) }
+    var pendingCallAction by remember(conversationId) { mutableStateOf<PendingCallAction?>(null) }
 
     fun openCallUi(result: NexoCallResult) {
         val token = result.authToken
@@ -679,16 +686,93 @@ fun ChatScreen(
         }
     }
 
-    fun startCall(type: String) {
-        if (isStartingCall) return
+    val callPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val pending = pendingCallAction
+        pendingCallAction = null
+        if (pending == null) return@rememberLauncherForActivityResult
+
+        val microphoneGranted = grants[Manifest.permission.RECORD_AUDIO] == true
+        val cameraGranted = pending.callType != "video" ||
+            grants[Manifest.permission.CAMERA] == true
+
+        if (!microphoneGranted || !cameraGranted) {
+            isStartingCall = false
+            errorMessage = if (pending.callType == "video") {
+                "Camera and microphone access are needed for a video call. Allow both in app permissions and try again."
+            } else {
+                "Microphone access is needed for an audio call. Allow it in app permissions and try again."
+            }
+            return@rememberLauncherForActivityResult
+        }
+
         scope.launch {
             isStartingCall = true
             errorMessage = null
-            val result = CallRepository.startCall(conversationId, type)
-            if (result.success) openCallUi(result)
-            else errorMessage = result.error ?: "Unable to start the call."
+            val result = when (pending.action) {
+                "start" -> CallRepository.startCall(conversationId, pending.callType)
+                "join" -> {
+                    val callId = pending.callId
+                    if (callId.isNullOrBlank()) {
+                        NexoCallResult(success = false, error = "This call is no longer available.")
+                    } else {
+                        CallRepository.joinCall(callId)
+                    }
+                }
+                else -> NexoCallResult(success = false, error = "Unable to continue the call.")
+            }
+            if (result.success) {
+                openCallUi(result)
+            } else {
+                errorMessage = result.error ?: if (pending.action == "join") {
+                    "Unable to join the call."
+                } else {
+                    "Unable to start the call."
+                }
+            }
             isStartingCall = false
         }
+    }
+
+    fun requestCallAccess(action: String, type: String, callId: String? = null) {
+        if (isStartingCall || pendingCallAction != null) return
+        val requiredPermissions = if (type == "video") {
+            arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA)
+        } else {
+            arrayOf(Manifest.permission.RECORD_AUDIO)
+        }
+        val missingPermissions = requiredPermissions.filter {
+            context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missingPermissions.isEmpty()) {
+            pendingCallAction = PendingCallAction(action, type, callId)
+            // Reuse the same permission-result path for already-granted permissions.
+            scope.launch {
+                isStartingCall = true
+                errorMessage = null
+                val result = when (action) {
+                    "start" -> CallRepository.startCall(conversationId, type)
+                    "join" -> callId?.let { CallRepository.joinCall(it) }
+                        ?: NexoCallResult(success = false, error = "This call is no longer available.")
+                    else -> NexoCallResult(success = false, error = "Unable to continue the call.")
+                }
+                pendingCallAction = null
+                if (result.success) openCallUi(result)
+                else errorMessage = result.error ?: "Unable to continue the call."
+                isStartingCall = false
+            }
+            return
+        }
+
+        pendingCallAction = PendingCallAction(action, type, callId)
+        isStartingCall = true
+        errorMessage = null
+        callPermissionLauncher.launch(missingPermissions.toTypedArray())
+    }
+
+    fun startCall(type: String) {
+        requestCallAccess(action = "start", type = type)
     }
 
     LaunchedEffect(conversationId) {
@@ -2927,12 +3011,12 @@ fun ChatScreen(
             confirmButton = {
                 Button(
                     onClick = {
+                        requestCallAccess(
+                            action = "join",
+                            type = call.callType,
+                            callId = call.id
+                        )
                         incomingCall = null
-                        scope.launch {
-                            val result = CallRepository.joinCall(call.id)
-                            if (result.success) openCallUi(result)
-                            else errorMessage = result.error ?: "Unable to join the call."
-                        }
                     }
                 ) { Text("Accept") }
             },
