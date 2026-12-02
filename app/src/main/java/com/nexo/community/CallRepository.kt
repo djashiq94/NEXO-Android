@@ -132,7 +132,7 @@ object CallRepository {
                     filter {
                         isIn("id", callIds)
                         eq("conversation_id", conversationId)
-                        eq("status", "ringing")
+                        isIn("status", listOf("ringing", "active"))
                     }
                     order("created_at", Order.DESCENDING)
                     limit(1L)
