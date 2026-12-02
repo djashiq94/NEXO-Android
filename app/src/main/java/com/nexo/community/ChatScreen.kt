@@ -688,14 +688,19 @@ fun ChatScreen(
 
     val callPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { grants ->
+    ) { _ ->
         val pending = pendingCallAction
         pendingCallAction = null
         if (pending == null) return@rememberLauncherForActivityResult
 
-        val microphoneGranted = grants[Manifest.permission.RECORD_AUDIO] == true
+        // Check the final permission state, including permissions that were
+        // already granted before this request was launched.
+        val microphoneGranted = context.checkSelfPermission(
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
         val cameraGranted = pending.callType != "video" ||
-            grants[Manifest.permission.CAMERA] == true
+            context.checkSelfPermission(Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED
 
         if (!microphoneGranted || !cameraGranted) {
             isStartingCall = false
