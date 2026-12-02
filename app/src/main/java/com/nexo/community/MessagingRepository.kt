@@ -982,6 +982,31 @@ object MessagingRepository {
         }
     }
 
+    @Serializable
+    private data class NexoReadReceiptPreferenceRow(
+        @SerialName("show_read_receipts") val showReadReceipts: Boolean = true
+    )
+
+    suspend fun loadReadReceiptPreference(): NexoMessagingResult<Boolean> {
+        return try {
+            if (currentUserId() == null) {
+                return NexoMessagingResult(false, error = "Please sign in again.")
+            }
+            val rows = NexoSupabase.client.postgrest
+                .from("message_privacy_settings")
+                .select { filter { eq("user_id", currentUserId()!!) } }
+                .decodeList<NexoReadReceiptPreferenceRow>()
+            NexoMessagingResult(true, data = rows.firstOrNull()?.showReadReceipts ?: true)
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Read receipt preference could not be loaded."))
+        }
+    }
+
+    suspend fun updateReadReceiptPreference(enabled: Boolean): NexoMessagingResult<Boolean> =
+        runMessageAction("nexo_messaging_update_read_receipts", buildJsonObject {
+            put("p_show_read_receipts", enabled)
+        })
+
     suspend fun updateMessagingPrivacy(setting: String): NexoMessagingResult<Boolean> =
         runMessageAction("nexo_messaging_update_privacy", buildJsonObject {
             put("p_allow_messages_from", setting)
