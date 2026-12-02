@@ -1680,6 +1680,7 @@ fun ChatScreen(
                                             if (!isMine && message.senderId != null) {
                                                 TextButton(
                                                     onClick = {
+                                                        selectedActionMessage = null
                                                         reportingMessage = message
                                                         reportReason = ""
                                                         reportDetails = ""
@@ -1693,6 +1694,7 @@ fun ChatScreen(
                                             if (message.messageType == "text") {
                                                 TextButton(
                                                     onClick = {
+                                                        selectedActionMessage = null
                                                         forwardingMessage = message
                                                         forwardDestinations = emptyList()
                                                         isLoadingForwardDestinations = true
@@ -1739,6 +1741,7 @@ fun ChatScreen(
                                             if (isMine && message.messageType == "text") {
                                                 TextButton(
                                                     onClick = {
+                                                        selectedActionMessage = null
                                                         editingMessage = message
                                                         replyingToMessage = null
                                                         messageDraft = message.body.orEmpty()
@@ -1748,7 +1751,10 @@ fun ChatScreen(
                                             }
 
                                             TextButton(
-                                                onClick = { deletingMessage = message },
+                                                onClick = {
+                                                    selectedActionMessage = null
+                                                    deletingMessage = message
+                                                },
                                                 contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
                                             ) { Text("Delete", style = MaterialTheme.typography.labelSmall) }
 
@@ -1756,6 +1762,7 @@ fun ChatScreen(
                                                 val isPinned = pinnedMessageIds.contains(message.id)
                                                 TextButton(
                                                     onClick = {
+                                                        selectedActionMessage = null
                                                         scope.launch {
                                                             val result = if (isPinned) {
                                                                 MessagingRepository.unpinMessage(message.id)
@@ -1785,6 +1792,7 @@ fun ChatScreen(
                                             val isStarred = starredMessageIds.contains(message.id)
                                             TextButton(
                                                 onClick = {
+                                                    selectedActionMessage = null
                                                     scope.launch {
                                                         val result = if (isStarred) {
                                                             MessagingRepository.unstarMessage(message.id)
