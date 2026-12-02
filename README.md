@@ -225,3 +225,9 @@ This README is the current working roadmap and implementation ledger. Restrict f
 
 
 - Contextual action tray visual refinement: switched to a distinct surface-variant background, added compact inner padding and consistent spacing between actions while preserving horizontal scrolling and all existing permission/action logic. Source change commit `82aff5c842594e1bcb23046ca5bd74a197aa0203`; Build #312 [completed successfully](https://github.com/djashiq94/NEXO-Android/actions/runs/46792406640). README update Build #313 [also completed successfully](https://github.com/djashiq94/NEXO-Android/actions/runs/46792424633).
+
+### Phase A — Messenger-style chat UX (2 December 2026)
+- Confirmed that the inbox already exposes **Mark as unread** through each conversation's overflow menu and calls `MessagingRepository.markConversationUnread`; this is implemented and should not be recreated.
+- Added double-tap on a message to open the existing reaction picker. Long-press continues to reveal the existing contextual action tray; ordinary tap continues to dismiss it. This reuses the existing reaction flow and does not change backend behavior or permissions.
+- Source commit: `f557d7b26108157a0414c62686fe10661bbf84f4`. CI verification pending.
+- Remaining Phase A work: floating contextual action presentation, swipe-to-reply, voice-message playback controls, and a shared chat media gallery. Verify each against existing repository behavior before implementing; defer runtime/device acceptance testing until the implementation phase is complete.
