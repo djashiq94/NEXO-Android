@@ -3,6 +3,7 @@ package com.nexo.community
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.util.Log
 import com.cloudflare.realtimekit.RealtimeKitClient
 import com.cloudflare.realtimekit.RtkMeetingRoomEventListener
 import com.cloudflare.realtimekit.models.RtkMeetingInfo
@@ -87,7 +88,13 @@ object CallRepository {
                     authToken = payload.authToken
                 )
             }
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            Log.e("NEXO_CALL", "Call API action failed: $action", error)
+            runCatching {
+                com.google.firebase.crashlytics.FirebaseCrashlytics
+                    .getInstance()
+                    .recordException(error)
+            }
             NexoCallResult(
                 success = false,
                 error = "Calling is temporarily unavailable. Please try again."
@@ -169,9 +176,20 @@ fun launchNexoRealtimeKitMeeting(
     callType: String,
     onCallEnded: () -> Unit
 ) {
+    require(authToken.isNotBlank()) {
+        "The calling service returned an empty participant token."
+    }
+    require(callType == "audio" || callType == "video") {
+        "Unsupported call type."
+    }
+
     val activity = context.findActivity()
         ?: throw IllegalStateException("Unable to open the calling screen.")
+    check(!activity.isFinishing && !activity.isDestroyed) {
+        "The app screen is no longer available. Reopen the conversation and try again."
+    }
 
+    Log.i("NEXO_CALL", "Preparing RealtimeKit meeting UI for $callType call.")
     val meetingInfo = RtkMeetingInfo(
         authToken = authToken,
         enableAudio = true,
@@ -181,7 +199,17 @@ fun launchNexoRealtimeKitMeeting(
         activity = activity,
         rtkMeetingInfo = meetingInfo
     )
-    val uiKit = RealtimeKitUIBuilder.build(uiKitInfo)
+    val uiKit = try {
+        RealtimeKitUIBuilder.build(uiKitInfo)
+    } catch (error: Exception) {
+        Log.e("NEXO_CALL", "RealtimeKit UI construction failed.", error)
+        runCatching {
+            com.google.firebase.crashlytics.FirebaseCrashlytics
+                .getInstance()
+                .recordException(error)
+        }
+        throw error
+    }
     val endReported = AtomicBoolean(false)
     val finishCall = {
         if (endReported.compareAndSet(false, true)) onCallEnded()
@@ -198,5 +226,16 @@ fun launchNexoRealtimeKitMeeting(
             }
         }
     )
-    uiKit.startMeeting()
+    try {
+        Log.i("NEXO_CALL", "Launching RealtimeKit meeting activity.")
+        uiKit.startMeeting()
+    } catch (error: Exception) {
+        Log.e("NEXO_CALL", "RealtimeKit failed to launch its meeting activity.", error)
+        runCatching {
+            com.google.firebase.crashlytics.FirebaseCrashlytics
+                .getInstance()
+                .recordException(error)
+        }
+        throw error
+    }
 }
