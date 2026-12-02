@@ -29,6 +29,14 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | sdkmanager --licenses
 
+      # Keep the Android debug certificate stable across ephemeral GitHub runners.
+      # First run creates and caches the key after assembleDebug; later runs restore it.
+      - name: Restore stable debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: nexo-android-debug-signing-key-v1
+
       - name: Install Android packages
         run: |
           sdkmanager --channel=3 "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
