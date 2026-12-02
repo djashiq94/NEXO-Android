@@ -1665,16 +1665,22 @@ fun ChatScreen(
                                     }
 
                                     if (message.deletedAt == null && selectedActionMessage?.id == message.id) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                                .horizontalScroll(rememberScrollState())
-                                                .padding(horizontal = 4.dp, vertical = 2.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                            verticalAlignment = Alignment.CenterVertically
+                                        DropdownMenu(
+                                            expanded = true,
+                                            onDismissRequest = { selectedActionMessage = null },
+                                            modifier = Modifier.widthIn(max = 320.dp),
+                                            containerColor = MaterialTheme.colorScheme.surface,
+                                            tonalElevation = 8.dp,
+                                            shadowElevation = 10.dp
                                         ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .horizontalScroll(rememberScrollState())
+                                                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
                                             TextButton(
                                                 onClick = {
                                                     selectedActionMessage = null
@@ -1832,6 +1838,7 @@ fun ChatScreen(
                                                     style = MaterialTheme.typography.labelSmall
                                                 )
                                             }
+                                        }
                                         }
                                     }
 
