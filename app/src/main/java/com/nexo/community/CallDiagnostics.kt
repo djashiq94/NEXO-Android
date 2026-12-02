@@ -67,7 +67,7 @@ object CallDiagnostics {
         )
         val jwt = Regex("[A-Za-z0-9_-]{12,}\\.[A-Za-z0-9_-]{12,}\\.[A-Za-z0-9_-]{12,}")
         val sensitive = Regex(
-            "(?i)(authorization|auth[_-]?token|access[_-]?token|token|password|secret)(\\\\s*[:=]\\\\s*)[^\\\\s,;\\\\]\\\\}]+"
+            "(?i)(authorization|auth[_-]?token|access[_-]?token|token|password|secret)\\s*[:=]\\s*[^\\s,;]+"
         )
         lines.asSequence()
             .filter { relevant.containsMatchIn(it) }
