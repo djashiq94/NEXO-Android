@@ -195,6 +195,9 @@ fun launchNexoRealtimeKitMeeting(
     Log.i("NEXO_CALL", "Preparing RealtimeKit meeting UI for $callType call.")
     val meetingInfo = RtkMeetingInfo(
         authToken = authToken,
+        // Pin the Cloudflare RealtimeKit endpoint explicitly. Core 2.x uses
+        // realtime.cloudflare.com; the legacy dyte.io domain is no longer valid.
+        baseUrl = "realtime.cloudflare.com",
         enableAudio = true,
         enableVideo = callType == "video"
     )
