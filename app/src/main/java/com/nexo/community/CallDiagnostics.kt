@@ -22,8 +22,8 @@ object CallDiagnostics {
     fun record(stage: String, detail: String = "", error: Throwable? = null) {
         val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
             .format(Date())
-        val safeDetail = detail
-            .replace(Regex("(?i)(token|authorization|password|secret)\\s*[:=]\\s*[^,; ]+") { match -> "${match.groupValues[1]}=[redacted]" })
+        val safeDetail = Regex("(?i)(token|authorization|password|secret)\\s*[:=]\\s*[^,; ]+")
+            .replace(detail) { match -> "${match.groupValues[1]}=[redacted]" }
             .take(700)
         val errorDetail = error?.let {
             " | exception=${it.javaClass.name}: ${it.message.orEmpty().take(500)}"
