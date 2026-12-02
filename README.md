@@ -194,3 +194,9 @@ This README is the current working roadmap and implementation ledger. Restrict f
 - Function source: `supabase/functions/nexo-message-expiry-worker/index.ts`.
 - Migration: `20261201224000_nexo_message_expiry_cleanup_worker.sql`.
 - This is backend automation; user-requested consolidated device testing remains deferred until the messaging implementation work is complete.
+
+
+### Messaging error safety (2 December 2026)
+- Messaging repository and notification-preference repository exceptions are now mapped to safe, user-facing messages before they reach Compose screens.
+- Network failures receive a connection hint; expired/invalid authentication receives a sign-in prompt; message-privacy and block restrictions receive neutral explanations. Unknown backend, PostgREST, Storage and RLS errors use feature-specific fallback text instead of exposing raw server details.
+- This is UI error sanitization, not a substitute for the consolidated multi-account runtime acceptance tests.
