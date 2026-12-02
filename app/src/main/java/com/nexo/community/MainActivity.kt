@@ -157,6 +157,7 @@ private enum class Tab(val label: String) {
     Friends("Friends"),
     Messages("Messages"),
     Groups("Groups"),
+    Channels("Channels"),
     Notifications("Alerts"),
     Profile("Profile"),
     Settings("Settings"),
@@ -268,6 +269,10 @@ private fun NexoApp(
         mutableStateOf(false)
     }
 
+    var selectedConversationIsChannel by remember {
+        mutableStateOf(false)
+    }
+
     var authUiState by remember {
         mutableStateOf(AuthUiState.Loading)
     }
@@ -356,6 +361,7 @@ private fun NexoApp(
                     selectedConversationUserName = ""
                     selectedConversationOtherUserId = null
                     selectedConversationIsGroup = false
+                                            selectedConversationIsChannel = false
                     legalDocument = null
                 }
 
@@ -559,6 +565,7 @@ private fun NexoApp(
                                                 selectedConversationUserName = ""
                                                 selectedConversationOtherUserId = null
                                                 selectedConversationIsGroup = false
+                                            selectedConversationIsChannel = false
                                             }
                                         },
                                         icon = {
@@ -569,6 +576,7 @@ private fun NexoApp(
                                                     Tab.Friends -> Icons.Default.People
                                                     Tab.Messages -> Icons.Default.Chat
                                                     Tab.Groups -> Icons.Default.Groups
+                                                     Tab.Channels -> Icons.Default.Groups
                                                     Tab.Notifications -> Icons.Default.Notifications
                                                     Tab.Profile -> Icons.Default.Person
                                                     Tab.Settings -> Icons.Default.Settings
@@ -604,11 +612,13 @@ private fun NexoApp(
                                 otherUserName = selectedConversationUserName,
                                 otherUserId = selectedConversationOtherUserId,
                                 isGroupConversation = selectedConversationIsGroup,
+                                isBroadcastChannel = selectedConversationIsChannel,
                                 onBack = {
                                     selectedConversationId = null
                                     selectedConversationUserName = ""
                                     selectedConversationOtherUserId = null
                                     selectedConversationIsGroup = false
+                                            selectedConversationIsChannel = false
                                 }
                             )
 
@@ -641,6 +651,7 @@ private fun NexoApp(
                                     selectedConversationUserName = otherUserName
                                     selectedConversationOtherUserId = selectedMemberUserId
                                     selectedConversationIsGroup = false
+                                            selectedConversationIsChannel = false
                                     selectedMemberUserId = null
                                 }
                             )
@@ -667,6 +678,7 @@ private fun NexoApp(
                                     selectedConversationUserName = ""
                                     selectedConversationOtherUserId = null
                                     selectedConversationIsGroup = false
+                                            selectedConversationIsChannel = false
                                 },
                                 onThemeToggle = {
                                     val newDarkMode = !dark
@@ -705,6 +717,7 @@ private fun NexoApp(
                                         },
                                         onOpenConversation = { conversationId, friend ->
                                             selectedConversationIsGroup = false
+                                            selectedConversationIsChannel = false
                                             selectedConversationId = conversationId
                                             selectedConversationOtherUserId = friend.userId
 
@@ -729,6 +742,8 @@ private fun NexoApp(
                                             selectedConversationUserName = conversation.otherUserName
                                             selectedConversationIsGroup =
                                                 conversation.conversationType != "direct"
+                                            selectedConversationIsChannel =
+                                                conversation.conversationType == "channel"
                                             selectedConversationOtherUserId =
                                                 if (conversation.conversationType == "direct") conversation.otherUserId else null
                                         }
@@ -745,6 +760,40 @@ private fun NexoApp(
                                         }
                                     )
                                 }
+
+                                Tab.Channels -> {
+
+
+                                    ChannelsScreen(
+
+
+                                        onOpenChannel = { conversationId, channelTitle ->
+
+
+                                            selectedConversationId = conversationId
+
+
+                                            selectedConversationUserName = channelTitle
+
+
+                                            selectedConversationOtherUserId = null
+
+
+                                            selectedConversationIsGroup = true
+
+
+                                            selectedConversationIsChannel = true
+
+
+                                        }
+
+
+                                    )
+
+
+                                }
+
+
 
                                 Tab.Notifications -> {
                                     SimpleScreen(
@@ -1255,6 +1304,11 @@ private fun NexoTopBar(
                     text = { Text("Discover people") },
                     leadingIcon = { Icon(Icons.Default.Explore, null) },
                     onClick = { onNavigate(Tab.Discover) }
+                )
+                DropdownMenuItem(
+                    text = { Text("Broadcast channels") },
+                    leadingIcon = { Icon(Icons.Default.Groups, null) },
+                    onClick = { onNavigate(Tab.Channels) }
                 )
                 DropdownMenuItem(
                     text = { Text("Notifications") },
