@@ -168,7 +168,10 @@ object CallRepository {
                 .decodeList<NexoCallParticipantRow>()
 
             val callIds = invitations.map { it.callId }.distinct()
-            if (callIds.isEmpty()) return null
+            if (callIds.isEmpty()) {
+                NexoDiagnostics.actionResult(diagnosticActionId, "completed_no_invitation")
+                return null
+            }
 
             NexoSupabase.client.postgrest
                 .from("call_sessions")
