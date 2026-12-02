@@ -216,3 +216,6 @@ This README is the current working roadmap and implementation ledger. Restrict f
 - The React action is now grouped with the contextual actions instead of appearing as a permanent React control under every message. Choosing React opens the existing reaction picker; choosing Reply exits the action state and opens the reply composer.
 - Existing reaction chips and the reaction picker are preserved. Build #303 passed on commit 0a7e64e6f08990fd592111821cfb4f5e19b8878f.
 - This is a source/build-verified interaction refinement. The remaining Messenger-inspired contextual menu presentation and consolidated runtime acceptance tests are still open; messaging remains In progress.
+
+- Choosing Report, Forward, Edit, Delete, Pin/Unpin or Star/Unstar now closes the contextual action row before opening or completing that action. Android Back dismisses an open contextual action row first; it leaves the conversation only when no contextual row is open. Build #307 [completed successfully](https://github.com/djashiq94/NEXO-Android/actions/runs/46781722919) on commit `1ffe642f7fa8e26ce2f2c42414561ccf95d5f254`.
+- Build #306 [completed successfully](https://github.com/djashiq94/NEXO-Android/actions/runs/46781701176) for the preceding README update.
