@@ -314,6 +314,13 @@ private fun NotificationPreferencesSection() {
                     onCheckedChange = { updatePreference("group_notifications_enabled", it) }
                 )
                 NotificationPreferenceRow(
+                    title = "Incoming calls",
+                    description = "Audio and video call invitations",
+                    checked = current.callsEnabled,
+                    enabled = !isSaving,
+                    onCheckedChange = { updatePreference("calls_enabled", it) }
+                )
+                NotificationPreferenceRow(
                     title = "Friend requests",
                     description = "New friend requests and responses",
                     checked = current.friendRequestsEnabled,
