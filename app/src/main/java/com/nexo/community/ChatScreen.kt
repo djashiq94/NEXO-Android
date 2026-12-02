@@ -573,6 +573,16 @@ fun ChatScreen(
     var galleryAttachments by remember(conversationId) { mutableStateOf<List<NexoMessageAttachmentRow>>(emptyList()) }
     var isLoadingMediaGallery by remember(conversationId) { mutableStateOf(false) }
     var mediaGalleryFilter by remember(conversationId) { mutableStateOf("All") }
+    var showAlbumsDialog by remember(conversationId) { mutableStateOf(false) }
+    var showAlbumItemsDialog by remember(conversationId) { mutableStateOf(false) }
+    var conversationAlbums by remember(conversationId) { mutableStateOf<List<NexoConversationAlbumRow>>(emptyList()) }
+    var selectedAlbum by remember(conversationId) { mutableStateOf<NexoConversationAlbumRow?>(null) }
+    var selectedAlbumItems by remember(conversationId) { mutableStateOf<List<NexoConversationAlbumItemRow>>(emptyList()) }
+    var albumTitleDraft by remember(conversationId) { mutableStateOf("") }
+    var isLoadingAlbums by remember(conversationId) { mutableStateOf(false) }
+    var isCreatingAlbum by remember(conversationId) { mutableStateOf(false) }
+    var isLoadingAlbumItems by remember(conversationId) { mutableStateOf(false) }
+    var isUploadingAlbumItem by remember(conversationId) { mutableStateOf(false) }
 
     var isUpdatingMute by remember(conversationId) {
         mutableStateOf(false)
@@ -1213,6 +1223,81 @@ fun ChatScreen(
         }
     }
 
+    val albumMediaPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        val album = selectedAlbum
+        if (uri != null && album != null && !isUploadingAlbumItem) {
+            scope.launch {
+                isUploadingAlbumItem = true
+                errorMessage = null
+                try {
+                    val data = withContext(Dispatchers.IO) {
+                        val mime = context.contentResolver.getType(uri)
+                            ?: throw IllegalArgumentException("Unsupported media type.")
+                        require(mime in setOf("image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4")) {
+                            "Albums support JPEG, PNG, WebP, GIF and MP4 files."
+                        }
+                        val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                            if (cursor.moveToFirst()) cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) else null
+                        } ?: "album_media"
+                        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                            val output = ByteArrayOutputStream()
+                            val buffer = ByteArray(8192)
+                            var total = 0
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                require(total <= 10 * 1024 * 1024) { "Album media must be 10 MB or smaller." }
+                                output.write(buffer, 0, count)
+                            }
+                            output.toByteArray()
+                        } ?: throw IllegalArgumentException("The selected file could not be read.")
+                        Triple(name, mime, bytes)
+                    }
+                    val result = MessagingRepository.uploadConversationAlbumItem(
+                        conversationId, album.id, data.first, data.second, data.third
+                    )
+                    if (result.success) {
+                        val refreshed = MessagingRepository.loadConversationAlbumItems(album.id)
+                        if (refreshed.success) selectedAlbumItems = refreshed.data.orEmpty()
+                        val albums = MessagingRepository.loadConversationAlbums(conversationId)
+                        if (albums.success) conversationAlbums = albums.data.orEmpty()
+                        statusMessage = "Media added to album."
+                    } else errorMessage = safeError(result.error, "Media could not be added.")
+                } catch (e: Exception) {
+                    errorMessage = safeError(e.message, "Media could not be added.")
+                } finally {
+                    isUploadingAlbumItem = false
+                }
+            }
+        }
+    }
+
+    fun loadConversationAlbums() {
+        scope.launch {
+            isLoadingAlbums = true
+            val result = MessagingRepository.loadConversationAlbums(conversationId)
+            if (result.success) conversationAlbums = result.data.orEmpty()
+            else errorMessage = safeError(result.error, "Albums could not be loaded.")
+            isLoadingAlbums = false
+        }
+    }
+
+    fun openConversationAlbum(album: NexoConversationAlbumRow) {
+        selectedAlbum = album
+        showAlbumsDialog = false
+        showAlbumItemsDialog = true
+        scope.launch {
+            isLoadingAlbumItems = true
+            val result = MessagingRepository.loadConversationAlbumItems(album.id)
+            if (result.success) selectedAlbumItems = result.data.orEmpty()
+            else errorMessage = safeError(result.error, "Album items could not be loaded.")
+            isLoadingAlbumItems = false
+        }
+    }
+
     fun startVoiceRecording() {
         if (isRecordingVoice || voiceRecordingFile != null) return
         val outputFile = File(context.cacheDir, "nexo_voice_${System.currentTimeMillis()}.m4a")
@@ -1704,6 +1789,14 @@ fun ChatScreen(
                     expanded = showConversationMenu,
                     onDismissRequest = { showConversationMenu = false }
                 ) {
+                    DropdownMenuItem(
+                        text = { Text("Shared albums") },
+                        onClick = {
+                            showConversationMenu = false
+                            showAlbumsDialog = true
+                            loadConversationAlbums()
+                        }
+                    )
                     DropdownMenuItem(
                         text = { Text("Chat theme") },
                         onClick = {
@@ -2623,6 +2716,118 @@ fun ChatScreen(
                 }
             }
         }
+    }
+
+    if (showAlbumsDialog) {
+        AlertDialog(
+            onDismissRequest = { showAlbumsDialog = false },
+            title = { Text("Shared albums") },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedTextField(
+                        value = albumTitleDraft,
+                        onValueChange = { albumTitleDraft = it.take(80) },
+                        label = { Text("New album name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                isCreatingAlbum = true
+                                val result = MessagingRepository.createConversationAlbum(conversationId, albumTitleDraft)
+                                if (result.success) {
+                                    albumTitleDraft = ""
+                                    loadConversationAlbums()
+                                    statusMessage = "Album created."
+                                } else errorMessage = safeError(result.error, "Album could not be created.")
+                                isCreatingAlbum = false
+                            }
+                        },
+                        enabled = albumTitleDraft.isNotBlank() && !isCreatingAlbum
+                    ) {
+                        if (isCreatingAlbum) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        else Text("Create album")
+                    }
+                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                    when {
+                        isLoadingAlbums -> Box(Modifier.fillMaxWidth().height(90.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                        conversationAlbums.isEmpty() -> Text(
+                            "No albums yet. Create one to share photos and videos with this conversation.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        else -> LazyColumn(modifier = Modifier.heightIn(max = 280.dp)) {
+                            items(conversationAlbums, key = { it.id }) { album ->
+                                ListItem(
+                                    headlineContent = { Text(album.title) },
+                                    supportingContent = { Text("${album.itemCount} items") },
+                                    modifier = Modifier.clickable { openConversationAlbum(album) }
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showAlbumsDialog = false }) { Text("Done") } }
+        )
+    }
+
+    if (showAlbumItemsDialog && selectedAlbum != null) {
+        val album = selectedAlbum!!
+        AlertDialog(
+            onDismissRequest = { showAlbumItemsDialog = false },
+            title = { Text(album.title) },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        "Shared with active members of this conversation. Each file is limited to 10 MB.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    when {
+                        isLoadingAlbumItems -> Box(Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                        selectedAlbumItems.isEmpty() -> Text("This album is empty.")
+                        else -> LazyColumn(modifier = Modifier.heightIn(max = 300.dp)) {
+                            items(selectedAlbumItems, key = { it.id }) { item ->
+                                ListItem(
+                                    headlineContent = { Text(item.fileName, maxLines = 1) },
+                                    supportingContent = { Text("${item.mimeType} · ${android.text.format.Formatter.formatShortFileSize(context, item.fileSizeBytes)}") },
+                                    trailingContent = {
+                                        TextButton(onClick = {
+                                            scope.launch {
+                                                val signed = MessagingRepository.getConversationAlbumItemSignedUrl(item)
+                                                if (signed.success && !signed.data.isNullOrBlank()) {
+                                                    try {
+                                                        context.startActivity(Intent(Intent.ACTION_VIEW).apply {
+                                                            setDataAndType(Uri.parse(signed.data), item.mimeType)
+                                                        })
+                                                    } catch (_: Exception) { errorMessage = "No app is available to open this media." }
+                                                } else errorMessage = "Album media could not be opened."
+                                            }
+                                        }) { Text("Open") }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    Button(
+                        onClick = { albumMediaPicker.launch(arrayOf("image/*", "video/mp4")) },
+                        enabled = !isUploadingAlbumItem,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (isUploadingAlbumItem) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        else Text("Add photos or videos")
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showAlbumItemsDialog = false }) { Text("Close") } }
+        )
     }
 
     if (showMediaGallery) {
