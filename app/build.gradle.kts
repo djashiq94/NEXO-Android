@@ -70,7 +70,9 @@ dependencies {
     implementation("com.cloudflare.realtimekit:ui-android:1.1.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 
-    // Ktor Android networking
+    // Keep every Ktor module on one version. Supabase uses Ktor 3.0.1 while
+    // RealtimeKit 2.1.0 declares 3.0.0 for its WebSocket/OkHttp modules.
+    implementation(platform("io.ktor:ktor-bom:3.0.1"))
     implementation("io.ktor:ktor-client-android:3.0.1")
 
     // Firebase Cloud Messaging and Crashlytics
