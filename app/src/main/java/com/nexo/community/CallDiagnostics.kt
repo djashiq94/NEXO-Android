@@ -29,6 +29,7 @@ object NexoDiagnostics {
     @Volatile private var appVersion = "unknown"
 
     fun initialize(context: Context, versionName: String) {
+        appContext = context.applicationContext
         synchronized(lock) {
             if (initialized) return
             appVersion = versionName
