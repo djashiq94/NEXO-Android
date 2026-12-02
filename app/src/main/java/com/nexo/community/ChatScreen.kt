@@ -1665,9 +1665,10 @@ fun ChatScreen(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .clip(RoundedCornerShape(12.dp))
-                                                .background(MaterialTheme.colorScheme.surface)
-                                                .horizontalScroll(rememberScrollState()),
-                                            horizontalArrangement = Arrangement.Start,
+                                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                                .horizontalScroll(rememberScrollState())
+                                                .padding(horizontal = 4.dp, vertical = 2.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(2.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             TextButton(
