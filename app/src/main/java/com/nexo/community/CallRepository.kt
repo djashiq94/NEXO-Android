@@ -223,6 +223,23 @@ fun launchNexoRealtimeKitMeeting(
 
     uiKit.meeting.addMeetingRoomEventListener(
         object : RtkMeetingRoomEventListener {
+            override fun onMeetingInitStarted() {
+                Log.i("NEXO_CALL", "RealtimeKit SDK initialization started for $callType call.")
+            }
+
+            override fun onMeetingInitCompleted(meeting: RealtimeKitClient) {
+                Log.i("NEXO_CALL", "RealtimeKit SDK initialization completed for $callType call.")
+            }
+
+            override fun onMeetingInitFailed(error: MeetingError) {
+                Log.e("NEXO_CALL", "RealtimeKit SDK initialization failed: message=${error.message}; error=${error}")
+                runCatching {
+                    com.google.firebase.crashlytics.FirebaseCrashlytics
+                        .getInstance()
+                        .recordException(IllegalStateException("RealtimeKit initialization failed: message=${error.message}; error=${error}"))
+                }
+            }
+
             override fun onMeetingRoomJoinStarted() {
                 Log.i("NEXO_CALL", "RealtimeKit meeting join started for $callType call.")
             }
@@ -239,7 +256,7 @@ fun launchNexoRealtimeKitMeeting(
                 runCatching {
                     com.google.firebase.crashlytics.FirebaseCrashlytics
                         .getInstance()
-                        .recordException(IllegalStateException("RealtimeKit failure: ${error.message}"))
+                        .recordException(IllegalStateException("RealtimeKit room join failed: message=${error.message}; error=${error}"))
                 }
             }
 
