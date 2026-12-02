@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -51,6 +52,12 @@ fun PrivacySettingsScreen(
     var restrictedMembers by remember { mutableStateOf<List<NexoRestrictedMember>>(emptyList()) }
     var restrictedMembersLoading by remember { mutableStateOf(true) }
     var unrestrictingMemberIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var customAudienceMembers by remember {
+        mutableStateOf<List<NexoCustomFriendAudienceMember>>(emptyList())
+    }
+    var customAudienceSelectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var customAudienceLoading by remember { mutableStateOf(false) }
+    var customAudienceLoaded by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
 
@@ -132,6 +139,25 @@ fun PrivacySettingsScreen(
             errorMessage = e.message ?: "Unable to load blocked members."
         } finally {
             blockedMembersLoading = false
+        }
+    }
+
+    LaunchedEffect(privacy?.friendListVisibility) {
+        if (privacy?.friendListVisibility == "custom" && !customAudienceLoaded) {
+            customAudienceLoading = true
+            try {
+                val members = FriendsRepository.loadAllCustomFriendAudienceMembers()
+                customAudienceMembers = members
+                customAudienceSelectedIds = members
+                    .filter { it.isSelected }
+                    .map { it.userId }
+                    .toSet()
+                customAudienceLoaded = true
+            } catch (e: Exception) {
+                errorMessage = e.message ?: "Unable to load your custom friend-list audience."
+            } finally {
+                customAudienceLoading = false
+            }
         }
     }
 
@@ -253,6 +279,80 @@ fun PrivacySettingsScreen(
                     successMessage = null
                 }
             )
+
+            if (current.friendListVisibility == "custom") {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Custom audience",
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    text = "Select which of your current friends can see your friend-list information. Access is removed automatically if either of you unfriends or blocks the other.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = "${customAudienceSelectedIds.size} selected (maximum 500)",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (customAudienceSelectedIds.size > 500) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                when {
+                    customAudienceLoading -> CircularProgressIndicator(
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    )
+                    customAudienceMembers.isEmpty() -> Text(
+                        "You need to have friends before creating a custom audience.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    else -> customAudienceMembers.forEach { member ->
+                        val displayName = listOfNotNull(
+                            member.firstName?.takeIf { it.isNotBlank() },
+                            member.lastName?.takeIf { it.isNotBlank() }
+                        ).joinToString(" ").ifBlank {
+                            member.username ?: "NEXO Member"
+                        }
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 3.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(displayName, style = MaterialTheme.typography.titleSmall)
+                                    member.username?.let {
+                                        Text(
+                                            "@$it",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                Checkbox(
+                                    checked = member.userId in customAudienceSelectedIds,
+                                    enabled = member.userId in customAudienceSelectedIds ||
+                                        customAudienceSelectedIds.size < 500,
+                                    onCheckedChange = { checked ->
+                                        customAudienceSelectedIds = if (checked) {
+                                            customAudienceSelectedIds + member.userId
+                                        } else {
+                                            customAudienceSelectedIds - member.userId
+                                        }
+                                        successMessage = null
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
 
             Spacer(modifier = Modifier.height(20.dp))
 
@@ -461,16 +561,6 @@ fun PrivacySettingsScreen(
                 }
             }
 
-            if (current.friendListVisibility == "custom") {
-                Text(
-                    text = "Custom friend-list visibility is stored, but custom audience management is not available in this screen yet.",
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-            }
-
             if (errorMessage != null) {
                 Text(
                     text = errorMessage!!,
@@ -499,6 +589,12 @@ fun PrivacySettingsScreen(
                         successMessage = null
 
                         try {
+                            if (settings.friendListVisibility == "custom") {
+                                FriendsRepository.saveCustomFriendListAudience(
+                                    customAudienceSelectedIds
+                                )
+                            }
+
                             ProfileRepository.savePrivacySettings(
                                 NexoProfilePrivacyUpdate(
                                     profileVisibility = settings.profileVisibility,
@@ -513,7 +609,11 @@ fun PrivacySettingsScreen(
                                 )
                             )
 
-                            successMessage = "Privacy settings saved successfully."
+                            successMessage = if (settings.friendListVisibility == "custom") {
+                                "Privacy settings and custom friend-list audience saved successfully."
+                            } else {
+                                "Privacy settings saved successfully."
+                            }
                         } catch (e: Exception) {
                             errorMessage = e.message ?: "Unable to save privacy settings."
                         } finally {
@@ -521,7 +621,9 @@ fun PrivacySettingsScreen(
                         }
                     }
                 },
-                enabled = !saving && !loading,
+                enabled = !saving && !loading && !customAudienceLoading &&
+                    (privacy?.friendListVisibility != "custom" ||
+                        customAudienceSelectedIds.size <= 500),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 if (saving) {
