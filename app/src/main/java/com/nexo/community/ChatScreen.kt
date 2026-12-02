@@ -702,12 +702,15 @@ fun ChatScreen(
         val token = result.authToken
         val callId = result.callId
         val type = result.callType
+        CallDiagnostics.record("call_ui_result_received", "success=${result.success}; token_present=${!token.isNullOrBlank()}; call_type=${type.orEmpty()}")
         if (token.isNullOrBlank() || callId.isNullOrBlank() || type.isNullOrBlank()) {
+            CallDiagnostics.record("call_ui_result_invalid", "Call result was missing call ID, call type, or participant token.")
             errorMessage = "The call could not be started. Please try again."
             return
         }
         try {
             activeCallId = callId
+            CallDiagnostics.record("call_ui_launch_begin", "Launching provider UI for call_type=$type.")
             launchNexoRealtimeKitMeeting(context, token, type) {
                 scope.launch {
                     CallRepository.endCall(callId)
@@ -762,6 +765,7 @@ fun ChatScreen(
             isStartingCall = true
             errorMessage = null
             android.util.Log.i("NEXO_CALL", "Starting call after permission approval.")
+            CallDiagnostics.record("call_permission_result", "Permissions granted; action=${pending.action}; call_type=${pending.callType}.")
             val result = when (pending.action) {
                 "start" -> CallRepository.startCall(conversationId, pending.callType)
                 "join" -> {
@@ -775,9 +779,11 @@ fun ChatScreen(
                 else -> NexoCallResult(success = false, error = "Unable to continue the call.")
             }
             if (result.success) {
+                CallDiagnostics.record("call_backend_action_completed", "action=${pending.action}; success=true; call_type=${result.callType.orEmpty()}.")
                 if (pending.action == "join") incomingCall = null
                 openCallUi(result)
             } else {
+                CallDiagnostics.record("call_backend_action_failed", "action=${pending.action}; error=${result.error.orEmpty()}")
                 errorMessage = result.error ?: if (pending.action == "join") {
                     "Unable to join the call."
                 } else {
@@ -805,6 +811,7 @@ fun ChatScreen(
                 isStartingCall = true
                 errorMessage = null
                 android.util.Log.i("NEXO_CALL", "Starting " + type + " call.")
+                CallDiagnostics.record("call_permission_already_granted", "action=$action; call_type=$type.")
                 val result = when (action) {
                     "start" -> CallRepository.startCall(conversationId, type)
                     "join" -> callId?.let { CallRepository.joinCall(it) }
