@@ -243,6 +243,12 @@ fun DiscoverScreen(
             style = MaterialTheme.typography.bodyMedium
         )
 
+        Spacer(modifier = Modifier.height(12.dp))
+
+        ContactQrActions(
+            onOpenMemberProfile = onOpenMemberProfile
+        )
+
         Spacer(modifier = Modifier.height(16.dp))
 
         // =================================================

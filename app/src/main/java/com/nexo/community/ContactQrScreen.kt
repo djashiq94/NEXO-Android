@@ -1,0 +1,423 @@
+package com.nexo.community
+
+import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.util.Log
+import android.widget.Toast
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.google.android.gms.mlkit.codescanner.GmsBarcodeScannerOptions
+import com.google.android.gms.mlkit.codescanner.GmsBarcodeScanning
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
+import kotlinx.coroutines.launch
+
+private const val NEXO_CONTACT_QR_PREFIX = "NEXO_CONTACT_V1:"
+
+private object ContactQrCodec {
+    private val uuidPattern =
+        Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+
+    fun payload(code: String): String = "$NEXO_CONTACT_QR_PREFIX$code"
+
+    fun extractCode(rawValue: String?): String? {
+        val value = rawValue?.trim().orEmpty()
+        val candidate = if (value.startsWith(NEXO_CONTACT_QR_PREFIX, ignoreCase = true)) {
+            value.substring(NEXO_CONTACT_QR_PREFIX.length).trim()
+        } else {
+            value
+        }
+        return candidate.takeIf(uuidPattern::matches)
+    }
+
+    fun createBitmap(value: String, size: Int = 720): Bitmap? = runCatching {
+        val hints = mapOf(EncodeHintType.MARGIN to 2)
+        val matrix = QRCodeWriter().encode(
+            value,
+            BarcodeFormat.QR_CODE,
+            size,
+            size,
+            hints
+        )
+        val pixels = IntArray(size * size) { index ->
+            if (matrix.get(index % size, index / size)) {
+                android.graphics.Color.BLACK
+            } else {
+                android.graphics.Color.WHITE
+            }
+        }
+        Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888)
+    }.getOrNull()
+}
+
+@Composable
+fun ContactQrActions(
+    onOpenMemberProfile: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var showMyCodeDialog by remember { mutableStateOf(false) }
+    var showRotateDialog by remember { mutableStateOf(false) }
+    var showRevokeDialog by remember { mutableStateOf(false) }
+    var myCode by remember { mutableStateOf<String?>(null) }
+    var manualCode by remember { mutableStateOf("") }
+    var loadingCode by remember { mutableStateOf(false) }
+    var resolvingCode by remember { mutableStateOf(false) }
+    var actionError by remember { mutableStateOf<String?>(null) }
+
+    val qrBitmap = remember(myCode) {
+        myCode?.let { ContactQrCodec.createBitmap(ContactQrCodec.payload(it)) }
+    }
+
+    fun loadMyCode() {
+        if (loadingCode) return
+        showMyCodeDialog = true
+        actionError = null
+        if (myCode != null) return
+
+        loadingCode = true
+        scope.launch {
+            try {
+                myCode = ContactQrRepository.getOrCreateCode()
+            } catch (error: Exception) {
+                actionError = "Unable to load your QR code. Please try again."
+                Log.e("NEXO_QR", "Unable to load the signed-in member's QR code.", error)
+            } finally {
+                loadingCode = false
+            }
+        }
+    }
+
+    fun resolveAndOpen(rawValue: String) {
+        val code = ContactQrCodec.extractCode(rawValue)
+        if (code == null) {
+            actionError = "That is not a valid NEXO contact QR code."
+            return
+        }
+        if (resolvingCode) return
+
+        resolvingCode = true
+        actionError = null
+        scope.launch {
+            try {
+                val targetUserId = ContactQrRepository.resolveCode(code)
+                manualCode = ""
+                onOpenMemberProfile(targetUserId)
+            } catch (error: Exception) {
+                actionError =
+                    "This code is invalid, has been replaced, or the member is not discoverable."
+                Log.w("NEXO_QR", "A contact code could not be resolved.")
+            } finally {
+                resolvingCode = false
+            }
+        }
+    }
+
+    fun startScanner() {
+        val activity = context as? Activity
+        if (activity == null) {
+            actionError = "The QR scanner is unavailable in this screen."
+            return
+        }
+
+        actionError = null
+        val options = GmsBarcodeScannerOptions.Builder()
+            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+            .enableAutoZoom()
+            .build()
+
+        try {
+            GmsBarcodeScanning.getClient(activity, options)
+                .startScan()
+                .addOnSuccessListener { barcode ->
+                    val rawValue = barcode.rawValue
+                    if (rawValue.isNullOrBlank()) {
+                        actionError = "The scanned code was empty."
+                    } else {
+                        resolveAndOpen(rawValue)
+                    }
+                }
+                .addOnCanceledListener {
+                    // The member closed the scanner without choosing a code.
+                }
+                .addOnFailureListener { error ->
+                    actionError =
+                        "The QR scanner is unavailable. Check Google Play services and try again."
+                    Log.e("NEXO_QR", "Google Play services code scanner failed.", error)
+                }
+        } catch (error: Exception) {
+            actionError =
+                "The QR scanner could not be started. Check Google Play services and try again."
+            Log.e("NEXO_QR", "Unable to launch Google Play services code scanner.", error)
+        }
+    }
+
+    fun shareMyCode() {
+        val code = myCode ?: return
+        val payload = ContactQrCodec.payload(code)
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(
+                Intent.EXTRA_TEXT,
+                "Add me on NEXO. Open Discover and paste this contact code or scan my QR code:\n$payload"
+            )
+        }
+        runCatching {
+            context.startActivity(Intent.createChooser(sendIntent, "Share NEXO contact"))
+        }.onFailure {
+            actionError = "Unable to open the sharing menu."
+        }
+    }
+
+    fun copyMyCode() {
+        val code = myCode ?: return
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(
+            ClipData.newPlainText("NEXO contact code", ContactQrCodec.payload(code))
+        )
+        Toast.makeText(context, "NEXO contact code copied", Toast.LENGTH_SHORT).show()
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "Connect with QR",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "Show your personal contact QR or scan another member's code.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = { loadMyCode() },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("My QR code")
+                }
+                Button(
+                    onClick = { startScanner() },
+                    modifier = Modifier.weight(1f),
+                    enabled = !resolvingCode
+                ) {
+                    Text(if (resolvingCode) "Opening…" else "Scan QR")
+                }
+            }
+
+            OutlinedTextField(
+                value = manualCode,
+                onValueChange = { manualCode = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Paste a NEXO contact code") },
+                placeholder = { Text("NEXO_CONTACT_V1:…") },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp)
+            )
+            OutlinedButton(
+                onClick = { resolveAndOpen(manualCode) },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = manualCode.isNotBlank() && !resolvingCode
+            ) {
+                Text(if (resolvingCode) "Finding member…" else "Find by contact code")
+            }
+
+            actionError?.let {
+                Text(
+                    text = it,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+    }
+
+    if (showMyCodeDialog) {
+        AlertDialog(
+            onDismissRequest = { showMyCodeDialog = false },
+            title = { Text("My NEXO QR code") },
+            text = {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    when {
+                        loadingCode -> androidx.compose.material3.CircularProgressIndicator()
+                        qrBitmap != null -> Image(
+                            bitmap = qrBitmap.asImageBitmap(),
+                            contentDescription = "Your NEXO contact QR code",
+                            modifier = Modifier.size(240.dp)
+                        )
+                        else -> Text(
+                            actionError ?: "Your QR code is not available.",
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                    Text(
+                        text = "Your code only opens your privacy-filtered profile. You can replace or disable it at any time.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    myCode?.let {
+                        Text(
+                            text = ContactQrCodec.payload(it),
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { shareMyCode() },
+                    enabled = myCode != null
+                ) {
+                    Text("Share code")
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(
+                        onClick = { copyMyCode() },
+                        enabled = myCode != null
+                    ) {
+                        Text("Copy")
+                    }
+                    TextButton(
+                        onClick = { showRotateDialog = true },
+                        enabled = myCode != null && !loadingCode
+                    ) {
+                        Text("Regenerate")
+                    }
+                    TextButton(
+                        onClick = { showRevokeDialog = true },
+                        enabled = myCode != null && !loadingCode
+                    ) {
+                        Text("Disable")
+                    }
+                    TextButton(onClick = { showMyCodeDialog = false }) {
+                        Text("Close")
+                    }
+                }
+            }
+        )
+    }
+
+    if (showRotateDialog) {
+        AlertDialog(
+            onDismissRequest = { showRotateDialog = false },
+            title = { Text("Replace this QR code?") },
+            text = {
+                Text("The existing code will stop working. People will need to scan or paste your new code.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showRotateDialog = false
+                        loadingCode = true
+                        scope.launch {
+                            try {
+                                myCode = ContactQrRepository.rotateCode()
+                                actionError = null
+                            } catch (error: Exception) {
+                                actionError = "Unable to replace your contact code."
+                                Log.e("NEXO_QR", "Unable to rotate contact QR code.", error)
+                            } finally {
+                                loadingCode = false
+                            }
+                        }
+                    }
+                ) {
+                    Text("Replace code")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRotateDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    if (showRevokeDialog) {
+        AlertDialog(
+            onDismissRequest = { showRevokeDialog = false },
+            title = { Text("Disable your QR code?") },
+            text = {
+                Text("The current QR code will stop working until you create a new one.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showRevokeDialog = false
+                        loadingCode = true
+                        scope.launch {
+                            try {
+                                ContactQrRepository.revokeCode()
+                                myCode = null
+                                showMyCodeDialog = false
+                                Toast.makeText(context, "NEXO contact QR disabled", Toast.LENGTH_SHORT).show()
+                            } catch (error: Exception) {
+                                actionError = "Unable to disable your contact code."
+                                Log.e("NEXO_QR", "Unable to revoke contact QR code.", error)
+                            } finally {
+                                loadingCode = false
+                            }
+                        }
+                    }
+                ) {
+                    Text("Disable")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRevokeDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+}

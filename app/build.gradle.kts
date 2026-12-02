@@ -53,6 +53,10 @@ dependencies {
     // Phone number support
     implementation("com.googlecode.libphonenumber:libphonenumber:8.13.55")
 
+    // QR contact sharing and permission-free Google Play services scanning
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    implementation("com.google.zxing:core:3.5.4")
+
     // Supabase
     implementation(platform("io.github.jan-tennert.supabase:bom:3.0.1"))
     implementation("io.github.jan-tennert.supabase:auth-kt")
