@@ -194,7 +194,6 @@ fun launchNexoRealtimeKitMeeting(
         "The app screen is no longer available. Reopen the conversation and try again."
     }
 
-    CallDiagnostics.record("meeting_ui_preparing", "Preparing RealtimeKit meeting UI; call_type=$callType.")
     val connectivityManager = context.applicationContext
         .getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
     val network = connectivityManager?.activeNetwork
