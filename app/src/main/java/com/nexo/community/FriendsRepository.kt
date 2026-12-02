@@ -145,6 +145,45 @@ object FriendsRepository {
         }
     }
 
+
+    suspend fun loadMemberFollowList(
+        targetUserId: String,
+        listType: String,
+        limit: Int = 50,
+        offset: Int = 0
+    ): NexoFriendsResult {
+        if (targetUserId.isBlank() || listType !in setOf("followers", "following")) {
+            return NexoFriendsResult(
+                success = false,
+                error = "This member's list is unavailable."
+            )
+        }
+
+        return try {
+            val members = NexoSupabase.client.postgrest
+                .rpc(
+                    function = "nexo_get_member_follow_list",
+                    parameters = buildJsonObject {
+                        put("p_target_user_id", targetUserId)
+                        put("p_list_type", listType)
+                        put("p_limit", limit.coerceIn(1, 100))
+                        put("p_offset", offset.coerceAtLeast(0))
+                    }
+                )
+                .decodeList<NexoFriendListMember>()
+
+            NexoFriendsResult(
+                success = true,
+                friends = members
+            )
+        } catch (e: Exception) {
+            NexoFriendsResult(
+                success = false,
+                error = e.message ?: "Unable to load this member's list."
+            )
+        }
+    }
+
     suspend fun loadMyFriends(
         limit: Int = 50,
         offset: Int = 0
