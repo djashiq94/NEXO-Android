@@ -307,6 +307,16 @@ fun LiveFeedScreen() {
                         }
                         result
                     },
+                    onEdit = { content, audience ->
+                        val result = PostsRepository.updatePost(post.postId, content, audience)
+                        if (result.isSuccess && result.getOrDefault(false)) {
+                            posts = posts.map { item ->
+                                if (item.postId == post.postId) item.copy(content = content.trim(), visibility = audience)
+                                else item
+                            }
+                        }
+                        result
+                    },
                     onDelete = {
                         scope.launch {
                             val result = PostsRepository.deletePost(post.postId)
@@ -330,6 +340,7 @@ private fun LivePostCard(
     isOwnPost: Boolean,
     onLike: () -> Unit,
     onComment: suspend (String) -> Result<Unit>,
+    onEdit: suspend (String, String) -> Result<Boolean>,
     onDelete: () -> Unit
 ) {
     var commentDialog by remember(post.postId) { mutableStateOf(false) }
@@ -339,6 +350,12 @@ private fun LivePostCard(
     var commentsError by remember(post.postId) { mutableStateOf<String?>(null) }
     var submittingComment by remember(post.postId) { mutableStateOf(false) }
     var deleteMenu by remember(post.postId) { mutableStateOf(false) }
+    var editDialog by remember(post.postId) { mutableStateOf(false) }
+    var editDraft by remember(post.postId) { mutableStateOf(post.content) }
+    var editVisibility by remember(post.postId) { mutableStateOf(post.visibility) }
+    var editVisibilityMenu by remember(post.postId) { mutableStateOf(false) }
+    var savingEdit by remember(post.postId) { mutableStateOf(false) }
+    var editError by remember(post.postId) { mutableStateOf<String?>(null) }
     var postMedia by remember(post.postId) { mutableStateOf(emptyList<NexoPostAttachment>()) }
     var mediaError by remember(post.postId) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -392,6 +409,16 @@ private fun LivePostCard(
                     Box {
                         IconButton(onClick = { deleteMenu = true }) { Icon(Icons.Default.DeleteOutline, contentDescription = "Post options") }
                         DropdownMenu(expanded = deleteMenu, onDismissRequest = { deleteMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Edit post") },
+                                onClick = {
+                                    editDraft = post.content
+                                    editVisibility = post.visibility
+                                    editError = null
+                                    editDialog = true
+                                    deleteMenu = false
+                                }
+                            )
                             DropdownMenuItem(text = { Text("Delete post") }, onClick = { deleteMenu = false; onDelete() })
                         }
                     }
@@ -449,6 +476,92 @@ private fun LivePostCard(
                 }
             }
         }
+    }
+
+    if (editDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!savingEdit) editDialog = false },
+            title = { Text("Edit post") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = editDraft,
+                        onValueChange = { editDraft = it.take(5000) },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Post text") },
+                        minLines = 3,
+                        maxLines = 7,
+                        enabled = !savingEdit,
+                        supportingText = { Text("${editDraft.length}/5000") }
+                    )
+                    Box {
+                        OutlinedButton(
+                            onClick = { editVisibilityMenu = true },
+                            enabled = !savingEdit
+                        ) {
+                            Text("Audience: " + when (editVisibility) {
+                                "public" -> "Public"
+                                "followers" -> "Followers"
+                                "only_me" -> "Only me"
+                                else -> "Friends"
+                            })
+                        }
+                        DropdownMenu(
+                            expanded = editVisibilityMenu,
+                            onDismissRequest = { editVisibilityMenu = false }
+                        ) {
+                            listOf(
+                                "public" to "Public",
+                                "friends" to "Friends",
+                                "followers" to "Followers",
+                                "only_me" to "Only me"
+                            ).forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option.second) },
+                                    onClick = {
+                                        editVisibility = option.first
+                                        editVisibilityMenu = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        "Existing photos and videos will stay attached to this post.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (editError != null) {
+                        Text(editError.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !savingEdit && (editDraft.trim() != post.content || editVisibility != post.visibility),
+                    onClick = {
+                        scope.launch {
+                            savingEdit = true
+                            editError = null
+                            val result = onEdit(editDraft, editVisibility)
+                            if (result.isSuccess && result.getOrDefault(false)) {
+                                editDialog = false
+                            } else {
+                                editError = result.exceptionOrNull()?.message
+                                    ?: "Post could not be updated. Please try again."
+                            }
+                            savingEdit = false
+                        }
+                    }
+                ) {
+                    if (savingEdit) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    else Text("Save changes")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editDialog = false }, enabled = !savingEdit) { Text("Cancel") }
+            }
+        )
     }
 
     if (commentDialog) {
