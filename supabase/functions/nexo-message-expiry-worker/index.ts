@@ -41,42 +41,43 @@ Deno.serve(async (request: Request) => {
       .order("id", { ascending: true })
       .limit(100);
     if (messageError) throw messageError;
-    if (!pendingCleanup?.length) {
-      return Response.json({ success: true, deleted_messages: 0, deleted_files: 0 });
-    }
-
-    const ids = pendingCleanup.map((row: { id: string }) => row.id);
-    const { data: attachments, error: attachmentError } = await supabase
-      .from("message_attachments")
-      .select("storage_bucket,storage_path")
-      .in("message_id", ids);
-    if (attachmentError) throw attachmentError;
-
-    const grouped = new Map<string, string[]>();
-    for (const item of attachments || []) {
-      if (!item.storage_bucket || !item.storage_path) continue;
-      const paths = grouped.get(item.storage_bucket) || [];
-      paths.push(item.storage_path);
-      grouped.set(item.storage_bucket, paths);
-    }
-
+    const ids = (pendingCleanup || []).map((row: { id: string }) => row.id);
     let deletedFiles = 0;
-    for (const [bucket, paths] of grouped.entries()) {
-      for (let offset = 0; offset < paths.length; offset += 100) {
-        const chunk = paths.slice(offset, offset + 100);
-        const { error } = await supabase.storage.from(bucket).remove(chunk);
-        if (error) throw new Error("Expired attachment cleanup failed");
-        deletedFiles += chunk.length;
-      }
-    }
+    let deletedMessages = 0;
 
-    const { data: deleted, error: deleteError } = await supabase
-      .from("messages")
-      .delete()
-      .in("id", ids)
-      .or(cleanupFilter)
-      .select("id");
-    if (deleteError) throw deleteError;
+    if (ids.length) {
+      const { data: attachments, error: attachmentError } = await supabase
+        .from("message_attachments")
+        .select("storage_bucket,storage_path")
+        .in("message_id", ids);
+      if (attachmentError) throw attachmentError;
+
+      const grouped = new Map<string, string[]>();
+      for (const item of attachments || []) {
+        if (!item.storage_bucket || !item.storage_path) continue;
+        const paths = grouped.get(item.storage_bucket) || [];
+        paths.push(item.storage_path);
+        grouped.set(item.storage_bucket, paths);
+      }
+
+      for (const [bucket, paths] of grouped.entries()) {
+        for (let offset = 0; offset < paths.length; offset += 100) {
+          const chunk = paths.slice(offset, offset + 100);
+          const { error } = await supabase.storage.from(bucket).remove(chunk);
+          if (error) throw new Error("Expired attachment cleanup failed");
+          deletedFiles += chunk.length;
+        }
+      }
+
+      const { data: deleted, error: deleteError } = await supabase
+        .from("messages")
+        .delete()
+        .in("id", ids)
+        .or(cleanupFilter)
+        .select("id");
+      if (deleteError) throw deleteError;
+      deletedMessages = deleted?.length || 0;
+    }
 
     // Soft-deleted posts retain their post row, but their private media is no
     // longer viewable and should not remain in Storage indefinitely. Keep
@@ -135,7 +136,7 @@ Deno.serve(async (request: Request) => {
 
     return Response.json({
       success: true,
-      deleted_messages: deleted?.length || 0,
+      deleted_messages: deletedMessages,
       deleted_message_files: deletedFiles,
       processed_deleted_posts: postIds.length,
       deleted_post_files: deletedPostFiles,
