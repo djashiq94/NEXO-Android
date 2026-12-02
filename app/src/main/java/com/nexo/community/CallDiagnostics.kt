@@ -151,6 +151,39 @@ object NexoDiagnostics {
         record("expected_event_received", "action_id=$actionId; event=$eventName; was_expected=${pending != null}; $detail")
     }
 
+    /**
+     * Best-effort SDK/network log capture retained from the previous call diagnostics.
+     * Android may restrict logcat access; failure must never affect app behavior.
+     * Only matching SDK/network lines are exported and credential-like values are redacted.
+     */
+    private fun readFilteredSdkLogcat(): List<String> = runCatching {
+        val process = ProcessBuilder(
+            "logcat", "-d", "-v", "time", "-t", "2000"
+        ).redirectErrorStream(true).start()
+        val lines = process.inputStream.bufferedReader().use { it.readLines() }
+        process.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)
+
+        val relevant = Regex(
+            "(?i)(realtimekit|cloudflare|\\\\bdyte\\\\b|nexo_call|websocket|socket|ktor|okhttp|meetinginit)"
+        )
+        val jwt = Regex("[A-Za-z0-9_-]{12,}\\\\.[A-Za-z0-9_-]{12,}\\\\.[A-Za-z0-9_-]{12,}")
+        val sensitive = Regex(
+            "(?i)(authorization|auth[_-]?token|access[_-]?token|token|password|secret)\\\\s*[:=]\\\\s*[^\\\\s,;]+"
+        )
+        lines.asSequence()
+            .filter { relevant.containsMatchIn(it) }
+            .takeLast(120)
+            .map { line ->
+                sensitive.replace(jwt.replace(line) { "[REDACTED_JWT]" }) {
+                    "${it.groupValues[1]}=[REDACTED]"
+                }.take(500)
+            }
+            .toList()
+    }.getOrElse {
+        record("sdk_logcat_unavailable", "Android did not provide filtered SDK/network logcat access.")
+        emptyList()
+    }
+
     fun snapshot(): List<String> = synchronized(lock) { events.toList() }
 
     fun exportText(extraDatabaseEvents: List<String> = emptyList()): String {
@@ -165,6 +198,11 @@ object NexoDiagnostics {
             appendLine("Missing-event alerts: emitted only for expected events registered by instrumented flows.")
             appendLine()
             snapshot.forEach { appendLine(it) }
+            appendLine()
+            appendLine("FILTERED REALTIMEKIT / NETWORKING SDK LOGCAT (best effort)")
+            val sdkLogs = readFilteredSdkLogcat()
+            if (sdkLogs.isEmpty()) appendLine("No matching SDK log lines were available; Android may restrict log access.")
+            else sdkLogs.forEach { appendLine(it) }
             appendLine()
             appendLine("SERVER-SIDE DATABASE AUDIT (metadata only; scoped by Supabase RLS)")
             if (extraDatabaseEvents.isEmpty()) appendLine("No database audit rows loaded in this report refresh.")
