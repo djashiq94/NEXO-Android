@@ -203,10 +203,12 @@ private fun NexoApp(
 
                 Lifecycle.Event.ON_START -> {
                     appInForeground = true
+                    NexoDiagnostics.record("app_foreground")
                 }
 
                 Lifecycle.Event.ON_STOP -> {
                     appInForeground = false
+                    NexoDiagnostics.record("app_background")
                 }
 
                 else -> Unit
@@ -664,12 +666,16 @@ private fun NexoApp(
                                 moreMenuExpanded = moreMenuExpanded,
                                 onMoreMenuExpandedChange = { moreMenuExpanded = it },
                                 onSearch = {
+                                    val actionId = NexoDiagnostics.beginAction("TopBar", "Search")
+                                    NexoDiagnostics.actionResult(actionId, "navigated", "destination=Discover")
                                     selected = Tab.Discover
                                     editingProfile = false
                                     editingPrivacySettings = false
                                     selectedMemberUserId = null
                                 },
                                 onNavigate = { destination ->
+                                    val actionId = NexoDiagnostics.beginAction("Navigation", "Open tab")
+                                    NexoDiagnostics.actionResult(actionId, "navigated", "destination=${destination.name}")
                                     selected = destination
                                     moreMenuExpanded = false
                                     editingProfile = false
