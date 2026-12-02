@@ -1597,6 +1597,10 @@ fun ChatScreen(
                                     modifier = Modifier
                                         .combinedClickable(
                                             onClick = { selectedActionMessage = null },
+                                            onDoubleClick = {
+                                                selectedActionMessage = null
+                                                selectedReactionMessage = message
+                                            },
                                             onLongClick = { selectedActionMessage = message }
                                         )
                                         .widthIn(max = 300.dp)
