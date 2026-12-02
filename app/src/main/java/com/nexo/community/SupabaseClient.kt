@@ -6,6 +6,7 @@ import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.storage.Storage
 import io.github.jan.supabase.realtime.Realtime
+import io.github.jan.supabase.functions.Functions
 
 object NexoSupabase {
 
@@ -31,5 +32,8 @@ object NexoSupabase {
 
         // Live online/offline presence
         install(Realtime)
+
+        // Secure Edge Function calls (provider credentials remain server-side)
+        install(Functions)
     }
 }
