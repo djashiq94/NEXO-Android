@@ -710,10 +710,21 @@ fun ChatScreen(
                     if (activeCallId == callId) activeCallId = null
                 }
             }
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            android.util.Log.e(
+                "NEXO_CALL",
+                "Unable to launch RealtimeKit screen for " + type + " call.",
+                error
+            )
+            runCatching {
+                com.google.firebase.crashlytics.FirebaseCrashlytics
+                    .getInstance()
+                    .recordException(error)
+            }
             activeCallId = null
             scope.launch { CallRepository.endCall(callId) }
-            errorMessage = "Unable to open the calling screen. Check your camera and microphone permissions."
+            errorMessage = error.message?.takeIf { it.isNotBlank() }
+                ?: "Unable to open the calling screen. Check your camera and microphone permissions."
         }
     }
 
@@ -746,6 +757,7 @@ fun ChatScreen(
         scope.launch {
             isStartingCall = true
             errorMessage = null
+            android.util.Log.i("NEXO_CALL", "Starting call after permission approval.")
             val result = when (pending.action) {
                 "start" -> CallRepository.startCall(conversationId, pending.callType)
                 "join" -> {
@@ -788,6 +800,7 @@ fun ChatScreen(
             scope.launch {
                 isStartingCall = true
                 errorMessage = null
+                android.util.Log.i("NEXO_CALL", "Starting " + type + " call.")
                 val result = when (action) {
                     "start" -> CallRepository.startCall(conversationId, type)
                     "join" -> callId?.let { CallRepository.joinCall(it) }
