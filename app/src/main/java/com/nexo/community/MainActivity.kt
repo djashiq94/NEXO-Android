@@ -62,6 +62,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        NexoDiagnostics.initialize(applicationContext, BuildConfig.VERSION_NAME)
         handleAuthIntent(intent)
         notificationConversationId.value = intent.getStringExtra("conversation_id")
 
