@@ -96,6 +96,7 @@ fun LiveFeedScreen(
     var friendsLoading by remember { mutableStateOf(true) }
     var friendsError by remember { mutableStateOf<String?>(null) }
     val onlineStatuses = remember { mutableStateMapOf<String, Boolean>() }
+    val friendPhotoUrls = remember { mutableStateMapOf<String, String>() }
     val context = LocalContext.current
     val mediaPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 10)
@@ -136,6 +137,23 @@ fun LiveFeedScreen(
             launch {
                 PresenceRepository.observeOnlineStatus(friend.userId).collect { online ->
                     onlineStatuses[friend.userId] = online
+                }
+            }
+        }
+    }
+
+    // The privacy-filtered friends RPC only returns a photo path when the
+    // target member's profile settings allow it. Sign only those approved paths.
+    LaunchedEffect(friends.map { it.userId to it.profilePhotoUrl }) {
+        friendPhotoUrls.clear()
+        friends.take(12).forEach { friend ->
+            val path = friend.profilePhotoUrl?.takeIf { it.isNotBlank() } ?: return@forEach
+            launch {
+                try {
+                    friendPhotoUrls[friend.userId] =
+                        ProfileRepository.getOtherMemberPhotoSignedUrl(friend.userId, path)
+                } catch (_: Exception) {
+                    // Fall back to initials if a private image is unavailable.
                 }
             }
         }
@@ -302,6 +320,7 @@ fun LiveFeedScreen(
                 loading = friendsLoading,
                 error = friendsError,
                 onlineStatuses = onlineStatuses,
+                photoUrls = friendPhotoUrls,
                 onOpenMemberProfile = onOpenMemberProfile
             )
         }
@@ -830,6 +849,7 @@ private fun HomeConnectionsStrip(
     loading: Boolean,
     error: String?,
     onlineStatuses: Map<String, Boolean>,
+    photoUrls: Map<String, String>,
     onOpenMemberProfile: (String) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -903,12 +923,22 @@ private fun HomeConnectionsStrip(
                                     .background(MaterialTheme.colorScheme.primaryContainer),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    initials,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.titleMedium
-                                )
+                                val photoUrl = photoUrls[friend.userId]
+                                if (!photoUrl.isNullOrBlank()) {
+                                    AsyncImage(
+                                        model = photoUrl,
+                                        contentDescription = "$displayName profile photo",
+                                        modifier = Modifier.fillMaxSize().clip(CircleShape),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                } else {
+                                    Text(
+                                        initials,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                }
                                 if (isOnline) {
                                     Box(
                                         modifier = Modifier.align(Alignment.BottomEnd)
