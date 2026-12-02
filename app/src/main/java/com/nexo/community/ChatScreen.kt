@@ -19,6 +19,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -1595,6 +1598,32 @@ fun ChatScreen(
                             ) {
                                 Column(
                                     modifier = Modifier
+                                        .pointerInput(message.id, currentUserId) {
+                                            val replyThreshold = 72.dp.toPx()
+                                            var dragDistance = 0f
+                                            var replyTriggered = false
+                                            detectHorizontalDragGestures(
+                                                onHorizontalDrag = { change, dragAmount ->
+                                                    dragDistance += dragAmount
+                                                    if (!replyTriggered && dragDistance >= replyThreshold) {
+                                                        replyTriggered = true
+                                                        change.consume()
+                                                        replyingToMessage = message
+                                                        editingMessage = null
+                                                        selectedActionMessage = null
+                                                        selectedReactionMessage = null
+                                                    }
+                                                },
+                                                onDragEnd = {
+                                                    dragDistance = 0f
+                                                    replyTriggered = false
+                                                },
+                                                onDragCancel = {
+                                                    dragDistance = 0f
+                                                    replyTriggered = false
+                                                }
+                                            )
+                                        }
                                         .combinedClickable(
                                             onClick = { selectedActionMessage = null },
                                             onDoubleClick = {
