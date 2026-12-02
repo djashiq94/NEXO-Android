@@ -1,5 +1,6 @@
 package com.nexo.community
 
+import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
