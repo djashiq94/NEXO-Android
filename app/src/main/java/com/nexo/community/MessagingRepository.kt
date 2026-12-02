@@ -1244,8 +1244,8 @@ object MessagingRepository {
 
     suspend fun removeConversationAlbumItem(itemId: String): NexoMessagingResult<Boolean> {
         return try {
-            val path = callRpc<String?>("nexo_albums_remove_item", buildJsonObject { put("p_item_id", itemId) })
-            if (path.isNullOrBlank()) return NexoMessagingResult(false, error = "You can remove only media you added.")
+            val path = callRpc<String>("nexo_albums_remove_item", buildJsonObject { put("p_item_id", itemId) })
+            if (path.isBlank()) return NexoMessagingResult(false, error = "You can remove only media you added.")
             NexoSupabase.client.storage.from("nexo-message-media").delete(path)
             NexoMessagingResult(true, data = true)
         } catch (e: Exception) {
