@@ -820,9 +820,13 @@ fun ChatScreen(
                 }
                 pendingCallAction = null
                 if (result.success) {
+                    CallDiagnostics.record("call_backend_action_completed", "action=$action; success=true; call_type=${result.callType.orEmpty()}.")
                     if (action == "join") incomingCall = null
                     openCallUi(result)
-                } else errorMessage = result.error ?: "Unable to continue the call."
+                } else {
+                    CallDiagnostics.record("call_backend_action_failed", "action=$action; error=${result.error.orEmpty()}")
+                    errorMessage = result.error ?: "Unable to continue the call."
+                }
                 isStartingCall = false
             }
             return
