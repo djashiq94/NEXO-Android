@@ -362,6 +362,8 @@ object MessagingRepository {
             val cleanMessage = message.trim()
 
             if (conversationId.isBlank() || cleanMessage.isBlank()) {
+                NexoDiagnostics.received(diagnosticActionId, "message_send_result", "success=false; reason=empty_input")
+                NexoDiagnostics.actionResult(diagnosticActionId, "blocked", "reason=empty_input")
                 return NexoMessagingResult(
                     success = false,
                     error = "Message cannot be empty."
@@ -369,6 +371,8 @@ object MessagingRepository {
             }
 
             if (cleanMessage.length > 10000) {
+                NexoDiagnostics.received(diagnosticActionId, "message_send_result", "success=false; reason=message_too_long")
+                NexoDiagnostics.actionResult(diagnosticActionId, "blocked", "reason=message_too_long")
                 return NexoMessagingResult(
                     success = false,
                     error = "Message is too long."
