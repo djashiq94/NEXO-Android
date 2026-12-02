@@ -258,7 +258,7 @@ Deno.serve(async (request: Request) => {
         const { count: otherJoined } = await admin.from("call_participants")
           .select("id", { count: "exact", head: true })
           .eq("call_id", callId)
-          .eq("status", "joined")
+          .not("joined_at", "is", null)
           .neq("user_id", call.initiated_by);
         if ((otherJoined ?? 0) === 0) {
           await admin.from("call_participants")
@@ -314,7 +314,7 @@ Deno.serve(async (request: Request) => {
       const { count: otherJoined } = await admin.from("call_participants")
         .select("id", { count: "exact", head: true })
         .eq("call_id", callId)
-        .eq("status", "joined")
+        .not("joined_at", "is", null)
         .neq("user_id", call.initiated_by);
       if ((remaining ?? 0) === 0 && (otherJoined ?? 0) === 0) {
         await admin.from("call_sessions")
@@ -335,7 +335,7 @@ Deno.serve(async (request: Request) => {
       const { count: otherJoined } = await admin.from("call_participants")
         .select("id", { count: "exact", head: true })
         .eq("call_id", callId)
-        .eq("status", "joined")
+        .not("joined_at", "is", null)
         .neq("user_id", call.initiated_by);
       if ((otherJoined ?? 0) > 0) {
         return json({ error: "Someone has already joined. End the call instead." }, 409);
@@ -378,7 +378,7 @@ Deno.serve(async (request: Request) => {
         const { count: otherJoined } = await admin.from("call_participants")
           .select("id", { count: "exact", head: true })
           .eq("call_id", callId)
-          .eq("status", "joined")
+          .not("joined_at", "is", null)
           .neq("user_id", call.initiated_by);
         const terminalStatus = (otherJoined ?? 0) === 0 ? "cancelled" : "ended";
         const { error: endError } = await admin.from("call_sessions")
