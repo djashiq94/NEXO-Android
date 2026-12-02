@@ -728,6 +728,7 @@ fun ChatScreen(
                 else -> NexoCallResult(success = false, error = "Unable to continue the call.")
             }
             if (result.success) {
+                if (pending.action == "join") incomingCall = null
                 openCallUi(result)
             } else {
                 errorMessage = result.error ?: if (pending.action == "join") {
@@ -763,8 +764,10 @@ fun ChatScreen(
                     else -> NexoCallResult(success = false, error = "Unable to continue the call.")
                 }
                 pendingCallAction = null
-                if (result.success) openCallUi(result)
-                else errorMessage = result.error ?: "Unable to continue the call."
+                if (result.success) {
+                    if (action == "join") incomingCall = null
+                    openCallUi(result)
+                } else errorMessage = result.error ?: "Unable to continue the call."
                 isStartingCall = false
             }
             return
@@ -3021,7 +3024,6 @@ fun ChatScreen(
                             type = call.callType,
                             callId = call.id
                         )
-                        incomingCall = null
                     }
                 ) { Text("Accept") }
             },
