@@ -20,6 +20,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.jan.supabase.realtime.PostgresAction
+import io.github.jan.supabase.realtime.postgresChangeFlow
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 
 @Composable
@@ -106,6 +110,53 @@ fun MessagesScreen(
 
     suspend fun refreshInbox() {
         loadInboxPage(reset = true)
+    }
+
+    LaunchedEffect(Unit) {
+        val userId = MessagingRepository.currentUserId()
+            ?: return@LaunchedEffect
+        val inboxChannel = NexoSupabase.client.channel(
+            "nexo:inbox-updates:$userId"
+        )
+        val newMessages = inboxChannel.postgresChangeFlow<PostgresAction.Insert>(
+            schema = "public"
+        ) {
+            table = "messages"
+        }
+        val membershipUpdates = inboxChannel.postgresChangeFlow<PostgresAction.Update>(
+            schema = "public"
+        ) {
+            table = "conversation_members"
+            filter = "user_id=eq.$userId"
+        }
+
+        val messageCollector = launch {
+            newMessages.collect {
+                loadInboxPage(reset = true)
+            }
+        }
+        val membershipCollector = launch {
+            membershipUpdates.collect {
+                loadInboxPage(reset = true)
+            }
+        }
+
+        try {
+            inboxChannel.subscribe(blockUntilSubscribed = true)
+            awaitCancellation()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            errorMessage = "Live inbox updates are temporarily unavailable. Pull to refresh and try again."
+        } finally {
+            messageCollector.cancel()
+            membershipCollector.cancel()
+            try {
+                NexoSupabase.client.realtime.removeChannel(inboxChannel)
+            } catch (_: Exception) {
+                // Best-effort cleanup when leaving the inbox.
+            }
+        }
     }
 
     LaunchedEffect(showArchived) {
