@@ -249,9 +249,27 @@ Deno.serve(async (request: Request) => {
         return json({ error: "This call invitation is no longer available." }, 409);
       }
       if (!["ringing", "active"].includes(call.status)) return json({ error: "This call has ended." }, 409);
-      if (call.status === "ringing" && Date.now() - new Date(call.created_at).getTime() > 90_000) {
-        await admin.from("call_participants").update({ status: "missed", left_at: new Date().toISOString() })
-          .eq("id", participant.id);
+      if (participant.status === "invited" && Date.now() - new Date(call.created_at).getTime() > 90_000) {
+        const now = new Date().toISOString();
+        await admin.from("call_participants")
+          .update({ status: "missed", left_at: now })
+          .eq("id", participant.id)
+          .eq("status", "invited");
+        const { count: otherJoined } = await admin.from("call_participants")
+          .select("id", { count: "exact", head: true })
+          .eq("call_id", callId)
+          .eq("status", "joined")
+          .neq("user_id", call.initiated_by);
+        if ((otherJoined ?? 0) === 0) {
+          await admin.from("call_participants")
+            .update({ status: "missed", left_at: now })
+            .eq("call_id", callId)
+            .eq("status", "invited");
+          await admin.from("call_sessions")
+            .update({ status: "missed", ended_at: now })
+            .eq("id", callId)
+            .in("status", ["ringing", "active"]);
+        }
         return json({ error: "This call invitation has expired." }, 410);
       }
       const { data: profile } = await admin.from("profiles")
@@ -280,25 +298,64 @@ Deno.serve(async (request: Request) => {
       await admin.from("call_participants")
         .update({ status: "declined", left_at: new Date().toISOString() })
         .eq("id", participant.id);
+      if (!["ringing", "active"].includes(call.status)) {
+        return json({ error: "This call has already ended." }, 409);
+      }
+      const now = new Date().toISOString();
+      const { error: declineError } = await admin.from("call_participants")
+        .update({ status: "declined", left_at: now })
+        .eq("id", participant.id)
+        .eq("status", "invited");
+      if (declineError) throw declineError;
       const { count: remaining } = await admin.from("call_participants")
         .select("id", { count: "exact", head: true })
         .eq("call_id", callId)
         .eq("status", "invited");
-      if ((remaining ?? 0) === 0 && call.status === "ringing") {
-        await admin.from("call_sessions").update({ status: "declined", ended_at: new Date().toISOString() }).eq("id", callId);
+      const { count: otherJoined } = await admin.from("call_participants")
+        .select("id", { count: "exact", head: true })
+        .eq("call_id", callId)
+        .eq("status", "joined")
+        .neq("user_id", call.initiated_by);
+      if ((remaining ?? 0) === 0 && (otherJoined ?? 0) === 0) {
+        await admin.from("call_sessions")
+          .update({ status: "declined", ended_at: now })
+          .eq("id", callId)
+          .in("status", ["ringing", "active"]);
       }
       return json({ success: true });
     }
 
-    if (action === "end") {
-      if (call.initiated_by === userId) {
-        await admin.from("call_sessions")
-          .update({ status: "ended", ended_at: new Date().toISOString(), ended_by: userId })
-          .eq("id", callId);
-        await admin.from("call_participants")
-          .update({ status: "left", left_at: new Date().toISOString() })
-          .eq("call_id", callId)
-          .in("status", ["invited", "joined"]);
+    if (action === "cancel") {
+      if (call.initiated_by !== userId) {
+        return json({ error: "Only the caller can cancel this call." }, 403);
+      }
+      if (["ended", "cancelled", "declined", "missed"].includes(call.status)) {
+        return json({ success: true });
+      }
+      const { count: otherJoined } = await admin.from("call_participants")
+        .select("id", { count: "exact", head: true })
+        .eq("call_id", callId)
+        .eq("status", "joined")
+        .neq("user_id", call.initiated_by);
+      if ((otherJoined ?? 0) > 0) {
+        return json({ error: "Someone has already joined. End the call instead." }, 409);
+      }
+      const now = new Date().toISOString();
+      const { error: cancelError } = await admin.from("call_sessions")
+        .update({ status: "cancelled", ended_at: now, ended_by: userId })
+        .eq("id", callId)
+        .in("status", ["ringing", "active"]);
+      if (cancelError) throw cancelError;
+      await admin.from("call_participants")
+        .update({ status: "missed", left_at: now })
+        .eq("call_id", callId)
+        .eq("status", "invited");
+      await admin.from("call_participants")
+        .update({ status: "left", left_at: now })
+        .eq("call_id", callId)
+        .eq("user_id", userId)
+        .eq("status", "joined");
+      try {
         const accountId = env("CLOUDFLARE_ACCOUNT_ID");
         const appId = env("CLOUDFLARE_REALTIMEKIT_APP_ID");
         await cloudflareRequest(
@@ -306,10 +363,50 @@ Deno.serve(async (request: Request) => {
           "PATCH",
           { status: "INACTIVE" },
         );
-      } else {
+      } catch (_) {
+        console.warn("Call cancellation completed; provider cleanup will be retried by call lifecycle handling.");
+      }
+      return json({ success: true });
+    }
+
+    if (action === "end") {
+      if (["ended", "cancelled", "declined", "missed"].includes(call.status)) {
+        return json({ success: true });
+      }
+      const now = new Date().toISOString();
+      if (call.initiated_by === userId) {
+        const { count: otherJoined } = await admin.from("call_participants")
+          .select("id", { count: "exact", head: true })
+          .eq("call_id", callId)
+          .eq("status", "joined")
+          .neq("user_id", call.initiated_by);
+        const terminalStatus = (otherJoined ?? 0) === 0 ? "cancelled" : "ended";
+        const { error: endError } = await admin.from("call_sessions")
+          .update({ status: terminalStatus, ended_at: now, ended_by: userId })
+          .eq("id", callId)
+          .in("status", ["ringing", "active"]);
+        if (endError) throw endError;
         await admin.from("call_participants")
-          .update({ status: "left", left_at: new Date().toISOString() })
-          .eq("id", participant.id);
+          .update({ status: terminalStatus === "cancelled" ? "missed" : "left", left_at: now })
+          .eq("call_id", callId)
+          .in("status", ["invited", "joined"]);
+        const accountId = env("CLOUDFLARE_ACCOUNT_ID");
+        const appId = env("CLOUDFLARE_REALTIMEKIT_APP_ID");
+        try {
+          await cloudflareRequest(
+            `/accounts/${accountId}/realtime/kit/${appId}/meetings/${call.provider_meeting_id}`,
+            "PATCH",
+            { status: "INACTIVE" },
+          );
+        } catch (_) {
+          console.warn("Call state ended; provider meeting cleanup did not complete.");
+        }
+      } else {
+        const { error: leaveError } = await admin.from("call_participants")
+          .update({ status: "left", left_at: now })
+          .eq("id", participant.id)
+          .in("status", ["invited", "joined"]);
+        if (leaveError) throw leaveError;
       }
       return json({ success: true });
     }
