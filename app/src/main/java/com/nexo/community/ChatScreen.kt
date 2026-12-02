@@ -590,7 +590,11 @@ fun ChatScreen(
     }
 
     BackHandler {
-        onBack()
+        if (selectedActionMessage != null) {
+            selectedActionMessage = null
+        } else {
+            onBack()
+        }
     }
 
     fun safeError(raw: String?, fallback: String): String {
