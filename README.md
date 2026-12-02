@@ -189,6 +189,7 @@ This README is the current working roadmap and implementation ledger. Restrict f
 ### Disappearing-message retention cleanup (1 December 2026)
 - Added the scheduled `nexo-message-expiry-worker` Edge Function. It selects at most 100 messages whose `expires_at` has passed, removes their private Storage objects in batches, then deletes the expired message rows (dependent receipts, reactions, attachment metadata and message actions cascade through foreign keys). The worker also purges messages marked `deleted_at` by **Delete for everyone**, removing their private attachments first. **Delete for me** remains a per-user `message_deletions` record and does not remove shared media.
 - The worker requires a Gateway-verified JWT and separately checks the `service_role` claim. It uses only server-side Supabase credentials; no service key is shipped in Android.
+- The same five-minute worker also processes up to 100 soft-deleted posts per run. It removes objects only from the private `nexo-post-media` bucket, then deletes their attachment metadata only after Storage removal succeeds. The deleted post row is retained; active-post media is untouched. Failed removals retain metadata for retry. This reuses the existing worker and cron schedule; no additional secrets or schedule are required.
 - Scheduled every five minutes through pg_cron using the existing Vault-held Supabase URL and service-role secret.
 - Function source: `supabase/functions/nexo-message-expiry-worker/index.ts`.
 - Migration: `20261201224000_nexo_message_expiry_cleanup_worker.sql`.
