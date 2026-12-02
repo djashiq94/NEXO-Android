@@ -21,6 +21,8 @@ import androidx.compose.material.icons.filled.PlayCircleOutline
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -307,6 +309,19 @@ fun LiveFeedScreen() {
                         }
                         result
                     },
+                    onEditComment = { commentId, body ->
+                        PostsRepository.updateComment(commentId, body)
+                    },
+                    onDeleteComment = { commentId ->
+                        val result = PostsRepository.deleteComment(commentId)
+                        if (result.getOrDefault(false)) {
+                            posts = posts.map { item ->
+                                if (item.postId == post.postId) item.copy(commentCount = (item.commentCount - 1).coerceAtLeast(0))
+                                else item
+                            }
+                        }
+                        result
+                    },
                     onEdit = { content, audience ->
                         val result = PostsRepository.updatePost(post.postId, content, audience)
                         if (result.isSuccess && result.getOrDefault(false)) {
@@ -340,6 +355,8 @@ private fun LivePostCard(
     isOwnPost: Boolean,
     onLike: () -> Unit,
     onComment: suspend (String) -> Result<Unit>,
+    onEditComment: suspend (String, String) -> Result<Boolean>,
+    onDeleteComment: suspend (String) -> Result<Boolean>,
     onEdit: suspend (String, String) -> Result<Boolean>,
     onDelete: () -> Unit
 ) {
@@ -349,6 +366,12 @@ private fun LivePostCard(
     var commentsLoading by remember(post.postId) { mutableStateOf(false) }
     var commentsError by remember(post.postId) { mutableStateOf<String?>(null) }
     var submittingComment by remember(post.postId) { mutableStateOf(false) }
+    var editingCommentId by remember(post.postId) { mutableStateOf<String?>(null) }
+    var editingCommentDraft by remember(post.postId) { mutableStateOf("") }
+    var savingCommentEdit by remember(post.postId) { mutableStateOf(false) }
+    var commentToDelete by remember(post.postId) { mutableStateOf<NexoPostComment?>(null) }
+    var deletingComment by remember(post.postId) { mutableStateOf(false) }
+    var commentActionMenuId by remember(post.postId) { mutableStateOf<String?>(null) }
     var deleteMenu by remember(post.postId) { mutableStateOf(false) }
     var editDialog by remember(post.postId) { mutableStateOf(false) }
     var editDraft by remember(post.postId) { mutableStateOf(post.content) }
@@ -585,13 +608,91 @@ private fun LivePostCard(
                         ) {
                             items(comments, key = { it.commentId }) { comment ->
                                 Column(Modifier.fillMaxWidth()) {
-                                    Text(
-                                        comment.authorName.ifBlank { "NEXO member" } +
-                                            (if (comment.isOwnComment) " · You" else ""),
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 13.sp
-                                    )
-                                    Text(comment.body, fontSize = 14.sp)
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            comment.authorName.ifBlank { "NEXO member" } +
+                                                (if (comment.isOwnComment) " · You" else ""),
+                                            modifier = Modifier.weight(1f),
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 13.sp
+                                        )
+                                        if (comment.isOwnComment || isOwnPost) {
+                                            Box {
+                                                IconButton(
+                                                    onClick = { commentActionMenuId = comment.commentId },
+                                                    modifier = Modifier.size(32.dp)
+                                                ) {
+                                                    Icon(Icons.Default.MoreVert, contentDescription = "Comment options")
+                                                }
+                                                DropdownMenu(
+                                                    expanded = commentActionMenuId == comment.commentId,
+                                                    onDismissRequest = { commentActionMenuId = null }
+                                                ) {
+                                                    if (comment.isOwnComment) {
+                                                        DropdownMenuItem(
+                                                            text = { Text("Edit comment") },
+                                                            leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                                                            onClick = {
+                                                                editingCommentId = comment.commentId
+                                                                editingCommentDraft = comment.body
+                                                                commentActionMenuId = null
+                                                            }
+                                                        )
+                                                    }
+                                                    DropdownMenuItem(
+                                                        text = { Text("Delete comment") },
+                                                        leadingIcon = { Icon(Icons.Default.DeleteOutline, contentDescription = null) },
+                                                        onClick = {
+                                                            commentToDelete = comment
+                                                            commentActionMenuId = null
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if (editingCommentId == comment.commentId) {
+                                        OutlinedTextField(
+                                            value = editingCommentDraft,
+                                            onValueChange = { editingCommentDraft = it.take(2000) },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            minLines = 2,
+                                            maxLines = 4,
+                                            enabled = !savingCommentEdit
+                                        )
+                                        Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                                            TextButton(
+                                                onClick = { editingCommentId = null },
+                                                enabled = !savingCommentEdit
+                                            ) { Text("Cancel") }
+                                            TextButton(
+                                                onClick = {
+                                                    scope.launch {
+                                                        savingCommentEdit = true
+                                                        commentsError = null
+                                                        val result = onEditComment(comment.commentId, editingCommentDraft)
+                                                        if (result.getOrDefault(false)) {
+                                                            comments = comments.map {
+                                                                if (it.commentId == comment.commentId) it.copy(body = editingCommentDraft.trim()) else it
+                                                            }
+                                                            editingCommentId = null
+                                                        } else {
+                                                            commentsError = result.exceptionOrNull()?.message
+                                                                ?: "Comment could not be updated."
+                                                        }
+                                                        savingCommentEdit = false
+                                                    }
+                                                },
+                                                enabled = !savingCommentEdit && editingCommentDraft.isNotBlank() &&
+                                                    editingCommentDraft.trim() != comment.body
+                                            ) {
+                                                if (savingCommentEdit) CircularProgressIndicator(Modifier.size(15.dp), strokeWidth = 2.dp)
+                                                else Text("Save")
+                                            }
+                                        }
+                                    } else {
+                                        Text(comment.body, fontSize = 14.sp)
+                                    }
                                     Text(
                                         comment.createdAt.replace("T", " ").take(16),
                                         fontSize = 10.sp,
@@ -639,6 +740,42 @@ private fun LivePostCard(
             },
             dismissButton = {
                 TextButton(onClick = { commentDialog = false }, enabled = !submittingComment) { Text("Close") }
+            }
+        )
+    }
+
+    if (commentToDelete != null) {
+        AlertDialog(
+            onDismissRequest = { if (!deletingComment) commentToDelete = null },
+            title = { Text("Delete comment?") },
+            text = { Text("This comment will be removed from the post.") },
+            confirmButton = {
+                TextButton(
+                    enabled = !deletingComment,
+                    onClick = {
+                        val selected = commentToDelete ?: return@TextButton
+                        scope.launch {
+                            deletingComment = true
+                            commentsError = null
+                            val result = onDeleteComment(selected.commentId)
+                            if (result.getOrDefault(false)) {
+                                comments = comments.filterNot { it.commentId == selected.commentId }
+                                if (editingCommentId == selected.commentId) editingCommentId = null
+                                commentToDelete = null
+                            } else {
+                                commentsError = result.exceptionOrNull()?.message
+                                    ?: "Comment could not be deleted."
+                            }
+                            deletingComment = false
+                        }
+                    }
+                ) {
+                    if (deletingComment) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    else Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { commentToDelete = null }, enabled = !deletingComment) { Text("Cancel") }
             }
         )
     }
