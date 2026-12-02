@@ -47,7 +47,7 @@ object NotificationPreferencesRepository {
         } catch (e: Exception) {
             NexoNotificationPreferencesResult(
                 success = false,
-                error = e.message ?: "Notification preferences could not be loaded."
+                error = nexoSafeMessagingError(e.message, "Notification preferences could not be loaded.")
             )
         }
     }
@@ -76,7 +76,7 @@ object NotificationPreferencesRepository {
             ).decodeAs<NexoNotificationPreferences>()
             NexoNotificationPreferencesResult(success = true, data = updated)
         } catch (e: Exception) {
-            NexoNotificationPreferencesResult(success = false, error = e.message ?: "Quiet hours could not be saved.")
+            NexoNotificationPreferencesResult(success = false, error = nexoSafeMessagingError(e.message, "Quiet hours could not be saved."))
         }
     }
 
@@ -126,7 +126,7 @@ object NotificationPreferencesRepository {
         } catch (e: Exception) {
             NexoNotificationPreferencesResult(
                 success = false,
-                error = e.message ?: "Your notification preference could not be saved."
+                error = nexoSafeMessagingError(e.message, "Your notification preference could not be saved.")
             )
         }
     }
