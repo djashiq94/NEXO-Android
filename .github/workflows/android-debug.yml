@@ -31,12 +31,12 @@ jobs:
 
       - name: Install Android packages
         run: |
-          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          sdkmanager "platform-tools" "platforms;android-37" "build-tools;36.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: '8.11.1'
+          gradle-version: '9.5.0'
 
       - name: Verify project files
         run: |
@@ -58,8 +58,7 @@ jobs:
           test -f app/src/main/res/drawable-nodpi/ic_launcher_foreground.png
           test -f app/src/main/res/values/nexo_icon_colors.xml
 
-          echo "NEXO icon resources installed successfully."
-
+          echo "NEXO launcher icon resources verified."
 
       - name: Validate Android XML files
         run: |
@@ -67,9 +66,7 @@ jobs:
           import pathlib
           import xml.etree.ElementTree as ET
 
-          files = [
-              pathlib.Path("app/src/main/AndroidManifest.xml")
-          ]
+          files = [pathlib.Path("app/src/main/AndroidManifest.xml")]
           files += list(pathlib.Path("app/src/main/res").rglob("*.xml"))
 
           for file in files:
@@ -78,7 +75,6 @@ jobs:
 
           print("All Android XML files are valid.")
           PY
-
 
       - name: Build APK with Kotlin diagnostics
         id: build
@@ -91,7 +87,6 @@ jobs:
 
           echo "BUILD_STATUS=$BUILD_STATUS"
           echo "========== KOTLIN COMPILATION ERRORS =========="
-
           grep -n -E '(^e: |\.kt:[0-9]+:[0-9]+: error:|Unresolved reference|Expecting|Type mismatch|Overload resolution ambiguity)' build-log.txt || true
 
           exit "$BUILD_STATUS"
@@ -123,4 +118,3 @@ jobs:
             echo "NEXO APK build failed. Download NEXO-build-log to inspect the error."
             exit 1
           fi
-          
