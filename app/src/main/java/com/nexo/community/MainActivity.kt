@@ -544,7 +544,7 @@ private fun NexoApp(
                             !editingPrivacySettings
                         ) {
                             NavigationBar {
-                                listOf(Tab.Profile, Tab.Notifications, Tab.Friends, Tab.Messages, Tab.More).forEach { tab ->
+                                listOf(Tab.Home, Tab.Friends, Tab.Messages, Tab.Groups, Tab.Profile).forEach { tab ->
                                     NavigationBarItem(
                                         selected = tab != Tab.More && selected == tab,
                                         onClick = {
@@ -1252,17 +1252,18 @@ private fun NexoTopBar(
                 onDismissRequest = { onMoreMenuExpandedChange(false) }
             ) {
                 DropdownMenuItem(
-                    text = { Text("Home") },
-                    leadingIcon = { Icon(Icons.Default.Home, null) },
-                    onClick = { onNavigate(Tab.Home) }
+                    text = { Text("Discover people") },
+                    leadingIcon = { Icon(Icons.Default.Explore, null) },
+                    onClick = { onNavigate(Tab.Discover) }
                 )
                 DropdownMenuItem(
-                    text = { Text("Groups") },
-                    leadingIcon = { Icon(Icons.Default.Groups, null) },
-                    onClick = { onNavigate(Tab.Groups) }
+                    text = { Text("Notifications") },
+                    leadingIcon = { Icon(Icons.Default.Notifications, null) },
+                    onClick = { onNavigate(Tab.Notifications) }
                 )
+                HorizontalDivider()
                 DropdownMenuItem(
-                    text = { Text("Settings") },
+                    text = { Text("Settings & privacy") },
                     leadingIcon = { Icon(Icons.Default.Settings, null) },
                     onClick = { onNavigate(Tab.Settings) }
                 )
