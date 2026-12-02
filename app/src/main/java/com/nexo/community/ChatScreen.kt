@@ -1549,6 +1549,8 @@ fun ChatScreen(
     LaunchedEffect(conversationId, currentUserId, isBroadcastChannel) {
         if (isBroadcastChannel) return@LaunchedEffect
         val myUserId = currentUserId ?: return@LaunchedEffect
+        val typingTraceId = NexoDiagnostics.beginAction("Chat", "Subscribe typing realtime channel")
+        NexoDiagnostics.expect(typingTraceId, "typing_channel_subscribed", 15000L)
         val channel = NexoSupabase.client.channel("nexo:typing:$conversationId") {
             isPrivate = true
             broadcast {
@@ -1558,6 +1560,7 @@ fun ChatScreen(
         val collector = launch {
             channel.broadcastFlow<NexoTypingPayload>("typing").collect { payload ->
                 if (payload.userId != myUserId) {
+                    NexoDiagnostics.record("typing_event_received", "is_typing=${payload.isTyping}")
                     if (payload.isTyping) {
                         typingUsers[payload.userId] = System.currentTimeMillis()
                     } else {
@@ -1569,11 +1572,15 @@ fun ChatScreen(
 
         try {
             channel.subscribe(blockUntilSubscribed = true)
+            NexoDiagnostics.received(typingTraceId, "typing_channel_subscribed", "subscription=active")
+            NexoDiagnostics.actionResult(typingTraceId, "subscribed")
             typingChannel = channel
             awaitCancellation()
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            NexoDiagnostics.actionResult(typingTraceId, "subscription_failed")
+            NexoDiagnostics.record("typing_channel_subscription_failed", "Typing realtime subscription failed.", error)
             typingUsers.clear()
         } finally {
             typingStopJob?.cancel()
@@ -1619,7 +1626,9 @@ fun ChatScreen(
                 scope.launch {
                     try {
                         channel.broadcast("typing", typingPayloadJson(myUserId, true))
-                    } catch (_: Exception) {
+                        NexoDiagnostics.record("typing_broadcast_sent", "is_typing=true")
+                    } catch (error: Exception) {
+                        NexoDiagnostics.record("typing_broadcast_failed", "is_typing=true", error)
                         // Typing is best-effort and must not interrupt messaging.
                     }
                 }
@@ -1629,7 +1638,9 @@ fun ChatScreen(
                 isTypingBroadcastActive = false
                 try {
                     channel.broadcast("typing", typingPayloadJson(myUserId, false))
-                } catch (_: Exception) {
+                    NexoDiagnostics.record("typing_broadcast_sent", "is_typing=false")
+                } catch (error: Exception) {
+                    NexoDiagnostics.record("typing_broadcast_failed", "is_typing=false", error)
                     // Typing is best-effort and must not interrupt messaging.
                 }
             }
@@ -1638,7 +1649,9 @@ fun ChatScreen(
             scope.launch {
                 try {
                     channel.broadcast("typing", typingPayloadJson(myUserId, false))
-                } catch (_: Exception) {
+                    NexoDiagnostics.record("typing_broadcast_sent", "is_typing=false")
+                } catch (error: Exception) {
+                    NexoDiagnostics.record("typing_broadcast_failed", "is_typing=false", error)
                     // Typing is best-effort and must not interrupt messaging.
                 }
             }
