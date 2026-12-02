@@ -71,10 +71,11 @@ object CallDiagnostics {
         )
         lines.asSequence()
             .filter { relevant.containsMatchIn(it) }
+            .toList()
             .takeLast(120)
             .map { line ->
                 sensitive.replace(jwt.replace(line) { "[REDACTED_JWT]" }) {
-                    "${it.groupValues[1]}${it.groupValues[2]}[REDACTED]"
+                    "${it.groupValues[1]}=[REDACTED]"
                 }.take(500)
             }
             .toList()
