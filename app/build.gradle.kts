@@ -67,11 +67,12 @@ dependencies {
     implementation("io.github.jan-tennert.supabase:functions-kt")
 
     // Cloudflare RealtimeKit audio/video calling UI
-    implementation("com.cloudflare.realtimekit:ui-android:1.1.0")
+    implementation("com.cloudflare.realtimekit:ui-android:3.2.0")
+    // Explicitly use the latest compatible Android Core patch release.
+    implementation("com.cloudflare.realtimekit:core-android:3.3.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 
-    // Keep every Ktor module on one version. Supabase uses Ktor 3.0.1 while
-    // RealtimeKit 2.1.0 declares 3.0.0 for its WebSocket/OkHttp modules.
+    // Keep every Ktor module aligned across Supabase and RealtimeKit.
     implementation(platform("io.ktor:ktor-bom:3.0.1"))
     implementation("io.ktor:ktor-client-android:3.0.1")
 
