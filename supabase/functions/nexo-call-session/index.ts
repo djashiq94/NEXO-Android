@@ -112,6 +112,14 @@ Deno.serve(async (request: Request) => {
         const peerId = memberIds.find((id) => id !== userId);
         if (!peerId) return json({ error: "Call participant unavailable." }, 400);
 
+        // One-to-one calls are limited to established friends. Accepted
+        // message requests alone do not grant permission to call.
+        const { data: friendship } = await admin.from("friendships")
+          .select("id")
+          .or(`and(user_one_id.eq.${userId},user_two_id.eq.${peerId}),and(user_one_id.eq.${peerId},user_two_id.eq.${userId})`)
+          .limit(1);
+        if (!friendship?.length) return json({ error: "One-to-one calls are available between friends only." }, 403);
+
         const { data: blocks } = await admin.from("user_blocks")
           .select("blocker_id, blocked_id")
           .or(`and(blocker_id.eq.${userId},blocked_id.eq.${peerId}),and(blocker_id.eq.${peerId},blocked_id.eq.${userId})`);
