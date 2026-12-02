@@ -695,7 +695,6 @@ fun ChatScreen(
     val context = LocalContext.current
     var isStartingCall by remember(conversationId) { mutableStateOf(false) }
     var incomingCall by remember(conversationId) { mutableStateOf<NexoCallSessionRow?>(null) }
-    var activeCallId by remember(conversationId) { mutableStateOf<String?>(null) }
     var pendingCallAction by remember(conversationId) { mutableStateOf<PendingCallAction?>(null) }
 
     fun openCallUi(result: NexoCallResult) {
@@ -709,13 +708,9 @@ fun ChatScreen(
             return
         }
         try {
-            activeCallId = callId
             CallDiagnostics.record("call_ui_launch_begin", "Launching provider UI for call_type=$type.")
             launchNexoRealtimeKitMeeting(context, token, type) {
-                scope.launch {
-                    CallRepository.endCall(callId)
-                    if (activeCallId == callId) activeCallId = null
-                }
+                CallRepository.endCallInBackground(callId)
             }
         } catch (error: Exception) {
             android.util.Log.e(
@@ -728,8 +723,7 @@ fun ChatScreen(
                     .getInstance()
                     .recordException(error)
             }
-            activeCallId = null
-            scope.launch { CallRepository.endCall(callId) }
+            CallRepository.endCallInBackground(callId)
             errorMessage = error.message?.takeIf { it.isNotBlank() }
                 ?: "Unable to open the calling screen. Check your camera and microphone permissions."
         }
