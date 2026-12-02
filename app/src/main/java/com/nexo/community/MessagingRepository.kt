@@ -346,8 +346,13 @@ object MessagingRepository {
         conversationId: String,
         message: String
     ): NexoMessagingResult<String> {
+        val diagnosticActionId = NexoDiagnostics.beginAction("Chat", "Send message")
+        val operationStartedAt = android.os.SystemClock.elapsedRealtime()
+        NexoDiagnostics.operationStarted(diagnosticActionId, "rpc", "nexo_messaging_send_text")
+        NexoDiagnostics.expect(diagnosticActionId, "message_send_result", 20000L)
         return try {
             if (currentUserId() == null) {
+                NexoDiagnostics.actionResult(diagnosticActionId, "blocked", "reason=not_authenticated")
                 return NexoMessagingResult(
                     success = false,
                     error = "Please sign in again."
@@ -380,11 +385,17 @@ object MessagingRepository {
                 )
                 .decodeAs<String>()
 
+            NexoDiagnostics.received(diagnosticActionId, "message_send_result", "success=true; duration_ms=${android.os.SystemClock.elapsedRealtime() - operationStartedAt}")
+            NexoDiagnostics.databaseResult(diagnosticActionId, "messages", "RPC_INSERT", true, 1, android.os.SystemClock.elapsedRealtime() - operationStartedAt)
+            NexoDiagnostics.actionResult(diagnosticActionId, "succeeded", "duration_ms=${android.os.SystemClock.elapsedRealtime() - operationStartedAt}")
             NexoMessagingResult(
                 success = true,
                 data = messageId
             )
         } catch (e: Exception) {
+            NexoDiagnostics.received(diagnosticActionId, "message_send_result", "success=false; duration_ms=${android.os.SystemClock.elapsedRealtime() - operationStartedAt}")
+            NexoDiagnostics.databaseResult(diagnosticActionId, "messages", "RPC_INSERT", false, null, android.os.SystemClock.elapsedRealtime() - operationStartedAt, error = e)
+            NexoDiagnostics.actionResult(diagnosticActionId, "failed", "duration_ms=${android.os.SystemClock.elapsedRealtime() - operationStartedAt}")
             NexoMessagingResult(
                 success = false,
                 error = nexoSafeMessagingError(e.message, "Unable to send message.")
