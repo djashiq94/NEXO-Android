@@ -26,6 +26,10 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 @Serializable
 data class NexoCallActionResponse(
@@ -64,6 +68,13 @@ data class NexoCallResult(
 
 object CallRepository {
     private val responseJson = Json { ignoreUnknownKeys = true }
+    // Call teardown can arrive after ChatScreen leaves composition, so it must not
+    // depend on a rememberCoroutineScope owned by that screen.
+    private val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    fun endCallInBackground(callId: String) {
+        cleanupScope.launch { endCall(callId) }
+    }
 
     private suspend fun invoke(
         action: String,
