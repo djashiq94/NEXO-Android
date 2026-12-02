@@ -48,6 +48,7 @@ This is a live, incrementally developed application—not the original starter p
 - Notification preference repository and settings UI, including message/group/friend-request/reaction/comment preferences and quiet-hours schedule controls.
 - Home connected to a Supabase-backed post feed: text/caption creation, visibility, load/refresh, reaction and delete.
 - Post comment submission and comment-list retrieval UI; comment retrieval uses the `nexo_posts_get_comments` RPC.
+- Post-media upload registration now performs best-effort deletion of a newly uploaded object if metadata registration fails. Storage RLS permits deletion only when the object belongs to the signed-in user and is not registered to any post; registered media remains protected by the existing author/post rule. The live helper and policy were deployed; runtime upload-failure testing remains pending.
 - Post photo/video attachments implemented in source: a dedicated private `nexo-post-media` bucket, up to 10 JPEG/PNG/WebP images or MP4 videos per post (enforced by a database unique index), 25 MB per file, draft-to-publish flow, metadata registration RPCs and audience-checked signed media URLs. Two-account upload/view authorization testing remains pending; physical storage cleanup on post deletion and abandoned-upload cleanup are separate follow-up work.
 - Presence lifecycle integration and Firebase Cloud Messaging device-token integration.
 
