@@ -131,6 +131,15 @@ private fun formatLastSeen(value: String?): String {
     }
 }
 
+private fun chatThemePalette(theme: String): Triple<Color, Color, Color> = when (theme) {
+    "ocean" -> Triple(Color(0xFF176B87), Color(0xFFDDF4F7), Color(0xFFEAF7FA))
+    "forest" -> Triple(Color(0xFF2F6B4F), Color(0xFFE3F2E8), Color(0xFFF0F7F1))
+    "sunset" -> Triple(Color(0xFFC65D3A), Color(0xFFFBE8DF), Color(0xFFFFF5EF))
+    "lavender" -> Triple(Color(0xFF7652D6), Color(0xFFEEE8FF), Color(0xFFF7F4FF))
+    "midnight" -> Triple(Color(0xFF24324A), Color(0xFF3C4A63), Color(0xFF111827))
+    else -> Triple(Color(0xFF356AE6), Color(0xFFE8ECF4), Color.Transparent)
+}
+
 private fun formatMessageTime(createdAt: String?): String {
     if (createdAt.isNullOrBlank()) return ""
 
@@ -578,6 +587,10 @@ fun ChatScreen(
     var showDisappearingTimerDialog by remember(conversationId) {
         mutableStateOf(false)
     }
+    var chatTheme by remember(conversationId) { mutableStateOf("default") }
+    var selectedChatTheme by remember(conversationId) { mutableStateOf("default") }
+    var showChatThemeDialog by remember(conversationId) { mutableStateOf(false) }
+    var isUpdatingChatTheme by remember(conversationId) { mutableStateOf(false) }
     var isUpdatingDisappearingTimer by remember(conversationId) {
         mutableStateOf(false)
     }
@@ -1341,6 +1354,8 @@ fun ChatScreen(
 
     LaunchedEffect(conversationId) {
         loadConversation()
+        val themeResult = MessagingRepository.loadConversationChatTheme(conversationId)
+        if (themeResult.success) chatTheme = themeResult.data ?: "default"
     }
 
     LaunchedEffect(conversationId) {
@@ -1584,10 +1599,15 @@ fun ChatScreen(
         }
     }
 
+    val activeChatPalette = chatThemePalette(chatTheme)
+    val ownBubbleColor = activeChatPalette.first
+    val otherBubbleColor = if (chatTheme == "default") MaterialTheme.colorScheme.surfaceVariant else activeChatPalette.second
+    val chatCanvasColor = if (chatTheme == "default") MaterialTheme.colorScheme.background else activeChatPalette.third
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(chatCanvasColor)
     ) {
 
         Row(
@@ -1684,6 +1704,14 @@ fun ChatScreen(
                     expanded = showConversationMenu,
                     onDismissRequest = { showConversationMenu = false }
                 ) {
+                    DropdownMenuItem(
+                        text = { Text("Chat theme") },
+                        onClick = {
+                            selectedChatTheme = chatTheme
+                            showChatThemeDialog = true
+                            showConversationMenu = false
+                        }
+                    )
                     if (!isGroupConversation || canPinGroupMessages) {
                         DropdownMenuItem(
                             text = { Text("Disappearing messages") },
@@ -1978,11 +2006,7 @@ fun ChatScreen(
                                         )
                                         .widthIn(max = 300.dp)
                                         .background(
-                                            color = if (isMine) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.surfaceVariant
-                                            },
+                                            color = if (isMine) ownBubbleColor else otherBubbleColor,
                                             shape = RoundedCornerShape(
                                                 topStart = 17.dp,
                                                 topEnd = 17.dp,
@@ -2968,6 +2992,57 @@ fun ChatScreen(
                     TextButton(onClick = { deletingMessage = null }) { Text("Cancel") }
                 }
             }
+        )
+    }
+
+    if (showChatThemeDialog) {
+        val themeOptions = listOf(
+            "default" to "Default", "ocean" to "Ocean", "forest" to "Forest",
+            "sunset" to "Sunset", "lavender" to "Lavender", "midnight" to "Midnight"
+        )
+        AlertDialog(
+            onDismissRequest = { if (!isUpdatingChatTheme) showChatThemeDialog = false },
+            title = { Text("Chat theme") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("This changes the chat appearance only on your account.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    themeOptions.forEach { (value, label) ->
+                        val preview = chatThemePalette(value)
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (selectedChatTheme == value) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clickable(enabled = !isUpdatingChatTheme) { selectedChatTheme = value }.padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(modifier = Modifier.size(28.dp), shape = RoundedCornerShape(9.dp), color = if (value == "default") MaterialTheme.colorScheme.primary else preview.first) { }
+                                Spacer(Modifier.width(12.dp))
+                                Text(label, modifier = Modifier.weight(1f))
+                                RadioButton(selected = selectedChatTheme == value, onClick = { selectedChatTheme = value }, enabled = !isUpdatingChatTheme)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !isUpdatingChatTheme, onClick = {
+                    scope.launch {
+                        isUpdatingChatTheme = true
+                        val result = MessagingRepository.setConversationChatTheme(conversationId, selectedChatTheme)
+                        if (result.success && result.data == true) {
+                            chatTheme = selectedChatTheme
+                            statusMessage = "Chat theme updated on your account."
+                            showChatThemeDialog = false
+                        } else errorMessage = safeError(result.error, "Chat theme could not be updated.")
+                        isUpdatingChatTheme = false
+                    }
+                }) {
+                    if (isUpdatingChatTheme) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Text("Apply")
+                }
+            },
+            dismissButton = { TextButton(enabled = !isUpdatingChatTheme, onClick = { showChatThemeDialog = false }) { Text("Cancel") } }
         )
     }
 
