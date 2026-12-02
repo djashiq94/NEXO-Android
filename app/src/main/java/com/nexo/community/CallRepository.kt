@@ -96,7 +96,7 @@ object CallRepository {
             runCatching {
                 com.google.firebase.crashlytics.FirebaseCrashlytics
                     .getInstance()
-                    .recordException(error)
+                    .recordException(IllegalStateException("RealtimeKit meeting join failed: ${error.message}"))
             }
             NexoCallResult(
                 success = false,
@@ -231,7 +231,7 @@ fun launchNexoRealtimeKitMeeting(
             override fun onMeetingRoomJoinFailed(error: MeetingError) {
                 Log.e(
                     "NEXO_CALL",
-                    "RealtimeKit meeting join failed: ${error.message}; details=${error.details}"
+                    "RealtimeKit meeting join failed: ${error.message}; error=${error}"
                 )
                 runCatching {
                     com.google.firebase.crashlytics.FirebaseCrashlytics
