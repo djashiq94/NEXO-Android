@@ -10,6 +10,7 @@ import kotlinx.serialization.json.put
 data class NexoNotificationPreferences(
     @SerialName("messages_enabled") val messagesEnabled: Boolean = true,
     @SerialName("group_notifications_enabled") val groupNotificationsEnabled: Boolean = true,
+    @SerialName("calls_enabled") val callsEnabled: Boolean = true,
     @SerialName("friend_requests_enabled") val friendRequestsEnabled: Boolean = true,
     @SerialName("reactions_enabled") val reactionsEnabled: Boolean = true,
     @SerialName("comments_enabled") val commentsEnabled: Boolean = true,
@@ -87,6 +88,7 @@ object NotificationPreferencesRepository {
         val allowed = setOf(
             "messages_enabled",
             "group_notifications_enabled",
+            "calls_enabled",
             "friend_requests_enabled",
             "reactions_enabled",
             "comments_enabled",
