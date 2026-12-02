@@ -17,8 +17,8 @@ android {
         applicationId = "com.nexo.community"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.2.1"
     }
 
     buildFeatures {
@@ -75,7 +75,7 @@ dependencies {
 
     // Keep every Ktor module aligned across Supabase and RealtimeKit.
     implementation(platform("io.ktor:ktor-bom:3.0.1"))
-    implementation("io.ktor:ktor-client-okhttp:3.0.1")
+    implementation("io.ktor:ktor-client-cio:3.0.1")
 
     // Firebase Cloud Messaging and Crashlytics
     implementation(platform("com.google.firebase:firebase-bom:34.0.0"))
