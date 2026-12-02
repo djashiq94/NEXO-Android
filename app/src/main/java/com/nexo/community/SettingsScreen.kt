@@ -15,6 +15,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 
 @Composable
 fun SettingsScreen(
@@ -29,6 +31,9 @@ fun SettingsScreen(
     onOpenPrivacySettings: () -> Unit = {}
 ) {
     var showLogoutDialog by remember { mutableStateOf(false) }
+    var showCallDiagnostics by remember { mutableStateOf(false) }
+    var diagnosticText by remember { mutableStateOf(CallDiagnostics.exportText()) }
+    val clipboardManager = LocalClipboardManager.current
 
     Column(
         modifier = Modifier
@@ -73,6 +78,18 @@ fun SettingsScreen(
                     onCheckedChange = onDarkModeChange
                 )
             }
+        }
+
+        SettingsSection(title = "Calling diagnostics") {
+            SettingsItem(
+                icon = Icons.Default.BugReport,
+                title = "RealtimeKit diagnostics",
+                description = "View and copy the latest audio/video call connection events.",
+                onClick = {
+                    diagnosticText = CallDiagnostics.exportText()
+                    showCallDiagnostics = true
+                }
+            )
         }
 
         NotificationPreferencesSection()
@@ -147,6 +164,58 @@ fun SettingsScreen(
                 }
             )
         }
+    }
+
+    if (showCallDiagnostics) {
+        AlertDialog(
+            onDismissRequest = { showCallDiagnostics = false },
+            title = { Text("RealtimeKit diagnostics") },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text(
+                        "Make one test call, return here, then tap Refresh. Copy the report and share it for troubleshooting.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text(
+                            text = diagnosticText,
+                            modifier = Modifier.padding(10.dp),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    clipboardManager.setText(AnnotatedString(diagnosticText))
+                }) { Text("Copy report") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        CallDiagnostics.clear()
+                        diagnosticText = CallDiagnostics.exportText()
+                    }) { Text("Clear") }
+                    TextButton(onClick = {
+                        diagnosticText = CallDiagnostics.exportText()
+                    }) { Text("Refresh") }
+                    TextButton(onClick = {
+                        showCallDiagnostics = false
+                    }) { Text("Close") }
+                }
+            }
+        )
     }
 
     if (showLogoutDialog) {
