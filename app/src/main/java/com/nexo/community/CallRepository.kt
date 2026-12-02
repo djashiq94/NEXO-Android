@@ -1,0 +1,177 @@
+package com.nexo.community
+
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import com.cloudflare.realtimekit.models.RtkMeetingInfo
+import com.cloudflare.realtimekit.ui.RealtimeKitUIBuilder
+import com.cloudflare.realtimekit.ui.RealtimeKitUIInfo
+import io.github.jan.supabase.functions.functions
+import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.query.Order
+import io.ktor.client.statement.bodyAsText
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+@Serializable
+data class NexoCallActionResponse(
+    @SerialName("call_id") val callId: String? = null,
+    @SerialName("call_type") val callType: String? = null,
+    @SerialName("auth_token") val authToken: String? = null,
+    val success: Boolean? = null,
+    val error: String? = null
+)
+
+@Serializable
+data class NexoCallParticipantRow(
+    val id: String,
+    @SerialName("call_id") val callId: String,
+    @SerialName("user_id") val userId: String,
+    val status: String,
+    @SerialName("invited_at") val invitedAt: String? = null
+)
+
+@Serializable
+data class NexoCallSessionRow(
+    val id: String,
+    @SerialName("conversation_id") val conversationId: String,
+    @SerialName("call_type") val callType: String,
+    val status: String,
+    @SerialName("created_at") val createdAt: String
+)
+
+data class NexoCallResult(
+    val success: Boolean,
+    val callId: String? = null,
+    val callType: String? = null,
+    val authToken: String? = null,
+    val error: String? = null
+)
+
+object CallRepository {
+    private val responseJson = Json { ignoreUnknownKeys = true }
+
+    private suspend fun invoke(
+        action: String,
+        callId: String? = null,
+        conversationId: String? = null,
+        callType: String? = null
+    ): NexoCallResult {
+        return try {
+            val response = NexoSupabase.client.functions.invoke(
+                function = "nexo-call-session",
+                body = buildJsonObject {
+                    put("action", action)
+                    callId?.let { put("call_id", it) }
+                    conversationId?.let { put("conversation_id", it) }
+                    callType?.let { put("call_type", it) }
+                }
+            )
+            val payload = responseJson.decodeFromString<NexoCallActionResponse>(
+                response.bodyAsText()
+            )
+            if (!payload.error.isNullOrBlank()) {
+                NexoCallResult(success = false, error = payload.error)
+            } else {
+                NexoCallResult(
+                    success = payload.success == true || !payload.authToken.isNullOrBlank(),
+                    callId = payload.callId,
+                    callType = payload.callType,
+                    authToken = payload.authToken
+                )
+            }
+        } catch (_: Exception) {
+            NexoCallResult(
+                success = false,
+                error = "Calling is temporarily unavailable. Please try again."
+            )
+        }
+    }
+
+    suspend fun startCall(conversationId: String, callType: String): NexoCallResult =
+        invoke(
+            action = "start",
+            conversationId = conversationId,
+            callType = callType
+        )
+
+    suspend fun joinCall(callId: String): NexoCallResult =
+        invoke(action = "join", callId = callId)
+
+    suspend fun declineCall(callId: String): NexoCallResult =
+        invoke(action = "decline", callId = callId)
+
+    suspend fun endCall(callId: String): NexoCallResult =
+        invoke(action = "end", callId = callId)
+
+    suspend fun loadIncomingCall(conversationId: String): NexoCallSessionRow? {
+        val userId = MessagingRepository.currentUserId() ?: return null
+        return try {
+            val invitations = NexoSupabase.client.postgrest
+                .from("call_participants")
+                .select {
+                    filter {
+                        eq("user_id", userId)
+                        eq("status", "invited")
+                    }
+                    order("invited_at", Order.DESCENDING)
+                    limit(10)
+                }
+                .decodeList<NexoCallParticipantRow>()
+
+            val callIds = invitations.map { it.callId }.distinct()
+            if (callIds.isEmpty()) return null
+
+            NexoSupabase.client.postgrest
+                .from("call_sessions")
+                .select {
+                    filter {
+                        isIn("id", callIds)
+                        eq("conversation_id", conversationId)
+                        eq("status", "ringing")
+                    }
+                    order("created_at", Order.DESCENDING)
+                    limit(1)
+                }
+                .decodeList<NexoCallSessionRow>()
+                .firstOrNull()
+                ?.takeIf {
+                    runCatching {
+                        java.time.Instant.parse(it.createdAt)
+                            .isAfter(java.time.Instant.now().minusSeconds(90))
+                    }.getOrDefault(false)
+                }
+        } catch (_: Exception) {
+            null
+        }
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+fun launchNexoRealtimeKitMeeting(
+    context: Context,
+    authToken: String,
+    callType: String
+) {
+    val activity = context.findActivity()
+        ?: throw IllegalStateException("Unable to open the calling screen.")
+
+    val meetingInfo = RtkMeetingInfo(
+        authToken = authToken,
+        enableAudio = true,
+        enableVideo = callType == "video"
+    )
+    val uiKitInfo = RealtimeKitUIInfo(
+        activity = activity,
+        rtkMeetingInfo = meetingInfo
+    )
+    RealtimeKitUIBuilder.build(uiKitInfo).startMeeting()
+}
