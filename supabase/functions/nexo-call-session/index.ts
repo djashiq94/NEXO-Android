@@ -295,9 +295,6 @@ Deno.serve(async (request: Request) => {
 
     if (action === "decline") {
       if (participant.status !== "invited") return json({ error: "This invitation is no longer pending." }, 409);
-      await admin.from("call_participants")
-        .update({ status: "declined", left_at: new Date().toISOString() })
-        .eq("id", participant.id);
       if (!["ringing", "active"].includes(call.status)) {
         return json({ error: "This call has already ended." }, 409);
       }
@@ -402,11 +399,27 @@ Deno.serve(async (request: Request) => {
           console.warn("Call state ended; provider meeting cleanup did not complete.");
         }
       } else {
-        const { error: leaveError } = await admin.from("call_participants")
-          .update({ status: "left", left_at: now })
-          .eq("id", participant.id)
-          .in("status", ["invited", "joined"]);
+        const { data: leaveResult, error: leaveError } = await admin.rpc(
+          "nexo_call_participant_leave",
+          { p_call_id: callId, p_user_id: userId },
+        );
         if (leaveError) throw leaveError;
+        if (!leaveResult?.success) {
+          return json({ error: "This call is no longer active." }, 409);
+        }
+        if (leaveResult.call_status === "ended") {
+          try {
+            const accountId = env("CLOUDFLARE_ACCOUNT_ID");
+            const appId = env("CLOUDFLARE_REALTIMEKIT_APP_ID");
+            await cloudflareRequest(
+              `/accounts/${accountId}/realtime/kit/${appId}/meetings/${call.provider_meeting_id}`,
+              "PATCH",
+              { status: "INACTIVE" },
+            );
+          } catch (_) {
+            console.warn("Last participant left; provider meeting cleanup did not complete.");
+          }
+        }
       }
       return json({ success: true });
     }
