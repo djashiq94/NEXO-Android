@@ -4,6 +4,8 @@ import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.put
 
 @Serializable
@@ -39,6 +41,23 @@ data class NexoFriendListMember(
     val isFollowedBy: Boolean = false
 )
 
+@Serializable
+data class NexoCustomFriendAudienceMember(
+    @SerialName("user_id")
+    val userId: String,
+    @SerialName("member_id")
+    val memberId: Long,
+    val username: String? = null,
+    @SerialName("first_name")
+    val firstName: String? = null,
+    @SerialName("last_name")
+    val lastName: String? = null,
+    @SerialName("profile_photo_url")
+    val profilePhotoUrl: String? = null,
+    @SerialName("is_selected")
+    val isSelected: Boolean = false
+)
+
 data class NexoFriendsResult(
     val success: Boolean,
     val friends: List<NexoFriendListMember> = emptyList(),
@@ -46,6 +65,48 @@ data class NexoFriendsResult(
 )
 
 object FriendsRepository {
+
+    suspend fun loadAllCustomFriendAudienceMembers(): List<NexoCustomFriendAudienceMember> {
+        val allMembers = mutableListOf<NexoCustomFriendAudienceMember>()
+        var offset = 0
+        val pageSize = 100
+
+        while (true) {
+            val page = NexoSupabase.client.postgrest
+                .rpc(
+                    function = "nexo_friend_list_custom_audience_list",
+                    parameters = buildJsonObject {
+                        put("p_limit", pageSize)
+                        put("p_offset", offset)
+                    }
+                )
+                .decodeList<NexoCustomFriendAudienceMember>()
+
+            allMembers.addAll(page)
+            if (page.size < pageSize) break
+            offset += page.size
+        }
+
+        return allMembers
+    }
+
+    suspend fun saveCustomFriendListAudience(selectedUserIds: Set<String>) {
+        require(selectedUserIds.size <= 500) {
+            "You can select up to 500 friends."
+        }
+
+        NexoSupabase.client.postgrest.rpc(
+            function = "nexo_friend_list_custom_audience_save",
+            parameters = buildJsonObject {
+                put(
+                    "p_viewer_user_ids",
+                    buildJsonArray {
+                        selectedUserIds.sorted().forEach { add(JsonPrimitive(it)) }
+                    }
+                )
+            }
+        )
+    }
 
     suspend fun loadMyFriends(
         limit: Int = 50,
