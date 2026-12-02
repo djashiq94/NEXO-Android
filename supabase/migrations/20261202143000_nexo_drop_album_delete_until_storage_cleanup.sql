@@ -1,0 +1,1 @@
+drop function if exists public.nexo_albums_delete(uuid);
