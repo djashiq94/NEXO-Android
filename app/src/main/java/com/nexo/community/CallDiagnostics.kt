@@ -160,6 +160,9 @@ object NexoDiagnostics {
             appendLine("App version: $appVersion")
             appendLine("Events: ${snapshot.size} (persistent local history)")
             appendLine("Privacy: credentials, personal values and message contents are redacted/not collected.")
+            appendLine("Coverage: explicitly instrumented user actions and expected events; not every UI control is instrumented yet.")
+            appendLine("Database audit: authenticated writes on 141 existing public tables; service-role/background writes without auth.uid are excluded.")
+            appendLine("Missing-event alerts: emitted only for expected events registered by instrumented flows.")
             appendLine()
             snapshot.forEach { appendLine(it) }
             appendLine()
