@@ -228,6 +228,29 @@ data class NexoInboxConversationRow(
     val lastMessageCreatedAt: String? = null
 )
 
+@Serializable
+data class NexoConversationAlbumRow(
+    val id: String,
+    @SerialName("conversation_id") val conversationId: String,
+    val title: String,
+    @SerialName("created_by") val createdBy: String,
+    @SerialName("created_at") val createdAt: String,
+    @SerialName("item_count") val itemCount: Long = 0
+)
+
+@Serializable
+data class NexoConversationAlbumItemRow(
+    val id: String,
+    @SerialName("album_id") val albumId: String,
+    @SerialName("storage_bucket") val storageBucket: String,
+    @SerialName("storage_path") val storagePath: String,
+    @SerialName("file_name") val fileName: String,
+    @SerialName("mime_type") val mimeType: String,
+    @SerialName("file_size_bytes") val fileSizeBytes: Long,
+    @SerialName("added_by") val addedBy: String,
+    @SerialName("created_at") val createdAt: String
+)
+
 // -------------------- REPOSITORY --------------------
 
 object MessagingRepository {
@@ -1136,3 +1159,98 @@ object MessagingRepository {
 
 
 }
+
+    suspend fun createConversationAlbum(conversationId: String, title: String): NexoMessagingResult<String> {
+        return try {
+            require(conversationId.isNotBlank() && title.trim().length in 1..80) { "Enter an album name (1–80 characters)." }
+            val id = callRpc<String>("nexo_albums_create", buildJsonObject {
+                put("p_conversation_id", conversationId)
+                put("p_title", title.trim())
+            })
+            NexoMessagingResult(true, data = id)
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Album could not be created."))
+        }
+    }
+
+    suspend fun loadConversationAlbums(conversationId: String): NexoMessagingResult<List<NexoConversationAlbumRow>> {
+        return try {
+            val rows = NexoSupabase.client.postgrest.rpc(
+                "nexo_albums_list", buildJsonObject { put("p_conversation_id", conversationId) }
+            ).decodeList<NexoConversationAlbumRow>()
+            NexoMessagingResult(true, data = rows)
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Albums could not be loaded."))
+        }
+    }
+
+    suspend fun loadConversationAlbumItems(albumId: String): NexoMessagingResult<List<NexoConversationAlbumItemRow>> {
+        return try {
+            val rows = NexoSupabase.client.postgrest.rpc(
+                "nexo_albums_items", buildJsonObject { put("p_album_id", albumId) }
+            ).decodeList<NexoConversationAlbumItemRow>()
+            NexoMessagingResult(true, data = rows)
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Album items could not be loaded."))
+        }
+    }
+
+    suspend fun uploadConversationAlbumItem(
+        conversationId: String,
+        albumId: String,
+        fileName: String,
+        mimeType: String,
+        bytes: ByteArray
+    ): NexoMessagingResult<String> {
+        return try {
+            val userId = currentUserId() ?: return NexoMessagingResult(false, error = "Please sign in again.")
+            require(mimeType in setOf("image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4")) {
+                "Albums support JPEG, PNG, WebP, GIF and MP4 files."
+            }
+            require(bytes.isNotEmpty() && bytes.size <= 10 * 1024 * 1024) { "Album media must be 10 MB or smaller." }
+            val safeName = fileName.substringAfterLast('/').substringAfterLast('\\\\')
+                .replace(Regex("[^A-Za-z0-9._-]"), "_").take(120).ifBlank { "album_media" }
+            val path = "$userId/$conversationId/albums/$albumId/${UUID.randomUUID()}_$safeName"
+            val bucket = NexoSupabase.client.storage.from("nexo-message-media")
+            bucket.upload(path, bytes) { contentType = ContentType.parse(mimeType) }
+            try {
+                val itemId = callRpc<String>("nexo_albums_add_item", buildJsonObject {
+                    put("p_album_id", albumId)
+                    put("p_storage_path", path)
+                    put("p_file_name", safeName)
+                    put("p_mime_type", mimeType)
+                    put("p_file_size_bytes", bytes.size)
+                })
+                NexoMessagingResult(true, data = itemId)
+            } catch (e: Exception) {
+                try { bucket.delete(path) } catch (_: Exception) { }
+                throw e
+            }
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Media could not be added to the album."))
+        }
+    }
+
+    suspend fun getConversationAlbumItemSignedUrl(item: NexoConversationAlbumItemRow): NexoMessagingResult<String> {
+        return try {
+            require(item.storageBucket == "nexo-message-media")
+            val url = NexoSupabase.client.storage.from(item.storageBucket)
+                .createSignedUrl(item.storagePath, expiresIn = 60.minutes)
+            NexoMessagingResult(true, data = url)
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Album media could not be opened."))
+        }
+    }
+
+    suspend fun removeConversationAlbumItem(itemId: String): NexoMessagingResult<Boolean> {
+        return try {
+            val path = callRpc<String?>("nexo_albums_remove_item", buildJsonObject { put("p_item_id", itemId) })
+            if (path.isNullOrBlank()) return NexoMessagingResult(false, error = "You can remove only media you added.")
+            NexoSupabase.client.storage.from("nexo-message-media").delete(path)
+            NexoMessagingResult(true, data = true)
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Album media could not be removed."))
+        }
+    }
+
+
