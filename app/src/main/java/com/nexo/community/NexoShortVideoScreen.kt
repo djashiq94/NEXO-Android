@@ -1,0 +1,472 @@
+package com.nexo.community
+
+import android.media.MediaPlayer
+import android.net.Uri
+import android.widget.VideoView
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.VolumeOff
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun NexoShortVideoScreen(
+    onOpenMemberProfile: (String) -> Unit,
+    onOpenPost: (String) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+    var feedScope by remember { mutableStateOf("all") }
+    var videos by remember { mutableStateOf(emptyList<NexoShortVideoItem>()) }
+    var isLoading by remember { mutableStateOf(false) }
+    var isLoadingMore by remember { mutableStateOf(false) }
+    var hasMore by remember { mutableStateOf(true) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var activeIndex by remember { mutableStateOf(0) }
+    var isMuted by remember { mutableStateOf(true) }
+    var commentsTarget by remember { mutableStateOf<NexoShortVideoItem?>(null) }
+    var shareTarget by remember { mutableStateOf<NexoShortVideoItem?>(null) }
+    var reportTarget by remember { mutableStateOf<NexoShortVideoItem?>(null) }
+
+    suspend fun loadPage(reset: Boolean) {
+        if (reset) {
+            isLoading = true
+            isLoadingMore = false
+            hasMore = true
+            errorMessage = null
+            videos = emptyList()
+            activeIndex = 0
+            listState.scrollToItem(0)
+        } else {
+            if (isLoading || isLoadingMore || !hasMore) return
+            isLoadingMore = true
+        }
+
+        val offset = if (reset) 0 else videos.size
+        val result = ShortVideoRepository.loadVideos(
+            scope = feedScope,
+            limit = 20,
+            offset = offset
+        )
+        if (result.isSuccess) {
+            val page = result.getOrDefault(emptyList())
+            videos = if (reset) page else videos + page
+            hasMore = page.size == 20
+            errorMessage = null
+        } else {
+            errorMessage = "Videos couldn't be loaded. Check your connection and try again."
+            if (reset) hasMore = false
+        }
+        isLoading = false
+        isLoadingMore = false
+    }
+
+    LaunchedEffect(feedScope) {
+        loadPage(reset = true)
+    }
+
+    LaunchedEffect(listState, feedScope) {
+        snapshotFlow { Triple(listState.firstVisibleItemIndex, videos.size, hasMore) }
+            .collectLatest { (index, count, more) ->
+                activeIndex = index
+                if (count > 0 && more && index >= count - 3 && !isLoading && !isLoadingMore) {
+                    loadPage(reset = false)
+                }
+            }
+    }
+
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        when {
+            isLoading && videos.isEmpty() -> {
+                CircularProgressIndicator(
+                    modifier = Modifier.align(Alignment.Center),
+                    color = Color.White
+                )
+            }
+
+            videos.isEmpty() -> {
+                Column(
+                    modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("No videos to show yet", color = Color.White, style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        "Videos from posts you can view will appear here.",
+                        color = Color.White.copy(alpha = 0.75f),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    if (errorMessage != null) {
+                        Text(errorMessage.orEmpty(), color = Color.White)
+                    }
+                    TextButton(onClick = { scope.launch { loadPage(reset = true) } }) {
+                        Icon(Icons.Default.Refresh, contentDescription = null, tint = Color.White)
+                        Text(" Refresh", color = Color.White)
+                    }
+                }
+            }
+
+            else -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    state = listState,
+                    flingBehavior = rememberSnapFlingBehavior(lazyListState = listState),
+                    verticalArrangement = Arrangement.spacedBy(0.dp)
+                ) {
+                    itemsIndexed(videos, key = { _, item -> item.videoAttachmentId }) { index, item ->
+                        NexoShortVideoPage(
+                            item = item,
+                            isActive = index == activeIndex,
+                            isMuted = isMuted,
+                            onToggleMute = { isMuted = !isMuted },
+                            onOpenMemberProfile = onOpenMemberProfile,
+                            onOpenPost = { onOpenPost(item.postId) },
+                            onLike = {
+                                scope.launch {
+                                    val result = PostsRepository.toggleLike(item.postId)
+                                    if (result.isSuccess) {
+                                        val reaction = result.getOrThrow()
+                                        videos = videos.map { current ->
+                                            if (current.videoAttachmentId == item.videoAttachmentId) {
+                                                current.copy(
+                                                    reactionCount = reaction.reactionCount,
+                                                    viewerReaction = if (reaction.reacted) "like" else null
+                                                )
+                                            } else current
+                                        }
+                                    }
+                                }
+                            },
+                            onComments = { commentsTarget = item },
+                            onShare = { shareTarget = item },
+                            onReport = { reportTarget = item },
+                            modifier = Modifier.fillParentMaxSize()
+                        )
+                    }
+                    if (isLoadingMore) {
+                        item {
+                            Row(
+                                Modifier.fillMaxWidth().padding(16.dp),
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                CircularProgressIndicator(color = Color.White)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .background(Color.Black.copy(alpha = 0.38f))
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.Center
+        ) {
+            listOf("all" to "For You", "friends" to "Friends", "following" to "Following").forEach { (value, label) ->
+                FilterChip(
+                    selected = feedScope == value,
+                    onClick = { if (feedScope != value) feedScope = value },
+                    label = { Text(label) },
+                    modifier = Modifier.padding(horizontal = 3.dp)
+                )
+            }
+        }
+    }
+
+    commentsTarget?.let { item ->
+        NexoShortVideoCommentsDialog(
+            postId = item.postId,
+            onDismiss = { commentsTarget = null },
+            onCommentAdded = {
+                videos = videos.map { current ->
+                    if (current.videoAttachmentId == item.videoAttachmentId) {
+                        current.copy(commentCount = current.commentCount + 1)
+                    } else current
+                }
+            }
+        )
+    }
+    shareTarget?.let { item ->
+        NexoShortVideoShareDialog(item = item, onDismiss = { shareTarget = null })
+    }
+    reportTarget?.let { item ->
+        NexoShortVideoReportDialog(item = item, onDismiss = { reportTarget = null })
+    }
+}
+
+@Composable
+private fun NexoShortVideoPage(
+    item: NexoShortVideoItem,
+    isActive: Boolean,
+    isMuted: Boolean,
+    onToggleMute: () -> Unit,
+    onOpenMemberProfile: (String) -> Unit,
+    onOpenPost: () -> Unit,
+    onLike: () -> Unit,
+    onComments: () -> Unit,
+    onShare: () -> Unit,
+    onReport: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var isPaused by remember(item.videoAttachmentId) { mutableStateOf(false) }
+    var isReady by remember(item.videoAttachmentId) { mutableStateOf(false) }
+    var hasError by remember(item.videoAttachmentId) { mutableStateOf(false) }
+    var retryCount by remember(item.videoAttachmentId) { mutableStateOf(0) }
+
+    Box(modifier.background(Color.Black)) {
+        val attachment = item.asAttachment()
+        if (attachment != null) {
+            key(retryCount) {
+                NexoShortVideoPlayer(
+                    url = item.videoSignedUrl.orEmpty(),
+                    isActive = isActive,
+                    isPaused = isPaused,
+                    isMuted = isMuted,
+                    onReady = { isReady = true; hasError = false },
+                    onError = { hasError = true; isReady = true }
+                )
+            }
+        } else {
+            hasError = true
+        }
+
+        Box(
+            Modifier.fillMaxSize().clickable {
+                if (!hasError) isPaused = !isPaused
+            }
+        )
+
+        if (!isReady && !hasError) {
+            CircularProgressIndicator(
+                modifier = Modifier.align(Alignment.Center),
+                color = Color.White
+            )
+        }
+        if (isPaused && isReady && !hasError) {
+            Icon(
+                Icons.Default.PlayArrow,
+                contentDescription = "Play video",
+                tint = Color.White,
+                modifier = Modifier.align(Alignment.Center).size(68.dp)
+            )
+        }
+        if (hasError) {
+            Column(
+                modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("This video couldn't be played.", color = Color.White)
+                TextButton(onClick = {
+                    hasError = false
+                    isReady = false
+                    retryCount++
+                }) {
+                    Icon(Icons.Default.Refresh, contentDescription = null, tint = Color.White)
+                    Text(" Retry", color = Color.White)
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = 68.dp, end = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = onToggleMute) {
+                Icon(
+                    if (isMuted) Icons.Default.VolumeOff else Icons.Default.VolumeUp,
+                    contentDescription = if (isMuted) "Unmute" else "Mute",
+                    tint = Color.White
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier.align(Alignment.BottomStart)
+                .fillMaxWidth(0.76f)
+                .padding(start = 16.dp, end = 8.dp, bottom = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                item.authorName.ifBlank { "NEXO member" },
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable { onOpenMemberProfile(item.authorId) }
+            )
+            if (!item.sharedAuthorName.isNullOrBlank()) {
+                Text(
+                    "Shared from ${item.sharedAuthorName}",
+                    color = Color.White.copy(alpha = 0.82f),
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+            val caption = item.content.ifBlank { item.sharedContent.orEmpty() }
+            if (caption.isNotBlank()) {
+                Text(
+                    caption,
+                    color = Color.White,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+            if (!item.sharedContent.isNullOrBlank() && item.sharedContent != caption) {
+                Text(
+                    item.sharedContent,
+                    color = Color.White.copy(alpha = 0.78f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            TextButton(onClick = onOpenPost) {
+                Text("Open post", color = Color.White)
+            }
+        }
+
+        Column(
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            TextButton(onClick = onLike) {
+                Text(
+                    (if (item.viewerReaction == "like") "♥" else "♡") + "\n" + item.reactionCount,
+                    color = if (item.viewerReaction == "like") Color(0xFFFF6B7A) else Color.White,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            TextButton(onClick = onComments) {
+                Text("Comments\n${item.commentCount}", color = Color.White)
+            }
+            TextButton(onClick = onShare) { Text("Share", color = Color.White) }
+            TextButton(onClick = onReport) { Text("Report", color = Color.White) }
+        }
+
+        if (isActive && isPaused && isReady && !hasError) {
+            Icon(
+                Icons.Default.Pause,
+                contentDescription = "Paused",
+                tint = Color.White.copy(alpha = 0.0f),
+                modifier = Modifier.size(1.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun NexoShortVideoPlayer(
+    url: String,
+    isActive: Boolean,
+    isPaused: Boolean,
+    isMuted: Boolean,
+    onReady: () -> Unit,
+    onError: () -> Unit
+) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val activeState by rememberUpdatedState(isActive)
+    val pausedState by rememberUpdatedState(isPaused)
+    val mutedState by rememberUpdatedState(isMuted)
+    var videoView by remember(url) { mutableStateOf<VideoView?>(null) }
+    var mediaPlayer by remember(url) { mutableStateOf<MediaPlayer?>(null) }
+
+    DisposableEffect(lifecycleOwner, url) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP, Lifecycle.Event.ON_PAUSE -> videoView?.pause()
+                Lifecycle.Event.ON_RESUME -> {
+                    if (activeState && !pausedState) videoView?.start()
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            videoView?.stopPlayback()
+            videoView = null
+            mediaPlayer = null
+        }
+    }
+
+    AndroidView(
+        modifier = Modifier.fillMaxSize(),
+        factory = { context ->
+            VideoView(context).apply {
+                setBackgroundColor(android.graphics.Color.BLACK)
+                setOnPreparedListener { player ->
+                    mediaPlayer = player
+                    player.isLooping = true
+                    player.setVolume(if (mutedState) 0f else 1f, if (mutedState) 0f else 1f)
+                    onReady()
+                    if (activeState && !pausedState) start()
+                }
+                setOnErrorListener { _, _, _ ->
+                    onError()
+                    true
+                }
+                setVideoURI(Uri.parse(url))
+                videoView = this
+            }
+        },
+        update = { view ->
+            mediaPlayer?.setVolume(if (mutedState) 0f else 1f, if (mutedState) 0f else 1f)
+            if (activeState && !pausedState && mediaPlayer != null && !view.isPlaying) {
+                view.start()
+            } else if ((!activeState || pausedState) && view.isPlaying) {
+                view.pause()
+            }
+        }
+    )
+}
