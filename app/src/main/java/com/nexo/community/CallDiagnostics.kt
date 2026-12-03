@@ -170,8 +170,7 @@ object NexoDiagnostics {
         val sensitive = Regex(
             "(?i)(authorization|auth[_-]?token|access[_-]?token|token|password|secret)\\\\s*[:=]\\\\s*[^\\\\s,;]+"
         )
-        lines.asSequence()
-            .filter { relevant.containsMatchIn(it) }
+        lines.filter { relevant.containsMatchIn(it) }
             .takeLast(120)
             .map { line ->
                 sensitive.replace(jwt.replace(line) { "[REDACTED_JWT]" }) {
