@@ -1239,6 +1239,10 @@ fun OtherUserProfileScreen(
                                 Spacer(Modifier.height(14.dp))
                             }
 
+                            NexoProfileFeaturedSection(
+                                memberUserId = member.userId,
+                                isOwnProfile = false
+                            )
                             val profileSections = buildList {
                                 add("posts" to "Posts")
                                 add("photos" to "Photos")
