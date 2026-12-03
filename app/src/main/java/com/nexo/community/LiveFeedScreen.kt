@@ -638,6 +638,7 @@ fun LivePostCard(
     var editError by remember(post.postId) { mutableStateOf<String?>(null) }
     var postMedia by remember(post.postId) { mutableStateOf(emptyList<NexoPostAttachment>()) }
     var mediaError by remember(post.postId) { mutableStateOf<String?>(null) }
+    var selectedImageMedia by remember(post.postId) { mutableStateOf<NexoPostAttachment?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
@@ -648,6 +649,10 @@ fun LivePostCard(
     }
 
     fun openPostMedia(media: NexoPostAttachment) {
+        if (media.mediaType == "image") {
+            selectedImageMedia = media
+            return
+        }
         val url = media.signedUrl ?: return
         runCatching {
             val intent = Intent(Intent.ACTION_VIEW).apply {
@@ -792,6 +797,10 @@ fun LivePostCard(
                 }
             }
         }
+    }
+
+    selectedImageMedia?.let { selected ->
+        NexoImageViewer(media = selected, onDismiss = { selectedImageMedia = null })
     }
 
     if (editDialog) {
