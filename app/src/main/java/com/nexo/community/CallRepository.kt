@@ -10,8 +10,8 @@ import android.util.Log
 import com.cloudflare.realtimekit.RealtimeKitClient
 import com.cloudflare.realtimekit.RtkMeetingRoomEventListener
 import com.cloudflare.realtimekit.self.RtkSelfEventListener
-import com.cloudflare.realtimekit.participants.RtkParticipantEventListener
-import com.cloudflare.realtimekit.RtkRemoteParticipant
+import com.cloudflare.realtimekit.participants.RtkParticipantsEventListener
+import com.cloudflare.realtimekit.participants.RtkRemoteParticipant
 import com.cloudflare.realtimekit.errors.MeetingError
 import com.cloudflare.realtimekit.meta.SocketConnectionState
 import com.cloudflare.realtimekit.meta.SocketState
@@ -312,8 +312,8 @@ fun launchNexoRealtimeKitMeeting(
 
     // Observe the other endpoint separately from local media. This distinguishes
     // a local mute/control failure from a remote participant publishing no track.
-    uiKit.meeting.addParticipantEventListener(
-        object : RtkParticipantEventListener {
+    uiKit.meeting.addParticipantsEventListener(
+        object : RtkParticipantsEventListener {
             override fun onAudioUpdate(participant: RtkRemoteParticipant, isEnabled: Boolean) {
                 CallDiagnostics.record("remote_audio_update", "enabled=$isEnabled")
             }
