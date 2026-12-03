@@ -6,7 +6,7 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 |---|---|
 | Android package | `com.nexo.community` |
 | Android SDK | compile 37 / target 35; minimum 26 |
-| App version | `0.2.3+576` (versionCode 576; main-branch build #576 verified) |
+| App version | `0.2.3+577` (versionCode 577; main-branch build #577 verified) |
 | Language / UI | Kotlin 2.x project, Jetpack Compose, Material 3 |
 | Backend | Supabase (Postgres, Auth, Storage, Realtime, Edge Functions) |
 | Firebase | Firebase Cloud Messaging integration with queued server delivery, multi-device registration, and device unregistration before sign-out |
@@ -989,3 +989,32 @@ The exact-post scroll offset was also corrected from 4 to 5 fixed feed items (pl
 5. If the call report shows media-producing/consuming failure while socket is connected, isolate ICE/TURN/media transport; if only socket is lost, isolate signaling transport. Do not change call media defaults or force-enable user microphones/cameras.
 6. Continue message delivery/read-receipt and notification two-account acceptance tests; then run focused post/media, group, story/album and privacy checks, followed by security/performance review.
 7. Final acceptance remains device-dependent: both phones must exercise mixed Wi-Fi/cellular calling, both directions of audio/video controls, typing indicators, messaging, foreground/background notifications, and call termination. A green build alone is not runtime acceptance.
+
+
+### Typing realtime lifecycle stabilization — build #577 — 3 December 2026
+
+- Workflow: [#577](https://github.com/djashiq94/NEXO-Android/actions/runs/47066106762)
+- Branch: `main`; commit: `87e447bf504aa8af2e599e4cd6599f72f4c1434e`; app version: `0.2.3+577`; versionCode: `577`.
+- Result: **success**. Every workflow step completed successfully, including Kotlin/Compose compilation, ABI APK preparation, in-app update publication and artifact upload.
+- Build output: `BUILD SUCCESSFUL in 2m 49s`. Updater published `0.2.3+577` with four ABI APK variants; the public `latest.json` manifest was read back and verified at versionCode 577.
+- Artifacts: `NEXO-debug-APK` ID `15698544089` (55,923,136-byte ZIP); `NEXO-build-log` ID `15698239409` (38,240 bytes); `NEXO-dependency-report` ID `15699182951` (11,870 bytes). All were present and unexpired at verification.
+- Android change: `ChatScreen.kt` no longer keys the private typing subscription to `currentUserId`, which is loaded after ChatScreen composition. It resolves the authenticated user directly when the conversation effect starts, avoiding a second channel subscription when the Compose state copy changes.
+- Failure recovery: genuine subscribe/join failures now retry sequentially with bounded exponential backoff (1–16 seconds, capped at 16 seconds). The previous channel and collector are cleaned up before the next attempt; no parallel typing channels are created.
+- Diagnostic correctness: `NexoDiagnostics.cancelExpected()` removes the timer for a cancelled/failed expected event. Cancelled subscription attempts no longer later produce a misleading `expected_event_missing` timeout.
+- Privacy: the existing private `nexo:typing:<conversation UUID>` channel and active-conversation-member Realtime RLS policies are unchanged. No message content is added to diagnostics.
+- Verification boundary: this build proves compilation and packaging only. The typing indicator still needs two-account phone testing in both directions, including disconnect/reconnect, before it can be marked runtime-fixed.
+
+**Call-control investigation after #577:**
+- The current app builds the Cloudflare RealtimeKit UI Kit 3.2.0 (aligned with Core 3.2.0) and launches the vendor-managed `RtkMeetingActivity` via `RealtimeKitUI.startMeeting()`.
+- Cloudflare's Android UI Kit documentation describes the default full meeting activity and separately documents custom controlbar components (`RtkMeetingControlBarView`, `RtkMicToggleButton`, `RtkCameraToggleButton`) that must be activated with the `RealtimeKitClient` after room join.
+- The current app's default UI Kit activity should manage its own components. Do not assume missing activation in the default activity without device evidence or source/API verification. Next, inspect the pinned UI Kit 3.2.0 integration and implement a controlled, app-owned controlbar test only if it can be integrated without replacing the working meeting lifecycle, participant grid, audio routing, dialogs, or leave behavior.
+- Continue to compare socket state, media connection state (producing/consuming), Android network changes, local audio/video callbacks and remote participant media callbacks from build #576 diagnostics.
+- Do not force-enable microphone or camera. Preserve explicit user action and Android permission prompts.
+
+**Remaining roadmap after #577:**
+1. Complete call-control behavior and mixed-network signaling/media reliability using the new diagnostics; if necessary, add a safe app-owned controlbar experiment built on supported RealtimeKit views.
+2. Verify typing indicators in both directions, including retry/reconnect and stale-indicator cleanup, on two devices.
+3. Verify messages, receipts, group conversations, requests, attachments, and chat privacy across two accounts.
+4. Run focused social workflow and authorization tests for posts/media, comments, reactions, follows, friendships, groups, stories and albums.
+5. Review RLS/grants, private Storage access, authentication/session handling, diagnostics redaction, and network/performance behavior.
+6. Complete end-to-end two-phone acceptance for calls, messaging, notifications and the main social workflows. Keep all device-only checks explicitly pending until tested.
