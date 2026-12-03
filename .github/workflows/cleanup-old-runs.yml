@@ -1,0 +1,92 @@
+name: Clean up old NEXO Android build runs
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 3 * * 1"
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/cleanup-old-runs.yml"
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  cleanup:
+    name: Retain recent builds and remove obsolete run records
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Delete completed runs outside the retention window
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_WORKFLOW_ID: "430591660"
+          KEEP_LATEST_RUNS: "6"
+        run: |
+          set -euo pipefail
+
+          repo="$GITHUB_REPOSITORY"
+          runs_file="$(mktemp)"
+          trap 'rm -f "$runs_file"' EXIT
+
+          page=1
+          while true; do
+            response="$(gh api "repos/${repo}/actions/workflows/${BUILD_WORKFLOW_ID}/runs?per_page=100&page=${page}")"
+            printf '%s\n' "$response" | jq -c '.workflow_runs[] | {id, run_number, status, conclusion, created_at, html_url}' >> "$runs_file"
+
+            page_count="$(printf '%s' "$response" | jq '.workflow_runs | length')"
+            if [ "$page_count" -lt 100 ]; then
+              break
+            fi
+            page=$((page + 1))
+          done
+
+          total_count="$(wc -l < "$runs_file" | tr -d ' ')"
+          echo "Found ${total_count} NEXO Android build workflow runs."
+
+          if [ "$total_count" -le "$KEEP_LATEST_RUNS" ]; then
+            echo "No cleanup required. Keeping all ${total_count} runs."
+            exit 0
+          fi
+
+          mapfile -t delete_ids < <(
+            jq -s --argjson keep "$KEEP_LATEST_RUNS" '
+              sort_by(.run_number)
+              | reverse
+              | .[$keep:]
+              | .[]
+              | select(.status == "completed")
+              | .id
+            ' "$runs_file"
+          )
+
+          deleted=0
+          failed=0
+
+          for run_id in "${delete_ids[@]}"; do
+            if gh api --silent --method DELETE "repos/${repo}/actions/runs/${run_id}"; then
+              echo "Deleted obsolete build run ${run_id} and its associated artifacts."
+              deleted=$((deleted + 1))
+            else
+              echo "::warning::Could not delete run ${run_id}; leaving it in place."
+              failed=$((failed + 1))
+            fi
+          done
+
+          {
+            echo "## NEXO workflow-run cleanup"
+            echo ""
+            echo "- Build workflow ID: ${BUILD_WORKFLOW_ID}"
+            echo "- Retention policy: latest ${KEEP_LATEST_RUNS} run records"
+            echo "- Runs discovered: ${total_count}"
+            echo "- Older completed runs deleted: ${deleted}"
+            echo "- Deletions that failed: ${failed}"
+            echo "- Active runs are never deleted."
+            echo "- Only the Android build workflow's run records are targeted; workflow definitions and source code are untouched."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          echo "Cleanup finished: deleted ${deleted}; failed ${failed}; retained the latest ${KEEP_LATEST_RUNS} run records."
