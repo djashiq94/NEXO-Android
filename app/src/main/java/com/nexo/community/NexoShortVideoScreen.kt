@@ -189,16 +189,19 @@ fun NexoShortVideoScreen(
                             modifier = Modifier.fillParentMaxSize()
                         )
                     }
-                    if (isLoadingMore) {
-                        item {
-                            Row(
-                                Modifier.fillMaxWidth().padding(16.dp),
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                CircularProgressIndicator(color = Color.White)
-                            }
-                        }
-                    }
+                }
+                if (isLoadingMore) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(18.dp),
+                        color = Color.White
+                    )
+                }
+                if (errorMessage != null && videos.isNotEmpty()) {
+                    Text(
+                        "More videos couldn't be loaded.",
+                        color = Color.White,
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(10.dp)
+                    )
                 }
             }
         }
