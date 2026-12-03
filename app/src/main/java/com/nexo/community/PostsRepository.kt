@@ -87,6 +87,16 @@ object PostsRepository {
         }
     }
 
+    suspend fun loadNotificationPost(postId: String): Result<NexoPost?> {
+        return runCatching {
+            requireUserId()
+            NexoSupabase.client.postgrest.rpc(
+                function = "nexo_posts_get_by_id",
+                parameters = buildJsonObject { put("p_post_id", postId) }
+            ).decodeList<NexoPost>().firstOrNull()
+        }
+    }
+
     suspend fun createPost(content: String, visibility: String): Result<Unit> {
         return runCatching {
             requireUserId()

@@ -51,6 +51,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.material.icons.filled.Call
+import coil.compose.AsyncImage
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -93,6 +96,7 @@ fun NotificationsScreen(
 
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     var notifications by remember { mutableStateOf<List<NexoNotificationItem>>(emptyList()) }
+    var actorPhotoUrls by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var unreadCount by remember { mutableStateOf(0L) }
     var isLoading by remember { mutableStateOf(true) }
     var isLoadingMore by remember { mutableStateOf(false) }
@@ -130,6 +134,25 @@ fun NotificationsScreen(
     LaunchedEffect(userId, selectedCategory) {
         notifications = emptyList()
         loadFirstPage()
+    }
+
+    // The feed RPC returns actor photo paths only where the viewer can see
+    // the actor's profile details. Sign only those privacy-approved paths.
+    LaunchedEffect(notifications.map { it.actorId to it.actorPhotoPath }) {
+        val signed = actorPhotoUrls.toMutableMap()
+        notifications.forEach { item ->
+            val actorId = item.actorId?.takeIf { it.isNotBlank() } ?: return@forEach
+            val path = item.actorPhotoPath?.takeIf { it.isNotBlank() } ?: return@forEach
+            val key = "$actorId|$path"
+            if (!signed.containsKey(key)) {
+                try {
+                    signed[key] = ProfileRepository.getOtherMemberPhotoSignedUrl(actorId, path)
+                } catch (_: Exception) {
+                    // Keep the initials/icon fallback when a private photo is unavailable.
+                }
+            }
+        }
+        actorPhotoUrls = signed
     }
 
     // Realtime inserts/updates keep the inbox and unread counter current.
@@ -322,6 +345,7 @@ fun NotificationsScreen(
                 items(notifications, key = { it.id }) { item ->
                     NotificationCard(
                         item = item,
+                        avatarUrl = item.actorId?.let { actorId -> item.actorPhotoPath?.let { path -> actorPhotoUrls["$actorId|$path"] } },
                         onClick = {
                             if (item.readAt == null) {
                                 scope.launch {
@@ -371,6 +395,7 @@ fun NotificationsScreen(
 @Composable
 private fun NotificationCard(
     item: NexoNotificationItem,
+    avatarUrl: String?,
     onClick: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -378,7 +403,8 @@ private fun NotificationCard(
     val icon = when (item.category) {
         "messages" -> Icons.Default.ChatBubbleOutline
         "groups" -> Icons.Default.Groups
-        "social" -> if (item.notificationType.contains("friend")) Icons.Default.FavoriteBorder else Icons.Default.FavoriteBorder
+        "calls" -> Icons.Default.Call
+        "social" -> if (item.notificationType.contains("follow")) Icons.Default.PersonAddAlt else Icons.Default.FavoriteBorder
         else -> Icons.Default.NotificationsNone
     }
     val actor = item.actorName?.takeIf { it.isNotBlank() }
@@ -422,13 +448,22 @@ private fun NotificationCard(
             modifier = Modifier.fillMaxWidth().padding(start = 13.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                modifier = Modifier.size(42.dp),
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+            if (!avatarUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = avatarUrl,
+                    contentDescription = "Notification sender profile photo",
+                    modifier = Modifier.size(42.dp).clip(CircleShape),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                Surface(
+                    modifier = Modifier.size(42.dp),
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
                 }
             }
             Column(

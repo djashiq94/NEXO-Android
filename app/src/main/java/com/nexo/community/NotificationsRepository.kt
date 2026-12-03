@@ -17,6 +17,7 @@ data class NexoNotificationItem(
     val body: String = "",
     @SerialName("actor_id") val actorId: String? = null,
     @SerialName("actor_name") val actorName: String? = null,
+    @SerialName("actor_photo_path") val actorPhotoPath: String? = null,
     @SerialName("target_type") val targetType: String? = null,
     @SerialName("target_id") val targetId: String? = null,
     @SerialName("event_count") val eventCount: Int = 1,

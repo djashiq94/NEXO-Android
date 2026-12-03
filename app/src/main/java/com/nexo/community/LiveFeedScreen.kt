@@ -5,12 +5,14 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -37,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
 
@@ -80,11 +83,15 @@ private fun readSelectedPostMedia(context: android.content.Context, uri: android
 
 @Composable
 fun LiveFeedScreen(
-    onOpenMemberProfile: (String) -> Unit = {}
+    onOpenMemberProfile: (String) -> Unit = {},
+    highlightPostId: String? = null,
+    onNotificationPostHandled: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
     val currentUserId = remember { PostsRepository.currentUserId() }
     var posts by remember { mutableStateOf(emptyList<NexoPost>()) }
+    var highlightedPostId by remember { mutableStateOf<String?>(null) }
     var draft by remember { mutableStateOf("") }
     var visibility by remember { mutableStateOf("friends") }
     var visibilityMenu by remember { mutableStateOf(false) }
@@ -143,6 +150,39 @@ fun LiveFeedScreen(
         friendsLoading = false
     }
 
+    // Resolve notification targets with the server's existing visibility rule,
+    // then move the feed to the exact post and highlight it briefly.
+    LaunchedEffect(highlightPostId) {
+        val requestedPostId = highlightPostId?.takeIf { it.isNotBlank() }
+            ?: return@LaunchedEffect
+
+        while (loading || storiesLoading) delay(50)
+
+        val targetPost = posts.firstOrNull { it.postId == requestedPostId }
+            ?: PostsRepository.loadNotificationPost(requestedPostId).getOrNull()
+
+        if (targetPost == null) {
+            error = "This post is unavailable or is no longer visible to your account."
+            onNotificationPostHandled()
+            return@LaunchedEffect
+        }
+
+        if (posts.none { it.postId == requestedPostId }) {
+            posts = listOf(targetPost) + posts
+        }
+
+        delay(180)
+        val postIndex = posts.indexOfFirst { it.postId == requestedPostId }
+        if (postIndex >= 0) {
+            val precedingItems = 4 + if (storiesError != null) 1 else 0
+            listState.animateScrollToItem(precedingItems + postIndex)
+            highlightedPostId = requestedPostId
+            delay(4500)
+            highlightedPostId = null
+        }
+        onNotificationPostHandled()
+    }
+
     // Subscribe only to the first 12 visible quick connections. Each private
     // presence channel applies the target member's existing visibility rules.
     LaunchedEffect(friends.map { it.userId }) {
@@ -174,6 +214,7 @@ fun LiveFeedScreen(
     }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 22.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -381,6 +422,7 @@ fun LiveFeedScreen(
                 LivePostCard(
                     post = post,
                     isOwnPost = post.authorId == currentUserId,
+                    isHighlighted = post.postId == highlightedPostId,
                     onLike = {
                         scope.launch {
                             val result = PostsRepository.toggleLike(post.postId)
@@ -475,6 +517,7 @@ fun LiveFeedScreen(
 private fun LivePostCard(
     post: NexoPost,
     isOwnPost: Boolean,
+    isHighlighted: Boolean,
     onLike: () -> Unit,
     onComment: suspend (String) -> Result<Unit>,
     onEditComment: suspend (String, String) -> Result<Boolean>,
@@ -536,7 +579,14 @@ private fun LivePostCard(
         }
     }
 
-    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        border = if (isHighlighted) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+        colors = CardDefaults.cardColors(
+            containerColor = if (isHighlighted) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f)
+            else MaterialTheme.colorScheme.surface
+        )
+    ) {
         Column(Modifier.padding(15.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(

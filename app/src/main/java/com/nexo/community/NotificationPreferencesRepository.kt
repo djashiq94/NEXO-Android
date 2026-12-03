@@ -5,6 +5,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.time.ZoneId
 
 @Serializable
 data class NexoNotificationPreferences(
@@ -14,6 +15,8 @@ data class NexoNotificationPreferences(
     @SerialName("friend_requests_enabled") val friendRequestsEnabled: Boolean = true,
     @SerialName("reactions_enabled") val reactionsEnabled: Boolean = true,
     @SerialName("comments_enabled") val commentsEnabled: Boolean = true,
+    @SerialName("follows_enabled") val followsEnabled: Boolean = true,
+    @SerialName("system_notifications_enabled") val systemNotificationsEnabled: Boolean = true,
     @SerialName("quiet_hours_enabled") val quietHoursEnabled: Boolean = false,
     @SerialName("quiet_hours_start") val quietHoursStart: String? = null,
     @SerialName("quiet_hours_end") val quietHoursEnd: String? = null,
@@ -57,8 +60,8 @@ object NotificationPreferencesRepository {
         enabled: Boolean, start: String, end: String, timezone: String
     ): NexoNotificationPreferencesResult {
         val timePattern = Regex("^([01]?[0-9]|2[0-3]):[0-5][0-9]$")
-        if (!timePattern.matches(start) || !timePattern.matches(end) || timezone.isBlank()) {
-            return NexoNotificationPreferencesResult(success = false, error = "Enter valid 24-hour times (HH:mm).")
+        if (!timePattern.matches(start) || !timePattern.matches(end) || runCatching { ZoneId.of(timezone) }.isFailure) {
+            return NexoNotificationPreferencesResult(success = false, error = "Enter valid 24-hour times and an IANA time zone such as Asia/Kolkata.")
         }
         return try {
             if (MessagingRepository.currentUserId().isNullOrBlank()) {
@@ -92,6 +95,8 @@ object NotificationPreferencesRepository {
             "friend_requests_enabled",
             "reactions_enabled",
             "comments_enabled",
+            "follows_enabled",
+            "system_notifications_enabled",
             "quiet_hours_enabled"
         )
 

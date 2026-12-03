@@ -113,7 +113,7 @@ class MainActivity : AppCompatActivity() {
         val eventType = intent?.getStringExtra("event_type")?.lowercase()
         return eventType in setOf(
             "friend_request", "friend_request_accepted", "group_invitation",
-            "post_comment", "post_reaction"
+            "post_comment", "post_reaction", "new_follower", "missed_call", "system_announcement"
         ) || (
             intent?.getStringExtra("notification_id") != null &&
                 intent.getStringExtra("conversation_id").isNullOrBlank() &&
@@ -319,6 +319,7 @@ private fun NexoApp(
     }
 
     var openGroupInvitationsFromNotification by remember { mutableStateOf(false) }
+    var postNotificationTargetId by remember { mutableStateOf<String?>(null) }
 
     var authUiState by remember {
         mutableStateOf(AuthUiState.Loading)
@@ -797,7 +798,11 @@ private fun NexoApp(
                             when (selected) {
 
                                 Tab.Home -> {
-                                    LiveFeedScreen(onOpenMemberProfile = { selectedMemberUserId = it })
+                                    LiveFeedScreen(
+                                        onOpenMemberProfile = { selectedMemberUserId = it },
+                                        highlightPostId = postNotificationTargetId,
+                                        onNotificationPostHandled = { postNotificationTargetId = null }
+                                    )
                                 }
 
                                 Tab.Discover -> {
@@ -918,7 +923,7 @@ private fun NexoApp(
                                                     }
                                                 }
                                                 "post" -> {
-                                                    // The feed opens now; post-specific scrolling/highlighting is a follow-up enhancement.
+                                                    postNotificationTargetId = notification.targetId
                                                     selected = Tab.Home
                                                 }
                                                 else -> Unit

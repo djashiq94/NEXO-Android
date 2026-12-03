@@ -113,6 +113,7 @@ fun SettingsScreen(
         }
 
         NotificationPreferencesSection()
+        SystemAnnouncementAdminSection()
         MessagingReadReceiptPrivacySection()
 
         SettingsSection(title = "Account") {
@@ -327,6 +328,7 @@ private fun NotificationPreferencesSection() {
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var quietStart by remember { mutableStateOf("22:00") }
     var quietEnd by remember { mutableStateOf("07:00") }
+    var quietTimezone by remember { mutableStateOf("Asia/Dhaka") }
 
     suspend fun loadPreferences() {
         isLoading = true
@@ -337,6 +339,7 @@ private fun NotificationPreferencesSection() {
             result.data?.let {
                 quietStart = it.quietHoursStart?.take(5) ?: "22:00"
                 quietEnd = it.quietHoursEnd?.take(5) ?: "07:00"
+                quietTimezone = it.timezone
             }
         } else {
             errorMessage = result.error ?: "Notification preferences could not be loaded."
@@ -423,6 +426,20 @@ private fun NotificationPreferencesSection() {
                     onCheckedChange = { updatePreference("friend_requests_enabled", it) }
                 )
                 NotificationPreferenceRow(
+                    title = "New followers",
+                    description = "When someone follows your profile",
+                    checked = current.followsEnabled,
+                    enabled = !isSaving,
+                    onCheckedChange = { updatePreference("follows_enabled", it) }
+                )
+                NotificationPreferenceRow(
+                    title = "System announcements",
+                    description = "Important NEXO platform updates",
+                    checked = current.systemNotificationsEnabled,
+                    enabled = !isSaving,
+                    onCheckedChange = { updatePreference("system_notifications_enabled", it) }
+                )
+                NotificationPreferenceRow(
                     title = "Reactions",
                     description = "Reactions to your activity",
                     checked = current.reactionsEnabled,
@@ -446,7 +463,7 @@ private fun NotificationPreferencesSection() {
                         scope.launch {
                             isSaving = true
                             errorMessage = null
-                            val result = NotificationPreferencesRepository.updateQuietHours(enabled, quietStart, quietEnd, current.timezone)
+                            val result = NotificationPreferencesRepository.updateQuietHours(enabled, quietStart, quietEnd, quietTimezone)
                             if (result.success) preferences = result.data
                             else errorMessage = result.error ?: "Quiet hours could not be saved."
                             isSaving = false
@@ -454,19 +471,27 @@ private fun NotificationPreferencesSection() {
                     }
                 )
                 if (current.quietHoursEnabled) {
-                    Text("Quiet-hours schedule (" + current.timezone + ")", style = MaterialTheme.typography.labelMedium)
+                    Text("Quiet-hours schedule", style = MaterialTheme.typography.labelMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedTextField(value = quietStart, onValueChange = { quietStart = it.take(5) }, label = { Text("Start (HH:mm)") }, singleLine = true, modifier = Modifier.weight(1f))
                         OutlinedTextField(value = quietEnd, onValueChange = { quietEnd = it.take(5) }, label = { Text("End (HH:mm)") }, singleLine = true, modifier = Modifier.weight(1f))
                     }
-                    Text("Use 24-hour time. These hours follow the timezone shown above.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(
+                        value = quietTimezone,
+                        onValueChange = { quietTimezone = it.take(64) },
+                        label = { Text("Time zone (IANA)") },
+                        placeholder = { Text("Asia/Kolkata") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text("Use 24-hour time and an IANA time zone. Quiet hours pause push alerts; in-app notifications remain in your inbox.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     TextButton(
                         enabled = !isSaving && quietStart.matches(Regex("^([01]?[0-9]|2[0-3]):[0-5][0-9]$")) && quietEnd.matches(Regex("^([01]?[0-9]|2[0-3]):[0-5][0-9]$")),
                         onClick = {
                             scope.launch {
                                 isSaving = true
                                 errorMessage = null
-                                val result = NotificationPreferencesRepository.updateQuietHours(true, quietStart, quietEnd, current.timezone)
+                                val result = NotificationPreferencesRepository.updateQuietHours(true, quietStart, quietEnd, quietTimezone)
                                 if (result.success) preferences = result.data
                                 else errorMessage = result.error ?: "Quiet hours could not be saved."
                                 isSaving = false
@@ -487,6 +512,70 @@ private fun NotificationPreferencesSection() {
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall
             )
+        }
+    }
+}
+
+@Composable
+private fun SystemAnnouncementAdminSection() {
+    val scope = rememberCoroutineScope()
+    var canPublish by remember { mutableStateOf<Boolean?>(null) }
+    var title by remember { mutableStateOf("") }
+    var body by remember { mutableStateOf("") }
+    var isPublishing by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var successMessage by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        canPublish = SystemAnnouncementsRepository.canPublish()
+    }
+
+    if (canPublish == true) {
+        SettingsSection(title = "Platform announcement") {
+            Text(
+                "Publish an important update to active NEXO members.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            OutlinedTextField(
+                value = title,
+                onValueChange = { title = it.take(120) },
+                label = { Text("Announcement title") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = body,
+                onValueChange = { body = it.take(240) },
+                label = { Text("Announcement message") },
+                minLines = 3,
+                maxLines = 5,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Button(
+                enabled = !isPublishing && title.isNotBlank() && body.isNotBlank(),
+                onClick = {
+                    scope.launch {
+                        isPublishing = true
+                        errorMessage = null
+                        successMessage = null
+                        val result = SystemAnnouncementsRepository.publish(title, body)
+                        result.onSuccess {
+                            title = ""
+                            body = ""
+                            successMessage = "Announcement published."
+                        }.onFailure {
+                            errorMessage = it.message ?: "Announcement could not be published."
+                        }
+                        isPublishing = false
+                    }
+                }
+            ) {
+                if (isPublishing) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                else Text("Publish announcement")
+            }
+            if (successMessage != null) Text(successMessage!!, color = MaterialTheme.colorScheme.primary)
+            if (errorMessage != null) Text(errorMessage!!, color = MaterialTheme.colorScheme.error)
         }
     }
 }

@@ -143,6 +143,14 @@ function getNotificationCategory(type: string): string | null {
     return "calls_enabled";
   }
 
+  if (value.includes("follow")) {
+    return "follows_enabled";
+  }
+
+  if (value.includes("system")) {
+    return "system_notifications_enabled";
+  }
+
   if (value.includes("friend") || value.includes("request")) {
     return "friend_requests_enabled";
   }
@@ -353,6 +361,8 @@ function buildData(
     "event_id",
     "event_type",
     "conversation_id",
+    "target_id",
+    "target_type",
   ];
 
   for (const key of allowedFields) {
