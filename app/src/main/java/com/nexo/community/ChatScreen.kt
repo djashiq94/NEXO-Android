@@ -2454,6 +2454,20 @@ fun ChatScreen(
                                                             color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface,
                                                             maxLines = 4
                                                         )
+                                                        if (sharedPostPreview?.sharedPostId != null) {
+                                                            Text(
+                                                                "Originally by ${sharedPostPreview?.sharedAuthorName?.ifBlank { "NEXO member" } ?: "NEXO member"}",
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                color = if (isMine) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                                            )
+                                                            Text(
+                                                                sharedPostPreview?.sharedContent.orEmpty().ifBlank { "Photo or video post" },
+                                                                style = MaterialTheme.typography.bodySmall,
+                                                                color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface,
+                                                                maxLines = 3
+                                                            )
+                                                        }
                                                         Text(
                                                             "Tap to open post",
                                                             style = MaterialTheme.typography.labelSmall,
