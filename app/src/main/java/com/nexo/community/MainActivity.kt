@@ -58,6 +58,7 @@ class MainActivity : AppCompatActivity() {
     private val verificationError = mutableStateOf<String?>(null)
     private val passwordRecoveryRequested = mutableStateOf(false)
     private val notificationConversationId = mutableStateOf<String?>(null)
+    private val notificationTabRequested = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -65,6 +66,7 @@ class MainActivity : AppCompatActivity() {
         NexoDiagnostics.initialize(applicationContext, packageManager.getPackageInfo(packageName, 0).versionName ?: "unknown")
         handleAuthIntent(intent)
         notificationConversationId.value = intent.getStringExtra("conversation_id")
+        notificationTabRequested.value = shouldOpenNotificationTab(intent)
 
         setContent {
             NexoApp(
@@ -72,7 +74,9 @@ class MainActivity : AppCompatActivity() {
                 verificationError = verificationError.value,
                 passwordRecoveryRequested = passwordRecoveryRequested.value,
                 notificationConversationId = notificationConversationId.value,
+                openNotificationsRequested = notificationTabRequested.value,
                 onNotificationConversationHandled = { notificationConversationId.value = null },
+                onNotificationTabRequestHandled = { notificationTabRequested.value = false },
 
                 onContinueAfterVerification = {
                     verificationCompleted.value = false
@@ -96,6 +100,19 @@ class MainActivity : AppCompatActivity() {
         setIntent(intent)
         handleAuthIntent(intent)
         intent.getStringExtra("conversation_id")?.let { notificationConversationId.value = it }
+        if (shouldOpenNotificationTab(intent)) notificationTabRequested.value = true
+    }
+
+    private fun shouldOpenNotificationTab(intent: Intent?): Boolean {
+        val eventType = intent?.getStringExtra("event_type")?.lowercase()
+        return eventType in setOf(
+            "friend_request", "friend_request_accepted", "group_invitation",
+            "post_comment", "post_reaction"
+        ) || (
+            intent?.getStringExtra("notification_id") != null &&
+                intent.getStringExtra("conversation_id").isNullOrBlank() &&
+                eventType != "incoming_call"
+        )
     }
 
     private fun handleAuthIntent(intent: Intent?) {
@@ -177,7 +194,9 @@ private fun NexoApp(
     verificationError: String?,
     passwordRecoveryRequested: Boolean,
     notificationConversationId: String?,
+    openNotificationsRequested: Boolean,
     onNotificationConversationHandled: () -> Unit,
+    onNotificationTabRequestHandled: () -> Unit,
     onContinueAfterVerification: () -> Unit,
     onDismissVerificationError: () -> Unit,
     onPasswordRecoveryCompleted: () -> Unit
@@ -225,6 +244,7 @@ private fun NexoApp(
     val systemDark = isSystemInDarkTheme()
 
     var selected by remember { mutableStateOf(Tab.Home) }
+    var conversationToOpenFromNotification by remember { mutableStateOf(notificationConversationId) }
 
     LaunchedEffect(selected) {
         NexoDiagnostics.record("screen_visible", "screen=${selected.name}")
@@ -233,7 +253,17 @@ private fun NexoApp(
     // Notification taps must open the Messages tab before its inbox can
     // resolve the target conversation, including when the app was on Home.
     LaunchedEffect(notificationConversationId) {
-        if (notificationConversationId != null) selected = Tab.Messages
+        if (notificationConversationId != null) {
+            conversationToOpenFromNotification = notificationConversationId
+            selected = Tab.Messages
+        }
+    }
+
+    LaunchedEffect(openNotificationsRequested) {
+        if (openNotificationsRequested) {
+            selected = Tab.Notifications
+            onNotificationTabRequestHandled()
+        }
     }
 
     var moreMenuExpanded by remember { mutableStateOf(false) }
@@ -746,8 +776,11 @@ private fun NexoApp(
 
                                 Tab.Messages -> {
                                     MessagesScreen(
-                                        openConversationId = notificationConversationId,
-                                        onNotificationConversationHandled = onNotificationConversationHandled,
+                                        openConversationId = conversationToOpenFromNotification,
+                                        onNotificationConversationHandled = {
+                                            conversationToOpenFromNotification = null
+                                            onNotificationConversationHandled()
+                                        },
                                         onOpenConversation = { conversation ->
                                             selectedConversationId = conversation.conversationId
                                             selectedConversationUserName = conversation.otherUserName
@@ -808,10 +841,25 @@ private fun NexoApp(
 
 
                                 Tab.Notifications -> {
-                                    SimpleScreen(
-                                        "Notifications",
-                                        "Friend requests, replies, reactions and updates will appear here.",
-                                        Icons.Default.Notifications
+                                    NotificationsScreen(
+                                        onOpenNotification = { notification ->
+                                            when (notification.targetType) {
+                                                "profile" -> {
+                                                    notification.targetId?.let { selectedMemberUserId = it }
+                                                }
+                                                "conversation", "group" -> {
+                                                    notification.targetId?.let {
+                                                        conversationToOpenFromNotification = it
+                                                        selected = Tab.Messages
+                                                    }
+                                                }
+                                                "post" -> {
+                                                    // The feed opens now; post-specific scrolling/highlighting is a follow-up enhancement.
+                                                    selected = Tab.Home
+                                                }
+                                                else -> Unit
+                                            }
+                                        }
                                     )
                                 }
 
