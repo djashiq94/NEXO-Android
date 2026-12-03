@@ -6,7 +6,7 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 |---|---|
 | Android package | `com.nexo.community` |
 | Android SDK | compile 37 / target 35; minimum 26 |
-| App version | `0.2.3+568` (versionCode 568; main-branch build #568 verified) |
+| App version | `0.2.3+569` (versionCode 569; main-branch build #569 verified) |
 | Language / UI | Kotlin 2.x project, Jetpack Compose, Material 3 |
 | Backend | Supabase (Postgres, Auth, Storage, Realtime, Edge Functions) |
 | Firebase | Firebase Cloud Messaging integration with queued server delivery, multi-device registration, and device unregistration before sign-out |
@@ -814,7 +814,7 @@ The exact-post scroll offset was also corrected from 4 to 5 fixed feed items (pl
 - Preferred long-term path to avoid repeated internet-sideload prompts: publish an appropriately signed AAB through an eligible Google Play testing track and use Play App Signing. This requires an authorized Play Console account holder, Play Console app setup and signing-key decisions; those credentials/access are not connected to this GitHub workflow. A Play signing identity change will not update over APKs signed with the current debug key. Plan the transition as a controlled first Play install (likely uninstall/reinstall if the signer differs), test account sign-in/session recovery, and only then retire the self-hosted APK updater. Do not switch signing keys or change package distribution until the migration is approved and verified.
 - Build status for app source before this audit: #568 succeeded; this README-only entry does not trigger another Android build.
 - Blocking input for final diagnosis: obtain the exact Play Protect warning wording (or a screenshot with personal information obscured). Until that is known, no claim that a Play Protect harmful-app flag has been fixed is permitted.
-- Notification implementation is intentionally paused until the distribution/security path is decided. Remaining notification backlog is preserved in the build #568 entry above.
+- Notification work resumed at the user's direction on 3 December 2026. Distribution/security work remains separate; it does not block notification fixes. Remaining notification backlog is updated by the #569 checkpoint below.
 
 
 ### Call diagnostics correction — build #567 — 3 December 2026
@@ -827,3 +827,37 @@ The exact-post scroll offset was also corrected from 4 to 5 fixed feed items (pl
 - Build verification confirms compilation and APK packaging only. Runtime call controls, incoming-call cancellation behavior, mixed-network calling, typing delivery, and push notifications remain to be tested on devices.
 - README-only commits are excluded from the Android workflow by `paths-ignore: README.md`; this documentation update does not require a redundant APK build.
 - Installation note from user screenshots: Android Google Play Protect displayed “App scan recommended” / “Play Protect hasn’t verified this app” while installing the GitHub-distributed APK. This is the OS's unverified-sideload warning, not an app diagnostic or proof of malware. The updater cannot confer Play Store verification; recommend scanning the APK and retain the normal Android install confirmation. Do not suppress or bypass Play Protect.
+
+
+### Notification navigation checkpoint — build #568 — 3 December 2026
+
+- Workflow: [#568](https://github.com/djashiq94/NEXO-Android/actions/runs/47050715715)
+- Branch: `main`; commit: `3be1aaf60f1bcf07b6afa92629fd04505d1ba1c5`; result: **success**.
+- Scope: moved the notification entry point into the top app bar while preserving the existing inbox and unread badge behavior.
+- GitHub artifacts: `NEXO-debug-APK` ID `15693175835` (55,913,870 bytes); build log ID `15692957934`; dependency report ID `15691938420`. All were present and unexpired at verification.
+- Verification boundary: compile/package only; notification navigation and live badge behavior still require device testing.
+
+### Event-driven push dispatch and Android receipt diagnostics — build #569 — 3 December 2026
+
+- Workflow: [#569](https://github.com/djashiq94/NEXO-Android/actions/runs/47052743598)
+- Branch: `main`; source commit: `c90a70ca82790af6775478f220019bc35b806985`; version `0.2.3+569`; versionCode `569`; result: **success**.
+- Android build: all workflow build steps completed successfully, including Kotlin/Compose compilation, ABI packaging, update publication and APK upload.
+- GitHub artifacts: `NEXO-debug-APK` ID `15694175530` (55,914,538-byte artifact ZIP); build log ID `15694225370` (38,246 bytes); dependency report ID `15693088336` (11,863 bytes). All were present and unexpired at verification.
+- Database: applied migration `nexo_push_event_driven_dispatch`. It extends the existing queue writer to request the push worker immediately after a notification is enqueued, coalesced to at most one dispatch request per originating transaction. The existing one-minute cron remains as a recovery fallback. Queue rows are still inserted only for active registered devices; worker claims remain service-role-only. Database inspection confirmed `anon` and `authenticated` cannot execute the internal queue-writer function; `service_role` can. A rollback-only enqueue probe left no durable queue row or push.
+- Migration ledger reconciliation: Supabase recorded the applied migration as version `20261203064624`, while the first GitHub source filename currently uses `20261203070000`. Rename the tracked file to the actual applied version before the next migration batch; do not reapply the already-live DDL.
+- Android FCM diagnostics added: token refresh/sync and device registration outcome (without token values), FCM receipt metadata (without message contents), notification permission/app-channel skip reasons, and local notification-display request. The default Firebase notification channel metadata is now declared in the manifest and the channel is created at app startup. Inbox Realtime subscription and change events are now recorded, retaining the 45-second fallback refresh.
+- Live push evidence before this change: the minute cron was running successfully but could wait up to one minute to dispatch a newly queued notification. The queue contained delivered jobs and cancelled jobs; a subset of old cancellations explicitly reported `No active registered device found`. Device inventory at inspection had two active Android registrations and 20 inactive historical registrations (including old app versions). This makes token/device lifecycle and recipient device eligibility a separate remaining test.
+- Social inbox investigation: live database contained 5 active comments and 6 active reactions. After checking post visibility, recipient preferences, active accounts and block relationships, 2 comments and 3 reactions met the current notification eligibility rules but no corresponding inbox rows existed. Both notification writer calls passed rollback-only tests, and both insert triggers are enabled. Actual rollback-only inserts into `post_comments` and `post_reactions` also passed: each trigger created/incremented its grouped inbox record inside the test transaction, and the transaction rolled back so no test row or push was retained. Therefore, the current insert-trigger path works in the live database; the older eligible events remain to be backfilled into the inbox without sending stale push alerts.
+- Notification runtime boundary: a successful APK build and successful trigger probes do not establish delivery to an Android device. Install `+569` on the active test devices and inspect `push_token_sync_succeeded`, `push_device_registration_succeeded`, `push_message_received`, `push_display_requested`, `notification_realtime_subscribed` and `notification_realtime_change_received` during two-account tests.
+
+**Remaining notification work after #569:**
+
+1. Reconcile the dispatch migration filename with Supabase's applied version and verify the source/migration ledger match.
+2. Backfill the 2 eligible comments and 3 eligible reactions into the in-app notification center using the existing grouped writer; do not send late push alerts for historical activity.
+3. Verify a newly created comment/reaction produces an inbox notification and a queue job, then confirm the event-driven worker dispatch is requested and FCM delivery outcome is recorded.
+4. Install `0.2.3+569` on both test devices and validate token registration, permission/channel diagnostics, app foreground/background receipt and notification tap routing.
+5. Validate friend request, group invitation, follow, message, call, reaction and comment notification preferences and quiet-hours rules across two accounts.
+6. Recheck unread badge, realtime insert/update/delete refresh, mark-read/delete persistence and grouped event counts.
+7. Diagnose any remaining inactive device registrations using the new safe diagnostic events; do not reactivate stale FCM tokens or bypass Android notification permission.
+8. Record every subsequent successful/failed workflow and runtime evidence here before starting the next implementation batch.
+
