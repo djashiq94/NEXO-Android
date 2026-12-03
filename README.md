@@ -448,3 +448,43 @@ The same run checks also confirmed each run's `build` job status was `completed`
 - Scope: validates the source state after adding the successful main-branch build ledger for #526–#529. No Android source, schema, or runtime behavior was changed in this documentation-only commit.
 - Verification boundary: compilation and APK packaging passed. Call media controls, mixed-network calling, typing indicators and like/comment push notifications remain open runtime issues.
 - Next planned work: begin targeted runtime-failure investigation and implementation directly on `main`, keeping the four defect areas separate and documenting every subsequent build outcome here before starting the next implementation batch.
+
+
+### Smart notification center — implementation batch 1 — 3 December 2026
+
+**Approved scope carried forward:** the previously approved Option 4 Smart Notification Center: real-time in-app activity, categories, priority, grouped updates, history, unread counters, mark-read/delete and notification preferences.
+
+**Database migration applied:** `20261203030000_nexo_in_app_notification_center.sql`.
+- Added `public.member_notifications` as the persistent recipient-scoped inbox. It has RLS enabled, owner-only SELECT, no client INSERT/UPDATE/DELETE grants, and RPC-only mutations.
+- Added authenticated RPCs for paginated feed retrieval, unread-event count, mark one read, mark all read, and soft delete.
+- Added an internal trigger-only writer with grouping of repeated unread events by recipient and target. It suppresses self-notifications, inactive actors/recipients and blocked pairs.
+- Added notification event triggers for friend requests and acceptances, group invitations, direct/group messages, post reactions and post comments. Existing push queue triggers remain in place; comment/reaction events also enqueue FCM work.
+- Added the inbox table to the `supabase_realtime` publication. Live checks verified the table, RLS, publication membership, six trigger registrations, hardened empty search paths, and function execution grants (authenticated only for user-facing RPCs; internal writer/trigger functions not executable by client roles).
+- Notification text is generic and does not copy private message bodies or comment contents into the inbox.
+
+**Android source changes committed on main:**
+- `NotificationsRepository.kt`: typed feed model and RPC client for pagination, unread count, mark-read, mark-all-read and soft-delete.
+- `NotificationsScreen.kt`: replaces the Alerts placeholder with category filters, unread count, priority labels, grouped activity cards, relative timestamps, pagination, refresh, mark-read, mark-all-read and delete. It subscribes to Realtime changes and reconciles periodically.
+- `MainActivity.kt`: routes Alerts to the new screen, handles selected notification targets for profiles/conversations/posts, opens Alerts for supported social push events, and subscribes to inbox changes for the global unread badge.
+- The unread badge is displayed on the top-bar More control because Alerts is in the More menu, not the five-item bottom navigation.
+
+**Build records for this batch:**
+| Workflow | Commit | Result | APK artifact |
+|---|---|---|---|
+| [#531](https://github.com/djashiq94/NEXO-Android/actions/runs/47023127516) | `671ac53885a8f78e67095c6b26dcc0801a6f1338` | Success | `15680157135`, present and unexpired |
+| [#532](https://github.com/djashiq94/NEXO-Android/actions/runs/47023813099) | `c3162528c72add0dfcbed9399f6cc3b641a882d2` | Success | `15679073839`, present and unexpired |
+| [#533](https://github.com/djashiq94/NEXO-Android/actions/runs/47023890561) | `626b1ce7e29bd43528b3371787c0a21245b373b3` | Success | `15680955492`, present and unexpired |
+| [#534](https://github.com/djashiq94/NEXO-Android/actions/runs/47023975328) | `2aadb1119a5bd2514a5b1e69e402020b9ea2e9a4` | Success | `15680472292`, present and unexpired |
+| [#536](https://github.com/djashiq94/NEXO-Android/actions/runs/47024139955) | `ac677fcb061fb43cb2f4f9b686a8b3121e0ca1cb` | **Failed** | No APK; build log artifact `15681520174` |
+
+**Failure and corrective action:** #536 failed Kotlin compilation because the global notification-badge `LaunchedEffect` referenced `authUiState` before that state variable was declared in `NexoApp` (`MainActivity.kt:277–278`). The dependency-resolution tasks passed. The fix is to move that effect below the `authUiState` declaration; the retry is pending. Do not mark the global badge integration as verified until the corrected main-branch build is green.
+
+**Runtime verification still pending:** two-account/device tests for friend requests/acceptances, group invitations, messages, post reactions/comments, event grouping, unread count accuracy, mark-read/delete persistence, Realtime updates and FCM delivery/tap routing. Build success only establishes compilation and APK packaging.
+
+**Known scope gaps / planned follow-up (not implemented):**
+1. Route group-invitation notification taps directly to the Groups > Invitations view.
+2. Add post-specific feed navigation/scroll-to-target rather than only opening Home.
+3. Add missed-call history and any additional event categories only after reviewing call lifecycle semantics.
+4. Reconcile the complete historical Master Development Report and original specification if they become available; the full report/archive was not found in the available Library retrieval.
+5. Test RLS isolation using two authenticated accounts and confirm a user cannot read, mutate or infer another member's notification rows.
+6. Verify the FCM worker schedule and end-to-end push delivery separately; the notification center's Realtime channel is not proof that Android push delivery is fixed.
