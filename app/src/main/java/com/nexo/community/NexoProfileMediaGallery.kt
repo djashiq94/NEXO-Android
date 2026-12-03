@@ -59,6 +59,7 @@ fun NexoProfileMediaGallery(
     var isLoadingMore by remember(memberUserId) { mutableStateOf(false) }
     var hasMore by remember(memberUserId) { mutableStateOf(true) }
     var errorMessage by remember(memberUserId) { mutableStateOf<String?>(null) }
+    var selectedImage by remember(memberUserId) { mutableStateOf<NexoPostAttachment?>(null) }
 
     suspend fun loadMedia(refresh: Boolean) {
         if (!refresh && (isLoading || isLoadingMore || !hasMore)) return
@@ -96,6 +97,10 @@ fun NexoProfileMediaGallery(
     }
 
     fun openMedia(item: NexoPostAttachment) {
+        if (item.mediaType == "image") {
+            selectedImage = item
+            return
+        }
         val url = item.signedUrl ?: return
         runCatching {
             context.startActivity(
@@ -107,6 +112,10 @@ fun NexoProfileMediaGallery(
         }.onFailure {
             errorMessage = "No compatible app could open this media."
         }
+    }
+
+    selectedImage?.let { selected ->
+        NexoImageViewer(media = selected, onDismiss = { selectedImage = null })
     }
 
     Column(
