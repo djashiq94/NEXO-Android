@@ -451,6 +451,7 @@ fun LiveFeedScreen(
                 }
                 val feedTabs = listOf(
                     "all" to "For you",
+                    "latest" to "Latest",
                     "friends" to "Friends",
                     "following" to "Following"
                 )
@@ -736,6 +737,14 @@ fun LivePostCard(
                         }
                     }
                 }
+            }
+            if (post.isSuggested) {
+                Text(
+                    "Suggested for you · ${post.recommendationReason ?: "Recent public post"}",
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Medium
+                )
             }
             if (post.sharedPostId != null) {
                 Text(
