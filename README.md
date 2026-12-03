@@ -6,7 +6,7 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 |---|---|
 | Android package | `com.nexo.community` |
 | Android SDK | compile 37 / target 35; minimum 26 |
-| App version | `0.2.3+578` (versionCode 578; main-branch build #578 verified) |
+| App version | `0.2.3+667` (versionCode 667; main-branch build #667 verified) |
 | Language / UI | Kotlin 2.x project, Jetpack Compose, Material 3 |
 | Backend | Supabase (Postgres, Auth, Storage, Realtime, Edge Functions) |
 | Firebase | Firebase Cloud Messaging integration with queued server delivery, multi-device registration, and device unregistration before sign-out |
@@ -1252,12 +1252,12 @@ This roadmap is the active implementation plan for the remaining Facebook-inspir
 4. Server-side list checks enforce profile visibility, mutual block state, and the source post/album's current audience. Photo and album-cover URLs are signed only after source authorization. Featured tables have RLS enabled and no direct authenticated table grants; RPCs are authenticated-only.
 5. Acceptance pending: two-account visibility checks for private/friends/public source posts and albums, block changes, removal/reordering, empty-state layout and narrow-screen behavior. CI success does not substitute for runtime tests.
 
-**Stage 5 — short-video / Reels-style experience**
-1. First audit current MP4 attachment constraints, storage limits, upload pipeline, viewer behavior, moderation/report hooks, network performance and Android lifecycle.
-2. Build a dedicated vertical short-video browsing surface using existing secure post attachments where possible; avoid a duplicate video-storage subsystem.
-3. Include pause/play, mute, captions/text context, creator profile navigation, reactions, comments and share actions. Provide clear exit/back behavior and respect data/performance settings.
-4. Add ranking only after reliable candidate filtering and privacy enforcement; never allow a recommendation surface to bypass post audience, block, deletion or moderation rules.
-5. Acceptance: upload/playback, paging, app background/foreground, weak network, unsupported media, privacy changes and two-account authorization tests pass. Do not claim equivalence to a mature video platform from a basic scrolling prototype.
+**Stage 5 — short-video / Reels-style experience — source/CI complete; device acceptance pending**
+1. Added a dedicated vertical, snap-to-page Videos surface using existing registered MP4 post attachments; no duplicate video-storage subsystem was introduced.
+2. Added For You / Friends / Following chronological scopes, pagination, active-page autoplay, muted-by-default playback, pause/play, mute, creator profile navigation, captions, reactions, comments, share-to-chat, repost handoff and reporting.
+3. Added `nexo_posts_get_video_feed_scoped` with server-side post and source-post visibility checks, active-account checks, audience enforcement and scoped relationship filters. Added private `content_reports` with authenticated submission and platform-admin review RPCs; no direct table grants.
+4. Android source includes lifecycle pause/cleanup, per-item signed-URL failure isolation, retry/unavailable states and pagination fixes. Migration files `20261203210000_nexo_short_video_feed_and_content_reports.sql` and `20261203213000_nexo_content_report_audit_fk_fix.sql` are tracked. The live migration/RLS/grant state must remain subject to the normal backend audit; report workflow runtime review is pending.
+5. Build #667 passed compilation, Kotlin diagnostics, ABI packaging and in-app updater publication as `0.2.3+667`. Device acceptance remains pending for video playback, scrolling, lifecycle, weak network, report submission/review and two-account visibility. This is a first short-video surface, not a claim of feature parity with a mature video platform.
 
 **Stage 6 — transparent For You recommendations**
 1. Preserve Friends and Following as chronological feeds. Keep a clearly available chronological option even if For You gains ranking.
@@ -1281,7 +1281,7 @@ This roadmap is the active implementation plan for the remaining Facebook-inspir
 5. Acceptance: the complete Facebook-inspired profile/Home checklist is documented with separate statuses for source implementation, CI compilation, backend authorization verification and device runtime testing. Do not use a single “complete” label to blur those distinct levels.
 
 **Execution order and release discipline**
-- Immediate next implementation: Stage 5 short-video browsing, then Stage 6 transparent For You recommendations, Stage 7 feed preferences and Stage 8 final polish. Stages 1–4 are source/backend/CI complete; device and two-account acceptance remains deferred until the full implementation pass is finished.
+- Immediate next implementation: Stage 6 transparent For You recommendations, then Stage 7 feed preferences and Stage 8 final polish. Stages 1–5 are source/backend/CI complete; device and two-account acceptance remains deferred until the full implementation pass is finished.
 - Each stage is broken into small commits. Run the Android workflow after each meaningful code batch; apply and verify database migrations before Android UI depends on them.
 - After every successful build, update this README with commit, build/version, APK publication evidence, source changes, backend/security changes, known limitations and the next stage.
 - If a build fails, fix it before proceeding. Never report an unbuilt source patch as complete.
@@ -1329,3 +1329,14 @@ This roadmap is the active implementation plan for the remaining Facebook-inspir
 - Backend migrations applied and recorded: `nexo_profile_featured_items`, `nexo_profile_featured_order_compaction`, and `nexo_profile_featured_order_by_fix`.
 - Security verification: `profile_featured_items` has RLS enabled and no direct authenticated table grants; all Featured RPCs are authenticated-only SECURITY DEFINER functions with an empty `search_path`. Reads re-check profile and source-item privacy; media URLs are signed through the source bucket's access policy.
 - Runtime boundary: source, database migrations, Android compilation, four-ABI packaging and updater publication are verified. Actual two-account profile rendering, privacy changes, add/remove/reorder behavior and media viewing remain pending until the consolidated device test round.
+
+
+### Short-video feed — CI verification, build #667 — 3 December 2026
+
+- Workflow: [#667](https://github.com/djashiq94/NEXO-Android/actions/runs/47167722243); source commit: `05a467826d59e1829a1e507ff28fc36fed3a11c3`; result: **success**.
+- Android build: Kotlin compilation diagnostics, project checks, Android XML validation, `clean assembleDebug`, and ABI packaging all passed.
+- Published version: **`0.2.3+667`** (versionCode `667`). Workflow logs confirm the update manifest was uploaded and read back, with four ABI-specific APKs: arm64-v8a, armeabi-v7a, x86 and x86_64. Arm64 APK size: 39,920,954 bytes. The GitHub Actions artifact inventory was empty; the verified distribution route is the Supabase in-app updater.
+- Stage 5 source includes vertical short-video paging, scoped feed filters, lifecycle-aware playback, reaction/comment/share/report actions, and pagination/media error hardening. It reuses existing post attachment storage.
+- Backend migrations tracked: `20261203210000_nexo_short_video_feed_and_content_reports.sql` and `20261203213000_nexo_content_report_audit_fk_fix.sql`. The video feed RPC rechecks post visibility and relationship scope. Report records are private with authenticated submission and admin review functions; device-level report workflow verification remains pending.
+- Runtime boundary: CI and updater publication are verified. Real-device playback, scroll performance, app background/foreground, network recovery, report moderation and two-account authorization remain untested until the consolidated acceptance round.
+- Next: Stage 6 transparent For You recommendations; preserve chronological Friends and Following feeds and ensure every recommended candidate passes the same authorization rules as ordinary feed reads.
