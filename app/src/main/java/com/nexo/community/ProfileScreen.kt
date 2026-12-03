@@ -61,7 +61,7 @@ fun ProfileScreen(
     var coverPhoto by remember { mutableStateOf<Bitmap?>(null) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    var selectedSection by remember { mutableIntStateOf(0) }
+    var selectedSection by remember { mutableStateOf("posts") }
 
     val scope = rememberCoroutineScope()
 
@@ -332,27 +332,70 @@ fun ProfileScreen(
                     }
 
                     Spacer(Modifier.height(14.dp))
-                    TabRow(selectedTabIndex = selectedSection) {
-                        Tab(
-                            selected = selectedSection == 0,
-                            onClick = { selectedSection = 0 },
-                            text = { Text("Posts") }
-                        )
-                        Tab(
-                            selected = selectedSection == 1,
-                            onClick = { selectedSection = 1 },
-                            text = { Text("About") }
-                        )
+                    val profileSections = listOf(
+                        "posts" to "Posts",
+                        "photos" to "Photos",
+                        "friends" to "Friends",
+                        "about" to "About"
+                    )
+                    ScrollableTabRow(
+                        selectedTabIndex = profileSections.indexOfFirst { it.first == selectedSection }.coerceAtLeast(0),
+                        edgePadding = 0.dp
+                    ) {
+                        profileSections.forEach { (section, label) ->
+                            Tab(
+                                selected = selectedSection == section,
+                                onClick = { selectedSection = section },
+                                text = { Text(label) }
+                            )
+                        }
                     }
 
                     Spacer(Modifier.height(14.dp))
-                    if (selectedSection == 0) {
-                        NexoProfileTimeline(
+                    when (selectedSection) {
+                        "posts" -> NexoProfileTimeline(
                             memberUserId = member.id,
                             isOwnProfile = true
                         )
-                    } else {
-                        Card(
+                        "photos" -> NexoProfileMediaGallery(
+                            memberUserId = member.id,
+                            isOwnProfile = true
+                        )
+                        "friends" -> Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(17.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text(
+                                    "Your friends",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    "See the people you have connected with on NEXO. Your friend-list privacy settings control who else can view this list.",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    OwnProfileDetail("Friends", profileCounts?.friendsCount?.toString() ?: "—")
+                                    OwnProfileDetail("Followers", profileCounts?.followersCount?.toString() ?: "—")
+                                    OwnProfileDetail("Following", profileCounts?.followingCount?.toString() ?: "—")
+                                }
+                                Button(
+                                    onClick = onOpenFriends,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Open friends list")
+                                }
+                            }
+                        }
+                        else -> Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(17.dp)
                         ) {

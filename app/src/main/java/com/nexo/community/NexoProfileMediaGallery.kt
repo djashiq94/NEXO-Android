@@ -1,0 +1,247 @@
+package com.nexo.community
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.weight
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayCircleOutline
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import kotlinx.coroutines.launch
+
+/**
+ * Media gallery for a member's visible post attachments. The RPC applies the
+ * profile audience and each post's audience before private media is signed.
+ */
+@Composable
+fun NexoProfileMediaGallery(
+    memberUserId: String,
+    isOwnProfile: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var media by remember(memberUserId) { mutableStateOf(emptyList<NexoPostAttachment>()) }
+    var isLoading by remember(memberUserId) { mutableStateOf(false) }
+    var isLoadingMore by remember(memberUserId) { mutableStateOf(false) }
+    var hasMore by remember(memberUserId) { mutableStateOf(true) }
+    var errorMessage by remember(memberUserId) { mutableStateOf<String?>(null) }
+
+    suspend fun loadMedia(refresh: Boolean) {
+        if (!refresh && (isLoading || isLoadingMore || !hasMore)) return
+        if (refresh) {
+            isLoading = true
+            isLoadingMore = false
+            errorMessage = null
+        } else {
+            isLoadingMore = true
+            errorMessage = null
+        }
+
+        try {
+            val result = PostsRepository.loadMemberMedia(
+                memberUserId = memberUserId,
+                limit = 60,
+                offset = if (refresh) 0 else media.size
+            )
+            if (result.isSuccess) {
+                val page = result.getOrDefault(emptyList())
+                media = if (refresh) page else (media + page).distinctBy { it.attachmentId }
+                hasMore = page.size == 60
+                errorMessage = null
+            } else {
+                errorMessage = result.exceptionOrNull()?.message ?: "Photos and videos could not be loaded."
+            }
+        } finally {
+            isLoading = false
+            isLoadingMore = false
+        }
+    }
+
+    LaunchedEffect(memberUserId) {
+        loadMedia(refresh = true)
+    }
+
+    fun openMedia(item: NexoPostAttachment) {
+        val url = item.signedUrl ?: return
+        runCatching {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(Uri.parse(url), item.mimeType)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            )
+        }.onFailure {
+            errorMessage = "No compatible app could open this media."
+        }
+    }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    "Photos & videos",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    if (isOwnProfile) "Media shared in your posts" else "Media shared in visible posts",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            OutlinedButton(
+                onClick = { scope.launch { loadMedia(refresh = true) } },
+                enabled = !isLoading && !isLoadingMore
+            ) {
+                Icon(Icons.Default.Refresh, contentDescription = null)
+                Spacer(Modifier.size(5.dp))
+                Text("Refresh")
+            }
+        }
+
+        if (isLoading && media.isEmpty()) {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(22.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.size(12.dp))
+                    Text("Loading media…")
+                }
+            }
+        } else if (media.isEmpty() && errorMessage == null) {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Text("No photos or videos yet", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Photos and videos shared in visible posts will appear here.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        errorMessage?.let { message ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(message, color = MaterialTheme.colorScheme.error)
+                    OutlinedButton(
+                        onClick = { scope.launch { loadMedia(refresh = media.isEmpty()) } },
+                        enabled = !isLoading && !isLoadingMore
+                    ) {
+                        Text("Try again")
+                    }
+                }
+            }
+        }
+
+        media.chunked(3).forEach { rowItems ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                rowItems.forEach { item ->
+                    Box(
+                        modifier = Modifier.weight(1f).aspectRatio(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .clickable { openMedia(item) }
+                    ) {
+                        if (item.mediaType == "image" && !item.signedUrl.isNullOrBlank()) {
+                            AsyncImage(
+                                model = item.signedUrl,
+                                contentDescription = item.fileName,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop
+                            )
+                        } else {
+                            Icon(
+                                Icons.Default.PlayCircleOutline,
+                                contentDescription = "Play video",
+                                modifier = Modifier.align(Alignment.Center).size(40.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (item.mediaType == "video") {
+                            Icon(
+                                Icons.Default.PlayCircleOutline,
+                                contentDescription = "Video",
+                                modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp).size(22.dp),
+                                tint = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+                repeat(3 - rowItems.size) {
+                    Spacer(Modifier.weight(1f).aspectRatio(1f))
+                }
+            }
+        }
+
+        if (hasMore && media.isNotEmpty()) {
+            Button(
+                onClick = { scope.launch { loadMedia(refresh = false) } },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !isLoading && !isLoadingMore
+            ) {
+                if (isLoadingMore) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.size(8.dp))
+                }
+                Text(if (isLoadingMore) "Loading…" else "Load more media")
+            }
+        }
+    }
+}

@@ -180,16 +180,16 @@ fun NexoProfileTimeline(
                 post = post,
                 isOwnPost = post.authorId == currentUserId,
                 isHighlighted = false,
-                onLike = {
+                onReact = { reaction ->
                     scope.launch {
-                        val result = PostsRepository.toggleLike(post.postId)
+                        val result = PostsRepository.toggleReaction(post.postId, reaction)
                         val updated = result.getOrNull()
                         if (updated != null) {
                             posts = posts.map { item ->
                                 if (item.postId == post.postId) {
                                     item.copy(
                                         reactionCount = updated.reactionCount,
-                                        viewerReaction = if (updated.reacted) "like" else null
+                                        viewerReaction = if (updated.reacted) reaction else null
                                     )
                                 } else item
                             }

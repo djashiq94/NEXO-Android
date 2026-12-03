@@ -96,19 +96,57 @@ object PostsRepository {
         }
     }
 
-    suspend fun loadFeed(limit: Int = 30, offset: Int = 0): NexoPostsResult {
+    suspend fun loadFeed(
+        scope: String = "all",
+        limit: Int = 30,
+        offset: Int = 0
+    ): NexoPostsResult {
         return try {
             requireUserId()
+            require(scope in setOf("all", "friends", "following")) { "Choose a valid feed." }
             val posts = NexoSupabase.client.postgrest.rpc(
-                function = "nexo_posts_get_feed",
+                function = "nexo_posts_get_feed_scoped",
                 parameters = buildJsonObject {
                     put("p_limit", limit.coerceIn(1, 50))
-                    put("p_offset", offset.coerceAtLeast(0))
+                    put("p_offset", offset.coerceIn(0, 10000))
+                    put("p_scope", scope)
                 }
             ).decodeList<NexoPost>()
             NexoPostsResult(success = true, posts = posts)
         } catch (e: Exception) {
             NexoPostsResult(success = false, error = e.message ?: "Unable to load the feed.")
+        }
+    }
+
+    /**
+     * Returns post media only after the server checks the member profile
+     * audience and each post audience. Storage URLs are signed after that RPC.
+     */
+    suspend fun loadMemberMedia(
+        memberUserId: String,
+        limit: Int = 60,
+        offset: Int = 0
+    ): Result<List<NexoPostAttachment>> {
+        return runCatching {
+            requireUserId()
+            require(memberUserId.isNotBlank()) { "Member ID is required." }
+            val attachments = NexoSupabase.client.postgrest.rpc(
+                function = "nexo_posts_get_member_media",
+                parameters = buildJsonObject {
+                    put("p_member_user_id", memberUserId)
+                    put("p_limit", limit.coerceIn(1, 60))
+                    put("p_offset", offset.coerceIn(0, 10000))
+                }
+            ).decodeList<NexoPostAttachment>()
+            attachments.map { attachment ->
+                require(attachment.storageBucket == "nexo-post-media") {
+                    "Invalid profile media storage location."
+                }
+                val signedUrl = NexoSupabase.client.storage
+                    .from(attachment.storageBucket)
+                    .createSignedUrl(attachment.storagePath, expiresIn = 60.minutes)
+                attachment.copy(signedUrl = signedUrl)
+            }
         }
     }
 
@@ -138,18 +176,27 @@ object PostsRepository {
         }
     }
 
-    suspend fun toggleLike(postId: String): Result<NexoPostReactionResult> {
+    suspend fun toggleReaction(
+        postId: String,
+        reaction: String
+    ): Result<NexoPostReactionResult> {
         return runCatching {
             requireUserId()
+            require(reaction in setOf("like", "love", "care", "haha", "wow", "sad", "angry")) {
+                "Choose a supported reaction."
+            }
             NexoSupabase.client.postgrest.rpc(
                 function = "nexo_posts_toggle_reaction",
                 parameters = buildJsonObject {
                     put("p_post_id", postId)
-                    put("p_reaction", "like")
+                    put("p_reaction", reaction)
                 }
             ).decodeList<NexoPostReactionResult>().single()
         }
     }
+
+    suspend fun toggleLike(postId: String): Result<NexoPostReactionResult> =
+        toggleReaction(postId, "like")
 
     suspend fun addComment(postId: String, body: String): Result<Unit> {
         return runCatching {

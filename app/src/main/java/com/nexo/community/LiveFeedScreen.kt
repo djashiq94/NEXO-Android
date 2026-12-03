@@ -96,6 +96,10 @@ fun LiveFeedScreen(
     var visibility by remember { mutableStateOf("friends") }
     var visibilityMenu by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
+    var loadingMore by remember { mutableStateOf(false) }
+    var hasMorePosts by remember { mutableStateOf(true) }
+    var feedScope by remember { mutableStateOf("all") }
+    var feedRequestToken by remember { mutableIntStateOf(0) }
     var posting by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var selectedMediaUris by remember { mutableStateOf(emptyList<Uri>()) }
@@ -114,22 +118,63 @@ fun LiveFeedScreen(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 10)
     ) { uris -> selectedMediaUris = uris.take(10) }
 
-    fun refresh() {
-        scope.launch {
+    suspend fun loadFeedPage(refresh: Boolean) {
+        if (!refresh && (loading || loadingMore || !hasMorePosts)) return
+
+        if (refresh) {
+            feedRequestToken += 1
             loading = true
-            val result = PostsRepository.loadFeed()
-            if (result.success) {
-                posts = result.posts
-                error = null
-            } else {
-                error = result.error ?: "Unable to load the feed."
+            loadingMore = false
+            error = null
+        } else {
+            loadingMore = true
+            error = null
+        }
+
+        val requestToken = feedRequestToken
+        val requestedScope = feedScope
+        try {
+            val result = PostsRepository.loadFeed(
+                scope = requestedScope,
+                limit = 30,
+                offset = if (refresh) 0 else posts.size
+            )
+            if (requestToken == feedRequestToken && requestedScope == feedScope) {
+                if (result.success) {
+                    posts = if (refresh) {
+                        result.posts
+                    } else {
+                        (posts + result.posts).distinctBy { it.postId }
+                    }
+                    hasMorePosts = result.posts.size == 30
+                    error = null
+                } else {
+                    error = result.error ?: "Unable to load the feed."
+                }
             }
-            loading = false
+        } finally {
+            if (requestToken == feedRequestToken) {
+                loading = false
+                loadingMore = false
+            }
         }
     }
 
+    fun refresh() {
+        scope.launch { loadFeedPage(refresh = true) }
+    }
+
+    fun loadMorePosts() {
+        if (loading || loadingMore || !hasMorePosts) return
+        scope.launch { loadFeedPage(refresh = false) }
+    }
+
+    LaunchedEffect(feedScope) {
+        listState.scrollToItem(0)
+        loadFeedPage(refresh = true)
+    }
+
     LaunchedEffect(Unit) {
-        refresh()
         storiesLoading = true
         try {
             stories = StoriesRepository.loadFeed()
@@ -399,9 +444,28 @@ fun LiveFeedScreen(
         }
 
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Your feed", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                TextButton(onClick = { refresh() }) { Text("Refresh") }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Your feed", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { refresh() }, enabled = !loading && !loadingMore) { Text("Refresh") }
+                }
+                val feedTabs = listOf(
+                    "all" to "For you",
+                    "friends" to "Friends",
+                    "following" to "Following"
+                )
+                ScrollableTabRow(
+                    selectedTabIndex = feedTabs.indexOfFirst { it.first == feedScope }.coerceAtLeast(0),
+                    edgePadding = 0.dp
+                ) {
+                    feedTabs.forEach { (scopeKey, label) ->
+                        Tab(
+                            selected = feedScope == scopeKey,
+                            onClick = { if (feedScope != scopeKey) feedScope = scopeKey },
+                            text = { Text(label) }
+                        )
+                    }
+                }
             }
         }
 
@@ -423,14 +487,15 @@ fun LiveFeedScreen(
                     post = post,
                     isOwnPost = post.authorId == currentUserId,
                     isHighlighted = post.postId == highlightedPostId,
-                    onLike = {
+                    onOpenMemberProfile = onOpenMemberProfile,
+                    onReact = { reaction ->
                         scope.launch {
-                            val result = PostsRepository.toggleLike(post.postId)
+                            val result = PostsRepository.toggleReaction(post.postId, reaction)
                             if (result.isSuccess) {
                                 val updated = result.getOrNull()
                                 posts = posts.map { item ->
                                     if (item.postId == post.postId) item.copy(
-                                        viewerReaction = if (updated?.reacted == true) "like" else null,
+                                        viewerReaction = if (updated?.reacted == true) reaction else null,
                                         reactionCount = updated?.reactionCount ?: item.reactionCount
                                     ) else item
                                 }
@@ -478,6 +543,22 @@ fun LiveFeedScreen(
             }
         }
 
+        if (hasMorePosts && posts.isNotEmpty()) {
+            item {
+                OutlinedButton(
+                    onClick = { loadMorePosts() },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !loading && !loadingMore
+                ) {
+                    if (loadingMore) {
+                        CircularProgressIndicator(modifier = Modifier.size(17.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(if (loadingMore) "Loading more posts…" else "Load more posts")
+                }
+            }
+        }
+
         if (error != null) {
             item { Text(error.orEmpty(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp)) }
         }
@@ -518,13 +599,24 @@ fun LivePostCard(
     post: NexoPost,
     isOwnPost: Boolean,
     isHighlighted: Boolean,
-    onLike: () -> Unit,
+    onOpenMemberProfile: (String) -> Unit = {},
+    onReact: (String) -> Unit,
     onComment: suspend (String) -> Result<Unit>,
     onEditComment: suspend (String, String) -> Result<Boolean>,
     onDeleteComment: suspend (String) -> Result<Boolean>,
     onEdit: suspend (String, String) -> Result<Boolean>,
     onDelete: () -> Unit
 ) {
+    var reactionMenu by remember(post.postId) { mutableStateOf(false) }
+    val reactionOptions = listOf(
+        "like" to "👍 Like",
+        "love" to "❤️ Love",
+        "care" to "🤗 Care",
+        "haha" to "😂 Haha",
+        "wow" to "😮 Wow",
+        "sad" to "😢 Sad",
+        "angry" to "😡 Angry"
+    )
     var commentDialog by remember(post.postId) { mutableStateOf(false) }
     var commentDraft by remember(post.postId) { mutableStateOf("") }
     var comments by remember(post.postId) { mutableStateOf(emptyList<NexoPostComment>()) }
@@ -596,9 +688,21 @@ fun LivePostCard(
                     Text(post.authorName.trim().split(" ").filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1) }.ifBlank { "N" }, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
+                Column(
+                    Modifier.weight(1f).clickable {
+                        if (post.authorId.isNotBlank()) onOpenMemberProfile(post.authorId)
+                    }
+                ) {
                     Text(post.authorName.ifBlank { "NEXO member" }, fontWeight = FontWeight.SemiBold)
-                    Text("@${post.username.orEmpty()} · ${post.createdAt.replace("T", " ").take(16)} · ${post.visibility.replace("_", " ")}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        listOfNotNull(
+                            post.username?.takeIf { it.isNotBlank() }?.let { "@$it" },
+                            post.createdAt.replace("T", " ").take(16),
+                            post.visibility.replace("_", " ")
+                        ).joinToString(" · "),
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
                 if (isOwnPost) {
                     Box {
@@ -659,10 +763,27 @@ fun LivePostCard(
             }
             HorizontalDivider(Modifier.padding(top = 13.dp, bottom = 5.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onLike) {
-                    Icon(if (post.viewerReaction == "like") Icons.Default.Favorite else Icons.Default.FavoriteBorder, contentDescription = "Like")
-                    Spacer(Modifier.width(5.dp))
-                    Text("Like ${post.reactionCount}")
+                Box {
+                    TextButton(onClick = { reactionMenu = true }) {
+                        val selectedReaction = reactionOptions.firstOrNull { it.first == post.viewerReaction }
+                        Text(
+                            "${selectedReaction?.second?.substringBefore(' ') ?: "♡"} ${selectedReaction?.second?.substringAfter(' ') ?: "Like"} ${post.reactionCount}"
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = reactionMenu,
+                        onDismissRequest = { reactionMenu = false }
+                    ) {
+                        reactionOptions.forEach { (reaction, label) ->
+                            DropdownMenuItem(
+                                text = { Text(label) },
+                                onClick = {
+                                    reactionMenu = false
+                                    onReact(reaction)
+                                }
+                            )
+                        }
+                    }
                 }
                 TextButton(onClick = { commentDialog = true }) {
                     Icon(Icons.Default.Send, contentDescription = "Comment")

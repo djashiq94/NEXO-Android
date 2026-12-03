@@ -127,7 +127,7 @@ fun OtherUserProfileScreen(
     }
 
     var selectedProfileSection by remember(userId) {
-        mutableIntStateOf(0)
+        mutableStateOf("posts")
     }
 
     // Online status and last-seen state
@@ -1239,27 +1239,72 @@ fun OtherUserProfileScreen(
                                 Spacer(Modifier.height(14.dp))
                             }
 
-                            TabRow(selectedTabIndex = selectedProfileSection) {
-                                Tab(
-                                    selected = selectedProfileSection == 0,
-                                    onClick = { selectedProfileSection = 0 },
-                                    text = { Text("Posts") }
-                                )
-                                Tab(
-                                    selected = selectedProfileSection == 1,
-                                    onClick = { selectedProfileSection = 1 },
-                                    text = { Text("About") }
-                                )
+                            val profileSections = buildList {
+                                add("posts" to "Posts")
+                                add("photos" to "Photos")
+                                if (member.canViewFriendList) add("friends" to "Friends")
+                                add("about" to "About")
+                            }
+                            ScrollableTabRow(
+                                selectedTabIndex = profileSections.indexOfFirst {
+                                    it.first == selectedProfileSection
+                                }.coerceAtLeast(0),
+                                edgePadding = 0.dp
+                            ) {
+                                profileSections.forEach { (section, label) ->
+                                    Tab(
+                                        selected = selectedProfileSection == section,
+                                        onClick = { selectedProfileSection = section },
+                                        text = { Text(label) }
+                                    )
+                                }
                             }
                             Spacer(Modifier.height(14.dp))
 
-                            if (selectedProfileSection == 0) {
-                                NexoProfileTimeline(
+                            when (selectedProfileSection) {
+                                "posts" -> NexoProfileTimeline(
                                     memberUserId = member.userId,
                                     isOwnProfile = false
                                 )
-                            } else {
-                                Card(
+                                "photos" -> NexoProfileMediaGallery(
+                                    memberUserId = member.userId,
+                                    isOwnProfile = false
+                                )
+                                "friends" -> Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(17.dp),
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surface
+                                    )
+                                ) {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth().padding(18.dp),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Text(
+                                            "Friends",
+                                            style = MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            "View this member's friends and shared connections. This section is shown only when their friend-list privacy settings allow it.",
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                        Text(
+                                            "${member.friendsCount ?: 0} friends",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Button(
+                                            onClick = { openMemberRelationshipList("friends") },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text("View friends")
+                                        }
+                                    }
+                                }
+                                else -> Card(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(17.dp),
                                     colors = CardDefaults.cardColors(
