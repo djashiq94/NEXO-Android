@@ -97,9 +97,11 @@ object ShortVideoRepository {
             require(item.videoStorageBucket == "nexo-post-media" && item.videoMimeType == "video/mp4") {
                 "Unsupported video attachment."
             }
-            val signed = NexoSupabase.client.storage
-                .from(item.videoStorageBucket)
-                .createSignedUrl(item.videoStoragePath, expiresIn = 60.minutes)
+            val signed = runCatching {
+                NexoSupabase.client.storage
+                    .from(item.videoStorageBucket)
+                    .createSignedUrl(item.videoStoragePath, expiresIn = 60.minutes)
+            }.getOrNull()
             item.copy(videoSignedUrl = signed)
         }
     }
