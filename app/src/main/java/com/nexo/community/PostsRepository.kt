@@ -153,7 +153,7 @@ object PostsRepository {
             requireUserId()
             require(scope in setOf("all", "latest", "friends", "following", "favorites")) { "Choose a valid feed." }
             val isForYou = scope == "all" || scope == "favorites"
-            val posts = NexoSupabase.client.postgrest.rpc(
+            val loadedPosts = NexoSupabase.client.postgrest.rpc(
                 function = if (isForYou) "nexo_posts_get_feed_recommended" else "nexo_posts_get_feed_scoped",
                 parameters = buildJsonObject {
                     put("p_limit", if (scope == "favorites") 50 else limit.coerceIn(1, 50))
@@ -161,11 +161,11 @@ object PostsRepository {
                     if (!isForYou) put("p_scope", if (scope == "latest") "all" else scope)
                 }
             ).decodeList<NexoPost>()
-            if (scope == "favorites") {
+            val visiblePosts = if (scope == "favorites") {
                 val favorites = loadFavoriteMembers().getOrThrow()
-                posts.filter { it.authorId in favorites }.take(limit.coerceIn(1, 50))
-            } else posts
-            NexoPostsResult(success = true, posts = posts)
+                loadedPosts.filter { it.authorId in favorites }.take(limit.coerceIn(1, 50))
+            } else loadedPosts
+            NexoPostsResult(success = true, posts = visiblePosts)
         } catch (e: Exception) {
             NexoPostsResult(success = false, error = e.message ?: "Unable to load the feed.")
         }
