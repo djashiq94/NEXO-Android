@@ -126,6 +126,10 @@ fun OtherUserProfileScreen(
         mutableStateOf(false)
     }
 
+    var selectedProfileSection by remember(userId) {
+        mutableIntStateOf(0)
+    }
+
     // Online status and last-seen state
     var isMemberOnline by remember(userId) {
         mutableStateOf(false)
@@ -1173,14 +1177,11 @@ fun OtherUserProfileScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(18.dp),
                                 colors = CardDefaults.cardColors(
-                                    containerColor =
-                                        MaterialTheme.colorScheme.surface
+                                    containerColor = MaterialTheme.colorScheme.surface
                                 )
                             ) {
                                 Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(22.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(22.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Icon(
@@ -1189,19 +1190,15 @@ fun OtherUserProfileScreen(
                                         modifier = Modifier.size(38.dp),
                                         tint = MaterialTheme.colorScheme.primary
                                     )
-
                                     Spacer(Modifier.height(12.dp))
-
                                     Text(
                                         "This profile is private",
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold
                                     )
-
                                     Spacer(Modifier.height(6.dp))
-
                                     Text(
-                                        "This member has limited who can view their profile information.",
+                                        "This member has limited who can view their profile information and posts.",
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         style = MaterialTheme.typography.bodyMedium
                                     )
@@ -1215,103 +1212,90 @@ fun OtherUserProfileScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(17.dp),
                                     colors = CardDefaults.cardColors(
-                                        containerColor =
-                                            MaterialTheme.colorScheme.surface
+                                        containerColor = MaterialTheme.colorScheme.surface
                                     )
                                 ) {
                                     Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 17.dp),
-                                        horizontalArrangement =
-                                            Arrangement.SpaceEvenly
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 17.dp),
+                                        horizontalArrangement = Arrangement.SpaceEvenly
                                     ) {
                                         ProfileCount(
                                             value = member.friendsCount,
                                             label = "Friends",
-                                            onClick = {
-                                                openMemberRelationshipList("friends")
-                                            }
+                                            onClick = { openMemberRelationshipList("friends") }
                                         )
-
                                         ProfileCount(
                                             value = member.followersCount,
                                             label = "Followers",
-                                            onClick = {
-                                                openMemberRelationshipList("followers")
-                                            }
+                                            onClick = { openMemberRelationshipList("followers") }
                                         )
-
                                         ProfileCount(
                                             value = member.followingCount,
                                             label = "Following",
-                                            onClick = {
-                                                openMemberRelationshipList("following")
-                                            }
+                                            onClick = { openMemberRelationshipList("following") }
                                         )
                                     }
                                 }
+                                Spacer(Modifier.height(14.dp))
                             }
 
-                            Spacer(Modifier.height(16.dp))
-
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(17.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor =
-                                        MaterialTheme.colorScheme.surface
+                            TabRow(selectedTabIndex = selectedProfileSection) {
+                                Tab(
+                                    selected = selectedProfileSection == 0,
+                                    onClick = { selectedProfileSection = 0 },
+                                    text = { Text("Posts") }
                                 )
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(16.dp)
-                                ) {
-                                    Text(
-                                        "About",
-                                        style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.Bold
+                                Tab(
+                                    selected = selectedProfileSection == 1,
+                                    onClick = { selectedProfileSection = 1 },
+                                    text = { Text("About") }
+                                )
+                            }
+                            Spacer(Modifier.height(14.dp))
+
+                            if (selectedProfileSection == 0) {
+                                NexoProfileTimeline(
+                                    memberUserId = member.userId,
+                                    isOwnProfile = false
+                                )
+                            } else {
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(17.dp),
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surface
                                     )
-
-                                    Spacer(Modifier.height(12.dp))
-
-                                    if (!member.bio.isNullOrBlank()) {
-                                        ProfileDetailRow(
-                                            label = "Bio",
-                                            value = member.bio
-                                        )
-                                    }
-
-                                    if (!member.city.isNullOrBlank()) {
-                                        ProfileDetailRow(
-                                            label = "Current city",
-                                            value = member.city
-                                        )
-                                    }
-
-                                    if (!member.hometown.isNullOrBlank()) {
-                                        ProfileDetailRow(
-                                            label = "Hometown",
-                                            value = member.hometown
-                                        )
-                                    }
-
-                                    if (!member.dateOfBirth.isNullOrBlank()) {
-                                        ProfileDetailRow(
-                                            label = "Date of birth",
-                                            value = member.dateOfBirth
-                                        )
-                                    }
-
-                                    if (
-                                        member.bio.isNullOrBlank() &&
-                                        member.city.isNullOrBlank() &&
-                                        member.hometown.isNullOrBlank() &&
-                                        member.dateOfBirth.isNullOrBlank()
-                                    ) {
+                                ) {
+                                    Column(modifier = Modifier.padding(16.dp)) {
                                         Text(
-                                            "No additional information available.",
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            "About",
+                                            style = MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.Bold
                                         )
+                                        Spacer(Modifier.height(12.dp))
+                                        if (!member.bio.isNullOrBlank()) {
+                                            ProfileDetailRow("Bio", member.bio)
+                                        }
+                                        if (!member.city.isNullOrBlank()) {
+                                            ProfileDetailRow("Current city", member.city)
+                                        }
+                                        if (!member.hometown.isNullOrBlank()) {
+                                            ProfileDetailRow("Hometown", member.hometown)
+                                        }
+                                        if (!member.dateOfBirth.isNullOrBlank()) {
+                                            ProfileDetailRow("Date of birth", member.dateOfBirth)
+                                        }
+                                        if (
+                                            member.bio.isNullOrBlank() &&
+                                            member.city.isNullOrBlank() &&
+                                            member.hometown.isNullOrBlank() &&
+                                            member.dateOfBirth.isNullOrBlank()
+                                        ) {
+                                            Text(
+                                                "No additional information available.",
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
                                     }
                                 }
                             }
