@@ -222,7 +222,7 @@ jobs:
             -H "x-github-actions-token: $GITHUB_TOKEN" \
             -H "Content-Type: application/json" \
             --data "$PUBLISH_JSON")"
-          MANIFEST_UPLOAD_URL="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["manifest_upload_url"]' <<< "$PUBLISH_RESPONSE")"
+          MANIFEST_UPLOAD_URL="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["manifest_upload_url"])' <<< "$PUBLISH_RESPONSE")"
 
           printf '%s' "$MANIFEST_JSON" | curl --fail --silent --show-error --retry 2 \
             -X PUT "$MANIFEST_UPLOAD_URL" \
