@@ -6,7 +6,7 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 |---|---|
 | Android package | `com.nexo.community` |
 | Android SDK | compile 37 / target 35; minimum 26 |
-| App version | `0.2.3+699` (versionCode 699; latest feed/media polish and backend-hardening source compiled and published for all four ABIs) |
+| App version | `0.2.3+700` (versionCode 700; latest documentation commit rebuilt successfully and all four ABI APKs were republished) |
 | Language / UI | Kotlin 2.x project, Jetpack Compose, Material 3 |
 | Backend | Supabase (Postgres, Auth, Storage, Realtime, Edge Functions) |
 | Firebase | Firebase Cloud Messaging integration with queued server delivery, multi-device registration, and device unregistration before sign-out |
@@ -1399,3 +1399,12 @@ This roadmap is the active implementation plan for the remaining Facebook-inspir
 - Added `docs/FACEBOOK_HOME_PROFILE_ACCEPTANCE.md` with a feature-by-feature status matrix and the full two-account device test plan. All planned Home/profile implementation stages 1–8 are source/backend/CI complete. **Device runtime acceptance is still pending**: image/video behavior, privacy changes, two-account authorization, Albums/Featured, feed preference persistence, short-video lifecycle, navigation, accessibility and small-screen/light/dark layout have not been tested on physical devices.
 - External configuration follow-up: leaked-password protection must be enabled in Supabase Dashboard Auth password/security settings; the connected Supabase project tools do not expose this setting.
 - Next: keep the call-service investigation paused; hand over the consolidated device checklist for the user's planned test round. Do not mark device acceptance complete without actual two-account device evidence.
+
+
+### Acceptance documentation verification — CI verification, build #700 — 3 December 2026
+
+- Workflow: [#700](https://github.com/djashiq94/NEXO-Android/actions/runs/47180585860); built commit: `7d2a139d8eab114d0e86c496d3cb14d8334ad96f`; result: **success**.
+- This is a documentation-only follow-up to build #699; no Android source or backend behavior changed after #699.
+- App version: **`0.2.3+700`** (versionCode 700). Kotlin diagnostics, project checks, Android XML validation, `clean assembleDebug`, ABI packaging and in-app updater publication all passed.
+- All four ABI APKs were uploaded and `latest.json` was read back with version 700: arm64-v8a **39,950,454 bytes**; armeabi-v7a **38,137,456 bytes**; x86 **39,869,256 bytes**; x86_64 **41,292,639 bytes**.
+- The detailed Facebook-inspired Home/Profile acceptance matrix is maintained in `docs/FACEBOOK_HOME_PROFILE_ACCEPTANCE.md`. Device and two-account runtime acceptance remains pending and must not be inferred from CI.
