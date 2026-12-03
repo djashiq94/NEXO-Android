@@ -51,7 +51,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -113,7 +113,7 @@ fun NexoShortVideoScreen(
 
     LaunchedEffect(listState, feedScope) {
         snapshotFlow { Triple(listState.firstVisibleItemIndex, videos.size, hasMore) }
-            .collectLatest { (index, count, more) ->
+            .collect { (index, count, more) ->
                 activeIndex = index
                 if (count > 0 && more && index >= count - 3 && !isLoading && !isLoadingMore) {
                     loadPage(reset = false)
