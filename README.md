@@ -1113,7 +1113,7 @@ The exact-post scroll offset was also corrected from 4 to 5 fixed feed items (pl
   - `nexo_get_my_profile_counts` returns the signed-in user's Friends / Followers / Following totals.
   - Both functions use a SECURITY DEFINER body with an empty search_path; catalog verification confirmed execution for `authenticated` and no execution for `anon` or `PUBLIC`.
 - Profile UI and repository commits: `cc764eef`, `34e90fe8`, `69d1a65e`, `de9f1042`, `3b89baee`, `cb14127a`, `b1dd32d3`, `686cb6eb`, `362f8c9d`, `61c71ed6`. Supabase migration source/application commits: `edf05f51`, `f44b9451`.
-- CI verification: workflow [#594](https://github.com/djashiq94/NEXO-Android/actions/runs/47094699097) is currently in progress at Android Kotlin/Compose compilation. Project-file checks, icon resource checks, Android XML validation and dependency inspection completed without errors; do not mark the implementation build-verified until the workflow finishes.
+- CI verification: workflow [#594](https://github.com/djashiq94/NEXO-Android/actions/runs/47094699097) completed successfully for the initial profile implementation. The expanded profile galleries, feed scopes, pagination and reactions were subsequently compiled and published in build #596 (see the latest section below).
 - Runtime acceptance remains pending: test both profile types with two accounts and verify public / friends / restricted profile access, public/friends/followers/only-me post audiences, blocked-pair behavior, post media, reactions/comments, and relationship controls. Also verify photo/cover visibility and small-screen/light/dark layouts. A successful compile does not replace these tests.
 
 **Next roadmap after profile UI implementation:**
@@ -1144,3 +1144,53 @@ The exact-post scroll offset was also corrected from 4 to 5 fixed feed items (pl
 3. Test profile visibility (Public / Friends / Only me), post audience (Public / Friends / Followers / Only me), block behavior and profile-photo/cover visibility using separate accounts.
 4. Test profile timelines with text, photo and video posts; Like, comments, edit/delete permissions, refresh and pagination. Confirm edit/delete are visible only to the post owner.
 5. Keep runtime acceptance marked pending until these two-account checks have been performed; continue the wider Posts, Groups and Albums work in the Master Development Roadmap.
+
+
+
+### Facebook-inspired profiles, timelines and Home feed — 3 December 2026
+
+**Profile pages**
+
+- The signed-in member profile now has the social-network profile structure: cover image and overlapping avatar, introduction and location, relationship totals, Edit Profile and Create Post actions, and **Posts / Photos / Friends / About** sections.
+- Other-member profiles have **Posts / Photos / Friends / About** sections too. The Friends section is only offered when the member's friend-list privacy setting permits it. Existing friend requests, follow/unfollow, messaging, presence, block/restrict, and relationship-list behavior are retained.
+- The Photos section is a three-column gallery of images/videos shared in posts. It uses a dedicated authenticated RPC and private signed media URLs. It is not yet a standalone album creator or a Featured Photos editor.
+- Profile timelines reuse the full post card for media, reactions, comments and owner-only edit/delete. They keep independent pagination and refresh rather than depending on the Home feed's current page.
+
+**Home / News Feed**
+
+- Added separate **For you / Friends / Following** feed scopes. Each scope uses the server-side relationship filter and post-audience check; blocked pairs are excluded. The feed remains newest-first, not an algorithmically ranked recommendation feed.
+- Added paginated loading after the initial 30 posts, with stale-request protection when changing feed scopes.
+- Replaced the single Like action with the seven supported reactions: Like, Love, Care, Haha, Wow, Sad and Angry. Post author identity in a feed card opens that member's profile.
+- Existing Stories create/view, photo/video post composer, audience selection, quick-friends/presence strip, comments, and post edit/delete were preserved.
+
+**Database and privacy**
+
+- Added and applied `supabase/migrations/20261203123000_nexo_social_feed_and_profile_media.sql` to Supabase project `ruerfdxpbywfyqtgzopi`.
+- `nexo_posts_get_feed_scoped` applies the For you / Friends / Following filters, per-post audience rules, mutual block exclusion, and name/username discovery controls.
+- `nexo_posts_get_member_media` checks profile visibility, blocks, and each post's audience before media is signed and displayed.
+- `nexo_posts_get_member_profile` now respects name and username discovery preferences in its timeline rows.
+- Catalog checks confirmed all three RPCs are SECURITY DEFINER with an empty `search_path`, executable by `authenticated`, and not executable by `anon` or `PUBLIC`.
+- The broader Supabase Advisor still reports project-wide findings that were not changed by this work: one anon-executable diagnostic audit function (`nexo_capture_diagnostic_audit()`), leaked-password protection disabled, and existing SECURITY DEFINER / RLS performance warnings. These require a separate database-security cleanup; this release does not claim the full project is warning-free.
+
+**CI and release verification — build #596**
+
+- Workflow: [#596](https://github.com/djashiq94/NEXO-Android/actions/runs/47098719687)
+- Source commit: `16e78e1fec19cf0f1e9bf6272f248c6b22cd5911`; branch: `main`; result: **success**.
+- Android `clean assembleDebug` completed with `BUILD_STATUS=0`; the workflow log reports `BUILD SUCCESSFUL in 1m 33s`. Kotlin/Compose diagnostics and Android XML checks completed without errors.
+- In-app updater release: **`0.2.3+596`** (versionCode `596`). The workflow uploaded and read back the `latest.json` manifest, confirming four ABI variants.
+- Uploaded Supabase APK sizes: arm64-v8a **39,640,802 bytes**; armeabi-v7a **37,827,800 bytes**; x86 **39,559,600 bytes**; x86_64 **40,982,983 bytes**.
+- GitHub Actions artifact storage is still exhausted. Its dependency-report, build-log and APK artifact uploads failed with `Failed to CreateArtifact: Artifact storage quota has been hit`; no GitHub Actions artifact is available for #596. Supabase in-app update publication succeeded independently.
+
+**Remaining Facebook-style differences / scope boundary**
+
+- NEXO does not yet have a ranked recommendation algorithm, Reels, full post reshare/repost, a standalone photo-album/Featured Photos editor, or a built-in immersive full-screen media viewer. The Photos gallery currently aggregates attachments from visible posts. The For you feed is chronologically ordered.
+- These are separate product features, not build failures. The completed scope is the core profile structure and interactive social feed described above, not a claim of complete Facebook feature parity.
+
+**Next stage — two-account device acceptance (not run by CI)**
+
+1. Install/update to `0.2.3+596` on the test phones through NEXO's in-app updater. Confirm the update prompt asks for approval and the installed version becomes 596.
+2. Check own and other-member profile navigation, cover/avatar display, Posts / Photos / Friends / About sections, Edit Profile, Create Post, friend/follow/message actions and friend-list visibility.
+3. With two accounts, test Public / Friends / Only me profile visibility, public/friends/followers/only-me post audiences, name/username discovery toggles, both directions of blocking, and confirm hidden posts/media never appear in timelines or Photos.
+4. Test all seven reactions, comments, post editing/deletion permissions, refresh and page loading in both Home and member timelines. Confirm For you, Friends and Following each show the correct authors and only their visible posts.
+5. Check text/image/video posts, Stories create/view, notification-to-post navigation, slow/interrupted networks, small screens and light/dark appearance. Do not mark runtime acceptance complete until both accounts have passed these checks.
+
