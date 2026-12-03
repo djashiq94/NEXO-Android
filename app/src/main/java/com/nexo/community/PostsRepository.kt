@@ -24,7 +24,11 @@ data class NexoPost(
     @SerialName("created_at") val createdAt: String,
     @SerialName("reaction_count") val reactionCount: Long = 0,
     @SerialName("comment_count") val commentCount: Long = 0,
-    @SerialName("viewer_reaction") val viewerReaction: String? = null
+    @SerialName("viewer_reaction") val viewerReaction: String? = null,
+    @SerialName("shared_post_id") val sharedPostId: String? = null,
+    @SerialName("shared_author_name") val sharedAuthorName: String? = null,
+    @SerialName("shared_content") val sharedContent: String? = null,
+    @SerialName("shared_created_at") val sharedCreatedAt: String? = null
 )
 
 @Serializable
@@ -174,6 +178,29 @@ object PostsRepository {
                 }
             ).decodeAs<String>()
             Unit
+        }
+    }
+
+    suspend fun createRepost(
+        postId: String,
+        commentary: String,
+        visibility: String
+    ): Result<String> {
+        return runCatching {
+            requireUserId()
+            require(postId.isNotBlank()) { "Choose a post to share." }
+            require(commentary.length <= 5000) { "Commentary can contain up to 5,000 characters." }
+            require(visibility in setOf("public", "friends", "followers", "only_me")) {
+                "Choose a valid audience."
+            }
+            NexoSupabase.client.postgrest.rpc(
+                function = "nexo_posts_create_repost",
+                parameters = buildJsonObject {
+                    put("p_post_id", postId)
+                    put("p_comment", commentary.trim())
+                    put("p_visibility", visibility)
+                }
+            ).decodeAs<String>()
         }
     }
 
