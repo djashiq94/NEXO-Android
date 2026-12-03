@@ -642,3 +642,20 @@ Both build jobs completed successfully. #553 build log ID `15682473643` and depe
 - APK artifact: `NEXO-debug-APK`, ID `15683597389` (55,096,942 bytes), present and unexpired. Build log ID `15684280721`; dependency report ID `15683387324`.
 - Scope: previous README checkpoint only; no change to notification code or database behavior in #556.
 - Verification boundary: compile/package only; device installation and two-account acceptance remain open.
+
+### Additional notification build checkpoints — #557 and #558 — 3 December 2026
+
+| Workflow | Commit | Result | APK artifact |
+|---|---|---|---|
+| [#557](https://github.com/djashiq94/NEXO-Android/actions/runs/47030951540) | `4f2b44d8e16e3f3c83f5d81ece5bad0bb3a4c55a` | Success; README checkpoint after #555 | `15683997757` (55,096,942 bytes) |
+| [#558](https://github.com/djashiq94/NEXO-Android/actions/runs/47031331258) | `53d25224e5d0d6fc819103f60b4e1e955ef0887b` | Success; README checkpoint after #556 | `15683943576` (55,096,942 bytes) |
+
+Both build jobs completed successfully. #557 build log ID `15683307732`; dependency report ID `15683302564`. #558 build log ID `15683587865`; dependency report ID `15684012487`. Both APK artifacts are present and unexpired. App version remains 0.2.3 / versionCode 5.
+
+### Follow and missed-call trigger smoke test and correction — 3 December 2026
+
+A rollback-only two-member backend smoke test exposed a type mismatch: the existing notification writer expects `smallint` priority, while the new follow/missed-call triggers initially passed integer literals. The original smoke-test transaction aborted before commit; inspection confirmed no test follow, call, inbox row or push queue record persisted.
+
+Added and applied migration `20261203035754_nexo_notification_trigger_priority_casts.sql` (history version `20261203035754`) with explicit `1::smallint` and `2::smallint` casts in those trigger functions. The corrected transaction then verified all four expected backend results: follow inbox row, follow push queue row, missed-call inbox row and missed-call push queue row. The entire verification transaction was rolled back, and a post-check confirmed zero test rows persisted. This is a backend transactional smoke test, not an on-device two-account acceptance test.
+
+The exact-post scroll offset was also corrected from 4 to 5 fixed feed items (plus the optional stories-error row), so the target position accounts for the composer, stories, connections strip and feed header. Build #559 is pending verification for that source/workflow change.
