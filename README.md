@@ -608,3 +608,13 @@ Two-account and physical-device tests cannot be truthfully reported as passed un
 - Scope: verifies the #551 notification implementation with the preceding #550 README checkpoint. No additional Android/database code was changed in #552.
 - Verification boundary: APK compile/package only; no on-device test or FCM display confirmation.
 - Next: finish verification of README checkpoint build #553; reconcile the migration filename prefix with Supabase's recorded migration version `20261203034316`; continue owner-operated app/device acceptance tests.
+
+### README checkpoint verification — build #554 — 3 December 2026
+
+- Workflow: [#554](https://github.com/djashiq94/NEXO-Android/actions/runs/47030420801)
+- Commit: `596e9a1c1f12a17b698b281d330f025f267d4cb5`; branch: `main`; app version 0.2.3 / versionCode 5.
+- Result: **success**; Android build job completed successfully.
+- APK artifact: `NEXO-debug-APK`, ID `15681859858` (55,096,942 bytes), present and unexpired. Build log ID `15681849984`; dependency report ID `15682979947`.
+- Scope: builds the #551 notification source and README record for #552. No additional app/database behavior changed in #554.
+- Verification boundary: compile/package only; still no owner-operated physical install or device-level acceptance test.
+- Next: verify #553 and #555, then record those results along with the migration-filename alignment in the README.
