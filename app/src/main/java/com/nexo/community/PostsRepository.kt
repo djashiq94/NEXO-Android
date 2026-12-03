@@ -9,7 +9,6 @@ import kotlinx.serialization.Serializable
 import java.util.UUID
 import kotlin.time.Duration.Companion.minutes
 
-const val NEXO_POST_SHARE_PREFIX = "nexo-post-share:"
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
