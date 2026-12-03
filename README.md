@@ -1183,7 +1183,7 @@ The exact-post scroll offset was also corrected from 4 to 5 fixed feed items (pl
 
 **Remaining Facebook-style differences / scope boundary**
 
-- NEXO does not yet have a ranked recommendation algorithm, Reels, full post reshare/repost, a standalone photo-album/Featured Photos editor, or a built-in immersive full-screen media viewer. The Photos gallery currently aggregates attachments from visible posts. The For you feed is chronologically ordered.
+- NEXO does not yet have a ranked recommendation algorithm, Reels, full post reshare/repost, or a standalone photo-album/Featured Photos editor. The Photos gallery currently aggregates attachments from visible posts. The For you feed is chronologically ordered. A unified in-app image/video viewer was added and compiled/published in build #611; see the #611 verification entry.
 - These are separate product features, not build failures. The completed scope is the core profile structure and interactive social feed described above, not a claim of complete Facebook feature parity.
 
 **Next stage — two-account device acceptance (not run by CI)**
@@ -1194,3 +1194,93 @@ The exact-post scroll offset was also corrected from 4 to 5 fixed feed items (pl
 4. Test all seven reactions, comments, post editing/deletion permissions, refresh and page loading in both Home and member timelines. Confirm For you, Friends and Following each show the correct authors and only their visible posts.
 5. Check text/image/video posts, Stories create/view, notification-to-post navigation, slow/interrupted networks, small screens and light/dark appearance. Do not mark runtime acceptance complete until both accounts have passed these checks.
 
+
+
+### Unified profile/feed media viewer — CI verification, build #611 — 3 December 2026
+
+- Workflow: [#611](https://github.com/djashiq94/NEXO-Android/actions/runs/47150591348)
+- Branch: `main`; source commit: `41f6fdff6efdd1724e7fcee7e54dd787fa80a954`; result: **success**.
+- Android build: `clean assembleDebug` completed successfully in 2m 3s with `BUILD_STATUS=0`. The Kotlin compilation diagnostic scan reported no compiler-error matches. Android project/XML validation also passed.
+- Version published: **`0.2.3+611`** (versionCode `611`). The workflow uploaded and read back `latest.json`, verifying versionCode 611 and all four ABI variants.
+- Published APK sizes: arm64-v8a **39,653,418 bytes**; armeabi-v7a **37,840,420 bytes**; x86 **39,572,220 bytes**; x86_64 **40,995,603 bytes**.
+- GitHub Actions artifact inventory for #611 was empty; the verified distribution route is the Supabase in-app updater. No GitHub downloadable APK artifact is claimed.
+- Source changes in this release:
+  - `LiveFeedScreen.kt`: feed attachments now open in the unified NEXO media viewer instead of opening videos in an external app.
+  - `NexoProfileMediaGallery.kt`: profile media gallery images and videos use the same in-app viewer.
+  - `NexoImageViewer.kt`: replaced the image-only viewer entry point with `NexoMediaViewer`, which displays images and provides in-app Android video playback with media controls and playback cleanup on dismissal.
+- No Supabase migration, new bucket, new permission, or new dependency was required for this stage.
+- Verification boundary: compile, ABI packaging and updater publication are green. Actual image/video playback, orientation changes, slow-network buffering, media errors and device-specific behavior still require device testing. The next implementation work should improve viewer error/retry behavior and playback resilience if source review or later testing reveals gaps; do not call device playback verified from CI alone.
+
+### Facebook-inspired Home and profile enhancement — implementation roadmap (updated 3 December 2026)
+
+This roadmap is the active implementation plan for the remaining Facebook-inspired Home/profile differences. It supersedes the earlier snapshot that listed the full-screen viewer as missing. Work proceeds in the order below, with focused source/backend changes, a green Android workflow after each meaningful stage, README updates after each successful build, and no device-test completion claims until the user performs the consolidated test round. Preserve existing profile, privacy, feed, Stories, relationships, messaging, notifications, groups and call functionality. Calling-service work remains paused and outside this roadmap.
+
+**Already present in NEXO and to preserve**
+- Own and other-member profile pages with cover/avatar, profile introduction, Posts / Photos / Friends / About sections, profile timeline, relationship counts and existing edit/navigation actions.
+- Existing profile privacy, friend-list privacy, discovery settings, friend/follow/message/block/restrict actions and online/last-seen privacy.
+- Home feed scopes For you / Friends / Following, chronological pagination, post audiences, photo/video post attachments, Stories, presence strip, seven reactions, comments and owner-only post editing/deletion.
+- The Photos profile tab is a media gallery of post attachments. It is not yet a user-managed album system or Featured Photos editor.
+- The unified image/video viewer now exists in source and passed build #611; it still needs device acceptance.
+
+**Stage 1 — finish the unified media experience**
+1. Review and harden image/video viewer lifecycle, loading/error/retry feedback, playback controls, orientation/configuration changes, repeated open/close behavior and signed-URL expiry handling.
+2. Ensure feed and profile galleries use identical media behavior and gracefully handle unavailable/unsupported media.
+3. Keep video playback in-app; avoid silently falling back to an external app for ordinary feed/profile attachments.
+4. Acceptance: images and videos open from both Home and profile Photos, close reliably, playback starts/pauses/seeks, loading and failure states are understandable, and no stale playback remains after closing.
+
+**Stage 2 — complete post sharing and reposting**
+1. Audit the existing post card, share affordances, messaging navigation, notification navigation and database schema before adding anything. Reuse existing post, attachment and conversation structures; do not duplicate media objects or copy private media into a new public bucket.
+2. Implement **Share to conversation**: select an eligible existing conversation/friend, attach a reference to the original post, render a post preview in chat, and open the original post when tapped. Enforce original post visibility at read time and again when the preview is opened; deleted, blocked or newly private posts must not leak through an old share.
+3. Implement **Share to feed / repost** as an attributed reference to the original post, with optional user commentary and an audience chosen by the reposter. Do not clone the original caption/media into a new independent post. The original author's post audience, profile privacy, block state and deletion state must remain authoritative; a reposter cannot expand the original audience.
+4. Prevent repost loops or duplicate reposts where appropriate, show clear original-author attribution, and distinguish a new authored post from a reshare.
+5. Add notifications only where the existing notification architecture supports an authorized, preference-aware event; do not create notification spam.
+6. Acceptance: two-account tests cover public/friends/followers/only-me visibility, share-to-chat, repost attribution, optional commentary, blocked pairs, post deletion/privacy changes, attachment access and duplicate/loop handling. Unauthorized recipients never receive a preview or media URL.
+
+**Stage 3 — standalone profile photo albums**
+1. Design a dedicated profile album data model and RPC boundary only after checking current tables, post attachments, conversation albums, Storage buckets, migration history and RLS. Keep profile albums separate from in-chat shared albums because their audiences and ownership rules differ.
+2. Add create/edit album, title/description, cover selection, add/remove items, reorder, album listing and album detail screens.
+3. Support album-level audience controls using the existing profile/post privacy vocabulary where appropriate. Validate every list/read/upload/delete operation on the server; signed media URLs must only be issued after current profile, album and item authorization.
+4. Reuse safe file-backed upload handling and existing image constraints where suitable. Add cleanup/rollback for failed metadata registration and abandoned/deleted album media; do not leave orphaned objects.
+5. Acceptance: owner and second-account tests cover every album audience, item ordering, cover changes, upload failures, delete authorization, blocked pairs and profile visibility changes.
+
+**Stage 4 — Featured profile content**
+1. Add a small, user-controlled Featured section on own and other-member profiles, with owner-managed selection/order and a clear privacy model.
+2. Allow selecting eligible existing posts/photos/albums as references rather than duplicating media.
+3. Respect current source-object visibility on every read; hide featured references when the underlying item becomes private, deleted or inaccessible.
+4. Acceptance: owners can add, reorder and remove highlights; visitors only see currently authorized items; layout works on narrow screens and light/dark themes.
+
+**Stage 5 — short-video / Reels-style experience**
+1. First audit current MP4 attachment constraints, storage limits, upload pipeline, viewer behavior, moderation/report hooks, network performance and Android lifecycle.
+2. Build a dedicated vertical short-video browsing surface using existing secure post attachments where possible; avoid a duplicate video-storage subsystem.
+3. Include pause/play, mute, captions/text context, creator profile navigation, reactions, comments and share actions. Provide clear exit/back behavior and respect data/performance settings.
+4. Add ranking only after reliable candidate filtering and privacy enforcement; never allow a recommendation surface to bypass post audience, block, deletion or moderation rules.
+5. Acceptance: upload/playback, paging, app background/foreground, weak network, unsupported media, privacy changes and two-account authorization tests pass. Do not claim equivalence to a mature video platform from a basic scrolling prototype.
+
+**Stage 6 — transparent For You recommendations**
+1. Preserve Friends and Following as chronological feeds. Keep a clearly available chronological option even if For You gains ranking.
+2. Design a transparent ranking model from authorized signals such as recency, relationship strength and explicit interests; do not infer sensitive traits or expose private engagement data.
+3. Separate candidate discovery from final authorization: every candidate must pass the same profile/post audience, block, deletion and moderation checks as ordinary feed reads.
+4. Clearly label suggested posts and explain the broad reason they appear. Avoid opaque engagement-maximizing behavior.
+5. Acceptance: tests show that hidden/private/blocked content never appears; chronological scopes remain stable; ranking is deterministic enough to debug and can be disabled or reset.
+
+**Stage 7 — feed preferences and controls**
+1. Add Favorites for selected friends/pages and a Favorites feed scope.
+2. Add post-level controls such as Hide post, Snooze member and Show more / Show less, with confirmation/undo where appropriate.
+3. Persist per-member preferences securely and make the effects visible in feed candidate selection. Provide management/reset controls.
+4. Do not let hide/snooze preferences override privacy/security or silently alter another member's content.
+5. Acceptance: preferences persist across restarts/devices, affect the correct feed scopes, can be undone/reset and do not hide required safety/system notices.
+
+**Stage 8 — social-feed polish and final regression**
+1. Improve multi-photo grids, attachment aspect ratios, loading placeholders, accessibility labels, tap targets and media transitions.
+2. Review composer consistency, audience display, post action menus, comments/reaction summaries, empty/loading/error states and responsive layouts.
+3. Check Home/profile navigation, Stories, notification deep links and state restoration after returning from another screen.
+4. Run source-level checks, Android build, database/RLS/grant review for every new backend object, and two-account authorization tests for each new social workflow.
+5. Acceptance: the complete Facebook-inspired profile/Home checklist is documented with separate statuses for source implementation, CI compilation, backend authorization verification and device runtime testing. Do not use a single “complete” label to blur those distinct levels.
+
+**Execution order and release discipline**
+- Immediate next implementation after #611: Stage 1 viewer hardening, then Stage 2 share-to-conversation and attributed repost, followed by Stage 3 albums, Stage 4 Featured content, Stage 5 short video, Stage 6 recommendations, Stage 7 feed preferences and Stage 8 polish.
+- Each stage is broken into small commits. Run the Android workflow after each meaningful code batch; apply and verify database migrations before Android UI depends on them.
+- After every successful build, update this README with commit, build/version, APK publication evidence, source changes, backend/security changes, known limitations and the next stage.
+- If a build fails, fix it before proceeding. Never report an unbuilt source patch as complete.
+- Device/two-account testing is intentionally deferred until the implementation plan is finished, per the user's instruction; CI and backend verification still happen throughout.
+- The call service investigation remains paused and is not part of the Facebook-inspired Home/profile plan.
