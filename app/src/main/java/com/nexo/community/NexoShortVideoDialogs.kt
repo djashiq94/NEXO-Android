@@ -153,7 +153,7 @@ internal fun NexoShortVideoShareDialog(
                 offset = 0,
                 includeArchived = false
             )
-            if (inbox.success) conversations = inbox.data.orEmpty()
+            if (inbox.success) conversations = inbox.data.orEmpty().filter { it.conversationType == "direct" || it.conversationType == "group" }
             else errorMessage = inbox.error ?: "Conversations couldn't be loaded."
         } else {
             errorMessage = friendsResult.error ?: "Friends couldn't be loaded."
