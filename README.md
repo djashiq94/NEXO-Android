@@ -539,3 +539,14 @@ The #544, #545 and #546 build jobs each completed with conclusion success. APKs 
 9. Record every subsequent successful or failed workflow here before starting the next implementation batch.
 
 Two-account and physical-device tests cannot be truthfully reported as passed until a second test account and device session are exercised. The owner-operated install step is therefore still part of acceptance testing.
+
+### README notification checkpoint verification — build #547 — 3 December 2026
+
+- Workflow: [#547](https://github.com/djashiq94/NEXO-Android/actions/runs/47027622366)
+- Branch: `main`; commit: `d89cd1fa83c827de5a856d5aafab0963dcc32b1a`.
+- App version: 0.2.3 / versionCode 5.
+- Result: **success**; GitHub reports the `build` job completed with conclusion `success`.
+- APK artifact: `NEXO-debug-APK`, ID `15680954307` (55,078,153 bytes), present and unexpired. Build log artifact ID `15682467643`; dependency report ID `15682985346`.
+- Scope: validates the README notification checkpoint for #544–#546. No Android source or database behavior changed in #547.
+- Verification boundary: Android compilation and APK packaging only. Device installation, two-account notification behavior, Realtime and FCM delivery remain acceptance tests.
+- Next step: implement the remaining notification types, secure post retrieval/navigation, actor avatar rendering, preference controls and database-side tests as one coordinated source/migration batch.
