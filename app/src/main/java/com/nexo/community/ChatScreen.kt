@@ -57,6 +57,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.realtime.RealtimeChannel
 import io.github.jan.supabase.realtime.PostgresAction
 import io.github.jan.supabase.postgrest.query.filter.FilterOperator
@@ -698,6 +702,11 @@ fun ChatScreen(
 
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var appInForeground by remember(lifecycleOwner) {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+    }
+    var isCallUiActive by remember(conversationId) { mutableStateOf(false) }
     var isStartingCall by remember(conversationId) { mutableStateOf(false) }
     var callDiagnosticActionId by remember(conversationId) { mutableStateOf<String?>(null) }
     var incomingCall by remember(conversationId) { mutableStateOf<NexoCallSessionRow?>(null) }
@@ -715,7 +724,9 @@ fun ChatScreen(
         }
         try {
             CallDiagnostics.record("call_ui_launch_begin", "Launching provider UI for call_type=$type.")
+            isCallUiActive = true
             launchNexoRealtimeKitMeeting(context, token, type) {
+                isCallUiActive = false
                 CallRepository.endCallInBackground(callId)
             }
         } catch (error: Exception) {
@@ -729,6 +740,7 @@ fun ChatScreen(
                     .getInstance()
                     .recordException(error)
             }
+            isCallUiActive = false
             CallRepository.endCallInBackground(callId)
             errorMessage = error.message?.takeIf { it.isNotBlank() }
                 ?: "Unable to open the calling screen. Check your camera and microphone permissions."
@@ -851,13 +863,47 @@ fun ChatScreen(
         requestCallAccess(action = "start", type = type)
     }
 
+    DisposableEffect(lifecycleOwner, conversationId) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> {
+                    appInForeground = true
+                    NexoDiagnostics.record("call_screen_foreground")
+                    scope.launch {
+                        try {
+                            NexoSupabase.client.auth.refreshCurrentSession()
+                            NexoDiagnostics.record("call_auth_session_refreshed", "source=foreground_resume")
+                            if (!isCallUiActive && !isBroadcastChannel) {
+                                incomingCall = CallRepository.loadIncomingCall(conversationId)
+                            }
+                        } catch (error: Exception) {
+                            NexoDiagnostics.record("call_auth_refresh_failed", "source=foreground_resume", error)
+                        }
+                    }
+                }
+                Lifecycle.Event.ON_STOP -> {
+                    appInForeground = false
+                    NexoDiagnostics.record("call_screen_background")
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     LaunchedEffect(conversationId, isBroadcastChannel) {
         if (isBroadcastChannel) return@LaunchedEffect
         val userId = MessagingRepository.currentUserId() ?: return@LaunchedEffect
         suspend fun refreshIncomingCall() {
+            if (!appInForeground || isCallUiActive) return
             incomingCall = CallRepository.loadIncomingCall(conversationId)
         }
-        refreshIncomingCall()
+        if (appInForeground && !isCallUiActive) {
+            runCatching { NexoSupabase.client.auth.refreshCurrentSession() }
+                .onFailure { NexoDiagnostics.record("call_auth_refresh_failed", "source=call_screen_open", it) }
+            refreshIncomingCall()
+        }
         val channel = NexoSupabase.client.channel("nexo:call-invites:$userId:$conversationId")
         val inserts = channel.postgresChangeFlow<PostgresAction.Insert>(schema = "public") {
             table = "call_participants"
@@ -867,14 +913,14 @@ fun ChatScreen(
             table = "call_participants"
             filter("user_id", FilterOperator.EQ, userId)
         }
-        val insertCollector = launch { inserts.collect { refreshIncomingCall() } }
-        val updateCollector = launch { updates.collect { refreshIncomingCall() } }
+        val insertCollector = launch { inserts.collect { if (appInForeground && !isCallUiActive) refreshIncomingCall() } }
+        val updateCollector = launch { updates.collect { if (appInForeground && !isCallUiActive) refreshIncomingCall() } }
         // Reconcile periodically as well as through Realtime so expired or
         // missed invitations cannot leave a stale incoming-call dialog open.
         val refreshJob = launch {
             while (true) {
                 delay(5_000)
-                refreshIncomingCall()
+                if (appInForeground && !isCallUiActive) refreshIncomingCall()
             }
         }
         try {
