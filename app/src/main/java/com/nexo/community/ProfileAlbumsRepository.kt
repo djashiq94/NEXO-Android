@@ -1,6 +1,5 @@
 package com.nexo.community
 
-import io.github.jan.supabase.postgrest.rpc
 import io.github.jan.supabase.storage.storage
 import io.github.jan.supabase.storage.createOrContinueUpload
 import io.github.jan.supabase.auth.auth
