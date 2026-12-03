@@ -561,3 +561,14 @@ Two-account and physical-device tests cannot be truthfully reported as passed un
 - Scope: validates the README checkpoint for #547; no Android source or database behavior changed in #548.
 - Verification boundary: compile and APK packaging only; physical install, two-account notification behavior and on-device FCM display remain unverified.
 - Next implementation batch: add follow/missed-call/system announcement events, secure single-post retrieval for exact notification navigation, privacy-filtered actor avatars, and follow/system/timezone preference controls; update and deploy the push worker for the new preference keys.
+
+### README checkpoint verification — build #549 — 3 December 2026
+
+- Workflow: [#549](https://github.com/djashiq94/NEXO-Android/actions/runs/47028632900)
+- Branch: `main`; commit: `80af57a9249ad0596f47610c19472e3d5621814e`.
+- App version: 0.2.3 / versionCode 5.
+- Result: **success**; GitHub reports the Android `build` job completed successfully.
+- APK artifact: `NEXO-debug-APK`, ID `15681559716` (55,078,153 bytes), present and unexpired. Build log ID `15683190431`; dependency report ID `15682099647`.
+- Scope: README checkpoint only; no Android source or database behavior changed in #549.
+- Verification boundary: compile/package evidence only. No new runtime notification tests were performed by this workflow.
+- Next step: commit the coordinated remaining-notification implementation (follow, missed call, system announcement, exact post navigation, actor photo, and preference updates), then verify migration, Edge Function deployment, and Android build.
