@@ -1042,31 +1042,24 @@ fun ChatScreen(
                 messages.clear()
                 messages.addAll(loadedMessages)
 
-                MessagingRepository.markConversationRead(
-                    conversationId
-                )
-
+                // The server-side conversation RPC inserts delivered_at and
+                // read_at for all eligible incoming messages in one transaction.
+                // Avoid one delivered + one read RPC per message after this bulk update.
+                val receiptResult = MessagingRepository.markConversationRead(conversationId)
                 val myUserId = currentUserId
-
-                if (!myUserId.isNullOrBlank()) {
-                    loadedMessages
-                        .filter {
-                            it.senderId != null &&
-                            it.senderId != myUserId
-                        }
-                        .forEach { message ->
-                            try {
-                                MessagingRepository.markMessageDelivered(
-                                    message.id
-                                )
-
-                                MessagingRepository.markMessageRead(
-                                    message.id
-                                )
-                            } catch (_: Exception) {
-                                // Keep message loading working.
-                            }
-                        }
+                val incomingCount = loadedMessages.count {
+                    it.senderId != null && it.senderId != myUserId
+                }
+                if (receiptResult.success && receiptResult.data == true) {
+                    NexoDiagnostics.record(
+                        "conversation_receipts_bulk_marked",
+                        "incoming_message_count=$incomingCount"
+                    )
+                } else {
+                    NexoDiagnostics.record(
+                        "conversation_receipts_bulk_mark_failed",
+                        "incoming_message_count=$incomingCount; result_available=${receiptResult.data != null}"
+                    )
                 }
 
                 refreshMessageReceipts(loadedMessages)
@@ -1497,52 +1490,117 @@ fun ChatScreen(
     }
 
     LaunchedEffect(conversationId) {
-        val updatesChannel = NexoSupabase.client.channel(
-            "nexo:chat-updates:$conversationId"
-        )
-        val messageChanges = updatesChannel.postgresChangeFlow<PostgresAction>(
-            schema = "public"
-        ) {
-            table = "messages"
-            filter("conversation_id", FilterOperator.EQ, conversationId)
-        }
-        val receiptChanges = updatesChannel.postgresChangeFlow<PostgresAction>(
-            schema = "public"
-        ) {
-            table = "message_receipts"
-        }
+        var reconnectAttempt = 0
+        val retryDelaysMs = listOf(1_000L, 2_000L, 4_000L, 8_000L, 16_000L)
 
-        // Subscribe to new/edited/deleted messages for this conversation.
-        // Refresh receipts separately so receipt updates do not cause a message reload loop.
-        val messageCollector = launch {
-            messageChanges.collect {
-                loadConversation()
-            }
-        }
-        val receiptCollector = launch {
-            receiptChanges.collect {
-                refreshMessageReceipts(messages.toList())
-            }
-        }
-
-        try {
-            updatesChannel.subscribe(blockUntilSubscribed = true)
-            awaitCancellation()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            errorMessage = safeError(
-                e.message,
-                "Live message updates are temporarily unavailable. Pull to refresh and try again."
+        while (true) {
+            val realtimeActionId = NexoDiagnostics.beginAction(
+                "Chat",
+                "Subscribe conversation realtime",
+                "attempt=${reconnectAttempt + 1}"
             )
-        } finally {
-            messageCollector.cancel()
-            receiptCollector.cancel()
-            try {
-                NexoSupabase.client.realtime.removeChannel(updatesChannel)
-            } catch (_: Exception) {
-                // Best-effort cleanup when leaving a conversation.
+            NexoDiagnostics.expect(
+                realtimeActionId,
+                "conversation_realtime_subscribed",
+                15_000L
+            )
+
+            val updatesChannel = NexoSupabase.client.channel(
+                "nexo:chat-updates:$conversationId"
+            )
+            val messageChanges = updatesChannel.postgresChangeFlow<PostgresAction>(
+                schema = "public"
+            ) {
+                table = "messages"
+                filter("conversation_id", FilterOperator.EQ, conversationId)
             }
+            val receiptChanges = updatesChannel.postgresChangeFlow<PostgresAction>(
+                schema = "public"
+            ) {
+                table = "message_receipts"
+            }
+
+            // Subscribe to new/edited/deleted messages for this conversation.
+            // Receipt changes refresh only receipt state, never the message list.
+            val messageCollector = launch {
+                messageChanges.collect {
+                    NexoDiagnostics.record(
+                        "message_realtime_change_received",
+                        "table=messages"
+                    )
+                    loadConversation()
+                }
+            }
+            val receiptCollector = launch {
+                receiptChanges.collect {
+                    NexoDiagnostics.record(
+                        "message_receipt_realtime_change_received",
+                        "table=message_receipts"
+                    )
+                    refreshMessageReceipts(messages.toList())
+                }
+            }
+
+            var shouldRetry = false
+            try {
+                updatesChannel.subscribe(blockUntilSubscribed = true)
+                reconnectAttempt = 0
+                NexoDiagnostics.received(
+                    realtimeActionId,
+                    "conversation_realtime_subscribed",
+                    "messages=true; receipts=true"
+                )
+                NexoDiagnostics.actionResult(realtimeActionId, "subscribed")
+                errorMessage = null
+                awaitCancellation()
+            } catch (e: CancellationException) {
+                NexoDiagnostics.cancelExpected(
+                    realtimeActionId,
+                    "conversation_realtime_subscribed",
+                    "reason=conversation_scope_cancelled"
+                )
+                throw e
+            } catch (e: Exception) {
+                NexoDiagnostics.cancelExpected(
+                    realtimeActionId,
+                    "conversation_realtime_subscribed",
+                    "reason=subscription_attempt_failed"
+                )
+                NexoDiagnostics.actionResult(
+                    realtimeActionId,
+                    "subscription_failed",
+                    "attempt=${reconnectAttempt + 1}"
+                )
+                NexoDiagnostics.record(
+                    "conversation_realtime_subscription_failed",
+                    "Message and receipt live updates could not be subscribed.",
+                    e
+                )
+                errorMessage = safeError(
+                    e.message,
+                    "Live message updates are reconnecting. Messages can still be refreshed manually."
+                )
+                shouldRetry = true
+            } finally {
+                messageCollector.cancel()
+                receiptCollector.cancel()
+                try {
+                    NexoSupabase.client.realtime.removeChannel(updatesChannel)
+                } catch (_: Exception) {
+                    // Best-effort cleanup before the next attempt or when leaving.
+                }
+            }
+
+            if (!shouldRetry) return@LaunchedEffect
+
+            reconnectAttempt += 1
+            val retryIndex = (reconnectAttempt - 1).coerceIn(0, retryDelaysMs.lastIndex)
+            val retryDelayMs = retryDelaysMs[retryIndex]
+            NexoDiagnostics.record(
+                "conversation_realtime_reconnect_scheduled",
+                "attempt=$reconnectAttempt; delay_ms=$retryDelayMs"
+            )
+            delay(retryDelayMs)
         }
     }
 
