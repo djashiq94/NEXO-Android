@@ -6,7 +6,7 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 |---|---|
 | Android package | `com.nexo.community` |
 | Android SDK | compile 37 / target 35; minimum 26 |
-| App version | `0.2.3+670` (versionCode 670; transparent For You recommendation build #670 verified; newer feed-preference builds pending) |
+| App version | `0.2.3+688` (versionCode 688; feed preferences and Favorites build #688 verified) |
 | Language / UI | Kotlin 2.x project, Jetpack Compose, Material 3 |
 | Backend | Supabase (Postgres, Auth, Storage, Realtime, Edge Functions) |
 | Firebase | Firebase Cloud Messaging integration with queued server delivery, multi-device registration, and device unregistration before sign-out |
@@ -1266,19 +1266,20 @@ This roadmap is the active implementation plan for the remaining Facebook-inspir
 4. Clearly label suggested posts and explain the broad reason they appear. Avoid opaque engagement-maximizing behavior.
 5. Acceptance: tests show that hidden/private/blocked content never appears; chronological scopes remain stable; ranking is deterministic enough to debug and can be disabled or reset.
 
-**Stage 7 — feed preferences and controls**
-1. Add Favorites for selected friends/pages and a Favorites feed scope.
-2. Add post-level controls such as Hide post, Snooze member and Show more / Show less, with confirmation/undo where appropriate.
-3. Persist per-member preferences securely and make the effects visible in feed candidate selection. Provide management/reset controls.
-4. Do not let hide/snooze preferences override privacy/security or silently alter another member's content.
-5. Acceptance: preferences persist across restarts/devices, affect the correct feed scopes, can be undone/reset and do not hide required safety/system notices.
+**Stage 7 — feed preferences and controls — source/backend/CI complete; device acceptance pending**
+1. Added Favorites and a dedicated Favorites feed RPC with server-side pagination, post-audience checks, mutual-block filtering, profile-name/photo privacy handling and hidden/snoozed author filtering.
+2. Added per-post Show more, Show less and Hide controls, plus 30-day Snooze member. Preferences are stored per viewer and applied to For You, Latest, Friends and Following scopes.
+3. Added Reset to clear only the signed-in member's feed preferences (Favorites, feedback and snoozes) without changing posts, friendships or follows.
+4. New preference tables have RLS enabled and direct authenticated/anonymous table grants revoked. SECURITY DEFINER RPCs use an empty search path and are authenticated-only. The internal recommendation/scoped base RPCs are not directly executable by client roles.
+5. Backend read checks passed for For You, chronological scopes and Favorites. The active test profile currently has no Favorites entries, so a zero-row Favorites response is expected; actual add/remove, persistence and two-account behavior remain device-test items. Hide/show-more/show-less/snooze/reset runtime behavior also remains pending device acceptance.
 
-**Stage 8 — social-feed polish and final regression**
-1. Improve multi-photo grids, attachment aspect ratios, loading placeholders, accessibility labels, tap targets and media transitions.
-2. Review composer consistency, audience display, post action menus, comments/reaction summaries, empty/loading/error states and responsive layouts.
-3. Check Home/profile navigation, Stories, notification deep links and state restoration after returning from another screen.
-4. Run source-level checks, Android build, database/RLS/grant review for every new backend object, and two-account authorization tests for each new social workflow.
-5. Acceptance: the complete Facebook-inspired profile/Home checklist is documented with separate statuses for source implementation, CI compilation, backend authorization verification and device runtime testing. Do not use a single “complete” label to blur those distinct levels.
+**Stage 8 — social-feed polish and final regression — in progress**
+1. Added a two-column square grid for multi-image posts while preserving the single-image and mixed image/video layouts; every tile opens the unified in-app media viewer. Existing captions, attachment ordering and video handling are preserved.
+2. Continue checking attachment aspect ratios, loading/error placeholders, accessibility labels, tap targets and media transitions.
+3. Review composer consistency, audience display, post action menus, comments/reaction summaries, empty/loading/error states and responsive layouts.
+4. Check Home/profile navigation, Stories, notification deep links and state restoration after returning from another screen.
+5. Run source-level checks, Android build, database/RLS/grant review for every new backend object, and two-account authorization tests for each new social workflow.
+6. Acceptance: the complete Facebook-inspired profile/Home checklist is documented with separate statuses for source implementation, CI compilation, backend authorization verification and device runtime testing. Do not use a single “complete” label to blur those distinct levels.
 
 **Execution order and release discipline**
 - Stage 6 transparent For You recommendations is source/backend/CI complete in build #670. Stage 7 feed preferences is implemented in source/backend and is awaiting builds #671/#672. Stage 8 final polish and consolidated regression remain. Device and two-account acceptance is deferred until the full implementation pass is finished.
@@ -1351,3 +1352,15 @@ This roadmap is the active implementation plan for the remaining Facebook-inspir
 - Backend checks: RPC is SECURITY DEFINER with an empty search path; anonymous execution is revoked; authenticated execution is granted. A test query using an active profile returned only authorized posts. Sample data currently returned the test profile's own posts, so cross-account recommendation coverage remains pending.
 - Runtime boundary: CI and migration application are verified. Device ranking behavior, pagination quality, privacy changes and two-account tests remain pending.
 - Next: Stage 7 persistent feed preferences, Favorites and per-post tuning controls; then Stage 8 final UI/accessibility and regression pass.
+
+
+### Feed preferences, Favorites and multi-photo feed polish — CI verification, build #688 — 3 December 2026
+
+- Workflow: [#688](https://github.com/djashiq94/NEXO-Android/actions/runs/47172897045); source commit: `feccbf7a9fa16d3773fba1a7bab795f10bedff72`; result: **success**.
+- Android build: Kotlin compilation diagnostics, project checks, Android XML validation and `clean assembleDebug` passed. Build completed with `BUILD_STATUS=0` in 2m 20s.
+- Published version: **`0.2.3+688`** (versionCode `688`). The workflow uploaded and read back `latest.json`, verifying all four ABI variants. APK sizes: arm64-v8a **39,941,230 bytes**; armeabi-v7a **38,128,232 bytes**; x86 **39,860,032 bytes**; x86_64 **41,283,415 bytes**. The GitHub Actions artifact inventory was empty; distribution is through the Supabase in-app updater.
+- Android changes: Favorites tab and server-paginated Favorites repository call; author Favorites toggle; post-level Show more, Show less and Hide; 30-day Snooze member; confirmed Reset feed preferences dialog. Multi-image posts now use a two-column grid; tapping a tile opens the existing unified media viewer.
+- Backend migrations applied and tracked: `20261203181117_nexo_feed_preferences_favorites.sql`, `20261203181300_nexo_recommended_feed_rpc_grants_hardening.sql`, `20261203181336_nexo_recommended_feed_base_rpc_private.sql`, `20261203181403_nexo_feed_preferences_reset.sql`, `20261203181528_nexo_feed_preferences_apply_all_scopes.sql`, and `20261203182102_nexo_posts_get_feed_favorites.sql`. The Stage 6 recommendation migration is tracked at `20261203180703_nexo_transparent_for_you_recommendations.sql`, matching the live ledger order.
+- Security checks: all feed preference tables have RLS enabled and no direct anon/authenticated table grants. Feed preference, reset, Favorites and public feed wrapper RPCs are authenticated-only SECURITY DEFINER functions with an empty search path. Internal base feed RPCs have direct execution revoked from client roles. Read queries succeeded for recommended, chronological and Favorites feeds; sample Favorites returned zero because the test profile has no saved favorite members.
+- Runtime boundary: CI compilation, ABI packaging, updater publication, migration application, RLS/grant audit and server-side read queries are verified. Real-device Favorites add/remove, preference persistence/reset, feed pagination with larger datasets, image-grid layout, accessibility and two-account privacy/block tests remain pending.
+- Next: finish Stage 8 polish and regression review; then document the final acceptance checklist and hand over for the user's consolidated device testing.
