@@ -6,7 +6,7 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 |---|---|
 | Android package | `com.nexo.community` |
 | Android SDK | compile 37 / target 35; minimum 26 |
-| App version | `0.2.3` (versionCode 5; main-branch builds #526–#529 verified) |
+| App version | `0.2.3+566` (versionCode 566; main-branch build #566 verified) |
 | Language / UI | Kotlin 2.x project, Jetpack Compose, Material 3 |
 | Backend | Supabase (Postgres, Auth, Storage, Realtime, Edge Functions) |
 | Firebase | Firebase Cloud Messaging integration with queued server delivery, multi-device registration, and device unregistration before sign-out |
@@ -748,3 +748,18 @@ The exact-post scroll offset was also corrected from 4 to 5 fixed feed items (pl
 
 
 - APK install-compatibility verification: extracted the APK Signing Block v2 certificate from universal APK artifacts #560, #563 and #565. All three produced the same certificate SHA-256 fingerprint: `2dcd45f8fecbce0268dbb72aa50a2277e1fe39827a3acac84ad3604f93edce71`. This confirms the signing certificate is unchanged across the previous stable build and updater-enabled build #565. It supports in-place update compatibility; an actual Android installation test is still required.
+
+
+### Notification RPC compatibility and updater release — build #566 — 3 December 2026
+
+- Workflow: [#566](https://github.com/djashiq94/NEXO-Android/actions/runs/47046323196)
+- Commit: `9d2e9592ebb548dbcbc94d6c20f0fa684ebf3ff1`; branch: `main`; release version: `0.2.3+566`; versionCode: `566`.
+- Workflow result: **success**. Android compilation, ABI APK preparation, update publication, build-log upload and universal APK artifact upload all completed successfully.
+- Android build output: `BUILD SUCCESSFUL in 3m 8s`.
+- In-app update publication: all four ABI APKs uploaded successfully: `arm64-v8a` 39,545,354 bytes; `armeabi-v7a` 37,732,352 bytes; `x86` 39,464,152 bytes; `x86_64` 40,887,535 bytes. Public `latest.json` was read back and verified as versionCode 566 with four ABI variants.
+- GitHub artifacts: `NEXO-debug-APK` ID `15690552166` (55,911,398-byte artifact ZIP); `NEXO-build-log` ID `15690807868` (38,177 bytes); `NEXO-dependency-report` ID `15690960796` (11,871 bytes). All were present and unexpired at verification.
+- Database compatibility correction included in this release: migration `20261203055617_nexo_notification_integer_priority_compatibility.sql` adds a private integer-priority overload that normalizes existing trigger callers to the canonical smallint notification writer. It does not grant client execution.
+- Runtime evidence supplied after installing `0.2.3+566`: an authenticated `nexo_messaging_send_text` request succeeded and inserted one message (423 ms). The same diagnostic session had earlier shown the missing notification-writer signature in the previous `+565` installation. This is evidence that the message-send path now succeeds for the tested send; it is not proof that every notification trigger or FCM delivery path works.
+- Remaining runtime verification: test likes/comments and their inbox/FCM notifications across two accounts; verify real-time delivery and tap routing in foreground/background; verify typing indicators in both directions and eliminate duplicate subscription timeouts; test RealtimeKit microphone/camera controls and remote media on two devices; test mixed Wi-Fi/cellular calling; inspect why the diagnostics report did not load database-audit rows.
+- Diagnostic correction queued for the next Android source change: successful call-session start/join responses return a participant token but intentionally omit a `success` property. The current Android logger prints `success=false` from the absent nullable field while correctly accepting the token. Update the diagnostic wording to distinguish an omitted server flag from an accepted token response, and propagate coroutine cancellation instead of logging a Compose-scope cancellation as a failed incoming-call query.
+- Historical source note: the separate full Master Development Report and the original full-length requirements transcripts were not available in the Library search during this checkpoint. This README and retrievable prior-conversation summaries remain the accessible project record; no missing requirements are inferred here.
