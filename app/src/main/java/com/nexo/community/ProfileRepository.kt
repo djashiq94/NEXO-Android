@@ -129,6 +129,15 @@ object ProfileRepository {
     // CURRENT MEMBER PROFILE
     // =====================================================
 
+    suspend fun loadMyProfileCounts(): NexoProfileCounts {
+        requireUserId()
+        return NexoSupabase.client.postgrest
+            .rpc(function = "nexo_get_my_profile_counts")
+            .decodeList<NexoProfileCounts>()
+            .singleOrNull()
+            ?: throw IllegalStateException("Profile totals are unavailable.")
+    }
+
     suspend fun loadCurrentProfile(): NexoProfile {
         val userId = requireUserId()
 
