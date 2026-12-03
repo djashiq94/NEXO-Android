@@ -318,6 +318,8 @@ private fun NexoApp(
         mutableStateOf(false)
     }
 
+    var openGroupInvitationsFromNotification by remember { mutableStateOf(false) }
+
     var authUiState by remember {
         mutableStateOf(AuthUiState.Loading)
     }
@@ -851,6 +853,8 @@ private fun NexoApp(
 
                                 Tab.Groups -> {
                                     GroupsScreen(
+                                        openInvitationsInitially = openGroupInvitationsFromNotification,
+                                        onInitialInvitationsShown = { openGroupInvitationsFromNotification = false },
                                         onOpenGroup = { conversationId, groupTitle ->
                                             selectedConversationIsGroup = true
                                             selectedConversationIsChannel = false
@@ -903,9 +907,14 @@ private fun NexoApp(
                                                     notification.targetId?.let { selectedMemberUserId = it }
                                                 }
                                                 "conversation", "group" -> {
-                                                    notification.targetId?.let {
-                                                        conversationToOpenFromNotification = it
-                                                        selected = Tab.Messages
+                                                    if (notification.notificationType == "group_invitation") {
+                                                        openGroupInvitationsFromNotification = true
+                                                        selected = Tab.Groups
+                                                    } else {
+                                                        notification.targetId?.let {
+                                                            conversationToOpenFromNotification = it
+                                                            selected = Tab.Messages
+                                                        }
                                                     }
                                                 }
                                                 "post" -> {

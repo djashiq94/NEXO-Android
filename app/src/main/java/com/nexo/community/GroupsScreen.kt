@@ -65,7 +65,11 @@ private suspend fun prepareGroupAvatar(context: Context, uri: Uri): ByteArray =
     }
 
 @Composable
-fun GroupsScreen(onOpenGroup: (String, String) -> Unit) {
+fun GroupsScreen(
+    onOpenGroup: (String, String) -> Unit,
+    openInvitationsInitially: Boolean = false,
+    onInitialInvitationsShown: () -> Unit = {}
+) {
     val scope = rememberCoroutineScope()
     var groups by remember { mutableStateOf<List<NexoGroupSummary>>(emptyList()) }
     var invitations by remember { mutableStateOf<List<NexoGroupInvitation>>(emptyList()) }
@@ -91,6 +95,13 @@ fun GroupsScreen(onOpenGroup: (String, String) -> Unit) {
     }
 
     LaunchedEffect(Unit) { refresh() }
+
+    LaunchedEffect(openInvitationsInitially) {
+        if (openInvitationsInitially) {
+            showInvitations = true
+            onInitialInvitationsShown()
+        }
+    }
 
     Column(
         Modifier.fillMaxSize().padding(16.dp),
