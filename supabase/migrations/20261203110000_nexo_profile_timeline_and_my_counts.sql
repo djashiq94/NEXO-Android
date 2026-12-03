@@ -91,8 +91,8 @@ begin
         p.id,
         p.author_id,
         pg_catalog.btrim(
-            pg_catalog.coalesce(pr.first_name, '') || ' ' ||
-            pg_catalog.coalesce(pr.last_name, '')
+            coalesce(pr.first_name, '') || ' ' ||
+            coalesce(pr.last_name, '')
         ),
         pr.username::text,
         pr.profile_photo_url::text,
