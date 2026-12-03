@@ -6,7 +6,7 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 |---|---|
 | Android package | `com.nexo.community` |
 | Android SDK | compile 37 / target 35; minimum 26 |
-| App version | `0.2.3+693` (versionCode 693; gallery-loading polish build verified; later source fixes are pending their own green build) |
+| App version | `0.2.3+699` (versionCode 699; latest feed/media polish and backend-hardening source compiled and published for all four ABIs) |
 | Language / UI | Kotlin 2.x project, Jetpack Compose, Material 3 |
 | Backend | Supabase (Postgres, Auth, Storage, Realtime, Edge Functions) |
 | Firebase | Firebase Cloud Messaging integration with queued server delivery, multi-device registration, and device unregistration before sign-out |
@@ -1273,16 +1273,16 @@ This roadmap is the active implementation plan for the remaining Facebook-inspir
 4. New preference tables have RLS enabled and direct authenticated/anonymous table grants revoked. SECURITY DEFINER RPCs use an empty search path and are authenticated-only. The internal recommendation/scoped base RPCs are not directly executable by client roles.
 5. Backend read checks passed for For You, chronological scopes and Favorites. The active test profile currently has no Favorites entries, so a zero-row Favorites response is expected; actual add/remove, persistence and two-account behavior remain device-test items. Hide/show-more/show-less/snooze/reset runtime behavior also remains pending device acceptance.
 
-**Stage 8 — social-feed polish and final regression — in progress; build #693 green**
+**Stage 8 — social-feed polish and final regression — source/backend/CI complete in build #699; device acceptance pending**
 1. Added a two-column square grid for multi-image posts while preserving the single-image and mixed image/video layouts; every tile opens the unified in-app media viewer. Existing captions, attachment ordering and video handling are preserved.
-2. Added explicit loading/error feedback and retry in the unified media viewer; photo zoom/pan is supported up to 5×. Build #692 compiles the initial viewer changes; build #693 additionally compiles gallery thumbnail loading/error placeholders. Further viewer loading/pan refinements are in newer commits and await CI.
-3. Review composer consistency, audience display, post action menus, comments/reaction summaries, empty/loading/error states and responsive layouts.
+2. Added explicit image-loading progress and retry/error feedback in the unified viewer; pinch zoom is capped at 5× and panning is bounded to the viewport. Profile gallery and Home post images now show loading/error placeholders. Build #699 compiles the viewer, gallery and feed-image changes.
+3. Added feed-scope-specific empty states for For You, Latest, Friends, Following and Favorites. Reviewed the composer, audience display, post action menus and comments/reaction summaries in source; device layout/accessibility checks remain pending.
 4. Check Home/profile navigation, Stories, notification deep links and state restoration after returning from another screen.
-5. Run source-level checks, Android build, database/RLS/grant review for every new backend object, and two-account authorization tests for each new social workflow.
-6. Acceptance: the complete Facebook-inspired profile/Home checklist is documented with separate statuses for source implementation, CI compilation, backend authorization verification and device runtime testing. Do not use a single “complete” label to blur those distinct levels.
+5. Android CI and live database/RLS/grant checks passed for this implementation pass. Feed pagination now fills pages after applying Hide/Snooze filters, scanning additional server batches as needed. A live page-1/page-2 check returned no overlapping post IDs in the current small dataset.
+6. The detailed acceptance matrix and two-account device checklist are documented in [`docs/FACEBOOK_HOME_PROFILE_ACCEPTANCE.md`](docs/FACEBOOK_HOME_PROFILE_ACCEPTANCE.md). Source implementation, CI compilation, backend authorization review and device runtime testing are tracked separately.
 
 **Execution order and release discipline**
-- Stage 6 transparent For You recommendations is source/backend/CI complete in build #670. Stage 7 feed preferences is source/backend/CI complete in builds #688–#692, with backend RPC security reviewed and read paths queried. Stage 8 final polish and consolidated regression remain. Device and two-account acceptance is deferred until the full implementation pass is finished.
+- Stages 1–8 of the Facebook-inspired Home/profile roadmap are source/backend/CI complete through build #699. Device and two-account acceptance remains deferred until the user performs the consolidated test round. The separate call-service investigation remains paused.
 - Each stage is broken into small commits. Run the Android workflow after each meaningful code batch; apply and verify database migrations before Android UI depends on them.
 - After every successful build, update this README with commit, build/version, APK publication evidence, source changes, backend/security changes, known limitations and the next stage.
 - If a build fails, fix it before proceeding. Never report an unbuilt source patch as complete.
@@ -1385,3 +1385,17 @@ This roadmap is the active implementation plan for the remaining Facebook-inspir
 - Included change: profile Albums/Photos gallery thumbnails now show a centered loading indicator and a clear image-unavailable fallback instead of a blank tile when loading fails.
 - Runtime boundary: CI verifies compilation/package/publication only. Gallery scroll, image failure/retry, accessibility, small-screen layout and two-account audience behavior still require physical-device acceptance.
 - Next: finish the source-level feed preference/media viewer regression fixes, rerun Android CI, then complete the consolidated acceptance checklist. No device testing has been claimed.
+
+
+### Home/profile final polish and backend hardening — CI verification, build #699 — 3 December 2026
+
+- Workflow: [#699](https://github.com/djashiq94/NEXO-Android/actions/runs/47179747872); built commit: `9e9162abc6e8ef0a551d73108c6196cdcfd577a7`; result: **success**.
+- App version: **`0.2.3+699`** (versionCode 699). Kotlin diagnostics, project-file checks, Android XML validation, `clean assembleDebug`, ABI packaging and in-app updater publication passed. The workflow completed successfully.
+- APKs uploaded and manifest `latest.json` read back with all four ABI variants: arm64-v8a **39,950,458 bytes**; armeabi-v7a **38,137,456 bytes**; x86 **39,869,256 bytes**; x86_64 **41,292,639 bytes**. Supabase in-app updater is the verified distribution path; no GitHub APK artifact is claimed.
+- Android changes included: favorite-toggle behavior now removes an unfavorited author from Favorites immediately; image viewer now shows image loading progress, retry and bounded pan/zoom; Home multi-photo and single-photo attachments show loading/error placeholders; empty feed messaging is specific to the selected feed scope.
+- Backend migration source tracked and applied: `20261204001000_nexo_feed_preferences_filtered_pagination.sql`. For You and chronological wrappers now scan additional 50-row source batches and apply Hide/Snooze before returning a full page, so client offsets count visible rows rather than raw rows. Live checks confirmed authenticated-only execution, empty search paths, private base RPCs and no anon execution. Page 1/page 2 query returned no overlap for both For You and Latest with the current small dataset; multi-account hidden/snoozed pagination remains device acceptance.
+- Security migration source tracked and applied: `20261204000000_nexo_diagnostic_trigger_function_not_rpc.sql`. The metadata-only audit trigger function is no longer executable by PUBLIC, anon or authenticated roles; its existing triggers remain enabled. A rollback-only profile update verified the trigger still inserted an audit row.
+- Supabase Security Advisor no longer reports the anon-executable diagnostic trigger function. Remaining project-level findings: leaked-password protection is disabled in Auth settings; 183 authenticated SECURITY DEFINER functions are flagged (many are intended client RPCs and require individual authorization review); 40 RLS-enabled/no-policy tables were checked and have no anon/authenticated table privileges; performance findings include RLS init-plan opportunities, one duplicate index and unindexed foreign keys. No blanket revocations or broad schema changes were made.
+- Added `docs/FACEBOOK_HOME_PROFILE_ACCEPTANCE.md` with a feature-by-feature status matrix and the full two-account device test plan. All planned Home/profile implementation stages 1–8 are source/backend/CI complete. **Device runtime acceptance is still pending**: image/video behavior, privacy changes, two-account authorization, Albums/Featured, feed preference persistence, short-video lifecycle, navigation, accessibility and small-screen/light/dark layout have not been tested on physical devices.
+- External configuration follow-up: leaked-password protection must be enabled in Supabase Dashboard Auth password/security settings; the connected Supabase project tools do not expose this setting.
+- Next: keep the call-service investigation paused; hand over the consolidated device checklist for the user's planned test round. Do not mark device acceptance complete without actual two-account device evidence.
