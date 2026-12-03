@@ -669,3 +669,15 @@ The exact-post scroll offset was also corrected from 4 to 5 fixed feed items (pl
 - Source fix: exact-post list scroll offset corrected to account for all five fixed feed items plus the optional stories-error item.
 - Workflow fix: `.github/workflows/android-debug.yml` now ignores README-only pushes. Workflow dispatch remains available, and Kotlin/source, migration, Edge Function, and workflow-file changes on `main` continue to trigger builds.
 - Verification boundary: compile/package only. The scroll behavior still requires a real installed-app tap test.
+
+### Notification trigger correction and final implementation build — #560 — 3 December 2026
+
+- Workflow: [#560](https://github.com/djashiq94/NEXO-Android/actions/runs/47031775833)
+- Source commit: `57bb8a759abd1c1ce7811850f3b605d795a366eb`; branch: `main`; app version 0.2.3 / versionCode 5.
+- Result: **success**; Android build job completed successfully.
+- APK artifact: `NEXO-debug-APK`, ID `15684455403` (55,096,846 bytes), present and unexpired. Build log ID `15684260790`; dependency report ID `15682859182`.
+- Database migration `20261203035754_nexo_notification_trigger_priority_casts.sql` applied and version-aligned with Supabase history. The follow and missed-call writer calls now pass explicit `smallint` priorities.
+- Transactional backend test: follow insert created the expected in-app notification and push queue row; missed-call session transition created the expected in-app notification and push queue row. All four assertions passed. The transaction was rolled back, then a post-check verified no test follow, call session, notification or push record persisted.
+- Authenticated RPC test: notification feed RPC executed under an authenticated role; the exact-post RPC returned no row for a non-existent/inaccessible target; non-admin system-publisher check returned false; follow/system preferences and `Asia/Kolkata` timezone validation were tested and rolled back.
+- README-only pushes are excluded from Android build triggers by `.github/workflows/android-debug.yml`; explicit workflow dispatch remains available. Source/workflow/migration/Edge Function changes on `main` still trigger Android builds.
+- Verification boundary: no physical APK installation or on-device receipt/display/quiet-hours acceptance has been performed. The system publisher remains hidden until an authorized active platform-admin row is provisioned.
