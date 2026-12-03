@@ -975,6 +975,14 @@ private fun NexoApp(
                                         ProfileScreen(
                                             onEditProfile = {
                                                 editingProfile = true
+                                            },
+                                            onOpenFriends = {
+                                                selected = Tab.Friends
+                                                selectedMemberUserId = null
+                                            },
+                                            onCreatePost = {
+                                                selected = Tab.Home
+                                                selectedMemberUserId = null
                                             }
                                         )
                                     }
