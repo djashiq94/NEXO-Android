@@ -1,0 +1,369 @@
+package com.nexo.community
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Collections
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.Photo
+import androidx.compose.material.icons.filled.PostAdd
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import kotlinx.coroutines.launch
+
+@Composable
+fun NexoProfileFeaturedSection(
+    memberUserId: String,
+    isOwnProfile: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val scope = rememberCoroutineScope()
+    var featuredItems by remember(memberUserId) { mutableStateOf(emptyList<NexoFeaturedContent>()) }
+    var candidates by remember(memberUserId) { mutableStateOf(emptyList<NexoFeaturedContent>()) }
+    var isLoading by remember(memberUserId) { mutableStateOf(false) }
+    var isManaging by remember(memberUserId) { mutableStateOf(false) }
+    var isLoadingCandidates by remember(memberUserId) { mutableStateOf(false) }
+    var errorMessage by remember(memberUserId) { mutableStateOf<String?>(null) }
+    var selectedMedia by remember(memberUserId) { mutableStateOf<NexoPostAttachment?>(null) }
+    var selectedPost by remember(memberUserId) { mutableStateOf<NexoFeaturedContent?>(null) }
+
+    suspend fun refreshFeatured() {
+        isLoading = true
+        val result = ProfileFeaturedRepository.loadFeatured(memberUserId)
+        if (result.isSuccess) {
+            featuredItems = result.getOrDefault(emptyList())
+            errorMessage = null
+        } else {
+            errorMessage = result.exceptionOrNull()?.message ?: "Featured items could not be loaded."
+        }
+        isLoading = false
+    }
+
+    suspend fun refreshCandidates() {
+        isLoadingCandidates = true
+        val result = ProfileFeaturedRepository.loadCandidates()
+        if (result.isSuccess) candidates = result.getOrDefault(emptyList())
+        else errorMessage = result.exceptionOrNull()?.message ?: "Featured choices could not be loaded."
+        isLoadingCandidates = false
+    }
+
+    LaunchedEffect(memberUserId) { refreshFeatured() }
+
+    selectedMedia?.let { media ->
+        NexoMediaViewer(media = media, onDismiss = { selectedMedia = null })
+    }
+
+    selectedPost?.let { post ->
+        AlertDialog(
+            onDismissRequest = { selectedPost = null },
+            title = { Text("Featured post") },
+            text = { Text(post.summary.orEmpty().ifBlank { "This post has no text." }) },
+            confirmButton = {
+                TextButton(onClick = { selectedPost = null }) { Text("Close") }
+            }
+        )
+    }
+
+    if (!isOwnProfile && featuredItems.isEmpty() && !isLoading) return
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Featured", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(
+                    if (isOwnProfile) "Your selected posts, photos and albums."
+                    else "A few highlights selected by this member.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (isOwnProfile) {
+                TextButton(onClick = {
+                    isManaging = true
+                    errorMessage = null
+                    scope.launch { refreshCandidates() }
+                }) { Text("Edit") }
+            }
+        }
+
+        if (isLoading && featuredItems.isEmpty()) {
+            Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.Center) {
+                CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+            }
+        } else if (featuredItems.isEmpty()) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(
+                    Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text("No featured items yet", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Choose up to six of your own posts, photos or albums to highlight here.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (isOwnProfile) {
+                        OutlinedButton(onClick = {
+                            isManaging = true
+                            scope.launch { refreshCandidates() }
+                        }) { Text("Add featured items") }
+                    }
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                featuredItems.forEach { item ->
+                    Card(
+                        modifier = Modifier.width(164.dp).height(198.dp).clickable {
+                            when (item.itemType) {
+                                "photo", "album" -> selectedMedia = item.asViewerMedia()
+                                "post" -> selectedPost = item
+                            }
+                        },
+                        shape = RoundedCornerShape(15.dp)
+                    ) {
+                        Column(Modifier.fillMaxSize()) {
+                            Box(
+                                Modifier.fillMaxWidth().height(112.dp)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (!item.mediaUrl.isNullOrBlank()) {
+                                    AsyncImage(
+                                        model = item.mediaUrl,
+                                        contentDescription = item.fileName ?: item.title,
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                } else {
+                                    when (item.itemType) {
+                                        "album" -> Icon(Icons.Default.Collections, contentDescription = null, modifier = Modifier.size(34.dp))
+                                        "photo" -> Icon(Icons.Default.Photo, contentDescription = null, modifier = Modifier.size(34.dp))
+                                        else -> Icon(Icons.Default.PostAdd, contentDescription = null, modifier = Modifier.size(34.dp))
+                                    }
+                                }
+                            }
+                            Column(
+                                Modifier.fillMaxWidth().padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    when (item.itemType) {
+                                        "album" -> "Album"
+                                        "photo" -> "Photo"
+                                        else -> "Post"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    item.title.ifBlank { "Featured item" },
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    item.summary.orEmpty().ifBlank { "Tap to view" },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (errorMessage != null) {
+            Text(errorMessage.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+
+    if (isManaging) {
+        AlertDialog(
+            onDismissRequest = { isManaging = false },
+            title = { Text("Manage Featured") },
+            text = {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Featured now (${featuredItems.size}/6)", fontWeight = FontWeight.SemiBold)
+                    if (featuredItems.isEmpty()) {
+                        Text("Nothing featured yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    featuredItems.forEachIndexed { index, item ->
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().padding(9.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    "${item.itemType.replaceFirstChar { it.uppercase() }} · ${item.title}",
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    TextButton(
+                                        enabled = index > 0,
+                                        onClick = {
+                                            scope.launch {
+                                                val ordered = featuredItems.toMutableList()
+                                                val moved = ordered.removeAt(index)
+                                                ordered.add(index - 1, moved)
+                                                val ids = ordered.mapNotNull { it.featuredId }
+                                                val result = ProfileFeaturedRepository.reorder(ids)
+                                                if (result.isSuccess) {
+                                                    featuredItems = ordered.mapIndexed { i, value -> value.copy(sortOrder = i) }
+                                                } else errorMessage = result.exceptionOrNull()?.message ?: "Featured order could not be changed."
+                                            }
+                                        }
+                                    ) { Text("Move up") }
+                                    TextButton(
+                                        enabled = index < featuredItems.lastIndex,
+                                        onClick = {
+                                            scope.launch {
+                                                val ordered = featuredItems.toMutableList()
+                                                val moved = ordered.removeAt(index)
+                                                ordered.add(index + 1, moved)
+                                                val ids = ordered.mapNotNull { it.featuredId }
+                                                val result = ProfileFeaturedRepository.reorder(ids)
+                                                if (result.isSuccess) {
+                                                    featuredItems = ordered.mapIndexed { i, value -> value.copy(sortOrder = i) }
+                                                } else errorMessage = result.exceptionOrNull()?.message ?: "Featured order could not be changed."
+                                            }
+                                        }
+                                    ) { Text("Move down") }
+                                    TextButton(onClick = {
+                                        scope.launch {
+                                            val id = item.featuredId
+                                            if (id != null) {
+                                                val result = ProfileFeaturedRepository.remove(id)
+                                                if (result.isSuccess) {
+                                                    refreshFeatured()
+                                                    refreshCandidates()
+                                                } else errorMessage = result.exceptionOrNull()?.message ?: "Featured item could not be removed."
+                                            }
+                                        }
+                                    }) { Text("Remove") }
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(6.dp))
+                    Text("Add from your content", fontWeight = FontWeight.SemiBold)
+                    if (isLoadingCandidates) {
+                        Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.Center) {
+                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        }
+                    } else if (candidates.isEmpty()) {
+                        Text("No more eligible posts, photos or albums are available.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        candidates.forEach { candidate ->
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant).padding(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (!candidate.mediaUrl.isNullOrBlank()) {
+                                    AsyncImage(
+                                        model = candidate.mediaUrl,
+                                        contentDescription = candidate.fileName ?: candidate.title,
+                                        modifier = Modifier.size(46.dp).clip(RoundedCornerShape(8.dp)),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                } else {
+                                    Box(
+                                        Modifier.size(46.dp).clip(RoundedCornerShape(8.dp))
+                                            .background(MaterialTheme.colorScheme.surface),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            when (candidate.itemType) {
+                                                "album" -> Icons.Default.Collections
+                                                "photo" -> Icons.Default.Photo
+                                                else -> Icons.Default.PostAdd
+                                            },
+                                            contentDescription = null
+                                        )
+                                    }
+                                }
+                                Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                                    Text(candidate.title.ifBlank { candidate.itemType }, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                    Text(
+                                        "${candidate.itemType.replaceFirstChar { it.uppercase() }} · ${candidate.summary.orEmpty()}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2
+                                    )
+                                }
+                                TextButton(
+                                    enabled = featuredItems.size < 6,
+                                    onClick = {
+                                        scope.launch {
+                                            val result = ProfileFeaturedRepository.add(candidate.itemType, candidate.sourceId)
+                                            if (result.isSuccess) {
+                                                refreshFeatured()
+                                                refreshCandidates()
+                                            } else errorMessage = result.exceptionOrNull()?.message ?: "This item could not be featured."
+                                        }
+                                    }
+                                ) { Text("Add") }
+                            }
+                        }
+                    }
+                    if (featuredItems.size >= 6) {
+                        Text("You have reached the six-item limit.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { isManaging = false }) { Text("Done") }
+            }
+        )
+    }
+}
