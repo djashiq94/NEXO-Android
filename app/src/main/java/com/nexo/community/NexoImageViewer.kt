@@ -4,6 +4,8 @@ import android.net.Uri
 import android.widget.MediaController
 import android.widget.VideoView
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,12 +23,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -51,6 +56,13 @@ fun NexoMediaViewer(
     var videoAttempt by remember(media.attachmentId) { mutableStateOf(0) }
     var imageError by remember(media.attachmentId) { mutableStateOf(false) }
     var imageAttempt by remember(media.attachmentId) { mutableStateOf(0) }
+    var imageScale by remember(media.attachmentId, imageAttempt) { mutableFloatStateOf(1f) }
+    var imageOffset by remember(media.attachmentId, imageAttempt) { mutableStateOf(Offset.Zero) }
+    val imageTransformState = rememberTransformableState { zoomChange, panChange, _ ->
+        val nextScale = (imageScale * zoomChange).coerceIn(1f, 5f)
+        imageScale = nextScale
+        imageOffset = if (nextScale <= 1f) Offset.Zero else imageOffset + panChange
+    }
 
     DisposableEffect(media.attachmentId, videoAttempt) {
         onDispose {
@@ -82,7 +94,14 @@ fun NexoMediaViewer(
                         AsyncImage(
                             model = mediaUrl,
                             contentDescription = media.fileName,
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize()
+                                .graphicsLayer {
+                                    scaleX = imageScale
+                                    scaleY = imageScale
+                                    translationX = imageOffset.x
+                                    translationY = imageOffset.y
+                                }
+                                .transformable(imageTransformState),
                             contentScale = ContentScale.Fit,
                             onLoading = { imageError = false },
                             onError = { imageError = true }
