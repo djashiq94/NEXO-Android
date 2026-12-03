@@ -10,7 +10,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import kotlinx.serialization.json.add
+import kotlinx.serialization.json.JsonPrimitive
 import io.ktor.http.ContentType
 import java.io.File
 import java.util.UUID
@@ -233,7 +233,7 @@ object ProfileAlbumsRepository {
             "nexo_profile_albums_reorder_items",
             buildJsonObject {
                 put("p_album_id", albumId)
-                put("p_item_ids", buildJsonArray { itemIds.forEach { add(it) } })
+                put("p_item_ids", buildJsonArray { itemIds.forEach { add(JsonPrimitive(it)) } })
             }
         ).decodeAs<Boolean>()
     }
