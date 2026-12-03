@@ -1123,3 +1123,24 @@ The exact-post scroll offset was also corrected from 4 to 5 fixed feed items (pl
 3. Verify profile and post privacy with two accounts, including a blocked pair and each post audience.
 4. Verify profile post media, Like, comments, editing/deletion, pagination and refresh. Confirm only the owner sees post edit/delete controls.
 5. Continue the broader profile/social privacy audit, then move to the remaining Posts, Groups and Albums acceptance items in the Master Development Roadmap.
+
+
+### CI verification — Facebook-inspired profiles — build #594 — 3 December 2026
+
+- Workflow: [#594](https://github.com/djashiq94/NEXO-Android/actions/runs/47094699097)
+- Branch: `main`; source commit compiled: `61c71ed6e9db47cc9f7651df704d61db6cdbadd6`; workflow result: **success**.
+- Android compilation: `clean assembleDebug` completed with `BUILD_STATUS=0`; the workflow log reports `BUILD SUCCESSFUL in 3m 11s`. The Kotlin diagnostic scan produced no compiler errors.
+- Android XML/project validation, resource installation, ABI-specific packaging and all remaining non-upload steps completed successfully.
+- In-app update: `0.2.3+594` (versionCode `594`) was published to Supabase Storage. The workflow fetched the public update manifest after publication and verified versionCode `594` plus exactly four ABI variants.
+- GitHub Actions artifact quota is **still exhausted**. The dependency-report, build-log and APK artifact uploads were rejected with `Failed to CreateArtifact: Artifact storage quota has been hit`; GitHub's artifact inventory for #594 is empty. These uploads are best-effort and did not fail the build. Use the in-app updater as the current APK distribution route.
+- Profile implementation coverage: self-profile header, edit/create-post navigation, relationship counts, Posts/About tabs, privacy-filtered other-member profile tabs and profile timelines using the shared post card are now included in a successful Android build.
+- Supabase migration `20261203110000_nexo_profile_timeline_and_my_counts.sql` is applied. Both new RPCs were catalog-checked: authenticated execution is enabled; anon/PUBLIC execution is disabled; both have an empty `search_path`.
+- Verification boundary: build and update publication passed, but no two-account device test was run by this workflow. Public / Friends / restricted profile access, per-post audiences, block behavior, profile media, social actions and small-screen/light-dark layout acceptance remain pending.
+
+**Next roadmap after #594:**
+
+1. Install/update to `0.2.3+594` on both test phones through the in-app update flow. Verify that the app asks for approval before installation and that the installed version becomes 594.
+2. On both accounts, test own profile and other-member profile navigation, Edit Profile, Create Post, Friends count, Posts/About tabs and relationship actions.
+3. Test profile visibility (Public / Friends / Only me), post audience (Public / Friends / Followers / Only me), block behavior and profile-photo/cover visibility using separate accounts.
+4. Test profile timelines with text, photo and video posts; Like, comments, edit/delete permissions, refresh and pagination. Confirm edit/delete are visible only to the post owner.
+5. Keep runtime acceptance marked pending until these two-account checks have been performed; continue the wider Posts, Groups and Albums work in the Master Development Roadmap.
