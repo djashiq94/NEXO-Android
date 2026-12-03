@@ -180,7 +180,7 @@ object ProfileAlbumsRepository {
         require(file.isFile && file.length() in 1L..PROFILE_ALBUM_MAX_BYTES) {
             "Each photo must be 25 MB or smaller."
         }
-        require(sortOrder in 0..999) { "Album has reached its photo limit." }
+        require(sortOrder in 0..199) { "An album can contain up to 200 photos." }
         require(albumId.isNotBlank()) { "Choose an album first." }
 
         val safeName = originalFileName.substringAfterLast('/').substringAfterLast('\\')
