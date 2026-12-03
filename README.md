@@ -659,3 +659,13 @@ A rollback-only two-member backend smoke test exposed a type mismatch: the exist
 Added and applied migration `20261203035754_nexo_notification_trigger_priority_casts.sql` (history version `20261203035754`) with explicit `1::smallint` and `2::smallint` casts in those trigger functions. The corrected transaction then verified all four expected backend results: follow inbox row, follow push queue row, missed-call inbox row and missed-call push queue row. The entire verification transaction was rolled back, and a post-check confirmed zero test rows persisted. This is a backend transactional smoke test, not an on-device two-account acceptance test.
 
 The exact-post scroll offset was also corrected from 4 to 5 fixed feed items (plus the optional stories-error row), so the target position accounts for the composer, stories, connections strip and feed header. Build #559 is pending verification for that source/workflow change.
+
+### Exact-post navigation and workflow trigger correction — build #559 — 3 December 2026
+
+- Workflow: [#559](https://github.com/djashiq94/NEXO-Android/actions/runs/47031405635)
+- Commit: `5ec5e80268aeb3aeacd9a988ab75e5af3e9a694d`; branch: `main`; app version 0.2.3 / versionCode 5.
+- Result: **success**; all 22 Android workflow steps completed successfully.
+- APK artifact: `NEXO-debug-APK`, ID `15683509977` (55,096,846 bytes), present and unexpired. Build log ID `15684525094`; dependency report ID `15684101847`.
+- Source fix: exact-post list scroll offset corrected to account for all five fixed feed items plus the optional stories-error item.
+- Workflow fix: `.github/workflows/android-debug.yml` now ignores README-only pushes. Workflow dispatch remains available, and Kotlin/source, migration, Edge Function, and workflow-file changes on `main` continue to trigger builds.
+- Verification boundary: compile/package only. The scroll behavior still requires a real installed-app tap test.
