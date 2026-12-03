@@ -29,6 +29,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineScope
@@ -407,8 +408,27 @@ fun launchNexoRealtimeKitMeeting(
     )
     // Observe the other endpoint separately from local media. This distinguishes
     // a local mute/control failure from a remote participant publishing no track.
+    // Keep an opaque in-memory set to count remote participants without
+    // exporting participant IDs or other identifying values into diagnostics.
+    val joinedRemoteParticipantIds = ConcurrentHashMap.newKeySet<String>()
     uiKit.meeting.addParticipantsEventListener(
         object : RtkParticipantsEventListener {
+            override fun onParticipantJoin(participant: RtkRemoteParticipant) {
+                joinedRemoteParticipantIds.add(participant.id)
+                CallDiagnostics.record(
+                    "remote_participant_joined",
+                    "remote_participant_count=${joinedRemoteParticipantIds.size}"
+                )
+            }
+
+            override fun onParticipantLeave(participant: RtkRemoteParticipant) {
+                joinedRemoteParticipantIds.remove(participant.id)
+                CallDiagnostics.record(
+                    "remote_participant_left",
+                    "remote_participant_count=${joinedRemoteParticipantIds.size}"
+                )
+            }
+
             override fun onAudioUpdate(participant: RtkRemoteParticipant, isEnabled: Boolean) {
                 CallDiagnostics.record("remote_audio_update", "enabled=$isEnabled")
             }
