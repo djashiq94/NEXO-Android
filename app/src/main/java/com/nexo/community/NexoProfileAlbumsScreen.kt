@@ -176,7 +176,13 @@ fun NexoProfileAlbumsScreen(
                 isUploading = true
                 errorMessage = null
                 statusMessage = null
+                if (albumItems.size + uris.size > 200) {
+                    errorMessage = "An album can contain up to 200 photos. Select fewer photos."
+                    isUploading = false
+                    return@launch
+                }
                 var uploaded = 0
+                var uploadFailure: String? = null
                 uris.forEachIndexed { index, uri ->
                     var prepared: PreparedProfileAlbumPhoto? = null
                     try {
@@ -189,9 +195,11 @@ fun NexoProfileAlbumsScreen(
                             sortOrder = albumItems.size + index
                         )
                         if (result.isSuccess) uploaded++
-                        else errorMessage = result.exceptionOrNull()?.message ?: "A photo could not be uploaded."
+                        else if (uploadFailure == null) {
+                            uploadFailure = result.exceptionOrNull()?.message ?: "A photo could not be uploaded."
+                        }
                     } catch (e: Exception) {
-                        errorMessage = e.message ?: "A selected photo could not be uploaded."
+                        if (uploadFailure == null) uploadFailure = e.message ?: "A selected photo could not be uploaded."
                     } finally {
                         prepared?.file?.delete()
                     }
@@ -199,6 +207,7 @@ fun NexoProfileAlbumsScreen(
                 refreshItems(albumId)
                 refreshAlbums()
                 if (uploaded > 0) statusMessage = "$uploaded photo${if (uploaded == 1) "" else "s"} added."
+                if (uploadFailure != null) errorMessage = uploadFailure
                 isUploading = false
             }
         }
