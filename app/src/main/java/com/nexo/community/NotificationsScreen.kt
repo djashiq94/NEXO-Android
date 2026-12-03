@@ -378,7 +378,7 @@ private fun NotificationCard(
     val icon = when (item.category) {
         "messages" -> Icons.Default.ChatBubbleOutline
         "groups" -> Icons.Default.Groups
-        "social" -> if (item.notificationType.contains("friend")) Icons.Default.PersonAddAlt else Icons.Default.FavoriteBorder
+        "social" -> if (item.notificationType.contains("friend")) Icons.Default.PersonAdd else Icons.Default.FavoriteBorder
         else -> Icons.Default.NotificationsNone
     }
     val actor = item.actorName?.takeIf { it.isNotBlank() }
