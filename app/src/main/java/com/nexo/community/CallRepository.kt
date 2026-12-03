@@ -7,6 +7,9 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Network
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
 import android.util.Log
 import com.cloudflare.realtimekit.RealtimeKitClient
 import com.cloudflare.realtimekit.RtkMeetingRoomEventListener
@@ -449,6 +452,8 @@ fun launchNexoRealtimeKitMeeting(
     )
 
     val endReported = AtomicBoolean(false)
+    val initializationFinished = AtomicBoolean(false)
+    val initializationHandler = Handler(Looper.getMainLooper())
     val finishCall = {
         if (endReported.compareAndSet(false, true)) {
             if (networkCallbackRegistered) {
@@ -462,14 +467,34 @@ fun launchNexoRealtimeKitMeeting(
             onCallEnded()
         }
     }
+    val initializationTimeout = Runnable {
+        if (!endReported.get() && initializationFinished.compareAndSet(false, true)) {
+            CallDiagnostics.record(
+                "sdk_initialization_timeout",
+                "RealtimeKit initialization exceeded 15 seconds; requesting server cleanup."
+            )
+            finishCall()
+            activity.runOnUiThread {
+                Toast.makeText(
+                    activity,
+                    "Call connection timed out. Check Wi-Fi restrictions or try mobile data.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
 
     uiKit.meeting.addMeetingRoomEventListener(
         object : RtkMeetingRoomEventListener {
             override fun onMeetingInitStarted() {
-                CallDiagnostics.record("sdk_initialization_started", "call_type=$callType")
+                initializationFinished.set(false)
+                initializationHandler.postDelayed(initializationTimeout, 15_000L)
+                CallDiagnostics.record("sdk_initialization_started", "call_type=$callType; timeout_ms=15000")
             }
 
             override fun onMeetingInitCompleted(meeting: RealtimeKitClient) {
+                initializationFinished.set(true)
+                initializationHandler.removeCallbacks(initializationTimeout)
                 CallDiagnostics.record("sdk_initialization_completed", "call_type=$callType")
                 recordLocalMediaSnapshot(meeting, "initialization_completed")
                 recordConnectionSnapshot(meeting, "initialization_completed")
@@ -477,7 +502,18 @@ fun launchNexoRealtimeKitMeeting(
 
             override fun onMeetingInitFailed(error: MeetingError) {
                 Log.e("NEXO_CALL", "RealtimeKit SDK initialization failed: message=${error.message}; error=${error}")
+                initializationFinished.set(true)
+                initializationHandler.removeCallbacks(initializationTimeout)
                 CallDiagnostics.record("sdk_initialization_failed", "MeetingError message=${error.message}; full_error=${error}", IllegalStateException("RealtimeKit initialization failed: ${error}"))
+                // A failed SDK handshake must release the already-created backend call.
+                finishCall()
+                activity.runOnUiThread {
+                    Toast.makeText(
+                        activity,
+                        "Could not connect to the calling service. Check your Wi-Fi or try mobile data.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
 
             override fun onMeetingRoomJoinStarted() {
@@ -485,6 +521,8 @@ fun launchNexoRealtimeKitMeeting(
             }
 
             override fun onMeetingRoomJoinCompleted(meeting: RealtimeKitClient) {
+                initializationFinished.set(true)
+                initializationHandler.removeCallbacks(initializationTimeout)
                 CallDiagnostics.record("meeting_join_completed", "call_type=$callType")
                 recordLocalMediaSnapshot(meeting, "room_join_completed")
                 recordConnectionSnapshot(meeting, "room_join_completed")
