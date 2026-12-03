@@ -59,7 +59,7 @@ fun NexoProfileMediaGallery(
     var isLoadingMore by remember(memberUserId) { mutableStateOf(false) }
     var hasMore by remember(memberUserId) { mutableStateOf(true) }
     var errorMessage by remember(memberUserId) { mutableStateOf<String?>(null) }
-    var selectedImage by remember(memberUserId) { mutableStateOf<NexoPostAttachment?>(null) }
+    var selectedMedia by remember(memberUserId) { mutableStateOf<NexoPostAttachment?>(null) }
 
     suspend fun loadMedia(refresh: Boolean) {
         if (!refresh && (isLoading || isLoadingMore || !hasMore)) return
@@ -97,25 +97,19 @@ fun NexoProfileMediaGallery(
     }
 
     fun openMedia(item: NexoPostAttachment) {
-        if (item.mediaType == "image") {
-            selectedImage = item
+        if (item.signedUrl.isNullOrBlank()) {
+            errorMessage = "This media is temporarily unavailable."
             return
         }
-        val url = item.signedUrl ?: return
-        runCatching {
-            context.startActivity(
-                Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(Uri.parse(url), item.mimeType)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-            )
-        }.onFailure {
-            errorMessage = "No compatible app could open this media."
+        if (item.mediaType !in setOf("image", "video")) {
+            errorMessage = "This media type is not supported."
+            return
         }
+        selectedMedia = item
     }
 
-    selectedImage?.let { selected ->
-        NexoImageViewer(media = selected, onDismiss = { selectedImage = null })
+    selectedMedia?.let { selected ->
+        NexoMediaViewer(media = selected, onDismiss = { selectedMedia = null })
     }
 
     Column(
