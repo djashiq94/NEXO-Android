@@ -514,7 +514,7 @@ fun LiveFeedScreen(
 }
 
 @Composable
-private fun LivePostCard(
+fun LivePostCard(
     post: NexoPost,
     isOwnPost: Boolean,
     isHighlighted: Boolean,
