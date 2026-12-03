@@ -1242,6 +1242,7 @@ fun OtherUserProfileScreen(
                             val profileSections = buildList {
                                 add("posts" to "Posts")
                                 add("photos" to "Photos")
+                                add("albums" to "Albums")
                                 if (member.canViewFriendList) add("friends" to "Friends")
                                 add("about" to "About")
                             }
@@ -1270,6 +1271,10 @@ fun OtherUserProfileScreen(
                                     isOwnProfile = false
                                 )
                                 "photos" -> NexoProfileMediaGallery(
+                                    memberUserId = member.userId,
+                                    isOwnProfile = false
+                                )
+                                "albums" -> NexoProfileAlbumsScreen(
                                     memberUserId = member.userId,
                                     isOwnProfile = false
                                 )
