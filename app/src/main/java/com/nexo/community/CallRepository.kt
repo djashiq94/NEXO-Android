@@ -334,8 +334,6 @@ fun launchNexoRealtimeKitMeeting(
             }
         }
     )
-    recordLocalMediaSnapshot(uiKit.meeting, "listener_registered")
-
     // Observe the other endpoint separately from local media. This distinguishes
     // a local mute/control failure from a remote participant publishing no track.
     uiKit.meeting.addParticipantsEventListener(
@@ -354,6 +352,10 @@ fun launchNexoRealtimeKitMeeting(
         }
     )
     CallDiagnostics.record("remote_media_listener_registered")
+    CallDiagnostics.record(
+        "local_media_listener_registered",
+        "Local media snapshots will be read after RealtimeKit initialization."
+    )
 
     val endReported = AtomicBoolean(false)
     val finishCall = {
