@@ -74,6 +74,7 @@ jobs:
 
       - name: Upload resolved dependency report
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: NEXO-dependency-report
@@ -251,6 +252,7 @@ jobs:
 
       - name: Upload complete build log
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: NEXO-build-log
@@ -260,6 +262,7 @@ jobs:
 
       - name: Upload APK
         if: always() && steps.build.outcome == 'success'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: NEXO-debug-APK

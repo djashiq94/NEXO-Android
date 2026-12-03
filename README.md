@@ -1042,3 +1042,18 @@ The exact-post scroll offset was also corrected from 4 to 5 fixed feed items (pl
 6. Complete social workflow authorization and runtime checks for post/media, groups, follows/friendships, stories and albums.
 7. Review database RLS/grants, private Storage access, session handling, diagnostic redaction and performance; retain the direct-to-main and README-after-build policy.
 8. Final acceptance remains device-dependent. Do not label calls, messaging or social flows fully verified until both test accounts exercise them on real devices.
+
+
+### CI storage-quota failure — build #579 — 3 December 2026
+
+- Workflow: [#579](https://github.com/djashiq94/NEXO-Android/actions/runs/47068407116)
+- Branch: `main`; source commit: `c9a9a4200d690a88898df7bc5432448af3881c22`; workflow result: **failure before Android compilation**.
+- Exact failure: GitHub Actions rejected the `NEXO-dependency-report` upload with `Failed to CreateArtifact: Artifact storage quota has been hit. Unable to upload any new artifacts.`
+- Because that step failed before project verification, dependent Kotlin compilation, ABI packaging and in-app update publication were skipped. #579 gives **no compile verdict** for its source changes; those changes remain on `main` and need a later successful build.
+- Source changes in #579: conversation Realtime subscription retry/recovery and bulk conversation read-receipt handling in `ChatScreen.kt`. They have not been reverted.
+- No build artifacts were produced by #579. The last verified APK remains build #578 (`0.2.3+578`).
+
+**CI recovery after #579**
+- The dependency-report, build-log and APK uploads are now best-effort. An exhausted GitHub Actions artifact quota can no longer stop Kotlin compilation, ABI packaging or Supabase in-app update publication.
+- The Supabase in-app updater remains the primary APK distribution route. GitHub APK/log artifacts may be unavailable until GitHub storage quota is freed; this will be reported rather than presented as an artifact upload success.
+- The next workflow run will compile all source currently on `main`, including #579's chat realtime/read-receipt changes and the prior #576–#578 changes.
