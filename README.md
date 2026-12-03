@@ -1183,7 +1183,7 @@ The exact-post scroll offset was also corrected from 4 to 5 fixed feed items (pl
 
 **Remaining Facebook-style differences / scope boundary**
 
-- NEXO does not yet have a ranked recommendation algorithm, Reels, full post reshare/repost, or a standalone photo-album/Featured Photos editor. The Photos gallery currently aggregates attachments from visible posts. The For you feed is chronologically ordered. A unified in-app image/video viewer was added and compiled/published in build #611; see the #611 verification entry.
+- NEXO does not yet have a ranked recommendation algorithm, Reels, standalone profile photo albums, or a Featured Photos editor. The Photos gallery currently aggregates attachments from visible posts. The For you feed is chronologically ordered. Unified in-app image/video viewing and post sharing/reposting are now implemented in source and CI-verified; device acceptance remains pending.
 - These are separate product features, not build failures. The completed scope is the core profile structure and interactive social feed described above, not a claim of complete Facebook feature parity.
 
 **Next stage — two-account device acceptance (not run by CI)**
@@ -1222,19 +1222,20 @@ This roadmap is the active implementation plan for the remaining Facebook-inspir
 - The Photos profile tab is a media gallery of post attachments. It is not yet a user-managed album system or Featured Photos editor.
 - The unified image/video viewer now exists in source and passed build #611; it still needs device acceptance.
 
-**Stage 1 — finish the unified media experience**
-1. Review and harden image/video viewer lifecycle, loading/error/retry feedback, playback controls, orientation/configuration changes, repeated open/close behavior and signed-URL expiry handling.
-2. Ensure feed and profile galleries use identical media behavior and gracefully handle unavailable/unsupported media.
-3. Keep video playback in-app; avoid silently falling back to an external app for ordinary feed/profile attachments.
-4. Acceptance: images and videos open from both Home and profile Photos, close reliably, playback starts/pauses/seeks, loading and failure states are understandable, and no stale playback remains after closing.
+**Stage 1 — unified media experience — source/CI complete; device acceptance pending**
+1. The feed and profile Photos gallery use the same in-app `NexoMediaViewer` for images and videos.
+2. The viewer now has loading and error states, retry controls, native video controls and playback cleanup on retry/dismiss.
+3. Build #611 verified the first unified viewer implementation; build #612 verified the viewer hardening.
+4. Acceptance still pending on a device: images/videos from Home and profile Photos, playback controls, close/reopen, rotation/configuration changes, weak network, expired signed URLs and media error recovery. CI compilation is not a substitute for this runtime test.
 
-**Stage 2 — complete post sharing and reposting**
-1. Audit the existing post card, share affordances, messaging navigation, notification navigation and database schema before adding anything. Reuse existing post, attachment and conversation structures; do not duplicate media objects or copy private media into a new public bucket.
-2. Implement **Share to conversation**: select an eligible existing conversation/friend, attach a reference to the original post, render a post preview in chat, and open the original post when tapped. Enforce original post visibility at read time and again when the preview is opened; deleted, blocked or newly private posts must not leak through an old share.
-3. Implement **Share to feed / repost** as an attributed reference to the original post, with optional user commentary and an audience chosen by the reposter. Do not clone the original caption/media into a new independent post. The original author's post audience, profile privacy, block state and deletion state must remain authoritative; a reposter cannot expand the original audience.
-4. Prevent repost loops or duplicate reposts where appropriate, show clear original-author attribution, and distinguish a new authored post from a reshare.
-5. Add notifications only where the existing notification architecture supports an authorized, preference-aware event; do not create notification spam.
-6. Acceptance: two-account tests cover public/friends/followers/only-me visibility, share-to-chat, repost attribution, optional commentary, blocked pairs, post deletion/privacy changes, attachment access and duplicate/loop handling. Unauthorized recipients never receive a preview or media URL.
+**Stage 2 — post sharing and reposting — source/backend/CI complete; device acceptance pending**
+1. **Share to conversation:** choose an existing direct or group conversation. The message stores a typed `post_share` reference, not a copied caption or media object. Chat renders a privacy-checked preview and opens the original post in Home.
+2. **Share to feed / repost:** publish an attributed reference to the original post with optional commentary and a separate audience. The original caption/media are not duplicated. The feed and profile timelines render the original author/content/media inside the repost.
+3. Reposts are one level deep: a repost cannot be reposted again; users can share the original post instead. Duplicate reposts by the same member are prevented.
+4. Original audience remains authoritative. Recursive authorization checks the source post on every read and media request; block relationships, source deletion and later audience changes invalidate access. Reactions and comments on reposts use the same authorization helper.
+5. Supabase migrations applied and recorded: `nexo_post_shares`, `nexo_feed_reposts`, and `nexo_repost_interaction_authorization`. RPCs are authenticated-only, SECURITY DEFINER with an empty search path; direct authenticated table writes remain disabled.
+6. Android build #627 passed Kotlin compilation, APK packaging for all four ABIs and in-app update publication as `0.2.3+627`. Source build commit: `4e6d239cf6e8933c7ac0fc389feaf50d2a16f0ab`; database migration files are also committed on `main`.
+7. Acceptance still pending on two accounts/devices: share-to-chat, tap-through, public/friends/followers/only-me audiences, repost attribution/commentary, duplicate prevention, blocked pairs, deleted/hidden/private source posts, and attachment access. Do not call the feature runtime-tested until this matrix is completed.
 
 **Stage 3 — standalone profile photo albums**
 1. Design a dedicated profile album data model and RPC boundary only after checking current tables, post attachments, conversation albums, Storage buckets, migration history and RLS. Keep profile albums separate from in-chat shared albums because their audiences and ownership rules differ.
@@ -1278,9 +1279,25 @@ This roadmap is the active implementation plan for the remaining Facebook-inspir
 5. Acceptance: the complete Facebook-inspired profile/Home checklist is documented with separate statuses for source implementation, CI compilation, backend authorization verification and device runtime testing. Do not use a single “complete” label to blur those distinct levels.
 
 **Execution order and release discipline**
-- Immediate next implementation after #611: Stage 1 viewer hardening, then Stage 2 share-to-conversation and attributed repost, followed by Stage 3 albums, Stage 4 Featured content, Stage 5 short video, Stage 6 recommendations, Stage 7 feed preferences and Stage 8 polish.
+- Immediate next implementation: Stage 3 standalone profile photo albums, then Stage 4 Featured profile content, Stage 5 short-video browsing, Stage 6 transparent For You recommendations, Stage 7 feed preferences and Stage 8 final polish. Stages 1 and 2 are source/backend/CI complete; device and two-account acceptance remains deferred until the full implementation pass is finished.
 - Each stage is broken into small commits. Run the Android workflow after each meaningful code batch; apply and verify database migrations before Android UI depends on them.
 - After every successful build, update this README with commit, build/version, APK publication evidence, source changes, backend/security changes, known limitations and the next stage.
 - If a build fails, fix it before proceeding. Never report an unbuilt source patch as complete.
 - Device/two-account testing is intentionally deferred until the implementation plan is finished, per the user's instruction; CI and backend verification still happen throughout.
 - The call service investigation remains paused and is not part of the Facebook-inspired Home/profile plan.
+
+
+### Post sharing and reposting — CI verification, build #627 — 3 December 2026
+
+- Workflow: [#627, attempt 2](https://github.com/djashiq94/NEXO-Android/actions/runs/47154841666)
+- Android source commit built: `4e6d239cf6e8933c7ac0fc389feaf50d2a16f0ab`; result: **success**.
+- Android build: `clean assembleDebug` completed with `BUILD_STATUS=0`; Kotlin compilation diagnostics, project-file checks, Android XML validation and release packaging all passed.
+- Published version: **`0.2.3+627`** (versionCode `627`). The workflow uploaded and read back `latest.json`, verifying all four ABI variants.
+- APK sizes: arm64-v8a **39,694,070 bytes**; armeabi-v7a **37,881,072 bytes**; x86 **39,612,872 bytes**; x86_64 **41,036,255 bytes**.
+- GitHub Actions artifact inventory was empty. The verified distribution route is the Supabase in-app updater; no GitHub downloadable APK artifact is claimed.
+- Backend migrations applied to project `ruerfdxpbywfyqtgzopi` and present in the Supabase migration ledger:
+  - `nexo_post_shares` — typed chat post references and secure send RPC.
+  - `nexo_feed_reposts` — attributed repost references, recursive visibility, and extended feed/profile/detail RPC results.
+  - `nexo_repost_interaction_authorization` — comment/reaction authorization through the same recursive source-post visibility check.
+- Security checks confirmed the new RPCs are executable by authenticated users only (not `anon`), use SECURITY DEFINER with an empty `search_path`, and messaging direct table inserts remain disabled under RLS.
+- Runtime boundary: build and backend configuration are verified; actual chat sharing, repost display, media loading, privacy-change behavior and two-account access tests remain pending until the user's consolidated device test round.
