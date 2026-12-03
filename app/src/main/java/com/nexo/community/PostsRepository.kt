@@ -71,6 +71,31 @@ object PostsRepository {
         NexoSupabase.client.auth.currentUserOrNull()?.id
             ?: throw IllegalStateException("Please sign in to use the feed.")
 
+    suspend fun loadMemberPosts(
+        memberUserId: String,
+        limit: Int = 20,
+        offset: Int = 0
+    ): NexoPostsResult {
+        return try {
+            requireUserId()
+            require(memberUserId.isNotBlank()) { "Member ID is required." }
+            val posts = NexoSupabase.client.postgrest.rpc(
+                function = "nexo_posts_get_member_profile",
+                parameters = buildJsonObject {
+                    put("p_member_user_id", memberUserId)
+                    put("p_limit", limit.coerceIn(1, 50))
+                    put("p_offset", offset.coerceAtLeast(0))
+                }
+            ).decodeList<NexoPost>()
+            NexoPostsResult(success = true, posts = posts)
+        } catch (e: Exception) {
+            NexoPostsResult(
+                success = false,
+                error = e.message ?: "Unable to load this profile's posts."
+            )
+        }
+    }
+
     suspend fun loadFeed(limit: Int = 30, offset: Int = 0): NexoPostsResult {
         return try {
             requireUserId()
