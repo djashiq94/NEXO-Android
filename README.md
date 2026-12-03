@@ -1057,3 +1057,27 @@ The exact-post scroll offset was also corrected from 4 to 5 fixed feed items (pl
 - The dependency-report, build-log and APK uploads are now best-effort. An exhausted GitHub Actions artifact quota can no longer stop Kotlin compilation, ABI packaging or Supabase in-app update publication.
 - The Supabase in-app updater remains the primary APK distribution route. GitHub APK/log artifacts may be unavailable until GitHub storage quota is freed; this will be reported rather than presented as an artifact upload success.
 - The next workflow run will compile all source currently on `main`, including #579's chat realtime/read-receipt changes and the prior #576–#578 changes.
+
+
+### CI verification — build #580 — 3 December 2026
+
+- Workflow: [#580](https://github.com/djashiq94/NEXO-Android/actions/runs/47069463412)
+- Branch: `main`; source commit: `66947c0eb47ea20b5b6dd8bb3d6e9881a7467a8b`; result: **success**.
+- **Compilation:** `clean assembleDebug` completed successfully in 5m 31s with `BUILD_STATUS=0`. The workflow's Kotlin diagnostic scan returned no compiler-error matches. This is the first compile verdict covering #579's Realtime subscription recovery and bulk read-receipt changes.
+- **ABI packaging:** all four device-specific APKs were prepared:
+  - `arm64-v8a`: 39,557,690 bytes
+  - `armeabi-v7a`: 37,744,692 bytes
+  - `x86`: 39,476,492 bytes
+  - `x86_64`: 40,899,875 bytes
+- **In-app update publication:** version `0.2.3+580` (versionCode `580`) was published to the NEXO update Storage bucket. The workflow fetched `latest.json` after publication and verified the matching versionCode and exactly four ABI variants.
+- **GitHub artifact quota remains exhausted:** uploads of the dependency report, complete build log and debug APK were rejected with `Failed to CreateArtifact: Artifact storage quota has been hit`. These upload steps are best-effort and no longer fail the build; the GitHub Actions run has no downloadable artifacts. The Supabase in-app update publication succeeded independently.
+- **Source coverage:** #580 itself changes CI/README handling only. Its successful build compiled the #579 chat realtime reconnect/read-receipt changes together with the existing #576–#578 call diagnostics and participant-state changes. No runtime or two-device test is implied by a green build.
+
+**Next roadmap after #580:**
+
+1. Install/update to `0.2.3+580` on both test phones using the in-app update flow. Confirm that the update prompt is shown before installation and that the installed version changes to 580.
+2. Test direct and group chat on both accounts. Verify message delivery, bulk read-receipt consistency in both directions, realtime reconnect/recovery after temporary network loss, and that sending messages remains usable while the realtime subscription recovers.
+3. Test typing indicators in both directions, including stale-indicator cleanup and recovery after a connection interruption.
+4. Repeat audio and video call tests with the phones on different mobile-data networks. Capture NEXO diagnostics from both devices and compare socket/signaling state, participant join/leave events, media connection state and Android network changes before changing call-engine settings.
+5. Continue end-to-end acceptance for message requests, attachments, privacy, posts/media, groups, follows/friendships, stories and albums; separately review database RLS/grants, private Storage authorization, session handling, diagnostics redaction and performance.
+6. Keep this README current after every successful workflow: record the source commit, compile result, APK/update publication state, artifact availability, known limitations and the next concrete test plan. Do not mark runtime features verified until tested with both accounts on real devices.
