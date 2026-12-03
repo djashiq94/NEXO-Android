@@ -724,3 +724,24 @@ The exact-post scroll offset was also corrected from 4 to 5 fixed feed items (pl
 - Corrective changes for #565: enable Gradle's `jniLibs.useLegacyPackaging` so native `.so` files are compressed inside the APK (the official Android documentation notes that this moves extraction to install time and can increase on-device storage); preserve the universal APK before validating split sizes so the GitHub artifact remains available even when publication fails. The actual post-change sizes and install behavior remain pending verification.
 - Supabase publisher: Edge Function `nexo-app-update-publisher` is deployed as version 4, enforcing four ABI variants and a 49,000,000-byte per-file limit.
 - Verification boundary: no automatic update release is published yet. Next run must pass all four size checks, upload four APKs and `latest.json`, and pass public manifest verification.
+
+
+### In-app updater publication succeeded — build #565 — 3 December 2026
+
+- Workflow: [#565](https://github.com/djashiq94/NEXO-Android/actions/runs/47042453408)
+- Source commit: `ba6a42c5ec6b74dac54beff87a212643d636a408`; branch: `main`; release version: `0.2.3+565`; versionCode: `565`.
+- Workflow result: **success**. Gradle build, ABI APK preparation, update publication, build-log upload, universal APK artifact upload and final result check all completed successfully.
+- Build output: `BUILD SUCCESSFUL in 2m 24s`. Native `.so` files are compressed inside APKs using Gradle's `jniLibs.useLegacyPackaging`. Android extracts those libraries when installing; this can increase installed app storage compared with keeping the libraries directly uncompressed in the APK ([Android documentation](https://developer.android.com/build/releases/agp-4-2-0-release-notes)).
+- Device-specific update APKs successfully uploaded to the public `nexo-app-updates` bucket:
+  | ABI | Object size (bytes) | Result |
+  |---|---:|---|
+  | `arm64-v8a` | 39,545,350 | Uploaded |
+  | `armeabi-v7a` | 37,732,352 | Uploaded |
+  | `x86` | 39,464,152 | Uploaded |
+  | `x86_64` | 40,887,535 | Uploaded |
+- Largest file: `x86_64` at 40,887,535 bytes, below the 49,000,000-byte publication ceiling.
+- Manifest: public `latest.json` uploaded (1,572 bytes). The workflow fetched it back and verified `version_code=565` and exactly four `apk_variants`; log output: `Published update manifest version 565 with 4 ABI APKs`.
+- Publisher: Supabase Edge Function `nexo-app-update-publisher`, version 4. Its authenticated GitHub-run checks and manifest metadata validation passed.
+- GitHub artifacts: `NEXO-debug-APK` ID `15688861279` (55,911,386-byte artifact ZIP; universal APK); `NEXO-build-log` ID `15690070152` (38,183 bytes); `NEXO-dependency-report` ID `15690225309` (11,865 bytes). All were present and unexpired at verification.
+- Verification boundary: automated build, all four Storage uploads and public manifest read-back are confirmed. A real-device installation and an actual in-app update have **not** yet been tested. The first install of this updater-enabled version must still be done manually because the currently installed older version has no updater code. After installing #565, the app can fetch subsequent releases and ask for approval before opening Android's installer; Android will still show its own installation confirmation.
+- Next acceptance test: install the #565 universal APK over the existing NEXO installation without uninstalling, confirm the app retains its signed-in session, then verify Settings > App updates reports version 0.2.3+565 and a later test release prompts for approval and installs over the existing app.
