@@ -33,6 +33,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 
 @Serializable
 data class NexoCallActionResponse(
@@ -109,16 +110,38 @@ object CallRepository {
                 CallDiagnostics.record("backend_${action}_rejected", "Server returned a call error: ${payload.error}")
                 NexoCallResult(success = false, error = payload.error)
             } else {
-                NexoDiagnostics.received(diagnosticActionId, "backend_response", "success=${payload.success == true}; duration_ms=${android.os.SystemClock.elapsedRealtime() - operationStartedAt}")
-                NexoDiagnostics.actionResult(diagnosticActionId, if (payload.success == true || !payload.authToken.isNullOrBlank()) "succeeded" else "unexpected_response", "duration_ms=${android.os.SystemClock.elapsedRealtime() - operationStartedAt}")
-                CallDiagnostics.record("backend_${action}_succeeded", "success=${payload.success == true}; token_present=${!payload.authToken.isNullOrBlank()}; call_type=${payload.callType.orEmpty()}")
+                // The start/join Edge Function returns a participant token but
+                // does not include a "success" field. Treat the token as the
+                // authoritative acceptance signal and report the omitted flag
+                // accurately instead of logging a misleading success=false.
+                val tokenPresent = !payload.authToken.isNullOrBlank()
+                val accepted = payload.success == true || tokenPresent
+                val serverSuccessFlag = payload.success?.toString() ?: "omitted"
+                NexoDiagnostics.received(
+                    diagnosticActionId,
+                    "backend_response",
+                    "accepted=$accepted; server_success_flag=$serverSuccessFlag; token_present=$tokenPresent; duration_ms=${android.os.SystemClock.elapsedRealtime() - operationStartedAt}"
+                )
+                NexoDiagnostics.actionResult(
+                    diagnosticActionId,
+                    if (accepted) "succeeded" else "unexpected_response",
+                    "duration_ms=${android.os.SystemClock.elapsedRealtime() - operationStartedAt}"
+                )
+                CallDiagnostics.record(
+                    "backend_${action}_response",
+                    "accepted=$accepted; server_success_flag=$serverSuccessFlag; token_present=$tokenPresent; call_type=${payload.callType.orEmpty()}"
+                )
                 NexoCallResult(
-                    success = payload.success == true || !payload.authToken.isNullOrBlank(),
+                    success = accepted,
                     callId = payload.callId,
                     callType = payload.callType,
                     authToken = payload.authToken
                 )
             }
+        } catch (error: CancellationException) {
+            NexoDiagnostics.received(diagnosticActionId, "backend_response", "cancelled=true")
+            NexoDiagnostics.actionResult(diagnosticActionId, "cancelled", "reason=coroutine_cancelled")
+            throw error
         } catch (error: Exception) {
             Log.e("NEXO_CALL", "Call API action failed: $action", error)
             NexoDiagnostics.received(diagnosticActionId, "backend_response", "exception=true; duration_ms=${android.os.SystemClock.elapsedRealtime() - operationStartedAt}")
@@ -194,6 +217,9 @@ object CallRepository {
                             .isAfter(java.time.Instant.now().minusSeconds(90))
                     }.getOrDefault(false)
                 }.also { NexoDiagnostics.actionResult(diagnosticActionId, if (it == null) "completed_no_recent_call" else "completed_call_found") }
+        } catch (error: CancellationException) {
+            NexoDiagnostics.actionResult(diagnosticActionId, "cancelled", "reason=coroutine_cancelled")
+            throw error
         } catch (error: Exception) {
             NexoDiagnostics.actionResult(diagnosticActionId, "failed", "query=call_invitations_or_sessions")
             NexoDiagnostics.record("incoming_call_query_failed", "Unable to load incoming call metadata.", error)
