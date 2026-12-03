@@ -178,6 +178,7 @@ class MainActivity : AppCompatActivity() {
 
 private enum class Tab(val label: String) {
     Home("Home"),
+    Videos("Videos"),
     Discover("Discover"),
     Friends("Friends"),
     Messages("Messages"),
@@ -673,7 +674,7 @@ private fun NexoApp(
                             !editingPrivacySettings
                         ) {
                             NavigationBar {
-                                listOf(Tab.Home, Tab.Friends, Tab.Messages, Tab.Groups, Tab.Profile).forEach { tab ->
+                                listOf(Tab.Home, Tab.Videos, Tab.Friends, Tab.Messages, Tab.Groups, Tab.Profile).forEach { tab ->
                                     NavigationBarItem(
                                         selected = tab != Tab.More && selected == tab,
                                         onClick = {
@@ -695,6 +696,7 @@ private fun NexoApp(
                                             Icon(
                                                 when (tab) {
                                                     Tab.Home -> Icons.Default.Home
+                                                    Tab.Videos -> Icons.Default.PlayCircleOutline
                                                     Tab.Discover -> Icons.Default.Explore
                                                     Tab.Friends -> Icons.Default.People
                                                     Tab.Messages -> Icons.Default.Chat
@@ -841,6 +843,16 @@ private fun NexoApp(
                                         onOpenMemberProfile = { selectedMemberUserId = it },
                                         highlightPostId = postNotificationTargetId,
                                         onNotificationPostHandled = { postNotificationTargetId = null }
+                                    )
+                                }
+
+                                Tab.Videos -> {
+                                    NexoShortVideoScreen(
+                                        onOpenMemberProfile = { selectedMemberUserId = it },
+                                        onOpenPost = { postId ->
+                                            postNotificationTargetId = postId
+                                            selected = Tab.Home
+                                        }
                                     )
                                 }
 
