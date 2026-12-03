@@ -4,7 +4,7 @@ begin;
 
 alter table public.posts
   add column if not exists shared_post_id uuid
-  references public.posts(id) on delete set null;
+  references public.posts(id) on delete cascade;
 
 alter table public.posts
   drop constraint if exists posts_shared_post_not_self;
