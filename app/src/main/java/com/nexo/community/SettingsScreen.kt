@@ -445,6 +445,27 @@ private fun NotificationPreferencesSection() {
                     onCheckedChange = { updatePreference("follows_enabled", it) }
                 )
                 NotificationPreferenceRow(
+                    title = "Mentions and tags",
+                    description = "When someone mentions your username in a post or comment",
+                    checked = current.mentionsEnabled,
+                    enabled = !isSaving,
+                    onCheckedChange = { updatePreference("mentions_enabled", it) }
+                )
+                NotificationPreferenceRow(
+                    title = "Birthdays",
+                    description = "Birthdays of friends who share their birthday with friends",
+                    checked = current.birthdaysEnabled,
+                    enabled = !isSaving,
+                    onCheckedChange = { updatePreference("birthdays_enabled", it) }
+                )
+                NotificationPreferenceRow(
+                    title = "Story views",
+                    description = "When someone views one of your active stories",
+                    checked = current.storyViewsEnabled,
+                    enabled = !isSaving,
+                    onCheckedChange = { updatePreference("story_views_enabled", it) }
+                )
+                NotificationPreferenceRow(
                     title = "System announcements",
                     description = "Important NEXO platform updates",
                     checked = current.systemNotificationsEnabled,

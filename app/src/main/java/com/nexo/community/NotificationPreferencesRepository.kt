@@ -16,6 +16,9 @@ data class NexoNotificationPreferences(
     @SerialName("reactions_enabled") val reactionsEnabled: Boolean = true,
     @SerialName("comments_enabled") val commentsEnabled: Boolean = true,
     @SerialName("follows_enabled") val followsEnabled: Boolean = true,
+    @SerialName("mentions_enabled") val mentionsEnabled: Boolean = true,
+    @SerialName("birthdays_enabled") val birthdaysEnabled: Boolean = true,
+    @SerialName("story_views_enabled") val storyViewsEnabled: Boolean = true,
     @SerialName("system_notifications_enabled") val systemNotificationsEnabled: Boolean = true,
     @SerialName("quiet_hours_enabled") val quietHoursEnabled: Boolean = false,
     @SerialName("quiet_hours_start") val quietHoursStart: String? = null,
@@ -96,6 +99,9 @@ object NotificationPreferencesRepository {
             "reactions_enabled",
             "comments_enabled",
             "follows_enabled",
+            "mentions_enabled",
+            "birthdays_enabled",
+            "story_views_enabled",
             "system_notifications_enabled",
             "quiet_hours_enabled"
         )
