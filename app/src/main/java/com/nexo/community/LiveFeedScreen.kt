@@ -100,6 +100,7 @@ fun LiveFeedScreen(
     var hasMorePosts by remember { mutableStateOf(true) }
     var feedScope by remember { mutableStateOf("all") }
     var favoriteMemberIds by remember { mutableStateOf(emptySet<String>()) }
+    var showResetFeedDialog by remember { mutableStateOf(false) }
     var feedRequestToken by remember { mutableIntStateOf(0) }
     var posting by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -449,6 +450,7 @@ fun LiveFeedScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Your feed", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { showResetFeedDialog = true }, enabled = !loading && !loadingMore) { Text("Reset") }
                     TextButton(onClick = { refresh() }, enabled = !loading && !loadingMore) { Text("Refresh") }
                 }
                 val feedTabs = listOf(
@@ -596,6 +598,27 @@ fun LiveFeedScreen(
         if (error != null) {
             item { Text(error.orEmpty(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp)) }
         }
+    }
+
+    if (showResetFeedDialog) {
+        AlertDialog(
+            onDismissRequest = { showResetFeedDialog = false },
+            title = { Text("Reset feed preferences?") },
+            text = { Text("This clears Favorites, hidden-post choices, Show more/less feedback and active snoozes for your account. Your posts, friends and follows are unchanged.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showResetFeedDialog = false
+                    scope.launch {
+                        val result = PostsRepository.resetFeedPreferences()
+                        if (result.getOrDefault(false)) {
+                            favoriteMemberIds = emptySet()
+                            refresh()
+                        } else error = result.exceptionOrNull()?.message ?: "Feed preferences could not be reset."
+                    }
+                }) { Text("Reset preferences") }
+            },
+            dismissButton = { TextButton(onClick = { showResetFeedDialog = false }) { Text("Cancel") } }
+        )
     }
 
     if (showStoryCreator) {
