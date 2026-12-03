@@ -638,7 +638,7 @@ fun LivePostCard(
     var editError by remember(post.postId) { mutableStateOf<String?>(null) }
     var postMedia by remember(post.postId) { mutableStateOf(emptyList<NexoPostAttachment>()) }
     var mediaError by remember(post.postId) { mutableStateOf<String?>(null) }
-    var selectedImageMedia by remember(post.postId) { mutableStateOf<NexoPostAttachment?>(null) }
+    var selectedViewerMedia by remember(post.postId) { mutableStateOf<NexoPostAttachment?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
@@ -649,20 +649,15 @@ fun LivePostCard(
     }
 
     fun openPostMedia(media: NexoPostAttachment) {
-        if (media.mediaType == "image") {
-            selectedImageMedia = media
+        if (media.signedUrl.isNullOrBlank()) {
+            mediaError = "This media is temporarily unavailable."
             return
         }
-        val url = media.signedUrl ?: return
-        runCatching {
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(Uri.parse(url), media.mimeType)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-        }.onFailure {
-            mediaError = "No compatible app could open this media."
+        if (media.mediaType !in setOf("image", "video")) {
+            mediaError = "This media type is not supported."
+            return
         }
+        selectedViewerMedia = media
     }
 
     LaunchedEffect(commentDialog) {
@@ -799,8 +794,8 @@ fun LivePostCard(
         }
     }
 
-    selectedImageMedia?.let { selected ->
-        NexoImageViewer(media = selected, onDismiss = { selectedImageMedia = null })
+    selectedViewerMedia?.let { selected ->
+        NexoMediaViewer(media = selected, onDismiss = { selectedViewerMedia = null })
     }
 
     if (editDialog) {
