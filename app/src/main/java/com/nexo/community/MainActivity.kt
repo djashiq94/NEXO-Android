@@ -736,6 +736,16 @@ private fun NexoApp(
                                 otherUserId = selectedConversationOtherUserId,
                                 isGroupConversation = selectedConversationIsGroup,
                                 isBroadcastChannel = selectedConversationIsChannel,
+                                onOpenPost = { postId ->
+                                    selectedConversationId = null
+                                    selectedConversationUserName = ""
+                                    selectedConversationOtherUserId = null
+                                    selectedConversationIsGroup = false
+                                    selectedConversationIsChannel = false
+                                    selectedMemberUserId = null
+                                    postNotificationTargetId = postId
+                                    selected = Tab.Home
+                                },
                                 onBack = {
                                     selectedConversationId = null
                                     selectedConversationUserName = ""
