@@ -435,3 +435,16 @@ The same run checks also confirmed each run's `build` job status was `completed`
 7. Verify audit RLS isolation and future-table trigger coverage; document every subsequent green or failed workflow in this README before moving to the next implementation batch.
 
 **Branch policy:** all future implementation and documentation commits go directly to `main`. The old feature branch may remain visible but is not an active development target.
+
+
+### README-ledger verification build — #530 — 3 December 2026
+
+- Workflow: [#530](https://github.com/djashiq94/NEXO-Android/actions/runs/47022591429)
+- Branch: `main`
+- Commit: `c9e5305efc4f5ee3f366f80a2ee9ab50809be6ad`
+- App version: 0.2.3 / versionCode 5.
+- Result: **success**; the `build` job completed with conclusion `success`.
+- Artifacts: `NEXO-debug-APK` ID `15679463163` (55,019,061 bytes, present and unexpired); dependency report ID `15679841887`; build log ID `15678868759`.
+- Scope: validates the source state after adding the successful main-branch build ledger for #526–#529. No Android source, schema, or runtime behavior was changed in this documentation-only commit.
+- Verification boundary: compilation and APK packaging passed. Call media controls, mixed-network calling, typing indicators and like/comment push notifications remain open runtime issues.
+- Next planned work: begin targeted runtime-failure investigation and implementation directly on `main`, keeping the four defect areas separate and documenting every subsequent build outcome here before starting the next implementation batch.
