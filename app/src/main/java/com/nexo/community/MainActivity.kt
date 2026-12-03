@@ -253,8 +253,36 @@ private fun NexoApp(
     var notificationUnreadCount by remember { mutableStateOf(0L) }
     var conversationToOpenFromNotification by remember { mutableStateOf(notificationConversationId) }
 
+    var startupAppUpdate by remember { mutableStateOf<NexoAppUpdateManifest?>(null) }
+
+    LaunchedEffect(Unit) {
+        startupAppUpdate = AppUpdateRepository.checkForUpdate(context).getOrNull()
+    }
+
     LaunchedEffect(selected) {
         NexoDiagnostics.record("screen_visible", "screen=${selected.name}")
+    }
+
+    startupAppUpdate?.let { update ->
+        AlertDialog(
+            onDismissRequest = { startupAppUpdate = null },
+            title = { Text("NEXO update available") },
+            text = {
+                Text(
+                    "Version ${update.versionName} is ready. Open Settings to download it. " +
+                        "NEXO will always ask before starting installation."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    startupAppUpdate = null
+                    selected = Tab.Settings
+                }) { Text("Open updater") }
+            },
+            dismissButton = {
+                TextButton(onClick = { startupAppUpdate = null }) { Text("Later") }
+            }
+        )
     }
 
     // Notification taps must open the Messages tab before its inbox can

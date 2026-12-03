@@ -17,8 +17,8 @@ android {
         applicationId = "com.nexo.community"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.2.3"
+        versionCode = providers.gradleProperty("nexoVersionCode").orNull?.toIntOrNull() ?: 5
+        versionName = providers.gradleProperty("nexoVersionName").orNull ?: "0.2.3"
     }
 
     buildFeatures {
@@ -42,6 +42,7 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.activity:activity-compose:1.10.0")
     implementation("androidx.appcompat:appcompat:1.7.1")
+    implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")

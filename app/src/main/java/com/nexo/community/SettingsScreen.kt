@@ -1,6 +1,16 @@
 
 package com.nexo.community
 
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings as AndroidSettings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
+import androidx.compose.ui.platform.LocalContext
+import java.io.File
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -70,6 +80,8 @@ fun SettingsScreen(
             text = "Manage your NEXO experience.",
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+
+        AppUpdateSection()
 
         SettingsSection(title = "Appearance") {
             Row(
@@ -513,6 +525,203 @@ private fun NotificationPreferencesSection() {
                 style = MaterialTheme.typography.bodySmall
             )
         }
+    }
+}
+
+@Composable
+private fun AppUpdateSection() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val packageInfo = remember { context.packageManager.getPackageInfo(context.packageName, 0) }
+    val installedCode = remember {
+        androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(packageInfo).toInt()
+    }
+    val installedName = packageInfo.versionName ?: "Unknown"
+
+    var update by remember { mutableStateOf<NexoAppUpdateManifest?>(null) }
+    var apkFile by remember { mutableStateOf<java.io.File?>(null) }
+    var checking by remember { mutableStateOf(false) }
+    var downloading by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("Checking for updates…") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var confirmInstall by remember { mutableStateOf(false) }
+
+    fun openAndroidInstaller(file: java.io.File) {
+        try {
+            val contentUri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                file
+            )
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(contentUri, AppUpdateRepository.APK_MIME_TYPE)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        } catch (exception: Exception) {
+            error = exception.message ?: "Android could not open the package installer."
+        }
+    }
+
+    val sourcePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        val file = apkFile
+        if (file != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            context.packageManager.canRequestPackageInstalls()
+        ) {
+            openAndroidInstaller(file)
+        } else if (file != null) {
+            error = "Allow NEXO to request app installation, then retry."
+        }
+    }
+
+    suspend fun checkUpdates() {
+        checking = true
+        error = null
+        val result = AppUpdateRepository.checkForUpdate(context)
+        result.onSuccess { latest ->
+            update = latest
+            status = if (latest == null) {
+                "You're using the latest available version."
+            } else {
+                "Version ${latest.versionName} is available."
+            }
+        }.onFailure { exception ->
+            status = "Update check could not be completed."
+            error = exception.message ?: "Check your internet connection and try again."
+        }
+        checking = false
+    }
+
+    LaunchedEffect(Unit) {
+        checkUpdates()
+    }
+
+    SettingsSection(title = "App updates") {
+        Text(
+            "Installed version: $installedName (code $installedCode)",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            "NEXO checks for updates when it opens. Downloads are verified, and installation only starts after you approve it.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        if (checking || downloading) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(10.dp))
+                Text(if (checking) "Checking for updates…" else "Downloading and verifying APK…")
+            }
+        } else {
+            Text(status, fontWeight = FontWeight.Medium)
+        }
+
+        update?.let { latest ->
+            Text(
+                "Available: ${latest.versionName} (code ${latest.versionCode})",
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary
+            )
+            if (latest.releaseNotes.isNotBlank()) {
+                Text(latest.releaseNotes, style = MaterialTheme.typography.bodySmall)
+            }
+            if (latest.apkSizeBytes > 0L) {
+                val sizeMb = latest.apkSizeBytes / (1024.0 * 1024.0)
+                Text(
+                    "Download size: ${"%.1f".format(java.util.Locale.getDefault(), sizeMb)} MB",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        error?.let {
+            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(
+                enabled = !checking && !downloading,
+                onClick = { scope.launch { checkUpdates() } }
+            ) {
+                Text("Check now")
+            }
+
+            val cachedApk = apkFile?.takeIf { it.exists() }
+            if (cachedApk != null) {
+                Button(
+                    enabled = !checking && !downloading,
+                    onClick = { confirmInstall = true }
+                ) {
+                    Text("Install update")
+                }
+            } else if (update != null) {
+                Button(
+                    enabled = !checking && !downloading,
+                    onClick = {
+                        val selectedUpdate = update ?: return@Button
+                        scope.launch {
+                            downloading = true
+                            error = null
+                            val result = AppUpdateRepository.downloadAndVerify(context, selectedUpdate)
+                            result.onSuccess { file ->
+                                apkFile = file
+                                status = "Update downloaded and verified."
+                                confirmInstall = true
+                            }.onFailure { exception ->
+                                error = exception.message ?: "The update download failed."
+                            }
+                            downloading = false
+                        }
+                    }
+                ) {
+                    Text("Download update")
+                }
+            }
+        }
+    }
+
+    if (confirmInstall && apkFile?.exists() == true) {
+        AlertDialog(
+            onDismissRequest = { confirmInstall = false },
+            title = { Text("Install NEXO update?") },
+            text = {
+                Text(
+                    "The APK has been downloaded and its SHA-256 checksum and package identity were verified. " +
+                        "Continue to Android's installer? Android will ask you to confirm the installation too."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmInstall = false
+                    val file = apkFile ?: return@TextButton
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                        !context.packageManager.canRequestPackageInstalls()
+                    ) {
+                        sourcePermissionLauncher.launch(
+                            Intent(
+                                AndroidSettings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.parse("package:${context.packageName}")
+                            )
+                        )
+                    } else {
+                        openAndroidInstaller(file)
+                    }
+                }) {
+                    Text("Continue to installer")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmInstall = false }) {
+                    Text("Not now")
+                }
+            }
+        )
     }
 }
 
