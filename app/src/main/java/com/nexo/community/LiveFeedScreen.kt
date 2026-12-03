@@ -174,7 +174,7 @@ fun LiveFeedScreen(
         delay(180)
         val postIndex = posts.indexOfFirst { it.postId == requestedPostId }
         if (postIndex >= 0) {
-            val precedingItems = 4 + if (storiesError != null) 1 else 0
+            val precedingItems = 5 + if (storiesError != null) 1 else 0
             listState.animateScrollToItem(precedingItems + postIndex)
             highlightedPostId = requestedPostId
             delay(4500)
