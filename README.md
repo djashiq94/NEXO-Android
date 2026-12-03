@@ -598,3 +598,13 @@ Two-account and physical-device tests cannot be truthfully reported as passed un
 - SQL validation: the migration passed a `BEGIN … ROLLBACK` dry run before application. Live schema and function ACL checks succeeded after application.
 - Limitations: build success proves compilation and APK packaging, not on-device notification display or complete runtime behavior. No active platform-admin row exists yet, so the system-announcement publish control remains hidden until an authorized admin is provisioned. Physical APK installation, two-device in-app acceptance, and event-specific live follow/missed-call/system push tests remain pending.
 - Next: verify #552; align the checked-in migration filename with the version recorded by Supabase; then complete owner-operated APK install and two-account/device acceptance tests without manufacturing notifications for real members.
+
+### Feature checkpoint confirmation — build #552 — 3 December 2026
+
+- Workflow: [#552](https://github.com/djashiq94/NEXO-Android/actions/runs/47029888640)
+- Commit: `d9402f66cf5d9b77d07136a2e9539f2b0c24e1d1`; branch: `main`; app version 0.2.3 / versionCode 5.
+- Result: **success**; the Android build job completed successfully.
+- APK artifact: `NEXO-debug-APK`, ID `15683711021` (55,096,942 bytes), present and unexpired. Build log ID `15683501360`; dependency report ID `15683576014`.
+- Scope: verifies the #551 notification implementation with the preceding #550 README checkpoint. No additional Android/database code was changed in #552.
+- Verification boundary: APK compile/package only; no on-device test or FCM display confirmation.
+- Next: finish verification of README checkpoint build #553; reconcile the migration filename prefix with Supabase's recorded migration version `20261203034316`; continue owner-operated app/device acceptance tests.
