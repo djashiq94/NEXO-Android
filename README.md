@@ -6,7 +6,7 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 |---|---|
 | Android package | `com.nexo.community` |
 | Android SDK | compile 37 / target 35; minimum 26 |
-| App version | `0.2.3+571` (versionCode 571; main-branch build #571 verified) |
+| App version | `0.2.3+572` (versionCode 572; main-branch build #572 verified) |
 | Language / UI | Kotlin 2.x project, Jetpack Compose, Material 3 |
 | Backend | Supabase (Postgres, Auth, Storage, Realtime, Edge Functions) |
 | Firebase | Firebase Cloud Messaging integration with queued server delivery, multi-device registration, and device unregistration before sign-out |
@@ -902,3 +902,24 @@ The exact-post scroll offset was also corrected from 4 to 5 fixed feed items (pl
 - The live inventory includes two currently active registrations; the inactive historical registrations remain inactive by design and must not be reactivated without a valid refreshed FCM token.
 - Final acceptance requires install `0.2.3+571` on both phones and confirm `push_token_sync_succeeded`, `push_device_registration_succeeded`, `push_message_received`, `push_display_requested`, `notification_realtime_subscribed`, and `notification_realtime_change_received` where the applicable app state allows the app to observe those events. For OS-rendered background notification messages, confirm the visible notification and tap result directly on the device.
 - Do not report the notification feature as fully acceptance-tested until both devices pass the actual delivery/display/routing checks. Keep Play Protect enabled during installation.
+
+
+### Notification inbox controls — build #572 — 3 December 2026
+
+- Workflow: [#572](https://github.com/djashiq94/NEXO-Android/actions/runs/47061330080)
+- Branch: `main`; commit: `985a5d7d966a8315342defd9bf3f6dba183799f3`; app version: `0.2.3+572`; versionCode: `572`.
+- Result: **success**. Kotlin/Compose compilation, ABI APK preparation, in-app update publication and artifact uploads all passed.
+- Changes: Notifications now has an Unread filter backed by server-side paginated filtering; each notification card has an individual Mark as read / Mark as unread control. Existing Mark all read, delete, category filters, realtime subscription, unread count and deep-link handling are preserved.
+- Android files: `NotificationsScreen.kt`, `NotificationsRepository.kt`.
+- Backend migration: `20261203073000_nexo_notification_unread_controls.sql`, applied to the live Supabase project and tracked in source.
+- Database checks: `nexo_notifications_get_feed(integer,integer,text,boolean)` and `nexo_notifications_mark_unread(uuid)` are SECURITY DEFINER with empty search_path; anon execution denied and authenticated execution granted. The mark-unread RPC scopes updates to the current authenticated recipient and active account.
+- Artifacts: `NEXO-debug-APK` ID `15696009305` (55,918,227-byte ZIP); `NEXO-build-log` ID `15695984536` (38,249 bytes); `NEXO-dependency-report` ID `15697363731` (11,863 bytes). All were unexpired at verification.
+- Verification boundary: build and database privilege checks passed; per-user UI behavior, unread count synchronization across two phones and Realtime updates remain part of owner-operated device acceptance.
+
+**Remaining plan after #572**
+1. Owner-operated two-device notification acceptance: foreground/background/terminated push display, tap routing, inbox realtime refresh, unread badge, category preferences and quiet hours. Do not claim this passed before device evidence.
+2. Continue call diagnosis separately: validate RealtimeKit local/remote media control behavior and mixed Wi-Fi/cellular socket reliability; do not force-enable microphone/camera or treat a green build as a call test.
+3. Continue typing indicator acceptance and harden reconnect behavior if diagnostics show channel loss or missing remote events.
+4. Verify message send and notification trigger behavior with two accounts, including the previously observed notification RPC signature mismatch; the later successful message send is evidence of recovery for that one attempt, not proof of all cases.
+5. Complete post/media, groups, stories, albums, privacy, and account workflows through focused two-account authorization and runtime checks; keep every untested item explicitly pending.
+6. Preserve RLS, private media access, recipient scoping, migration/source reconciliation, diagnostic redaction and the direct-to-main workflow policy.
