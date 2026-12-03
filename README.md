@@ -1081,3 +1081,22 @@ The exact-post scroll offset was also corrected from 4 to 5 fixed feed items (pl
 4. Repeat audio and video call tests with the phones on different mobile-data networks. Capture NEXO diagnostics from both devices and compare socket/signaling state, participant join/leave events, media connection state and Android network changes before changing call-engine settings.
 5. Continue end-to-end acceptance for message requests, attachments, privacy, posts/media, groups, follows/friendships, stories and albums; separately review database RLS/grants, private Storage authorization, session handling, diagnostics redaction and performance.
 6. Keep this README current after every successful workflow: record the source commit, compile result, APK/update publication state, artifact availability, known limitations and the next concrete test plan. Do not mark runtime features verified until tested with both accounts on real devices.
+
+
+### CI verification and Actions retention cleanup — build #581 — 3 December 2026
+
+- Build workflow: [#581](https://github.com/djashiq94/NEXO-Android/actions/runs/47085748714)
+- Branch: `main`; source commit: `16facdeb22f08d21569240c783dde543506f0cd2`; result: **success**.
+- Compilation, XML validation, APK packaging and Supabase in-app update publication all completed successfully. The published version is `0.2.3+581` (versionCode `581`) with four ABI variants; the manifest was read back and verified.
+- GitHub artifact storage was still exhausted when #581 ran. The dependency-report, build-log and debug-APK upload attempts were best-effort and did not block the successful build or Supabase publication. The #581 artifact inventory was empty at verification time; do not treat its green conclusion as proof those GitHub downloads exist.
+- A new retention workflow was added at `.github/workflows/cleanup-old-runs.yml`. Its first execution [completed successfully](https://github.com/djashiq94/NEXO-Android/actions/runs/47085748576): it found the old Android build history, deleted **402** completed obsolete run records and their associated artifacts, reported **0** deletion failures, and retained the latest six Android build run records. The cleanup does not delete workflow definitions or source commits.
+- The repository's Actions run list reduced to seven total records at verification: six retained Android builds plus the cleanup workflow's own run.
+- The first post-cleanup build is #582. Its dependency-report/APK/log upload outcomes will determine whether GitHub artifact storage is available again; do not infer that solely from the cleanup job's success.
+
+**Next roadmap after #581:**
+
+1. Verify build #582 compiles the typing-indicator heartbeat change and whether GitHub artifact uploads now succeed after the 402-run cleanup.
+2. Install the latest published version on both test phones. Confirm the in-app update check displays the available version and asks for approval before installation.
+3. Test typing indicators in both directions with a continuous typing session longer than six seconds, then pause, clear the draft, switch conversations and disconnect/reconnect one device. Confirm active indicators stay visible and stale indicators clear.
+4. Test direct/group chat delivery, batched read receipts and realtime recovery on two accounts. Confirm messages remain sendable while live subscriptions recover.
+5. Repeat audio/video calls across different mobile-data networks and compare socket/signaling, participant join/leave, media-state and Android network diagnostics. Runtime acceptance remains pending until both phones are actually tested.
