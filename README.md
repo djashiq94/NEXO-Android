@@ -6,7 +6,7 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 |---|---|
 | Android package | `com.nexo.community` |
 | Android SDK | compile 37 / target 35; minimum 26 |
-| App version | `0.2.3+575` (versionCode 575; main-branch build #575 verified) |
+| App version | `0.2.3+576` (versionCode 576; main-branch build #576 verified) |
 | Language / UI | Kotlin 2.x project, Jetpack Compose, Material 3 |
 | Backend | Supabase (Postgres, Auth, Storage, Realtime, Edge Functions) |
 | Firebase | Firebase Cloud Messaging integration with queued server delivery, multi-device registration, and device unregistration before sign-out |
@@ -965,3 +965,27 @@ The exact-post scroll offset was also corrected from 4 to 5 fixed feed items (pl
 - The new preference columns and RPC were applied. Android build #575 confirms the settings UI and preference model compile.
 - Device delivery/display, tap routing, realtime inbox updates and user-facing story navigation still require two-account phone acceptance. Story-view notification opens the profile rather than automatically launching the story viewer. Mention entry currently uses typed `@username`; an autocomplete picker is not included.
 - Keep phone acceptance pending until real device diagnostics verify foreground/background/terminated delivery, notification routing and preference behavior.
+
+
+### Calling reliability diagnostics — build #576 — 3 December 2026
+
+- Workflow: [#576](https://github.com/djashiq94/NEXO-Android/actions/runs/47065142074)
+- Branch: `main`; commit: `50f1ab9b6db1156eb9fef0f1f4fca062584cf414`; app version: `0.2.3+576`; versionCode: `576`.
+- Result: **success**. All workflow steps completed successfully, including Kotlin/Compose compilation, ABI APK creation, public in-app update publication and artifact upload.
+- Build output: `BUILD SUCCESSFUL in 2m 48s`.
+- In-app updater published version 576 with four ABI-specific APK variants and verified the public `latest.json` manifest.
+- Artifacts: `NEXO-debug-APK` ID `15699845587` (55,921,098-byte ZIP); `NEXO-build-log` ID `15697844433` (38,243 bytes); `NEXO-dependency-report` ID `15699577090` (11,866 bytes). All were present and unexpired at verification.
+- Android change: `CallRepository.kt` now samples both RealtimeKit socket state and media-connection state after SDK initialization, after room join, and when socket state changes. This makes it possible to distinguish signaling/socket interruption from the WebRTC media connection state.
+- Android network diagnostics: a call-scoped `ConnectivityManager.NetworkCallback` records default network availability, transport changes, internet validation, metered state and network loss during the call. It deliberately does not read or log SSIDs, IP addresses, phone numbers or cellular identifiers. The callback is unregistered when the call ends.
+- Compatibility: the app remains pinned to RealtimeKit UI Kit 3.2.0 and its aligned Core SDK 3.2.0. The newer Core 3.3.0 release does not have a matching 3.3 UI Kit release in the current documentation; do not force a Core-only upgrade independently.
+- Evidence: the new Kotlin code compiled and the APK was published. No live two-phone call was performed as part of this CI run, so this is a diagnostics/observability improvement—not proof that microphone/camera controls or mixed-network calls are fixed.
+
+**Next implementation plan after #576:**
+
+1. Fix typing subscription lifecycle: remove the unnecessary `currentUserId` effect key that can restart the private typing channel when conversation loading populates the ID; ensure the authenticated user is resolved once for that channel and keep RLS unchanged.
+2. Add explicit expected-event cancellation/cleanup for typing subscription attempts so a cancelled effect does not later report a false `expected_event_missing` timeout.
+3. Add bounded retry/reconnect handling for a genuinely failed typing subscription, without creating parallel channels or leaking stale typing state.
+4. Use #576 diagnostics on both phones to compare `socket_state`, `realtime_connection_snapshot`, `android_network_*`, local audio/video state and remote audio/video updates during one controlled audio and one video call.
+5. If the call report shows media-producing/consuming failure while socket is connected, isolate ICE/TURN/media transport; if only socket is lost, isolate signaling transport. Do not change call media defaults or force-enable user microphones/cameras.
+6. Continue message delivery/read-receipt and notification two-account acceptance tests; then run focused post/media, group, story/album and privacy checks, followed by security/performance review.
+7. Final acceptance remains device-dependent: both phones must exercise mixed Wi-Fi/cellular calling, both directions of audio/video controls, typing indicators, messaging, foreground/background notifications, and call termination. A green build alone is not runtime acceptance.
