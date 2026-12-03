@@ -6,16 +6,16 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 |---|---|
 | Android package | `com.nexo.community` |
 | Android SDK | compile 37 / target 35; minimum 26 |
-| App version | `0.2.3` (versionCode 5; branch build not yet verified) |
+| App version | `0.2.3` (versionCode 5; main-branch builds #526–#529 verified) |
 | Language / UI | Kotlin 2.x project, Jetpack Compose, Material 3 |
 | Backend | Supabase (Postgres, Auth, Storage, Realtime, Edge Functions) |
 | Firebase | Firebase Cloud Messaging integration with queued server delivery, multi-device registration, and device unregistration before sign-out |
-| Development branch | `feature/app-wide-diagnostics-and-call-fixes` (PR #2 targeting `main`) |
+| Development branch | `main` (only active development branch) |
 | Build validation | GitHub Actions — Android debug APK |
 
 ## Development rules
 
-1. Continue from the currently agreed development branch. Use a feature branch and pull request for cross-cutting changes; do not merge until the Android build is green and review blockers are resolved.
+1. `main` is the only active development branch. Commit all future code, migrations, workflow and README changes directly to `main`; do not create feature branches or PRs unless the user explicitly changes this policy.
 2. Work in small, reviewable increments. Each meaningful code change must trigger the Android GitHub Actions build.
 3. Do not call a task complete until the relevant build is green and its database/API behavior has been verified where possible.
 4. Inspect the current source, live Supabase schema, RLS, grants, functions and storage policies before changing a feature.
@@ -385,7 +385,7 @@ A build is not considered a completed milestone until its README entry is commit
 | [#524](https://github.com/djashiq94/NEXO-Android/actions/runs/47018503487) | feature branch / `576cf9e3` | Success | `NEXO-debug-APK`, artifact ID `15678640560` |
 | [#525](https://github.com/djashiq94/NEXO-Android/actions/runs/47018513579) | feature branch / `576cf9e3` | Success | `NEXO-debug-APK`, artifact ID `15678343772` |
 
-Both green runs built the same exact source commit. Their APK artifacts were confirmed present and unexpired at the time of this README update. The merged commit on `main` is now being built separately by workflow #526; do not treat the feature-branch builds as proof of the merge commit until #526 finishes.
+Both green runs built the same exact source commit. Their APK artifacts were confirmed present and unexpired at the time of this README update. The merged commit on `main` was subsequently verified by workflow #526.
 
 ### Changes included in the green candidate
 
@@ -406,3 +406,32 @@ Both green runs built the same exact source commit. Their APK artifacts were con
 - Verify own-user audit visibility and cross-user RLS isolation; add audit triggers for future public tables in their migrations.
 - Maintain the user's requested single-branch workflow: work directly on `main`, run Actions, inspect logs and artifacts, and update this README after every successful build before starting another implementation batch.
 - Record every failed build with its run number, exact compiler/Gradle error, corrective commit and retry outcome. Never report a build or runtime fix as successful without evidence.
+
+
+### Main-branch build verification — workflows #526–#529 — 3 December 2026
+
+All four GitHub Actions runs completed with conclusion **success** on branch `main`. Each run's single build job completed successfully, and each produced an unexpired `NEXO-debug-APK` artifact (55,019,061 bytes). The source app version remained **0.2.3 / versionCode 5**.
+
+| Workflow | Commit | Included change | Result | APK artifact |
+|---|---|---|---|---|
+| [#526](https://github.com/djashiq94/NEXO-Android/actions/runs/47019684860) | `746ad0be8e36a83e9883f478cf5616a2c07f8891` | PR #2 merge commit; verifies merged diagnostics/call investigation source on main | Success | ID `15678463691`, present and unexpired |
+| [#527](https://github.com/djashiq94/NEXO-Android/actions/runs/47019752886) | `19da43e7a51efddabf4cde288028657f0efca11e` | README main-branch merge/build checkpoint and roadmap documentation | Success | ID `15678108272`, present and unexpired |
+| [#528](https://github.com/djashiq94/NEXO-Android/actions/runs/47019775454) | `1b6d4da2ec778c4752a60462dcb1f23e9ea4579d` | README cleanup: removed stale duplicate pending-validation checkpoint and obsolete feature-branch plan | Success | ID `15679405164`, present and unexpired |
+| [#529](https://github.com/djashiq94/NEXO-Android/actions/runs/47019780941) | `be174c42354bc3eeec84a7eff2d60dc57eb1f9ff` | Workflow changed to run on pushes to `main` only, with manual `workflow_dispatch`; removed feature-branch push and PR triggers | Success | ID `15679725356`, present and unexpired |
+
+The same run checks also confirmed each run's `build` job status was `completed` with conclusion `success`. Build #526 validates the merge commit; #529 validates the main-only workflow configuration. The final main workflow configuration is now at commit `be174c42354bc3eeec84a7eff2d60dc57eb1f9ff`.
+
+**What this proves:** the merged Android source compiles and the debug APK packages on main; the main-only workflow configuration itself also completes successfully and produces the APK. The APK artifact is available from each linked Actions run.
+
+**What this does not prove:** microphone/camera control behavior, cross-network calling, typing indicators, homepage like/comment notifications, and real-time push delivery still require device/backend runtime acceptance. These remain open defects, not completed fixes. No new runtime result was produced by these CI builds.
+
+**Current known limitations / future plan (planned, not implemented):**
+1. Install and exercise the #529 main-branch APK on both devices; export diagnostics after reproducing call-control failures.
+2. Isolate call-control taps, local media state, local publication, remote subscription and remote participant state; fix the first failing layer without force-enabling user media.
+3. Investigate mixed Wi-Fi/cellular socket failures separately from media-control behavior, including WebSocket transport, signaling and reconnect/error paths.
+4. Trace typing from UI input through broadcast send, channel authorization/subscription, receive callback and Compose state rendering.
+5. Trace like/comment notifications from database event/queue through preference and token checks, FCM send, Android notification channel/permission and foreground/background display.
+6. Expand diagnostics coverage for remaining user-facing controls and repository writes while keeping reports free of message bodies, tokens and secrets.
+7. Verify audit RLS isolation and future-table trigger coverage; document every subsequent green or failed workflow in this README before moving to the next implementation batch.
+
+**Branch policy:** all future implementation and documentation commits go directly to `main`. The old feature branch may remain visible but is not an active development target.
