@@ -488,3 +488,6 @@ The same run checks also confirmed each run's `build` job status was `completed`
 4. Reconcile the complete historical Master Development Report and original specification if they become available; the full report/archive was not found in the available Library retrieval.
 5. Test RLS isolation using two authenticated accounts and confirm a user cannot read, mutate or infer another member's notification rows.
 6. Verify the FCM worker schedule and end-to-end push delivery separately; the notification center's Realtime channel is not proof that Android push delivery is fixed.
+
+
+**Additional failure record — workflow #537:** [#537](https://github.com/djashiq94/NEXO-Android/actions/runs/47024348030) also failed Kotlin compilation on commit `2a66f22b7d88ad481d3f66038a8ed2e264a1975b`. It reproduced the `authUiState` declaration-order error from #536 and additionally found that `Icons.Default.PersonAdd` is unavailable in the project's current Material icon set (`NotificationsScreen.kt:381`). Corrective changes now move the badge effect below the `authUiState` declaration and replace that unavailable icon with the already-used `Icons.Default.Person`. Retry is pending on the corrected commit.
