@@ -144,6 +144,11 @@ jobs:
           RELEASE_DIR="release-apks"
           mkdir -p "$RELEASE_DIR"
 
+          # Preserve the universal APK for the GitHub artifact even if one
+          # device-specific variant later fails the publication-size check.
+          test -s "$OUTPUT_DIR/app-universal-debug.apk"
+          cp "$OUTPUT_DIR/app-universal-debug.apk" "$OUTPUT_DIR/app-debug.apk"
+
           for ABI in arm64-v8a armeabi-v7a x86 x86_64; do
             SOURCE="$OUTPUT_DIR/app-${ABI}-debug.apk"
             test -s "$SOURCE"
@@ -155,10 +160,6 @@ jobs:
             fi
             echo "Prepared ${ABI} APK: ${SIZE} bytes"
           done
-
-          # Keep the universal APK as the manually downloadable GitHub artifact.
-          test -s "$OUTPUT_DIR/app-universal-debug.apk"
-          cp "$OUTPUT_DIR/app-universal-debug.apk" "$OUTPUT_DIR/app-debug.apk"
 
       - name: Publish APK for in-app updates
         id: publish_update

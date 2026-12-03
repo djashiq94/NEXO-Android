@@ -32,6 +32,14 @@ android {
         }
     }
 
+    // Compress bundled .so files so every ABI-specific APK stays below
+    // the Supabase Free-plan 50 MB global upload limit.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     buildFeatures {
         compose = true
     }

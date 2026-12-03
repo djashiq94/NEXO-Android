@@ -712,3 +712,15 @@ The exact-post scroll offset was also corrected from 4 to 5 fixed feed items (pl
 - Corrective implementation prepared for the next build: Android Gradle now emits separate `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64` APKs plus a universal APK. The publisher will accept only ABI variants below a 49,000,000-byte ceiling; the app selects the matching variant using the device's supported ABI list. The universal APK remains the GitHub artifact and is not uploaded to Supabase.
 - Verification boundary: the above correction is pending workflow #564 and public-bucket verification. No in-app release is available yet.
 - Next: verify #564 build, per-ABI APK sizes, four signed uploads, public `latest.json`, and each manifest checksum/URL before calling automatic updates operational.
+
+
+### ABI packaging size check and correction — build #564 — 3 December 2026
+
+- Workflow: [#564](https://github.com/djashiq94/NEXO-Android/actions/runs/47041692458)
+- Commit: `ecdde9bec1a1a0e23962d20e0c64b083b67535bf`; branch: `main`; attempted version `0.2.3+564` / versionCode `564`.
+- Android compile: **success** (`BUILD SUCCESSFUL`, 41 tasks). The new ABI split configuration built successfully.
+- Preparation: **failure** at the 49,000,000-byte per-APK safety check. The `x86_64` split measured 50,229,531 bytes; the prior `arm64-v8a`, `armeabi-v7a`, and `x86` splits passed the check. Publisher was skipped; no files were uploaded and the public update bucket remains empty.
+- Artifact handling: the preparation script copied the universal APK only after validating all four split files. Because the `x86_64` size check failed first, `app-debug.apk` was never created and the manual APK artifact was not uploaded. Build log artifact ID `15687344648`; dependency report ID `15688620755`. No `NEXO-debug-APK` artifact was produced in #564.
+- Corrective changes for #565: enable Gradle's `jniLibs.useLegacyPackaging` so native `.so` files are compressed inside the APK (the official Android documentation notes that this moves extraction to install time and can increase on-device storage); preserve the universal APK before validating split sizes so the GitHub artifact remains available even when publication fails. The actual post-change sizes and install behavior remain pending verification.
+- Supabase publisher: Edge Function `nexo-app-update-publisher` is deployed as version 4, enforcing four ABI variants and a 49,000,000-byte per-file limit.
+- Verification boundary: no automatic update release is published yet. Next run must pass all four size checks, upload four APKs and `latest.json`, and pass public manifest verification.
