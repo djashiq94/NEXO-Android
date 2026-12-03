@@ -53,6 +53,7 @@ async function processJob(job: {
     encodeURIComponent(job.provider_meeting_id);
 
   try {
+    console.info("[nexo-call-cleanup-worker] deactivating provider meeting", JSON.stringify({ cleanup_job_id: job.id, provider_meeting_id: job.provider_meeting_id, attempt: job.attempts, at: new Date().toISOString() }));
     const response = await fetch(url, {
       method: "PATCH",
       headers: {
@@ -64,6 +65,7 @@ async function processJob(job: {
 
     // A meeting that is already gone is also fully cleaned up.
     if (response.ok || response.status === 404) {
+      console.info("[nexo-call-cleanup-worker] provider meeting deactivated", JSON.stringify({ cleanup_job_id: job.id, provider_meeting_id: job.provider_meeting_id, http_status: response.status }));
       const { data, error } = await supabase.rpc(
         "nexo_call_cleanup_complete",
         { p_job_id: job.id },
@@ -74,6 +76,7 @@ async function processJob(job: {
       return "completed";
     }
 
+    console.warn("[nexo-call-cleanup-worker] provider deactivation rejected", JSON.stringify({ cleanup_job_id: job.id, provider_meeting_id: job.provider_meeting_id, http_status: response.status }));
     const retryable = response.status === 408 ||
       response.status === 429 ||
       response.status >= 500;
