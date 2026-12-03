@@ -301,7 +301,7 @@ fun NexoProfileAlbumsScreen(
                                     contentScale = ContentScale.Crop
                                 )
                             } else {
-                                Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(32.dp))
+                                Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(32.dp))
                             }
                         }
                         Column(
@@ -357,7 +357,7 @@ fun NexoProfileAlbumsScreen(
                     enabled = !isUploading
                 ) {
                     if (isUploading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    else Icon(Icons.Default.PhotoLibrary, contentDescription = null)
+                    else Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
                     Spacer(Modifier.size(8.dp))
                     Text(if (isUploading) "Uploading photos…" else "Add photos")
                 }
@@ -399,7 +399,7 @@ fun NexoProfileAlbumsScreen(
                                     contentScale = ContentScale.Crop
                                 )
                             } else {
-                                Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.align(Alignment.Center))
+                                Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.align(Alignment.Center))
                             }
                             if (isOwnProfile) {
                                 Box(Modifier.align(Alignment.TopEnd)) {
