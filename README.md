@@ -6,7 +6,7 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 |---|---|
 | Android package | `com.nexo.community` |
 | Android SDK | compile 37 / target 35; minimum 26 |
-| App version | `0.2.3+573` (versionCode 573; main-branch build #573 verified) |
+| App version | `0.2.3+575` (versionCode 575; main-branch build #575 verified) |
 | Language / UI | Kotlin 2.x project, Jetpack Compose, Material 3 |
 | Backend | Supabase (Postgres, Auth, Storage, Realtime, Edge Functions) |
 | Firebase | Firebase Cloud Messaging integration with queued server delivery, multi-device registration, and device unregistration before sign-out |
@@ -935,3 +935,33 @@ The exact-post scroll offset was also corrected from 4 to 5 fixed feed items (pl
 - No call controls, microphone/camera state, permissions, or SDK lifecycle behavior were force-changed. This is a diagnostics correctness fix, not proof that call controls or cross-network calls now work.
 - Artifacts: `NEXO-debug-APK` ID `15696509789` (55,918,136-byte ZIP); `NEXO-build-log` ID `15698190404` (38,242 bytes); `NEXO-dependency-report` ID `15697064382` (11,866 bytes). All were unexpired at verification.
 - Remaining: two-device tests of local/remote mic and camera controls, mixed Wi-Fi/cellular connectivity, socket reconnection and call termination remain pending. Existing typing broadcast and notification delivery also still require two-account/device acceptance.
+
+
+### Social event notifications — builds #574–#575 — 3 December 2026
+
+**Build #574 — superseded/cancelled**
+- Workflow: [#574](https://github.com/djashiq94/NEXO-Android/actions/runs/47063029713)
+- Commit: `d3debad8497ea44a918521d1d440f857af384b0b`.
+- Cancelled by the workflow concurrency policy when the follow-up push-worker change triggered #575. This was supersession, not a reported Kotlin compilation failure; #575 built the combined final source.
+
+**Build #575 — verified success**
+- Workflow: [#575](https://github.com/djashiq94/NEXO-Android/actions/runs/47063149846)
+- Branch: `main`; commit: `a186435f38962afe6d28771d1ecb279b055ecc4b`; app version: `0.2.3+575`; versionCode: `575`.
+- Result: **success**. Kotlin/Compose compilation, ABI APK preparation, in-app update publication and artifact uploads passed.
+- Artifacts: `NEXO-debug-APK` ID `15698267832` (55,920,435-byte ZIP); `NEXO-build-log` ID `15698407589` (38,246 bytes); `NEXO-dependency-report` ID `15698071349` (11,866 bytes). All were unexpired at verification.
+
+**New notification coverage**
+- Username mentions: `@username` in new/edited posts and comments creates a social inbox notification and queues a push alert when the mentioned member can view the post. Audience checks cover Public, Friends and Followers posts; self-mentions, inactive accounts and blocked pairs are skipped. Notifications group by post/comment and recipient to avoid duplicate unread rows.
+- Friend birthdays: daily database job checks birthdays at 00:05 Bangladesh time. It notifies active friends only when the birthday member's DOB visibility is Public or Friends and the recipient has birthdays enabled. The job uses the existing private DOB field and does not expose DOB to the client.
+- Story views: a viewer of an active story creates a grouped in-app notification for the story owner. The notification opens the owner's profile; story-view events do not enqueue push alerts.
+- Settings now has separate Mentions and tags, Birthdays and Story views switches. All three preferences default to enabled and can be turned off.
+- The push worker now maps mention and birthday event types to their matching recipient preferences instead of falling through to the generic category path.
+- Migration: `20261203081000_nexo_mentions_birthdays_story_notifications.sql`; applied to the live Supabase project and tracked in source.
+- Scheduled job: `nexo-daily-birthday-notifications`, active at `5 18 * * *` UTC (00:05 Asia/Dhaka).
+- Edge Function: `nexo-push-worker` deployed as version 9 with JWT verification still enabled.
+
+**Verification and boundaries**
+- Rollback-only SQL smoke tests passed for post mentions, story views and daily birthday generation using an existing active friendship pair. The test transaction was rolled back; no test notification, queue row or user-data change was retained.
+- The new preference columns and RPC were applied. Android build #575 confirms the settings UI and preference model compile.
+- Device delivery/display, tap routing, realtime inbox updates and user-facing story navigation still require two-account phone acceptance. Story-view notification opens the profile rather than automatically launching the story viewer. Mention entry currently uses typed `@username`; an autocomplete picker is not included.
+- Keep phone acceptance pending until real device diagnostics verify foreground/background/terminated delivery, notification routing and preference behavior.
