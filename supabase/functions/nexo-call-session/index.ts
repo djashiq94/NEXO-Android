@@ -91,18 +91,25 @@ Deno.serve(async (request: Request) => {
         return json({ error: "Choose a valid conversation and call type." }, 400);
       }
 
-      const { data: conversation, error: conversationError } = await admin
-        .from("conversations")
-        .select("id, conversation_type, title")
-        .eq("id", conversationId)
-        .maybeSingle();
+      let stageStartedAt = performance.now();
+      const [
+        { data: conversation, error: conversationError },
+        { data: members, error: membersError },
+      ] = await Promise.all([
+        admin.from("conversations")
+          .select("id, conversation_type, title")
+          .eq("id", conversationId)
+          .maybeSingle(),
+        admin.from("conversation_members")
+          .select("user_id")
+          .eq("conversation_id", conversationId)
+          .is("left_at", null),
+      ]);
+      console.info("[nexo-call-session] start timing", JSON.stringify({
+        stage: "conversation_and_members",
+        duration_ms: Math.round(performance.now() - stageStartedAt),
+      }));
       if (conversationError || !conversation) return json({ error: "Conversation not found." }, 404);
-
-      const { data: members, error: membersError } = await admin
-        .from("conversation_members")
-        .select("user_id")
-        .eq("conversation_id", conversationId)
-        .is("left_at", null);
       if (membersError) throw membersError;
       const memberIds = [...new Set((members ?? []).map((row: { user_id: string }) => row.user_id))];
       if (!memberIds.includes(userId)) return json({ error: "You are not an active member of this conversation." }, 403);
@@ -114,45 +121,64 @@ Deno.serve(async (request: Request) => {
 
         // One-to-one calls are limited to established friends. Accepted
         // message requests alone do not grant permission to call.
-        const { data: friendship } = await admin.from("friendships")
-          .select("id")
-          .or(`and(user_one_id.eq.${userId},user_two_id.eq.${peerId}),and(user_one_id.eq.${peerId},user_two_id.eq.${userId})`)
-          .limit(1);
+        stageStartedAt = performance.now();
+        const [
+          { data: friendship },
+          { data: blocks },
+          { data: restrictions },
+          { data: pendingRequests },
+        ] = await Promise.all([
+          admin.from("friendships")
+            .select("id")
+            .or(`and(user_one_id.eq.${userId},user_two_id.eq.${peerId}),and(user_one_id.eq.${peerId},user_two_id.eq.${userId})`)
+            .limit(1),
+          admin.from("user_blocks")
+            .select("blocker_id, blocked_id")
+            .or(`and(blocker_id.eq.${userId},blocked_id.eq.${peerId}),and(blocker_id.eq.${peerId},blocked_id.eq.${userId})`),
+          admin.from("user_restrictions")
+            .select("restrictor_id, restricted_id")
+            .or(`and(restrictor_id.eq.${userId},restricted_id.eq.${peerId}),and(restrictor_id.eq.${peerId},restricted_id.eq.${userId})`),
+          admin.from("message_requests")
+            .select("id")
+            .eq("conversation_id", conversationId)
+            .in("status", ["pending", "declined"])
+            .limit(1),
+        ]);
+        console.info("[nexo-call-session] start timing", JSON.stringify({
+          stage: "direct_call_permissions",
+          duration_ms: Math.round(performance.now() - stageStartedAt),
+        }));
         if (!friendship?.length) return json({ error: "One-to-one calls are available between friends only." }, 403);
-
-        const { data: blocks } = await admin.from("user_blocks")
-          .select("blocker_id, blocked_id")
-          .or(`and(blocker_id.eq.${userId},blocked_id.eq.${peerId}),and(blocker_id.eq.${peerId},blocked_id.eq.${userId})`);
         if (blocks?.length) return json({ error: "This conversation is unavailable for calls." }, 403);
-
-        const { data: restrictions } = await admin.from("user_restrictions")
-          .select("restrictor_id, restricted_id")
-          .or(`and(restrictor_id.eq.${userId},restricted_id.eq.${peerId}),and(restrictor_id.eq.${peerId},restricted_id.eq.${userId})`);
         if (restrictions?.length) return json({ error: "Calls are unavailable in this conversation." }, 403);
-
-        const { data: pendingRequests } = await admin.from("message_requests")
-          .select("id")
-          .eq("conversation_id", conversationId)
-          .in("status", ["pending", "declined"])
-          .limit(1);
         if (pendingRequests?.length) return json({ error: "Accept the message request before calling." }, 403);
       }
 
-      const { count: recentCalls } = await admin.from("call_sessions")
-        .select("id", { count: "exact", head: true })
-        .eq("initiated_by", userId)
-        .gte("created_at", new Date(Date.now() - 60_000).toISOString());
+      stageStartedAt = performance.now();
+      const [
+        { count: recentCalls },
+        { data: profile },
+      ] = await Promise.all([
+        admin.from("call_sessions")
+          .select("id", { count: "exact", head: true })
+          .eq("initiated_by", userId)
+          .gte("created_at", new Date(Date.now() - 60_000).toISOString()),
+        admin.from("profiles")
+          .select("first_name, last_name, account_status")
+          .eq("id", userId)
+          .maybeSingle(),
+      ]);
+      console.info("[nexo-call-session] start timing", JSON.stringify({
+        stage: "rate_limit_and_profile",
+        duration_ms: Math.round(performance.now() - stageStartedAt),
+      }));
       if ((recentCalls ?? 0) >= 5) return json({ error: "Please wait before starting another call." }, 429);
-
-      const { data: profile } = await admin.from("profiles")
-        .select("first_name, last_name, account_status")
-        .eq("id", userId)
-        .maybeSingle();
       if (!profile || profile.account_status !== "active") return json({ error: "This account cannot start calls." }, 403);
       const displayName = [profile.first_name, profile.last_name].filter(Boolean).join(" ").slice(0, 80) || "NEXO member";
 
       const accountId = env("CLOUDFLARE_ACCOUNT_ID");
       const appId = env("CLOUDFLARE_REALTIMEKIT_APP_ID");
+      stageStartedAt = performance.now();
       const meetingResult = await cloudflareRequest(
         `/accounts/${accountId}/realtime/kit/${appId}/meetings`,
         "POST",
@@ -165,6 +191,10 @@ Deno.serve(async (request: Request) => {
           summarize_on_end: false,
         },
       );
+      console.info("[nexo-call-session] start timing", JSON.stringify({
+        stage: "provider_meeting_create",
+        duration_ms: Math.round(performance.now() - stageStartedAt),
+      }));
       const meetingId = meetingResult?.data?.id;
       if (typeof meetingId !== "string" || !meetingId) throw new Error("Calling service did not create a meeting.");
 
@@ -193,16 +223,24 @@ Deno.serve(async (request: Request) => {
       }
 
       try {
+        stageStartedAt = performance.now();
         const authToken = await addProviderParticipant(meetingId, userId, displayName, "group_call_host");
+        console.info("[nexo-call-session] start timing", JSON.stringify({
+          stage: "provider_host_token",
+          duration_ms: Math.round(performance.now() - stageStartedAt),
+        }));
+        stageStartedAt = performance.now();
         const { error: activateCallError } = await admin.from("call_sessions")
           .update({ status: "active", started_at: new Date().toISOString() })
           .eq("id", call.id);
         if (activateCallError) throw activateCallError;
 
-        // Queue a short-lived push for each invited member. The normal NEXO
-        // worker applies the recipient's calls preference and mute/quiet-hour rules.
-        for (const recipientId of memberIds.filter((id) => id !== userId)) {
-          const { error: enqueueError } = await admin.rpc(
+        // Queue independent invitations concurrently; each enqueue remains
+        // isolated so one failed recipient does not block the others.
+        stageStartedAt = performance.now();
+        const enqueueResults = await Promise.all(memberIds
+          .filter((id) => id !== userId)
+          .map((recipientId) => admin.rpc(
             "nexo_push_enqueue_to_active_devices",
             {
               p_recipient_id: recipientId,
@@ -215,11 +253,14 @@ Deno.serve(async (request: Request) => {
                 conversation_id: conversationId,
               },
             },
-          );
-          if (enqueueError) {
-            console.warn("Incoming call notification could not be queued.");
-          }
+          )));
+        if (enqueueResults.some((result) => result.error)) {
+          console.warn("[nexo-call-session] one or more incoming call notifications could not be queued.");
         }
+        console.info("[nexo-call-session] start timing", JSON.stringify({
+          stage: "activate_and_enqueue",
+          duration_ms: Math.round(performance.now() - stageStartedAt),
+        }));
 
         return json({ success: true, call_id: call.id, call_type: callType, auth_token: authToken });
       } catch (error) {
