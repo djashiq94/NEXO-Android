@@ -222,3 +222,13 @@ data class NexoIncomingFriendRequest(
     @SerialName("created_at")
     val createdAt: String? = null
 )
+
+@Serializable
+data class NexoProfileCounts(
+    @SerialName("friends_count")
+    val friendsCount: Long = 0,
+    @SerialName("followers_count")
+    val followersCount: Long = 0,
+    @SerialName("following_count")
+    val followingCount: Long = 0
+)
