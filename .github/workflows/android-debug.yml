@@ -140,6 +140,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SUPABASE_URL: https://ruerfdxpbywfyqtgzopi.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_gJ-hFFeg5VaKAU6dFUn_GQ_JuUFbHvK
+          SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ1ZXJmZHhwYnl3ZnlxdGd6b3BpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2MjQ3NzIsImV4cCI6MjExMTIwMDc3Mn0.fM8LrUdssCmt0LnfYfLrm-YQpx8RHhTJw_uRE7mt_Vw
         shell: bash
         run: |
           set -euo pipefail
@@ -154,7 +156,9 @@ jobs:
           PREPARE_JSON="$(python3 -c 'import json,os; print(json.dumps({"action":"prepare","run_id":int(os.environ["GITHUB_RUN_ID"]),"version_code":int(os.environ["VERSION_CODE"]),"sha256":os.environ["APK_SHA256"],"size_bytes":int(os.environ["APK_SIZE"])}))')"
           PREPARE_RESPONSE="$(curl --fail --silent --show-error --retry 2 \
             -X POST "$SUPABASE_URL/functions/v1/nexo-app-update-publisher" \
-            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            -H "x-github-actions-token: $GITHUB_TOKEN" \
             -H "Content-Type: application/json" \
             --data "$PREPARE_JSON")"
 
@@ -174,7 +178,9 @@ jobs:
           PUBLISH_JSON="$(python3 -c 'import json,os; print(json.dumps({"action":"publish","run_id":int(os.environ["GITHUB_RUN_ID"]),"version_code":int(os.environ["VERSION_CODE"]),"sha256":os.environ["APK_SHA256"],"size_bytes":int(os.environ["APK_SIZE"]),"manifest":json.loads(os.environ["MANIFEST_JSON"])}))')"
           PUBLISH_RESPONSE="$(curl --fail --silent --show-error --retry 2 \
             -X POST "$SUPABASE_URL/functions/v1/nexo-app-update-publisher" \
-            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            -H "x-github-actions-token: $GITHUB_TOKEN" \
             -H "Content-Type: application/json" \
             --data "$PUBLISH_JSON")"
           MANIFEST_UPLOAD_URL="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["manifest_upload_url"])' <<< "$PUBLISH_RESPONSE")"
@@ -201,7 +207,7 @@ jobs:
           retention-days: 7
 
       - name: Upload APK
-        if: steps.build.outcome == 'success'
+        if: always() && steps.build.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: NEXO-debug-APK

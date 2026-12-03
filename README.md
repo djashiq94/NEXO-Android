@@ -681,3 +681,13 @@ The exact-post scroll offset was also corrected from 4 to 5 fixed feed items (pl
 - Authenticated RPC test: notification feed RPC executed under an authenticated role; the exact-post RPC returned no row for a non-existent/inaccessible target; non-admin system-publisher check returned false; follow/system preferences and `Asia/Kolkata` timezone validation were tested and rolled back.
 - README-only pushes are excluded from Android build triggers by `.github/workflows/android-debug.yml`; explicit workflow dispatch remains available. Source/workflow/migration/Edge Function changes on `main` still trigger Android builds.
 - Verification boundary: no physical APK installation or on-device receipt/display/quiet-hours acceptance has been performed. The system publisher remains hidden until an authorized active platform-admin row is provisioned.
+
+### In-app updater publication failure and authentication correction — build #561 — 3 December 2026
+
+- Workflow: [#561](https://github.com/djashiq94/NEXO-Android/actions/runs/47037007029)
+- Commit: `c030894d685509d0b0a1a65c174fac4e39858546`; branch: `main`.
+- Android compile: **success** (`BUILD SUCCESSFUL` in Gradle, 41 tasks). The updater UI, versioned APK configuration and Android installer integration compiled.
+- Workflow result: **failure** at `Publish APK for in-app updates`; upload and manifest publication did not complete, and the manual APK artifact was skipped by the previous-step condition. No object or `latest.json` was created in the update bucket.
+- Root cause from Supabase function-edge logs: the GitHub Actions token was sent as Supabase `Authorization: Bearer`, where the gateway attempted to parse it as a Supabase JWT and recorded `request.sb.jwt.authorization.invalid = Not a JWT`. The publisher returned HTTP 400 before producing an APK upload URL.
+- Corrective change: keep the public Supabase project key in the `apikey` header and the Supabase anon JWT in `Authorization`; send the GitHub workflow token separately in `x-github-actions-token`, which the Edge Function validates directly against GitHub Actions. CORS now allows that header. The manual APK artifact will upload whenever compilation succeeds, even if publication fails.
+- No update package was published by #561. The next workflow will retry the corrected authenticated publishing path.

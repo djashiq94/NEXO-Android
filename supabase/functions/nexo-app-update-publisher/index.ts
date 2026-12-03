@@ -15,7 +15,7 @@ const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, content-type",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-github-actions-token",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
@@ -116,10 +116,7 @@ Deno.serve(async (request: Request) => {
   }
 
   try {
-    const authorization = request.headers.get("authorization") ?? "";
-    const githubToken = authorization.startsWith("Bearer ")
-      ? authorization.slice("Bearer ".length).trim()
-      : "";
+    const githubToken = request.headers.get("x-github-actions-token")?.trim() ?? "";
     if (!githubToken) {
       return reply({ error: "A GitHub Actions token is required." }, 401);
     }
@@ -191,6 +188,7 @@ Deno.serve(async (request: Request) => {
     return reply({ error: "Unknown publisher action." }, 400);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Update publication failed.";
+    console.error("NEXO_APP_UPDATE_PUBLISHER_ERROR", message);
     return reply({ error: message }, 400);
   }
 });
