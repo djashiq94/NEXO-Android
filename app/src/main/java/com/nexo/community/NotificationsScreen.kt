@@ -95,6 +95,7 @@ fun NotificationsScreen(
     val listState = rememberLazyListState()
 
     var selectedCategory by remember { mutableStateOf<String?>(null) }
+    var unreadOnly by remember { mutableStateOf(false) }
     var notifications by remember { mutableStateOf<List<NexoNotificationItem>>(emptyList()) }
     var actorPhotoUrls by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var unreadCount by remember { mutableStateOf(0L) }
@@ -118,7 +119,8 @@ fun NotificationsScreen(
         val result = NotificationsRepository.load(
             category = selectedCategory,
             limit = pageSize,
-            offset = 0
+            offset = 0,
+            unreadOnly = unreadOnly
         )
         if (result.success) {
             notifications = result.data.orEmpty()
@@ -131,7 +133,7 @@ fun NotificationsScreen(
         isLoading = false
     }
 
-    LaunchedEffect(userId, selectedCategory) {
+    LaunchedEffect(userId, selectedCategory, unreadOnly) {
         notifications = emptyList()
         loadFirstPage()
     }
@@ -217,6 +219,22 @@ fun NotificationsScreen(
         }
     }
 
+    fun toggleReadState(item: NexoNotificationItem) {
+        scope.launch {
+            val result = if (item.readAt == null) NotificationsRepository.markRead(item.id)
+                else NotificationsRepository.markUnread(item.id)
+            if (result.success) {
+                val newReadAt = if (item.readAt == null) Instant.now().toString() else null
+                notifications = notifications.map { current ->
+                    if (current.id == item.id) current.copy(readAt = newReadAt) else current
+                }.filter { !unreadOnly || it.readAt == null }
+                refreshUnreadCount()
+            } else {
+                errorMessage = result.error ?: "Notification read status could not be changed."
+            }
+        }
+    }
+
     fun loadMore() {
         if (isLoadingMore || !hasMore) return
         scope.launch {
@@ -224,7 +242,8 @@ fun NotificationsScreen(
             val result = NotificationsRepository.load(
                 category = selectedCategory,
                 limit = pageSize,
-                offset = pageOffset
+                offset = pageOffset,
+                unreadOnly = unreadOnly
             )
             if (result.success) {
                 val page = result.data.orEmpty()
@@ -287,6 +306,11 @@ fun NotificationsScreen(
                     label = { Text(filter.label) }
                 )
             }
+            FilterChip(
+                selected = unreadOnly,
+                onClick = { unreadOnly = !unreadOnly },
+                label = { Text("Unread") }
+            )
         }
 
         if (realtimeMessage != null) {
@@ -367,6 +391,7 @@ fun NotificationsScreen(
                             }
                             onOpenNotification(item)
                         },
+                        onToggleRead = { toggleReadState(item) },
                         onDelete = {
                             scope.launch {
                                 val result = NotificationsRepository.delete(item.id)
@@ -404,6 +429,7 @@ private fun NotificationCard(
     item: NexoNotificationItem,
     avatarUrl: String?,
     onClick: () -> Unit,
+    onToggleRead: () -> Unit,
     onDelete: () -> Unit
 ) {
     val unread = item.readAt == null
@@ -508,6 +534,13 @@ private fun NotificationCard(
                 Box(
                     modifier = Modifier.size(8.dp).clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primary)
+                )
+            }
+            IconButton(onClick = onToggleRead) {
+                Icon(
+                    if (unread) Icons.Default.TaskAlt else Icons.Default.NotificationsNone,
+                    contentDescription = if (unread) "Mark notification as read" else "Mark notification as unread",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             IconButton(onClick = onDelete) {

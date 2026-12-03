@@ -37,7 +37,8 @@ object NotificationsRepository {
     suspend fun load(
         category: String? = null,
         limit: Int = 30,
-        offset: Int = 0
+        offset: Int = 0,
+        unreadOnly: Boolean = false
     ): NexoNotificationResult<List<NexoNotificationItem>> {
         return try {
             if (MessagingRepository.currentUserId().isNullOrBlank()) {
@@ -48,6 +49,7 @@ object NotificationsRepository {
                 parameters = buildJsonObject {
                     put("p_limit", limit.coerceIn(1, 100))
                     put("p_offset", offset.coerceIn(0, 10000))
+                    put("p_unread_only", unreadOnly)
                     if (category.isNullOrBlank()) put("p_category", JsonNull)
                     else put("p_category", category)
                 }
@@ -82,6 +84,11 @@ object NotificationsRepository {
         runBooleanRpc("nexo_notifications_mark_read", buildJsonObject {
             put("p_notification_id", notificationId)
         }, "This notification could not be marked as read.")
+
+    suspend fun markUnread(notificationId: String): NexoNotificationResult<Boolean> =
+        runBooleanRpc("nexo_notifications_mark_unread", buildJsonObject {
+            put("p_notification_id", notificationId)
+        }, "This notification could not be marked as unread.")
 
     suspend fun markAllRead(): NexoNotificationResult<Int> {
         return try {
