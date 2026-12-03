@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -118,7 +119,7 @@ fun ProfileScreen(
                 )
             }
             IconButton(onClick = { scope.launch { loadProfile() } }, enabled = !isLoading) {
-                Icon(Icons.Default.Edit, contentDescription = "Refresh profile")
+                Icon(Icons.Default.Refresh, contentDescription = "Refresh profile")
             }
         }
 
