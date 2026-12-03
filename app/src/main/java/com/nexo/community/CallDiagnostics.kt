@@ -151,6 +151,18 @@ object NexoDiagnostics {
         record("expected_event_received", "action_id=$actionId; event=$eventName; was_expected=${pending != null}; $detail")
     }
 
+    fun cancelExpected(actionId: String, eventName: String, detail: String = "") {
+        val key = "$actionId:$eventName"
+        val pending = synchronized(lock) { pendingExpected.remove(key) }
+        if (pending != null) mainHandler.removeCallbacks(pending)
+        if (pending != null) {
+            record(
+                "expected_event_cancelled",
+                "action_id=$actionId; expected=$eventName; $detail"
+            )
+        }
+    }
+
     /**
      * Best-effort SDK/network log capture retained from the previous call diagnostics.
      * Android may restrict logcat access; failure must never affect app behavior.

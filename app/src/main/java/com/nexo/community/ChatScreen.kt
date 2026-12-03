@@ -1546,58 +1546,116 @@ fun ChatScreen(
         }
     }
 
-    LaunchedEffect(conversationId, currentUserId, isBroadcastChannel) {
+        LaunchedEffect(conversationId, isBroadcastChannel) {
         if (isBroadcastChannel) return@LaunchedEffect
-        val myUserId = currentUserId ?: return@LaunchedEffect
-        val typingTraceId = NexoDiagnostics.beginAction("Chat", "Subscribe typing realtime channel")
-        NexoDiagnostics.expect(typingTraceId, "typing_channel_subscribed", 15000L)
-        val channel = NexoSupabase.client.channel("nexo:typing:$conversationId") {
-            isPrivate = true
-            broadcast {
-                receiveOwnBroadcasts = false
+
+        // Resolve the authenticated user directly instead of restarting this effect
+        // when loadConversation() later updates its Compose state copy.
+        val myUserId = MessagingRepository.currentUserId()
+            ?: currentUserId
+            ?: return@LaunchedEffect
+
+        var reconnectAttempt = 0
+        while (true) {
+            val typingTraceId = NexoDiagnostics.beginAction(
+                "Chat",
+                "Subscribe typing realtime channel",
+                "attempt=${reconnectAttempt + 1}"
+            )
+            NexoDiagnostics.expect(typingTraceId, "typing_channel_subscribed", 15000L)
+
+            val channel = NexoSupabase.client.channel("nexo:typing:$conversationId") {
+                isPrivate = true
+                broadcast {
+                    receiveOwnBroadcasts = false
+                }
             }
-        }
-        val collector = launch {
-            channel.broadcastFlow<NexoTypingPayload>("typing").collect { payload ->
-                if (payload.userId != myUserId) {
-                    NexoDiagnostics.record("typing_event_received", "is_typing=${payload.isTyping}")
-                    if (payload.isTyping) {
-                        typingUsers[payload.userId] = System.currentTimeMillis()
-                    } else {
-                        typingUsers.remove(payload.userId)
+            val collector = launch {
+                channel.broadcastFlow<NexoTypingPayload>("typing").collect { payload ->
+                    if (payload.userId != myUserId) {
+                        NexoDiagnostics.record("typing_event_received", "is_typing=${payload.isTyping}")
+                        if (payload.isTyping) {
+                            typingUsers[payload.userId] = System.currentTimeMillis()
+                        } else {
+                            typingUsers.remove(payload.userId)
+                        }
                     }
                 }
             }
-        }
 
-        try {
-            channel.subscribe(blockUntilSubscribed = true)
-            NexoDiagnostics.received(typingTraceId, "typing_channel_subscribed", "subscription=active")
-            NexoDiagnostics.actionResult(typingTraceId, "subscribed")
-            typingChannel = channel
-            awaitCancellation()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (error: Exception) {
-            NexoDiagnostics.actionResult(typingTraceId, "subscription_failed")
-            NexoDiagnostics.record("typing_channel_subscription_failed", "Typing realtime subscription failed.", error)
-            typingUsers.clear()
-        } finally {
-            typingStopJob?.cancel()
+            var subscribed = false
+            var shouldRetry = false
             try {
-                channel.broadcast("typing", typingPayloadJson(myUserId, false))
-            } catch (_: Exception) {
-                // Channel may already be disconnected.
+                channel.subscribe(blockUntilSubscribed = true)
+                subscribed = true
+                reconnectAttempt = 0
+                NexoDiagnostics.received(
+                    typingTraceId,
+                    "typing_channel_subscribed",
+                    "subscription=active"
+                )
+                NexoDiagnostics.actionResult(typingTraceId, "subscribed")
+                typingChannel = channel
+                awaitCancellation()
+            } catch (e: CancellationException) {
+                NexoDiagnostics.cancelExpected(
+                    typingTraceId,
+                    "typing_channel_subscribed",
+                    "reason=subscription_scope_cancelled"
+                )
+                throw e
+            } catch (error: Exception) {
+                NexoDiagnostics.cancelExpected(
+                    typingTraceId,
+                    "typing_channel_subscribed",
+                    "reason=subscription_attempt_failed"
+                )
+                NexoDiagnostics.actionResult(
+                    typingTraceId,
+                    "subscription_failed",
+                    "attempt=${reconnectAttempt + 1}"
+                )
+                NexoDiagnostics.record(
+                    "typing_channel_subscription_failed",
+                    "Typing realtime subscription failed; a bounded retry will be attempted.",
+                    error
+                )
+                typingUsers.clear()
+                shouldRetry = true
+            } finally {
+                typingStopJob?.cancel()
+                if (subscribed && isTypingBroadcastActive) {
+                    try {
+                        channel.broadcast("typing", typingPayloadJson(myUserId, false))
+                        NexoDiagnostics.record(
+                            "typing_broadcast_sent",
+                            "is_typing=false; reason=subscription_cleanup"
+                        )
+                    } catch (_: Exception) {
+                        // The connection may already be closed.
+                    }
+                }
+                collector.cancel()
+                typingChannel = null
+                isTypingBroadcastActive = false
+                typingUsers.clear()
+                try {
+                    NexoSupabase.client.realtime.removeChannel(channel)
+                } catch (_: Exception) {
+                    // Best-effort cleanup before a new channel attempt or on exit.
+                }
             }
-            collector.cancel()
-            typingChannel = null
-            isTypingBroadcastActive = false
-            typingUsers.clear()
-            try {
-                NexoSupabase.client.realtime.removeChannel(channel)
-            } catch (_: Exception) {
-                // Best-effort cleanup when leaving a conversation.
-            }
+
+            if (!shouldRetry) return@LaunchedEffect
+
+            reconnectAttempt += 1
+            val retryExponent = (reconnectAttempt - 1).coerceIn(0, 4)
+            val retryDelayMs = (1000L shl retryExponent).coerceAtMost(15000L)
+            NexoDiagnostics.record(
+                "typing_reconnect_scheduled",
+                "attempt=$reconnectAttempt; delay_ms=$retryDelayMs"
+            )
+            delay(retryDelayMs)
         }
     }
 
