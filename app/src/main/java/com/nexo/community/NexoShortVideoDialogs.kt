@@ -1,6 +1,7 @@
 package com.nexo.community
 
 import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -245,7 +246,7 @@ internal fun NexoShortVideoShareDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = !isSending && if (mode == "chat") selectedConversationId != null else true,
+                enabled = !isSending && (if (mode == "chat") selectedConversationId != null else true),
                 onClick = {
                     scope.launch {
                         isSending = true
