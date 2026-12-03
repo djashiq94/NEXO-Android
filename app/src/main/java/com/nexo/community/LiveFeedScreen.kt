@@ -99,6 +99,7 @@ fun LiveFeedScreen(
     var loadingMore by remember { mutableStateOf(false) }
     var hasMorePosts by remember { mutableStateOf(true) }
     var feedScope by remember { mutableStateOf("all") }
+    var favoriteMemberIds by remember { mutableStateOf(emptySet<String>()) }
     var feedRequestToken by remember { mutableIntStateOf(0) }
     var posting by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -175,6 +176,7 @@ fun LiveFeedScreen(
     }
 
     LaunchedEffect(Unit) {
+        favoriteMemberIds = PostsRepository.loadFavoriteMembers().getOrDefault(emptySet())
         storiesLoading = true
         try {
             stories = StoriesRepository.loadFeed()
@@ -453,7 +455,8 @@ fun LiveFeedScreen(
                     "all" to "For you",
                     "latest" to "Latest",
                     "friends" to "Friends",
-                    "following" to "Following"
+                    "following" to "Following",
+                    "favorites" to "Favorites"
                 )
                 ScrollableTabRow(
                     selectedTabIndex = feedTabs.indexOfFirst { it.first == feedScope }.coerceAtLeast(0),
@@ -489,6 +492,35 @@ fun LiveFeedScreen(
                     isOwnPost = post.authorId == currentUserId,
                     isHighlighted = post.postId == highlightedPostId,
                     onOpenMemberProfile = onOpenMemberProfile,
+                    isAuthorFavorite = post.authorId in favoriteMemberIds,
+                    onToggleFavorite = {
+                        scope.launch {
+                            val result = PostsRepository.toggleFavoriteMember(post.authorId)
+                            if (result.isSuccess) {
+                                favoriteMemberIds = if (result.getOrDefault(false))
+                                    favoriteMemberIds + post.authorId else favoriteMemberIds - post.authorId
+                                if (feedScope == "favorites" && post.authorId !in favoriteMemberIds)
+                                    refresh()
+                            } else error = result.exceptionOrNull()?.message ?: "Favorite setting could not be saved."
+                        }
+                    },
+                    onPreference = { action ->
+                        scope.launch {
+                            val result = PostsRepository.setFeedPostFeedback(post.postId, action)
+                            if (result.isSuccess) {
+                                if (action == "hide") posts = posts.filterNot { it.postId == post.postId }
+                                else refresh()
+                            } else error = result.exceptionOrNull()?.message ?: "Feed preference could not be saved."
+                        }
+                    },
+                    onSnoozeMember = {
+                        scope.launch {
+                            val result = PostsRepository.snoozeFeedMember(post.authorId)
+                            if (result.isSuccess) {
+                                posts = posts.filterNot { it.authorId == post.authorId }
+                            } else error = result.exceptionOrNull()?.message ?: "Member could not be snoozed."
+                        }
+                    },
                     onReact = { reaction ->
                         scope.launch {
                             val result = PostsRepository.toggleReaction(post.postId, reaction)
@@ -602,6 +634,10 @@ fun LivePostCard(
     isOwnPost: Boolean,
     isHighlighted: Boolean,
     onOpenMemberProfile: (String) -> Unit = {},
+    isAuthorFavorite: Boolean = false,
+    onToggleFavorite: () -> Unit = {},
+    onPreference: (String) -> Unit = {},
+    onSnoozeMember: () -> Unit = {},
     onReact: (String) -> Unit,
     onComment: suspend (String) -> Result<Unit>,
     onEditComment: suspend (String, String) -> Result<Boolean>,
@@ -719,10 +755,12 @@ fun LivePostCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                if (isOwnPost) {
-                    Box {
-                        IconButton(onClick = { deleteMenu = true }) { Icon(Icons.Default.DeleteOutline, contentDescription = "Post options") }
-                        DropdownMenu(expanded = deleteMenu, onDismissRequest = { deleteMenu = false }) {
+                Box {
+                    IconButton(onClick = { deleteMenu = true }) {
+                        Icon(if (isOwnPost) Icons.Default.DeleteOutline else Icons.Default.MoreVert, contentDescription = "Post options")
+                    }
+                    DropdownMenu(expanded = deleteMenu, onDismissRequest = { deleteMenu = false }) {
+                        if (isOwnPost) {
                             DropdownMenuItem(
                                 text = { Text("Edit post") },
                                 onClick = {
@@ -734,6 +772,15 @@ fun LivePostCard(
                                 }
                             )
                             DropdownMenuItem(text = { Text("Delete post") }, onClick = { deleteMenu = false; onDelete() })
+                        } else {
+                            DropdownMenuItem(
+                                text = { Text(if (isAuthorFavorite) "Remove from Favorites" else "Add to Favorites") },
+                                onClick = { deleteMenu = false; onToggleFavorite() }
+                            )
+                            DropdownMenuItem(text = { Text("Show more like this") }, onClick = { deleteMenu = false; onPreference("show_more") })
+                            DropdownMenuItem(text = { Text("Show less like this") }, onClick = { deleteMenu = false; onPreference("show_less") })
+                            DropdownMenuItem(text = { Text("Hide post") }, onClick = { deleteMenu = false; onPreference("hide") })
+                            DropdownMenuItem(text = { Text("Snooze this member for 30 days") }, onClick = { deleteMenu = false; onSnoozeMember() })
                         }
                     }
                 }
