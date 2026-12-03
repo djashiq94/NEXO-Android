@@ -629,6 +629,12 @@ fun LivePostCard(
     var commentToDelete by remember(post.postId) { mutableStateOf<NexoPostComment?>(null) }
     var deletingComment by remember(post.postId) { mutableStateOf(false) }
     var commentActionMenuId by remember(post.postId) { mutableStateOf<String?>(null) }
+    var shareDialog by remember(post.postId) { mutableStateOf(false) }
+    var shareDestinations by remember(post.postId) { mutableStateOf(emptyList<NexoConversationSummary>()) }
+    var shareLoading by remember(post.postId) { mutableStateOf(false) }
+    var shareError by remember(post.postId) { mutableStateOf<String?>(null) }
+    var shareStatus by remember(post.postId) { mutableStateOf<String?>(null) }
+    var sharingToConversation by remember(post.postId) { mutableStateOf<String?>(null) }
     var deleteMenu by remember(post.postId) { mutableStateOf(false) }
     var editDialog by remember(post.postId) { mutableStateOf(false) }
     var editDraft by remember(post.postId) { mutableStateOf(post.content) }
@@ -785,17 +791,117 @@ fun LivePostCard(
                         }
                     }
                 }
+                TextButton(onClick = {
+                    shareDialog = true
+                    shareError = null
+                    shareStatus = null
+                    shareLoading = true
+                    scope.launch {
+                        try {
+                            val friendsResult = FriendsRepository.loadMyFriends(limit = 100)
+                            if (!friendsResult.success) {
+                                shareError = friendsResult.error ?: "Conversations could not be loaded."
+                            } else {
+                                val conversationsResult = MessagingRepository.loadMyConversations(
+                                    friends = friendsResult.friends,
+                                    limit = 100
+                                )
+                                if (conversationsResult.success) {
+                                    shareDestinations = conversationsResult.data.orEmpty()
+                                        .filter { it.conversationType in setOf("direct", "group") }
+                                } else {
+                                    shareError = conversationsResult.error ?: "Conversations could not be loaded."
+                                }
+                            }
+                        } catch (_: Exception) {
+                            shareError = "Conversations could not be loaded. Please try again."
+                        } finally {
+                            shareLoading = false
+                        }
+                    }
+                }) {
+                    Text("Share")
+                }
                 TextButton(onClick = { commentDialog = true }) {
                     Icon(Icons.Default.Send, contentDescription = "Comment")
                     Spacer(Modifier.width(5.dp))
                     Text("Comment ${post.commentCount}")
                 }
             }
+            if (shareStatus != null) {
+                Text(shareStatus.orEmpty(), color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
+            }
         }
     }
 
     selectedViewerMedia?.let { selected ->
         NexoMediaViewer(media = selected, onDismiss = { selectedViewerMedia = null })
+    }
+
+    if (shareDialog) {
+        AlertDialog(
+            onDismissRequest = { if (sharingToConversation == null) shareDialog = false },
+            title = { Text("Share post to conversation") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("The original post is shared by reference. Its audience and privacy settings still apply.")
+                    if (shareLoading) {
+                        CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
+                    }
+                    if (shareError != null) {
+                        Text(shareError.orEmpty(), color = MaterialTheme.colorScheme.error)
+                    }
+                    if (!shareLoading && shareError == null && shareDestinations.isEmpty()) {
+                        Text("No available conversations were found.")
+                    }
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        items(shareDestinations, key = { it.conversationId }) { destination ->
+                            TextButton(
+                                enabled = sharingToConversation == null,
+                                onClick = {
+                                    scope.launch {
+                                        sharingToConversation = destination.conversationId
+                                        shareError = null
+                                        val result = MessagingRepository.sendTextMessage(
+                                            destination.conversationId,
+                                            NEXO_POST_SHARE_PREFIX + post.postId
+                                        )
+                                        if (result.success) {
+                                            shareDialog = false
+                                            shareStatus = "Shared with ${destination.otherUserName}."
+                                        } else {
+                                            shareError = result.error ?: "Post could not be shared."
+                                        }
+                                        sharingToConversation = null
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(Modifier.fillMaxWidth()) {
+                                    Text(destination.otherUserName, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        if (destination.conversationType == "group") "Group conversation" else "Direct conversation",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                if (sharingToConversation == destination.conversationId) {
+                                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { shareDialog = false }, enabled = sharingToConversation == null) {
+                    Text("Close")
+                }
+            }
+        )
     }
 
     if (editDialog) {
