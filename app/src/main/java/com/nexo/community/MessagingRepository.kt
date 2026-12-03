@@ -101,7 +101,9 @@ data class NexoMessageRow(
     @SerialName("deleted_at")
     val deletedAt: String? = null,
     @SerialName("reply_to_message_id")
-    val replyToMessageId: String? = null
+    val replyToMessageId: String? = null,
+    @SerialName("shared_post_id")
+    val sharedPostId: String? = null
 )
 
 @Serializable
@@ -342,6 +344,33 @@ object MessagingRepository {
     }
 
     // Send a text message.
+    suspend fun sendPostShare(
+        conversationId: String,
+        postId: String
+    ): NexoMessagingResult<String> {
+        return try {
+            if (currentUserId() == null) {
+                return NexoMessagingResult(success = false, error = "Please sign in again.")
+            }
+            require(conversationId.isNotBlank() && postId.isNotBlank()) {
+                "Choose a conversation and a valid post."
+            }
+            val messageId = callRpc<String>(
+                "nexo_messaging_send_post_share",
+                buildJsonObject {
+                    put("p_conversation_id", conversationId)
+                    put("p_post_id", postId)
+                }
+            )
+            NexoMessagingResult(success = true, data = messageId)
+        } catch (e: Exception) {
+            NexoMessagingResult(
+                success = false,
+                error = nexoSafeMessagingError(e.message, "Post could not be shared.")
+            )
+        }
+    }
+
     suspend fun sendTextMessage(
         conversationId: String,
         message: String
