@@ -78,6 +78,42 @@ object PostsRepository {
         NexoSupabase.client.auth.currentUserOrNull()?.id
             ?: throw IllegalStateException("Please sign in to use the feed.")
 
+    @Serializable
+    data class FavoriteMemberRow(@SerialName("member_id") val memberId: String)
+
+    suspend fun loadFavoriteMembers(): Result<Set<String>> = runCatching {
+        requireUserId()
+        NexoSupabase.client.postgrest.rpc("nexo_feed_get_favorites")
+            .decodeList<FavoriteMemberRow>().map { it.memberId }.toSet()
+    }
+
+    suspend fun toggleFavoriteMember(memberId: String): Result<Boolean> = runCatching {
+        requireUserId()
+        require(memberId.isNotBlank())
+        NexoSupabase.client.postgrest.rpc(
+            "nexo_feed_toggle_favorite",
+            buildJsonObject { put("p_member_id", memberId) }
+        ).decodeAs<Boolean>()
+    }
+
+    suspend fun setFeedPostFeedback(postId: String, action: String): Result<Boolean> = runCatching {
+        requireUserId()
+        require(action in setOf("hide", "show_more", "show_less"))
+        NexoSupabase.client.postgrest.rpc(
+            "nexo_feed_set_post_feedback",
+            buildJsonObject { put("p_post_id", postId); put("p_action", action) }
+        ).decodeAs<Boolean>()
+    }
+
+    suspend fun snoozeFeedMember(memberId: String, days: Int = 30): Result<Boolean> = runCatching {
+        requireUserId()
+        require(days in 1..30)
+        NexoSupabase.client.postgrest.rpc(
+            "nexo_feed_snooze_member",
+            buildJsonObject { put("p_member_id", memberId); put("p_days", days) }
+        ).decodeAs<Boolean>()
+    }
+
     suspend fun loadMemberPosts(
         memberUserId: String,
         limit: Int = 20,
@@ -110,16 +146,20 @@ object PostsRepository {
     ): NexoPostsResult {
         return try {
             requireUserId()
-            require(scope in setOf("all", "latest", "friends", "following")) { "Choose a valid feed." }
-            val isForYou = scope == "all"
+            require(scope in setOf("all", "latest", "friends", "following", "favorites")) { "Choose a valid feed." }
+            val isForYou = scope == "all" || scope == "favorites"
             val posts = NexoSupabase.client.postgrest.rpc(
                 function = if (isForYou) "nexo_posts_get_feed_recommended" else "nexo_posts_get_feed_scoped",
                 parameters = buildJsonObject {
-                    put("p_limit", limit.coerceIn(1, 50))
-                    put("p_offset", offset.coerceIn(0, 10000))
+                    put("p_limit", if (scope == "favorites") 50 else limit.coerceIn(1, 50))
+                    put("p_offset", if (scope == "favorites") 0 else offset.coerceIn(0, 10000))
                     if (!isForYou) put("p_scope", if (scope == "latest") "all" else scope)
                 }
             ).decodeList<NexoPost>()
+            if (scope == "favorites") {
+                val favorites = loadFavoriteMembers().getOrThrow()
+                posts.filter { it.authorId in favorites }.take(limit.coerceIn(1, 50))
+            } else posts
             NexoPostsResult(success = true, posts = posts)
         } catch (e: Exception) {
             NexoPostsResult(success = false, error = e.message ?: "Unable to load the feed.")
