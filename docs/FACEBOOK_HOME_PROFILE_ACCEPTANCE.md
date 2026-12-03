@@ -1,6 +1,6 @@
 # Facebook-inspired Home and Profile — Acceptance Checklist
 
-Updated: 4 December 2026  
+Updated: 4 December 2026 — implementation pass through build #699  
 Repository: `djashiq94/NEXO-Android`  
 Branch: `main`
 
@@ -23,8 +23,8 @@ This checklist separates source implementation, CI compilation, backend authoriz
 | Profile Photos gallery | Implemented; thumbnail loading/error fallback added | #693 | Member-media RPC authorizes before signing URLs | Pending |
 | Standalone profile Albums | Implemented | #667+ CI history | Private bucket, RLS and audience RPCs reviewed | Pending |
 | Curated Featured profile items | Implemented | #654+ CI history | Source-item audience and block checks reviewed | Pending |
-| Home For You / Latest / Friends / Following / Favorites | Implemented | #698 pending; #693 is last green baseline | Live feed RPCs checked; page 1/2 query returned no overlap in current small dataset | Pending |
-| Feed Favorites / Show more / Show less / Hide / 30-day Snooze / Reset | Implemented | #698 pending | RLS on preference tables; no direct API table grants; authenticated-only RPCs | Pending |
+| Home For You / Latest / Friends / Following / Favorites | Implemented | #699 CI verified | Live feed RPCs checked; filtered pagination scans additional source batches; page 1/2 query returned no overlap in current small dataset | Pending |
+| Feed Favorites / Show more / Show less / Hide / 30-day Snooze / Reset | Implemented | #699 CI verified | RLS on preference tables; no direct API table grants; authenticated-only RPCs | Pending |
 | Recommendation explanations and chronological alternatives | Implemented | #670+ CI history | Authenticated-only RPC, active-profile and post-visibility checks | Pending |
 | Text/photo/video posts, audiences and edit/delete | Implemented | #667+ CI history | Existing post authorization helpers and media URL checks | Pending |
 | Seven reactions and comments | Implemented | #667+ CI history | Authenticated RPCs and post audience checks | Pending |
