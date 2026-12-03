@@ -6,7 +6,7 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 |---|---|
 | Android package | `com.nexo.community` |
 | Android SDK | compile 37 / target 35; minimum 26 |
-| App version | `0.2.3+688` (versionCode 688; feed preferences and Favorites build #688 verified) |
+| App version | `0.2.3+692` (versionCode 692; latest main-branch build and four-ABI in-app updater publication verified) |
 | Language / UI | Kotlin 2.x project, Jetpack Compose, Material 3 |
 | Backend | Supabase (Postgres, Auth, Storage, Realtime, Edge Functions) |
 | Firebase | Firebase Cloud Messaging integration with queued server delivery, multi-device registration, and device unregistration before sign-out |
@@ -1273,9 +1273,9 @@ This roadmap is the active implementation plan for the remaining Facebook-inspir
 4. New preference tables have RLS enabled and direct authenticated/anonymous table grants revoked. SECURITY DEFINER RPCs use an empty search path and are authenticated-only. The internal recommendation/scoped base RPCs are not directly executable by client roles.
 5. Backend read checks passed for For You, chronological scopes and Favorites. The active test profile currently has no Favorites entries, so a zero-row Favorites response is expected; actual add/remove, persistence and two-account behavior remain device-test items. Hide/show-more/show-less/snooze/reset runtime behavior also remains pending device acceptance.
 
-**Stage 8 — social-feed polish and final regression — in progress**
+**Stage 8 — social-feed polish and final regression — in progress; build #692 green**
 1. Added a two-column square grid for multi-image posts while preserving the single-image and mixed image/video layouts; every tile opens the unified in-app media viewer. Existing captions, attachment ordering and video handling are preserved.
-2. Continue checking attachment aspect ratios, loading/error placeholders, accessibility labels, tap targets and media transitions.
+2. Added explicit loading/error feedback and retry in the unified media viewer; photo zoom/pan is supported up to 5×. Build #692 compiles these changes. Continue checking attachment aspect ratios, accessibility labels, tap targets and media transitions.
 3. Review composer consistency, audience display, post action menus, comments/reaction summaries, empty/loading/error states and responsive layouts.
 4. Check Home/profile navigation, Stories, notification deep links and state restoration after returning from another screen.
 5. Run source-level checks, Android build, database/RLS/grant review for every new backend object, and two-account authorization tests for each new social workflow.
@@ -1364,3 +1364,14 @@ This roadmap is the active implementation plan for the remaining Facebook-inspir
 - Security checks: all feed preference tables have RLS enabled and no direct anon/authenticated table grants. Feed preference, reset, Favorites and public feed wrapper RPCs are authenticated-only SECURITY DEFINER functions with an empty search path. Internal base feed RPCs have direct execution revoked from client roles. Read queries succeeded for recommended, chronological and Favorites feeds; sample Favorites returned zero because the test profile has no saved favorite members.
 - Runtime boundary: CI compilation, ABI packaging, updater publication, migration application, RLS/grant audit and server-side read queries are verified. Real-device Favorites add/remove, preference persistence/reset, feed pagination with larger datasets, image-grid layout, accessibility and two-account privacy/block tests remain pending.
 - Next: finish Stage 8 polish and regression review; then document the final acceptance checklist and hand over for the user's consolidated device testing.
+
+
+### Social-feed polish — CI verification, build #692 — 3 December 2026
+
+- Workflow: [#692](https://github.com/djabbishur-rahman/NEXO-Android/actions/runs/47174261178); built commit: `36405a961e4728ea7bddd60ee26354058bf1e27f`; result: **success**.
+- App version: **`0.2.3+692`** (versionCode 692). `clean assembleDebug` completed with `BUILD_STATUS=0`; Kotlin compilation diagnostics, project checks, Android XML validation and ABI packaging passed.
+- The workflow uploaded and read back `latest.json`, confirming all four APK variants. Sizes: arm64-v8a **39,944,318 bytes**; armeabi-v7a **38,131,320 bytes**; x86 **39,863,120 bytes**; x86_64 **41,286,503 bytes**. Distribution is through the Supabase in-app updater; no GitHub APK artifact is claimed.
+- Included source changes from the preceding main commits: visible attachment loading/error states and photo pinch-zoom/pan in the unified viewer, in addition to the previously documented Stage 7 preferences and multi-photo grid. The photo viewer caps zoom at 5×; video uses the Android native player with retry and playback cleanup.
+- Build #692's trigger commit only changes workflow handling for cancelled dependency-diagnostic runs; the built main tree includes the immediately preceding media UI commits. Those earlier workflow runs were cancelled during rapid pushes, but their source changes are included in the successful #692 build.
+- Runtime boundary: CI confirms compilation, packaging and updater publication. Touch behavior, video codecs/device playback, image loading under weak networks, gallery layout, accessibility and two-account privacy remain untested on physical devices.
+- Stage 8 remains open for a source/backend regression audit, responsive/accessibility fixes and consolidated acceptance documentation. The call service investigation remains paused and outside this profile/Home scope.
