@@ -6,7 +6,7 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 |---|---|
 | Android package | `com.nexo.community` |
 | Android SDK | compile 37 / target 35; minimum 26 |
-| App version | `0.2.3+577` (versionCode 577; main-branch build #577 verified) |
+| App version | `0.2.3+578` (versionCode 578; main-branch build #578 verified) |
 | Language / UI | Kotlin 2.x project, Jetpack Compose, Material 3 |
 | Backend | Supabase (Postgres, Auth, Storage, Realtime, Edge Functions) |
 | Firebase | Firebase Cloud Messaging integration with queued server delivery, multi-device registration, and device unregistration before sign-out |
@@ -1018,3 +1018,27 @@ The exact-post scroll offset was also corrected from 4 to 5 fixed feed items (pl
 4. Run focused social workflow and authorization tests for posts/media, comments, reactions, follows, friendships, groups, stories and albums.
 5. Review RLS/grants, private Storage access, authentication/session handling, diagnostics redaction, and network/performance behavior.
 6. Complete end-to-end two-phone acceptance for calls, messaging, notifications and the main social workflows. Keep all device-only checks explicitly pending until tested.
+
+
+### Remote participant lifecycle diagnostics — build #578 — 3 December 2026
+
+- Workflow: [#578](https://github.com/djashiq94/NEXO-Android/actions/runs/47067359686)
+- Branch: `main`; source commit: `8396872c8724856949ed14076184c8e785b02752`; app version: `0.2.3+578`; versionCode: `578`.
+- Result: **success**. All Actions steps completed successfully, including Kotlin/Compose compilation, ABI APK packaging, in-app updater publication and artifact upload.
+- Build output: `BUILD SUCCESSFUL in 2m 12s`. The public update manifest was read back and verified at versionCode 578 with four ABI APK variants.
+- Artifacts: `NEXO-debug-APK` ID `15700500580` (55,922,980-byte ZIP); `NEXO-build-log` ID `15701500509` (38,240 bytes); `NEXO-dependency-report` ID `15700340469` (11,866 bytes). All were present and unexpired at verification.
+- Android change: the existing `RtkParticipantsEventListener` now records remote participant join/leave events and the current remote participant count. Participant IDs are held only in a transient in-memory set for deduplication/counting; they are not written to diagnostics.
+- Existing remote audio/video/screen-share state callbacks remain unchanged. Combined with #576's socket/media state and Android network snapshots, the next device report can distinguish: no remote participant joined, remote participant joined without publishing media, remote track state changed, or network/media connection interrupted.
+- No changes to microphone/camera defaults, permissions, call UI layout, room lifecycle, or media publication behavior were made.
+- Verification boundary: build and artifact publication passed. No two-device call was run in this workflow, so the remote-participant diagnostic path still requires a real call test.
+
+**Next roadmap after #578:**
+
+1. Install `0.2.3+578` on both test phones and run one audio call and one video call. Compare remote participant join/leave count, local audio/video updates, remote audio/video updates, socket state, media connection snapshots and Android network changes.
+2. Diagnose microphone/camera controls using that evidence. The default `RtkMeetingActivity` owns the complete vendor UI lifecycle; do not replace it with a custom screen until the default controlbar is shown to be faulty. A custom controlbar must activate documented RealtimeKit controls only after a successful room join and must preserve the participant grid, dialogs, audio routing, and leave behavior.
+3. Test mixed Wi-Fi/cellular calling separately from same-network calling; distinguish signaling/socket failure from media transport failure before changing network configuration.
+4. Verify typing indicator behavior in both directions after #577, including genuine subscription retry, stale-indicator cleanup and message sending unaffected by Realtime subscription failures.
+5. Continue message acceptance for direct/group conversations, message requests, delivery/read receipts, attachments and privacy.
+6. Complete social workflow authorization and runtime checks for post/media, groups, follows/friendships, stories and albums.
+7. Review database RLS/grants, private Storage access, session handling, diagnostic redaction and performance; retain the direct-to-main and README-after-build policy.
+8. Final acceptance remains device-dependent. Do not label calls, messaging or social flows fully verified until both test accounts exercise them on real devices.
