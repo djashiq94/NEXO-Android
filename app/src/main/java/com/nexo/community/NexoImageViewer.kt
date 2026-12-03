@@ -4,11 +4,14 @@ import android.net.Uri
 import android.widget.MediaController
 import android.widget.VideoView
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -17,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -40,11 +44,15 @@ fun NexoMediaViewer(
     media: NexoPostAttachment,
     onDismiss: () -> Unit
 ) {
-    val mediaUrl = media.signedUrl?.takeIf { it.isNotBlank() } ?: return
+    val mediaUrl = media.signedUrl?.takeIf { it.isNotBlank() }
     var videoView by remember(media.attachmentId) { mutableStateOf<VideoView?>(null) }
     var videoReady by remember(media.attachmentId) { mutableStateOf(false) }
+    var videoError by remember(media.attachmentId) { mutableStateOf(false) }
+    var videoAttempt by remember(media.attachmentId) { mutableStateOf(0) }
+    var imageError by remember(media.attachmentId) { mutableStateOf(false) }
+    var imageAttempt by remember(media.attachmentId) { mutableStateOf(0) }
 
-    DisposableEffect(media.attachmentId) {
+    DisposableEffect(media.attachmentId, videoAttempt) {
         onDispose {
             videoView?.stopPlayback()
             videoView = null
@@ -61,50 +69,93 @@ fun NexoMediaViewer(
         Box(
             modifier = Modifier.fillMaxSize().background(Color.Black)
         ) {
-            when (media.mediaType) {
-                "image" -> AsyncImage(
-                    model = mediaUrl,
-                    contentDescription = media.fileName,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Fit
+            when {
+                mediaUrl == null -> ViewerMessage(
+                    message = "This media is temporarily unavailable.",
+                    actionLabel = null,
+                    onAction = null,
+                    modifier = Modifier.align(Alignment.Center)
                 )
 
-                "video" -> {
-                    AndroidView(
-                        modifier = Modifier.fillMaxSize(),
-                        factory = { context ->
-                            VideoView(context).apply {
-                                setBackgroundColor(android.graphics.Color.BLACK)
-                                val controls = MediaController(context)
-                                controls.setAnchorView(this)
-                                setMediaController(controls)
-                                setVideoURI(Uri.parse(mediaUrl))
-                                setOnPreparedListener { player ->
-                                    player.isLooping = false
-                                    videoReady = true
-                                    start()
+                media.mediaType == "image" -> {
+                    key(imageAttempt) {
+                        AsyncImage(
+                            model = mediaUrl,
+                            contentDescription = media.fileName,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Fit,
+                            onLoading = { imageError = false },
+                            onError = { imageError = true }
+                        )
+                    }
+                    if (imageError) {
+                        ViewerMessage(
+                            message = "This image couldn't be loaded. Check your connection and try again.",
+                            actionLabel = "Try again",
+                            onAction = {
+                                imageError = false
+                                imageAttempt += 1
+                            },
+                            modifier = Modifier.align(Alignment.Center)
+                        )
+                    }
+                }
+
+                media.mediaType == "video" -> {
+                    key(videoAttempt) {
+                        AndroidView(
+                            modifier = Modifier.fillMaxSize(),
+                            factory = { context ->
+                                VideoView(context).apply {
+                                    setBackgroundColor(android.graphics.Color.BLACK)
+                                    val controls = MediaController(context)
+                                    controls.setAnchorView(this)
+                                    setMediaController(controls)
+                                    setVideoURI(Uri.parse(mediaUrl))
+                                    setOnPreparedListener { player ->
+                                        player.isLooping = false
+                                        videoError = false
+                                        videoReady = true
+                                        start()
+                                    }
+                                    setOnErrorListener { _, _, _ ->
+                                        videoReady = true
+                                        videoError = true
+                                        true
+                                    }
+                                    videoView = this
                                 }
-                                setOnErrorListener { _, _, _ ->
-                                    videoReady = true
-                                    true
-                                }
-                                videoView = this
-                            }
-                        },
-                        update = { }
-                    )
-                    if (!videoReady) {
+                            },
+                            update = { }
+                        )
+                    }
+                    if (!videoReady && !videoError) {
                         CircularProgressIndicator(
                             modifier = Modifier.align(Alignment.Center),
                             color = Color.White
                         )
                     }
+                    if (videoError) {
+                        ViewerMessage(
+                            message = "This video couldn't be played. Check your connection and try again.",
+                            actionLabel = "Try again",
+                            onAction = {
+                                videoView?.stopPlayback()
+                                videoView = null
+                                videoReady = false
+                                videoError = false
+                                videoAttempt += 1
+                            },
+                            modifier = Modifier.align(Alignment.Center)
+                        )
+                    }
                 }
 
-                else -> Text(
-                    "This media type is not supported.",
-                    modifier = Modifier.align(Alignment.Center),
-                    color = Color.White
+                else -> ViewerMessage(
+                    message = "This media type is not supported.",
+                    actionLabel = null,
+                    onAction = null,
+                    modifier = Modifier.align(Alignment.Center)
                 )
             }
 
@@ -119,6 +170,27 @@ fun NexoMediaViewer(
                     contentDescription = "Close media viewer",
                     tint = Color.White
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ViewerMessage(
+    message: String,
+    actionLabel: String?,
+    onAction: (() -> Unit)?,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(message, color = Color.White)
+        if (actionLabel != null && onAction != null) {
+            Button(onClick = onAction) {
+                Text(actionLabel)
             }
         }
     }
