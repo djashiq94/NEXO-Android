@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.Network
 import android.os.Build
 import android.util.Log
 import com.cloudflare.realtimekit.RealtimeKitClient
@@ -29,6 +30,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -263,14 +265,64 @@ fun launchNexoRealtimeKitMeeting(
         if (capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true) add("ethernet")
         if (capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true) add("vpn")
     }
+    fun describeNetworkCapabilities(value: NetworkCapabilities?): String {
+        if (value == null) return "transports=unknown; internet=false; validated=false"
+        val activeTransports = buildList {
+            if (value.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) add("wifi")
+            if (value.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) add("cellular")
+            if (value.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) add("ethernet")
+            if (value.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) add("vpn")
+            if (value.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH)) add("bluetooth")
+        }
+        return "transports=${activeTransports.joinToString().ifBlank { "unknown" }}; " +
+            "internet=${value.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)}; " +
+            "validated=${value.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)}; " +
+            "not_metered=${value.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)}"
+    }
+
     CallDiagnostics.record(
         "android_environment",
         "sdk=${Build.VERSION.SDK_INT}; model=${Build.MODEL.take(60)}; " +
-            "transports=${transports.joinToString().ifBlank { "unknown" }}; " +
-            "internet=${capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)}; " +
-            "validated=${capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)}"
+            describeNetworkCapabilities(capabilities) +
+            "; active_network_metered=${connectivityManager?.isActiveNetworkMetered}"
     )
     CallDiagnostics.record("meeting_ui_preparing", "Preparing RealtimeKit meeting UI; call_type=$callType.")
+
+    // Observe transport changes for the duration of this call. Network names,
+    // SSIDs, IP addresses and cellular identifiers are intentionally not read.
+    val lastNetworkSignature = AtomicReference<String?>(null)
+    fun recordNetworkSnapshot(event: String, value: NetworkCapabilities?) {
+        val detail = describeNetworkCapabilities(value)
+        val signature = "$event|$detail"
+        val previous = lastNetworkSignature.getAndSet(signature)
+        if (previous != signature) {
+            CallDiagnostics.record("android_network_$event", detail)
+        }
+    }
+    val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            recordNetworkSnapshot("available", connectivityManager?.getNetworkCapabilities(network))
+        }
+
+        override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+            recordNetworkSnapshot("capabilities_changed", networkCapabilities)
+        }
+
+        override fun onLost(network: Network) {
+            CallDiagnostics.record("android_network_lost", "The active network was lost; the new default network will be observed separately.")
+        }
+
+        override fun onUnavailable() {
+            CallDiagnostics.record("android_network_unavailable", "Android reported that no default network is available.")
+        }
+    }
+    val networkCallbackRegistered = runCatching {
+        connectivityManager?.registerDefaultNetworkCallback(networkCallback)
+            ?: throw IllegalStateException("ConnectivityManager is unavailable")
+        CallDiagnostics.record("android_network_observer_registered")
+    }.onFailure { error ->
+        CallDiagnostics.record("android_network_observer_registration_failed", "Network changes will not be observed during this call.", error)
+    }.isSuccess
     val meetingInfo = RtkMeetingInfo(
         authToken = authToken,
         // Pin the Cloudflare RealtimeKit endpoint explicitly. Core 2.x uses
@@ -319,6 +371,25 @@ fun launchNexoRealtimeKitMeeting(
         }
     }
 
+    // Socket signaling and WebRTC media use separate connection paths. Record
+    // both states so diagnostics can distinguish a signaling outage from a
+    // media-producing/consuming transport outage.
+    fun recordConnectionSnapshot(meeting: RealtimeKitClient, phase: String) {
+        runCatching {
+            CallDiagnostics.record(
+                "realtime_connection_snapshot",
+                "phase=$phase; socket_state=${meeting.meta.socketConnectionState}; " +
+                    "media_connection_state=${meeting.meta.mediaConnectionState}"
+            )
+        }.onFailure { error ->
+            CallDiagnostics.record(
+                "realtime_connection_snapshot_unavailable",
+                "Could not read RealtimeKit connection metadata at phase=$phase.",
+                error
+            )
+        }
+    }
+
     // Observe local media state changes independently of the vendor UI controls.
     // This records whether a control tap actually changes the SDK's media state.
     uiKit.meeting.addSelfEventListener(
@@ -359,7 +430,17 @@ fun launchNexoRealtimeKitMeeting(
 
     val endReported = AtomicBoolean(false)
     val finishCall = {
-        if (endReported.compareAndSet(false, true)) onCallEnded()
+        if (endReported.compareAndSet(false, true)) {
+            if (networkCallbackRegistered) {
+                runCatching {
+                    connectivityManager?.unregisterNetworkCallback(networkCallback)
+                }.onFailure { error ->
+                    CallDiagnostics.record("android_network_observer_unregister_failed", "Network callback cleanup failed.", error)
+                }
+            }
+            CallDiagnostics.record("call_local_cleanup_completed")
+            onCallEnded()
+        }
     }
 
     uiKit.meeting.addMeetingRoomEventListener(
@@ -371,6 +452,7 @@ fun launchNexoRealtimeKitMeeting(
             override fun onMeetingInitCompleted(meeting: RealtimeKitClient) {
                 CallDiagnostics.record("sdk_initialization_completed", "call_type=$callType")
                 recordLocalMediaSnapshot(meeting, "initialization_completed")
+                recordConnectionSnapshot(meeting, "initialization_completed")
             }
 
             override fun onMeetingInitFailed(error: MeetingError) {
@@ -385,6 +467,7 @@ fun launchNexoRealtimeKitMeeting(
             override fun onMeetingRoomJoinCompleted(meeting: RealtimeKitClient) {
                 CallDiagnostics.record("meeting_join_completed", "call_type=$callType")
                 recordLocalMediaSnapshot(meeting, "room_join_completed")
+                recordConnectionSnapshot(meeting, "room_join_completed")
             }
 
             override fun onMeetingRoomJoinFailed(error: MeetingError) {
@@ -397,6 +480,7 @@ fun launchNexoRealtimeKitMeeting(
 
             override fun onSocketConnectionUpdate(newState: SocketConnectionState) {
                 CallDiagnostics.record("socket_state", "state=${newState.socketState}; reconnected=${newState.reconnected}; reconnection_attempt=${newState.reconnectionAttempt}; reconnection_failed=${newState.isReconnectionFailure}")
+                recordConnectionSnapshot(uiKit.meeting, "socket_update")
                 if (newState.socketState == SocketState.RECONNECTING &&
                     newState.reconnectionAttempt == 0
                 ) {
