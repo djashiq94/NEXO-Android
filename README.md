@@ -691,3 +691,12 @@ The exact-post scroll offset was also corrected from 4 to 5 fixed feed items (pl
 - Root cause from Supabase function-edge logs: the GitHub Actions token was sent as Supabase `Authorization: Bearer`, where the gateway attempted to parse it as a Supabase JWT and recorded `request.sb.jwt.authorization.invalid = Not a JWT`. The publisher returned HTTP 400 before producing an APK upload URL.
 - Corrective change: keep the public Supabase project key in the `apikey` header and the Supabase anon JWT in `Authorization`; send the GitHub workflow token separately in `x-github-actions-token`, which the Edge Function validates directly against GitHub Actions. CORS now allows that header. The manual APK artifact will upload whenever compilation succeeds, even if publication fails.
 - No update package was published by #561. The next workflow will retry the corrected authenticated publishing path.
+
+### In-app updater build #562 — APK compiled, publication still blocked — 3 December 2026
+
+- Workflow: [#562](https://github.com/djashiq94/NEXO-Android/actions/runs/47037643594)
+- Commit: `359c48a335e7d4a125c0384e240c0eb7bee8037f`; branch: `main`; app version for this run: `0.2.3+562` / versionCode `562`.
+- Android build: **success**; `BUILD SUCCESSFUL` with 41 Gradle tasks. The APK artifact `NEXO-debug-APK`, ID `15687425760` (55,122,586 bytes), is present and unexpired. Build log ID `15687425745`; dependency report ID `15686865720`.
+- Publication: **failure**. The dedicated GitHub token header fix worked: the gateway accepted the Supabase anon JWT and public API key, and no longer logged `Not a JWT`. The Edge Function then failed while checking `latest.json` because the public object does not exist yet in the empty update bucket; the public object endpoint returned a non-404 error.
+- Corrective change: the publisher now uses service-role-authenticated Storage `list()` to distinguish a genuinely empty bucket (version code 0) from an actual Storage error, then downloads/parses `latest.json` only when the object exists. This preserves fail-closed behavior for real storage errors.
+- No update package or `latest.json` was published by #562. APK is available as a manual artifact while the publisher fix is tested in the next run.

@@ -85,18 +85,43 @@ async function validateGitHubRun(
 }
 
 async function getLatestVersionCode(): Promise<number> {
-  const response = await fetch(
-    `${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/latest.json?nocache=${Date.now()}`,
-    { headers: { "Cache-Control": "no-cache" } },
-  );
+  // Use authenticated Storage listing to distinguish an empty bucket from
+  // a Storage/CDN outage. The initial release has no latest.json yet.
+  const { data: objects, error: listError } = await supabase.storage
+    .from(BUCKET)
+    .list("", { limit: 10, search: "latest.json" });
 
-  if (response.status === 404) return 0;
-  if (!response.ok) {
-    throw new Error("Could not inspect the currently published NEXO update.");
+  if (listError) {
+    throw new Error(`Could not list NEXO update objects: ${listError.message}`);
   }
 
-  const manifest = await response.json();
-  return Number.isSafeInteger(manifest.version_code) ? manifest.version_code : 0;
+  const latestObject = objects?.find(
+    (item) => item.name === "latest.json" && item.id !== null,
+  );
+  if (!latestObject) return 0;
+
+  const { data: manifestBlob, error: downloadError } = await supabase.storage
+    .from(BUCKET)
+    .download("latest.json");
+
+  if (downloadError || !manifestBlob) {
+    throw new Error(
+      `Could not read the current NEXO update manifest: ${downloadError?.message ?? "empty response"}`,
+    );
+  }
+
+  let manifest: Record<string, unknown>;
+  try {
+    manifest = JSON.parse(await manifestBlob.text());
+  } catch {
+    throw new Error("The current NEXO update manifest is invalid JSON.");
+  }
+
+  const currentVersion = Number(manifest.version_code);
+  if (!Number.isSafeInteger(currentVersion) || currentVersion < 0) {
+    throw new Error("The current NEXO update manifest has an invalid version code.");
+  }
+  return currentVersion;
 }
 
 function expectedApkPath(versionCode: number, runId: number): string {
