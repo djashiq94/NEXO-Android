@@ -55,6 +55,7 @@ fun NexoMediaViewer(
     var videoError by remember(media.attachmentId) { mutableStateOf(false) }
     var videoAttempt by remember(media.attachmentId) { mutableStateOf(0) }
     var imageError by remember(media.attachmentId) { mutableStateOf(false) }
+    var imageLoading by remember(media.attachmentId) { mutableStateOf(true) }
     var imageAttempt by remember(media.attachmentId) { mutableStateOf(0) }
     var imageScale by remember(media.attachmentId, imageAttempt) { mutableFloatStateOf(1f) }
     var imageOffset by remember(media.attachmentId, imageAttempt) { mutableStateOf(Offset.Zero) }
@@ -98,13 +99,28 @@ fun NexoMediaViewer(
                                 .graphicsLayer {
                                     scaleX = imageScale
                                     scaleY = imageScale
-                                    translationX = imageOffset.x
-                                    translationY = imageOffset.y
+                                    val maxPanX = size.width * (imageScale - 1f) / 2f
+                                    val maxPanY = size.height * (imageScale - 1f) / 2f
+                                    translationX = imageOffset.x.coerceIn(-maxPanX, maxPanX)
+                                    translationY = imageOffset.y.coerceIn(-maxPanY, maxPanY)
                                 }
                                 .transformable(imageTransformState),
                             contentScale = ContentScale.Fit,
-                            onLoading = { imageError = false },
-                            onError = { imageError = true }
+                            onLoading = {
+                                imageLoading = true
+                                imageError = false
+                            },
+                            onSuccess = { imageLoading = false },
+                            onError = {
+                                imageLoading = false
+                                imageError = true
+                            }
+                        )
+                    }
+                    if (imageLoading && !imageError) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.align(Alignment.Center),
+                            color = Color.White
                         )
                     }
                     if (imageError) {
@@ -113,6 +129,7 @@ fun NexoMediaViewer(
                             actionLabel = "Try again",
                             onAction = {
                                 imageError = false
+                                imageLoading = true
                                 imageAttempt += 1
                             },
                             modifier = Modifier.align(Alignment.Center)
