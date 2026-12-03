@@ -1100,3 +1100,26 @@ The exact-post scroll offset was also corrected from 4 to 5 fixed feed items (pl
 3. Test typing indicators in both directions with a continuous typing session longer than six seconds, then pause, clear the draft, switch conversations and disconnect/reconnect one device. Confirm active indicators stay visible and stale indicators clear.
 4. Test direct/group chat delivery, batched read receipts and realtime recovery on two accounts. Confirm messages remain sendable while live subscriptions recover.
 5. Repeat audio/video calls across different mobile-data networks and compare socket/signaling, participant join/leave, media-state and Android network diagnostics. Runtime acceptance remains pending until both phones are actually tested.
+
+
+### Facebook-inspired profile pages — 3 December 2026
+
+- Reworked the signed-in member profile into a social-network profile layout: cover image with overlapping profile avatar, member identity, bio/location, Edit Profile and Create Post actions, relationship totals, and Posts/About sections. The existing edit flow remains responsible for profile/cover photo selection, cropping and upload.
+- Reworked the other-member profile body into Posts/About sections while retaining its existing friend-request, accept/reject/cancel, unfriend, follow/unfollow, messaging, presence, block/restrict and paginated relationship-list actions.
+- Both profile timelines use the existing full-featured `LivePostCard`, including post text/media, Like, comments, and owner-only edit/delete controls. Pagination and refresh are handled independently of the Home feed.
+- Added `NexoProfileTimeline.kt` and made `LivePostCard` reusable by the profile screen. The initial profile-timeline load state was corrected so the first load is not short-circuited.
+- Added migration `20261203110000_nexo_profile_timeline_and_my_counts.sql`; applied successfully to Supabase project `ruerfdxpbywfyqtgzopi`.
+  - `nexo_posts_get_member_profile` enforces the member's profile audience, mutual block exclusion and the existing per-post audience helper before returning timeline rows.
+  - `nexo_get_my_profile_counts` returns the signed-in user's Friends / Followers / Following totals.
+  - Both functions use a SECURITY DEFINER body with an empty search_path; catalog verification confirmed execution for `authenticated` and no execution for `anon` or `PUBLIC`.
+- Profile UI and repository commits: `cc764eef`, `34e90fe8`, `69d1a65e`, `de9f1042`, `3b89baee`, `cb14127a`, `b1dd32d3`, `686cb6eb`, `362f8c9d`, `61c71ed6`. Supabase migration source/application commits: `edf05f51`, `f44b9451`.
+- CI verification: workflow [#594](https://github.com/djashiq94/NEXO-Android/actions/runs/47094699097) is currently in progress at Android Kotlin/Compose compilation. Project-file checks, icon resource checks, Android XML validation and dependency inspection completed without errors; do not mark the implementation build-verified until the workflow finishes.
+- Runtime acceptance remains pending: test both profile types with two accounts and verify public / friends / restricted profile access, public/friends/followers/only-me post audiences, blocked-pair behavior, post media, reactions/comments, and relationship controls. Also verify photo/cover visibility and small-screen/light/dark layouts. A successful compile does not replace these tests.
+
+**Next roadmap after profile UI implementation:**
+
+1. Finish CI #594 and record the APK/update publication result.
+2. Test own and other-member profile navigation on both phones; confirm the Friends count opens the existing Friends destination and Create Post opens the Home composer.
+3. Verify profile and post privacy with two accounts, including a blocked pair and each post audience.
+4. Verify profile post media, Like, comments, editing/deletion, pagination and refresh. Confirm only the owner sees post edit/delete controls.
+5. Continue the broader profile/social privacy audit, then move to the remaining Posts, Groups and Albums acceptance items in the Master Development Roadmap.
