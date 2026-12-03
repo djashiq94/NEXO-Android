@@ -10,7 +10,7 @@ function decodeBase64(value: string): Uint8Array {
 }
 
 async function verifyRealtimeKitSignature(rawBody: Uint8Array, signature: string): Promise<boolean> {
-  const keyResponse = await fetch(PUBLIC_KEY_URL, { method: "GET" });
+  const keyResponse = await fetch(PUBLIC_KEY_URL);
   if (!keyResponse.ok) throw new Error(`RealtimeKit public key fetch failed: HTTP ${keyResponse.status}`);
   const keyPayload = await keyResponse.json();
   const pem = keyPayload?.data?.publicKey;
@@ -19,9 +19,12 @@ async function verifyRealtimeKitSignature(rawBody: Uint8Array, signature: string
   }
 
   const base64Key = pem
-    .replace(/-----BEGIN PUBLIC KEY-----/g, "")
-    .replace(/-----END PUBLIC KEY-----/g, "")
-    .replace(/\\s+/g, "");
+    .replaceAll("-----BEGIN PUBLIC KEY-----", "")
+    .replaceAll("-----END PUBLIC KEY-----", "")
+    .replaceAll(String.fromCharCode(10), "")
+    .replaceAll(String.fromCharCode(13), "")
+    .replaceAll(String.fromCharCode(9), "")
+    .replaceAll(" ", "");
   const key = await crypto.subtle.importKey(
     "spki",
     decodeBase64(base64Key),
@@ -38,23 +41,19 @@ async function verifyRealtimeKitSignature(rawBody: Uint8Array, signature: string
 }
 
 Deno.serve(async (request: Request) => {
-  if (request.method !== "POST") {
-    return new Response("Method not allowed", { status: 405 });
-  }
-
+  if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
   const signature = request.headers.get("rtk-signature");
   if (!signature) return new Response("Missing RealtimeKit signature", { status: 401 });
 
   const rawBody = new Uint8Array(await request.arrayBuffer());
   try {
-    const verified = await verifyRealtimeKitSignature(rawBody, signature);
-    if (!verified) return new Response("Invalid RealtimeKit signature", { status: 401 });
+    if (!await verifyRealtimeKitSignature(rawBody, signature)) {
+      return new Response("Invalid RealtimeKit signature", { status: 401 });
+    }
 
     const payload = JSON.parse(new TextDecoder().decode(rawBody));
     const meeting = payload?.meeting ?? {};
     const participant = payload?.participant ?? {};
-
-    // Keep logs minimal: no display names, email addresses, phone numbers, tokens, or message content.
     const diagnostic = {
       source: "realtimekit_webhook",
       event: typeof payload?.event === "string" ? payload.event : "unknown",
