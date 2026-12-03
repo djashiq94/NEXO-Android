@@ -6,7 +6,7 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 |---|---|
 | Android package | `com.nexo.community` |
 | Android SDK | compile 37 / target 35; minimum 26 |
-| App version | `0.2.3+692` (versionCode 692; latest main-branch build and four-ABI in-app updater publication verified) |
+| App version | `0.2.3+693` (versionCode 693; gallery-loading polish build verified; later source fixes are pending their own green build) |
 | Language / UI | Kotlin 2.x project, Jetpack Compose, Material 3 |
 | Backend | Supabase (Postgres, Auth, Storage, Realtime, Edge Functions) |
 | Firebase | Firebase Cloud Messaging integration with queued server delivery, multi-device registration, and device unregistration before sign-out |
@@ -1273,16 +1273,16 @@ This roadmap is the active implementation plan for the remaining Facebook-inspir
 4. New preference tables have RLS enabled and direct authenticated/anonymous table grants revoked. SECURITY DEFINER RPCs use an empty search path and are authenticated-only. The internal recommendation/scoped base RPCs are not directly executable by client roles.
 5. Backend read checks passed for For You, chronological scopes and Favorites. The active test profile currently has no Favorites entries, so a zero-row Favorites response is expected; actual add/remove, persistence and two-account behavior remain device-test items. Hide/show-more/show-less/snooze/reset runtime behavior also remains pending device acceptance.
 
-**Stage 8 — social-feed polish and final regression — in progress; build #692 green**
+**Stage 8 — social-feed polish and final regression — in progress; build #693 green**
 1. Added a two-column square grid for multi-image posts while preserving the single-image and mixed image/video layouts; every tile opens the unified in-app media viewer. Existing captions, attachment ordering and video handling are preserved.
-2. Added explicit loading/error feedback and retry in the unified media viewer; photo zoom/pan is supported up to 5×. Build #692 compiles these changes. Continue checking attachment aspect ratios, accessibility labels, tap targets and media transitions.
+2. Added explicit loading/error feedback and retry in the unified media viewer; photo zoom/pan is supported up to 5×. Build #692 compiles the initial viewer changes; build #693 additionally compiles gallery thumbnail loading/error placeholders. Further viewer loading/pan refinements are in newer commits and await CI.
 3. Review composer consistency, audience display, post action menus, comments/reaction summaries, empty/loading/error states and responsive layouts.
 4. Check Home/profile navigation, Stories, notification deep links and state restoration after returning from another screen.
 5. Run source-level checks, Android build, database/RLS/grant review for every new backend object, and two-account authorization tests for each new social workflow.
 6. Acceptance: the complete Facebook-inspired profile/Home checklist is documented with separate statuses for source implementation, CI compilation, backend authorization verification and device runtime testing. Do not use a single “complete” label to blur those distinct levels.
 
 **Execution order and release discipline**
-- Stage 6 transparent For You recommendations is source/backend/CI complete in build #670. Stage 7 feed preferences is implemented in source/backend and is awaiting builds #671/#672. Stage 8 final polish and consolidated regression remain. Device and two-account acceptance is deferred until the full implementation pass is finished.
+- Stage 6 transparent For You recommendations is source/backend/CI complete in build #670. Stage 7 feed preferences is source/backend/CI complete in builds #688–#692, with backend RPC security reviewed and read paths queried. Stage 8 final polish and consolidated regression remain. Device and two-account acceptance is deferred until the full implementation pass is finished.
 - Each stage is broken into small commits. Run the Android workflow after each meaningful code batch; apply and verify database migrations before Android UI depends on them.
 - After every successful build, update this README with commit, build/version, APK publication evidence, source changes, backend/security changes, known limitations and the next stage.
 - If a build fails, fix it before proceeding. Never report an unbuilt source patch as complete.
@@ -1375,3 +1375,13 @@ This roadmap is the active implementation plan for the remaining Facebook-inspir
 - Build #692's trigger commit only changes workflow handling for cancelled dependency-diagnostic runs; the built main tree includes the immediately preceding media UI commits. Those earlier workflow runs were cancelled during rapid pushes, but their source changes are included in the successful #692 build.
 - Runtime boundary: CI confirms compilation, packaging and updater publication. Touch behavior, video codecs/device playback, image loading under weak networks, gallery layout, accessibility and two-account privacy remain untested on physical devices.
 - Stage 8 remains open for a source/backend regression audit, responsive/accessibility fixes and consolidated acceptance documentation. The call service investigation remains paused and outside this profile/Home scope.
+
+
+### Profile gallery loading states — CI verification, build #693 — 3 December 2026
+
+- Workflow: [#693](https://github.com/djashiq94/NEXO-Android/actions/runs/47177035321); built commit: `1f3fef3c3a6d2857ed9065fbabd6e295d2057989`; result: **success**.
+- App version: **`0.2.3+693`** (versionCode 693). Kotlin compilation diagnostics, project-file checks, Android XML validation, `clean assembleDebug`, four-ABI packaging and in-app updater publication all passed.
+- The workflow uploaded and read back `latest.json` with all four ABI APKs: arm64-v8a **39,946,266 bytes**; armeabi-v7a **38,133,264 bytes**; x86 **39,865,064 bytes**; x86_64 **41,288,447 bytes**. Supabase in-app updater is the verified distribution path.
+- Included change: profile Albums/Photos gallery thumbnails now show a centered loading indicator and a clear image-unavailable fallback instead of a blank tile when loading fails.
+- Runtime boundary: CI verifies compilation/package/publication only. Gallery scroll, image failure/retry, accessibility, small-screen layout and two-account audience behavior still require physical-device acceptance.
+- Next: finish the source-level feed preference/media viewer regression fixes, rerun Android CI, then complete the consolidated acceptance checklist. No device testing has been claimed.
