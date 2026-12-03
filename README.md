@@ -6,7 +6,7 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 |---|---|
 | Android package | `com.nexo.community` |
 | Android SDK | compile 37 / target 35; minimum 26 |
-| App version | `0.2.3+569` (versionCode 569; main-branch build #569 verified) |
+| App version | `0.2.3+571` (versionCode 571; main-branch build #571 verified) |
 | Language / UI | Kotlin 2.x project, Jetpack Compose, Material 3 |
 | Backend | Supabase (Postgres, Auth, Storage, Realtime, Edge Functions) |
 | Firebase | Firebase Cloud Messaging integration with queued server delivery, multi-device registration, and device unregistration before sign-out |
@@ -850,14 +850,55 @@ The exact-post scroll offset was also corrected from 4 to 5 fixed feed items (pl
 - Social inbox investigation: live database contained 5 active comments and 6 active reactions. After checking post visibility, recipient preferences, active accounts and block relationships, 2 comments and 3 reactions met the current notification eligibility rules but no corresponding inbox rows existed. Both notification writer calls passed rollback-only tests, and both insert triggers are enabled. Actual rollback-only inserts into `post_comments` and `post_reactions` also passed: each trigger created/incremented its grouped inbox record inside the test transaction, and the transaction rolled back so no test row or push was retained. Therefore, the current insert-trigger path works in the live database; the older eligible events remain to be backfilled into the inbox without sending stale push alerts.
 - Notification runtime boundary: a successful APK build and successful trigger probes do not establish delivery to an Android device. Install `+569` on the active test devices and inspect `push_token_sync_succeeded`, `push_device_registration_succeeded`, `push_message_received`, `push_display_requested`, `notification_realtime_subscribed` and `notification_realtime_change_received` during two-account tests.
 
-**Remaining notification work after #569:**
+**Notification implementation status after #571:**
 
-1. Reconcile the dispatch migration filename with Supabase's applied version and verify the source/migration ledger match.
-2. Backfill the 2 eligible comments and 3 eligible reactions into the in-app notification center using the existing grouped writer; do not send late push alerts for historical activity.
-3. Verify a newly created comment/reaction produces an inbox notification and a queue job, then confirm the event-driven worker dispatch is requested and FCM delivery outcome is recorded.
-4. Install `0.2.3+569` on both test devices and validate token registration, permission/channel diagnostics, app foreground/background receipt and notification tap routing.
-5. Validate friend request, group invitation, follow, message, call, reaction and comment notification preferences and quiet-hours rules across two accounts.
-6. Recheck unread badge, realtime insert/update/delete refresh, mark-read/delete persistence and grouped event counts.
-7. Diagnose any remaining inactive device registrations using the new safe diagnostic events; do not reactivate stale FCM tokens or bypass Android notification permission.
-8. Record every subsequent successful/failed workflow and runtime evidence here before starting the next implementation batch.
+- Source and migration ledger reconciliation: complete. Live Supabase versions `20261203064624`, `20261203065305`, and `20261203071626` now have matching files in this repository.
+- Historical social inbox recovery: complete. The eligible historical comment/reaction groups were added to the inbox; no stale push alerts were enqueued.
+- Event-driven dispatch: complete and database-probe verified. New queue jobs request the push worker through `pg_net` immediately after enqueue; the one-minute cron and five-minute stale-job recovery remain active as fallbacks.
+- Notification trigger coverage: rollback-only smoke tests passed for follow, friend request, group invitation, direct message, post comment, and post reaction. Each test confirmed an inbox record and, where an active recipient device was selected, a push queue job. Test transactions were rolled back.
+- Missed-call notifications: existing trigger/function is active and a real missed-call inbox/push history record is present.
+- System announcements: admin-only publishing RPC is present. An integer-priority overload now adapts the Android client to the existing smallint RPC while preserving the original active-platform-admin check. The system announcements table remains unavailable for direct anon/authenticated table access.
+- Exact post navigation, group-invitation navigation, notification preferences, quiet-hours UI, recipient-scoped inbox reads, unread badge, Realtime subscription and 45-second reconciliation are already implemented in source.
+- Live queue inventory at this checkpoint: 17 delivered and 27 cancelled historical push jobs. Some cancellations are due to no active registered device or expired call invitations. This is historical queue state, not a failure of the new event-driven smoke test.
+- Live device inventory at this checkpoint: two active Android registrations (one `0.2.3+568`, one `0.2.1`) and 20 inactive historical registrations (two `0.2.1`, eighteen `0.2.0`). Do not reactivate stale tokens. Active tokens are refreshed by the app on authenticated session and by FCM token-rotation callback.
+- Android now records safe diagnostics for token sync/registration, FCM receipt, notification permission/channel skip reasons, display requests, and inbox Realtime subscription/change events. These logs do not include token values, message content or credentials.
 
+**Only remaining acceptance work requires the owner-operated phones:** install `0.2.3+571` on both devices, sign in to the two test accounts, and perform a real event test in foreground, background and with the app closed. Confirm FCM display and tap routing, live inbox refresh/unread badge, and each category/preference/quiet-hours behavior on the recipient phone. A server-side FCM submission or a successful Android build does not prove that Android actually displayed the alert. The two-device checks must be recorded as pending until diagnostics from the phones verify them.
+
+
+
+### Notification completion implementation checkpoint — builds #570–#571 — 3 December 2026
+
+**Build #570 — superseded/cancelled**
+- Workflow: [#570](https://github.com/djashiq94/NEXO-Android/actions/runs/47056426094)
+- Branch: `main`; commit: `640ff9eede1ea394c06da91ea1272fa43fd276a7`.
+- GitHub Actions cancelled the run when the follow-up commit triggered #571 under the workflow concurrency policy. The final reporting step marked the cancelled run unsuccessful because the workflow did not reach a success conclusion. This was a workflow cancellation, not a recorded Kotlin compilation error. Dependency report ID `15695466245` and build log ID `15694982999` were uploaded; no APK artifact was produced.
+- Scope: reconciled the two previously applied Supabase migrations with their exact live migration versions in source control, and removed the misnamed duplicate dispatch migration path.
+
+**Build #571 — verified success**
+- Workflow: [#571](https://github.com/djashiq94/NEXO-Android/actions/runs/47056612100)
+- Branch: `main`; commit: `adcaf742633997ed910041c418e7c665393456fa`; app version: `0.2.3+571`; versionCode: `571`.
+- Result: **success**. All workflow steps passed, including Kotlin/Compose compilation, ABI APK creation, update publication, and artifact upload. Build output: `BUILD SUCCESSFUL in 2m 50s`.
+- In-app update publisher successfully published version 571 with four device-specific ABI APK variants.
+- Artifacts: `NEXO-debug-APK` ID `15695452970` (55,914,540-byte ZIP); `NEXO-build-log` ID `15695666819` (38,253 bytes); `NEXO-dependency-report` ID `15694408329` (11,864 bytes). All were present and unexpired at verification.
+
+**Applied backend migrations now tracked at their live versions**
+- `20261203064624_nexo_push_event_driven_dispatch.sql`
+- `20261203065305_nexo_social_notification_inbox_backfill.sql`
+- `20261203071626_nexo_system_announcement_priority_compatibility.sql`
+
+**Database/security verification**
+- Reconciled Supabase migration ledger with the three source migration files above.
+- Confirmed the notification queue writer remains callable by `service_role` only; anon and authenticated roles cannot execute it.
+- Confirmed the system-announcement integer overload is SECURITY INVOKER with empty search path; anon cannot execute it; authenticated callers still pass through the existing admin-gated smallint publisher.
+- Confirmed the minute push worker cron and five-minute stale-job recovery cron remain active.
+- A strict rollback-only follow probe confirmed the event transaction created a queue row and a `pg_net` POST request to the push worker. The transaction was rolled back; no test push was sent.
+- Additional rollback-only event insert probes confirmed inbox + push-queue generation for friend requests, group invitations, direct messages, comments, and reactions. These probes did not leave test data or send test pushes.
+- Historical comment/reaction backfill created two comment notification groups and three reaction notification groups, with no late push jobs.
+- The in-app inbox currently contains one missed-call record, two message groups, two comment groups and three reaction groups. Unread totals are maintained by the existing unread-count RPC.
+
+**Runtime acceptance boundary**
+- The Android build and server-side event/queue tests are complete. Actual notification display and tap routing on both Android devices, in foreground/background/terminated states, have not been exercised in this session.
+- The live inventory includes two currently active registrations; the inactive historical registrations remain inactive by design and must not be reactivated without a valid refreshed FCM token.
+- Final acceptance requires install `0.2.3+571` on both phones and confirm `push_token_sync_succeeded`, `push_device_registration_succeeded`, `push_message_received`, `push_display_requested`, `notification_realtime_subscribed`, and `notification_realtime_change_received` where the applicable app state allows the app to observe those events. For OS-rendered background notification messages, confirm the visible notification and tap result directly on the device.
+- Do not report the notification feature as fully acceptance-tested until both devices pass the actual delivery/display/routing checks. Keep Play Protect enabled during installation.
