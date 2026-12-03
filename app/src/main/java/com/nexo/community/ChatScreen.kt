@@ -2307,8 +2307,8 @@ fun ChatScreen(
                                 if (sharedPostId != null) {
                                     val result = PostsRepository.loadNotificationPost(sharedPostId)
                                     sharedPostPreview = result.getOrNull()
-                                    sharedPostLoaded = true
                                 }
+                                sharedPostLoaded = true
                             }
 
                             val receipt =
@@ -2424,10 +2424,10 @@ fun ChatScreen(
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
                                         )
-                                    } else if (sharedPostId != null) {
+                                    } else if (message.messageType == "post_share") {
                                         Card(
                                             modifier = Modifier.fillMaxWidth().clickable {
-                                                if (sharedPostPreview != null) onOpenPost(sharedPostId)
+                                                if (sharedPostPreview != null) sharedPostId?.let(onOpenPost)
                                             },
                                             colors = CardDefaults.cardColors(
                                                 containerColor = if (isMine) Color.White.copy(alpha = 0.12f)
