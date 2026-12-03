@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import coil.compose.SubcomposeAsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
@@ -481,9 +482,23 @@ fun LiveFeedScreen(
             item {
                 Card {
                     Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Your feed is ready", fontWeight = FontWeight.SemiBold)
+                        val emptyTitle = when (feedScope) {
+                            "favorites" -> "No Favorites posts yet"
+                            "friends" -> "No posts from friends yet"
+                            "following" -> "No posts from people you follow yet"
+                            "latest" -> "Nothing new to show"
+                            else -> "Your feed is ready"
+                        }
+                        val emptyDescription = when (feedScope) {
+                            "favorites" -> "Add a member to Favorites from one of their post menus. Their visible posts will appear here."
+                            "friends" -> "When your friends share posts with an audience you can view, they will appear here."
+                            "following" -> "Posts from members you follow will appear here when their audience allows you to view them."
+                            "latest" -> "New posts you are allowed to see will appear here."
+                            else -> "Share an update or connect with friends to see more posts in your feed."
+                        }
+                        Text(emptyTitle, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(4.dp))
-                        Text("Be the first to share an update, or connect with friends to see their posts.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(emptyDescription, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -878,14 +893,24 @@ fun LivePostCard(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         rowMedia.forEach { media ->
-                            AsyncImage(
+                            SubcomposeAsyncImage(
                                 model = media.signedUrl,
                                 contentDescription = "Photo: ${media.fileName}",
                                 modifier = Modifier.weight(1f).aspectRatio(1f)
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(MaterialTheme.colorScheme.surfaceVariant)
                                     .clickable { openPostMedia(media) },
-                                contentScale = ContentScale.Crop
+                                contentScale = ContentScale.Crop,
+                                loading = {
+                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                    }
+                                },
+                                error = {
+                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        Text("Unavailable", fontSize = 10.sp, color = MaterialTheme.colorScheme.error)
+                                    }
+                                }
                             )
                         }
                         if (rowMedia.size == 1) Spacer(Modifier.weight(1f))
@@ -895,14 +920,24 @@ fun LivePostCard(
             } else {
                 postMedia.forEach { media ->
                     if (media.mediaType == "image" && !media.signedUrl.isNullOrBlank()) {
-                        AsyncImage(
+                        SubcomposeAsyncImage(
                             model = media.signedUrl,
                             contentDescription = "Photo: ${media.fileName}",
                             modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 360.dp)
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant)
                                 .clickable { openPostMedia(media) },
-                            contentScale = ContentScale.Crop
+                            contentScale = ContentScale.Crop,
+                            loading = {
+                                Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                                }
+                            },
+                            error = {
+                                Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) {
+                                    Text("Image unavailable", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                                }
+                            }
                         )
                     } else if (media.mediaType == "video") {
                         Row(
