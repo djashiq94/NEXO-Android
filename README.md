@@ -6,7 +6,7 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 |---|---|
 | Android package | `com.nexo.community` |
 | Android SDK | compile 37 / target 35; minimum 26 |
-| App version | `0.2.3+667` (versionCode 667; main-branch build #667 verified) |
+| App version | `0.2.3+670` (versionCode 670; transparent For You recommendation build #670 verified; newer feed-preference builds pending) |
 | Language / UI | Kotlin 2.x project, Jetpack Compose, Material 3 |
 | Backend | Supabase (Postgres, Auth, Storage, Realtime, Edge Functions) |
 | Firebase | Firebase Cloud Messaging integration with queued server delivery, multi-device registration, and device unregistration before sign-out |
@@ -1281,7 +1281,7 @@ This roadmap is the active implementation plan for the remaining Facebook-inspir
 5. Acceptance: the complete Facebook-inspired profile/Home checklist is documented with separate statuses for source implementation, CI compilation, backend authorization verification and device runtime testing. Do not use a single “complete” label to blur those distinct levels.
 
 **Execution order and release discipline**
-- Immediate next implementation: Stage 6 transparent For You recommendations, then Stage 7 feed preferences and Stage 8 final polish. Stages 1–5 are source/backend/CI complete; device and two-account acceptance remains deferred until the full implementation pass is finished.
+- Stage 6 transparent For You recommendations is source/backend/CI complete in build #670. Stage 7 feed preferences is implemented in source/backend and is awaiting builds #671/#672. Stage 8 final polish and consolidated regression remain. Device and two-account acceptance is deferred until the full implementation pass is finished.
 - Each stage is broken into small commits. Run the Android workflow after each meaningful code batch; apply and verify database migrations before Android UI depends on them.
 - After every successful build, update this README with commit, build/version, APK publication evidence, source changes, backend/security changes, known limitations and the next stage.
 - If a build fails, fix it before proceeding. Never report an unbuilt source patch as complete.
@@ -1340,3 +1340,14 @@ This roadmap is the active implementation plan for the remaining Facebook-inspir
 - Backend migrations tracked: `20261203210000_nexo_short_video_feed_and_content_reports.sql` and `20261203213000_nexo_content_report_audit_fk_fix.sql`. The video feed RPC rechecks post visibility and relationship scope. Report records are private with authenticated submission and admin review functions; device-level report workflow verification remains pending.
 - Runtime boundary: CI and updater publication are verified. Real-device playback, scroll performance, app background/foreground, network recovery, report moderation and two-account authorization remain untested until the consolidated acceptance round.
 - Next: Stage 6 transparent For You recommendations; preserve chronological Friends and Following feeds and ensure every recommended candidate passes the same authorization rules as ordinary feed reads.
+
+
+### Transparent For You recommendations — CI verification, build #670 — 3 December 2026
+
+- Workflow: [#670](https://github.com/djashiq94/NEXO-Android/actions/runs/47170194208); source commit: `611cd8f3fe24725b140540f5d3dfbbdc4fd4c081`; result: **success**.
+- Android build passed Kotlin compilation diagnostics, project checks, Android XML validation, `clean assembleDebug`, ABI packaging and in-app updater publication. Version `0.2.3+670` was published through the Supabase in-app updater. The GitHub Actions artifact inventory was not used as a download source.
+- Migration `20261204001000_nexo_transparent_for_you_recommendations.sql` adds the authenticated-only deterministic recommendation RPC. It scores recency, relationship context and aggregate visible engagement, labels broad recommendation reasons, and calls the existing post-visibility guard plus mutual-block check.
+- Android exposes For You, Latest, Friends and Following. Friends/Following remain chronological; Latest is an explicit chronological alternative. Suggested posts show their broad recommendation reason.
+- Backend checks: RPC is SECURITY DEFINER with an empty search path; anonymous execution is revoked; authenticated execution is granted. A test query using an active profile returned only authorized posts. Sample data currently returned the test profile's own posts, so cross-account recommendation coverage remains pending.
+- Runtime boundary: CI and migration application are verified. Device ranking behavior, pagination quality, privacy changes and two-account tests remain pending.
+- Next: Stage 7 persistent feed preferences, Favorites and per-post tuning controls; then Stage 8 final UI/accessibility and regression pass.
