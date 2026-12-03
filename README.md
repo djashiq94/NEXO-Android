@@ -475,6 +475,7 @@ The same run checks also confirmed each run's `build` job status was `completed`
 | [#532](https://github.com/djashiq94/NEXO-Android/actions/runs/47023813099) | `c3162528c72add0dfcbed9399f6cc3b641a882d2` | Success | `15679073839`, present and unexpired |
 | [#533](https://github.com/djashiq94/NEXO-Android/actions/runs/47023890561) | `626b1ce7e29bd43528b3371787c0a21245b373b3` | Success | `15680955492`, present and unexpired |
 | [#534](https://github.com/djashiq94/NEXO-Android/actions/runs/47023975328) | `2aadb1119a5bd2514a5b1e69e402020b9ea2e9a4` | Success | `15680472292`, present and unexpired |
+| [#535](https://github.com/djashiq94/NEXO-Android/actions/runs/47024019877) | `4baa05d60930d1ab3f1438cc7416f80d5944b179` | Success | `15680689226`, present and unexpired |
 | [#536](https://github.com/djashiq94/NEXO-Android/actions/runs/47024139955) | `ac677fcb061fb43cb2f4f9b686a8b3121e0ca1cb` | **Failed** | No APK; build log artifact `15681520174` |
 
 **Failure and corrective action:** #536 failed Kotlin compilation because the global notification-badge `LaunchedEffect` referenced `authUiState` before that state variable was declared in `NexoApp` (`MainActivity.kt:277–278`). The dependency-resolution tasks passed. The fix is to move that effect below the `authUiState` declaration; the retry is pending. Do not mark the global badge integration as verified until the corrected main-branch build is green.
@@ -491,3 +492,10 @@ The same run checks also confirmed each run's `build` job status was `completed`
 
 
 **Additional failure record — workflow #537:** [#537](https://github.com/djashiq94/NEXO-Android/actions/runs/47024348030) also failed Kotlin compilation on commit `2a66f22b7d88ad481d3f66038a8ed2e264a1975b`. It reproduced the `authUiState` declaration-order error from #536 and additionally found that `Icons.Default.PersonAdd` is unavailable in the project's current Material icon set (`NotificationsScreen.kt:381`). Corrective changes now move the badge effect below the `authUiState` declaration and replace that unavailable icon with the already-used `Icons.Default.Person`. Retry is pending on the corrected commit.
+
+
+**Further workflow outcomes and fixes:**
+- [#538](https://github.com/djashiq94/NEXO-Android/actions/runs/47024646450) failed on README commit `99c135c96b944432c9180fd7b969b87a7f95e09d`; it rebuilt the still-unfixed source and repeated the #536/#537 `authUiState` declaration-order and `PersonAdd` icon errors.
+- [#539](https://github.com/djashiq94/NEXO-Android/actions/runs/47024660940) failed on `a09048c52635c8634b127ae24273061622462fef`; the `authUiState` error was corrected, but `Icons.Default.PersonAdd` remained unresolved.
+- [#540](https://github.com/djashiq94/NEXO-Android/actions/runs/47024751419) failed on `bcd0cca2264dcccf66e106ede835959570e6d7af`; the badge state-order fix compiled, but `Icons.Default.Person` was also unavailable in this module's current generated icon set. The social notification card now uses `Icons.Default.FavoriteBorder`, an icon already used successfully in this same screen. The next main build is the retry.
+- Workflow #541 is the notification audit-trigger migration build and is still being checked; do not label it successful until GitHub reports a successful conclusion and the APK artifact is verified.
