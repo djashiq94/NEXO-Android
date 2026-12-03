@@ -87,6 +87,11 @@ object PostsRepository {
             .decodeList<FavoriteMemberRow>().map { it.memberId }.toSet()
     }
 
+    suspend fun resetFeedPreferences(): Result<Boolean> = runCatching {
+        requireUserId()
+        NexoSupabase.client.postgrest.rpc("nexo_feed_reset_preferences").decodeAs<Boolean>()
+    }
+
     suspend fun toggleFavoriteMember(memberId: String): Result<Boolean> = runCatching {
         requireUserId()
         require(memberId.isNotBlank())
