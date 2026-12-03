@@ -6,7 +6,7 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 |---|---|
 | Android package | `com.nexo.community` |
 | Android SDK | compile 37 / target 35; minimum 26 |
-| App version | `0.2.3+572` (versionCode 572; main-branch build #572 verified) |
+| App version | `0.2.3+573` (versionCode 573; main-branch build #573 verified) |
 | Language / UI | Kotlin 2.x project, Jetpack Compose, Material 3 |
 | Backend | Supabase (Postgres, Auth, Storage, Realtime, Edge Functions) |
 | Firebase | Firebase Cloud Messaging integration with queued server delivery, multi-device registration, and device unregistration before sign-out |
@@ -923,3 +923,15 @@ The exact-post scroll offset was also corrected from 4 to 5 fixed feed items (pl
 4. Verify message send and notification trigger behavior with two accounts, including the previously observed notification RPC signature mismatch; the later successful message send is evidence of recovery for that one attempt, not proof of all cases.
 5. Complete post/media, groups, stories, albums, privacy, and account workflows through focused two-account authorization and runtime checks; keep every untested item explicitly pending.
 6. Preserve RLS, private media access, recipient scoping, migration/source reconciliation, diagnostic redaction and the direct-to-main workflow policy.
+
+
+### RealtimeKit diagnostics initialization cleanup — build #573 — 3 December 2026
+
+- Workflow: [#573](https://github.com/djashiq94/NEXO-Android/actions/runs/47062165524)
+- Branch: `main`; commit: `c1caa34166dd63598f563d56421446a2fa7ce88f`; app version: `0.2.3+573`; versionCode: `573`.
+- Result: **success**. Kotlin/Compose compilation, ABI APK preparation, in-app update publication and artifact uploads passed.
+- Change: removed the premature local-media snapshot read performed immediately after registering the RealtimeKit self listener. The SDK's internal `_selfController` is not initialized at that point, so the diagnostic produced a misleading `UninitializedPropertyAccessException`. Local audio/video state is now sampled after SDK initialization and after room join, when the SDK exposes the local state.
+- Added a safe `local_media_listener_registered` diagnostic event to show listener registration without reading uninitialized SDK state.
+- No call controls, microphone/camera state, permissions, or SDK lifecycle behavior were force-changed. This is a diagnostics correctness fix, not proof that call controls or cross-network calls now work.
+- Artifacts: `NEXO-debug-APK` ID `15696509789` (55,918,136-byte ZIP); `NEXO-build-log` ID `15698190404` (38,242 bytes); `NEXO-dependency-report` ID `15697064382` (11,866 bytes). All were unexpired at verification.
+- Remaining: two-device tests of local/remote mic and camera controls, mixed Wi-Fi/cellular connectivity, socket reconnection and call termination remain pending. Existing typing broadcast and notification delivery also still require two-account/device acceptance.
