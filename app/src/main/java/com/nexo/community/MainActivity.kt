@@ -44,7 +44,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.handleDeeplinks
 import io.github.jan.supabase.auth.status.SessionStatus
+import io.github.jan.supabase.postgrest.query.filter.FilterOperator
+import io.github.jan.supabase.realtime.PostgresAction
+import io.github.jan.supabase.realtime.channel
+import io.github.jan.supabase.realtime.postgresChangeFlow
+import io.github.jan.supabase.realtime.realtime
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
@@ -244,6 +250,7 @@ private fun NexoApp(
     val systemDark = isSystemInDarkTheme()
 
     var selected by remember { mutableStateOf(Tab.Home) }
+    var notificationUnreadCount by remember { mutableStateOf(0L) }
     var conversationToOpenFromNotification by remember { mutableStateOf(notificationConversationId) }
 
     LaunchedEffect(selected) {
@@ -263,6 +270,51 @@ private fun NexoApp(
         if (openNotificationsRequested) {
             selected = Tab.Notifications
             onNotificationTabRequestHandled()
+        }
+    }
+
+    // Keep the Alerts badge current even while another tab is visible.
+    LaunchedEffect(authUiState) {
+        if (authUiState != AuthUiState.SignedIn) {
+            notificationUnreadCount = 0L
+            return@LaunchedEffect
+        }
+        val userId = MessagingRepository.currentUserId()
+        if (userId.isNullOrBlank()) return@LaunchedEffect
+
+        suspend fun refreshNotificationBadge() {
+            val result = NotificationsRepository.unreadCount()
+            if (result.success) notificationUnreadCount = result.data ?: 0L
+        }
+
+        val channel = NexoSupabase.client.channel("nexo:notifications-badge:$userId")
+        val changes = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
+            table = "member_notifications"
+            filter("recipient_id", FilterOperator.EQ, userId)
+        }
+        val collector = launch {
+            changes.collect { refreshNotificationBadge() }
+        }
+        try {
+            channel.subscribe(blockUntilSubscribed = true)
+            refreshNotificationBadge()
+            while (true) {
+                delay(45_000)
+                refreshNotificationBadge()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            while (true) {
+                delay(45_000)
+                refreshNotificationBadge()
+            }
+        } finally {
+            collector.cancel()
+            try {
+                NexoSupabase.client.realtime.removeChannel(channel)
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -697,6 +749,7 @@ private fun NexoApp(
 
                             NexoTopBar(
                                 dark = dark,
+                                notificationUnreadCount = notificationUnreadCount,
                                 moreMenuExpanded = moreMenuExpanded,
                                 onMoreMenuExpandedChange = { moreMenuExpanded = it },
                                 onSearch = {
@@ -1300,6 +1353,7 @@ private fun VerificationErrorScreen(
 @Composable
 private fun NexoTopBar(
     dark: Boolean,
+    notificationUnreadCount: Long,
     moreMenuExpanded: Boolean,
     onMoreMenuExpandedChange: (Boolean) -> Unit,
     onSearch: () -> Unit,
@@ -1354,7 +1408,14 @@ private fun NexoTopBar(
 
         Box {
             IconButton(onClick = { onMoreMenuExpandedChange(true) }) {
-                Icon(Icons.Default.MoreVert, contentDescription = "More options")
+                Box {
+                    Icon(Icons.Default.MoreVert, contentDescription = "More options")
+                    if (notificationUnreadCount > 0L) {
+                        Badge(modifier = Modifier.align(Alignment.TopEnd)) {
+                            Text(if (notificationUnreadCount > 99L) "99+" else notificationUnreadCount.toString())
+                        }
+                    }
+                }
             }
             DropdownMenu(
                 expanded = moreMenuExpanded,
