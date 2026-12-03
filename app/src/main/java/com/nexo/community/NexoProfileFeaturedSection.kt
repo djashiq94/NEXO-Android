@@ -20,10 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Collections
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.Photo
-import androidx.compose.material.icons.filled.PostAdd
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -179,11 +175,7 @@ fun NexoProfileFeaturedSection(
                                         contentScale = ContentScale.Crop
                                     )
                                 } else {
-                                    when (item.itemType) {
-                                        "album" -> Icon(Icons.Default.Collections, contentDescription = null, modifier = Modifier.size(34.dp))
-                                        "photo" -> Icon(Icons.Default.Photo, contentDescription = null, modifier = Modifier.size(34.dp))
-                                        else -> Icon(Icons.Default.PostAdd, contentDescription = null, modifier = Modifier.size(34.dp))
-                                    }
+                                    Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(34.dp))
                                 }
                             }
                             Column(
@@ -321,14 +313,7 @@ fun NexoProfileFeaturedSection(
                                             .background(MaterialTheme.colorScheme.surface),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(
-                                            when (candidate.itemType) {
-                                                "album" -> Icons.Default.Collections
-                                                "photo" -> Icons.Default.Photo
-                                                else -> Icons.Default.PostAdd
-                                            },
-                                            contentDescription = null
-                                        )
+                                        Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
                                     }
                                 }
                                 Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
