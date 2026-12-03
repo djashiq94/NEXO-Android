@@ -70,6 +70,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         NexoDiagnostics.initialize(applicationContext, packageManager.getPackageInfo(packageName, 0).versionName ?: "unknown")
+        NexoPushManager.ensureNotificationChannel(applicationContext)
         handleAuthIntent(intent)
         notificationConversationId.value = intent.getStringExtra("conversation_id")
         notificationTabRequested.value = shouldOpenNotificationTab(intent)
@@ -419,10 +420,7 @@ private fun NexoApp(
         rememberLauncherForActivityResult(
             contract = ActivityResultContracts.RequestPermission()
         ) { isGranted ->
-            android.util.Log.d(
-                "NEXO_PUSH",
-                "Notification permission granted: $isGranted"
-            )
+            NexoDiagnostics.record("push_notification_permission_result", "granted=$isGranted")
         }
 
     // AUTHENTICATION SESSION
@@ -461,9 +459,12 @@ private fun NexoApp(
                                 Manifest.permission.POST_NOTIFICATIONS
                             ) != PackageManager.PERMISSION_GRANTED
                         ) {
+                            NexoDiagnostics.record("push_notification_permission_requested", "source=authenticated_session")
                             notificationPermissionLauncher.launch(
                                 Manifest.permission.POST_NOTIFICATIONS
                             )
+                        } else {
+                            NexoDiagnostics.record("push_notification_permission_already_granted")
                         }
                     }
                 }

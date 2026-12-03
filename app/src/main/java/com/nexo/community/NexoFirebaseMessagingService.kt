@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
+import androidx.core.app.NotificationManagerCompat
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
@@ -35,12 +36,21 @@ class NexoFirebaseMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
         super.onNewToken(token)
 
+        NexoDiagnostics.record("push_fcm_token_refreshed", "token_available=true; token_value_not_logged=true")
         NexoPushManager.saveToken(this, token)
         NexoPushManager.registerTokenIfAuthenticated(this, token)
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
+
+        val notificationType = message.data["notification_type"]
+            ?: message.data["event_type"]
+            ?: "unknown"
+        NexoDiagnostics.record(
+            "push_message_received",
+            "notification_type=$notificationType; notification_id_present=${!message.data["notification_id"].isNullOrBlank()}; has_notification_payload=${message.notification != null}"
+        )
 
         val title = message.data["title"]
             ?: message.notification?.title
@@ -73,20 +83,25 @@ class NexoFirebaseMessagingService : FirebaseMessagingService() {
                 Manifest.permission.POST_NOTIFICATIONS
             ) != PackageManager.PERMISSION_GRANTED
         ) {
+            NexoDiagnostics.record("push_display_skipped", "reason=post_notifications_permission_missing")
             return
         }
 
         val manager =
             getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                NEXO_CHANNEL_ID,
-                "NEXO Notifications",
-                NotificationManager.IMPORTANCE_DEFAULT
-            )
+        if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) {
+            NexoDiagnostics.record("push_display_skipped", "reason=app_notifications_disabled")
+            return
+        }
 
-            manager.createNotificationChannel(channel)
+        NexoPushManager.ensureNotificationChannel(this)
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            manager.getNotificationChannel(NEXO_CHANNEL_ID)?.importance == NotificationManager.IMPORTANCE_NONE
+        ) {
+            NexoDiagnostics.record("push_display_skipped", "reason=notification_channel_disabled")
+            return
         }
 
         val launchIntent =
@@ -141,10 +156,28 @@ class NexoFirebaseMessagingService : FirebaseMessagingService() {
             (System.currentTimeMillis() % Int.MAX_VALUE).toInt(),
             notification
         )
+        NexoDiagnostics.record(
+            "push_display_requested",
+            "event_type=${eventType ?: "unknown"}; notification_id_present=${!notificationId.isNullOrBlank()}"
+        )
     }
 }
 
 object NexoPushManager {
+
+    fun ensureNotificationChannel(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (manager.getNotificationChannel(NEXO_CHANNEL_ID) == null) {
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    NEXO_CHANNEL_ID,
+                    "NEXO Notifications",
+                    NotificationManager.IMPORTANCE_DEFAULT
+                )
+            )
+        }
+    }
 
     fun saveToken(context: Context, token: String) {
         context.getSharedPreferences(
@@ -156,10 +189,15 @@ object NexoPushManager {
     }
 
     fun syncToken(context: Context) {
+        NexoDiagnostics.record("push_token_sync_started", "source=authenticated_session")
         FirebaseMessaging.getInstance().token
             .addOnSuccessListener { token ->
+                NexoDiagnostics.record("push_token_sync_succeeded", "token_available=${token.isNotBlank()}; token_value_not_logged=true")
                 saveToken(context, token)
                 registerTokenIfAuthenticated(context, token)
+            }
+            .addOnFailureListener { error ->
+                NexoDiagnostics.record("push_token_sync_failed", "reason=${error::class.simpleName}")
             }
     }
 
@@ -202,9 +240,11 @@ object NexoPushManager {
         token: String
     ) {
         if (NexoSupabase.client.auth.currentUserOrNull() == null) {
+            NexoDiagnostics.record("push_device_registration_skipped", "reason=not_authenticated")
             return
         }
 
+        NexoDiagnostics.record("push_device_registration_started", "platform=android")
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 val deviceName =
@@ -238,7 +278,9 @@ object NexoPushManager {
                 ).edit()
                     .putString(NEXO_DEVICE_ID_KEY, deviceId)
                     .apply()
+                NexoDiagnostics.record("push_device_registration_succeeded", "platform=android; registration_id_saved=true")
             } catch (e: Exception) {
+                NexoDiagnostics.record("push_device_registration_failed", "reason=${e::class.simpleName}")
                 android.util.Log.e(
                     "NEXO_PUSH",
                     "Device registration failed",

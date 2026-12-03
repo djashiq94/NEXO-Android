@@ -159,6 +159,8 @@ fun NotificationsScreen(
     // A 45-second reconciliation also recovers from missed WebSocket events.
     LaunchedEffect(userId, selectedCategory) {
         if (userId.isNullOrBlank()) return@LaunchedEffect
+        val realtimeTraceId = NexoDiagnostics.beginAction("Notifications", "Subscribe inbox realtime")
+        NexoDiagnostics.expect(realtimeTraceId, "notification_realtime_subscribed", 15000L)
         val channel = NexoSupabase.client.channel("nexo:notifications:$userId")
         val changes = channel.postgresChangeFlow<PostgresAction>(
             schema = "public"
@@ -168,11 +170,14 @@ fun NotificationsScreen(
         }
         val collector = launch {
             changes.collect {
+                NexoDiagnostics.record("notification_realtime_change_received", "table=member_notifications")
                 loadFirstPage()
             }
         }
         try {
             channel.subscribe(blockUntilSubscribed = true)
+            NexoDiagnostics.received(realtimeTraceId, "notification_realtime_subscribed", "subscription=active")
+            NexoDiagnostics.actionResult(realtimeTraceId, "subscribed")
             realtimeMessage = null
             while (true) {
                 delay(45_000)
@@ -181,6 +186,8 @@ fun NotificationsScreen(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            NexoDiagnostics.actionResult(realtimeTraceId, "subscription_failed", "fallback_poll_ms=45000")
+            NexoDiagnostics.record("notification_realtime_subscription_failed", "Inbox updates will use periodic refresh.", e)
             realtimeMessage = "Live updates are reconnecting. The inbox will refresh periodically."
             while (true) {
                 delay(45_000)
