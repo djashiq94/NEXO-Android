@@ -54,7 +54,7 @@ jobs:
 
       # Keep dependency diagnostics in the live Actions job log; do not consume artifact storage.
       - name: Inspect resolved Android networking dependencies
-        if: always()
+        if: ${{ success() || failure() }}
         shell: bash
         run: |
           set +e
