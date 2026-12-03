@@ -1368,7 +1368,7 @@ This roadmap is the active implementation plan for the remaining Facebook-inspir
 
 ### Social-feed polish — CI verification, build #692 — 3 December 2026
 
-- Workflow: [#692](https://github.com/djabbishur-rahman/NEXO-Android/actions/runs/47174261178); built commit: `36405a961e4728ea7bddd60ee26354058bf1e27f`; result: **success**.
+- Workflow: [#692](https://github.com/djashiq94/NEXO-Android/actions/runs/47174261178); built commit: `36405a961e4728ea7bddd60ee26354058bf1e27f`; result: **success**.
 - App version: **`0.2.3+692`** (versionCode 692). `clean assembleDebug` completed with `BUILD_STATUS=0`; Kotlin compilation diagnostics, project checks, Android XML validation and ABI packaging passed.
 - The workflow uploaded and read back `latest.json`, confirming all four APK variants. Sizes: arm64-v8a **39,944,318 bytes**; armeabi-v7a **38,131,320 bytes**; x86 **39,863,120 bytes**; x86_64 **41,286,503 bytes**. Distribution is through the Supabase in-app updater; no GitHub APK artifact is claimed.
 - Included source changes from the preceding main commits: visible attachment loading/error states and photo pinch-zoom/pan in the unified viewer, in addition to the previously documented Stage 7 preferences and multi-photo grid. The photo viewer caps zoom at 5×; video uses the Android native player with retry and playback cleanup.
