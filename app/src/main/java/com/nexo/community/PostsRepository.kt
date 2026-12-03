@@ -28,7 +28,9 @@ data class NexoPost(
     @SerialName("shared_post_id") val sharedPostId: String? = null,
     @SerialName("shared_author_name") val sharedAuthorName: String? = null,
     @SerialName("shared_content") val sharedContent: String? = null,
-    @SerialName("shared_created_at") val sharedCreatedAt: String? = null
+    @SerialName("shared_created_at") val sharedCreatedAt: String? = null,
+    @SerialName("recommendation_reason") val recommendationReason: String? = null,
+    @SerialName("is_suggested") val isSuggested: Boolean = false
 )
 
 @Serializable
@@ -108,13 +110,14 @@ object PostsRepository {
     ): NexoPostsResult {
         return try {
             requireUserId()
-            require(scope in setOf("all", "friends", "following")) { "Choose a valid feed." }
+            require(scope in setOf("all", "latest", "friends", "following")) { "Choose a valid feed." }
+            val isForYou = scope == "all"
             val posts = NexoSupabase.client.postgrest.rpc(
-                function = "nexo_posts_get_feed_scoped",
+                function = if (isForYou) "nexo_posts_get_feed_recommended" else "nexo_posts_get_feed_scoped",
                 parameters = buildJsonObject {
                     put("p_limit", limit.coerceIn(1, 50))
                     put("p_offset", offset.coerceIn(0, 10000))
-                    put("p_scope", scope)
+                    if (!isForYou) put("p_scope", if (scope == "latest") "all" else scope)
                 }
             ).decodeList<NexoPost>()
             NexoPostsResult(success = true, posts = posts)
