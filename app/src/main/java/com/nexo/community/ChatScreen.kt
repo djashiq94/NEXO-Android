@@ -564,6 +564,11 @@ fun ChatScreen(
     var typingStopJob by remember(conversationId) {
         mutableStateOf<Job?>(null)
     }
+    // Refresh remote typing timestamps during long typing sessions. The
+    // receiver expires silent indicators after six seconds.
+    var typingHeartbeatJob by remember(conversationId) {
+        mutableStateOf<Job?>(null)
+    }
 
     var canPinGroupMessages by remember(conversationId) {
         mutableStateOf(false)
@@ -1682,6 +1687,8 @@ fun ChatScreen(
                 shouldRetry = true
             } finally {
                 typingStopJob?.cancel()
+                typingHeartbeatJob?.cancel()
+                typingHeartbeatJob = null
                 if (subscribed && isTypingBroadcastActive) {
                     try {
                         channel.broadcast("typing", typingPayloadJson(myUserId, false))
@@ -1742,16 +1749,41 @@ fun ChatScreen(
                 scope.launch {
                     try {
                         channel.broadcast("typing", typingPayloadJson(myUserId, true))
-                        NexoDiagnostics.record("typing_broadcast_sent", "is_typing=true")
+                        NexoDiagnostics.record("typing_broadcast_sent", "is_typing=true; reason=start")
                     } catch (error: Exception) {
-                        NexoDiagnostics.record("typing_broadcast_failed", "is_typing=true", error)
+                        NexoDiagnostics.record("typing_broadcast_failed", "is_typing=true; reason=start", error)
                         // Typing is best-effort and must not interrupt messaging.
+                    }
+                }
+                // A single "typing=true" event expires on receivers after six
+                // seconds. Send low-frequency heartbeats while this member is
+                // continuously typing so long messages keep the indicator alive.
+                typingHeartbeatJob = scope.launch {
+                    while (isTypingBroadcastActive) {
+                        delay(2_500)
+                        if (!isTypingBroadcastActive) break
+                        try {
+                            channel.broadcast("typing", typingPayloadJson(myUserId, true))
+                            NexoDiagnostics.record(
+                                "typing_broadcast_sent",
+                                "is_typing=true; reason=heartbeat"
+                            )
+                        } catch (error: Exception) {
+                            NexoDiagnostics.record(
+                                "typing_broadcast_failed",
+                                "is_typing=true; reason=heartbeat",
+                                error
+                            )
+                            // Retry on the next heartbeat; chat sending is independent.
+                        }
                     }
                 }
             }
             typingStopJob = scope.launch {
                 delay(1800)
                 isTypingBroadcastActive = false
+                typingHeartbeatJob?.cancel()
+                typingHeartbeatJob = null
                 try {
                     channel.broadcast("typing", typingPayloadJson(myUserId, false))
                     NexoDiagnostics.record("typing_broadcast_sent", "is_typing=false")
@@ -1762,6 +1794,8 @@ fun ChatScreen(
             }
         } else if (isTypingBroadcastActive) {
             isTypingBroadcastActive = false
+            typingHeartbeatJob?.cancel()
+            typingHeartbeatJob = null
             scope.launch {
                 try {
                     channel.broadcast("typing", typingPayloadJson(myUserId, false))
