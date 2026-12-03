@@ -700,3 +700,15 @@ The exact-post scroll offset was also corrected from 4 to 5 fixed feed items (pl
 - Publication: **failure**. The dedicated GitHub token header fix worked: the gateway accepted the Supabase anon JWT and public API key, and no longer logged `Not a JWT`. The Edge Function then failed while checking `latest.json` because the public object does not exist yet in the empty update bucket; the public object endpoint returned a non-404 error.
 - Corrective change: the publisher now uses service-role-authenticated Storage `list()` to distinguish a genuinely empty bucket (version code 0) from an actual Storage error, then downloads/parses `latest.json` only when the object exists. This preserves fail-closed behavior for real storage errors.
 - No update package or `latest.json` was published by #562. APK is available as a manual artifact while the publisher fix is tested in the next run.
+
+
+### In-app updater size-limit diagnosis and ABI-specific publishing correction — build #563 — 3 December 2026
+
+- Workflow: [#563](https://github.com/djashiq94/NEXO-Android/actions/runs/47038250337)
+- Commit: `7f926467354c232d07e0b87a0c7ee7688529e358`; branch: `main`; version `0.2.3+563` / versionCode `563`.
+- Android build: **success** (`BUILD SUCCESSFUL`, 41 tasks). Manual universal APK artifact `NEXO-debug-APK`, ID `15686679114`, is present (55,122,591 bytes as a compressed artifact); extracted APK size was 83,834,358 bytes. Build log artifact ID `15686922185`; dependency report ID `15686746432`.
+- Publication: **failure** at the first signed APK upload. Supabase Storage log recorded `EntityTooLarge` / HTTP 413 for `releases/nexo-563-47038250337.apk`; request content length was 83,834,358 bytes. The publisher authenticated successfully and listed the empty bucket, so the earlier JWT and empty-manifest defects are resolved.
+- Root cause: the project-wide Supabase Storage upload ceiling is 50 MB on the Free plan; the existing bucket-level 100 MB setting cannot override it. The update bucket remains empty and no `latest.json` was published.
+- Corrective implementation prepared for the next build: Android Gradle now emits separate `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64` APKs plus a universal APK. The publisher will accept only ABI variants below a 49,000,000-byte ceiling; the app selects the matching variant using the device's supported ABI list. The universal APK remains the GitHub artifact and is not uploaded to Supabase.
+- Verification boundary: the above correction is pending workflow #564 and public-bucket verification. No in-app release is available yet.
+- Next: verify #564 build, per-ABI APK sizes, four signed uploads, public `latest.json`, and each manifest checksum/URL before calling automatic updates operational.

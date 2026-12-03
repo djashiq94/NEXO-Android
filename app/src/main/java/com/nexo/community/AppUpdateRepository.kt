@@ -1,6 +1,7 @@
 package com.nexo.community
 
 import android.content.Context
+import android.os.Build
 import androidx.core.content.pm.PackageInfoCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -15,6 +16,14 @@ import java.net.URL
 import java.security.MessageDigest
 
 @Serializable
+data class NexoAppUpdateVariant(
+    val abi: String,
+    @SerialName("apk_url") val apkUrl: String,
+    @SerialName("apk_sha256") val apkSha256: String,
+    @SerialName("apk_size_bytes") val apkSizeBytes: Long
+)
+
+@Serializable
 data class NexoAppUpdateManifest(
     @SerialName("package_name") val packageName: String,
     @SerialName("version_code") val versionCode: Int,
@@ -25,7 +34,8 @@ data class NexoAppUpdateManifest(
     @SerialName("release_notes") val releaseNotes: String = "",
     @SerialName("build_number") val buildNumber: Long = 0,
     @SerialName("build_sha") val buildSha: String = "",
-    @SerialName("published_at") val publishedAt: String = ""
+    @SerialName("published_at") val publishedAt: String = "",
+    @SerialName("apk_variants") val apkVariants: List<NexoAppUpdateVariant> = emptyList()
 )
 
 object AppUpdateRepository {
@@ -57,9 +67,10 @@ object AppUpdateRepository {
                         "Update service returned HTTP $status."
                     }
 
-                    val manifest = connection.inputStream.bufferedReader(Charsets.UTF_8).use {
+                    val publishedManifest = connection.inputStream.bufferedReader(Charsets.UTF_8).use {
                         json.decodeFromString<NexoAppUpdateManifest>(it.readText())
                     }
+                    val manifest = selectCompatibleVariant(publishedManifest)
                     validateManifest(manifest)
 
                     val installed = context.packageManager.getPackageInfo(context.packageName, 0)
@@ -178,6 +189,34 @@ object AppUpdateRepository {
         }
     }
 
+    private val supportedApkAbis = setOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+
+    private fun selectCompatibleVariant(
+        manifest: NexoAppUpdateManifest
+    ): NexoAppUpdateManifest {
+        if (manifest.apkVariants.isEmpty()) return manifest
+
+        require(manifest.apkVariants.map { it.abi }.distinct().size == manifest.apkVariants.size) {
+            "The update manifest contains duplicate device architectures."
+        }
+        require(manifest.apkVariants.all { it.abi in supportedApkAbis }) {
+            "The update manifest contains an unsupported APK architecture."
+        }
+
+        val selected = Build.SUPPORTED_ABIS.firstNotNullOfOrNull { deviceAbi ->
+            manifest.apkVariants.firstOrNull { it.abi == deviceAbi }
+        } ?: error(
+            "No compatible NEXO update is available for this device. Supported device ABIs: " +
+                Build.SUPPORTED_ABIS.joinToString()
+        )
+
+        return manifest.copy(
+            apkUrl = selected.apkUrl,
+            apkSha256 = selected.apkSha256,
+            apkSizeBytes = selected.apkSizeBytes
+        )
+    }
+
     private fun validateManifest(manifest: NexoAppUpdateManifest) {
         require(manifest.packageName == PACKAGE_NAME) {
             "The update manifest is for a different application."
@@ -193,6 +232,16 @@ object AppUpdateRepository {
         }
         require(manifest.apkSizeBytes in 1L..MAX_APK_SIZE_BYTES) {
             "The update package size is invalid."
+        }
+        if (manifest.apkVariants.isNotEmpty()) {
+            require(manifest.apkVariants.all { variant ->
+                variant.abi in supportedApkAbis &&
+                    variant.apkUrl.startsWith(BUCKET_PUBLIC_BASE + "releases/") &&
+                    variant.apkSha256.matches(Regex("^[a-fA-F0-9]{64}$")) &&
+                    variant.apkSizeBytes in 1L..MAX_APK_SIZE_BYTES
+            }) {
+                "One or more device-specific APK entries are invalid."
+            }
         }
     }
 }

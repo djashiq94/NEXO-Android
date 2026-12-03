@@ -21,6 +21,17 @@ android {
         versionName = providers.gradleProperty("nexoVersionName").orNull ?: "0.2.3"
     }
 
+    // Generate small ABI-specific APKs for the public in-app updater.
+    // The universal APK remains available as a GitHub Actions artifact.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+            isUniversalApk = true
+        }
+    }
+
     buildFeatures {
         compose = true
     }

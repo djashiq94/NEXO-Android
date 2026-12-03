@@ -134,26 +134,64 @@ jobs:
 
           exit "$BUILD_STATUS"
 
+      - name: Prepare ABI-specific release APKs
+        id: prepare_apks
+        if: steps.build.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUTPUT_DIR="app/build/outputs/apk/debug"
+          RELEASE_DIR="release-apks"
+          mkdir -p "$RELEASE_DIR"
+
+          for ABI in arm64-v8a armeabi-v7a x86 x86_64; do
+            SOURCE="$OUTPUT_DIR/app-${ABI}-debug.apk"
+            test -s "$SOURCE"
+            cp "$SOURCE" "$RELEASE_DIR/nexo-${ABI}.apk"
+            SIZE="$(stat -c%s "$RELEASE_DIR/nexo-${ABI}.apk")"
+            if [ "$SIZE" -gt 49000000 ]; then
+              echo "The ${ABI} APK is ${SIZE} bytes; it exceeds the 49,000,000-byte safe upload ceiling."
+              exit 1
+            fi
+            echo "Prepared ${ABI} APK: ${SIZE} bytes"
+          done
+
+          # Keep the universal APK as the manually downloadable GitHub artifact.
+          test -s "$OUTPUT_DIR/app-universal-debug.apk"
+          cp "$OUTPUT_DIR/app-universal-debug.apk" "$OUTPUT_DIR/app-debug.apk"
+
       - name: Publish APK for in-app updates
         id: publish_update
-        if: steps.build.outcome == 'success' && github.ref == 'refs/heads/main'
+        if: steps.build.outcome == 'success' && steps.prepare_apks.outcome == 'success' && github.ref == 'refs/heads/main'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SUPABASE_URL: https://ruerfdxpbywfyqtgzopi.supabase.co
           SUPABASE_PUBLISHABLE_KEY: sb_publishable_gJ-hFFeg5VaKAU6dFUn_GQ_JuUFbHvK
-          SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ1ZXJmZHhwYnl3ZnlxdGd6b3BpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2MjQ3NzIsImV4cCI6MjExMTIwMDc3Mn0.fM8LrUdssCmt0LnfYfLrm-YQpx8RHhTJw_uRE7mt_Vw
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ1ZXJmZHhwYnl3ZnlxdGd6b3BpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2MjQ3NzIsImV4cCI6MjExMTIwMDc3Mn0.fM8LrUdssCmt0LnfYfLrm-YQpx8RHhTJw_uRE7mt_Vw' }}
         shell: bash
         run: |
           set -euo pipefail
 
-          APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
           export VERSION_CODE="$GITHUB_RUN_NUMBER"
           export VERSION_NAME="0.2.3+$GITHUB_RUN_NUMBER"
-          export APK_SHA256="$(sha256sum "$APK_PATH" | awk '{print $1}')"
-          export APK_SIZE="$(stat -c%s "$APK_PATH")"
           export RELEASE_NOTES="$(git log -1 --pretty=%s | cut -c1-300)"
 
-          PREPARE_JSON="$(python3 -c 'import json,os; print(json.dumps({"action":"prepare","run_id":int(os.environ["GITHUB_RUN_ID"]),"version_code":int(os.environ["VERSION_CODE"]),"sha256":os.environ["APK_SHA256"],"size_bytes":int(os.environ["APK_SIZE"])}))')"
+          python3 - <<'PY' > apk-variants.json
+          import hashlib, json, os
+          abis = ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"]
+          variants = []
+          for abi in abis:
+              path = f"release-apks/nexo-{abi}.apk"
+              size = os.path.getsize(path)
+              if size <= 0 or size > 49_000_000:
+                  raise SystemExit(f"{abi} APK exceeds safe publication size: {size}")
+              digest = hashlib.sha256(open(path, "rb").read()).hexdigest()
+              variants.append({"abi": abi, "sha256": digest, "size_bytes": size})
+          print(json.dumps(variants, separators=(",", ":")))
+          PY
+
+          export APK_VARIANTS_JSON="$(cat apk-variants.json)"
+          PREPARE_JSON="$(python3 -c 'import json,os; print(json.dumps({"action":"prepare","run_id":int(os.environ["GITHUB_RUN_ID"]),"version_code":int(os.environ["VERSION_CODE"]),"variants":json.loads(os.environ["APK_VARIANTS_JSON"])}))')"
           PREPARE_RESPONSE="$(curl --fail --silent --show-error --retry 2 \
             -X POST "$SUPABASE_URL/functions/v1/nexo-app-update-publisher" \
             -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
@@ -162,20 +200,33 @@ jobs:
             -H "Content-Type: application/json" \
             --data "$PREPARE_JSON")"
 
-          APK_UPLOAD_URL="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["apk_upload_url"])' <<< "$PREPARE_RESPONSE")"
-          APK_PUBLIC_URL="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["apk_public_url"])' <<< "$PREPARE_RESPONSE")"
-          export APK_PUBLIC_URL
-
-          curl --fail --silent --show-error --retry 2 \
-            -X PUT "$APK_UPLOAD_URL" \
-            -H "Content-Type: application/vnd.android.package-archive" \
-            -H "Cache-Control: max-age=31536000, immutable" \
-            -H "x-upsert: true" \
-            --data-binary "@$APK_PATH"
+          # Upload each device-specific APK using its short-lived signed URL.
+          python3 - "$PREPARE_RESPONSE" <<'PY'
+          import json, subprocess, sys
+          response = json.loads(sys.argv[1])
+          variants = response.get("variants", [])
+          if len(variants) != 4:
+              raise SystemExit("Publisher did not return all four ABI upload URLs.")
+          for variant in variants:
+              abi = variant["abi"]
+              url = variant["apk_upload_url"]
+              path = f"release-apks/nexo-{abi}.apk"
+              subprocess.run([
+                  "curl", "--fail", "--silent", "--show-error", "--retry", "2",
+                  "-X", "PUT", url,
+                  "-H", "Content-Type: application/vnd.android.package-archive",
+                  "-H", "Cache-Control: max-age=31536000, immutable",
+                  "-H", "x-upsert: true",
+                  "--data-binary", f"@{path}"
+              ], check=True)
+              print(f"Uploaded {abi} APK ({variant['size_bytes']} bytes).")
+          PY
 
           export PUBLISHED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          export MANIFEST_JSON="$(python3 -c 'import json,os; print(json.dumps({"package_name":"com.nexo.community","version_code":int(os.environ["VERSION_CODE"]),"version_name":os.environ["VERSION_NAME"],"build_number":int(os.environ["GITHUB_RUN_NUMBER"]),"build_sha":os.environ["GITHUB_SHA"],"apk_url":os.environ["APK_PUBLIC_URL"],"apk_sha256":os.environ["APK_SHA256"],"apk_size_bytes":int(os.environ["APK_SIZE"]),"release_notes":os.environ["RELEASE_NOTES"],"published_at":os.environ["PUBLISHED_AT"]}))')"
-          PUBLISH_JSON="$(python3 -c 'import json,os; print(json.dumps({"action":"publish","run_id":int(os.environ["GITHUB_RUN_ID"]),"version_code":int(os.environ["VERSION_CODE"]),"sha256":os.environ["APK_SHA256"],"size_bytes":int(os.environ["APK_SIZE"]),"manifest":json.loads(os.environ["MANIFEST_JSON"])}))')"
+          export PUBLISHED_VARIANTS_JSON="$(python3 -c 'import json,sys; r=json.loads(sys.argv[1]); print(json.dumps([{"abi":v["abi"],"apk_url":v["apk_public_url"],"apk_sha256":v["sha256"],"apk_size_bytes":v["size_bytes"]} for v in r["variants"]],separators=(",",":")))' "$PREPARE_RESPONSE")"
+          export PRIMARY_VARIANT_JSON="$(python3 -c 'import json,os; print(json.dumps(next(v for v in json.loads(os.environ["PUBLISHED_VARIANTS_JSON"]) if v["abi"]=="arm64-v8a")))' )"
+          export MANIFEST_JSON="$(python3 -c 'import json,os; p=json.loads(os.environ["PRIMARY_VARIANT_JSON"]); print(json.dumps({"package_name":"com.nexo.community","version_code":int(os.environ["VERSION_CODE"]),"version_name":os.environ["VERSION_NAME"],"build_number":int(os.environ["GITHUB_RUN_NUMBER"]),"build_sha":os.environ["GITHUB_SHA"],"apk_url":p["apk_url"],"apk_sha256":p["apk_sha256"],"apk_size_bytes":p["apk_size_bytes"],"apk_variants":json.loads(os.environ["PUBLISHED_VARIANTS_JSON"]),"release_notes":os.environ["RELEASE_NOTES"],"published_at":os.environ["PUBLISHED_AT"]},separators=(",",":")))')"
+          PUBLISH_JSON="$(python3 -c 'import json,os; print(json.dumps({"action":"publish","run_id":int(os.environ["GITHUB_RUN_ID"]),"version_code":int(os.environ["VERSION_CODE"]),"variants":json.loads(os.environ["APK_VARIANTS_JSON"]),"manifest":json.loads(os.environ["MANIFEST_JSON"])}))')"
           PUBLISH_RESPONSE="$(curl --fail --silent --show-error --retry 2 \
             -X POST "$SUPABASE_URL/functions/v1/nexo-app-update-publisher" \
             -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
@@ -193,9 +244,9 @@ jobs:
             --data-binary @-
 
           curl --fail --silent --show-error "$SUPABASE_URL/storage/v1/object/public/nexo-app-updates/latest.json?nocache=$(date +%s)" \
-            | python3 -c 'import json,sys,os; m=json.load(sys.stdin); assert m["version_code"] == int(os.environ["VERSION_CODE"]); print("Published update manifest version", m["version_code"])'
+            | python3 -c 'import json,sys,os; m=json.load(sys.stdin); assert m["version_code"] == int(os.environ["VERSION_CODE"]); assert len(m["apk_variants"]) == 4; print("Published update manifest version", m["version_code"], "with", len(m["apk_variants"]), "ABI APKs")'
 
-          echo "Published NEXO update $VERSION_NAME ($VERSION_CODE)."
+          echo "Published NEXO update $VERSION_NAME ($VERSION_CODE) with four device-specific APKs."
 
       - name: Upload complete build log
         if: always()
@@ -220,6 +271,10 @@ jobs:
         run: |
           if [ "${{ steps.build.outcome }}" != "success" ]; then
             echo "NEXO APK build failed. Download NEXO-build-log to inspect the error."
+            exit 1
+          fi
+          if [ "${{ steps.prepare_apks.outcome }}" != "success" ]; then
+            echo "APK compilation succeeded, but ABI-specific release APKs could not be prepared."
             exit 1
           fi
           if [ "$GITHUB_REF" = "refs/heads/main" ] && [ "${{ steps.publish_update.outcome }}" != "success" ]; then
