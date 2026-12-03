@@ -538,7 +538,8 @@ fun LiveFeedScreen(
                             if (result.getOrDefault(false)) posts = posts.filterNot { it.postId == post.postId }
                             else if (result.isFailure) error = result.exceptionOrNull()?.message ?: "Post could not be deleted."
                         }
-                    }
+                    },
+                    onRepostCreated = { scope.launch { loadFeedPage(refresh = true) } }
                 )
             }
         }
@@ -605,7 +606,8 @@ fun LivePostCard(
     onEditComment: suspend (String, String) -> Result<Boolean>,
     onDeleteComment: suspend (String) -> Result<Boolean>,
     onEdit: suspend (String, String) -> Result<Boolean>,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onRepostCreated: () -> Unit = {}
 ) {
     var reactionMenu by remember(post.postId) { mutableStateOf(false) }
     val reactionOptions = listOf(
@@ -635,6 +637,12 @@ fun LivePostCard(
     var shareError by remember(post.postId) { mutableStateOf<String?>(null) }
     var shareStatus by remember(post.postId) { mutableStateOf<String?>(null) }
     var sharingToConversation by remember(post.postId) { mutableStateOf<String?>(null) }
+    var repostDialog by remember(post.postId) { mutableStateOf(false) }
+    var repostComment by remember(post.postId) { mutableStateOf("") }
+    var repostVisibility by remember(post.postId) { mutableStateOf("friends") }
+    var repostVisibilityMenu by remember(post.postId) { mutableStateOf(false) }
+    var reposting by remember(post.postId) { mutableStateOf(false) }
+    var repostError by remember(post.postId) { mutableStateOf<String?>(null) }
     var deleteMenu by remember(post.postId) { mutableStateOf(false) }
     var editDialog by remember(post.postId) { mutableStateOf(false) }
     var editDraft by remember(post.postId) { mutableStateOf(post.content) }
@@ -648,8 +656,8 @@ fun LivePostCard(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
-    LaunchedEffect(post.postId) {
-        val mediaResult = PostsRepository.loadPostAttachments(post.postId)
+    LaunchedEffect(post.postId, post.sharedPostId) {
+        val mediaResult = PostsRepository.loadPostAttachments(post.sharedPostId ?: post.postId)
         if (mediaResult.isSuccess) postMedia = mediaResult.getOrDefault(emptyList())
         else mediaError = mediaResult.exceptionOrNull()?.message ?: "Post media could not be loaded."
     }
@@ -729,10 +737,44 @@ fun LivePostCard(
                     }
                 }
             }
+            if (post.sharedPostId != null) {
+                Text(
+                    "↻ Shared a post",
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
             Spacer(Modifier.height(12.dp))
             if (post.content.isNotBlank()) {
                 Text(post.content, fontSize = 14.sp, lineHeight = 21.sp)
                 if (postMedia.isNotEmpty()) Spacer(Modifier.height(10.dp))
+            }
+            if (post.sharedPostId != null) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            post.sharedAuthorName?.ifBlank { "NEXO member" } ?: "NEXO member",
+                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Text(
+                            post.sharedContent.orEmpty().ifBlank { "Photo or video post" },
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 8
+                        )
+                        Text(
+                            "Original post",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
             }
             postMedia.forEach { media ->
                 if (media.mediaType == "image" && !media.signedUrl.isNullOrBlank()) {
@@ -791,6 +833,16 @@ fun LivePostCard(
                         }
                     }
                 }
+                if (post.sharedPostId == null) {
+                    TextButton(onClick = {
+                        repostComment = ""
+                        repostVisibility = "friends"
+                        repostError = null
+                        repostDialog = true
+                    }) {
+                        Text("Repost")
+                    }
+                }
                 TextButton(onClick = {
                     shareDialog = true
                     shareError = null
@@ -836,6 +888,97 @@ fun LivePostCard(
 
     selectedViewerMedia?.let { selected ->
         NexoMediaViewer(media = selected, onDismiss = { selectedViewerMedia = null })
+    }
+
+    if (repostDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!reposting) repostDialog = false },
+            title = { Text("Share to your feed") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = repostComment,
+                        onValueChange = { repostComment = it.take(5000) },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Add a message (optional)") },
+                        minLines = 2,
+                        maxLines = 5,
+                        enabled = !reposting,
+                        supportingText = { Text("${repostComment.length}/5000") }
+                    )
+                    Box {
+                        OutlinedButton(
+                            onClick = { repostVisibilityMenu = true },
+                            enabled = !reposting
+                        ) {
+                            Text("Audience: " + when (repostVisibility) {
+                                "public" -> "Public"
+                                "followers" -> "Followers"
+                                "only_me" -> "Only me"
+                                else -> "Friends"
+                            })
+                        }
+                        DropdownMenu(
+                            expanded = repostVisibilityMenu,
+                            onDismissRequest = { repostVisibilityMenu = false }
+                        ) {
+                            listOf(
+                                "public" to "Public",
+                                "friends" to "Friends",
+                                "followers" to "Followers",
+                                "only_me" to "Only me"
+                            ).forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option.second) },
+                                    onClick = {
+                                        repostVisibility = option.first
+                                        repostVisibilityMenu = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        "The original post and its media keep their original audience. Your audience cannot make a private post public.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (repostError != null) {
+                        Text(repostError.orEmpty(), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !reposting,
+                    onClick = {
+                        scope.launch {
+                            reposting = true
+                            repostError = null
+                            val result = PostsRepository.createRepost(
+                                post.postId,
+                                repostComment,
+                                repostVisibility
+                            )
+                            if (result.isSuccess) {
+                                repostDialog = false
+                                shareStatus = "Repost published."
+                                onRepostCreated()
+                            } else {
+                                repostError = result.exceptionOrNull()?.message ?: "Post could not be shared."
+                            }
+                            reposting = false
+                        }
+                    }
+                ) {
+                    if (reposting) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    else Text("Share")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { repostDialog = false }, enabled = !reposting) { Text("Cancel") }
+            }
+        )
     }
 
     if (shareDialog) {
