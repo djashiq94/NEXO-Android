@@ -2298,12 +2298,9 @@ fun ChatScreen(
                             val isMine =
                                 message.senderId == currentUserId
 
-                            val sharedPostId = message.body
-                                ?.takeIf { it.startsWith(NEXO_POST_SHARE_PREFIX) }
-                                ?.removePrefix(NEXO_POST_SHARE_PREFIX)
-                                ?.takeIf { id ->
-                                    id.matches(Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"))
-                                }
+                            val sharedPostId = message.sharedPostId.takeIf {
+                                message.messageType == "post_share"
+                            }
                             var sharedPostPreview by remember(message.id) { mutableStateOf<NexoPost?>(null) }
                             var sharedPostLoaded by remember(message.id) { mutableStateOf(false) }
                             LaunchedEffect(sharedPostId) {
