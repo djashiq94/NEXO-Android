@@ -512,3 +512,30 @@ The same run checks also confirmed each run's `build` job status was `completed`
 **Current verification boundary:** #542 proves the Android source compiles and packages. Supabase migrations for the inbox, audit trigger and push guard applied; RLS/grants/publication/triggers were inspected. No two-account device test has yet verified actual event creation, event grouping, unread counter behavior, profile/group/post navigation, realtime refresh or FCM receipt. The push worker's existing one-minute cron schedule is active, but end-to-end push delivery remains unverified.
 
 **Next planned work:** route group-invitation taps directly to Groups > Invitations; improve post notifications to scroll to the exact post; add missed-call history only after confirming call lifecycle status semantics; then perform two-account acceptance tests for every supported category. The complete Master Development Report and verbatim historical archive were not available in the Library search; this work follows the recovered Option 4 decision and the current source/live database inspection.
+
+### Notification implementation checkpoint — builds #544–#546 — 3 December 2026
+
+The previously omitted main-branch workflow outcomes are now recorded here. All three build jobs completed successfully and their APK artifacts are present and unexpired.
+
+| Workflow | Commit | Scope recorded | Result | APK artifact |
+|---|---|---|---|---|
+| [#544](https://github.com/djashiq94/NEXO-Android/actions/runs/47025799949) | `a9f75a381cdfa95ba396e7f66da56c3cbf1b94a7` | README checkpoint for the notification inbox/backend hardening already applied in the #542/#543 source state; no new Android feature beyond that state | Success | `15682145504` (55,073,997 bytes) |
+| [#545](https://github.com/djashiq94/NEXO-Android/actions/runs/47025850535) | `e5362d63fcf2e7af6ab75a24eff33e805949364f` | README checkpoint recording successful notification hardening build #543 and its guarded push enqueue behavior | Success | `15681217046` (55,073,997 bytes) |
+| [#546](https://github.com/djashiq94/NEXO-Android/actions/runs/47025950424) | `8a7c008165f567d48064234fff6f24e6c534fba5` | Routes group-invitation notification taps directly to the Groups pending-invitations view | Success | `15681713021` (55,078,153 bytes) |
+
+The #544, #545 and #546 build jobs each completed with conclusion success. APKs are available in the linked workflow runs. App version remains 0.2.3 / versionCode 5. The #546 source change is the latest verified Android implementation state.
+
+**Verification boundary:** these builds prove Kotlin compilation and APK packaging. They do not prove delivery to a second signed-in account, Realtime event propagation on devices, FCM receipt/display, or correctness of notification preference and quiet-hours behavior.
+
+**Remaining notification completion plan (not yet verified):**
+1. Install the latest APK and perform controlled two-account notification tests for each event type.
+2. Verify Realtime inbox updates and unread counters on the recipient device.
+3. Verify FCM delivery in foreground, background and terminated states, including token refresh, notification permission/channel behavior, and tap routing.
+4. Add exact post-target navigation and visual highlighting.
+5. Add missed-call history using the authoritative call-session/participant lifecycle.
+6. Add follow events and system/admin announcements with explicit authorization and preference semantics.
+7. Complete preference/quiet-hours tests across all event categories and push delivery.
+8. Render actor profile images safely using the existing profile-media access path.
+9. Record every subsequent successful or failed workflow here before starting the next implementation batch.
+
+Two-account and physical-device tests cannot be truthfully reported as passed until a second test account and device session are exercised. The owner-operated install step is therefore still part of acceptance testing.
