@@ -1183,7 +1183,7 @@ The exact-post scroll offset was also corrected from 4 to 5 fixed feed items (pl
 
 **Remaining Facebook-style differences / scope boundary**
 
-- NEXO does not yet have a ranked recommendation algorithm, Reels, standalone profile photo albums, or a Featured Photos editor. The Photos gallery currently aggregates attachments from visible posts. The For you feed is chronologically ordered. Unified in-app image/video viewing and post sharing/reposting are now implemented in source and CI-verified; device acceptance remains pending.
+- NEXO does not yet have a ranked recommendation algorithm, Reels, or a Featured Photos editor. Dedicated profile photo albums, unified in-app image/video viewing and post sharing/reposting are now implemented in source and CI-verified; device acceptance remains pending. The Photos gallery still aggregates post attachments, while Albums is a separate user-managed collection.
 - These are separate product features, not build failures. The completed scope is the core profile structure and interactive social feed described above, not a claim of complete Facebook feature parity.
 
 **Next stage — two-account device acceptance (not run by CI)**
@@ -1237,12 +1237,13 @@ This roadmap is the active implementation plan for the remaining Facebook-inspir
 6. Android build #627 passed Kotlin compilation, APK packaging for all four ABIs and in-app update publication as `0.2.3+627`. Source build commit: `4e6d239cf6e8933c7ac0fc389feaf50d2a16f0ab`; database migration files are also committed on `main`.
 7. Acceptance still pending on two accounts/devices: share-to-chat, tap-through, public/friends/followers/only-me audiences, repost attribution/commentary, duplicate prevention, blocked pairs, deleted/hidden/private source posts, and attachment access. Do not call the feature runtime-tested until this matrix is completed.
 
-**Stage 3 — standalone profile photo albums**
-1. Design a dedicated profile album data model and RPC boundary only after checking current tables, post attachments, conversation albums, Storage buckets, migration history and RLS. Keep profile albums separate from in-chat shared albums because their audiences and ownership rules differ.
-2. Add create/edit album, title/description, cover selection, add/remove items, reorder, album listing and album detail screens.
-3. Support album-level audience controls using the existing profile/post privacy vocabulary where appropriate. Validate every list/read/upload/delete operation on the server; signed media URLs must only be issued after current profile, album and item authorization.
-4. Reuse safe file-backed upload handling and existing image constraints where suitable. Add cleanup/rollback for failed metadata registration and abandoned/deleted album media; do not leave orphaned objects.
-5. Acceptance: owner and second-account tests cover every album audience, item ordering, cover changes, upload failures, delete authorization, blocked pairs and profile visibility changes.
+**Stage 3 — standalone profile photo albums — source/backend/CI complete; device acceptance pending**
+1. Added dedicated `profile_photo_albums` and `profile_photo_album_items` tables, separate from conversation albums, with RLS enabled and direct authenticated table access revoked.
+2. Added a private `nexo-profile-album-media` Storage bucket with a 25 MB per-photo limit and JPEG, PNG, WebP and GIF MIME allowlist. Uploads use file-backed resumable Storage handling; failed metadata registration triggers best-effort object cleanup.
+3. Added album create/edit/list/detail, descriptions, audience selection (Public/Friends/Followers/Only me), cover selection, photo upload/removal, ordering and empty-album deletion. The UI is available in both own and other-member profile Albums tabs.
+4. Server-side authorization enforces account status, profile visibility, album audience, friendship/follower relationships and mutual block checks. Private media URLs are signed only after current album/item authorization.
+5. Album size is capped at 200 photos; concurrent registration locks the album row to serialize uploads. A photo can be removed only by its owner; album deletion is available after its photos are removed.
+6. Acceptance pending: device upload/playback, two-account visibility tests for all audiences, block/privacy changes, cover updates, reorder behavior, upload failure recovery and storage cleanup. CI success does not mean these runtime cases are tested.
 
 **Stage 4 — Featured profile content**
 1. Add a small, user-controlled Featured section on own and other-member profiles, with owner-managed selection/order and a clear privacy model.
@@ -1279,7 +1280,7 @@ This roadmap is the active implementation plan for the remaining Facebook-inspir
 5. Acceptance: the complete Facebook-inspired profile/Home checklist is documented with separate statuses for source implementation, CI compilation, backend authorization verification and device runtime testing. Do not use a single “complete” label to blur those distinct levels.
 
 **Execution order and release discipline**
-- Immediate next implementation: Stage 3 standalone profile photo albums, then Stage 4 Featured profile content, Stage 5 short-video browsing, Stage 6 transparent For You recommendations, Stage 7 feed preferences and Stage 8 final polish. Stages 1 and 2 are source/backend/CI complete; device and two-account acceptance remains deferred until the full implementation pass is finished.
+- Immediate next implementation: Stage 4 Featured profile content, then Stage 5 short-video browsing, Stage 6 transparent For You recommendations, Stage 7 feed preferences and Stage 8 final polish. Stages 1–3 are source/backend/CI complete; device and two-account acceptance remains deferred until the full implementation pass is finished.
 - Each stage is broken into small commits. Run the Android workflow after each meaningful code batch; apply and verify database migrations before Android UI depends on them.
 - After every successful build, update this README with commit, build/version, APK publication evidence, source changes, backend/security changes, known limitations and the next stage.
 - If a build fails, fix it before proceeding. Never report an unbuilt source patch as complete.
@@ -1301,3 +1302,16 @@ This roadmap is the active implementation plan for the remaining Facebook-inspir
   - `nexo_repost_interaction_authorization` — comment/reaction authorization through the same recursive source-post visibility check.
 - Security checks confirmed the new RPCs are executable by authenticated users only (not `anon`), use SECURITY DEFINER with an empty `search_path`, and messaging direct table inserts remain disabled under RLS.
 - Runtime boundary: build and backend configuration are verified; actual chat sharing, repost display, media loading, privacy-change behavior and two-account access tests remain pending until the user's consolidated device test round.
+
+
+### Profile photo albums — CI verification, build #644 — 3 December 2026
+
+- Workflow: [#644](https://github.com/djashiq94/NEXO-Android/actions/runs/47160544115)
+- Source commit built: `5e04d00c20a9d4ca11df4cc8e01f6ff69db01d06`; result: **success**.
+- Android build: `clean assembleDebug` completed successfully in 2m 47s with `BUILD_STATUS=0`. Kotlin compilation diagnostics, project-file checks and Android XML validation passed.
+- Published version: **`0.2.3+644`** (versionCode `644`). The workflow uploaded and read back `latest.json`, verifying all four ABI variants.
+- APK sizes: arm64-v8a **39,775,834 bytes**; armeabi-v7a **37,962,832 bytes**; x86 **39,694,632 bytes**; x86_64 **41,118,015 bytes**.
+- GitHub Actions artifact inventory was empty. The verified distribution route is the Supabase in-app updater; no GitHub downloadable APK artifact is claimed.
+- Backend migrations applied and recorded: `nexo_profile_photo_albums` (version `20261203170106`) and `nexo_profile_album_item_limit` (version `20261203170656`).
+- Security verification: both album tables have RLS enabled and no direct authenticated table grants; Storage bucket is private; album RPCs are authenticated-only; media selection is checked again by Storage policies before signed URLs are issued.
+- Runtime boundary: source, migrations, compilation, ABI packaging and updater publication are verified. Actual upload, image display, profile privacy, blocked-member and two-account tests remain pending until the consolidated device test round.
