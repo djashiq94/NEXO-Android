@@ -711,15 +711,25 @@ fun LivePostCard(
     var savingEdit by remember(post.postId) { mutableStateOf(false) }
     var editError by remember(post.postId) { mutableStateOf<String?>(null) }
     var postMedia by remember(post.postId) { mutableStateOf(emptyList<NexoPostAttachment>()) }
+    var postMediaLoading by remember(post.postId) { mutableStateOf(true) }
     var mediaError by remember(post.postId) { mutableStateOf<String?>(null) }
     var selectedViewerMedia by remember(post.postId) { mutableStateOf<NexoPostAttachment?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
     LaunchedEffect(post.postId, post.sharedPostId) {
-        val mediaResult = PostsRepository.loadPostAttachments(post.sharedPostId ?: post.postId)
-        if (mediaResult.isSuccess) postMedia = mediaResult.getOrDefault(emptyList())
-        else mediaError = mediaResult.exceptionOrNull()?.message ?: "Post media could not be loaded."
+        postMediaLoading = true
+        try {
+            val mediaResult = PostsRepository.loadPostAttachments(post.sharedPostId ?: post.postId)
+            if (mediaResult.isSuccess) {
+                postMedia = mediaResult.getOrDefault(emptyList())
+                mediaError = null
+            } else {
+                mediaError = mediaResult.exceptionOrNull()?.message ?: "Post media could not be loaded."
+            }
+        } finally {
+            postMediaLoading = false
+        }
     }
 
     fun openPostMedia(media: NexoPostAttachment) {
@@ -854,6 +864,10 @@ fun LivePostCard(
                     }
                 }
                 Spacer(Modifier.height(10.dp))
+            }
+            if (postMediaLoading) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
             }
             if (postMedia.size > 1 && postMedia.all { it.mediaType == "image" }) {
                 postMedia.chunked(2).forEach { rowMedia ->
