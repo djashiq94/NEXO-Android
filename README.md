@@ -618,3 +618,18 @@ Two-account and physical-device tests cannot be truthfully reported as passed un
 - Scope: builds the #551 notification source and README record for #552. No additional app/database behavior changed in #554.
 - Verification boundary: compile/package only; still no owner-operated physical install or device-level acceptance test.
 - Next: verify #553 and #555, then record those results along with the migration-filename alignment in the README.
+
+### Notification checkpoint and migration alignment — builds #553 and #555 — 3 December 2026
+
+| Workflow | Commit | Result | APK artifact |
+|---|---|---|---|
+| [#553](https://github.com/djashiq94/NEXO-Android/actions/runs/47030306550) | `87c93f8082104a6fc30d97d44cc1569ea96ddbcc` | Success; README checkpoint for #551 | `15682518925` (55,096,942 bytes) |
+| [#555](https://github.com/djashiq94/NEXO-Android/actions/runs/47030551503) | `58fd3c82a8fc5b0aa4fe5a756c399b6737472f32` | Success; migration filename aligned with the applied Supabase version | `15683922321` (55,096,942 bytes) |
+
+Both build jobs completed successfully. #553 build log ID `15682473643` and dependency report ID `15683089408`; #555 build log ID `15683887503` and dependency report ID `15683636673`. Both APK artifacts are present and unexpired. App version remains 0.2.3 / versionCode 5.
+
+**Migration-history alignment:** the SQL remains unchanged and is applied in Supabase under version `20261203034316`, name `20261203060000_nexo_notification_remaining_features`. The checked-in file now uses the matching version prefix: `supabase/migrations/20261203034316_20261203060000_nexo_notification_remaining_features.sql`. This prevents a future migration push from treating the already-applied change as a second migration.
+
+**Push-worker verification:** `nexo-push-worker` is active at version 8 with JWT verification enabled. Seven invocations after deployment were recorded with HTTP 200 responses. Existing 24-hour queue history contained 13 FCM jobs marked delivered across 2 recipient accounts and 2 devices (9 incoming-call, 2 group-message, 2 message); these are backend delivery records, not proof that either phone displayed or opened notifications.
+
+**Remaining acceptance tests:** install the latest debug APK on two test phones; exercise follow, missed-call, system announcement, post deep-link, avatar, unread counter and category preference flows; verify realtime inbox refresh and FCM display in foreground/background/terminated states; verify quiet-hours defer/release in the selected timezone. The app source and backend build/metadata checks are complete, but those device-level tests have not been performed here. No active platform-admin row currently exists, so system announcement publishing remains disabled until an authorized admin is provisioned.
