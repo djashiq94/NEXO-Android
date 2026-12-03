@@ -186,12 +186,13 @@ fun NexoProfileAlbumsScreen(
                 uris.forEachIndexed { index, uri ->
                     var prepared: PreparedProfileAlbumPhoto? = null
                     try {
-                        prepared = copyProfileAlbumPhotoToCache(context, uri)
+                        val photo = copyProfileAlbumPhotoToCache(context, uri)
+                        prepared = photo
                         val result = ProfileAlbumsRepository.uploadAlbumItem(
                             albumId = albumId,
-                            originalFileName = prepared.fileName,
-                            mimeType = prepared.mimeType,
-                            file = prepared.file,
+                            originalFileName = photo.fileName,
+                            mimeType = photo.mimeType,
+                            file = photo.file,
                             sortOrder = albumItems.size + index
                         )
                         if (result.isSuccess) uploaded++
