@@ -1183,7 +1183,7 @@ The exact-post scroll offset was also corrected from 4 to 5 fixed feed items (pl
 
 **Remaining Facebook-style differences / scope boundary**
 
-- NEXO does not yet have a ranked recommendation algorithm, Reels, or a Featured Photos editor. Dedicated profile photo albums, unified in-app image/video viewing and post sharing/reposting are now implemented in source and CI-verified; device acceptance remains pending. The Photos gallery still aggregates post attachments, while Albums is a separate user-managed collection.
+- NEXO does not yet have a ranked recommendation algorithm or a dedicated Reels-style browsing surface. Unified media viewing, post sharing/reposting, profile photo albums and owner-curated Featured profile content are implemented in source and CI-verified; device acceptance remains pending. The Photos gallery aggregates post attachments, while Albums and Featured are separate profile sections.
 - These are separate product features, not build failures. The completed scope is the core profile structure and interactive social feed described above, not a claim of complete Facebook feature parity.
 
 **Next stage — two-account device acceptance (not run by CI)**
@@ -1245,11 +1245,12 @@ This roadmap is the active implementation plan for the remaining Facebook-inspir
 5. Album size is capped at 200 photos; concurrent registration locks the album row to serialize uploads. A photo can be removed only by its owner; album deletion is available after its photos are removed.
 6. Acceptance pending: device upload/playback, two-account visibility tests for all audiences, block/privacy changes, cover updates, reorder behavior, upload failure recovery and storage cleanup. CI success does not mean these runtime cases are tested.
 
-**Stage 4 — Featured profile content**
-1. Add a small, user-controlled Featured section on own and other-member profiles, with owner-managed selection/order and a clear privacy model.
-2. Allow selecting eligible existing posts/photos/albums as references rather than duplicating media.
-3. Respect current source-object visibility on every read; hide featured references when the underlying item becomes private, deleted or inaccessible.
-4. Acceptance: owners can add, reorder and remove highlights; visitors only see currently authorized items; layout works on narrow screens and light/dark themes.
+**Stage 4 — Featured profile content — source/backend/CI complete; device acceptance pending**
+1. Added a user-controlled Featured section above the profile tabs on own and other-member profiles.
+2. Owners can select up to six of their own posts, individual post photos and profile albums. Featured entries store source references only; original captions and media are not duplicated.
+3. Owners can add, remove and reorder Featured items. Source deletion cascades the reference; source privacy changes cause the item to disappear for viewers who are no longer authorized.
+4. Server-side list checks enforce profile visibility, mutual block state, and the source post/album's current audience. Photo and album-cover URLs are signed only after source authorization. Featured tables have RLS enabled and no direct authenticated table grants; RPCs are authenticated-only.
+5. Acceptance pending: two-account visibility checks for private/friends/public source posts and albums, block changes, removal/reordering, empty-state layout and narrow-screen behavior. CI success does not substitute for runtime tests.
 
 **Stage 5 — short-video / Reels-style experience**
 1. First audit current MP4 attachment constraints, storage limits, upload pipeline, viewer behavior, moderation/report hooks, network performance and Android lifecycle.
@@ -1280,7 +1281,7 @@ This roadmap is the active implementation plan for the remaining Facebook-inspir
 5. Acceptance: the complete Facebook-inspired profile/Home checklist is documented with separate statuses for source implementation, CI compilation, backend authorization verification and device runtime testing. Do not use a single “complete” label to blur those distinct levels.
 
 **Execution order and release discipline**
-- Immediate next implementation: Stage 4 Featured profile content, then Stage 5 short-video browsing, Stage 6 transparent For You recommendations, Stage 7 feed preferences and Stage 8 final polish. Stages 1–3 are source/backend/CI complete; device and two-account acceptance remains deferred until the full implementation pass is finished.
+- Immediate next implementation: Stage 5 short-video browsing, then Stage 6 transparent For You recommendations, Stage 7 feed preferences and Stage 8 final polish. Stages 1–4 are source/backend/CI complete; device and two-account acceptance remains deferred until the full implementation pass is finished.
 - Each stage is broken into small commits. Run the Android workflow after each meaningful code batch; apply and verify database migrations before Android UI depends on them.
 - After every successful build, update this README with commit, build/version, APK publication evidence, source changes, backend/security changes, known limitations and the next stage.
 - If a build fails, fix it before proceeding. Never report an unbuilt source patch as complete.
@@ -1315,3 +1316,16 @@ This roadmap is the active implementation plan for the remaining Facebook-inspir
 - Backend migrations applied and recorded: `nexo_profile_photo_albums` (version `20261203170106`) and `nexo_profile_album_item_limit` (version `20261203170656`).
 - Security verification: both album tables have RLS enabled and no direct authenticated table grants; Storage bucket is private; album RPCs are authenticated-only; media selection is checked again by Storage policies before signed URLs are issued.
 - Runtime boundary: source, migrations, compilation, ABI packaging and updater publication are verified. Actual upload, image display, profile privacy, blocked-member and two-account tests remain pending until the consolidated device test round.
+
+
+### Featured profile content — CI verification, build #654 — 3 December 2026
+
+- Workflow: [#654](https://github.com/djashiq94/NEXO-Android/actions/runs/47162861392)
+- Source commit built: `311cfafcf47f4df53596ce382168f08a9da1cedb`; result: **success**.
+- Android build: `clean assembleDebug` completed successfully in 2m 34s with `BUILD_STATUS=0`. Kotlin compilation diagnostics, project checks and Android XML validation passed.
+- Published version: **`0.2.3+654`** (versionCode `654`). The workflow uploaded and read back `latest.json`, verifying all four ABI variants.
+- APK sizes: arm64-v8a **39,825,074 bytes**; armeabi-v7a **38,012,076 bytes**; x86 **39,743,876 bytes**; x86_64 **41,167,259 bytes**.
+- GitHub Actions artifact inventory was empty. The verified distribution route is the Supabase in-app updater; no GitHub downloadable APK artifact is claimed.
+- Backend migrations applied and recorded: `nexo_profile_featured_items`, `nexo_profile_featured_order_compaction`, and `nexo_profile_featured_order_by_fix`.
+- Security verification: `profile_featured_items` has RLS enabled and no direct authenticated table grants; all Featured RPCs are authenticated-only SECURITY DEFINER functions with an empty `search_path`. Reads re-check profile and source-item privacy; media URLs are signed through the source bucket's access policy.
+- Runtime boundary: source, database migrations, Android compilation, four-ABI packaging and updater publication are verified. Actual two-account profile rendering, privacy changes, add/remove/reorder behavior and media viewing remain pending until the consolidated device test round.
