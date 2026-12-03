@@ -82,7 +82,7 @@ private suspend fun copyProfileAlbumPhotoToCache(
     }?.substringAfterLast('/')?.substringAfterLast('\\')
         ?.replace(Regex("[^A-Za-z0-9._-]"), "_")
         ?.take(140)
-        ?.ifBlank { null } ?: "photo"
+        ?.takeIf { it.isNotBlank() } ?: "photo"
 
     val file = File(context.cacheDir, "profile-album-${UUID.randomUUID()}.tmp")
     try {
