@@ -147,6 +147,18 @@ function getNotificationCategory(type: string): string | null {
     return "follows_enabled";
   }
 
+  if (value.includes("mention")) {
+    return "mentions_enabled";
+  }
+
+  if (value.includes("birthday")) {
+    return "birthdays_enabled";
+  }
+
+  if (value.includes("story")) {
+    return "story_views_enabled";
+  }
+
   if (value.includes("system")) {
     return "system_notifications_enabled";
   }
