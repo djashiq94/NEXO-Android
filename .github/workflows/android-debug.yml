@@ -37,7 +37,6 @@ jobs:
         run: yes | sdkmanager --licenses
 
       # Keep the Android debug certificate stable across ephemeral GitHub runners.
-      # First run creates and caches the key after assembleDebug; later runs restore it.
       - name: Restore stable debug signing key
         uses: actions/cache@v4
         with:
@@ -53,7 +52,7 @@ jobs:
         with:
           gradle-version: '9.5.0'
 
-      # Capture the exact runtime graph before changing any RealtimeKit/Ktor versions.
+      # Keep dependency diagnostics in the live Actions job log; do not consume artifact storage.
       - name: Inspect resolved Android networking dependencies
         if: always()
         shell: bash
@@ -71,16 +70,6 @@ jobs:
             gradle -p . :app:dependencyInsight --dependency com.cloudflare.realtimekit:core --configuration debugRuntimeClasspath --console=plain
           } > dependency-report.txt 2>&1
           cat dependency-report.txt
-
-      - name: Upload resolved dependency report
-        if: always()
-        continue-on-error: true
-        uses: actions/upload-artifact@v7
-        with:
-          name: NEXO-dependency-report
-          path: dependency-report.txt
-          if-no-files-found: warn
-          retention-days: 7
 
       - name: Verify project files
         run: |
@@ -145,8 +134,6 @@ jobs:
           RELEASE_DIR="release-apks"
           mkdir -p "$RELEASE_DIR"
 
-          # Preserve the universal APK for the GitHub artifact even if one
-          # device-specific variant later fails the publication-size check.
           test -s "$OUTPUT_DIR/app-universal-debug.apk"
           cp "$OUTPUT_DIR/app-universal-debug.apk" "$OUTPUT_DIR/app-debug.apk"
 
@@ -169,7 +156,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SUPABASE_URL: https://ruerfdxpbywfyqtgzopi.supabase.co
           SUPABASE_PUBLISHABLE_KEY: sb_publishable_gJ-hFFeg5VaKAU6dFUn_GQ_JuUFbHvK
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ1ZXJmZHhwYnl3ZnlxdGd6b3BpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2MjQ3NzIsImV4cCI6MjExMTIwMDc3Mn0.fM8LrUdssCmt0LnfYfLrm-YQpx8RHhTJw_uRE7mt_Vw' }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJIUzI1NiIsInJlZiI6InJ1ZXJmZHhwYnl3ZnlxdGd6b3BpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2MjQ3NzIsImV4cCI6MjExMTIwMDc3Mn0.fM8LrUdssCmt0LnfYfLrm-YQpx8RHhTJw_uRE7mt_Vw' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -202,7 +189,6 @@ jobs:
             -H "Content-Type: application/json" \
             --data "$PREPARE_JSON")"
 
-          # Upload each device-specific APK using its short-lived signed URL.
           python3 - "$PREPARE_RESPONSE" <<'PY'
           import json, subprocess, sys
           response = json.loads(sys.argv[1])
@@ -227,7 +213,7 @@ jobs:
           export PUBLISHED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           export PUBLISHED_VARIANTS_JSON="$(python3 -c 'import json,sys; r=json.loads(sys.argv[1]); print(json.dumps([{"abi":v["abi"],"apk_url":v["apk_public_url"],"apk_sha256":v["sha256"],"apk_size_bytes":v["size_bytes"]} for v in r["variants"]],separators=(",",":")))' "$PREPARE_RESPONSE")"
           export PRIMARY_VARIANT_JSON="$(python3 -c 'import json,os; print(json.dumps(next(v for v in json.loads(os.environ["PUBLISHED_VARIANTS_JSON"]) if v["abi"]=="arm64-v8a")))' )"
-          export MANIFEST_JSON="$(python3 -c 'import json,os; p=json.loads(os.environ["PRIMARY_VARIANT_JSON"]); print(json.dumps({"package_name":"com.nexo.community","version_code":int(os.environ["VERSION_CODE"]),"version_name":os.environ["VERSION_NAME"],"build_number":int(os.environ["GITHUB_RUN_NUMBER"]),"build_sha":os.environ["GITHUB_SHA"],"apk_url":p["apk_url"],"apk_sha256":p["apk_sha256"],"apk_size_bytes":p["apk_size_bytes"],"apk_variants":json.loads(os.environ["PUBLISHED_VARIANTS_JSON"]),"release_notes":os.environ["RELEASE_NOTES"],"published_at":os.environ["PUBLISHED_AT"]},separators=(",",":")))')"
+          export MANIFEST_JSON="$(python3 -c 'import json,os; p=json.loads(os.environ["PRIMARY_VARIANT_JSON"]); print(json.dumps({"package_name":"com.nexo.community","version_code":int(os.environ["VERSION_CODE"]),"version_name":os.environ["VERSION_NAME"],"build_number":int(os.environ["GITHUB_RUN_NUMBER"]),"build_sha":os.environ["GITHUB_SHA"],"apk_url":p["apk_url"],"apk_sha256":p["apk_sha256"],"apk_size_bytes":p["apk_size_bytes"],"apk_variants":json.loads(os.environ["PUBLISHED_VARIANTS_JSON"]),"release_notes":os.environ["RELEASE_NOTES"],"published_at":os.environ["PUBLISHED_AT"]},separators=(",",":")))' )"
           PUBLISH_JSON="$(python3 -c 'import json,os; print(json.dumps({"action":"publish","run_id":int(os.environ["GITHUB_RUN_ID"]),"version_code":int(os.environ["VERSION_CODE"]),"variants":json.loads(os.environ["APK_VARIANTS_JSON"]),"manifest":json.loads(os.environ["MANIFEST_JSON"])}))')"
           PUBLISH_RESPONSE="$(curl --fail --silent --show-error --retry 2 \
             -X POST "$SUPABASE_URL/functions/v1/nexo-app-update-publisher" \
@@ -236,7 +222,7 @@ jobs:
             -H "x-github-actions-token: $GITHUB_TOKEN" \
             -H "Content-Type: application/json" \
             --data "$PUBLISH_JSON")"
-          MANIFEST_UPLOAD_URL="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["manifest_upload_url"])' <<< "$PUBLISH_RESPONSE")"
+          MANIFEST_UPLOAD_URL="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["manifest_upload_url"]' <<< "$PUBLISH_RESPONSE")"
 
           printf '%s' "$MANIFEST_JSON" | curl --fail --silent --show-error --retry 2 \
             -X PUT "$MANIFEST_UPLOAD_URL" \
@@ -250,31 +236,12 @@ jobs:
 
           echo "Published NEXO update $VERSION_NAME ($VERSION_CODE) with four device-specific APKs."
 
-      - name: Upload complete build log
-        if: always()
-        continue-on-error: true
-        uses: actions/upload-artifact@v7
-        with:
-          name: NEXO-build-log
-          path: build-log.txt
-          if-no-files-found: warn
-          retention-days: 7
-
-      - name: Upload APK
-        if: always() && steps.build.outcome == 'success'
-        continue-on-error: true
-        uses: actions/upload-artifact@v7
-        with:
-          name: NEXO-debug-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
-
+      # APKs and manifest are published to Supabase; keep build diagnostics in Actions logs only.
       - name: Report build result
         if: always()
         run: |
           if [ "${{ steps.build.outcome }}" != "success" ]; then
-            echo "NEXO APK build failed. Download NEXO-build-log to inspect the error."
+            echo "NEXO APK build failed. Inspect the Build APK with Kotlin diagnostics step in this run's Actions logs."
             exit 1
           fi
           if [ "${{ steps.prepare_apks.outcome }}" != "success" ]; then
