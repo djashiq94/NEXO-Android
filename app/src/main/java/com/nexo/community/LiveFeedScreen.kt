@@ -832,35 +832,57 @@ fun LivePostCard(
                 }
                 Spacer(Modifier.height(10.dp))
             }
-            postMedia.forEach { media ->
-                if (media.mediaType == "image" && !media.signedUrl.isNullOrBlank()) {
-                    AsyncImage(
-                        model = media.signedUrl,
-                        contentDescription = media.fileName,
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable { openPostMedia(media) },
-                        contentScale = ContentScale.Crop
-                    )
-                } else if (media.mediaType == "video") {
+            if (postMedia.size > 1 && postMedia.all { it.mediaType == "image" }) {
+                postMedia.chunked(2).forEach { rowMedia ->
                     Row(
-                        modifier = Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .clickable { openPostMedia(media) }
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Default.PlayCircleOutline, contentDescription = "Play video", modifier = Modifier.size(42.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("Video", fontWeight = FontWeight.SemiBold)
-                            Text(media.fileName, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                            Text("Tap to play", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                        rowMedia.forEach { media ->
+                            AsyncImage(
+                                model = media.signedUrl,
+                                contentDescription = "Photo: ${media.fileName}",
+                                modifier = Modifier.weight(1f).aspectRatio(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { openPostMedia(media) },
+                                contentScale = ContentScale.Crop
+                            )
+                        }
+                        if (rowMedia.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+            } else {
+                postMedia.forEach { media ->
+                    if (media.mediaType == "image" && !media.signedUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = media.signedUrl,
+                            contentDescription = "Photo: ${media.fileName}",
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { openPostMedia(media) },
+                            contentScale = ContentScale.Crop
+                        )
+                    } else if (media.mediaType == "video") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .clickable { openPostMedia(media) }
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.PlayCircleOutline, contentDescription = "Play video", modifier = Modifier.size(42.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("Video", fontWeight = FontWeight.SemiBold)
+                                Text(media.fileName, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                Text("Tap to play", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                            }
                         }
                     }
+                    Spacer(Modifier.height(8.dp))
                 }
-                Spacer(Modifier.height(8.dp))
             }
             if (mediaError != null) {
                 Text(mediaError.orEmpty(), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
