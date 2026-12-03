@@ -157,7 +157,7 @@ object PostsRepository {
                 function = if (isForYou) "nexo_posts_get_feed_recommended" else "nexo_posts_get_feed_scoped",
                 parameters = buildJsonObject {
                     put("p_limit", if (scope == "favorites") 50 else limit.coerceIn(1, 50))
-                    put("p_offset", if (scope == "favorites") 0 else offset.coerceIn(0, 10000))
+                    put("p_offset", offset.coerceIn(0, 10000))
                     if (!isForYou) put("p_scope", if (scope == "latest") "all" else scope)
                 }
             ).decodeList<NexoPost>()
