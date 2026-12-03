@@ -815,3 +815,15 @@ The exact-post scroll offset was also corrected from 4 to 5 fixed feed items (pl
 - Build status for app source before this audit: #568 succeeded; this README-only entry does not trigger another Android build.
 - Blocking input for final diagnosis: obtain the exact Play Protect warning wording (or a screenshot with personal information obscured). Until that is known, no claim that a Play Protect harmful-app flag has been fixed is permitted.
 - Notification implementation is intentionally paused until the distribution/security path is decided. Remaining notification backlog is preserved in the build #568 entry above.
+
+
+### Call diagnostics correction — build #567 — 3 December 2026
+
+- Workflow: [#567](https://github.com/djashiq94/NEXO-Android/actions/runs/47047858283)
+- Branch: `main`; commit: `e2efe3c254549b7493b22fa64e762d60c832cfdc`; build job: **success**.
+- APK artifact: `NEXO-debug-APK` ID `15690558808`, 55,913,190 bytes, unexpired at verification. Build log artifact ID `15692261174`; dependency report ID `15690668479`; both unexpired.
+- `CallRepository` diagnostics now report `server_success_flag=omitted` separately from `accepted=true` when a valid participant token is returned. This removes the misleading `success=false` diagnostic for the observed successful token response.
+- Coroutine cancellation is now rethrown after recording a `cancelled` diagnostic in call-session requests and incoming-call metadata loading, rather than being treated as an ordinary failure.
+- Build verification confirms compilation and APK packaging only. Runtime call controls, incoming-call cancellation behavior, mixed-network calling, typing delivery, and push notifications remain to be tested on devices.
+- README-only commits are excluded from the Android workflow by `paths-ignore: README.md`; this documentation update does not require a redundant APK build.
+- Installation note from user screenshots: Android Google Play Protect displayed “App scan recommended” / “Play Protect hasn’t verified this app” while installing the GitHub-distributed APK. This is the OS's unverified-sideload warning, not an app diagnostic or proof of malware. The updater cannot confer Play Store verification; recommend scanning the APK and retain the normal Android install confirmation. Do not suppress or bypass Play Protect.
