@@ -1450,16 +1450,37 @@ private fun NexoTopBar(
             Icon(Icons.Default.Search, contentDescription = "Search and discover")
         }
 
+        // Facebook-style notification shortcut: keep Alerts visible in the
+        // top app bar and show the unread count on the bell, not on More.
         Box {
-            IconButton(onClick = { onMoreMenuExpandedChange(true) }) {
+            IconButton(onClick = { onNavigate(Tab.Notifications) }) {
                 Box {
-                    Icon(Icons.Default.MoreVert, contentDescription = "More options")
+                    Icon(
+                        Icons.Default.Notifications,
+                        contentDescription = if (notificationUnreadCount > 0L) {
+                            "Notifications, $notificationUnreadCount unread"
+                        } else {
+                            "Notifications"
+                        }
+                    )
                     if (notificationUnreadCount > 0L) {
                         Badge(modifier = Modifier.align(Alignment.TopEnd)) {
-                            Text(if (notificationUnreadCount > 99L) "99+" else notificationUnreadCount.toString())
+                            Text(
+                                if (notificationUnreadCount > 99L) {
+                                    "99+"
+                                } else {
+                                    notificationUnreadCount.toString()
+                                }
+                            )
                         }
                     }
                 }
+            }
+        }
+
+        Box {
+            IconButton(onClick = { onMoreMenuExpandedChange(true) }) {
+                Icon(Icons.Default.MoreVert, contentDescription = "More options")
             }
             DropdownMenu(
                 expanded = moreMenuExpanded,
@@ -1474,11 +1495,6 @@ private fun NexoTopBar(
                     text = { Text("Broadcast channels") },
                     leadingIcon = { Icon(Icons.Default.Groups, null) },
                     onClick = { onNavigate(Tab.Channels) }
-                )
-                DropdownMenuItem(
-                    text = { Text("Notifications") },
-                    leadingIcon = { Icon(Icons.Default.Notifications, null) },
-                    onClick = { onNavigate(Tab.Notifications) }
                 )
                 HorizontalDivider()
                 DropdownMenuItem(
