@@ -6,7 +6,7 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 |---|---|
 | Android package | `com.nexo.community` |
 | Android SDK | compile 37 / target 35; minimum 26 |
-| App version | `0.2.3+567` (versionCode 567; main-branch build #567 verified) |
+| App version | `0.2.3+568` (versionCode 568; main-branch build #568 verified) |
 | Language / UI | Kotlin 2.x project, Jetpack Compose, Material 3 |
 | Backend | Supabase (Postgres, Auth, Storage, Realtime, Edge Functions) |
 | Firebase | Firebase Cloud Messaging integration with queued server delivery, multi-device registration, and device unregistration before sign-out |
@@ -782,3 +782,23 @@ The exact-post scroll offset was also corrected from 4 to 5 fixed feed items (pl
 - Android source correction: the call-session response model now distinguishes an omitted server `success` field from an explicit false value, while continuing to accept a non-empty participant auth token. Coroutine cancellation in the incoming-call query is rethrown/recorded as cancellation rather than being misreported as an ordinary backend query failure.
 - Verification boundary: CI compilation, ABI uploads and manifest publication passed. No new call runtime test was supplied for this build. This build contains no notification feature implementation changes and does not close notification acceptance testing.
 - Next: complete the notification system audit, move Alerts from the More dropdown to a dedicated top-app-bar bell with unread badge, and verify event creation, realtime in-app updates, FCM delivery and notification tap routing across two accounts/devices.
+
+
+### Notifications bell in the top app bar — build #568 — 3 December 2026
+
+- Workflow: [#568](https://github.com/djashiq94/NEXO-Android/actions/runs/47050715715)
+- Source commit: `3be1aaf60f1bcf07b6afa92629fd04505d1ba1c5`; branch: `main`; app version `0.2.3+568`; versionCode `568`.
+- Workflow result: **success**. Android/Kotlin compilation, XML validation, ABI APK preparation, in-app update publication, universal APK upload and result checks all passed.
+- Build output: `BUILD SUCCESSFUL in 1m 50s`.
+- UI change: Notifications now has a dedicated bell action in the top app bar. The unread count badge is attached to the bell rather than the More button; the Notifications destination was removed from the More dropdown. This is the navigation/UI change only; it does not claim full Facebook-equivalent notification coverage.
+- In-app updater: all four ABI APKs uploaded and the public manifest read back as versionCode 568 with four variants:
+  | ABI | APK size (bytes) | Result |
+  |---|---:|---|
+  | `arm64-v8a` | 39,547,022 | Uploaded |
+  | `armeabi-v7a` | 37,734,024 | Uploaded |
+  | `x86` | 39,465,824 | Uploaded |
+  | `x86_64` | 40,889,207 | Uploaded |
+- GitHub artifacts: `NEXO-debug-APK` ID `15693175835` (55,913,870-byte artifact ZIP); `NEXO-build-log` ID `15692957934`; `NEXO-dependency-report` ID `15691938420`. All were present and unexpired at verification.
+- Verification boundary: CI build, four ABI uploads and manifest read-back passed. The new bell has not yet been confirmed on a physical device; push display, real-time badge update and deep-link routing still need two-account/device acceptance tests.
+- Notification completion backlog: add unread-only filtering; add per-item Mark as unread; correct all event-to-target deep links; audit event coverage for mentions/tags, birthdays and stories; validate reaction/comment/friend/follow/group/message/call/system events; verify real-time badge/list behavior and FCM delivery in foreground/background with two devices. Current DB event triggers and preference controls are a foundation, not a Facebook-equivalent finished feature.
+- Play Protect / distribution investigation queued before the next notification implementation: current CI artifacts are debug APKs installed through a self-hosted update mechanism. Inspect the configured signing certificate, installer source and exact Play Protect warning text. Do not turn off, bypass or suppress Play Protect. A certificate change can break in-place updates, so do not replace the signing key without an explicit migration/install plan. Preferred long-term distribution is a Google Play testing/release track with Play App Signing; availability depends on the user's Play Console setup and Google review.
