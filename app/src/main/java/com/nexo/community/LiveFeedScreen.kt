@@ -865,9 +865,9 @@ fun LivePostCard(
                                     scope.launch {
                                         sharingToConversation = destination.conversationId
                                         shareError = null
-                                        val result = MessagingRepository.sendTextMessage(
+                                        val result = MessagingRepository.sendPostShare(
                                             destination.conversationId,
-                                            NEXO_POST_SHARE_PREFIX + post.postId
+                                            post.postId
                                         )
                                         if (result.success) {
                                             shareDialog = false
