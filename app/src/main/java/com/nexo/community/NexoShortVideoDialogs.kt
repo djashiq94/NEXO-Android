@@ -1,0 +1,368 @@
+package com.nexo.community
+
+import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+
+@Composable
+internal fun NexoShortVideoCommentsDialog(
+    postId: String,
+    onDismiss: () -> Unit,
+    onCommentAdded: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var comments by remember(postId) { mutableStateOf(emptyList<NexoPostComment>()) }
+    var commentText by remember(postId) { mutableStateOf("") }
+    var isLoading by remember(postId) { mutableStateOf(false) }
+    var isSending by remember(postId) { mutableStateOf(false) }
+    var errorMessage by remember(postId) { mutableStateOf<String?>(null) }
+
+    suspend fun refreshComments() {
+        isLoading = true
+        val result = PostsRepository.loadComments(postId, limit = 50, offset = 0)
+        if (result.isSuccess) {
+            comments = result.getOrDefault(emptyList())
+            errorMessage = null
+        } else {
+            errorMessage = "Comments couldn't be loaded. Please try again."
+        }
+        isLoading = false
+    }
+
+    LaunchedEffect(postId) { refreshComments() }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Comments") },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                if (isLoading && comments.isEmpty()) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                        CircularProgressIndicator()
+                    }
+                }
+                comments.forEach { comment ->
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(comment.authorName.ifBlank { "NEXO member" }, fontWeight = FontWeight.SemiBold)
+                        Text(comment.body)
+                        Text(comment.createdAt, style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
+                    }
+                }
+                if (!isLoading && comments.isEmpty() && errorMessage == null) {
+                    Text("No comments yet. Start the conversation.")
+                }
+                errorMessage?.let { Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
+                OutlinedTextField(
+                    value = commentText,
+                    onValueChange = { commentText = it.take(2000) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Write a comment") },
+                    minLines = 2,
+                    maxLines = 4,
+                    enabled = !isSending
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = commentText.trim().isNotEmpty() && !isSending,
+                onClick = {
+                    scope.launch {
+                        isSending = true
+                        val result = PostsRepository.addComment(postId, commentText)
+                        if (result.isSuccess) {
+                            commentText = ""
+                            onCommentAdded()
+                            refreshComments()
+                        } else {
+                            errorMessage = "Your comment couldn't be sent. Please try again."
+                        }
+                        isSending = false
+                    }
+                }
+            ) {
+                if (isSending) CircularProgressIndicator(Modifier.height(18.dp), strokeWidth = 2.dp)
+                else Text("Send")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        }
+    )
+}
+
+@Composable
+internal fun NexoShortVideoShareDialog(
+    item: NexoShortVideoItem,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var mode by remember(item.videoAttachmentId) { mutableStateOf("chat") }
+    var conversations by remember(item.videoAttachmentId) { mutableStateOf(emptyList<NexoConversationSummary>()) }
+    var selectedConversationId by remember(item.videoAttachmentId) { mutableStateOf<String?>(null) }
+    var isLoading by remember(item.videoAttachmentId) { mutableStateOf(false) }
+    var isSending by remember(item.videoAttachmentId) { mutableStateOf(false) }
+    var errorMessage by remember(item.videoAttachmentId) { mutableStateOf<String?>(null) }
+    var commentary by remember(item.videoAttachmentId) { mutableStateOf("") }
+    var visibility by remember(item.videoAttachmentId) { mutableStateOf("friends") }
+    var visibilityMenu by remember(item.videoAttachmentId) { mutableStateOf(false) }
+
+    LaunchedEffect(item.videoAttachmentId) {
+        isLoading = true
+        val friendsResult = FriendsRepository.loadMyFriends(limit = 100, offset = 0)
+        if (friendsResult.success) {
+            val inbox = MessagingRepository.loadMyConversations(
+                friends = friendsResult.friends,
+                limit = 100,
+                offset = 0,
+                includeArchived = false
+            )
+            if (inbox.success) conversations = inbox.data.orEmpty()
+            else errorMessage = inbox.error ?: "Conversations couldn't be loaded."
+        } else {
+            errorMessage = friendsResult.error ?: "Friends couldn't be loaded."
+        }
+        isLoading = false
+    }
+
+    val sourcePostId = item.sharedPostId ?: item.postId
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Share video") },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { mode = "chat"; errorMessage = null }) { Text("Send to chat") }
+                    OutlinedButton(onClick = { mode = "repost"; errorMessage = null }) { Text("Repost to feed") }
+                }
+
+                if (mode == "chat") {
+                    Text("Choose a conversation", fontWeight = FontWeight.SemiBold)
+                    if (isLoading) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                            CircularProgressIndicator()
+                        }
+                    } else if (conversations.isEmpty()) {
+                        Text("No available conversations were found.")
+                    } else {
+                        conversations.forEach { conversation ->
+                            Row(
+                                Modifier.fillMaxWidth().clickable { selectedConversationId = conversation.conversationId },
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = selectedConversationId == conversation.conversationId,
+                                    onClick = { selectedConversationId = conversation.conversationId }
+                                )
+                                Column(Modifier.weight(1f)) {
+                                    Text(conversation.otherUserName, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        if (conversation.conversationType == "direct") "Direct conversation"
+                                        else if (conversation.conversationType == "channel") "Channel"
+                                        else "Group conversation",
+                                        style = androidx.compose.material3.MaterialTheme.typography.labelSmall
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Text("Add a message (optional)")
+                    OutlinedTextField(
+                        value = commentary,
+                        onValueChange = { commentary = it.take(5000) },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2,
+                        maxLines = 4
+                    )
+                    OutlinedButton(onClick = { visibilityMenu = true }) {
+                        Text("Audience: " + when (visibility) {
+                            "public" -> "Public"
+                            "followers" -> "Followers"
+                            "only_me" -> "Only me"
+                            else -> "Friends"
+                        })
+                    }
+                    DropdownMenu(expanded = visibilityMenu, onDismissRequest = { visibilityMenu = false }) {
+                        listOf(
+                            "public" to "Public",
+                            "friends" to "Friends",
+                            "followers" to "Followers",
+                            "only_me" to "Only me"
+                        ).forEach { option ->
+                            DropdownMenuItem(
+                                text = { Text(option.second) },
+                                onClick = { visibility = option.first; visibilityMenu = false }
+                            )
+                        }
+                    }
+                    Text(
+                        "The original video's privacy settings still apply. Reposting cannot make private content public.",
+                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall
+                    )
+                }
+                errorMessage?.let { Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !isSending && if (mode == "chat") selectedConversationId != null else true,
+                onClick = {
+                    scope.launch {
+                        isSending = true
+                        if (mode == "chat") {
+                            val conversationId = selectedConversationId
+                            if (conversationId != null) {
+                                val result = MessagingRepository.sendPostShare(conversationId, sourcePostId)
+                                if (result.success) {
+                                    Toast.makeText(context, "Video shared.", Toast.LENGTH_SHORT).show()
+                                    onDismiss()
+                                } else errorMessage = result.error ?: "Video couldn't be shared."
+                            }
+                        } else {
+                            val result = PostsRepository.createRepost(sourcePostId, commentary, visibility)
+                            if (result.isSuccess) {
+                                Toast.makeText(context, "Video reposted to your feed.", Toast.LENGTH_SHORT).show()
+                                onDismiss()
+                            } else errorMessage = "Video couldn't be reposted. Check the original post's audience."
+                        }
+                        isSending = false
+                    }
+                }
+            ) {
+                if (isSending) CircularProgressIndicator(Modifier.height(18.dp), strokeWidth = 2.dp)
+                else Text(if (mode == "chat") "Send" else "Repost")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}
+
+@Composable
+internal fun NexoShortVideoReportDialog(
+    item: NexoShortVideoItem,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var reason by remember(item.videoAttachmentId) { mutableStateOf("spam") }
+    var details by remember(item.videoAttachmentId) { mutableStateOf("") }
+    var reasonMenu by remember(item.videoAttachmentId) { mutableStateOf(false) }
+    var isSending by remember(item.videoAttachmentId) { mutableStateOf(false) }
+    var errorMessage by remember(item.videoAttachmentId) { mutableStateOf<String?>(null) }
+
+    val reasons = listOf(
+        "spam" to "Spam or misleading",
+        "harassment" to "Harassment or bullying",
+        "hate" to "Hate or discrimination",
+        "violence" to "Violence or dangerous content",
+        "sexual_content" to "Sexual content",
+        "scam" to "Scam or fraud",
+        "misinformation" to "Misinformation",
+        "other" to "Other"
+    )
+
+    AlertDialog(
+        onDismissRequest = { if (!isSending) onDismiss() },
+        title = { Text("Report video") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("Reports are private and reviewed by NEXO moderators.")
+                OutlinedButton(onClick = { reasonMenu = true }) {
+                    Text(reasons.first { it.first == reason }.second)
+                }
+                DropdownMenu(expanded = reasonMenu, onDismissRequest = { reasonMenu = false }) {
+                    reasons.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option.second) },
+                            onClick = { reason = option.first; reasonMenu = false }
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = details,
+                    onValueChange = { details = it.take(1000) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Additional details (optional)") },
+                    minLines = 2,
+                    maxLines = 4
+                )
+                errorMessage?.let { Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !isSending,
+                onClick = {
+                    scope.launch {
+                        isSending = true
+                        val result = ShortVideoRepository.submitReport(
+                            postId = item.videoPostId,
+                            attachmentId = item.videoAttachmentId,
+                            reason = reason,
+                            details = details
+                        )
+                        if (result.isSuccess) {
+                            Toast.makeText(context, "Report submitted. Thank you.", Toast.LENGTH_SHORT).show()
+                            onDismiss()
+                        } else {
+                            errorMessage = if (result.exceptionOrNull()?.message.orEmpty().contains("already reported", true)) {
+                                "You've already reported this video."
+                            } else {
+                                "Your report couldn't be submitted. Please try again."
+                            }
+                        }
+                        isSending = false
+                    }
+                }
+            ) {
+                if (isSending) CircularProgressIndicator(Modifier.height(18.dp), strokeWidth = 2.dp)
+                else Text("Submit report")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isSending) { Text("Cancel") }
+        }
+    )
+}
