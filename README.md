@@ -368,13 +368,44 @@ This README is the authoritative, continuously updated implementation ledger and
 
 A build is not considered a completed milestone until its README entry is committed. A failed build must also be recorded with its run number, relevant errors, fix and retry status before continuing.
 
-## Current PR #2 validation checkpoint — 3 December 2026
+## Main-branch development checkpoint — 3 December 2026
 
-- PR: [#2 — Add app-wide diagnostics and improve call/realtime tracing](https://github.com/djashiq94/NEXO-Android/pull/2), branch `feature/app-wide-diagnostics-and-call-fixes`, targeting `main`.
-- Current candidate: commit `5f7d1b52392377d0c62b911536028551b20ee877`; Android version `0.2.3`, versionCode `5`.
-- Supabase audit migration and actor/time index migration have been applied and smoke-tested. The audit table is RLS-protected and stores metadata only.
-- PR is open and currently reported mergeable. No GitHub Actions run was returned for the current head commit at the time of this checkpoint; therefore there is **no verified APK/build result yet**.
-- The README previously showed stale top-level version/branch metadata; this checkpoint corrects it. This documentation update does not claim the Android build succeeded.
+- **Development branch policy:** `main` is the only active development and integration branch. Make all future source, SQL migration, workflow and README commits directly on `main`. Do not create or continue feature branches or PR-based implementation unless the user explicitly changes this policy.
+- **PR #2:** [Merged](https://github.com/djashiq94/NEXO-Android/pull/2) into `main` after two successful APK builds of its exact head commit.
+- **Merge commit:** `746ad0be8e36a83e9883f478cf5616a2c07f8891`.
+- **Merged source commit:** `576cf9e3bbdb40020f7b395c23b9f9c97edfdc80`.
+- **Android app version:** 0.2.3, versionCode 5.
+- **Supabase:** diagnostic audit migrations were previously applied and smoke-tested; the audit table is RLS-protected and stores metadata only.
+- The old feature branch may remain visible in GitHub, but it is no longer the development target. All new work must go to `main`.
+
+### Successful build ledger — 3 December 2026
+
+| Workflow | Branch / commit | Result | APK artifact |
+|---|---|---|---|
+| [#524](https://github.com/djashiq94/NEXO-Android/actions/runs/47018503487) | feature branch / `576cf9e3` | Success | `NEXO-debug-APK`, artifact ID `15678640560` |
+| [#525](https://github.com/djashiq94/NEXO-Android/actions/runs/47018513579) | feature branch / `576cf9e3` | Success | `NEXO-debug-APK`, artifact ID `15678343772` |
+
+Both green runs built the same exact source commit. Their APK artifacts were confirmed present and unexpired at the time of this README update. The merged commit on `main` is now being built separately by workflow #526; do not treat the feature-branch builds as proof of the merge commit until #526 finishes.
+
+### Changes included in the green candidate
+
+1. Removed six duplicate copies of Settings notification/helper composables, retaining one complete helper set.
+2. Added persistent app-wide diagnostic event recording with action IDs, timing, expected-event tracking, credential redaction and export.
+3. Added app lifecycle, navigation, call-start, permission, session-creation, incoming-call, message-send and typing-channel instrumentation.
+4. Added metadata-only database audit repository and Settings report integration.
+5. Added Supabase diagnostic audit migrations and actor/time index migration; audit table uses RLS and records changed-column metadata, not row values or message content.
+6. Added best-effort filtered SDK/network logcat capture to diagnostics export.
+7. Added local and remote call media diagnostic instrumentation; remote RealtimeKit event listener API was aligned sufficiently for the two green builds to compile.
+8. Updated the build version to 0.2.3 / versionCode 5.
+
+### Known limitations and next steps
+
+- A green Android build proves compilation and APK packaging, not that microphone/camera controls, mixed Wi-Fi/cellular calls, live typing, homepage like/comment notifications or real-time push notifications work at runtime.
+- The next test gate is to install the APK built from the merged `main` commit, then validate the media, network, typing and notification issues separately using the diagnostics report.
+- Expand diagnostic coverage systematically across remaining clickable controls and repository/database write paths. Keep report content free of message bodies and secrets.
+- Verify own-user audit visibility and cross-user RLS isolation; add audit triggers for future public tables in their migrations.
+- Maintain the user's requested single-branch workflow: work directly on `main`, run Actions, inspect logs and artifacts, and update this README after every successful build before starting another implementation batch.
+- Record every failed build with its run number, exact compiler/Gradle error, corrective commit and retry outcome. Never report a build or runtime fix as successful without evidence.
 
 ### Implemented in PR #2 source (build/runtime validation pending)
 
