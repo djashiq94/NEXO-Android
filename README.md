@@ -6,7 +6,7 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 |---|---|
 | Android package | `com.nexo.community` |
 | Android SDK | compile 37 / target 35; minimum 26 |
-| App version | `0.2.3+566` (versionCode 566; main-branch build #566 verified) |
+| App version | `0.2.3+567` (versionCode 567; main-branch build #567 verified) |
 | Language / UI | Kotlin 2.x project, Jetpack Compose, Material 3 |
 | Backend | Supabase (Postgres, Auth, Storage, Realtime, Edge Functions) |
 | Firebase | Firebase Cloud Messaging integration with queued server delivery, multi-device registration, and device unregistration before sign-out |
@@ -763,3 +763,22 @@ The exact-post scroll offset was also corrected from 4 to 5 fixed feed items (pl
 - Remaining runtime verification: test likes/comments and their inbox/FCM notifications across two accounts; verify real-time delivery and tap routing in foreground/background; verify typing indicators in both directions and eliminate duplicate subscription timeouts; test RealtimeKit microphone/camera controls and remote media on two devices; test mixed Wi-Fi/cellular calling; inspect why the diagnostics report did not load database-audit rows.
 - Diagnostic correction queued for the next Android source change: successful call-session start/join responses return a participant token but intentionally omit a `success` property. The current Android logger prints `success=false` from the absent nullable field while correctly accepting the token. Update the diagnostic wording to distinguish an omitted server flag from an accepted token response, and propagate coroutine cancellation instead of logging a Compose-scope cancellation as a failed incoming-call query.
 - Historical source note: the separate full Master Development Report and the original full-length requirements transcripts were not available in the Library search during this checkpoint. This README and retrievable prior-conversation summaries remain the accessible project record; no missing requirements are inferred here.
+
+
+### Call diagnostics correction — build #567 — 3 December 2026
+
+- Workflow: [#567](https://github.com/djashiq94/NEXO-Android/actions/runs/47047858283)
+- Source commit: `e2efe3c254549b7493b22fa64e762d60c832cfdc`; branch: `main`; app version `0.2.3+567`; versionCode `567`.
+- Workflow result: **success**. Android/Kotlin build, ABI APK preparation, in-app updater publication, build-log upload and universal APK upload all completed.
+- Build output: `BUILD SUCCESSFUL in 2m 7s`.
+- In-app updater: all four ABI APKs uploaded and the public manifest was read back successfully as versionCode 567 with four variants:
+  | ABI | APK size (bytes) | Result |
+  |---|---:|---|
+  | `arm64-v8a` | 39,546,142 | Uploaded |
+  | `armeabi-v7a` | 37,733,140 | Uploaded |
+  | `x86` | 39,464,940 | Uploaded |
+  | `x86_64` | 40,888,323 | Uploaded |
+- GitHub artifacts: `NEXO-debug-APK` ID `15690558808` (55,913,190-byte artifact ZIP); `NEXO-build-log` ID `15692261174`; `NEXO-dependency-report` ID `15690668479`. All were present and unexpired at verification.
+- Android source correction: the call-session response model now distinguishes an omitted server `success` field from an explicit false value, while continuing to accept a non-empty participant auth token. Coroutine cancellation in the incoming-call query is rethrown/recorded as cancellation rather than being misreported as an ordinary backend query failure.
+- Verification boundary: CI compilation, ABI uploads and manifest publication passed. No new call runtime test was supplied for this build. This build contains no notification feature implementation changes and does not close notification acceptance testing.
+- Next: complete the notification system audit, move Alerts from the More dropdown to a dedicated top-app-bar bell with unread badge, and verify event creation, realtime in-app updates, FCM delivery and notification tap routing across two accounts/devices.
