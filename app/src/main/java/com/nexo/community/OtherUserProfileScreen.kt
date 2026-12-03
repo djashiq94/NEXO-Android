@@ -1245,15 +1245,18 @@ fun OtherUserProfileScreen(
                                 if (member.canViewFriendList) add("friends" to "Friends")
                                 add("about" to "About")
                             }
+                            val activeProfileSection =
+                                if (selectedProfileSection == "friends" && !member.canViewFriendList) "posts"
+                                else selectedProfileSection
                             ScrollableTabRow(
                                 selectedTabIndex = profileSections.indexOfFirst {
-                                    it.first == selectedProfileSection
+                                    it.first == activeProfileSection
                                 }.coerceAtLeast(0),
                                 edgePadding = 0.dp
                             ) {
                                 profileSections.forEach { (section, label) ->
                                     Tab(
-                                        selected = selectedProfileSection == section,
+                                        selected = activeProfileSection == section,
                                         onClick = { selectedProfileSection = section },
                                         text = { Text(label) }
                                     )
@@ -1261,7 +1264,7 @@ fun OtherUserProfileScreen(
                             }
                             Spacer(Modifier.height(14.dp))
 
-                            when (selectedProfileSection) {
+                            when (activeProfileSection) {
                                 "posts" -> NexoProfileTimeline(
                                     memberUserId = member.userId,
                                     isOwnProfile = false

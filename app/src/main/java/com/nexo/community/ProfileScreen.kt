@@ -381,11 +381,12 @@ fun ProfileScreen(
                                 )
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    horizontalArrangement = Arrangement.SpaceEvenly,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    OwnProfileDetail("Friends", profileCounts?.friendsCount?.toString() ?: "—")
-                                    OwnProfileDetail("Followers", profileCounts?.followersCount?.toString() ?: "—")
-                                    OwnProfileDetail("Following", profileCounts?.followingCount?.toString() ?: "—")
+                                    ProfileStatistic(profileCounts?.friendsCount, "Friends", onOpenFriends)
+                                    ProfileStatistic(profileCounts?.followersCount, "Followers")
+                                    ProfileStatistic(profileCounts?.followingCount, "Following")
                                 }
                                 Button(
                                     onClick = onOpenFriends,
