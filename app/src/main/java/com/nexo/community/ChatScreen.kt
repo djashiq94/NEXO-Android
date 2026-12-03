@@ -503,7 +503,8 @@ fun ChatScreen(
     onBack: () -> Unit,
     isGroupConversation: Boolean = false,
     otherUserId: String? = null,
-    isBroadcastChannel: Boolean = false
+    isBroadcastChannel: Boolean = false,
+    onOpenPost: (String) -> Unit = {}
 ) {
     val messages = remember(conversationId) {
         mutableStateListOf<NexoMessageRow>()
@@ -2297,6 +2298,22 @@ fun ChatScreen(
                             val isMine =
                                 message.senderId == currentUserId
 
+                            val sharedPostId = message.body
+                                ?.takeIf { it.startsWith(NEXO_POST_SHARE_PREFIX) }
+                                ?.removePrefix(NEXO_POST_SHARE_PREFIX)
+                                ?.takeIf { id ->
+                                    id.matches(Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"))
+                                }
+                            var sharedPostPreview by remember(message.id) { mutableStateOf<NexoPost?>(null) }
+                            var sharedPostLoaded by remember(message.id) { mutableStateOf(false) }
+                            LaunchedEffect(sharedPostId) {
+                                if (sharedPostId != null) {
+                                    val result = PostsRepository.loadNotificationPost(sharedPostId)
+                                    sharedPostPreview = result.getOrNull()
+                                    sharedPostLoaded = true
+                                }
+                            }
+
                             val receipt =
                                 if (isMine) {
                                     messageReceipts[message.id]
@@ -2410,6 +2427,59 @@ fun ChatScreen(
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
                                         )
+                                    } else if (sharedPostId != null) {
+                                        Card(
+                                            modifier = Modifier.fillMaxWidth().clickable {
+                                                if (sharedPostPreview != null) onOpenPost(sharedPostId)
+                                            },
+                                            colors = CardDefaults.cardColors(
+                                                containerColor = if (isMine) Color.White.copy(alpha = 0.12f)
+                                                else MaterialTheme.colorScheme.surfaceVariant
+                                            )
+                                        ) {
+                                            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                Text(
+                                                    "Shared a NEXO post",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = if (isMine) Color.White else MaterialTheme.colorScheme.primary
+                                                )
+                                                when {
+                                                    sharedPostPreview != null -> {
+                                                        Text(
+                                                            sharedPostPreview?.authorName?.ifBlank { "NEXO member" } ?: "NEXO member",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = if (isMine) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                        Text(
+                                                            sharedPostPreview?.content.orEmpty().ifBlank { "Photo or video post" },
+                                                            style = MaterialTheme.typography.bodyMedium,
+                                                            color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface,
+                                                            maxLines = 4
+                                                        )
+                                                        Text(
+                                                            "Tap to open post",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = if (isMine) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.primary
+                                                        )
+                                                    }
+                                                    sharedPostLoaded -> Text(
+                                                        "This post is no longer available to you.",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = if (isMine) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                    else -> Row(verticalAlignment = Alignment.CenterVertically) {
+                                                        CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                                                        Spacer(Modifier.width(8.dp))
+                                                        Text(
+                                                            "Checking post availability…",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
                                     } else if (!message.body.isNullOrBlank()) {
                                         val messageBody = message.body.orEmpty()
                                         Text(
