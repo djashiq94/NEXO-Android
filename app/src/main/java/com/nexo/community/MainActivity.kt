@@ -62,6 +62,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        NexoDiagnostics.initialize(applicationContext, packageManager.getPackageInfo(packageName, 0).versionName ?: "unknown")
         handleAuthIntent(intent)
         notificationConversationId.value = intent.getStringExtra("conversation_id")
 
@@ -202,10 +203,12 @@ private fun NexoApp(
 
                 Lifecycle.Event.ON_START -> {
                     appInForeground = true
+                    NexoDiagnostics.record("app_foreground")
                 }
 
                 Lifecycle.Event.ON_STOP -> {
                     appInForeground = false
+                    NexoDiagnostics.record("app_background")
                 }
 
                 else -> Unit
@@ -222,6 +225,10 @@ private fun NexoApp(
     val systemDark = isSystemInDarkTheme()
 
     var selected by remember { mutableStateOf(Tab.Home) }
+
+    LaunchedEffect(selected) {
+        NexoDiagnostics.record("screen_visible", "screen=${selected.name}")
+    }
 
     // Notification taps must open the Messages tab before its inbox can
     // resolve the target conversation, including when the app was on Home.
@@ -663,12 +670,16 @@ private fun NexoApp(
                                 moreMenuExpanded = moreMenuExpanded,
                                 onMoreMenuExpandedChange = { moreMenuExpanded = it },
                                 onSearch = {
+                                    val actionId = NexoDiagnostics.beginAction("TopBar", "Search")
+                                    NexoDiagnostics.actionResult(actionId, "navigated", "destination=Discover")
                                     selected = Tab.Discover
                                     editingProfile = false
                                     editingPrivacySettings = false
                                     selectedMemberUserId = null
                                 },
                                 onNavigate = { destination ->
+                                    val actionId = NexoDiagnostics.beginAction("Navigation", "Open tab")
+                                    NexoDiagnostics.actionResult(actionId, "navigated", "destination=${destination.name}")
                                     selected = destination
                                     moreMenuExpanded = false
                                     editingProfile = false

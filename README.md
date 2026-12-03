@@ -6,16 +6,16 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 |---|---|
 | Android package | `com.nexo.community` |
 | Android SDK | compile 37 / target 35; minimum 26 |
-| App version | `0.2.2` (versionCode 4) |
+| App version | `0.2.3` (versionCode 5; branch build not yet verified) |
 | Language / UI | Kotlin 2.x project, Jetpack Compose, Material 3 |
 | Backend | Supabase (Postgres, Auth, Storage, Realtime, Edge Functions) |
 | Firebase | Firebase Cloud Messaging integration with queued server delivery, multi-device registration, and device unregistration before sign-out |
-| Development branch | `main` only |
+| Development branch | `feature/app-wide-diagnostics-and-call-fixes` (PR #2 targeting `main`) |
 | Build validation | GitHub Actions — Android debug APK |
 
 ## Development rules
 
-1. Work directly on `main`. Do not create feature branches or pull requests unless the owner explicitly asks.
+1. Continue from the currently agreed development branch. Use a feature branch and pull request for cross-cutting changes; do not merge until the Android build is green and review blockers are resolved.
 2. Work in small, reviewable increments. Each meaningful code change must trigger the Android GitHub Actions build.
 3. Do not call a task complete until the relevant build is green and its database/API behavior has been verified where possible.
 4. Inspect the current source, live Supabase schema, RLS, grants, functions and storage policies before changing a feature.
@@ -24,7 +24,7 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 7. Keep database migrations in source control and reconcile migration history with the live database before further schema changes.
 8. Never put Supabase service-role/secret keys or other credentials in Android code, Git, logs or documentation.
 9. Do not weaken RLS or broaden table grants just to make a client request work. Audit authorization at the database boundary.
-10. Update this README and the development checklist after each completed milestone.
+10. **After every successful GitHub Actions workflow build, update this README before moving to the next implementation step.** Record the workflow run number and result, commit/branch, app version, every change/addition included in that build, migrations/backend changes and verification evidence, known limitations, runtime tests still pending, and the complete remaining/future plan. Never label planned or unverified work as completed. If a build fails, record the failure and fix; do not publish a success entry.
 
 ## Current implementation
 - Messaging inbox controls added in source: server-paged inbox/archive membership retrieval, per-member archive/unarchive and mark-unread RPCs, unread-marker persistence, and conversation/recent-message search. Build verification passed in #245; two-account runtime verification remains pending.
@@ -346,3 +346,74 @@ This README is the current working roadmap and implementation ledger. Restrict f
 - Android app version `0.2.2` (versionCode 4) adds read-only local participant diagnostics to the existing call flow. It records RealtimeKit audio/video enabled states and the SDK-reported microphone/camera permission states after listener registration, SDK initialization, and room join.
 - `RtkSelfEventListener` records `onAudioUpdate` and `onVideoUpdate` callbacks, followed by a fresh state snapshot. This is diagnostic instrumentation only: it does not replace the vendor UI, invoke media toggles, change participant permissions, or modify call-session backend behavior.
 - The purpose is to distinguish an SDK media-state transition from a UI control that receives a tap but produces no SDK state update. No cause or fix is claimed until both phones are tested with the diagnostic build.
+
+
+### App-wide diagnostics and call investigation — 3 December 2026
+- Android app version `0.2.3` (versionCode 5) adds a persistent, metadata-only diagnostic event recorder with action IDs, operation timing, expected-event timeouts, screen/app lifecycle events, call backend/permission events, message-send RPC results, and typing-channel subscription/broadcast events.
+- The Settings diagnostics report includes recent database audit metadata from `public.nexo_diagnostic_audit`. Supabase RLS restricts reads to the authenticated actor. The audit records table name, operation, changed column names, transaction ID and timestamp only; it does not store row values or message contents.
+- The audit trigger is attached to the 141 existing public tables. Writes without an authenticated `auth.uid()` (such as service-role/background writes) are not included. Future tables need the audit trigger added in their migration.
+- Initial UI instrumentation does not yet cover every interactive control. Missing-event alerts are generated only for expected events registered by instrumented flows.
+- Call diagnostics now observe both local media state and remote participant audio/video state. The call UI is not being replaced or force-toggled until device traces identify whether taps fail before SDK state changes or media publication.
+
+
+## Mandatory build-by-build development record
+
+This README is the authoritative, continuously updated implementation ledger and roadmap. It must be updated **after every successful Android GitHub Actions build**, not only at the end of a large feature. Each successful-build entry must include:
+- GitHub Actions run number, run URL when available, result, commit SHA, branch, app version/versionCode, and APK artifact status.
+- Every code, UI, repository, database, migration, Edge Function, configuration, and documentation change included in that build.
+- What was actually validated (compile, APK packaging, migration/catalog checks, smoke tests, device tests) and what was not.
+- Known bugs, incomplete coverage, limitations, and any regression found.
+- Remaining work and the next implementation steps, including future plans. Keep future plans explicitly marked **planned**, never **implemented**.
+- Any changes to previously recorded requirements or decisions, with the reason and verification.
+
+A build is not considered a completed milestone until its README entry is committed. A failed build must also be recorded with its run number, relevant errors, fix and retry status before continuing.
+
+## Current PR #2 validation checkpoint — 3 December 2026
+
+- PR: [#2 — Add app-wide diagnostics and improve call/realtime tracing](https://github.com/djashiq94/NEXO-Android/pull/2), branch `feature/app-wide-diagnostics-and-call-fixes`, targeting `main`.
+- Current candidate: commit `5f7d1b52392377d0c62b911536028551b20ee877`; Android version `0.2.3`, versionCode `5`.
+- Supabase audit migration and actor/time index migration have been applied and smoke-tested. The audit table is RLS-protected and stores metadata only.
+- PR is open and currently reported mergeable. No GitHub Actions run was returned for the current head commit at the time of this checkpoint; therefore there is **no verified APK/build result yet**.
+- The README previously showed stale top-level version/branch metadata; this checkpoint corrects it. This documentation update does not claim the Android build succeeded.
+
+### Implemented in PR #2 source (build/runtime validation pending)
+
+1. Persistent local diagnostic event history with action IDs, operation timing, expected-event timeout tracking, redaction, and report export.
+2. App foreground/background and selected-screen/navigation events.
+3. Call-start, permission, backend-session, and incoming-call diagnostic events.
+4. Message-send RPC outcome, duration, and metadata-only database-operation events.
+5. Typing-channel subscription, incoming typing broadcast, and outgoing broadcast success/failure events.
+6. Remote RealtimeKit participant audio/video/screen-share state callbacks, alongside the existing local participant media-state snapshots.
+7. A diagnostics repository and Settings report integration for the current authenticated user's recent database audit metadata.
+8. Metadata-only Supabase audit triggers on the 141 public tables existing when the migration ran; current-user read access is constrained by RLS.
+9. Android version updated to 0.2.3 / versionCode 5.
+
+### Known limitations and risks to resolve
+
+- The current instrumentation does **not** capture every clickable control or every repository/database operation. The report states this limitation honestly. Broad control/repository coverage remains planned.
+- Expected-event timeout alerts exist only for events explicitly registered by instrumented flows.
+- Service-role/background writes without an authenticated `auth.uid()` are excluded from the user-scoped audit table. Any future public table needs the audit trigger added in its migration.
+- Filtered RealtimeKit/networking logcat export has now been restored in source as a best-effort diagnostic section. It filters to SDK/network-related lines, redacts JWT/credential-like values, limits output, and reports unavailable access without interrupting the app. This restoration is not yet build-verified.
+- RealtimeKit remote listener API compatibility with the pinned Android SDK 3.2.0 has not yet been confirmed by a successful Android compile.
+- The known call microphone/camera controls, cross-network socket failure, typing indication, homepage like/comment alerts, and real-time push delivery remain runtime issues until independently diagnosed and verified. Do not assume they share one cause.
+
+### Next implementation and verification plan
+
+1. **Build gate:** obtain a fresh Android GitHub Actions run for PR #2; resolve all Kotlin/API/Gradle errors on this branch and repeat until the build is green. Do not merge or distribute an APK before this gate passes.
+2. **Preserve diagnostics:** inspect and, where safe, restore the prior filtered SDK/network log capture; verify redaction and confirm diagnostics failures cannot interrupt app functionality.
+3. **Complete instrumentation:** create a screen/control inventory and systematically instrument every user-action entry point and every database/repository write path. Each tap should have a correlated action ID, operation start/result, DB audit correlation where applicable, and expected-event timeout only when an event is genuinely expected. Record intentionally uninstrumented platform/vendor controls as explicit limitations.
+4. **Calling diagnosis:** use the next verified APK on both phones. Trace microphone and camera taps separately; compare local state callbacks with remote participant publication/subscription events. Fix only the failing layer established by the traces; do not force-enable media or replace vendor controls without evidence.
+5. **Network diagnosis:** investigate the Wi-Fi-to-cellular socket/WebSocket failure separately from same-network call media behavior. Preserve the already observed distinction that both phones connected on cellular, while mixed Wi-Fi/cellular failed.
+6. **Typing diagnosis:** verify subscription readiness, private-channel authorization, broadcast send/receive and UI state update independently on two accounts.
+7. **Notifications diagnosis:** separately verify homepage like/comment notification creation, notification-list refresh/realtime events, FCM queue/worker delivery, device token registration, Android notification permission/channel and foreground/background delivery.
+8. **Database audit coverage:** verify the audit records for each instrumented user write, own-user RLS visibility, no cross-user visibility, and correct operation/changed-column metadata. Add triggers for any future public tables in their own migrations.
+9. **Consolidated acceptance:** complete two-account/two-device tests for calling, typing, notifications, messaging and audit privacy. Distinguish build success from runtime acceptance in every report.
+10. **After each green build:** append a dated build entry with the full change list, exact run/commit/version, test evidence, unresolved issues and updated future plan, then commit the README update before starting the next batch.
+
+
+### Pre-build source follow-up — 3 December 2026
+
+- Restored the filtered RealtimeKit/networking SDK logcat section to the app-wide diagnostics export. The helper is best-effort: it filters relevant SDK/network lines, redacts JWT and credential-like values, limits the exported lines, and records an unavailable-access event if Android denies logcat access. It must not interrupt app functionality.
+- Updated `.github/workflows/android-debug.yml` so pushes to `feature/**` branches also run the Android debug build; the existing `main` push, PR-to-main and manual workflow triggers remain.
+- Corrected the README's top-level version and branch metadata to match the 0.2.3 / versionCode 5 PR candidate and added the mandatory build-by-build ledger policy and detailed future plan.
+- These are source/documentation/CI changes only. They are **not yet build-verified**. The first successful run must be recorded below with its exact run number, commit SHA, artifact status and full validation results.

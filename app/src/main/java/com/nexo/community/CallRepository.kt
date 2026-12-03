@@ -9,7 +9,9 @@ import android.os.Build
 import android.util.Log
 import com.cloudflare.realtimekit.RealtimeKitClient
 import com.cloudflare.realtimekit.RtkMeetingRoomEventListener
-import com.cloudflare.realtimekit.RtkSelfEventListener
+import com.cloudflare.realtimekit.self.RtkSelfEventListener
+import com.cloudflare.realtimekit.participants.RtkParticipantsEventListener
+import com.cloudflare.realtimekit.participants.RtkRemoteParticipant
 import com.cloudflare.realtimekit.errors.MeetingError
 import com.cloudflare.realtimekit.meta.SocketConnectionState
 import com.cloudflare.realtimekit.meta.SocketState
@@ -83,6 +85,10 @@ object CallRepository {
         conversationId: String? = null,
         callType: String? = null
     ): NexoCallResult {
+        val diagnosticActionId = NexoDiagnostics.beginAction("CallRepository", "Supabase call-session $action")
+        val operationStartedAt = android.os.SystemClock.elapsedRealtime()
+        NexoDiagnostics.operationStarted(diagnosticActionId, "edge_function", "nexo-call-session/$action")
+        NexoDiagnostics.expect(diagnosticActionId, "backend_response", 30000L)
         CallDiagnostics.record("backend_${action}_started", "Calling Supabase call-session function.")
         return try {
             val response = NexoSupabase.client.functions.invoke(
@@ -98,9 +104,13 @@ object CallRepository {
                 response.bodyAsText()
             )
             if (!payload.error.isNullOrBlank()) {
+                NexoDiagnostics.received(diagnosticActionId, "backend_response", "success=false; duration_ms=${android.os.SystemClock.elapsedRealtime() - operationStartedAt}")
+                NexoDiagnostics.actionResult(diagnosticActionId, "rejected", "duration_ms=${android.os.SystemClock.elapsedRealtime() - operationStartedAt}")
                 CallDiagnostics.record("backend_${action}_rejected", "Server returned a call error: ${payload.error}")
                 NexoCallResult(success = false, error = payload.error)
             } else {
+                NexoDiagnostics.received(diagnosticActionId, "backend_response", "success=${payload.success == true}; duration_ms=${android.os.SystemClock.elapsedRealtime() - operationStartedAt}")
+                NexoDiagnostics.actionResult(diagnosticActionId, if (payload.success == true || !payload.authToken.isNullOrBlank()) "succeeded" else "unexpected_response", "duration_ms=${android.os.SystemClock.elapsedRealtime() - operationStartedAt}")
                 CallDiagnostics.record("backend_${action}_succeeded", "success=${payload.success == true}; token_present=${!payload.authToken.isNullOrBlank()}; call_type=${payload.callType.orEmpty()}")
                 NexoCallResult(
                     success = payload.success == true || !payload.authToken.isNullOrBlank(),
@@ -111,6 +121,8 @@ object CallRepository {
             }
         } catch (error: Exception) {
             Log.e("NEXO_CALL", "Call API action failed: $action", error)
+            NexoDiagnostics.received(diagnosticActionId, "backend_response", "exception=true; duration_ms=${android.os.SystemClock.elapsedRealtime() - operationStartedAt}")
+            NexoDiagnostics.actionResult(diagnosticActionId, "failed", "duration_ms=${android.os.SystemClock.elapsedRealtime() - operationStartedAt}")
             CallDiagnostics.record("backend_${action}_exception", "Supabase call-session request threw an exception.", error)
             NexoCallResult(
                 success = false,
@@ -139,7 +151,11 @@ object CallRepository {
         invoke(action = "end", callId = callId)
 
     suspend fun loadIncomingCall(conversationId: String): NexoCallSessionRow? {
-        val userId = MessagingRepository.currentUserId() ?: return null
+        val diagnosticActionId = NexoDiagnostics.beginAction("CallRepository", "Load incoming call")
+        val userId = MessagingRepository.currentUserId() ?: run {
+            NexoDiagnostics.actionResult(diagnosticActionId, "skipped", "reason=not_authenticated")
+            return null
+        }
         return try {
             val invitations = NexoSupabase.client.postgrest
                 .from("call_participants")
@@ -154,7 +170,10 @@ object CallRepository {
                 .decodeList<NexoCallParticipantRow>()
 
             val callIds = invitations.map { it.callId }.distinct()
-            if (callIds.isEmpty()) return null
+            if (callIds.isEmpty()) {
+                NexoDiagnostics.actionResult(diagnosticActionId, "completed_no_invitation")
+                return null
+            }
 
             NexoSupabase.client.postgrest
                 .from("call_sessions")
@@ -174,8 +193,10 @@ object CallRepository {
                         java.time.Instant.parse(it.createdAt)
                             .isAfter(java.time.Instant.now().minusSeconds(90))
                     }.getOrDefault(false)
-                }
-        } catch (_: Exception) {
+                }.also { NexoDiagnostics.actionResult(diagnosticActionId, if (it == null) "completed_no_recent_call" else "completed_call_found") }
+        } catch (error: Exception) {
+            NexoDiagnostics.actionResult(diagnosticActionId, "failed", "query=call_invitations_or_sessions")
+            NexoDiagnostics.record("incoming_call_query_failed", "Unable to load incoming call metadata.", error)
             null
         }
     }
@@ -288,6 +309,25 @@ fun launchNexoRealtimeKitMeeting(
         }
     )
     recordLocalMediaSnapshot(uiKit.meeting, "listener_registered")
+
+    // Observe the other endpoint separately from local media. This distinguishes
+    // a local mute/control failure from a remote participant publishing no track.
+    uiKit.meeting.addParticipantsEventListener(
+        object : RtkParticipantsEventListener {
+            override fun onAudioUpdate(participant: RtkRemoteParticipant, isEnabled: Boolean) {
+                CallDiagnostics.record("remote_audio_update", "enabled=$isEnabled")
+            }
+
+            override fun onVideoUpdate(participant: RtkRemoteParticipant, isEnabled: Boolean) {
+                CallDiagnostics.record("remote_video_update", "enabled=$isEnabled")
+            }
+
+            override fun onScreenShareUpdate(participant: RtkRemoteParticipant, isEnabled: Boolean) {
+                CallDiagnostics.record("remote_screen_share_update", "enabled=$isEnabled")
+            }
+        }
+    )
+    CallDiagnostics.record("remote_media_listener_registered")
 
     val endReported = AtomicBoolean(false)
     val finishCall = {

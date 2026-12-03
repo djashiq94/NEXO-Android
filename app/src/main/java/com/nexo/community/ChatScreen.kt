@@ -694,6 +694,7 @@ fun ChatScreen(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var isStartingCall by remember(conversationId) { mutableStateOf(false) }
+    var callDiagnosticActionId by remember(conversationId) { mutableStateOf<String?>(null) }
     var incomingCall by remember(conversationId) { mutableStateOf<NexoCallSessionRow?>(null) }
     var pendingCallAction by remember(conversationId) { mutableStateOf<PendingCallAction?>(null) }
 
@@ -746,6 +747,7 @@ fun ChatScreen(
                 PackageManager.PERMISSION_GRANTED
 
         if (!microphoneGranted || !cameraGranted) {
+            callDiagnosticActionId?.let { NexoDiagnostics.actionResult(it, "blocked", "microphone_granted=$microphoneGranted; camera_granted=$cameraGranted") }
             isStartingCall = false
             errorMessage = if (pending.callType == "video") {
                 "Camera and microphone access are needed for a video call. Allow both in app permissions and try again."
@@ -760,6 +762,7 @@ fun ChatScreen(
             errorMessage = null
             android.util.Log.i("NEXO_CALL", "Starting call after permission approval.")
             CallDiagnostics.record("call_permission_result", "Permissions granted; action=${pending.action}; call_type=${pending.callType}.")
+            callDiagnosticActionId?.let { NexoDiagnostics.record("permission_result", "action_id=$it; microphone_granted=$microphoneGranted; camera_granted=$cameraGranted") }
             val result = when (pending.action) {
                 "start" -> CallRepository.startCall(conversationId, pending.callType)
                 "join" -> {
@@ -774,10 +777,12 @@ fun ChatScreen(
             }
             if (result.success) {
                 CallDiagnostics.record("call_backend_action_completed", "action=${pending.action}; success=true; call_type=${result.callType.orEmpty()}.")
+                callDiagnosticActionId?.let { NexoDiagnostics.received(it, "call_backend_action_completed", "success=true") }
                 if (pending.action == "join") incomingCall = null
                 openCallUi(result)
             } else {
                 CallDiagnostics.record("call_backend_action_failed", "action=${pending.action}; error=${result.error.orEmpty()}")
+                callDiagnosticActionId?.let { NexoDiagnostics.actionResult(it, "failed", "backend_action=${pending.action}") }
                 errorMessage = result.error ?: if (pending.action == "join") {
                     "Unable to join the call."
                 } else {
@@ -790,6 +795,9 @@ fun ChatScreen(
 
     fun requestCallAccess(action: String, type: String, callId: String? = null) {
         if (isStartingCall || pendingCallAction != null) return
+        val diagnosticActionId = NexoDiagnostics.beginAction("Chat", "$action $type call")
+        callDiagnosticActionId = diagnosticActionId
+        NexoDiagnostics.expect(diagnosticActionId, "call_backend_action_completed", 25000L)
         val requiredPermissions = if (type == "video") {
             arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA)
         } else {
@@ -815,10 +823,12 @@ fun ChatScreen(
                 pendingCallAction = null
                 if (result.success) {
                     CallDiagnostics.record("call_backend_action_completed", "action=$action; success=true; call_type=${result.callType.orEmpty()}.")
+                    callDiagnosticActionId?.let { NexoDiagnostics.received(it, "call_backend_action_completed", "success=true") }
                     if (action == "join") incomingCall = null
                     openCallUi(result)
                 } else {
                     CallDiagnostics.record("call_backend_action_failed", "action=$action; error=${result.error.orEmpty()}")
+                    callDiagnosticActionId?.let { NexoDiagnostics.actionResult(it, "failed", "backend_action=$action") }
                     errorMessage = result.error ?: "Unable to continue the call."
                 }
                 isStartingCall = false
@@ -1539,6 +1549,8 @@ fun ChatScreen(
     LaunchedEffect(conversationId, currentUserId, isBroadcastChannel) {
         if (isBroadcastChannel) return@LaunchedEffect
         val myUserId = currentUserId ?: return@LaunchedEffect
+        val typingTraceId = NexoDiagnostics.beginAction("Chat", "Subscribe typing realtime channel")
+        NexoDiagnostics.expect(typingTraceId, "typing_channel_subscribed", 15000L)
         val channel = NexoSupabase.client.channel("nexo:typing:$conversationId") {
             isPrivate = true
             broadcast {
@@ -1548,6 +1560,7 @@ fun ChatScreen(
         val collector = launch {
             channel.broadcastFlow<NexoTypingPayload>("typing").collect { payload ->
                 if (payload.userId != myUserId) {
+                    NexoDiagnostics.record("typing_event_received", "is_typing=${payload.isTyping}")
                     if (payload.isTyping) {
                         typingUsers[payload.userId] = System.currentTimeMillis()
                     } else {
@@ -1559,11 +1572,15 @@ fun ChatScreen(
 
         try {
             channel.subscribe(blockUntilSubscribed = true)
+            NexoDiagnostics.received(typingTraceId, "typing_channel_subscribed", "subscription=active")
+            NexoDiagnostics.actionResult(typingTraceId, "subscribed")
             typingChannel = channel
             awaitCancellation()
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            NexoDiagnostics.actionResult(typingTraceId, "subscription_failed")
+            NexoDiagnostics.record("typing_channel_subscription_failed", "Typing realtime subscription failed.", error)
             typingUsers.clear()
         } finally {
             typingStopJob?.cancel()
@@ -1609,7 +1626,9 @@ fun ChatScreen(
                 scope.launch {
                     try {
                         channel.broadcast("typing", typingPayloadJson(myUserId, true))
-                    } catch (_: Exception) {
+                        NexoDiagnostics.record("typing_broadcast_sent", "is_typing=true")
+                    } catch (error: Exception) {
+                        NexoDiagnostics.record("typing_broadcast_failed", "is_typing=true", error)
                         // Typing is best-effort and must not interrupt messaging.
                     }
                 }
@@ -1619,7 +1638,9 @@ fun ChatScreen(
                 isTypingBroadcastActive = false
                 try {
                     channel.broadcast("typing", typingPayloadJson(myUserId, false))
-                } catch (_: Exception) {
+                    NexoDiagnostics.record("typing_broadcast_sent", "is_typing=false")
+                } catch (error: Exception) {
+                    NexoDiagnostics.record("typing_broadcast_failed", "is_typing=false", error)
                     // Typing is best-effort and must not interrupt messaging.
                 }
             }
@@ -1628,7 +1649,9 @@ fun ChatScreen(
             scope.launch {
                 try {
                     channel.broadcast("typing", typingPayloadJson(myUserId, false))
-                } catch (_: Exception) {
+                    NexoDiagnostics.record("typing_broadcast_sent", "is_typing=false")
+                } catch (error: Exception) {
+                    NexoDiagnostics.record("typing_broadcast_failed", "is_typing=false", error)
                     // Typing is best-effort and must not interrupt messaging.
                 }
             }

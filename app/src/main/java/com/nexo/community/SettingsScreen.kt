@@ -33,7 +33,25 @@ fun SettingsScreen(
     var showLogoutDialog by remember { mutableStateOf(false) }
     var showCallDiagnostics by remember { mutableStateOf(false) }
     var diagnosticText by remember { mutableStateOf(CallDiagnostics.exportText()) }
+    var databaseAuditEvents by remember { mutableStateOf<List<String>>(emptyList()) }
+    val diagnosticsScope = rememberCoroutineScope()
     val clipboardManager = LocalClipboardManager.current
+
+    fun refreshDiagnosticsReport() {
+        diagnosticText = CallDiagnostics.exportText(databaseAuditEvents)
+        diagnosticsScope.launch {
+            val result = DiagnosticsRepository.loadRecentDatabaseAudit()
+            databaseAuditEvents = if (result.success) {
+                result.rows.map { row ->
+                    "[" + row.occurredAt + "] table=" + row.tableName + "; operation=" + row.operation +
+                        "; changed_columns=" + row.changedColumns.joinToString() + "; transaction_id=" + row.transactionId
+                }
+            } else {
+                listOf("Database audit unavailable: " + (result.error ?: "unknown error"))
+            }
+            diagnosticText = CallDiagnostics.exportText(databaseAuditEvents)
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -84,9 +102,11 @@ fun SettingsScreen(
             SettingsItem(
                 icon = Icons.Default.BugReport,
                 title = "RealtimeKit diagnostics",
-                description = "View and copy the latest audio/video call connection events.",
+                description = "View app actions, database activity, realtime events, errors and calling diagnostics.",
                 onClick = {
-                    diagnosticText = CallDiagnostics.exportText()
+                    val actionId = NexoDiagnostics.beginAction("Settings", "Open diagnostics")
+                    refreshDiagnosticsReport()
+                    NexoDiagnostics.actionResult(actionId, "completed", "report_opened=true")
                     showCallDiagnostics = true
                 }
             )
@@ -147,7 +167,7 @@ fun SettingsScreen(
             )
 
             Text(
-                text = "Version 0.2.0",
+                text = "Version 0.2.3",
                 modifier = Modifier.padding(12.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -178,7 +198,7 @@ fun SettingsScreen(
                         .verticalScroll(rememberScrollState())
                 ) {
                     Text(
-                        "Make one test call, return here, then tap Refresh. Copy the report and share it for troubleshooting.",
+                        "Refresh after reproducing a problem, then copy the report. Private message contents and credentials are not collected.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -198,17 +218,23 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
+                    val actionId = NexoDiagnostics.beginAction("Diagnostics", "Copy report")
                     clipboardManager.setText(AnnotatedString(diagnosticText))
+                    NexoDiagnostics.actionResult(actionId, "completed", "clipboard_copy_requested=true")
                 }) { Text("Copy report") }
             },
             dismissButton = {
                 Row {
                     TextButton(onClick = {
+                        val actionId = NexoDiagnostics.beginAction("Diagnostics", "Clear report")
                         CallDiagnostics.clear()
+                        NexoDiagnostics.actionResult(actionId, "completed")
                         diagnosticText = CallDiagnostics.exportText()
                     }) { Text("Clear") }
                     TextButton(onClick = {
+                        val actionId = NexoDiagnostics.beginAction("Diagnostics", "Refresh report")
                         diagnosticText = CallDiagnostics.exportText()
+                        NexoDiagnostics.actionResult(actionId, "completed", "event_count=${NexoDiagnostics.snapshot().size}")
                     }) { Text("Refresh") }
                     TextButton(onClick = {
                         showCallDiagnostics = false
@@ -291,7 +317,6 @@ fun SettingsScreen(
         )
     }
 }
-
 
 @Composable
 private fun NotificationPreferencesSection() {

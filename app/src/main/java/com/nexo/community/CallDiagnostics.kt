@@ -1,60 +1,161 @@
 package com.nexo.community
 
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import com.google.firebase.crashlytics.FirebaseCrashlytics
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 
 /**
- * Small, in-process diagnostic trail for RealtimeKit calls.
+ * App-wide diagnostic event recorder.
  *
- * It deliberately excludes participant tokens, meeting IDs, conversation IDs,
- * user IDs, and other credentials. The trail is visible from Settings so a
- * tester can copy it even when the provider UI reports only a generic error.
+ * Stores metadata only. Never pass message bodies, passwords, tokens, private
+ * profile values, signed URLs, or raw request/response bodies to this object.
  */
-object CallDiagnostics {
-    private const val TAG = "NEXO_CALL"
-    private const val MAX_EVENTS = 100
+object NexoDiagnostics {
+    private const val TAG = "NEXO_DIAGNOSTICS"
+    private const val PREFS = "nexo_diagnostics"
+    private const val EVENTS_KEY = "events"
+    private const val MAX_EVENTS = 1500
     private val lock = Any()
     private val events = ArrayDeque<String>()
+    private val pendingExpected = mutableMapOf<String, Runnable>()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    @Volatile private var initialized = false
+    @Volatile private var appVersion = "unknown"
 
-    fun record(stage: String, detail: String = "", error: Throwable? = null) {
-        val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
-            .format(Date())
-        val safeDetail = Regex("(?i)(token|authorization|password|secret)\\s*[:=]\\s*[^,; ]+")
-            .replace(detail) { match -> "${match.groupValues[1]}=[redacted]" }
-            .take(700)
-        val errorDetail = error?.let {
-            " | exception=${it.javaClass.name}: ${it.message.orEmpty().take(500)}"
+    fun initialize(context: Context, versionName: String) {
+        appContext = context.applicationContext
+        synchronized(lock) {
+            if (initialized) return
+            appVersion = versionName
+            val saved = context.applicationContext
+                .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString(EVENTS_KEY, null)
+            saved?.lineSequence()?.filter { it.isNotBlank() }?.forEach { events.addLast(it) }
+            while (events.size > MAX_EVENTS) events.removeFirst()
+            initialized = true
+        }
+        record("diagnostics_initialized", "version=$versionName; persistent_event_store=ready")
+    }
+
+    private fun sanitize(value: String): String {
+        var safe = value
+        val patterns = listOf(
+            Regex("(?i)(authorization|access[_-]?token|auth[_-]?token|token|password|secret|api[_-]?key)\\s*[:=]\\s*[^\\s,;]+"),
+            Regex("(?i)(email|phone|mobile|date_of_birth|dob|message_body|content)\\s*[:=]\\s*[^,;]+"),
+            Regex("[A-Za-z0-9_-]{20,}\\.[A-Za-z0-9_-]{20,}\\.[A-Za-z0-9_-]{20,}")
+        )
+        patterns.forEachIndexed { index, regex ->
+            safe = regex.replace(safe) { match ->
+                if (index == 2) "[REDACTED_TOKEN]" else "${match.groupValues[1]}=[REDACTED]"
+            }
+        }
+        return safe.replace(Regex("[\\r\\n]+"), " ").take(700)
+    }
+
+    fun record(event: String, detail: String = "", error: Throwable? = null) {
+        val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
+        val safeDetail = sanitize(detail)
+        val safeError = error?.let {
+            " exception=${it.javaClass.simpleName}: ${sanitize(it.message.orEmpty()).take(250)}"
         }.orEmpty()
-        val line = "[$timestamp] $stage" +
-            if (safeDetail.isNotBlank() || errorDetail.isNotBlank()) {
-                " | $safeDetail$errorDetail"
-            } else ""
+        val line = "[$timestamp] $event" +
+            if (safeDetail.isNotBlank() || safeError.isNotBlank()) " | $safeDetail$safeError" else ""
 
         synchronized(lock) {
             events.addLast(line)
             while (events.size > MAX_EVENTS) events.removeFirst()
+            persistLocked()
         }
-
         Log.i(TAG, line)
         runCatching {
-            val crashlytics = FirebaseCrashlytics.getInstance()
-            crashlytics.log(line)
-            crashlytics.setCustomKey("nexo_call_last_stage", stage.take(100))
-            crashlytics.setCustomKey("nexo_call_last_detail", safeDetail.take(900))
-            crashlytics.setCustomKey("nexo_call_last_timestamp", timestamp)
-            if (error != null || stage.endsWith("_failed")) {
-                crashlytics.recordException(
-                    IllegalStateException("NEXO call diagnostic [$stage]: $safeDetail", error)
+            FirebaseCrashlytics.getInstance().log(line)
+            if (error != null || event.endsWith("_failed") || event.endsWith("_error")) {
+                FirebaseCrashlytics.getInstance().recordException(
+                    IllegalStateException("NEXO diagnostic [$event]: $safeDetail", error)
                 )
             }
         }
     }
 
-    fun snapshot(): List<String> = synchronized(lock) { events.toList() }
+    private fun persistLocked() {
+        // The preferences store is initialized by MainActivity before app UI starts.
+        // Persistence is best-effort; logging must never interrupt product features.
+        runCatching {
+            appContext?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                ?.edit()?.putString(EVENTS_KEY, events.joinToString("\n"))?.apply()
+        }
+    }
 
+    @Volatile private var appContext: Context? = null
+
+    fun attachContext(context: Context) {
+        appContext = context.applicationContext
+    }
+
+    fun beginAction(screen: String, control: String, detail: String = ""): String {
+        val id = UUID.randomUUID().toString().take(8)
+        record("action_tapped", "action_id=$id; screen=$screen; control=$control; $detail")
+        return id
+    }
+
+    fun actionResult(actionId: String, result: String, detail: String = "") {
+        record("action_result", "action_id=$actionId; result=$result; $detail")
+    }
+
+    fun operationStarted(actionId: String, operation: String, target: String) {
+        record("operation_started", "action_id=$actionId; operation=$operation; target=$target")
+    }
+
+    fun databaseResult(
+        actionId: String,
+        table: String,
+        operation: String,
+        success: Boolean,
+        affectedRows: Int? = null,
+        durationMs: Long? = null,
+        changedColumns: List<String> = emptyList(),
+        error: Throwable? = null
+    ) {
+        record(
+            if (success) "database_operation_succeeded" else "database_operation_failed",
+            "action_id=$actionId; table=$table; operation=$operation; rows=$affectedRows; " +
+                "duration_ms=$durationMs; changed_columns=${changedColumns.joinToString()}",
+            error
+        )
+    }
+
+    fun expect(actionId: String, eventName: String, timeoutMs: Long = 8000L) {
+        val key = "$actionId:$eventName"
+        val task = Runnable {
+            synchronized(lock) { pendingExpected.remove(key) }
+            record("expected_event_missing", "action_id=$actionId; expected=$eventName; timeout_ms=$timeoutMs")
+        }
+        synchronized(lock) {
+            pendingExpected.remove(key)?.let(mainHandler::removeCallbacks)
+            pendingExpected[key] = task
+        }
+        mainHandler.postDelayed(task, timeoutMs.coerceAtLeast(250L))
+        record("expected_event_registered", "action_id=$actionId; expected=$eventName; timeout_ms=$timeoutMs")
+    }
+
+    fun received(actionId: String, eventName: String, detail: String = "") {
+        val key = "$actionId:$eventName"
+        val pending = synchronized(lock) { pendingExpected.remove(key) }
+        if (pending != null) mainHandler.removeCallbacks(pending)
+        record("expected_event_received", "action_id=$actionId; event=$eventName; was_expected=${pending != null}; $detail")
+    }
+
+    /**
+     * Best-effort SDK/network log capture retained from the previous call diagnostics.
+     * Android may restrict logcat access; failure must never affect app behavior.
+     * Only matching SDK/network lines are exported and credential-like values are redacted.
+     */
     private fun readFilteredSdkLogcat(): List<String> = runCatching {
         val process = ProcessBuilder(
             "logcat", "-d", "-v", "time", "-t", "2000"
@@ -63,15 +164,13 @@ object CallDiagnostics {
         process.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)
 
         val relevant = Regex(
-            "(?i)(realtimekit|cloudflare|\\bdyte\\b|nexo_call|websocket|socket|ktor|okhttp|meetinginit)"
+            "(?i)(realtimekit|cloudflare|\\\\bdyte\\\\b|nexo_call|websocket|socket|ktor|okhttp|meetinginit)"
         )
-        val jwt = Regex("[A-Za-z0-9_-]{12,}\\.[A-Za-z0-9_-]{12,}\\.[A-Za-z0-9_-]{12,}")
+        val jwt = Regex("[A-Za-z0-9_-]{12,}\\\\.[A-Za-z0-9_-]{12,}\\\\.[A-Za-z0-9_-]{12,}")
         val sensitive = Regex(
-            "(?i)(authorization|auth[_-]?token|access[_-]?token|token|password|secret)\\s*[:=]\\s*[^\\s,;]+"
+            "(?i)(authorization|auth[_-]?token|access[_-]?token|token|password|secret)\\\\s*[:=]\\\\s*[^\\\\s,;]+"
         )
-        lines.asSequence()
-            .filter { relevant.containsMatchIn(it) }
-            .toList()
+        lines.filter { relevant.containsMatchIn(it) }
             .takeLast(120)
             .map { line ->
                 sensitive.replace(jwt.replace(line) { "[REDACTED_JWT]" }) {
@@ -79,33 +178,54 @@ object CallDiagnostics {
                 }.take(500)
             }
             .toList()
-    }.getOrElse { emptyList() }
+    }.getOrElse {
+        record("sdk_logcat_unavailable", "Android did not provide filtered SDK/network logcat access.")
+        emptyList()
+    }
 
-    fun exportText(): String {
+    fun snapshot(): List<String> = synchronized(lock) { events.toList() }
+
+    fun exportText(extraDatabaseEvents: List<String> = emptyList()): String {
         val snapshot = snapshot()
-        val sdkLogs = readFilteredSdkLogcat()
         return buildString {
-            appendLine("NEXO RealtimeKit diagnostics")
-            appendLine("App version: 0.2.2 (RealtimeKit media-control diagnostics)")
-            appendLine("Events: ${snapshot.size}")
+            appendLine("NEXO APP-WIDE DIAGNOSTICS")
+            appendLine("App version: $appVersion")
+            appendLine("Events: ${snapshot.size} (persistent local history)")
+            appendLine("Privacy: credentials, personal values and message contents are redacted/not collected.")
+            appendLine("Coverage: explicitly instrumented user actions and expected events; not every UI control is instrumented yet.")
+            appendLine("Database audit: authenticated writes on 141 existing public tables; service-role/background writes without auth.uid are excluded.")
+            appendLine("Missing-event alerts: emitted only for expected events registered by instrumented flows.")
             appendLine()
-            if (snapshot.isEmpty()) {
-                appendLine("No call diagnostic events recorded in this app session.")
-            } else {
-                snapshot.forEach { appendLine(it) }
-            }
+            snapshot.forEach { appendLine(it) }
             appendLine()
-            appendLine("Filtered RealtimeKit / networking SDK logcat")
-            if (sdkLogs.isEmpty()) {
-                appendLine("No matching SDK log lines were available. Android may restrict log access on this device.")
-            } else {
-                sdkLogs.forEach { appendLine(it) }
-            }
+            appendLine("FILTERED REALTIMEKIT / NETWORKING SDK LOGCAT (best effort)")
+            val sdkLogs = readFilteredSdkLogcat()
+            if (sdkLogs.isEmpty()) appendLine("No matching SDK log lines were available; Android may restrict log access.")
+            else sdkLogs.forEach { appendLine(it) }
+            appendLine()
+            appendLine("SERVER-SIDE DATABASE AUDIT (metadata only; scoped by Supabase RLS)")
+            if (extraDatabaseEvents.isEmpty()) appendLine("No database audit rows loaded in this report refresh.")
+            else extraDatabaseEvents.forEach { appendLine(it) }
         }
     }
 
     fun clear() {
-        synchronized(lock) { events.clear() }
-        record("diagnostics_cleared", "Local diagnostic list cleared by user.")
+        synchronized(lock) {
+            events.clear()
+            pendingExpected.values.forEach(mainHandler::removeCallbacks)
+            pendingExpected.clear()
+            persistLocked()
+        }
+        record("diagnostics_cleared", "Local diagnostic history cleared by user.")
     }
+}
+
+/** Compatibility facade retained for existing call diagnostics instrumentation. */
+object CallDiagnostics {
+    fun record(stage: String, detail: String = "", error: Throwable? = null) =
+        NexoDiagnostics.record(stage, detail, error)
+
+    fun snapshot(): List<String> = NexoDiagnostics.snapshot()
+    fun exportText(extraDatabaseEvents: List<String> = emptyList()): String = NexoDiagnostics.exportText(extraDatabaseEvents)
+    fun clear() = NexoDiagnostics.clear()
 }
