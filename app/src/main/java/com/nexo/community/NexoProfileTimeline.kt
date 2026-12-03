@@ -44,14 +44,14 @@ fun NexoProfileTimeline(
     val currentUserId = remember { PostsRepository.currentUserId() }
 
     var posts by remember(memberUserId) { mutableStateOf(emptyList<NexoPost>()) }
-    var isLoading by remember(memberUserId) { mutableStateOf(true) }
+    var isLoading by remember(memberUserId) { mutableStateOf(false) }
     var isLoadingMore by remember(memberUserId) { mutableStateOf(false) }
     var hasMore by remember(memberUserId) { mutableStateOf(true) }
     var errorMessage by remember(memberUserId) { mutableStateOf<String?>(null) }
 
     suspend fun loadPosts(refresh: Boolean) {
-        if (refresh && isLoading) return
-        if (!refresh && (isLoading || isLoadingMore || !hasMore)) return
+        if (isLoading || isLoadingMore) return
+        if (!refresh && !hasMore) return
 
         if (refresh) {
             isLoading = true
