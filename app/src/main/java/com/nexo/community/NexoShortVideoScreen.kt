@@ -156,7 +156,7 @@ fun NexoShortVideoScreen(
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     state = listState,
-                    flingBehavior = rememberSnapFlingBehavior(lazyListState = listState),
+                    flingBehavior = rememberSnapFlingBehavior(listState),
                     verticalArrangement = Arrangement.spacedBy(0.dp)
                 ) {
                     itemsIndexed(videos, key = { _, item -> item.videoAttachmentId }) { index, item ->
