@@ -499,10 +499,12 @@ fun LiveFeedScreen(
                         scope.launch {
                             val result = PostsRepository.toggleFavoriteMember(post.authorId)
                             if (result.isSuccess) {
-                                favoriteMemberIds = if (result.getOrDefault(false))
+                                val isFavoriteNow = result.getOrDefault(false)
+                                favoriteMemberIds = if (isFavoriteNow)
                                     favoriteMemberIds + post.authorId else favoriteMemberIds - post.authorId
-                                if (feedScope == "favorites" && post.authorId !in favoriteMemberIds)
-                                    refresh()
+                                if (feedScope == "favorites" && !isFavoriteNow) {
+                                    posts = posts.filterNot { it.authorId == post.authorId }
+                                }
                             } else error = result.exceptionOrNull()?.message ?: "Favorite setting could not be saved."
                         }
                     },
