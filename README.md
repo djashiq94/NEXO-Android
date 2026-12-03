@@ -633,3 +633,12 @@ Both build jobs completed successfully. #553 build log ID `15682473643` and depe
 **Push-worker verification:** `nexo-push-worker` is active at version 8 with JWT verification enabled. Seven invocations after deployment were recorded with HTTP 200 responses. Existing 24-hour queue history contained 13 FCM jobs marked delivered across 2 recipient accounts and 2 devices (9 incoming-call, 2 group-message, 2 message); these are backend delivery records, not proof that either phone displayed or opened notifications.
 
 **Remaining acceptance tests:** install the latest debug APK on two test phones; exercise follow, missed-call, system announcement, post deep-link, avatar, unread counter and category preference flows; verify realtime inbox refresh and FCM display in foreground/background/terminated states; verify quiet-hours defer/release in the selected timezone. The app source and backend build/metadata checks are complete, but those device-level tests have not been performed here. No active platform-admin row currently exists, so system announcement publishing remains disabled until an authorized admin is provisioned.
+
+### README checkpoint verification — build #556 — 3 December 2026
+
+- Workflow: [#556](https://github.com/djashiq94/NEXO-Android/actions/runs/47030877478)
+- Commit: `061242196c65e3b841f13505ef0692ea1cae6fd3`; branch: `main`; app version 0.2.3 / versionCode 5.
+- Result: **success**; Android build job completed successfully.
+- APK artifact: `NEXO-debug-APK`, ID `15683597389` (55,096,942 bytes), present and unexpired. Build log ID `15684280721`; dependency report ID `15683387324`.
+- Scope: previous README checkpoint only; no change to notification code or database behavior in #556.
+- Verification boundary: compile/package only; device installation and two-account acceptance remain open.
