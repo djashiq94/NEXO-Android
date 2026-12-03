@@ -331,6 +331,10 @@ fun ProfileScreen(
                         }
                     }
 
+                    NexoProfileFeaturedSection(
+                        memberUserId = member.id,
+                        isOwnProfile = true
+                    )
                     Spacer(Modifier.height(14.dp))
                     val profileSections = listOf(
                         "posts" to "Posts",
