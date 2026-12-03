@@ -221,7 +221,7 @@ Deno.serve(async (request: Request) => {
           }
         }
 
-        return json({ call_id: call.id, call_type: callType, auth_token: authToken });
+        return json({ success: true, call_id: call.id, call_type: callType, auth_token: authToken });
       } catch (error) {
         await admin.from("call_sessions").update({ status: "cancelled", ended_at: new Date().toISOString() }).eq("id", call.id);
         await admin.from("call_participants").update({ status: "missed", left_at: new Date().toISOString() }).eq("call_id", call.id);
@@ -276,7 +276,7 @@ Deno.serve(async (request: Request) => {
           displayName,
           "group_call_guest",
         );
-        return json({ call_id: callId, call_type: call.call_type, auth_token: authToken });
+        return json({ success: true, call_id: callId, call_type: call.call_type, auth_token: authToken });
       } catch (error) {
         // Roll back only a newly claimed join. A repeated join must not leave
         // a participant who was already connected before this request.
@@ -299,6 +299,7 @@ Deno.serve(async (request: Request) => {
       if (transitionError) throw transitionError;
       if (!transition?.success) return json({ error: "This invitation is no longer available." }, 409);
       if (transition.provider_cleanup) {
+        console.info("[nexo-call-session] provider deactivation requested", JSON.stringify({ action: "decline", call_id: callId, actor_user_id: userId, initiated_by: call.initiated_by, call_status: call.status, provider_meeting_id: call.provider_meeting_id, at: new Date().toISOString() }));
         try {
           const accountId = env("CLOUDFLARE_ACCOUNT_ID");
           const appId = env("CLOUDFLARE_REALTIMEKIT_APP_ID");
@@ -328,6 +329,7 @@ Deno.serve(async (request: Request) => {
         return json({ error: message }, status);
       }
       if (transition.provider_cleanup) {
+        console.info("[nexo-call-session] provider deactivation requested", JSON.stringify({ action: "cancel", call_id: callId, actor_user_id: userId, initiated_by: call.initiated_by, call_status: call.status, provider_meeting_id: call.provider_meeting_id, at: new Date().toISOString() }));
         try {
           const accountId = env("CLOUDFLARE_ACCOUNT_ID");
           const appId = env("CLOUDFLARE_REALTIMEKIT_APP_ID");
@@ -353,6 +355,7 @@ Deno.serve(async (request: Request) => {
         return json({ error: "This call is no longer active." }, 409);
       }
       if (transition.provider_cleanup) {
+        console.info("[nexo-call-session] provider deactivation requested", JSON.stringify({ action: "end", call_id: callId, actor_user_id: userId, initiated_by: call.initiated_by, call_status: call.status, provider_meeting_id: call.provider_meeting_id, at: new Date().toISOString() }));
         try {
           const accountId = env("CLOUDFLARE_ACCOUNT_ID");
           const appId = env("CLOUDFLARE_REALTIMEKIT_APP_ID");
