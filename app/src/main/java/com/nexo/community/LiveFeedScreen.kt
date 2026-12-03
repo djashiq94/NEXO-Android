@@ -867,6 +867,7 @@ fun LivePostCard(
                                 contentDescription = "Photo: ${media.fileName}",
                                 modifier = Modifier.weight(1f).aspectRatio(1f)
                                     .clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
                                     .clickable { openPostMedia(media) },
                                 contentScale = ContentScale.Crop
                             )
@@ -881,8 +882,9 @@ fun LivePostCard(
                         AsyncImage(
                             model = media.signedUrl,
                             contentDescription = "Photo: ${media.fileName}",
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 360.dp)
                                 .clip(RoundedCornerShape(14.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
                                 .clickable { openPostMedia(media) },
                             contentScale = ContentScale.Crop
                         )
