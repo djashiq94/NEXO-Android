@@ -11,10 +11,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,7 +20,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.VolumeOff
@@ -266,6 +263,7 @@ private fun NexoShortVideoPage(
 
     Box(modifier.background(Color.Black)) {
         val attachment = item.asAttachment()
+        val mediaUnavailable = attachment == null
         if (attachment != null) {
             key(retryCount) {
                 NexoShortVideoPlayer(
@@ -277,17 +275,15 @@ private fun NexoShortVideoPage(
                     onError = { hasError = true; isReady = true }
                 )
             }
-        } else {
-            hasError = true
         }
 
         Box(
             Modifier.fillMaxSize().clickable {
-                if (!hasError) isPaused = !isPaused
+                if (!hasError && !mediaUnavailable) isPaused = !isPaused
             }
         )
 
-        if (!isReady && !hasError) {
+        if (!isReady && !hasError && !mediaUnavailable) {
             CircularProgressIndicator(
                 modifier = Modifier.align(Alignment.Center),
                 color = Color.White
@@ -301,20 +297,27 @@ private fun NexoShortVideoPage(
                 modifier = Modifier.align(Alignment.Center).size(68.dp)
             )
         }
-        if (hasError) {
+        if (hasError || mediaUnavailable) {
             Column(
                 modifier = Modifier.align(Alignment.Center).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("This video couldn't be played.", color = Color.White)
+                Text(
+                    if (mediaUnavailable) "This video is temporarily unavailable."
+                    else "This video couldn't be played.",
+                    color = Color.White
+                )
                 TextButton(onClick = {
-                    hasError = false
-                    isReady = false
-                    retryCount++
+                    if (mediaUnavailable) onOpenPost()
+                    else {
+                        hasError = false
+                        isReady = false
+                        retryCount++
+                    }
                 }) {
                     Icon(Icons.Default.Refresh, contentDescription = null, tint = Color.White)
-                    Text(" Retry", color = Color.White)
+                    Text(if (mediaUnavailable) "Open post" else " Retry", color = Color.White)
                 }
             }
         }
@@ -394,14 +397,6 @@ private fun NexoShortVideoPage(
             TextButton(onClick = onReport) { Text("Report", color = Color.White) }
         }
 
-        if (isActive && isPaused && isReady && !hasError) {
-            Icon(
-                Icons.Default.Pause,
-                contentDescription = "Paused",
-                tint = Color.White.copy(alpha = 0.0f),
-                modifier = Modifier.size(1.dp)
-            )
-        }
     }
 }
 
