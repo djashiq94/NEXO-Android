@@ -583,3 +583,18 @@ Two-account and physical-device tests cannot be truthfully reported as passed un
 - Scope: README-only checkpoint for #549; no feature source changed in this run.
 - Verification boundary: compile/package evidence only; no APK installation or device-level test occurred.
 - Following implementation commit: `b4a01ae5001f267c5a5fbcbdb51ec1d0a65a0db2` adds follow/missed-call/system notification event support, preference keys/timezone editor, privacy-filtered actor photos, exact post deep links/highlighting, admin-gated system announcements, and the corresponding database migration/push-worker updates. Migration dry-run passed; live migration applied and push-worker deployment version 8 verified. Awaiting Android build #551.
+
+### Remaining notification features — implementation build #551 — 3 December 2026
+
+- Workflow: [#551](https://github.com/djashiq94/NEXO-Android/actions/runs/47029786429)
+- Source commit: `b4a01ae5001f267c5a5fbcbdb51ec1d0a65a0db2`; branch: `main`.
+- App version: 0.2.3 / versionCode 5.
+- Result: **success**; Android build job completed successfully.
+- APK artifact: `NEXO-debug-APK`, ID `15682268518` (55,096,942 bytes), present and unexpired. Build log ID `15682473055`; dependency report ID `15683741233`.
+- Android changes: notification cards now show privacy-approved actor profile photos (with fallback icon); follow and missed-call event types route into Alerts; follow/system preference switches and an editable IANA time zone were added; notification taps for posts now load the exact post through a visibility-checked RPC, scroll to it and highlight it briefly; admin-only system-announcement publisher UI and repository were added.
+- Database changes: migration file `20261203060000_nexo_notification_remaining_features.sql` applied successfully to project `ruerfdxpbywfyqtgzopi` (Supabase migration history version `20261203034316`). This adds follow and missed-call triggers, preferences, system-announcement storage/RPCs and role gate, exact-post RPC, and privacy-filtered actor photo data in the notification feed.
+- Edge Function: `nexo-push-worker` deployed as version 8; `verify_jwt=true` preserved. Its category preference mapping now includes `follows_enabled` and `system_notifications_enabled`, and the FCM data allowlist carries safe target IDs/types.
+- Database verification: both preference columns exist; follow and missed-call triggers are registered; notification feed and post-target RPC grants are limited to authenticated users; internal trigger functions are not client-executable; new functions use an empty `search_path`; announcements table has RLS enabled with direct table grants revoked; `member_notifications` remains in `supabase_realtime`.
+- SQL validation: the migration passed a `BEGIN … ROLLBACK` dry run before application. Live schema and function ACL checks succeeded after application.
+- Limitations: build success proves compilation and APK packaging, not on-device notification display or complete runtime behavior. No active platform-admin row exists yet, so the system-announcement publish control remains hidden until an authorized admin is provisioned. Physical APK installation, two-device in-app acceptance, and event-specific live follow/missed-call/system push tests remain pending.
+- Next: verify #552; align the checked-in migration filename with the version recorded by Supabase; then complete owner-operated APK install and two-account/device acceptance tests without manufacturing notifications for real members.
