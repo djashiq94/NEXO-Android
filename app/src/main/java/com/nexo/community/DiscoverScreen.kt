@@ -719,35 +719,11 @@ private fun IncomingRequestCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                val initials = listOfNotNull(
-                    request.firstName?.firstOrNull(),
-                    request.lastName?.firstOrNull()
-                ).joinToString("").ifBlank {
-                    request.username?.firstOrNull()?.uppercase() ?: "N"
-                }
-                Box(
-                    modifier = Modifier
-                        .size(58.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (!photoUrl.isNullOrBlank()) {
-                        AsyncImage(
-                            model = photoUrl,
-                            contentDescription = "$displayName profile photo",
-                            modifier = Modifier.fillMaxSize().clip(CircleShape),
-                            contentScale = ContentScale.Crop
-                        )
-                    } else {
-                        Text(
-                            initials,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                    }
-                }
+                NexoAvatar(
+                    imageUrl = photoUrl,
+                    displayName = displayName,
+                    size = 58.dp
+                )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = displayName,
@@ -846,35 +822,11 @@ private fun MemberCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                val initials = listOfNotNull(
-                    member.firstName?.firstOrNull(),
-                    member.lastName?.firstOrNull()
-                ).joinToString("").ifBlank {
-                    member.username?.firstOrNull()?.uppercase() ?: "N"
-                }
-                Box(
-                    modifier = Modifier
-                        .size(58.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (!photoUrl.isNullOrBlank()) {
-                        AsyncImage(
-                            model = photoUrl,
-                            contentDescription = "$displayName profile photo",
-                            modifier = Modifier.fillMaxSize().clip(CircleShape),
-                            contentScale = ContentScale.Crop
-                        )
-                    } else {
-                        Text(
-                            initials,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                    }
-                }
+                NexoAvatar(
+                    imageUrl = photoUrl,
+                    displayName = displayName,
+                    size = 58.dp
+                )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = displayName,
