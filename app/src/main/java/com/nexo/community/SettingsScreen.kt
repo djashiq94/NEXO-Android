@@ -38,9 +38,12 @@ fun SettingsScreen(
     isLoggingOut: Boolean,
     logoutError: String?,
     onDismissLogoutError: () -> Unit,
-    onOpenPrivacySettings: () -> Unit = {}
+    onOpenPrivacySettings: () -> Unit = {},
+    onOpenAccountInformation: () -> Unit = {}
 ) {
+    val context = LocalContext.current
     var showLogoutDialog by remember { mutableStateOf(false) }
+    var showAboutDialog by remember { mutableStateOf(false) }
     var showCallDiagnostics by remember { mutableStateOf(false) }
     var diagnosticText by remember { mutableStateOf(CallDiagnostics.exportText()) }
     var databaseAuditEvents by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -132,8 +135,8 @@ fun SettingsScreen(
             SettingsItem(
                 icon = Icons.Default.Person,
                 title = "Account information",
-                description = "Manage your account details.",
-                onClick = {}
+                description = "Edit your profile information and photos.",
+                onClick = onOpenAccountInformation
             )
         }
 
@@ -146,10 +149,15 @@ fun SettingsScreen(
             )
 
             SettingsItem(
-                icon = Icons.Default.Lock,
-                title = "Security",
-                description = "Account security options.",
-                onClick = {}
+                icon = Icons.Default.PhonelinkSetup,
+                title = "Device permissions",
+                description = "Manage NEXO permissions in Android settings.",
+                onClick = {
+                    val settingsIntent = Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                        data = Uri.parse("package:${context.packageName}")
+                    }
+                    context.startActivity(settingsIntent)
+                }
             )
         }
 
@@ -176,11 +184,11 @@ fun SettingsScreen(
                 icon = Icons.Default.Info,
                 title = "About NEXO",
                 description = "Your World. Your People.",
-                onClick = {}
+                onClick = { showAboutDialog = true }
             )
 
             Text(
-                text = "Version 0.2.3",
+                text = "Version ${BuildConfig.VERSION_NAME}",
                 modifier = Modifier.padding(12.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -197,6 +205,24 @@ fun SettingsScreen(
                 }
             )
         }
+    }
+
+    if (showAboutDialog) {
+        AlertDialog(
+            onDismissRequest = { showAboutDialog = false },
+            icon = { Icon(Icons.Default.Info, contentDescription = null) },
+            title = { Text("About NEXO") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Your World. Your People.", fontWeight = FontWeight.SemiBold)
+                    Text("NEXO is a community app for connecting with friends, sharing updates, discovering communities and staying in touch.")
+                    Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAboutDialog = false }) { Text("Close") }
+            }
+        )
     }
 
     if (showCallDiagnostics) {
