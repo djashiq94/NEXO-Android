@@ -63,6 +63,14 @@ jobs:
       - name: Run Android JVM unit tests
         run: gradle -p . testDebugUnitTest --stacktrace --console=plain
 
+      - name: Run live Supabase security integration tests when test credentials are configured
+        env:
+          NEXO_SECURITY_TEST_SUPABASE_URL: ${{ secrets.NEXO_SECURITY_TEST_SUPABASE_URL }}
+          NEXO_SECURITY_TEST_PUBLISHABLE_KEY: ${{ secrets.NEXO_SECURITY_TEST_PUBLISHABLE_KEY }}
+          NEXO_SECURITY_TEST_EMAIL: ${{ secrets.NEXO_SECURITY_TEST_EMAIL }}
+          NEXO_SECURITY_TEST_PASSWORD: ${{ secrets.NEXO_SECURITY_TEST_PASSWORD }}
+        run: deno test --allow-env --allow-net supabase/tests/security_integration_test.ts
+
       # Keep dependency diagnostics in the live Actions job log; do not consume artifact storage.
       - name: Inspect resolved Android networking dependencies
         if: ${{ success() || failure() }}
