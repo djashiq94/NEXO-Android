@@ -1174,15 +1174,13 @@ private fun NexoApp(
                                                             )
                                                         }
 
-                                                        val pushDeviceRemoved = NexoPushManager.unregisterCurrentDevice(
+                                                        val signOutCompleted = NexoPushManager.unregisterDeviceAndSignOut(
                                                             context.applicationContext
                                                         )
-                                                        if (!pushDeviceRemoved) {
-                                                            logoutError = "We couldn't unregister this device from notifications. Please check your connection and try logging out again."
+                                                        if (!signOutCompleted) {
+                                                            logoutError = "We couldn't securely unregister this device from notifications. Please check your connection and try logging out again."
                                                             return@launch
                                                         }
-
-                                                        NexoSupabase.client.auth.signOut()
 
                                                     } catch (e: Exception) {
                                                         logoutError =
