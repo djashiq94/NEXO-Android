@@ -481,9 +481,11 @@ private fun NexoApp(
             NexoDiagnostics.record("push_notification_permission_result", "granted=$isGranted")
         }
 
-    // AUTHENTICATION SESSION
-    LaunchedEffect(Unit) {
-        NexoSupabase.client.auth.sessionStatus.collect { status ->
+    // AUTHENTICATION SESSION. Capture the client/slot pair so a late event from the old account cannot be recorded under a newly selected slot.
+    val sessionAccountSlotId = NexoSupabase.activeAccountSlotId()
+    val sessionSupabaseClient = NexoSupabase.client
+    LaunchedEffect(sessionAccountSlotId, sessionSupabaseClient) {
+        sessionSupabaseClient.auth.sessionStatus.collect { status ->
             when (status) {
 
                 is SessionStatus.Authenticated -> {
@@ -491,7 +493,7 @@ private fun NexoApp(
                     val authenticatedUser = status.session.user
                     val authenticatedUserId = authenticatedUser?.id
                     if (!authenticatedUserId.isNullOrBlank() && rememberedAccountId != authenticatedUserId) {
-                        NexoSupabase.rememberCurrentAccount(authenticatedUserId, authenticatedUser.email)
+                        NexoSupabase.rememberCurrentAccount(authenticatedUserId, authenticatedUser.email, sessionAccountSlotId)
                         rememberedAccountId = authenticatedUserId
                     }
 
