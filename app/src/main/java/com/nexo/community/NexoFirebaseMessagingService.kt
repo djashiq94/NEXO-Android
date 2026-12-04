@@ -20,6 +20,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -164,6 +166,8 @@ class NexoFirebaseMessagingService : FirebaseMessagingService() {
 }
 
 object NexoPushManager {
+    private val deviceRegistrationMutex = Mutex()
+
 
     fun ensureNotificationChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -202,51 +206,60 @@ object NexoPushManager {
     }
 
 
-    suspend fun unregisterCurrentDevice(context: Context): Boolean {
-        val preferences = context.getSharedPreferences(
-            NEXO_PUSH_PREFS,
-            Context.MODE_PRIVATE
-        )
-        val deviceId = preferences.getString(NEXO_DEVICE_ID_KEY, null)
-            ?: return true
-
-        if (NexoSupabase.client.auth.currentUserOrNull() == null) {
-            return false
-        }
-
-        return try {
-            NexoSupabase.client.postgrest.rpc(
-                function = "nexo_push_remove_device",
-                parameters = buildJsonObject {
-                    put("p_device_id", deviceId)
-                }
-            ).decodeAs<Boolean>()
-
-            // A successful RPC means the device is no longer eligible for pushes.
-            preferences.edit().remove(NEXO_DEVICE_ID_KEY).apply()
-            true
-        } catch (e: Exception) {
-            android.util.Log.e(
-                "NEXO_PUSH",
-                "Could not unregister this device before sign-out.",
-                e
+    suspend fun unregisterCurrentDevice(context: Context): Boolean =
+        deviceRegistrationMutex.withLock {
+            val preferences = context.getSharedPreferences(
+                NEXO_PUSH_PREFS,
+                Context.MODE_PRIVATE
             )
-            false
+            val deviceId = preferences.getString(NEXO_DEVICE_ID_KEY, null)
+                ?: return@withLock true
+
+            val client = NexoSupabase.client
+            if (client.auth.currentUserOrNull() == null) {
+                return@withLock false
+            }
+
+            try {
+                client.postgrest.rpc(
+                    function = "nexo_push_remove_device",
+                    parameters = buildJsonObject {
+                        put("p_device_id", deviceId)
+                    }
+                ).decodeAs<Boolean>()
+
+                // A successful RPC means the device is no longer eligible for pushes.
+                preferences.edit().remove(NEXO_DEVICE_ID_KEY).apply()
+                true
+            } catch (e: Exception) {
+                android.util.Log.e(
+                    "NEXO_PUSH",
+                    "Could not unregister this device before sign-out.",
+                    e
+                )
+                false
+            }
         }
-    }
 
     fun registerTokenIfAuthenticated(
         context: Context,
         token: String
     ) {
-        if (NexoSupabase.client.auth.currentUserOrNull() == null) {
+        val client = NexoSupabase.client
+        val accountSlotId = NexoSupabase.activeAccountSlotId()
+        if (client.auth.currentUserOrNull() == null) {
             NexoDiagnostics.record("push_device_registration_skipped", "reason=not_authenticated")
             return
         }
 
         NexoDiagnostics.record("push_device_registration_started", "platform=android")
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            try {
+            deviceRegistrationMutex.withLock {
+                if (NexoSupabase.activeAccountSlotId() != accountSlotId || client.auth.currentUserOrNull() == null) {
+                    NexoDiagnostics.record("push_device_registration_skipped", "reason=account_changed_before_registration")
+                    return@withLock
+                }
+                try {
                 val deviceName =
                     "${Build.MANUFACTURER} ${Build.MODEL}".take(200)
 
@@ -260,7 +273,7 @@ object NexoPushManager {
                     null
                 }
 
-                val deviceId = NexoSupabase.client.postgrest.rpc(
+                val deviceId = client.postgrest.rpc(
                     function = "nexo_push_register_device",
                     parameters = buildJsonObject {
                         put("p_device_token", token)
@@ -279,13 +292,14 @@ object NexoPushManager {
                     .putString(NEXO_DEVICE_ID_KEY, deviceId)
                     .apply()
                 NexoDiagnostics.record("push_device_registration_succeeded", "platform=android; registration_id_saved=true")
-            } catch (e: Exception) {
-                NexoDiagnostics.record("push_device_registration_failed", "reason=${e::class.simpleName}")
-                android.util.Log.e(
-                    "NEXO_PUSH",
-                    "Device registration failed",
-                    e
-                )
+                } catch (e: Exception) {
+                    NexoDiagnostics.record("push_device_registration_failed", "reason=${e::class.simpleName}")
+                    android.util.Log.e(
+                        "NEXO_PUSH",
+                        "Device registration failed",
+                        e
+                    )
+                }
             }
         }
     }
