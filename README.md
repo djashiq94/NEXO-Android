@@ -7,10 +7,10 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source implementation commit: 64abf9c189450e13deb4931bc5bc0eebe944c878
+- Latest source implementation commit: 8933c8c4ddfa7100302b0b8d98ab8658b13e8c0d
 - Latest README-only update: fd84359f5fb7643335c7a50dfe0b756427823c5a
-- Latest verified Android build: GitHub Actions Build #724, run 47275044272, conclusion success, 4 December 2026, for source commit 64abf9c189450e13deb4931bc5bc0eebe944c878. README-only commits are excluded from the Android workflow by paths-ignore.
-- App version produced by Build #724: 0.2.3+724. Workflow confirms ABI APK preparation and in-app update publication succeeded.
+- Latest verified Android build: GitHub Actions Build #729, run 47275895689, conclusion success, 4 December 2026, for source commit 8933c8c4ddfa7100302b0b8d98ab8658b13e8c0d. README-only commits are excluded from the Android workflow by paths-ignore.
+- App version produced by Build #729: 0.2.3+729. Workflow confirms ABI APK preparation and in-app update publication succeeded.
 
 ---
 
@@ -97,7 +97,7 @@ Exact file references are repository-relative. A table or migration alone is not
 | Email authentication and registration | Email sign-up, email/password login, mandatory profile fields, date-of-birth validation, country-aware international phone parsing, duplicate email/mobile availability checks, terms/privacy acceptance and email confirmation instructions | app/src/main/java/com/nexo/community/AuthScreen.kt | Registration and login are real Supabase Auth operations; email confirmation is required by the configured flow. Mobile OTP is explicitly excluded below. |
 | Session lifecycle | Session restoration on app launch, authenticated/signed-out/loading states, password recovery callback and explicit logout | MainActivity.kt, AuthScreen.kt, SupabaseClient.kt, SettingsScreen.kt | Existing session is restored and logout is an explicit user action. Multi-account switching is not implemented. |
 | Profile identity and editing | First/last name, username, bio/profile details, profile photo and cover photo upload/edit flow | ProfileScreen.kt, EditProfileScreen.kt, ProfileRepository.kt, ProfileModels.kt | Existing profile data and private media are integrated with the repository. |
-| Profile timeline and media | Own/member timelines, profile post counts, Photos/Videos media gallery, profile photo albums and featured profile items | NexoProfileTimeline.kt, NexoProfileMediaGallery.kt, NexoProfileAlbumsScreen.kt, NexoProfileFeaturedSection.kt, ProfileAlbumsRepository.kt, ProfileFeaturedRepository.kt | Backed by profile/post/media RPCs and migrations; exact visibility and media behavior still requires two-account acceptance. |
+| Profile timeline and media | Own/member timelines, profile post counts, separate Photos and Videos tabs backed by the privacy-filtered media gallery, profile photo albums and featured profile items | ProfileScreen.kt, OtherUserProfileScreen.kt, NexoProfileTimeline.kt, NexoProfileMediaGallery.kt, NexoProfileAlbumsScreen.kt, NexoProfileFeaturedSection.kt, ProfileAlbumsRepository.kt, ProfileFeaturedRepository.kt | Photos/Videos tabs filter the existing authorized media results; exact visibility and media behavior still requires two-account acceptance. |
 | Friend graph and follow | Send/accept/reject/cancel friend requests, unfriend, follow/unfollow, friend lists and member friends/followers/following views | DiscoverScreen.kt, FriendsScreen.kt, OtherUserProfileScreen.kt, FriendsRepository.kt, ProfileRepository.kt | Server RPCs and privacy-gated list functions exist. |
 | Block, restrict and privacy controls | Block/unblock, restrict/unrestrict, blocked/restricted lists, profile visibility and custom friend-list audience controls | OtherUserProfileScreen.kt, PrivacySettingsScreen.kt, ProfileRepository.kt, FriendsRepository.kt | Existing backend migrations enforce restrictions and discreet behavior. |
 | People discovery | Member search, paginated results, incoming friend requests, profile-photo rendering and NEXO contact QR discovery | DiscoverScreen.kt, DiscoverRepository.kt, ContactQrScreen.kt, ContactQrRepository.kt | Search is people-focused, not universal content search. |
@@ -131,7 +131,7 @@ Exact file references are repository-relative. A table or migration alone is not
 | Story interaction | Story strip/viewer and view tracking exist; replies, story reactions, stickers, overlays, music and audience-specific viewer interactions are not in the current story component/repository. | StoriesComponents.kt, StoriesRepository.kt, story migrations | Complete interactive viewer and creator experience with secure reply/viewer authorization. |
 | Short-video creation | The current short-video repository loads videos and submits reports; no creator upload/edit/delete workflow was found. | NexoShortVideoScreen.kt, ShortVideoRepository.kt, NexoShortVideoDialogs.kt | Add real creator workflows, moderation, transcoding/limits and media lifecycle. |
 | Group administration | Group member/role/invitation management exists, but rules, announcements, moderation queue, join questions and dedicated group discussion feed are absent from the current group modules. | GroupsScreen.kt, GroupRepository.kt | Extend group features without conflating a group conversation with a group content feed. |
-| Navigation parity | Messages, search/discovery and notifications are top-bar/drawer destinations; the bottom bar only exposes Home, Friends, Videos, Groups and Profile. The More tab has no dedicated implementation and maps to feed content. | MainActivity.kt | Define a coherent Facebook-like mobile navigation model, correct the More route, preserve all destinations and badges, and support state restoration/deep links. |
+| Navigation parity | Messages, search/discovery and notifications are top-bar/drawer destinations; the bottom bar exposes Home, Friends, Videos, Groups and Profile. The unreachable duplicate More-to-feed route has been removed; the wider navigation redesign remains. | MainActivity.kt | Complete a coherent Facebook-like mobile navigation model, preserve all destinations and badges, and support state restoration/deep links. |
 | Obsolete demo feed code | MainActivity.kt still contains DemoPost, FeedScreen and PostCard sample-feed composables even though the active Home route uses LiveFeedScreen. | MainActivity.kt | Remove dead sample-only code after reference/build verification so future changes do not target a fake feed. |
 | Call feature parity | RealtimeKit calling is integrated, but explicit screen-share UI/control and a fully verified group-call experience were not established by the Android source audit. | ChatScreen.kt, CallRepository.kt, supabase/functions/nexo-call-session/index.ts | Complete and verify supported call modes, participant permissions, controls, reconnection and call history before advertising full parity. |
 | Message requests and spam controls | Message request acceptance/rejection exists; a complete request inbox with robust spam scoring, user reporting and configurable filtering is not confirmed. | MessagesScreen.kt, MessagingRepository.kt, PrivacySettingsScreen.kt | Add transparent request filtering, safe previews, reporting and privacy preferences. |
@@ -160,7 +160,7 @@ Exact file references are repository-relative. A table or migration alone is not
 | Functional area | Missing end-to-end capability | Planned modules/backend |
 |---|---|---|
 | Multi-account | Add account, secure account switcher, remove remembered account and session isolation | MainActivity.kt, AuthScreen.kt, encrypted local account/session store; requires security review |
-| Account security | Two-factor authentication, active-device/session list, revoke sessions and login alerts are not present as complete user-facing features. | AuthScreen.kt, SettingsScreen.kt, Supabase Auth configuration and account-security schema | Add only when supported by the configured auth provider; protect recovery and session revocation paths. |
+| Account security | Live account_settings includes a two_factor_enabled boolean, but no corresponding public RPC, Auth MFA flow, active-device/session list, revoke-session UI or login-alert flow was found. | account_settings table; AuthScreen.kt, SettingsScreen.kt, Supabase Auth configuration | Treat the boolean as a stored preference/flag only, not proof of MFA. Add provider-backed MFA and session controls with server-side verification and recovery safeguards. |
 | Feed scheduling | Schedule a post for a future time, edit/cancel scheduled posts and process scheduled publishing | LiveFeedScreen.kt, PostsRepository.kt, scheduled_posts table/RPC/worker |
 | Rich post composer | Feeling/activity, person tagging, location check-in, background text styles, richer audience picker and scheduled publishing | LiveFeedScreen.kt, PostsRepository.kt, posts schema/RPCs, notification triggers |
 | Story highlights | Permanent profile highlight collections, cover, ordering and visibility | ProfileScreen.kt, StoriesComponents.kt, new highlight schema/RPCs/storage authorization |
@@ -209,6 +209,8 @@ Work chronologically through these phases. Existing implementation is checked on
 - [ ] Add shared skeleton, empty, error, retry, confirmation, modal, snackbar/toast and media-loading patterns.
 - [ ] Add accessibility semantics, touch target, focus order, dynamic text scaling and contrast checks to the shared component system.
 - [x] Remove obsolete demo-only feed, post-card, avatar and placeholder screen composables from MainActivity.kt after confirming they had no active route references.
+- [x] Remove the unreachable Tab.More route that duplicated the Home feed, leaving the actual navigation destinations explicit.
+- [x] Add separate Photos and Videos tabs to own and other-member profiles, filtering the existing privacy-authorized media gallery results.
 - [ ] Add unit/UI test scaffolding for auth state, routing, shared components and profile privacy behavior.
 
 ### Phase 2 — News Feed, Composer, Reactions, Comments & Stories
@@ -338,7 +340,7 @@ These instructions are mandatory for every chat and every development session.
 ### Important known limitations
 
 - Mobile OTP registration and mobile password recovery are explicitly unavailable in AuthScreen.kt; email verification/recovery is the implemented path.
-- Account switching is absent.
+- Account switching is absent. The live account_settings table has a two_factor_enabled flag, but no complete Auth MFA implementation or session-management UI was found.
 - Stories do not yet have highlights, reactions/replies, stickers or a full creator editor.
 - Short-video viewing exists; creator upload/edit/audio-track workflow is absent.
 - Pages, Marketplace and Events are absent as complete product modules.
@@ -383,6 +385,16 @@ Keep these unchecked until the owner or a designated tester actually exercises t
 ### 4 December 2026 — Full Facebook + Messenger parity audit and master plan
 
 ### 4 December 2026 — Phase 1 shared design foundation and first integration build
+
+### 4 December 2026 — Phase 1 navigation/profile media batch — Build #729
+
+- Removed the unreachable Tab.More enum/navigation route that rendered a duplicate Home feed; preserved the real Home, Friends, Videos, Groups, Profile, Messages, Discover, Channels, Notifications and Settings destinations.
+- Added dedicated Photos and Videos tabs to own and other-member profile pages. Both filter the existing media gallery results returned by the privacy-aware member media RPC; no new data exposure or database migration was introduced.
+- Improved the shared group loading state to center in the remaining screen space.
+- Source batch commits: 93bb274a7c4440ebdc85744347fe21d2876c21eb, 0ce43853a8658306d2587818ce6d5d5011021e09, 78ce973805417bc4c2b80353d2d9c7320a2cff10, ce84fa23bb04e51140ab56a82b4e5f976aad590f, 8933c8c4ddfa7100302b0b8d98ab8658b13e8c0d.
+- GitHub Actions Build #729 / run 47275895689 succeeded. APK compilation, ABI packaging and in-app update publication all succeeded. Version convention: 0.2.3+729.
+- Read-only Supabase review confirmed account_settings.two_factor_enabled exists, but no corresponding public security/MFA RPC or user-facing MFA flow was found. Do not treat the flag alone as active two-factor authentication.
+- Next Phase 1 work: finish app-wide design-system migration and navigation polish, assess secure multi-account session architecture, profile lock/pinned content, security settings and automated test scaffolding. Mobile OTP remains deferred by the owner's earlier instruction.
 
 Prior-history constraints reconfirmed: Firebase is already implemented and must not be duplicated; calling credentials stay server-side in Supabase Secrets; the owner deferred device/two-account testing until the implementation pass is complete; mobile OTP was previously paused and remains deferred.
 
