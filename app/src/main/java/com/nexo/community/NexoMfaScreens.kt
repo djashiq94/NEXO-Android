@@ -82,6 +82,31 @@ fun NexoMfaSettingsSection() {
         loading = false
     }
 
+    suspend fun beginEnrollment() {
+        busy = true
+        error = null
+        try {
+            val enrolled = NexoSupabase.client.auth.mfa.enroll(
+                factorType = FactorType.TOTP,
+                friendlyName = "NEXO authenticator " + (factors.count { it.isVerified } + 1)
+            ) {
+                issuer = "NEXO"
+            }
+            val challenge = NexoSupabase.client.auth.mfa.createChallenge(enrolled.id)
+            setup = NexoMfaEnrollment(
+                factorId = enrolled.id,
+                secret = enrolled.data.secret,
+                uri = enrolled.data.uri,
+                challengeId = challenge.id
+            )
+            verificationCode = ""
+        } catch (e: Exception) {
+            error = e.message ?: "Could not start authenticator setup."
+        } finally {
+            busy = false
+        }
+    }
+
     LaunchedEffect(NexoSupabase.activeAccountSlotId()) {
         loading = true
         error = null
@@ -153,36 +178,20 @@ fun NexoMfaSettingsSection() {
             } else {
                 Text("Two-factor authentication is currently off.")
                 Button(
-                    onClick = {
-                        scope.launch {
-                            busy = true
-                            error = null
-                            try {
-                                val enrolled = NexoSupabase.client.auth.mfa.enroll(
-                                    factorType = FactorType.TOTP,
-                                    friendlyName = "NEXO Android"
-                                ) {
-                                    issuer = "NEXO"
-                                }
-                                val challenge = NexoSupabase.client.auth.mfa.createChallenge(enrolled.id)
-                                setup = NexoMfaEnrollment(
-                                    factorId = enrolled.id,
-                                    secret = enrolled.data.secret,
-                                    uri = enrolled.data.uri,
-                                    challengeId = challenge.id
-                                )
-                                verificationCode = ""
-                            } catch (e: Exception) {
-                                error = e.message ?: "Could not start authenticator setup."
-                            } finally {
-                                busy = false
-                            }
-                        }
-                    },
+                    onClick = { scope.launch { beginEnrollment() } },
                     enabled = !busy
                 ) {
                     if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp))
                     else Text("Set up authenticator")
+                }
+            }
+
+            if (!loading && verifiedFactors.isNotEmpty() && setup == null) {
+                OutlinedButton(
+                    onClick = { scope.launch { beginEnrollment() } },
+                    enabled = !busy
+                ) {
+                    Text("Add backup authenticator")
                 }
             }
 
