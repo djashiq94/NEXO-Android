@@ -144,16 +144,15 @@ fun GroupsScreen(
         }
 
         if (loading) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            NexoLoadingState()
         } else {
-            error?.let {
-                Text(it, color = MaterialTheme.colorScheme.error)
-                OutlinedButton(onClick = { scope.launch { refresh() } }) { Text("Try again") }
+            error?.let { message ->
+                NexoErrorState(message = message, onRetry = { scope.launch { refresh() } })
             }
 
             if (error == null && !showInvitations) {
                 if (groups.isEmpty()) {
-                    EmptyGroupState("No groups yet", "Create a group or accept an invitation to get started.")
+                    NexoEmptyState("No groups yet", "Create a group or accept an invitation to get started.", Icons.Default.Groups)
                 } else {
                     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(groups, key = { it.conversation.id }) { group ->
@@ -219,7 +218,7 @@ fun GroupsScreen(
                 }
             } else if (error == null) {
                 if (invitations.isEmpty()) {
-                    EmptyGroupState("No pending invitations", "New group invitations will appear here.")
+                    NexoEmptyState("No pending invitations", "New group invitations will appear here.", Icons.Default.Groups)
                 } else {
                     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(invitations, key = { it.invitationId }) { invitation ->
@@ -629,18 +628,7 @@ private fun GroupManagementDialog(
     )
 }
 
-@Composable
-private fun EmptyGroupState(title: String, message: String) {
-    Column(
-        Modifier.fillMaxSize().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Icon(Icons.Default.Groups, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(52.dp))
-        Text(title, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text(message, Modifier.padding(top = 6.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
+
 
 @Composable
 private fun CreateNexoGroupDialog(
