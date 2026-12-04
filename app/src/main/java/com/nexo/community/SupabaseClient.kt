@@ -69,12 +69,12 @@ object NexoSupabase {
     fun savedAccounts(): List<NexoSavedAccount> = readAccountRegistry()
 
     @Synchronized
-    fun rememberCurrentAccount(userId: String?, email: String?) {
+    fun rememberCurrentAccount(userId: String?, email: String?, accountSlotId: String = activeSlotId) {
         val validUserId = userId?.takeIf { it.isNotBlank() } ?: return
         val validEmail = email?.trim()?.takeIf { it.isNotBlank() } ?: return
-        val current = readAccountRegistry().filterNot { it.slotId == activeSlotId }
+        val current = readAccountRegistry().filterNot { it.slotId == accountSlotId }
         val account = NexoSavedAccount(
-            slotId = activeSlotId,
+            slotId = accountSlotId,
             userId = validUserId,
             email = validEmail,
             displayName = validEmail.substringBefore("@").ifBlank { "NEXO member" }
@@ -100,18 +100,25 @@ object NexoSupabase {
     /** Remove one saved session and its encrypted account metadata. */
     suspend fun removeAccount(slotId: String) {
         val context = requireApplicationContext()
-        NexoEncryptedSessionManager(context, slotId).deleteSession()
         val remaining = readAccountRegistry().filterNot { it.slotId == slotId }
-        writeAccountRegistry(remaining)
+        // If this is the active account, first detach its push token and activate another slot.
+        // Do not delete its encrypted session if safe account switching cannot complete.
         if (activeSlotId == slotId) {
             val nextSlot = remaining.firstOrNull()?.slotId ?: UUID.randomUUID().toString()
             activateSlot(nextSlot)
         }
+        NexoEncryptedSessionManager(context, slotId).deleteSession()
+        writeAccountRegistry(remaining)
     }
 
     private suspend fun activateSlot(slotId: String) {
         val preferences = accountPreferences()
         val oldClient = activeClient
+        if (oldClient?.auth?.currentUserOrNull() != null) {
+            check(NexoPushManager.unregisterCurrentDevice(requireApplicationContext())) {
+                "Could not detach this device from the current account's notifications."
+            }
+        }
         activeSlotId = slotId
         preferences.edit().putString(ACTIVE_SLOT_KEY, slotId).apply()
         activeClient = createClient(slotId)
