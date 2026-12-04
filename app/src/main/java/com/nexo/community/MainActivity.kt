@@ -39,6 +39,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import android.widget.Toast
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.jan.supabase.auth.auth
@@ -94,6 +96,33 @@ class MainActivity : AppCompatActivity() {
                     passwordRecoveryRequested.value = false
                     verificationCompleted.value = false
                     verificationError.value = null
+                },
+                onAddAccount = {
+                    lifecycleScope.launch {
+                        runCatching { NexoSupabase.addAccountSlot() }
+                            .onSuccess { recreate() }
+                            .onFailure {
+                                Toast.makeText(this@MainActivity, "Unable to add another account. Please try again.", Toast.LENGTH_LONG).show()
+                            }
+                    }
+                },
+                onSwitchAccount = { slotId ->
+                    lifecycleScope.launch {
+                        runCatching { NexoSupabase.switchAccount(slotId) }
+                            .onSuccess { recreate() }
+                            .onFailure {
+                                Toast.makeText(this@MainActivity, "Unable to switch accounts. Please try again.", Toast.LENGTH_LONG).show()
+                            }
+                    }
+                },
+                onRemoveAccount = { slotId ->
+                    lifecycleScope.launch {
+                        runCatching { NexoSupabase.removeAccount(slotId) }
+                            .onSuccess { recreate() }
+                            .onFailure {
+                                Toast.makeText(this@MainActivity, "Unable to remove this saved account. Please try again.", Toast.LENGTH_LONG).show()
+                            }
+                    }
                 }
             )
         }
@@ -203,7 +232,10 @@ private fun NexoApp(
     onNotificationTabRequestHandled: () -> Unit,
     onContinueAfterVerification: () -> Unit,
     onDismissVerificationError: () -> Unit,
-    onPasswordRecoveryCompleted: () -> Unit
+    onPasswordRecoveryCompleted: () -> Unit,
+    onAddAccount: () -> Unit,
+    onSwitchAccount: (String) -> Unit,
+    onRemoveAccount: (String) -> Unit
 ) {
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -351,6 +383,8 @@ private fun NexoApp(
         mutableStateOf(AuthUiState.Loading)
     }
 
+    var rememberedAccountId by remember { mutableStateOf<String?>(null) }
+
     // Keep the Alerts badge current even while another tab is visible.
     LaunchedEffect(authUiState) {
         if (authUiState != AuthUiState.SignedIn) {
@@ -454,6 +488,13 @@ private fun NexoApp(
 
                 is SessionStatus.Authenticated -> {
 
+                    val authenticatedUser = status.session.user
+                    val authenticatedUserId = authenticatedUser?.id
+                    if (!authenticatedUserId.isNullOrBlank() && rememberedAccountId != authenticatedUserId) {
+                        NexoSupabase.rememberCurrentAccount(authenticatedUserId, authenticatedUser.email)
+                        rememberedAccountId = authenticatedUserId
+                    }
+
                     val accountId = MessagingRepository.currentUserId()
 
                     if (
@@ -495,6 +536,7 @@ private fun NexoApp(
 
                 is SessionStatus.NotAuthenticated -> {
 
+                    rememberedAccountId = null
                     authUiState = AuthUiState.SignedOut
 
                     themeOwnerId = null
@@ -1160,7 +1202,10 @@ private fun NexoApp(
                                         onOpenAccountInformation = {
                                             selected = Tab.Profile
                                             editingProfile = true
-                                        }
+                                        },
+                                        onAddAccount = onAddAccount,
+                                        onSwitchAccount = onSwitchAccount,
+                                        onRemoveAccount = onRemoveAccount
                                     )
                                 }
                             }
