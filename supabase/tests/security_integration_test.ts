@@ -143,11 +143,13 @@ Deno.test({
       const secondAal2 = await challengeClient.auth.mfa.getAuthenticatorAssuranceLevel();
       assert(secondAal2.data?.currentLevel === "aal2", "Second session did not reach AAL2.");
 
+      const secondAal2Session = await challengeClient.auth.getSession();
+      assert(secondAal2Session.data.session, "Verified AAL2 session token is unavailable.");
       const aal2Call = await fetch(callUrl, {
         method: "POST",
         headers: {
           apikey: key!,
-          Authorization: `Bearer ${secondVerify.data.session?.access_token ?? secondLogin.data.session.access_token}`,
+          Authorization: `Bearer ${secondAal2Session.data.session.access_token}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ action: "invalid_test_action" }),
