@@ -855,15 +855,14 @@ fun LivePostCard(
                     }
                     DropdownMenu(expanded = deleteMenu, onDismissRequest = { deleteMenu = false }) {
                         if (isOwnPost) {
-                            if (canPinPost) {
-                                DropdownMenuItem(
-                                    text = { Text(if (post.isPinned) "Unpin from profile" else "Pin to profile") },
-                                    onClick = {
-                                        deleteMenu = false
-                                        onPinToggle(!post.isPinned)
-                                    }
-                                )
-                            }
+                            NexoProfilePinMenuItem(
+                                canPinPost = canPinPost,
+                                isPinned = post.isPinned,
+                                onToggle = { shouldPin ->
+                                    deleteMenu = false
+                                    onPinToggle(shouldPin)
+                                }
+                            )
                             DropdownMenuItem(
                                 text = { Text("Edit post") },
                                 onClick = {
