@@ -1199,6 +1199,10 @@ private fun NexoApp(
                                         },
                                         onOpenPrivacySettings = {
                                             editingPrivacySettings = true
+                                        },
+                                        onOpenAccountInformation = {
+                                            selected = Tab.Profile
+                                            editingProfile = true
                                         }
                                     )
                                 }
