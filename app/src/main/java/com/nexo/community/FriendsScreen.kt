@@ -535,13 +535,7 @@ private fun FriendListCard(
         friend.username ?: "NEXO Member"
     }
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(17.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        )
-    ) {
+    NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
 
         Column(
             modifier = Modifier.padding(14.dp)
