@@ -22,6 +22,20 @@ begin
         raise exception 'PostgREST pre-request security contract is incomplete';
     end if;
 
+    -- Realtime presence has explicit own-publish and authorized-viewer policies,
+    -- and both are additionally constrained by the restrictive AAL2/session policy.
+    if not exists (
+        select 1 from pg_policies
+        where schemaname = 'realtime' and tablename = 'messages'
+          and policyname = 'NEXO users publish own presence' and cmd = 'INSERT'
+    ) or not exists (
+        select 1 from pg_policies
+        where schemaname = 'realtime' and tablename = 'messages'
+          and policyname = 'NEXO presence authorized viewers' and cmd = 'SELECT'
+    ) then
+        raise exception 'Realtime presence authorization policies are missing';
+    end if;
+
     -- The same live-session and verified-factor predicate protects RLS services.
     select pg_get_functiondef('public.nexo_mfa_access_allowed()'::regprocedure)
       into v_definition;
