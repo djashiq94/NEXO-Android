@@ -245,7 +245,7 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Migrate member avatars in Friends, Discover, Groups and Notifications to the shared privacy-aware avatar component.
   - [x] Migrate standard cards in Friends, Discover, Groups, Notifications, Settings and own/member profile sections to the shared NexoSurfaceCard, including semantic unread/error/success variants.
   - [ ] Migrate the remaining profile, feed cards, groups, messaging, notifications, settings, discovery and legal screens to the shared surface, button, spacing, typography and divider components.
-- [ ] Redesign the mobile top bar, bottom navigation and drawer as one coherent Facebook-inspired navigation system; correct the More route and keep Messages/Alerts/Search reachable.
+- [x] Align mobile top bar, bottom navigation and drawer into one Facebook-inspired navigation system: top-bar Search/Messages/Alerts, bottom Home/Friends/Videos/Groups/Profile, and drawer Discover/Channels/Profile/Messages/Alerts/Settings. The obsolete duplicate `Tab.More` route remains removed by design.
 - [ ] Add adaptive tablet/foldable/landscape navigation and layout behavior.
 - [ ] Add shared skeleton, empty, error, retry, confirmation, modal, snackbar/toast and media-loading patterns.
 - [ ] Add accessibility semantics, touch target, focus order, dynamic text scaling and contrast checks to the shared component system.
