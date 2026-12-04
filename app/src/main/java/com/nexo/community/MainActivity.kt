@@ -304,7 +304,7 @@ private fun NexoApp(
     }
 
 
-    var moreMenuExpanded by remember { mutableStateOf(false) }
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     var dark by remember { mutableStateOf(systemDark) }
 
     var themeOwnerId by remember {
@@ -411,6 +411,33 @@ private fun NexoApp(
 
     var logoutError by remember {
         mutableStateOf<String?>(null)
+    }
+
+    val navigateToTab: (Tab) -> Unit = { destination ->
+        val actionId = NexoDiagnostics.beginAction("Navigation", "Open tab")
+        NexoDiagnostics.actionResult(actionId, "navigated", "destination=${destination.name}")
+        selected = destination
+        editingProfile = false
+        editingPrivacySettings = false
+        selectedMemberUserId = null
+        selectedConversationId = null
+        selectedConversationUserName = ""
+        selectedConversationOtherUserId = null
+        selectedConversationIsGroup = false
+        selectedConversationIsChannel = false
+        coroutineScope.launch {
+            if (drawerState.isOpen) drawerState.close()
+        }
+    }
+
+    val toggleTheme: () -> Unit = {
+        val newDarkMode = !dark
+        dark = newDarkMode
+        themeOwnerId?.let { accountId ->
+            themePreferences.edit()
+                .putBoolean("dark_mode_$accountId", newDarkMode)
+                .apply()
+        }
     }
 
     var notificationPermissionRequested by remember {
@@ -682,6 +709,117 @@ private fun NexoApp(
 
             authUiState == AuthUiState.SignedIn -> {
 
+                ModalNavigationDrawer(
+                    drawerState = drawerState,
+                    gesturesEnabled = selectedConversationId == null &&
+                        selectedMemberUserId == null &&
+                        legalDocument == null &&
+                        !editingPrivacySettings,
+                    drawerContent = {
+                        ModalDrawerSheet {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(MaterialTheme.colorScheme.primaryContainer)
+                                    .padding(horizontal = 20.dp, vertical = 22.dp)
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.nexo_logo),
+                                    contentDescription = "NEXO",
+                                    modifier = Modifier.size(48.dp).clip(CircleShape),
+                                    contentScale = ContentScale.Crop
+                                )
+                                Spacer(Modifier.height(10.dp))
+                                Text(
+                                    "NEXO",
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                                Text(
+                                    "Your World. Your People.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                "EXPLORE",
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Bold
+                            )
+                            NavigationDrawerItem(
+                                label = { Text("Discover people") },
+                                selected = selected == Tab.Discover,
+                                icon = { Icon(Icons.Default.Explore, contentDescription = null) },
+                                onClick = { navigateToTab(Tab.Discover) },
+                                modifier = Modifier.padding(horizontal = 12.dp)
+                            )
+                            NavigationDrawerItem(
+                                label = { Text("Broadcast channels") },
+                                selected = selected == Tab.Channels,
+                                icon = { Icon(Icons.Default.Groups, contentDescription = null) },
+                                onClick = { navigateToTab(Tab.Channels) },
+                                modifier = Modifier.padding(horizontal = 12.dp)
+                            )
+
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                            Text(
+                                "YOUR ACTIVITY",
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Bold
+                            )
+                            NavigationDrawerItem(
+                                label = { Text("Notifications") },
+                                selected = selected == Tab.Notifications,
+                                icon = { Icon(Icons.Default.Notifications, contentDescription = null) },
+                                badge = {
+                                    if (notificationUnreadCount > 0L) {
+                                        Badge {
+                                            Text(if (notificationUnreadCount > 99L) "99+" else notificationUnreadCount.toString())
+                                        }
+                                    }
+                                },
+                                onClick = { navigateToTab(Tab.Notifications) },
+                                modifier = Modifier.padding(horizontal = 12.dp)
+                            )
+
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                            Text(
+                                "PREFERENCES",
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Bold
+                            )
+                            NavigationDrawerItem(
+                                label = { Text("Settings & privacy") },
+                                selected = selected == Tab.Settings,
+                                icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                                onClick = { navigateToTab(Tab.Settings) },
+                                modifier = Modifier.padding(horizontal = 12.dp)
+                            )
+                            NavigationDrawerItem(
+                                label = { Text(if (dark) "Switch to light mode" else "Switch to dark mode") },
+                                selected = false,
+                                icon = {
+                                    Icon(
+                                        if (dark) Icons.Default.LightMode else Icons.Default.DarkMode,
+                                        contentDescription = null
+                                    )
+                                },
+                                onClick = toggleTheme,
+                                modifier = Modifier.padding(horizontal = 12.dp)
+                            )
+                            Spacer(Modifier.height(12.dp))
+                        }
+                    }
+                ) {
                 Scaffold(
                     containerColor = MaterialTheme.colorScheme.background,
 
@@ -700,19 +838,7 @@ private fun NexoApp(
                                     NavigationBarItem(
                                         selected = tab != Tab.More && selected == tab,
                                         onClick = {
-                                            if (tab == Tab.More) {
-                                                moreMenuExpanded = true
-                                            } else {
-                                                selected = tab
-                                                editingProfile = false
-                                                editingPrivacySettings = false
-                                                selectedMemberUserId = null
-                                                selectedConversationId = null
-                                                selectedConversationUserName = ""
-                                                selectedConversationOtherUserId = null
-                                                selectedConversationIsGroup = false
-                                            selectedConversationIsChannel = false
-                                            }
+                                            navigateToTab(tab)
                                         },
                                         icon = {
                                             Icon(
@@ -738,7 +864,8 @@ private fun NexoApp(
                             }
                         }
                     }
-                ) { padding ->
+                )
+                } { padding ->
 
                     Column(
                         Modifier
@@ -816,10 +943,8 @@ private fun NexoApp(
                         } else {
 
                             NexoTopBar(
-                                dark = dark,
                                 notificationUnreadCount = notificationUnreadCount,
-                                moreMenuExpanded = moreMenuExpanded,
-                                onMoreMenuExpandedChange = { moreMenuExpanded = it },
+                                onOpenMenu = { coroutineScope.launch { drawerState.open() } },
                                 onSearch = {
                                     val actionId = NexoDiagnostics.beginAction("TopBar", "Search")
                                     NexoDiagnostics.actionResult(actionId, "navigated", "destination=Discover")
@@ -828,34 +953,7 @@ private fun NexoApp(
                                     editingPrivacySettings = false
                                     selectedMemberUserId = null
                                 },
-                                onNavigate = { destination ->
-                                    val actionId = NexoDiagnostics.beginAction("Navigation", "Open tab")
-                                    NexoDiagnostics.actionResult(actionId, "navigated", "destination=${destination.name}")
-                                    selected = destination
-                                    moreMenuExpanded = false
-                                    editingProfile = false
-                                    editingPrivacySettings = false
-                                    selectedMemberUserId = null
-                                    selectedConversationId = null
-                                    selectedConversationUserName = ""
-                                    selectedConversationOtherUserId = null
-                                    selectedConversationIsGroup = false
-                                            selectedConversationIsChannel = false
-                                },
-                                onThemeToggle = {
-                                    val newDarkMode = !dark
-
-                                    dark = newDarkMode
-
-                                    themeOwnerId?.let { accountId ->
-                                        themePreferences.edit()
-                                            .putBoolean(
-                                                "dark_mode_$accountId",
-                                                newDarkMode
-                                            )
-                                            .apply()
-                                    }
-                                }
+                                onNavigate = navigateToTab
                             )
 
                             when (selected) {
@@ -1449,13 +1547,10 @@ private fun VerificationErrorScreen(
 
 @Composable
 private fun NexoTopBar(
-    dark: Boolean,
     notificationUnreadCount: Long,
-    moreMenuExpanded: Boolean,
-    onMoreMenuExpandedChange: (Boolean) -> Unit,
     onSearch: () -> Unit,
     onNavigate: (Tab) -> Unit,
-    onThemeToggle: () -> Unit
+    onOpenMenu: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -1527,48 +1622,12 @@ private fun NexoTopBar(
                 }
             }
 
-            Box {
-                IconButton(onClick = { onMoreMenuExpandedChange(true) }) {
-                    Icon(
-                        Icons.Default.MoreVert,
-                        contentDescription = "Menu",
-                        tint = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-                DropdownMenu(
-                    expanded = moreMenuExpanded,
-                    onDismissRequest = { onMoreMenuExpandedChange(false) }
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("Discover people") },
-                        leadingIcon = { Icon(Icons.Default.Explore, null) },
-                        onClick = { onNavigate(Tab.Discover) }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Broadcast channels") },
-                        leadingIcon = { Icon(Icons.Default.Groups, null) },
-                        onClick = { onNavigate(Tab.Channels) }
-                    )
-                    HorizontalDivider()
-                    DropdownMenuItem(
-                        text = { Text(if (dark) "Switch to light mode" else "Switch to dark mode") },
-                        leadingIcon = {
-                            Icon(
-                                if (dark) Icons.Default.LightMode else Icons.Default.DarkMode,
-                                contentDescription = null
-                            )
-                        },
-                        onClick = {
-                            onThemeToggle()
-                            onMoreMenuExpandedChange(false)
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Settings & privacy") },
-                        leadingIcon = { Icon(Icons.Default.Settings, null) },
-                        onClick = { onNavigate(Tab.Settings) }
-                    )
-                }
+            IconButton(onClick = onOpenMenu) {
+                Icon(
+                    Icons.Default.Menu,
+                    contentDescription = "Open navigation menu",
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
             }
         }
         HorizontalDivider(
