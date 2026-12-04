@@ -801,52 +801,47 @@ fun OtherUserProfileScreen(
                         .verticalScroll(rememberScrollState())
                 ) {
 
+                    // Match the signed-in profile's familiar cover/avatar layout.
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(185.dp)
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(
-                                        Color(0xFF356AE6),
-                                        Color(0xFF7652D6),
-                                        Color(0xFF16A6A1)
-                                    )
-                                )
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        coverPhoto?.let { bitmap ->
-                            Image(
-                                bitmap = bitmap.asImageBitmap(),
-                                contentDescription = "Cover photo",
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Crop
-                            )
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .offset(y = (-48).dp),
-                        contentAlignment = Alignment.Center
+                            .height(222.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(112.dp)
+                                .fillMaxWidth()
+                                .height(190.dp)
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(
+                                            Color(0xFF356AE6),
+                                            Color(0xFF7652D6),
+                                            Color(0xFF16A6A1)
+                                        )
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            coverPhoto?.let { bitmap ->
+                                Image(
+                                    bitmap = bitmap.asImageBitmap(),
+                                    contentDescription = "Cover photo",
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop
+                                )
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(start = 18.dp)
+                                .size(126.dp)
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.surface)
                                 .padding(5.dp)
                                 .clip(CircleShape)
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(
-                                            Color(0xFF7652D6),
-                                            Color(0xFF356AE6)
-                                        )
-                                    )
-                                ),
+                                .background(MaterialTheme.colorScheme.secondaryContainer),
                             contentAlignment = Alignment.Center
                         ) {
                             if (profilePhoto != null) {
@@ -858,18 +853,14 @@ fun OtherUserProfileScreen(
                                 )
                             } else {
                                 val initials = listOfNotNull(
-                                    member.firstName
-                                        ?.firstOrNull()
-                                        ?.uppercaseChar(),
-                                    member.lastName
-                                        ?.firstOrNull()
-                                        ?.uppercaseChar()
+                                    member.firstName?.firstOrNull()?.uppercaseChar(),
+                                    member.lastName?.firstOrNull()?.uppercaseChar()
                                 ).joinToString("").ifBlank { "N" }
 
                                 Text(
                                     initials,
-                                    color = Color.White,
-                                    fontSize = 32.sp,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    style = MaterialTheme.typography.headlineLarge,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -879,11 +870,9 @@ fun OtherUserProfileScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .offset(y = (-35).dp)
-                            .padding(horizontal = 16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                            .padding(horizontal = 18.dp)
                     ) {
-
+                        Spacer(Modifier.height(10.dp))
                         val fullName = listOfNotNull(
                             member.firstName?.takeIf { it.isNotBlank() },
                             member.lastName?.takeIf { it.isNotBlank() }
