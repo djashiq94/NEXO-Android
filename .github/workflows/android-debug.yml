@@ -19,6 +19,10 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # The hosted runner has no KVM; force the emulator's TCG software CPU.
+      ANDROID_I_WANT_MY_TCG: "yes"
 
     steps:
       - name: Check out source
@@ -114,10 +118,6 @@ jobs:
 
       - name: Run Compose UI tests on an Android emulator
         uses: reactivecircus/android-emulator-runner@v2
-        # GitHub-hosted runners disable KVM. The emulator needs TCG explicitly
-        # enabled or it exits immediately with "Software CPU emulation is not supported".
-        env:
-          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           target: google_apis
