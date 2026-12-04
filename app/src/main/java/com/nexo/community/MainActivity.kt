@@ -1411,7 +1411,6 @@ private fun NexoApp(
                 }
             }
         }
-    }
 }
 
 @Composable
