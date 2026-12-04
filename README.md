@@ -16,7 +16,7 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 ## Development rules
 
 1. `main` is the only active development branch. Commit all future code, migrations, workflow and README changes directly to `main`; do not create feature branches or PRs unless the user explicitly changes this policy.
-2. Work in small, reviewable increments. Each meaningful code change must trigger the Android GitHub Actions build.
+2. Work in **large, coordinated implementation batches**. Combine related screens, repositories, models, navigation and tests into a coherent feature/module batch; do not split obvious related work into tiny sequential commits or stop after each isolated visual tweak. Run CI at meaningful integration milestones and before declaring a batch complete.
 3. Do not call a task complete until the relevant build is green and its database/API behavior has been verified where possible.
 4. Inspect the current source, live Supabase schema, RLS, grants, functions and storage policies before changing a feature.
 5. Preserve existing functionality. Prefer focused patches over replacing whole files or modules.
@@ -25,6 +25,35 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 8. Never put Supabase service-role/secret keys or other credentials in Android code, Git, logs or documentation.
 9. Do not weaken RLS or broaden table grants just to make a client request work. Audit authorization at the database boundary.
 10. **After every successful GitHub Actions workflow build, update this README before moving to the next implementation step.** Record the workflow run number and result, commit/branch, app version, every change/addition included in that build, migrations/backend changes and verification evidence, known limitations, runtime tests still pending, and the complete remaining/future plan. Never label planned or unverified work as completed. If a build fails, record the failure and fix; do not publish a success entry.
+
+## Autonomous continuation policy — mandatory for every new chat
+
+**The README is the persistent handoff and source of truth.** The owner has explicitly instructed that NEXO implementation must continue autonomously across chat restarts. Do not ask the owner what to do next, ask for permission to begin the next planned task, or wait for approval between implementation batches.
+
+At the start of every new NEXO work session:
+
+1. Read this README from the beginning, including the latest build/CI entries, the full-app redesign roadmap, progress matrix, current implementation notes and remaining work. Do not rely on a short conversation summary or assume the last chat's plan is still current.
+2. Read the latest Master Development Report and relevant prior NEXO development conversations when those records are retrievable. Search the available conversation/file history for the latest report and relevant original decisions, source changes, migrations, errors, fixes and test evidence. If an expected report or conversation is unavailable, state that limitation in the handoff and proceed using this README, the live repository and verified backend state; do not fabricate history or make the owner repeat known decisions.
+3. Inspect the current main branch, recent commits, workflow status and the actual files relevant to the next unfinished work. Reconcile this evidence with the README before editing. The repository and live backend state take precedence over stale notes.
+4. Find the **first unfinished or incomplete item** in the roadmap/progress matrix and continue implementation automatically. If that item is blocked by a real dependency, document the blocker and advance other independent planned work rather than stopping to ask what comes next.
+5. Continue through the remaining roadmap until all planned implementation work is complete. The owner intends to perform one consolidated device/runtime test round after the implementation pass; do not interrupt the work to request intermediate testing or approval. Maintain a clear final list of tests that only the owner/device can perform.
+6. Do not ask “Next?”, “Should I continue?”, or “May I implement this?”. The standing instruction is to proceed without additional permission. Ask a question only if a genuinely indispensable product decision cannot be safely inferred from the existing requirements, README, source or backend—and first complete all independent work that does not depend on that answer.
+
+### Batch implementation strategy
+
+- Implement **complete, coordinated feature batches**, not one tiny screen adjustment or one file at a time. A batch should cover the connected UI, navigation, state, repository/API integration, models and backend/migration work needed for a coherent user-facing capability.
+- For the Facebook-inspired redesign, finish each module to a cohesive, usable standard across its related screens and entry points. Keep the global design system and navigation consistent across Home/feed, Profiles/Friends, Search/Discovery, Stories/Videos, Messaging, Groups, Notifications, Events, Saved/Memories/Media, Settings/Privacy, Creator/Admin and onboarding.
+- Before a batch, inspect all affected source files and the current database/API contracts. Reuse existing functionality and preserve data, routes, auth, persistent sessions, privacy, RLS, grants, storage policies, RPCs and Edge Functions. Do not replace or simplify working modules merely to make the redesign easier.
+- If a capability needs backend support, inspect the live schema, migration ledger, RLS, grants, functions and storage policies first. Add a source-controlled migration and verify its authorization only when necessary. Never weaken security or expose private content to create visual parity.
+- Keep changes grouped into a small number of meaningful commits per batch. Avoid rapid chains of trivial commits and redundant CI runs. Run the relevant Android GitHub Actions workflow at meaningful integration milestones and after the batch is ready; fix failures before proceeding to dependent work.
+- It is acceptable to continue into the next independent batch while a previous CI run is in progress only when doing so does not make the source state ambiguous or invalidate the verification. Reconcile the exact commit and workflow result before marking work complete.
+- Do not claim a feature is finished because its screen compiles. Track implementation, backend/security verification, CI, and physical-device/two-account acceptance separately. No fabricated data, dead controls, simulated success or unverified functionality.
+- The owner will test the consolidated app after the planned implementation pass. Until then, continue source/backend/CI work autonomously and keep device-only checks explicitly pending.
+
+### End-of-session handoff
+
+Before ending a work session, update this README with: latest commit(s), exact workflow run and status, published app version if verified, complete scope of the batch, migrations/backend/security evidence, failures and fixes, current blockers, first unfinished roadmap item, all remaining implementation work, and the consolidated device/two-account test checklist. If a workflow is still running, label it **in progress** and resume checking it in the next session; never report it as successful prematurely. A new chat must be able to continue directly from this document without asking the owner for the next stage.
+
 
 ### Facebook-style Stories cards — Build #705 — 4 December 2026
 
@@ -129,14 +158,15 @@ This is a full-app redesign layered over the existing NEXO product. It is not a 
 
 ### Implementation and verification rules
 
-1. Work phase-by-phase, starting with the shared design system/app shell and then Home, Profiles, and the remaining modules in the order above.
-2. Inspect each screen and its current repository/backend contract before editing. Patch existing code; do not replace modules wholesale without necessity.
-3. Do not invent missing requirements or backend capabilities. If an existing destination is only partially implemented, record the gap and implement it against the existing security model.
-4. Keep the app usable after every increment. Each meaningful source change must run the Android GitHub Actions workflow.
-5. After each successful workflow, update this README with the exact run number, commit, version, changes, verification evidence and remaining limitations before starting the next increment.
-6. Verify backend/RLS/RPC/storage behavior for any affected capability. Never weaken access controls to simplify UI.
-7. Separate source implementation, CI compilation, backend authorization review and physical-device/two-account runtime acceptance. A green build is not a substitute for runtime testing.
-8. The owner will perform one consolidated device test after the implementation pass; do not repeatedly interrupt implementation to request permission or ask for intermediate testing. Record all unverified runtime checks for that final test round.
+1. Follow the autonomous continuation policy above: resume from this README on every new chat and continue the first unfinished roadmap item without asking for the next stage or permission.
+2. Work in large, coordinated batches that complete connected user-facing modules and their required integrations. Do not fragment related work into tiny commits or wait for the owner between batches.
+3. Inspect all affected screens and their current repository/backend contracts before editing. Patch existing code; do not replace modules wholesale or remove working functionality without necessity.
+4. Do not invent missing requirements or backend capabilities. If an existing destination is only partially implemented, record the gap and implement it against the existing security model.
+5. Keep the app coherent and buildable. Run Android GitHub Actions at meaningful integration milestones and after each complete batch; avoid redundant builds for trivial intermediate edits.
+6. After a successful workflow, update this README with the exact run number, commit, version, changes, verification evidence and remaining limitations before marking the batch complete or relying on it as verified.
+7. Verify backend/RLS/RPC/storage behavior for any affected capability. Never weaken access controls to simplify UI.
+8. Separate source implementation, CI compilation, backend authorization review and physical-device/two-account runtime acceptance. A green build is not a substitute for runtime testing.
+9. The owner will perform one consolidated device test after the implementation pass; continue all independent implementation without requesting intermediate permission or testing. Record all unverified runtime checks for that final test round.
 
 ### Redesign progress
 
