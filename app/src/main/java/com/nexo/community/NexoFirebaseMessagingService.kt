@@ -208,38 +208,38 @@ object NexoPushManager {
 
     suspend fun unregisterCurrentDevice(context: Context): Boolean =
         deviceRegistrationMutex.withLock {
-            val preferences = context.getSharedPreferences(
-                NEXO_PUSH_PREFS,
-                Context.MODE_PRIVATE
-            )
-            val deviceId = preferences.getString(NEXO_DEVICE_ID_KEY, null)
-                ?: return@withLock true
-
-            val client = NexoSupabase.client
-            if (client.auth.currentUserOrNull() == null) {
-                return@withLock false
-            }
-
-            try {
-                client.postgrest.rpc(
-                    function = "nexo_push_remove_device",
-                    parameters = buildJsonObject {
-                        put("p_device_id", deviceId)
-                    }
-                ).decodeAs<Boolean>()
-
-                // A successful RPC means the device is no longer eligible for pushes.
-                preferences.edit().remove(NEXO_DEVICE_ID_KEY).apply()
-                true
-            } catch (e: Exception) {
-                android.util.Log.e(
-                    "NEXO_PUSH",
-                    "Could not unregister this device before sign-out.",
-                    e
-                )
-                false
-            }
+            unregisterCurrentDeviceLocked(context, NexoSupabase.client)
         }
+
+    /** Unregister the active device and sign out while holding the same lock used by token registration. */
+    suspend fun unregisterDeviceAndSignOut(context: Context): Boolean =
+        deviceRegistrationMutex.withLock {
+            val client = NexoSupabase.client
+            if (!unregisterCurrentDeviceLocked(context, client)) return@withLock false
+            client.auth.signOut()
+            true
+        }
+
+    private suspend fun unregisterCurrentDeviceLocked(context: Context, client: io.github.jan.supabase.SupabaseClient): Boolean {
+        val preferences = context.getSharedPreferences(
+            NEXO_PUSH_PREFS,
+            Context.MODE_PRIVATE
+        )
+        val deviceId = preferences.getString(NEXO_DEVICE_ID_KEY, null) ?: return true
+        if (client.auth.currentUserOrNull() == null) return false
+
+        return try {
+            client.postgrest.rpc(
+                function = "nexo_push_remove_device",
+                parameters = buildJsonObject { put("p_device_id", deviceId) }
+            ).decodeAs<Boolean>()
+            preferences.edit().remove(NEXO_DEVICE_ID_KEY).apply()
+            true
+        } catch (e: Exception) {
+            android.util.Log.e("NEXO_PUSH", "Could not unregister this device before sign-out or account switch.", e)
+            false
+        }
+    }
 
     fun registerTokenIfAuthenticated(
         context: Context,
