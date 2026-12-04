@@ -505,3 +505,14 @@ Prior-history constraints reconfirmed: Firebase is already implemented and must 
 - Extracted the owner-only profile pin menu item into NexoProfilePinAction.kt and integrated it into the existing post menu. Added an injectable member-Reels page loader so the profile Reels empty/error states can be tested without live network data. Added Compose UI coverage for owner pin/unpin, non-owner pin-action absence, own-profile Reels empty state and other-member Reels empty state.
 - Profile UI test batch commit: 0191b906987d690ba4a7960549e13fe6423bf46a. GitHub Actions Build #843 / run 47298277394 is still running; do not mark the UI test subtask complete until emulator tests and the full build pass.
 - Live owner/friend/non-friend/blocked-user acceptance remains a separate owner/device test and must stay unchecked until exercised with dedicated test accounts.
+
+
+### 4 December 2026 — CI failure investigation and remediation
+
+- Reviewed recent failed Actions runs #843, #839 and #832, plus cancelled intermediate runs. Cancelled runs were superseded by newer pushes; they are not independent code failures.
+- Build #839 failed on an extra closing brace in MainActivity.kt. Corrected in commit 838dcebd05eba7120a84ceb429396e4161d18671.
+- Build #843 passed setup, Deno Edge Function security tests (6/6), project/icon checks, dependency diagnostics and Android JVM unit tests. The Compose emulator step failed before running tests: emulator startup explicitly reported `Software CPU emulation (-accel off) is not supported` because the GitHub-hosted runner has no KVM/hardware acceleration.
+- Fixed the emulator configuration in commit 6952988a26384cddcb8afb4d51050be1e288667b by setting `ANDROID_I_WANT_MY_TCG=yes` for the emulator action. Applied it at the whole-job level and added a 45-minute job timeout in commit bd73510e6c0eab284795a61e7d7625a6c7148a71.
+- Re-ran the updated workflow. GitHub Actions runs #844 (attempts 1–3) and #845 (attempts 1–2) failed before runner allocation: the job objects report `runner_id: 0`, empty `runner_name`, and no steps/logs. This is a GitHub-hosted runner provisioning failure; the updated emulator setting has not yet been exercised. Do not mark emulator UI tests as passed.
+- The older Build #832 security integration type-check failure was fixed in the later source by explicitly typing the test client as `SupabaseClient<any, "public", any, any, any>`. The Deno security unit gate passed 6/6 in Build #843. The live Supabase integration test is currently skipped because all four dedicated test secrets are empty; it is not a live integration pass.
+- Current CI state: Android JVM unit tests passed in Build #843; Compose UI tests and subsequent XML/APK/package/publish steps remain unverified until a GitHub-hosted runner is allocated. No production Supabase user was created and no production credentials were used.
