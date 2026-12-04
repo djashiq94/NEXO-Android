@@ -867,6 +867,20 @@ private fun NexoApp(
                                 fontWeight = FontWeight.Bold
                             )
                             NavigationDrawerItem(
+                                label = { Text("My profile") },
+                                selected = selected == Tab.Profile,
+                                icon = { Icon(Icons.Default.Person, contentDescription = null) },
+                                onClick = { navigateToTab(Tab.Profile) },
+                                modifier = Modifier.padding(horizontal = 12.dp)
+                            )
+                            NavigationDrawerItem(
+                                label = { Text("Messages") },
+                                selected = selected == Tab.Messages,
+                                icon = { Icon(Icons.Default.Chat, contentDescription = null) },
+                                onClick = { navigateToTab(Tab.Messages) },
+                                modifier = Modifier.padding(horizontal = 12.dp)
+                            )
+                            NavigationDrawerItem(
                                 label = { Text("Notifications") },
                                 selected = selected == Tab.Notifications,
                                 icon = { Icon(Icons.Default.Notifications, contentDescription = null) },
