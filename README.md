@@ -559,3 +559,5 @@ A private-repository alternative build path has been prepared while GitHub Actio
 - The existing GitHub Actions workflow is unchanged. Do not trigger extra GitHub-hosted builds until the included allowance resets.
 
 This alternative is prepared in source but is **not yet connected or tested**. First setup requires an eligible account owner to authorize the Appcircle GitHub App and create the build profile; then run one manual build and verify its artifacts.
+
+- Follow-up CI cost guard: the Android workflow push trigger now ignores `docs/**`, `ci/**`, and `.github/workflows/**` in addition to `README.md`. Manual `workflow_dispatch` remains available. This prevents documentation, helper-script and workflow-only edits from needlessly attempting hosted builds.
