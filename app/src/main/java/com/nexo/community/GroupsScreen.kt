@@ -130,17 +130,13 @@ fun GroupsScreen(
         Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Your communities", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("Connect and chat with your groups.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-            }
-            Button(onClick = { createDialog = true }, enabled = !working) {
-                Icon(Icons.Default.Add, null)
-                Spacer(Modifier.width(5.dp))
-                Text("Create")
-            }
-        }
+        NexoSectionHeader(
+            title = "Your communities",
+            subtitle = "Connect and chat with your groups.",
+            actionLabel = "Create",
+            onAction = { createDialog = true },
+            actionEnabled = !working
+        )
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(!showInvitations, { showInvitations = false }, label = { Text("My groups (${groups.size})") }, leadingIcon = { Icon(Icons.Default.Groups, null) })
