@@ -1263,13 +1263,7 @@ fun OtherUserProfileScreen(
                                     memberUserId = member.userId,
                                     isOwnProfile = false
                                 )
-                                "friends" -> Card(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(17.dp),
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.surface
-                                    )
-                                ) {
+                                "friends" -> NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                                     Column(
                                         modifier = Modifier.fillMaxWidth().padding(18.dp),
                                         verticalArrangement = Arrangement.spacedBy(12.dp)
