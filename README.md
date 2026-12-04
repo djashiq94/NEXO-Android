@@ -6,7 +6,7 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 |---|---|
 | Android package | `com.nexo.community` |
 | Android SDK | compile 37 / target 35; minimum 26 |
-| App version | `0.2.3+701` (versionCode 701; compact app-shell header and five-item primary navigation; CI and all four ABI updater publications passed) |
+| App version | `0.2.3+702` (versionCode 702; compact Home composer and feed cards; CI and all four ABI updater publications passed) |
 | Language / UI | Kotlin 2.x project, Jetpack Compose, Material 3 |
 | Backend | Supabase (Postgres, Auth, Storage, Realtime, Edge Functions) |
 | Firebase | Firebase Cloud Messaging integration with queued server delivery, multi-device registration, and device unregistration before sign-out |
@@ -25,6 +25,18 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 8. Never put Supabase service-role/secret keys or other credentials in Android code, Git, logs or documentation.
 9. Do not weaken RLS or broaden table grants just to make a client request work. Audit authorization at the database boundary.
 10. **After every successful GitHub Actions workflow build, update this README before moving to the next implementation step.** Record the workflow run number and result, commit/branch, app version, every change/addition included in that build, migrations/backend changes and verification evidence, known limitations, runtime tests still pending, and the complete remaining/future plan. Never label planned or unverified work as completed. If a build fails, record the failure and fix; do not publish a success entry.
+
+### Home composer and post-card visual refinement — Build #702 — 4 December 2026
+
+- Compact social-feed composer: "Create post" heading, reduced-height prompt, compact media selection, audience selector and publish action row.
+- Existing media picker, 10-attachment selection limit, supported file validation, private upload/draft/publish sequence, audience choices, error handling and feed refresh logic were preserved.
+- Home post cards now use tighter 12 dp corners and padding to reduce oversized rounded-card styling.
+- Source commit: `74cbce994ac1eaf479f2fd8001d6658eca75618e`.
+- GitHub Actions [Build #702](https://github.com/djashiq94/NEXO-Android/actions/runs/47256377119) completed successfully. Kotlin diagnostics, XML validation, clean Android debug build, four ABI APK packages and Supabase in-app updater publication/readback passed.
+- App version: `0.2.3+702`, versionCode 702.
+- Published APK sizes: arm64-v8a 39,950,714 bytes; armeabi-v7a 38,137,716 bytes; x86 39,869,516 bytes; x86_64 41,292,899 bytes.
+- No backend schema or authorization changes were made. Physical-device visual, touch, media and multi-account acceptance remains pending.
+- Next: implement the full secondary navigation drawer for existing destinations, then continue Home/Stories/friends/feed polish and profile consistency.
 
 ### UI redesign — first app-shell increment — Build #701 — 4 December 2026
 
@@ -103,7 +115,7 @@ This is a full-app redesign layered over the existing NEXO product. It is not a 
 | Global visual direction and Facebook-like information architecture | **Approved** | Owner instruction 4 December 2026; NEXO branding must remain original. |
 | Compact header and five-item primary navigation | **Implemented; CI passed** | Build #701, commit `3be22197cdce4e763fd3b14dd3a369c2c29176aa`; source change is an initial app-shell step, not the complete shell/drawer redesign. |
 | Full secondary navigation drawer | Planned | Implement destinations and role-aware visibility without dead entries. |
-| Home composer, Stories, friends strip and feed card visual refinement | In progress | Preserve existing data, media, feed and audience behavior. |
+| Home composer and feed card first visual refinement | **Implemented; CI passed** | Build #702; compact composer, one-to-four-line prompt, photo/video and audience controls, reduced card radius/spacing. Existing publishing and upload logic retained. Stories/friends strip and feed controls remain in the next Home pass. |
 | Profile and relationship screen visual redesign | Planned | Preserve privacy-filtered profile APIs and all existing actions. |
 | Search, messaging, groups, notifications, videos, events, saved/memories, settings, admin, onboarding | Planned | Redesign each complete module and its navigation, not just its landing screen. |
 | Consolidated device/two-account acceptance | Pending owner test | Complete after the implementation pass; do not claim CI as device acceptance. |
