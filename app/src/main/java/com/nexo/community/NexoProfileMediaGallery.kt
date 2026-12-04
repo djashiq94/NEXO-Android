@@ -50,6 +50,7 @@ import kotlinx.coroutines.launch
 fun NexoProfileMediaGallery(
     memberUserId: String,
     isOwnProfile: Boolean,
+    mediaTypeFilter: String = "all",
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
@@ -60,6 +61,19 @@ fun NexoProfileMediaGallery(
     var hasMore by remember(memberUserId) { mutableStateOf(true) }
     var errorMessage by remember(memberUserId) { mutableStateOf<String?>(null) }
     var selectedMedia by remember(memberUserId) { mutableStateOf<NexoPostAttachment?>(null) }
+
+    val visibleMedia = remember(media, mediaTypeFilter) {
+        when (mediaTypeFilter) {
+            "image" -> media.filter { it.mediaType == "image" }
+            "video" -> media.filter { it.mediaType == "video" }
+            else -> media
+        }
+    }
+    val galleryTitle = when (mediaTypeFilter) {
+        "image" -> "Photos"
+        "video" -> "Videos"
+        else -> "Photos & videos"
+    }
 
     suspend fun loadMedia(refresh: Boolean) {
         if (!refresh && (isLoading || isLoadingMore || !hasMore)) return
@@ -84,7 +98,7 @@ fun NexoProfileMediaGallery(
                 hasMore = page.size == 60
                 errorMessage = null
             } else {
-                errorMessage = result.exceptionOrNull()?.message ?: "Photos and videos could not be loaded."
+                errorMessage = result.exceptionOrNull()?.message ?: "Media could not be loaded."
             }
         } finally {
             isLoading = false
@@ -122,7 +136,7 @@ fun NexoProfileMediaGallery(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    "Photos & videos",
+                    galleryTitle,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -154,16 +168,27 @@ fun NexoProfileMediaGallery(
                     Text("Loading media…")
                 }
             }
-        } else if (media.isEmpty() && errorMessage == null) {
+        } else if (visibleMedia.isEmpty() && errorMessage == null) {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(22.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    Text("No photos or videos yet", fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Photos and videos shared in visible posts will appear here.",
+                        when (mediaTypeFilter) {
+                            "image" -> "No photos yet"
+                            "video" -> "No videos yet"
+                            else -> "No photos or videos yet"
+                        },
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        if (hasMore && media.isNotEmpty()) {
+                            "Load more media to find older ${if (mediaTypeFilter == "video") "videos" else "photos"}."
+                        } else {
+                            "Media shared in posts visible to this account will appear here."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -188,7 +213,7 @@ fun NexoProfileMediaGallery(
             }
         }
 
-        media.chunked(3).forEach { rowItems ->
+        visibleMedia.chunked(3).forEach { rowItems ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(7.dp)
