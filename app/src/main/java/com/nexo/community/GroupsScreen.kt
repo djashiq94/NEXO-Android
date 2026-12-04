@@ -184,14 +184,16 @@ fun GroupsScreen(
                                         Text(it, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium)
                                     }
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        OutlinedButton(
+                                        NexoOutlinedActionButton(
+                                            text = "Manage",
                                             onClick = { manageTarget = group },
                                             modifier = Modifier.weight(1f)
-                                        ) { Text("Manage") }
-                                        Button(
+                                        )
+                                        NexoPrimaryButton(
+                                            text = "Open chat",
                                             onClick = { onOpenGroup(group.conversation.id, group.conversation.title ?: "NEXO Group") },
                                             modifier = Modifier.weight(1f)
-                                        ) { Text("Open chat") }
+                                        )
                                     }
                                 }
                             }
