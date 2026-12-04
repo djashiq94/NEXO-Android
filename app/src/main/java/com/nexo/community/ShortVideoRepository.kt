@@ -106,6 +106,35 @@ object ShortVideoRepository {
         }
     }
 
+    suspend fun loadMemberVideos(
+        memberUserId: String,
+        limit: Int = 20,
+        offset: Int = 0
+    ): Result<List<NexoShortVideoItem>> = runCatching {
+        require(NexoSupabase.client.auth.currentUserOrNull() != null) { "Please sign in again." }
+        require(memberUserId.isNotBlank()) { "Member profile is unavailable." }
+        val rows = NexoSupabase.client.postgrest.rpc(
+            "nexo_posts_get_member_reels",
+            buildJsonObject {
+                put("p_member_user_id", memberUserId)
+                put("p_limit", limit.coerceIn(1, 30))
+                put("p_offset", offset.coerceAtLeast(0))
+            }
+        ).decodeList<NexoShortVideoItem>()
+
+        rows.map { item ->
+            require(item.videoStorageBucket == "nexo-post-media" && item.videoMimeType == "video/mp4") {
+                "Unsupported video attachment."
+            }
+            val signed = runCatching {
+                NexoSupabase.client.storage
+                    .from(item.videoStorageBucket)
+                    .createSignedUrl(item.videoStoragePath, expiresIn = 60.minutes)
+            }.getOrNull()
+            item.copy(videoSignedUrl = signed)
+        }
+    }
+
     suspend fun submitReport(
         postId: String,
         attachmentId: String,
