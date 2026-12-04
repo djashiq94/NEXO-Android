@@ -21,6 +21,7 @@ NEXO is an all-in-one social community platform for friends, families and intere
 Product principles:
 
 - Familiar interaction patterns, original NEXO identity, colors, iconography and copy.
+- Preserve the approved NEXO launcher emblem: text-free blue/green/orange interconnected-people mark on a deep navy/blue background; do not add the NEXO wordmark inside the app icon.
 - Real data and authenticated server operations; never use mock feeds, simulated success or decorative controls that do nothing.
 - Privacy and authorization are foundational. A user must never gain access to a post, story, profile detail, group, attachment, conversation or call merely because a screen can display its URL or identifier.
 - Preserve existing working functionality and data. Extend existing APIs and migrations rather than replacing core modules.
@@ -158,6 +159,7 @@ Exact file references are repository-relative. A table or migration alone is not
 | Functional area | Missing end-to-end capability | Planned modules/backend |
 |---|---|---|
 | Multi-account | Add account, secure account switcher, remove remembered account and session isolation | MainActivity.kt, AuthScreen.kt, encrypted local account/session store; requires security review |
+| Account security | Two-factor authentication, active-device/session list, revoke sessions and login alerts are not present as complete user-facing features. | AuthScreen.kt, SettingsScreen.kt, Supabase Auth configuration and account-security schema | Add only when supported by the configured auth provider; protect recovery and session revocation paths. |
 | Feed scheduling | Schedule a post for a future time, edit/cancel scheduled posts and process scheduled publishing | LiveFeedScreen.kt, PostsRepository.kt, scheduled_posts table/RPC/worker |
 | Rich post composer | Feeling/activity, person tagging, location check-in, background text styles, richer audience picker and scheduled publishing | LiveFeedScreen.kt, PostsRepository.kt, posts schema/RPCs, notification triggers |
 | Story highlights | Permanent profile highlight collections, cover, ordering and visibility | ProfileScreen.kt, StoriesComponents.kt, new highlight schema/RPCs/storage authorization |
@@ -194,6 +196,7 @@ Work chronologically through these phases. Existing implementation is checked on
 - [ ] Implement real mobile OTP registration and verification with provider, rate limits, expiry, resend cooldown and server-side verified-phone enforcement.
 - [ ] Implement verified-mobile password recovery or remove the unavailable option from the recovery UX.
 - [ ] Implement secure multi-account add/switch/remove with encrypted local session storage and isolated account-scoped preferences.
+- [ ] Add supported two-factor authentication, active-session/device management, remote session revocation and security alerts.
 - [x] Implement own/member profile data, avatar/cover upload, edit profile and basic privacy settings.
 - [x] Implement friend/follower/following lists, profile timeline, media gallery, photo albums and featured profile items.
 - [ ] Add profile lock, pinned posts and complete Friends/Photos/Videos/Reels/Details profile sections with consistent authorization.
