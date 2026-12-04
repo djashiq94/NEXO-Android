@@ -92,7 +92,7 @@ fun NexoMfaSettingsSection() {
         }
     }
 
-    val verifiedFactors = factors.filter { it.isVerified && it.factorType == "totp" }
+    val verifiedFactors = factors.filter { it.isVerified }
     val pendingFactors = factors.filter { !it.isVerified && it.factorType == "totp" }
 
     Card(
@@ -134,7 +134,10 @@ fun NexoMfaSettingsSection() {
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(factor.friendlyName ?: "Authenticator app", fontWeight = FontWeight.Medium)
-                            Text("Verified TOTP factor", style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                if (factor.factorType == "totp") "Verified authenticator factor" else "Verified phone factor",
+                                style = MaterialTheme.typography.bodySmall
+                            )
                         }
                         TextButton(onClick = { factorToRemove = factor }, enabled = !busy) {
                             Text("Remove")
