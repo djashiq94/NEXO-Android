@@ -1183,13 +1183,7 @@ fun OtherUserProfileScreen(
                         } else {
 
                             if (member.canViewFriendList) {
-                                Card(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(17.dp),
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.surface
-                                    )
-                                ) {
+                                NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth().padding(vertical = 17.dp),
                                         horizontalArrangement = Arrangement.SpaceEvenly
