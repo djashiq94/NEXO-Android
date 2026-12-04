@@ -83,7 +83,6 @@ object NexoSupabase {
     }
 
     /** Create a fresh, isolated login slot while keeping all previously saved sessions. */
-    @Synchronized
     suspend fun addAccountSlot(): String {
         val newSlot = UUID.randomUUID().toString()
         activateSlot(newSlot)
@@ -91,7 +90,6 @@ object NexoSupabase {
     }
 
     /** Switch to an already saved account without signing out or deleting its session. */
-    @Synchronized
     suspend fun switchAccount(slotId: String) {
         require(readAccountRegistry().any { it.slotId == slotId }) {
             "This saved account is no longer available on this device."
@@ -100,7 +98,6 @@ object NexoSupabase {
     }
 
     /** Remove one saved session and its encrypted account metadata. */
-    @Synchronized
     suspend fun removeAccount(slotId: String) {
         val context = requireApplicationContext()
         NexoEncryptedSessionManager(context, slotId).deleteSession()
