@@ -620,41 +620,7 @@ private fun NexoApp(
 
     // Familiar, restrained social-network surfaces: white cards on a soft
     // neutral canvas, with NEXO blue as the primary interaction color.
-    val colorScheme = if (dark) {
-        darkColorScheme(
-            primary = Color(0xFF4599FF),
-            secondary = Color(0xFFB0B3B8),
-            tertiary = Color(0xFF57C7C2),
-            background = Color(0xFF18191A),
-            surface = Color(0xFF242526),
-            surfaceVariant = Color(0xFF3A3B3C),
-            onBackground = Color(0xFFE4E6EB),
-            onSurface = Color(0xFFE4E6EB),
-            onSurfaceVariant = Color(0xFFB0B3B8)
-        )
-    } else {
-        lightColorScheme(
-            primary = Color(0xFF0866FF),
-            secondary = Color(0xFF65676B),
-            tertiary = NexoTeal,
-            background = Color(0xFFF0F2F5),
-            surface = Color.White,
-            surfaceVariant = Color(0xFFE4E6EB),
-            onBackground = Color(0xFF1C1E21),
-            onSurface = Color(0xFF1C1E21),
-            onSurfaceVariant = Color(0xFF65676B)
-        )
-    }
-
-    val nexoShapes = Shapes(
-        extraSmall = RoundedCornerShape(4.dp),
-        small = RoundedCornerShape(8.dp),
-        medium = RoundedCornerShape(12.dp),
-        large = RoundedCornerShape(16.dp),
-        extraLarge = RoundedCornerShape(20.dp)
-    )
-
-    MaterialTheme(colorScheme = colorScheme, shapes = nexoShapes) {
+    NexoTheme(darkMode = dark) {
 
         when {
 
