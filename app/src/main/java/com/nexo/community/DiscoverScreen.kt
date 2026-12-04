@@ -1,17 +1,21 @@
 
 package com.nexo.community
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -32,9 +36,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 
 @Composable
@@ -60,6 +67,7 @@ fun DiscoverScreen(
     val members = remember {
         mutableStateListOf<NexoDiscoverMember>()
     }
+    var memberPhotoUrls by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
 
     val incomingRequests = remember {
         mutableStateListOf<NexoIncomingFriendRequest>()
@@ -134,6 +142,23 @@ fun DiscoverScreen(
 
     LaunchedEffect(Unit) {
         loadIncomingRequests()
+    }
+
+    // The discovery RPC only exposes profile-photo paths allowed by the
+    // member's privacy settings. Use signed URLs and keep initials as fallback.
+    LaunchedEffect(members.map { it.userId to it.profilePhotoUrl }) {
+        memberPhotoUrls = emptyMap()
+        members.forEach { member ->
+            val path = member.profilePhotoUrl?.takeIf { it.isNotBlank() } ?: return@forEach
+            launch {
+                try {
+                    val signedUrl = ProfileRepository.getOtherMemberPhotoSignedUrl(member.userId, path)
+                    memberPhotoUrls = memberPhotoUrls + (member.userId to signedUrl)
+                } catch (_: Exception) {
+                    // The card continues to show initials when no photo is available.
+                }
+            }
+        }
     }
 
     // =====================================================
@@ -494,6 +519,7 @@ fun DiscoverScreen(
 
                 MemberCard(
                     member = member,
+                    photoUrl = memberPhotoUrls[member.userId],
                     isBusy = member.userId in busyUsers,
                     onOpenProfile = {
                         onOpenMemberProfile(member.userId)
@@ -740,6 +766,7 @@ private fun IncomingRequestCard(
 @Composable
 private fun MemberCard(
     member: NexoDiscoverMember,
+    photoUrl: String?,
     isBusy: Boolean,
     onOpenProfile: () -> Unit,
     onSendRequest: () -> Unit,
@@ -767,42 +794,76 @@ private fun MemberCard(
             modifier = Modifier.padding(16.dp)
         ) {
 
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(onClick = onOpenProfile)
+                    .clickable(onClick = onOpenProfile),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = displayName,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-
-                member.username?.let {
+                val initials = listOfNotNull(
+                    member.firstName?.firstOrNull(),
+                    member.lastName?.firstOrNull()
+                ).joinToString("").ifBlank {
+                    member.username?.firstOrNull()?.uppercase() ?: "N"
+                }
+                Box(
+                    modifier = Modifier
+                        .size(58.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (!photoUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = photoUrl,
+                            contentDescription = "$displayName profile photo",
+                            modifier = Modifier.fillMaxSize().clip(CircleShape),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Text(
+                            initials,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                }
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "@$it",
-                        style = MaterialTheme.typography.bodySmall,
+                        text = displayName,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
                     )
-                }
 
-                Text(
-                    text = "Member ID: ${member.memberId}",
-                    style = MaterialTheme.typography.bodySmall
-                )
+                    member.username?.let {
+                        Text(
+                            text = "@$it",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
 
-                member.bio?.takeIf { it.isNotBlank() }?.let {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(it)
-                }
-
-                member.city?.takeIf { it.isNotBlank() }?.let {
                     Text(
-                        text = "City: $it",
+                        text = "Member ID: ${member.memberId}",
                         style = MaterialTheme.typography.bodySmall
                     )
+
+                    member.city?.takeIf { it.isNotBlank() }?.let {
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
+            }
+
+            member.bio?.takeIf { it.isNotBlank() }?.let {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(it, style = MaterialTheme.typography.bodyMedium)
             }
 
             Spacer(modifier = Modifier.height(12.dp))
