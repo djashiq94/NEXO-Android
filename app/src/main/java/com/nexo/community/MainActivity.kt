@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -243,6 +244,7 @@ private fun NexoApp(
 ) {
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
+    val useNavigationRail = LocalConfiguration.current.screenWidthDp >= 600
     val lifecycleOwner = LocalLifecycleOwner.current
 
     // Track whether the app is currently in the foreground.
@@ -982,6 +984,7 @@ private fun NexoApp(
 
                     bottomBar = {
                         if (
+                            !useNavigationRail &&
                             selectedMemberUserId == null &&
                             selectedConversationId == null &&
                             legalDocument == null &&
@@ -1022,17 +1025,57 @@ private fun NexoApp(
                     }
                 ) { padding ->
 
-                    Column(
-                        Modifier
-                            .fillMaxSize()
-                            .padding(
-                                if (selectedConversationId != null) {
-                                    PaddingValues(0.dp)
-                                } else {
-                                    padding
+                    Row(Modifier.fillMaxSize()) {
+                        if (
+                            useNavigationRail &&
+                            selectedMemberUserId == null &&
+                            selectedConversationId == null &&
+                            legalDocument == null &&
+                            !editingPrivacySettings
+                        ) {
+                            NavigationRail(
+                                containerColor = MaterialTheme.colorScheme.surface
+                            ) {
+                                listOf(Tab.Home, Tab.Friends, Tab.Videos, Tab.Groups, Tab.Profile).forEach { tab ->
+                                    NavigationRailItem(
+                                        selected = selected == tab,
+                                        onClick = { navigateToTab(tab) },
+                                        icon = {
+                                            Icon(
+                                                when (tab) {
+                                                    Tab.Home -> Icons.Default.Home
+                                                    Tab.Videos -> Icons.Default.PlayCircleOutline
+                                                    Tab.Discover -> Icons.Default.Explore
+                                                    Tab.Friends -> Icons.Default.People
+                                                    Tab.Messages -> Icons.Default.Chat
+                                                    Tab.Groups -> Icons.Default.Groups
+                                                    Tab.Channels -> Icons.Default.Groups
+                                                    Tab.Notifications -> Icons.Default.Notifications
+                                                    Tab.Profile -> Icons.Default.Person
+                                                    Tab.Settings -> Icons.Default.Settings
+                                                },
+                                                contentDescription = tab.label
+                                            )
+                                        },
+                                        label = { Text(tab.label) },
+                                        alwaysShowLabel = false
+                                    )
                                 }
-                            )
-                    ) {
+                            }
+                        }
+
+                        Column(
+                            Modifier
+                                .weight(1f)
+                                .fillMaxSize()
+                                .padding(
+                                    if (selectedConversationId != null) {
+                                        PaddingValues(0.dp)
+                                    } else {
+                                        padding
+                                    }
+                                )
+                        ) {
 
                         if (selectedConversationId != null) {
 
@@ -1360,6 +1403,8 @@ private fun NexoApp(
                                     )
                                 }
                             }
+                        }
+                    }
                         }
                     }
                 }
