@@ -124,6 +124,8 @@ internal class NexoEncryptedSessionManager(
         }
     }
 
+    fun hasStoredSession(): Boolean = preferences.getString(storageKey, null) != null
+
     override suspend fun deleteSession() = withContext(Dispatchers.IO) {
         preferences.edit().remove(storageKey).apply()
         NexoKeystoreCrypto.deleteKey(keyAlias)
