@@ -7,10 +7,10 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source implementation commit: 8933c8c4ddfa7100302b0b8d98ab8658b13e8c0d
+- Latest source implementation commit: 1f0b206ba618cf81862d2c5f2c27f0d1833e94f0
 - Latest README-only update: fd84359f5fb7643335c7a50dfe0b756427823c5a
-- Latest verified Android build: GitHub Actions Build #729, run 47275895689, conclusion success, 4 December 2026, for source commit 8933c8c4ddfa7100302b0b8d98ab8658b13e8c0d. README-only commits are excluded from the Android workflow by paths-ignore.
-- App version produced by Build #729: 0.2.3+729. Workflow confirms ABI APK preparation and in-app update publication succeeded.
+- Latest verified Android build: GitHub Actions Build #745, run 47278623585, conclusion success, 4 December 2026, for source commit 1f0b206ba618cf81862d2c5f2c27f0d1833e94f0. README-only commits are excluded from the Android workflow by paths-ignore.
+- App version produced by Build #745: 0.2.3+745. Workflow confirms ABI APK preparation and in-app update publication succeeded.
 
 ---
 
@@ -196,6 +196,10 @@ Work chronologically through these phases. Existing implementation is checked on
 - [x] Restore authenticated Supabase sessions on app launch and keep users signed in until explicit logout.
 - [ ] Implement real mobile OTP registration and verification with provider, rate limits, expiry, resend cooldown and server-side verified-phone enforcement.
 - [ ] Keep mobile-number recovery unavailable while mobile OTP remains deferred; revisit both together only when the owner reopens phone authentication.
+- [x] Add an Android Keystore AES-GCM SessionManager with isolated encrypted session slots, encrypted saved-account metadata and transparent migration of the existing Supabase URL-scoped session.
+- [x] Add account management in Settings to add an account slot, switch saved accounts and remove saved sessions without deleting server-side account data.
+- [x] Serialize FCM device registration/removal with account switching and logout; require server confirmation before switching or clearing a registered device.
+- [ ] Add a saved-account picker on the signed-out login screen so users can return to a previously saved account before signing into a newly added one.
 - [ ] Implement secure multi-account add/switch/remove with encrypted local session storage and isolated account-scoped preferences.
 - [ ] Add supported two-factor authentication, active-session/device management, remote session revocation and security alerts.
 - [x] Implement own/member profile data, avatar/cover upload, edit profile and basic privacy settings.
@@ -340,7 +344,7 @@ These instructions are mandatory for every chat and every development session.
 ### Important known limitations
 
 - Mobile OTP registration and mobile password recovery are explicitly unavailable in AuthScreen.kt; email verification/recovery is the implemented path.
-- Account switching is absent. The live account_settings table has a two_factor_enabled flag, but no complete Auth MFA implementation or session-management UI was found.
+- Encrypted per-account sessions and a Settings account manager are implemented; the signed-out saved-account picker and owner device acceptance remain pending. The live account_settings table has a two_factor_enabled flag, but no complete Auth MFA implementation was found.
 - Stories do not yet have highlights, reactions/replies, stickers or a full creator editor.
 - Short-video viewing exists; creator upload/edit/audio-track workflow is absent.
 - Pages, Marketplace and Events are absent as complete product modules.
@@ -387,6 +391,19 @@ Keep these unchecked until the owner or a designated tester actually exercises t
 ### 4 December 2026 — Phase 1 shared design foundation and first integration build
 
 ### 4 December 2026 — Phase 1 navigation/profile media batch — Build #729
+
+### 4 December 2026 — Phase 1 encrypted multi-account session batch — Build #745
+
+- Added NexoEncryptedSessionManager.kt: each account slot stores its Supabase UserSession encrypted with AES-GCM using a non-exportable Android Keystore key. The saved-account registry is encrypted separately; no password or service-role secret is stored.
+- Reworked SupabaseClient.kt into an account-aware client factory with isolated session-manager keys. Existing default sessions are migrated from the exact Supabase 3.0.1 URL-scoped SettingsSessionManager key into the encrypted primary slot.
+- Added NexoApplication.kt and registered it in AndroidManifest.xml so the active account client is initialized before UI, Firebase services or workers access it.
+- Added SettingsScreen account management: add a new account slot, switch to a saved session and remove a saved session locally without deleting the NEXO account or its server-side content.
+- Bound authentication identity registration to the client/slot pair so late session events cannot be written into a newly selected account slot.
+- Hardened push privacy: FCM registration and removal are serialized with a Mutex; switching accounts unregisters the previous device first; logout unregisters and signs out atomically; switching is blocked if the server does not confirm device deactivation. Live SQL inspection confirmed nexo_push_remove_device returns a boolean and deactivates only the authenticated user's device row.
+- No database migration or paid provider change was made. The remaining account-switcher gap is the signed-out saved-account picker; add it before checking the full multi-account task.
+- Source batch commits include: 1e828bc2c30dba5ca7d2e97fd0518eacc04af561, cd14a6f468f8d97ba2dd819a145cd1a0ee339e7e, 4fec6f13d710cd95c2ba1dee3704b11d8328a229, 9856eb439f713aebb6aeffe55634db08e1c8a241, 456666dc48116efed20df7473c60fe59ee2740a4, 006e9bdbd4e7e1424601028660cf48ddc03944db, b4e021e93ce857b5c97a7c1103a14d93c9550a42, 9f612377e709f4dbef5ef43227596cc4c9031d37, 8a7663f43ff2f52e21297592afb8c8f3c1dd7915, b3e7511f0907c9ce18d1fa8cec30403a5157b669, 801b7c346ed47a6907bd2edf5ab1561a37ac1ae8, b8997e5242224dae923f860fea69daab6de584bf, 1f0b206ba618cf81862d2c5f2c27f0d1833e94f0.
+- GitHub Actions Build #745 / run 47278623585 succeeded. APK compilation, ABI packaging and in-app update publication succeeded. Version convention: 0.2.3+745.
+- Owner device/two-account tests remain pending. Next Phase 1 tasks: signed-out saved-account picker, TOTP MFA/security flow, profile lock/pinned content, complete design-system migration and automated test scaffolding.
 
 - Removed the unreachable Tab.More enum/navigation route that rendered a duplicate Home feed; preserved the real Home, Friends, Videos, Groups, Profile, Messages, Discover, Channels, Notifications and Settings destinations.
 - Added dedicated Photos and Videos tabs to own and other-member profile pages. Both filter the existing media gallery results returned by the privacy-aware member media RPC; no new data exposure or database migration was introduced.
