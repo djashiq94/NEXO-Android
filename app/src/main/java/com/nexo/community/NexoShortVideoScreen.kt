@@ -481,7 +481,10 @@ fun NexoProfileReelsSection(
     isOwnProfile: Boolean,
     modifier: Modifier = Modifier,
     onOpenMemberProfile: (String) -> Unit = {},
-    onOpenPost: (String) -> Unit = {}
+    onOpenPost: (String) -> Unit = {},
+    loadMemberVideosPage: suspend (String, Int, Int) -> Result<List<NexoShortVideoItem>> = { targetUserId, limit, offset ->
+        ShortVideoRepository.loadMemberVideos(targetUserId, limit, offset)
+    }
 ) {
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
@@ -511,11 +514,7 @@ fun NexoProfileReelsSection(
         }
 
         val offset = if (reset) 0 else videos.size
-        val result = ShortVideoRepository.loadMemberVideos(
-            memberUserId = memberUserId,
-            limit = 20,
-            offset = offset
-        )
+        val result = loadMemberVideosPage(memberUserId, 20, offset)
         if (result.isSuccess) {
             val page = result.getOrDefault(emptyList())
             videos = if (reset) page else (videos + page).distinctBy { it.videoAttachmentId }
