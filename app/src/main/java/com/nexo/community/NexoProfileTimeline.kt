@@ -217,6 +217,7 @@ fun NexoProfileTimeline(
                     }
                     result
                 },
+                canPinPost = isOwnProfile,
                 onDelete = {
                     scope.launch {
                         val result = PostsRepository.deletePost(post.postId)
