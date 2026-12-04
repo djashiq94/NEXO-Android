@@ -204,7 +204,7 @@ fun GroupsScreen(
                 } else {
                     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(invitations, key = { it.invitationId }) { invitation ->
-                            Card(shape = RoundedCornerShape(18.dp)) {
+                            NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text(invitation.groupTitle, fontWeight = FontWeight.SemiBold)
                                     Text("You've been invited to join this group.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
