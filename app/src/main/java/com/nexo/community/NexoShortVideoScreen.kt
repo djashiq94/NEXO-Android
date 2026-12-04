@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -467,4 +468,196 @@ private fun NexoShortVideoPlayer(
             }
         }
     )
+}
+
+
+/** Profile-scoped Reels viewer. The backend filters the member and enforces
+ * profile privacy, blocks, profile lock and post audience before media signing.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun NexoProfileReelsSection(
+    memberUserId: String,
+    isOwnProfile: Boolean,
+    modifier: Modifier = Modifier,
+    onOpenMemberProfile: (String) -> Unit = {},
+    onOpenPost: (String) -> Unit = {}
+) {
+    val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+    var videos by remember(memberUserId) { mutableStateOf(emptyList<NexoShortVideoItem>()) }
+    var isLoading by remember(memberUserId) { mutableStateOf(false) }
+    var isLoadingMore by remember(memberUserId) { mutableStateOf(false) }
+    var hasMore by remember(memberUserId) { mutableStateOf(true) }
+    var activeIndex by remember(memberUserId) { mutableStateOf(0) }
+    var isMuted by remember(memberUserId) { mutableStateOf(true) }
+    var errorMessage by remember(memberUserId) { mutableStateOf<String?>(null) }
+    var commentsTarget by remember(memberUserId) { mutableStateOf<NexoShortVideoItem?>(null) }
+    var shareTarget by remember(memberUserId) { mutableStateOf<NexoShortVideoItem?>(null) }
+    var reportTarget by remember(memberUserId) { mutableStateOf<NexoShortVideoItem?>(null) }
+
+    suspend fun loadPage(reset: Boolean) {
+        if (reset) {
+            isLoading = true
+            isLoadingMore = false
+            hasMore = true
+            errorMessage = null
+            videos = emptyList()
+            activeIndex = 0
+            listState.scrollToItem(0)
+        } else {
+            if (isLoading || isLoadingMore || !hasMore) return
+            isLoadingMore = true
+        }
+
+        val offset = if (reset) 0 else videos.size
+        val result = ShortVideoRepository.loadMemberVideos(
+            memberUserId = memberUserId,
+            limit = 20,
+            offset = offset
+        )
+        if (result.isSuccess) {
+            val page = result.getOrDefault(emptyList())
+            videos = if (reset) page else (videos + page).distinctBy { it.videoAttachmentId }
+            hasMore = page.size == 20
+            errorMessage = null
+        } else {
+            errorMessage = result.exceptionOrNull()?.message
+                ?: "This member's Reels couldn't be loaded."
+            if (reset) hasMore = false
+        }
+        isLoading = false
+        isLoadingMore = false
+    }
+
+    LaunchedEffect(memberUserId) {
+        loadPage(reset = true)
+    }
+
+    LaunchedEffect(listState, memberUserId) {
+        snapshotFlow { Triple(listState.firstVisibleItemIndex, videos.size, hasMore) }
+            .collect { (index, count, more) ->
+                activeIndex = index
+                if (count > 0 && more && index >= count - 3 && !isLoading && !isLoadingMore) {
+                    loadPage(reset = false)
+                }
+            }
+    }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            if (isOwnProfile) "Your Reels" else "Reels",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold
+        )
+        when {
+            isLoading && videos.isEmpty() -> {
+                Box(
+                    Modifier.fillMaxWidth().height(180.dp),
+                    contentAlignment = Alignment.Center
+                ) { CircularProgressIndicator() }
+            }
+            videos.isEmpty() -> {
+                Column(
+                    Modifier.fillMaxWidth().padding(22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        if (isOwnProfile) "Your Reels will appear here" else "No Reels to show",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        errorMessage ?: if (isOwnProfile) {
+                            "Share a short video post and it will appear on your profile."
+                        } else {
+                            "This member has no videos available to you."
+                        },
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    TextButton(onClick = { scope.launch { loadPage(reset = true) } }) {
+                        Icon(Icons.Default.Refresh, contentDescription = null)
+                        Text(" Retry")
+                    }
+                }
+            }
+            else -> {
+                Box(
+                    Modifier.fillMaxWidth().height(620.dp).background(Color.Black)
+                ) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        state = listState,
+                        flingBehavior = rememberSnapFlingBehavior(listState),
+                        verticalArrangement = Arrangement.spacedBy(0.dp)
+                    ) {
+                        itemsIndexed(videos, key = { _, item -> item.videoAttachmentId }) { index, item ->
+                            NexoShortVideoPage(
+                                item = item,
+                                isActive = index == activeIndex,
+                                isMuted = isMuted,
+                                onToggleMute = { isMuted = !isMuted },
+                                onOpenMemberProfile = onOpenMemberProfile,
+                                onOpenPost = { onOpenPost(item.postId) },
+                                onLike = {
+                                    scope.launch {
+                                        val result = PostsRepository.toggleLike(item.postId)
+                                        if (result.isSuccess) {
+                                            val reaction = result.getOrThrow()
+                                            videos = videos.map { current ->
+                                                if (current.videoAttachmentId == item.videoAttachmentId) {
+                                                    current.copy(
+                                                        reactionCount = reaction.reactionCount,
+                                                        viewerReaction = if (reaction.reacted) "like" else null
+                                                    )
+                                                } else current
+                                            }
+                                        } else {
+                                            errorMessage = result.exceptionOrNull()?.message
+                                                ?: "Your reaction could not be updated."
+                                        }
+                                    }
+                                },
+                                onComments = { commentsTarget = item },
+                                onShare = { shareTarget = item },
+                                onReport = { reportTarget = item },
+                                modifier = Modifier.fillParentMaxSize()
+                            )
+                        }
+                    }
+                    if (isLoadingMore) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    commentsTarget?.let { item ->
+        NexoShortVideoCommentsDialog(
+            postId = item.postId,
+            onDismiss = { commentsTarget = null },
+            onCommentAdded = {
+                videos = videos.map { current ->
+                    if (current.videoAttachmentId == item.videoAttachmentId) {
+                        current.copy(commentCount = current.commentCount + 1)
+                    } else current
+                }
+            }
+        )
+    }
+    shareTarget?.let { item ->
+        NexoShortVideoShareDialog(item = item, onDismiss = { shareTarget = null })
+    }
+    reportTarget?.let { item ->
+        NexoShortVideoReportDialog(item = item, onDismiss = { reportTarget = null })
+    }
 }
