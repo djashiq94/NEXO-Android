@@ -481,24 +481,13 @@ private fun NotificationCard(
             modifier = Modifier.fillMaxWidth().padding(start = 13.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (!avatarUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = avatarUrl,
-                    contentDescription = "Notification sender profile photo",
-                    modifier = Modifier.size(42.dp).clip(CircleShape),
-                    contentScale = ContentScale.Crop
-                )
-            } else {
-                Surface(
-                    modifier = Modifier.size(42.dp),
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                    }
-                }
-            }
+            NexoAvatar(
+                imageUrl = avatarUrl,
+                displayName = actor ?: "NEXO",
+                size = 42.dp,
+                fallbackIcon = icon,
+                contentDescription = "Notification sender"
+            )
             Column(
                 modifier = Modifier.weight(1f).padding(start = 12.dp, end = 4.dp)
             ) {
