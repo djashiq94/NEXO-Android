@@ -864,8 +864,7 @@ private fun NexoApp(
                             }
                         }
                     }
-                )
-                } { padding ->
+                ) { padding ->
 
                     Column(
                         Modifier
@@ -1206,6 +1205,7 @@ private fun NexoApp(
                             }
                         }
                     }
+                }
                 }
             }
         }
