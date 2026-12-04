@@ -1,6 +1,6 @@
-# Build NEXO from an Android phone using GitHub Codespaces
+# Build NEXO in GitHub Codespaces
 
-This workflow uses the Android phone as the browser and GitHub Codespaces as the Linux build computer. It does not install a runner on the phone and does not consume GitHub Actions runner minutes.
+This workflow runs the Android build on a GitHub-hosted cloud Linux machine. Your personal device is only a browser/remote display if you choose to connect from it; it is not used as a build computer or self-hosted runner. The build does not consume GitHub Actions runner minutes.
 
 ## Free allowance and cost controls
 
@@ -15,9 +15,9 @@ Before creating a codespace:
 
 If GitHub says the free Codespaces quota is exhausted, stop here. Do not enable paid usage.
 
-## Create the codespace on Android
+## Create the cloud codespace
 
-1. Open Chrome and sign in to the GitHub account that owns djashiq94/NEXO-Android.
+1. Open GitHub in a browser and sign in to the account that owns djashiq94/NEXO-Android.
 2. Open https://github.com/djashiq94/NEXO-Android.
 3. Confirm the repository is still private.
 4. Tap **Code**, then **Codespaces**.
