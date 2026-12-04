@@ -18,10 +18,23 @@ data class NexoRegisteredDevice(
 )
 
 @Serializable
+data class NexoAuthSession(
+    @SerialName("session_id") val sessionId: String,
+    @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("updated_at") val updatedAt: String? = null,
+    @SerialName("refreshed_at") val refreshedAt: String? = null,
+    @SerialName("not_after") val notAfter: String? = null,
+    val aal: String? = null,
+    @SerialName("user_agent") val userAgent: String? = null,
+    @SerialName("is_current") val isCurrent: Boolean = false
+)
+
+@Serializable
 data class NexoSecurityEvent(
     @SerialName("event_id") val eventId: String,
     @SerialName("event_type") val eventType: String,
     @SerialName("device_id") val deviceId: String? = null,
+    @SerialName("session_id") val sessionId: String? = null,
     @SerialName("device_name") val deviceName: String? = null,
     val platform: String? = null,
     @SerialName("app_version") val appVersion: String? = null,
@@ -43,6 +56,24 @@ object NexoSecurityRepository {
         return NexoSupabase.client.postgrest.rpc(
             function = "nexo_push_remove_device",
             parameters = buildJsonObject { put("p_device_id", deviceId) }
+        ).decodeAs<Boolean>()
+    }
+
+    suspend fun loadSessions(limit: Int = 30): List<NexoAuthSession> {
+        return NexoSupabase.client.postgrest.rpc(
+            function = "nexo_auth_sessions_get_my",
+            parameters = buildJsonObject {
+                put("p_limit", limit.coerceIn(1, 100))
+                put("p_offset", 0)
+            }
+        ).decodeList<NexoAuthSession>()
+    }
+
+    suspend fun revokeSession(sessionId: String): Boolean {
+        require(sessionId.isNotBlank()) { "Choose a valid session." }
+        return NexoSupabase.client.postgrest.rpc(
+            function = "nexo_auth_sessions_revoke",
+            parameters = buildJsonObject { put("p_session_id", sessionId) }
         ).decodeAs<Boolean>()
     }
 
