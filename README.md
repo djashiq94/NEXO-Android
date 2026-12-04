@@ -6,7 +6,7 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 |---|---|
 | Android package | `com.nexo.community` |
 | Android SDK | compile 37 / target 35; minimum 26 |
-| App version | `0.2.3+704` (versionCode 704; grouped secondary navigation drawer; CI and all four ABI updater publications passed) |
+| App version | `0.2.3+705` (versionCode 705; Facebook-style Stories cards; CI and all four ABI updater publications passed) |
 | Language / UI | Kotlin 2.x project, Jetpack Compose, Material 3 |
 | Backend | Supabase (Postgres, Auth, Storage, Realtime, Edge Functions) |
 | Firebase | Firebase Cloud Messaging integration with queued server delivery, multi-device registration, and device unregistration before sign-out |
@@ -25,6 +25,17 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 8. Never put Supabase service-role/secret keys or other credentials in Android code, Git, logs or documentation.
 9. Do not weaken RLS or broaden table grants just to make a client request work. Audit authorization at the database boundary.
 10. **After every successful GitHub Actions workflow build, update this README before moving to the next implementation step.** Record the workflow run number and result, commit/branch, app version, every change/addition included in that build, migrations/backend changes and verification evidence, known limitations, runtime tests still pending, and the complete remaining/future plan. Never label planned or unverified work as completed. If a build fails, record the failure and fix; do not publish a success entry.
+
+### Facebook-style Stories cards — Build #705 — 4 December 2026
+
+- Reworked the Home Stories strip into familiar vertical social-story cards: a dedicated Create Story tile, member story previews, story owner identity, viewed/unviewed ring treatment, and compact horizontal scrolling.
+- Story image previews use the existing privacy-checked, short-lived signed media URL helper. Text and video stories retain their supported fallback presentation; tapping a card still opens the existing story viewer.
+- Source commit: `707bdda10faf930020bc74a5e71a717607bcc929`.
+- GitHub Actions [Build #705](https://github.com/djashiq94/NEXO-Android/actions/runs/47258034030) completed successfully. Kotlin diagnostics, Android XML validation, clean debug APK build, four ABI APK packages, Supabase in-app updater publication and latest.json manifest readback passed.
+- App version: `0.2.3+705`, versionCode 705.
+- APK sizes: arm64-v8a 39,955,850 bytes; armeabi-v7a 38,142,852 bytes; x86 39,874,652 bytes; x86_64 41,298,035 bytes.
+- No backend schema or authorization changes. Device story creation, privacy, media preview, progression and viewer behavior remain pending the owner's consolidated runtime test.
+- Next: complete the Home feed layout and post-card hierarchy, then redesign own and other-member profiles using the same familiar social-network conventions.
 
 ### Secondary navigation drawer — Build #704 — 4 December 2026
 
@@ -135,7 +146,7 @@ This is a full-app redesign layered over the existing NEXO product. It is not a 
 | Compact header and five-item primary navigation | **Implemented; CI passed** | Build #701, commit `3be22197cdce4e763fd3b14dd3a369c2c29176aa`; source change is an initial app-shell step, not the complete shell/drawer redesign. |
 | Full secondary navigation drawer | **Implemented; CI passed** | Grouped modal drawer for existing Discover, Channels, Notifications and Settings routes; appearance toggle; Scaffold content boundary fixed and verified in Build #704. Device gesture/back behavior remains pending. |
 | Home composer and feed card first visual refinement | **Implemented; CI passed** | Build #702; compact composer, one-to-four-line prompt, photo/video and audience controls, reduced card radius/spacing. Existing publishing and upload logic retained. Stories/friends strip and feed controls remain in the next Home pass. |
-| Stories strip — vertical cards | **Implemented in source; CI pending #705** | Source commit `707bdda10faf930020bc74a5e71a717607bcc929`; vertical preview cards, authorized signed image previews, text/video fallbacks, viewed-state ring and Create Story card. |
+| Stories strip — vertical cards | **Implemented; CI passed** | Build #705, commit `707bdda10faf930020bc74a5e71a717607bcc929`; vertical preview cards, authorized signed image previews, text/video fallbacks, viewed-state ring and Create Story card. Device runtime acceptance remains pending. |
 | Profile and relationship screen visual redesign | Planned | Preserve privacy-filtered profile APIs and all existing actions. |
 | Search, messaging, groups, notifications, videos, events, saved/memories, settings, admin, onboarding | Planned | Redesign each complete module and its navigation, not just its landing screen. |
 | Consolidated device/two-account acceptance | Pending owner test | Complete after the implementation pass; do not claim CI as device acceptance. |
