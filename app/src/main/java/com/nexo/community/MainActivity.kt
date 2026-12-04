@@ -492,8 +492,10 @@ private fun NexoApp(
     suspend fun evaluateMfaGate() {
         val assurance = sessionSupabaseClient.auth.mfa.getAuthenticatorAssuranceLevel()
         if (
-            assurance.next == AuthenticatorAssuranceLevel.AAL2 &&
-            assurance.current != AuthenticatorAssuranceLevel.AAL2
+            requiresMfaChallenge(
+                currentIsAal2 = assurance.current == AuthenticatorAssuranceLevel.AAL2,
+                nextIsAal2 = assurance.next == AuthenticatorAssuranceLevel.AAL2
+            )
         ) {
             val factors = sessionSupabaseClient.auth.mfa.retrieveFactorsForCurrentUser()
                 .filter { it.isVerified }
