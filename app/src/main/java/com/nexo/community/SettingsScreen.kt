@@ -954,14 +954,8 @@ private fun SettingsSection(
     title: String,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        )
-    ) {
-        Column(Modifier.padding(14.dp)) {
+    NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(NexoSpacing.md)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
