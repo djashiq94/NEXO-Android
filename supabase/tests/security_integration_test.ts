@@ -143,6 +143,20 @@ Deno.test({
       const secondAal2 = await challengeClient.auth.mfa.getAuthenticatorAssuranceLevel();
       assert(secondAal2.data?.currentLevel === "aal2", "Second session did not reach AAL2.");
 
+      const aal2Call = await fetch(callUrl, {
+        method: "POST",
+        headers: {
+          apikey: key!,
+          Authorization: `Bearer ${secondVerify.data.session?.access_token ?? secondLogin.data.session.access_token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ action: "invalid_test_action" }),
+      });
+      assert(
+        aal2Call.status !== 403,
+        "Calling Edge Function rejected a verified AAL2 session.",
+      );
+
       const aal2Presence = await subscribeToOwnPresence(
         challengeClient,
         secondLogin.data.user.id,
@@ -176,6 +190,9 @@ Deno.test({
         "Realtime presence accepted a revoked session.",
       );
       await challengeClient.removeChannel(revokedPresence.channel);
+
+      const revokedStorage = await challengeClient.storage.from("nexo-profile-media").list();
+      assert(Boolean(revokedStorage.error), "Storage accepted a revoked session.");
 
       const revokedRest = await challengeClient.from("profiles").select("id").limit(1);
       assert(
