@@ -228,8 +228,7 @@ fun NexoProfileTimeline(
                                 ?: "The post could not be deleted."
                         }
                     }
-                }
-                ,
+                },
                 onPinToggle = { shouldPin ->
                     scope.launch {
                         val result = if (shouldPin) {
@@ -242,6 +241,7 @@ fun NexoProfileTimeline(
                             posts = posts
                                 .map { it.copy(isPinned = it.postId == pinnedPostId) }
                                 .sortedByDescending { it.isPinned }
+                            loadPosts(refresh = true)
                         } else {
                             errorMessage = result.exceptionOrNull()?.message
                                 ?: "The profile pin could not be updated."
