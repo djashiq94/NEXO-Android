@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -251,7 +252,10 @@ private fun validateDateOfBirth(
 }
 
 @Composable
-fun AuthScreen(onAuthenticated: () -> Unit) {
+fun AuthScreen(
+    onAuthenticated: () -> Unit,
+    onSwitchSavedAccount: (String) -> Unit = {}
+) {
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -339,6 +343,8 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
 
     // Main screen state
     var isLogin by remember { mutableStateOf(true) }
+    val savedAccounts = remember { NexoSupabase.savedAccounts() }
+    var showSavedAccountsDialog by remember { mutableStateOf(false) }
     var registrationStep by remember { mutableStateOf(1) }
 
     var isLoading by remember { mutableStateOf(false) }
@@ -836,6 +842,47 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                         } else {
                             Text("Log In")
                         }
+                    }
+
+                    if (savedAccounts.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = { showSavedAccountsDialog = true },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !isLoading
+                        ) {
+                            Text("Use a saved account")
+                        }
+                    }
+
+                    if (showSavedAccountsDialog) {
+                        AlertDialog(
+                            onDismissRequest = { showSavedAccountsDialog = false },
+                            title = { Text("Saved NEXO accounts") },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    savedAccounts.forEach { account ->
+                                        OutlinedButton(
+                                            onClick = {
+                                                showSavedAccountsDialog = false
+                                                onSwitchSavedAccount(account.slotId)
+                                            },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Column(modifier = Modifier.fillMaxWidth()) {
+                                                Text(account.displayName, fontWeight = FontWeight.SemiBold)
+                                                Text(account.email, style = MaterialTheme.typography.bodySmall)
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(onClick = { showSavedAccountsDialog = false }) {
+                                    Text("Cancel")
+                                }
+                            }
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
