@@ -566,13 +566,13 @@ fun NexoDeviceSecuritySection() {
             Button(
                 onClick = { confirmSignOutOthers = true },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !busy && devices.isNotEmpty()
+                enabled = !busy && sessions.any { !it.isCurrent }
             ) {
                 if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp))
                 else Text("Sign out of other sessions")
             }
             Text(
-                "Supabase revokes other refresh-token sessions. Previously issued access tokens can remain valid until their normal expiry. Other registered push devices are disabled as part of this action.",
+                "Supabase revokes the other refresh-token sessions. NEXO's PostgREST, Storage, Realtime and call-session checks reject their old access tokens immediately; other registered push devices are disabled too.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -720,7 +720,7 @@ fun NexoDeviceSecuritySection() {
             onDismissRequest = { if (!busy) confirmSignOutOthers = false },
             title = { Text("Sign out of other sessions?") },
             text = {
-                Text("NEXO will revoke other Supabase refresh-token sessions and disable push notifications on other registered devices. This device stays signed in. Previously issued access tokens may remain valid until they expire.")
+                Text("NEXO will revoke other Supabase refresh-token sessions and disable push notifications on other registered devices. This device stays signed in, and NEXO's protected services will reject the revoked sessions immediately.")
             },
             confirmButton = {
                 TextButton(
