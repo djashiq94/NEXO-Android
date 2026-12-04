@@ -557,8 +557,8 @@ fun NexoDeviceSecuritySection() {
                         }
                         TextButton(
                             onClick = { deviceToRemove = device },
-                            enabled = !busy && device.isActive
-                        ) { Text("Remove") }
+                            enabled = !busy && device.isActive && device.deviceId != currentDeviceId
+                        ) { Text(if (device.deviceId == currentDeviceId) "This device" else "Remove") }
                     }
                 }
             }
