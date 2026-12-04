@@ -468,14 +468,11 @@ private fun NotificationCard(
         }
     }
 
-    Card(
+    NexoSurfaceCard(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (unread) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.42f)
-            else MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (unread) 1.dp else 0.dp)
+        containerColor = if (unread) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.42f)
+        else MaterialTheme.colorScheme.surface,
+        elevation = if (unread) NexoElevation.card else NexoElevation.flat
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 13.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
