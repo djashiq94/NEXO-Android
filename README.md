@@ -6,7 +6,7 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 |---|---|
 | Android package | `com.nexo.community` |
 | Android SDK | compile 37 / target 35; minimum 26 |
-| App version | `0.2.3+702` (versionCode 702; compact Home composer and feed cards; CI and all four ABI updater publications passed) |
+| App version | `0.2.3+704` (versionCode 704; grouped secondary navigation drawer; CI and all four ABI updater publications passed) |
 | Language / UI | Kotlin 2.x project, Jetpack Compose, Material 3 |
 | Backend | Supabase (Postgres, Auth, Storage, Realtime, Edge Functions) |
 | Firebase | Firebase Cloud Messaging integration with queued server delivery, multi-device registration, and device unregistration before sign-out |
@@ -25,6 +25,17 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 8. Never put Supabase service-role/secret keys or other credentials in Android code, Git, logs or documentation.
 9. Do not weaken RLS or broaden table grants just to make a client request work. Audit authorization at the database boundary.
 10. **After every successful GitHub Actions workflow build, update this README before moving to the next implementation step.** Record the workflow run number and result, commit/branch, app version, every change/addition included in that build, migrations/backend changes and verification evidence, known limitations, runtime tests still pending, and the complete remaining/future plan. Never label planned or unverified work as completed. If a build fails, record the failure and fix; do not publish a success entry.
+
+### Secondary navigation drawer — Build #704 — 4 December 2026
+
+- Replaced the top-bar overflow dropdown with a Material 3 modal navigation drawer. It groups current destinations under Explore, Your Activity and Preferences; offers Discover, Broadcast channels, Notifications and Settings & privacy; and includes the light/dark appearance toggle.
+- Drawer header uses the approved NEXO emblem and tagline. The five primary bottom destinations remain Home, Friends, Videos, Groups and Profile; Search, Messages and Notifications remain direct top-bar shortcuts.
+- Corrected the Build #703 Scaffold trailing-content boundary issue in source commit `d3533b60a952f6324d0befae7805923a1d18db2a`.
+- GitHub Actions [Build #704](https://github.com/djashiq94/NEXO-Android/actions/runs/47257470654) completed successfully. Kotlin diagnostics, clean Android debug APK build, four ABI packaging, Supabase in-app updater publication and manifest readback passed.
+- App version: `0.2.3+704`, versionCode 704.
+- APK sizes: arm64-v8a 39,953,546 bytes; armeabi-v7a 38,140,544 bytes; x86 39,872,344 bytes; x86_64 41,295,727 bytes.
+- No backend or database changes. The drawer contains only existing functional destinations; Saved, Memories, Events, Creator Dashboard and Help & Support will be added as their screens are implemented.
+- Device drawer gestures, dismissal, navigation, small-screen and theme runtime acceptance remain pending.
 
 ### Navigation drawer — Build #703 failure and correction — 4 December 2026
 
@@ -122,7 +133,7 @@ This is a full-app redesign layered over the existing NEXO product. It is not a 
 |---|---|---|
 | Global visual direction and Facebook-like information architecture | **Approved** | Owner instruction 4 December 2026; NEXO branding must remain original. |
 | Compact header and five-item primary navigation | **Implemented; CI passed** | Build #701, commit `3be22197cdce4e763fd3b14dd3a369c2c29176aa`; source change is an initial app-shell step, not the complete shell/drawer redesign. |
-| Full secondary navigation drawer | **Implemented in source; CI recheck pending** | Grouped modal drawer for existing Discover, Channels, Notifications and Settings routes; appearance toggle; Build #703 exposed a Scaffold trailing-content boundary error, corrected in commit `d3533b60a952f6324d0befae7805923a1d18db2a`; Build #704 pending. |
+| Full secondary navigation drawer | **Implemented; CI passed** | Grouped modal drawer for existing Discover, Channels, Notifications and Settings routes; appearance toggle; Scaffold content boundary fixed and verified in Build #704. Device gesture/back behavior remains pending. |
 | Home composer and feed card first visual refinement | **Implemented; CI passed** | Build #702; compact composer, one-to-four-line prompt, photo/video and audience controls, reduced card radius/spacing. Existing publishing and upload logic retained. Stories/friends strip and feed controls remain in the next Home pass. |
 | Profile and relationship screen visual redesign | Planned | Preserve privacy-filtered profile APIs and all existing actions. |
 | Search, messaging, groups, notifications, videos, events, saved/memories, settings, admin, onboarding | Planned | Redesign each complete module and its navigation, not just its landing screen. |
