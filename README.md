@@ -561,3 +561,9 @@ A private-repository alternative build path has been prepared while GitHub Actio
 This alternative is prepared in source but is **not yet connected or tested**. First setup requires an eligible account owner to authorize the Appcircle GitHub App and create the build profile; then run one manual build and verify its artifacts.
 
 - Follow-up CI cost guard: the Android workflow push trigger now ignores `docs/**`, `ci/**`, and `.github/workflows/**` in addition to `README.md`. Manual `workflow_dispatch` remains available. This prevents documentation, helper-script and workflow-only edits from needlessly attempting hosted builds.
+
+## Build NEXO from an Android phone
+
+Use the private GitHub Codespaces build environment when GitHub Actions included compute is exhausted. Setup and manual APK build instructions: [docs/CODESPACES_BUILD.md](docs/CODESPACES_BUILD.md).
+
+Codespaces has a separate, limited monthly free allowance; it is not unlimited. Stop the codespace when idle and do not enable paid usage for this workflow.
