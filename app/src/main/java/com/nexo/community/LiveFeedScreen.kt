@@ -711,7 +711,8 @@ fun LivePostCard(
     onDeleteComment: suspend (String) -> Result<Boolean>,
     onEdit: suspend (String, String) -> Result<Boolean>,
     onDelete: () -> Unit,
-    onRepostCreated: () -> Unit = {}
+    onRepostCreated: () -> Unit = {},
+    onPinToggle: (Boolean) -> Unit = {}
 ) {
     var reactionMenu by remember(post.postId) { mutableStateOf(false) }
     val reactionOptions = listOf(
@@ -862,6 +863,14 @@ fun LivePostCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1
                     )
+                    if (post.isPinned) {
+                        Text(
+                            "📌 Pinned to profile",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
                 Box {
                     IconButton(onClick = { deleteMenu = true }) {
@@ -869,6 +878,13 @@ fun LivePostCard(
                     }
                     DropdownMenu(expanded = deleteMenu, onDismissRequest = { deleteMenu = false }) {
                         if (isOwnPost) {
+                            DropdownMenuItem(
+                                text = { Text(if (post.isPinned) "Unpin from profile" else "Pin to profile") },
+                                onClick = {
+                                    deleteMenu = false
+                                    onPinToggle(!post.isPinned)
+                                }
+                            )
                             DropdownMenuItem(
                                 text = { Text("Edit post") },
                                 onClick = {
