@@ -30,7 +30,8 @@ data class NexoPost(
     @SerialName("shared_content") val sharedContent: String? = null,
     @SerialName("shared_created_at") val sharedCreatedAt: String? = null,
     @SerialName("recommendation_reason") val recommendationReason: String? = null,
-    @SerialName("is_suggested") val isSuggested: Boolean = false
+    @SerialName("is_suggested") val isSuggested: Boolean = false,
+    @kotlinx.serialization.Transient val isPinned: Boolean = false
 )
 
 @Serializable
