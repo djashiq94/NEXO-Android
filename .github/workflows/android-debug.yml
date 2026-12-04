@@ -18,9 +18,9 @@ permissions:
 
 jobs:
   build:
-    # Pin a known-supported hosted image; ubuntu-latest currently resolves to 26.04,
-    # where the previous emulator run could not access hardware acceleration.
-    runs-on: ubuntu-24.04
+    # Use GitHub's standard hosted Linux runner label. The emulator is configured
+    # for TCG software CPU emulation below because hosted Linux runners lack KVM.
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
       # The hosted runner has no KVM; force the emulator's TCG software CPU.
