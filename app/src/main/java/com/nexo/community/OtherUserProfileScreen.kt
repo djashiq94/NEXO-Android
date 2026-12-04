@@ -1291,13 +1291,7 @@ fun OtherUserProfileScreen(
                                         }
                                     }
                                 }
-                                else -> Card(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(17.dp),
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.surface
-                                    )
-                                ) {
+                                else -> NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                                     Column(modifier = Modifier.padding(16.dp)) {
                                         Text(
                                             "About",
