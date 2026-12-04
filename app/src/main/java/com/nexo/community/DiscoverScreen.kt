@@ -797,13 +797,7 @@ private fun MemberCard(
         member.username?.let { "@$it" } ?: "NEXO Member"
     }
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 2.dp
-        )
-    ) {
+    NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
 
         Column(
             modifier = Modifier.padding(16.dp)
