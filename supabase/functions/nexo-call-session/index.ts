@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { getActiveSessionFailure, getMfaGateFailure } from "./security.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -80,14 +81,13 @@ Deno.serve(async (request: Request) => {
     // enforce the user's opted-in MFA requirement before crossing that boundary.
     const { data: assurance, error: assuranceError } =
       await authClient.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (assuranceError) {
-      return json({ error: "We could not verify your account security level. Try again." }, 403);
-    }
-    if (assurance.nextLevel === "aal2" && assurance.currentLevel !== "aal2") {
-      return json({
-        error: "Complete two-factor verification before starting or managing a call.",
-        code: "MFA_REQUIRED",
-      }, 403);
+    const mfaFailure = getMfaGateFailure(
+      assuranceError,
+      assurance?.nextLevel,
+      assurance?.currentLevel,
+    );
+    if (mfaFailure) {
+      return json({ error: mfaFailure.message, code: mfaFailure.code }, mfaFailure.status);
     }
 
     // Confirm that this JWT's session still exists. Supabase access JWTs can
@@ -96,8 +96,9 @@ Deno.serve(async (request: Request) => {
       "nexo_auth_sessions_get_my",
       { p_limit: 1, p_offset: 0 },
     );
-    if (activeSessionError) {
-      return json({ error: "This login session is no longer active. Sign in again." }, 401);
+    const sessionFailure = getActiveSessionFailure(activeSessionError);
+    if (sessionFailure) {
+      return json({ error: sessionFailure.message, code: sessionFailure.code }, sessionFailure.status);
     }
 
     const user = authData.user;
