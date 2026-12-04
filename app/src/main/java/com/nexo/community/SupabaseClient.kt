@@ -66,7 +66,14 @@ object NexoSupabase {
     fun activeAccountSlotId(): String = activeSlotId
 
     @Synchronized
-    fun savedAccounts(): List<NexoSavedAccount> = readAccountRegistry()
+    fun savedAccounts(): List<NexoSavedAccount> {
+        val context = requireApplicationContext()
+        val activeUserPresent = activeClient?.auth?.currentUserOrNull() != null
+        return readAccountRegistry().filter { account ->
+            (account.slotId == activeSlotId && activeUserPresent) ||
+                NexoEncryptedSessionManager(context, account.slotId).hasStoredSession()
+        }
+    }
 
     @Synchronized
     fun rememberCurrentAccount(userId: String?, email: String?, accountSlotId: String = activeSlotId) {
