@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -25,6 +26,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -58,18 +60,11 @@ fun NexoStoriesStrip(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Stories", fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    "Share a moment that lasts 24 hours",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            Text("Stories", fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             TextButton(onClick = onCreateStory) {
                 Icon(Icons.Default.Add, contentDescription = null)
                 Spacer(Modifier.width(3.dp))
-                Text("Add")
+                Text("Add story")
             }
         }
 
@@ -86,31 +81,50 @@ fun NexoStoriesStrip(
         } else {
             LazyRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
                 contentPadding = PaddingValues(vertical = 3.dp)
             ) {
                 item(key = "add-story") {
                     Column(
-                        modifier = Modifier.width(68.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        modifier = Modifier
+                            .width(108.dp)
+                            .height(164.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surface)
+                            .clickable(onClick = onCreateStory)
                     ) {
                         Box(
-                            modifier = Modifier.size(60.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer)
-                                .clickable(onClick = onCreateStory),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.primaryContainer),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 Icons.Default.Add,
                                 contentDescription = "Create story",
-                                modifier = Modifier.size(30.dp),
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary)
+                                    .padding(8.dp),
+                                tint = Color.White
                             )
                         }
-                        Spacer(Modifier.height(5.dp))
-                        Text("Your story", fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                        Text("Add", fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .background(MaterialTheme.colorScheme.surface),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                "Create story",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
                 }
 
@@ -126,39 +140,110 @@ fun NexoStoriesStrip(
                         latest.lastName?.firstOrNull()
                     ).joinToString("").ifBlank { ownerName.firstOrNull()?.uppercase() ?: "N" }
                     val allViewed = rows.all { it.viewedByMe }
-                    Column(
-                        modifier = Modifier.width(68.dp).clickable { onOpenStories(rows) },
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Box(
-                            modifier = Modifier.size(60.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (allViewed) MaterialTheme.colorScheme.surfaceVariant
-                                    else MaterialTheme.colorScheme.primary
+                    var previewUrl by remember(latest.storyId) { mutableStateOf<String?>(null) }
+
+                    LaunchedEffect(latest.storyId, latest.mediaPath) {
+                        previewUrl = null
+                        val path = latest.mediaPath?.takeIf { it.isNotBlank() }
+                        if (path != null && latest.storyType == "image") {
+                            previewUrl = runCatching {
+                                StoriesRepository.getSignedMediaUrl(path)
+                            }.getOrNull()
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .width(108.dp)
+                            .height(164.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        MaterialTheme.colorScheme.primary,
+                                        MaterialTheme.colorScheme.tertiary,
+                                        MaterialTheme.colorScheme.secondary
+                                    )
                                 )
-                                .padding(3.dp)
+                            )
+                            .clickable { onOpenStories(rows) }
+                    ) {
+                        if (latest.storyType == "image" && !previewUrl.isNullOrBlank()) {
+                            AsyncImage(
+                                model = previewUrl,
+                                contentDescription = "$ownerName story preview",
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop
+                            )
+                        } else if (latest.storyType == "text" && latest.caption.isNotBlank()) {
+                            Text(
+                                latest.caption,
+                                modifier = Modifier.fillMaxWidth().align(Alignment.Center).padding(horizontal = 10.dp, vertical = 28.dp),
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 5,
+                                textAlign = TextAlign.Center
+                            )
+                        } else if (latest.storyType == "video") {
+                            Icon(
+                                Icons.Default.PlayCircleOutline,
+                                contentDescription = "Video story",
+                                tint = Color.White,
+                                modifier = Modifier.align(Alignment.Center).size(38.dp)
+                            )
+                        } else {
+                            Text(
+                                initials,
+                                modifier = Modifier.align(Alignment.Center),
+                                color = Color.White.copy(alpha = .92f),
+                                fontSize = 38.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(76.dp)
+                                .align(Alignment.BottomCenter)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Color.Transparent, Color.Black.copy(alpha = .82f))
+                                    )
+                                )
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(8.dp)
+                                .size(36.dp)
                                 .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surface)
-                                .padding(3.dp)
+                                .background(if (allViewed) Color.White.copy(alpha = .75f) else MaterialTheme.colorScheme.primary)
+                                .padding(2.dp)
                                 .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.secondaryContainer),
+                                .background(MaterialTheme.colorScheme.surface),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 initials,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 17.sp
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
                             )
                         }
-                        Spacer(Modifier.height(5.dp))
+
                         Text(
                             if (entry.key == currentUserId) "Your story" else ownerName,
-                            maxLines = 1,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 9.dp),
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 2
                         )
                     }
                 }
