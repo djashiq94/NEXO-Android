@@ -1,0 +1,96 @@
+-- NEXO security integration invariants.
+-- Run against a Supabase project as the postgres role. This test performs no
+-- persistent writes: all synthetic JWT claims are transaction-local.
+begin;
+
+do $$
+declare
+    v_definition text;
+    v_policy_count integer;
+    v_detail text;
+    v_message text;
+    v_user_id uuid := '00000000-0000-4000-8000-000000000001';
+    v_session_id uuid := '00000000-0000-4000-8000-000000000002';
+begin
+    -- Verify that PostgREST rejects stale/revoked session IDs before RPC access.
+    select pg_get_functiondef('public.nexo_mfa_pre_request()'::regprocedure)
+      into v_definition;
+    if position('auth.sessions' in v_definition) = 0
+       or position('NEXO_SESSION_REVOKED' in v_definition) = 0
+       or position('auth.mfa_factors' in v_definition) = 0
+       or position('NEXO_MFA_REQUIRED' in v_definition) = 0 then
+        raise exception 'PostgREST pre-request security contract is incomplete';
+    end if;
+
+    -- The same live-session and verified-factor predicate protects RLS services.
+    select pg_get_functiondef('public.nexo_mfa_access_allowed()'::regprocedure)
+      into v_definition;
+    if position('auth.sessions' in v_definition) = 0
+       or position('auth.mfa_factors' in v_definition) = 0 then
+        raise exception 'Shared database security predicate is incomplete';
+    end if;
+
+    -- Every exposed authenticated policy surface must carry the restrictive gate.
+    select count(*) into v_policy_count
+    from pg_policies
+    where policyname = 'nexo_require_aal2_for_enrolled_users'
+      and permissive = 'RESTRICTIVE'
+      and roles @> array['authenticated']::name[]
+      and (
+        (schemaname = 'public')
+        or (schemaname = 'storage' and tablename = 'objects')
+        or (schemaname = 'realtime' and tablename = 'messages')
+      );
+    if v_policy_count < 19 then
+        raise exception 'Expected at least 19 restrictive MFA/session policies; found %', v_policy_count;
+    end if;
+
+    -- Session RPCs must be callable by authenticated users and not anon/public.
+    if not has_function_privilege('authenticated', 'public.nexo_auth_sessions_get_my(integer,integer)', 'EXECUTE')
+       or not has_function_privilege('authenticated', 'public.nexo_auth_sessions_revoke(uuid)', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_auth_sessions_get_my(integer,integer)', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_auth_sessions_revoke(uuid)', 'EXECUTE') then
+        raise exception 'Session RPC execute grants are not least-privilege';
+    end if;
+
+    -- Simulate a correctly shaped but already-revoked access JWT. The
+    -- pre-request hook must reject it before PostgREST executes an RPC.
+    perform set_config(
+      'request.jwt.claims',
+      json_build_object(
+        'sub', v_user_id::text,
+        'role', 'authenticated',
+        'session_id', v_session_id::text,
+        'aal', 'aal1'
+      )::text,
+      true
+    );
+    perform set_config('request.jwt.claim.sub', v_user_id::text, true);
+    if public.nexo_mfa_access_allowed() then
+        raise exception 'Revoked session unexpectedly passed the RLS predicate';
+    end if;
+
+    begin
+        perform public.nexo_mfa_pre_request();
+        raise exception 'Revoked session unexpectedly passed the PostgREST pre-request hook';
+    exception when insufficient_privilege then
+        get stacked diagnostics v_detail = pg_exception_detail;
+        if v_detail <> 'NEXO_SESSION_REVOKED' then
+            raise exception 'Unexpected pre-request rejection detail: %', v_detail;
+        end if;
+    end;
+
+    -- The current session cannot be revoked through the per-session endpoint.
+    begin
+        perform public.nexo_auth_sessions_revoke(v_session_id);
+        raise exception 'Current-session revocation unexpectedly succeeded';
+    exception when invalid_parameter_value then
+        get stacked diagnostics v_message = message_text;
+        if position('current session' in lower(v_message)) = 0 then
+            raise exception 'Unexpected current-session protection message: %', v_message;
+        end if;
+    end;
+end;
+$$;
+
+rollback;
