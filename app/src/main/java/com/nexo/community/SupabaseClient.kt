@@ -1,43 +1,171 @@
-
 package com.nexo.community
 
+import android.content.Context
+import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.auth.Auth
+import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.storage.Storage
 import io.github.jan.supabase.realtime.Realtime
 import io.github.jan.supabase.functions.Functions
 import io.ktor.client.engine.cio.CIO
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
+import java.util.UUID
+
+@Serializable
+data class NexoSavedAccount(
+    val slotId: String,
+    val userId: String,
+    val email: String,
+    val displayName: String
+)
 
 object NexoSupabase {
+    const val DEFAULT_ACCOUNT_SLOT = "primary"
+    private const val SUPABASE_URL = "https://ruerfdxpbywfyqtgzopi.supabase.co"
+    private const val SUPABASE_KEY = "sb_publishable_gJ-hFFeg5VaKAU6dFUn_GQ_JuUFbHvK"
+    private const val ACCOUNT_PREFS = "nexo_account_registry"
+    private const val ACTIVE_SLOT_KEY = "active_account_slot"
+    private const val ACCOUNTS_KEY = "encrypted_accounts_v1"
+    private const val REGISTRY_ALIAS = "com.nexo.community.account.registry"
 
-    val client = createSupabaseClient(
-        supabaseUrl = "https://ruerfdxpbywfyqtgzopi.supabase.co",
-        supabaseKey = "sb_publishable_gJ-hFFeg5VaKAU6dFUn_GQ_JuUFbHvK"
-    ) {
-        // Supabase Realtime requires WebSocket support. Use Ktor CIO explicitly
-        // to avoid relying on Android's default engine selection.
-        httpEngine = CIO.create()
-        install(Auth) {
-            host = "login-callback"
-            scheme = "com.nexo.community"
+    private val registryJson = Json {
+        encodeDefaults = true
+        ignoreUnknownKeys = true
+    }
 
-            // Persistent authentication
-            autoSaveToStorage = true
-            autoLoadFromStorage = true
-            alwaysAutoRefresh = true
-            enableLifecycleCallbacks = true
+    @Volatile
+    private var applicationContext: Context? = null
+
+    @Volatile
+    private var activeClient: SupabaseClient? = null
+
+    @Volatile
+    private var activeSlotId: String = DEFAULT_ACCOUNT_SLOT
+
+    val client: SupabaseClient
+        get() = checkNotNull(activeClient) {
+            "NEXO Supabase client has not been initialized by NexoApplication."
         }
 
-        install(Postgrest)
+    /** Initialize once from Application so foreground and background services share the active account. */
+    @Synchronized
+    fun initialize(context: Context) {
+        if (activeClient != null) return
+        applicationContext = context.applicationContext
+        val preferences = accountPreferences()
+        activeSlotId = preferences.getString(ACTIVE_SLOT_KEY, DEFAULT_ACCOUNT_SLOT)
+            ?.takeIf { it.isNotBlank() } ?: DEFAULT_ACCOUNT_SLOT
+        activeClient = createClient(activeSlotId)
+    }
 
-        // Profile and cover photo storage
-        install(Storage)
+    fun activeAccountSlotId(): String = activeSlotId
 
-        // Live online/offline presence
-        install(Realtime)
+    @Synchronized
+    fun savedAccounts(): List<NexoSavedAccount> = readAccountRegistry()
 
-        // Secure Edge Function calls (provider credentials remain server-side)
-        install(Functions)
+    @Synchronized
+    fun rememberCurrentAccount(userId: String?, email: String?) {
+        val validUserId = userId?.takeIf { it.isNotBlank() } ?: return
+        val validEmail = email?.trim()?.takeIf { it.isNotBlank() } ?: return
+        val current = readAccountRegistry().filterNot { it.slotId == activeSlotId }
+        val account = NexoSavedAccount(
+            slotId = activeSlotId,
+            userId = validUserId,
+            email = validEmail,
+            displayName = validEmail.substringBefore("@").ifBlank { "NEXO member" }
+        )
+        writeAccountRegistry(current + account)
+    }
+
+    /** Create a fresh, isolated login slot while keeping all previously saved sessions. */
+    @Synchronized
+    suspend fun addAccountSlot(): String {
+        val newSlot = UUID.randomUUID().toString()
+        activateSlot(newSlot)
+        return newSlot
+    }
+
+    /** Switch to an already saved account without signing out or deleting its session. */
+    @Synchronized
+    suspend fun switchAccount(slotId: String) {
+        require(readAccountRegistry().any { it.slotId == slotId }) {
+            "This saved account is no longer available on this device."
+        }
+        activateSlot(slotId)
+    }
+
+    /** Remove one saved session and its encrypted account metadata. */
+    @Synchronized
+    suspend fun removeAccount(slotId: String) {
+        val context = requireApplicationContext()
+        NexoEncryptedSessionManager(context, slotId).deleteSession()
+        val remaining = readAccountRegistry().filterNot { it.slotId == slotId }
+        writeAccountRegistry(remaining)
+        if (activeSlotId == slotId) {
+            val nextSlot = remaining.firstOrNull()?.slotId ?: UUID.randomUUID().toString()
+            activateSlot(nextSlot)
+        }
+    }
+
+    private suspend fun activateSlot(slotId: String) {
+        val preferences = accountPreferences()
+        val oldClient = activeClient
+        activeSlotId = slotId
+        preferences.edit().putString(ACTIVE_SLOT_KEY, slotId).apply()
+        activeClient = createClient(slotId)
+        runCatching { oldClient?.close() }
+    }
+
+    private fun createClient(slotId: String): SupabaseClient {
+        val context = requireApplicationContext()
+        return createSupabaseClient(
+            supabaseUrl = SUPABASE_URL,
+            supabaseKey = SUPABASE_KEY
+        ) {
+            httpEngine = CIO.create()
+            install(Auth) {
+                host = "login-callback"
+                scheme = "com.nexo.community"
+                sessionManager = NexoEncryptedSessionManager(context, slotId)
+                autoSaveToStorage = true
+                autoLoadFromStorage = true
+                alwaysAutoRefresh = true
+                enableLifecycleCallbacks = true
+            }
+            install(Postgrest)
+            install(Storage)
+            install(Realtime)
+            install(Functions)
+        }
+    }
+
+    private fun requireApplicationContext(): Context =
+        checkNotNull(applicationContext) { "NEXO Supabase context is not initialized." }
+
+    private fun accountPreferences() = requireApplicationContext().getSharedPreferences(
+        ACCOUNT_PREFS,
+        Context.MODE_PRIVATE
+    )
+
+    private fun readAccountRegistry(): List<NexoSavedAccount> {
+        val encrypted = accountPreferences().getString(ACCOUNTS_KEY, null) ?: return emptyList()
+        return runCatching {
+            registryJson.decodeFromString<List<NexoSavedAccount>>(
+                NexoKeystoreCrypto.decrypt(REGISTRY_ALIAS, encrypted)
+            )
+        }.getOrElse {
+            accountPreferences().edit().remove(ACCOUNTS_KEY).apply()
+            emptyList()
+        }
+    }
+
+    private fun writeAccountRegistry(accounts: List<NexoSavedAccount>) {
+        val encrypted = NexoKeystoreCrypto.encrypt(REGISTRY_ALIAS, registryJson.encodeToString(accounts))
+        accountPreferences().edit().putString(ACCOUNTS_KEY, encrypted).apply()
     }
 }
