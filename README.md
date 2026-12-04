@@ -238,6 +238,10 @@ Work chronologically through these phases. Existing implementation is checked on
 - [x] Create the first shared NEXO theme foundation with semantic colors, spacing/radius tokens, Material 3 light/dark schemes, section headers, cards and loading/empty/error primitives in NexoDesignSystem.kt.
 - [x] Extract a shared NEXO design system: semantic color tokens, typography, spacing, shapes, elevations, surfaces, buttons, avatars, dividers and common state components in NexoDesignSystem.kt.
 - [ ] Migrate the app shell and every existing screen to shared design tokens without changing backend behavior.
+  - [x] Apply the shared type scale and semantic theme to the application shell; add a persistent NEXO top bar with drawer, Search, Messages and Notifications actions.
+  - [x] Migrate the Home composer to shared surface, spacing, shape and divider tokens.
+  - [x] Migrate member avatars in Friends, Discover, Groups and Notifications to the shared privacy-aware avatar component.
+  - [ ] Migrate the remaining profile, feed cards, groups, messaging, notifications, settings, discovery and legal screens to the shared surface, button, spacing, typography and divider components.
 - [ ] Redesign the mobile top bar, bottom navigation and drawer as one coherent Facebook-inspired navigation system; correct the More route and keep Messages/Alerts/Search reachable.
 - [ ] Add adaptive tablet/foldable/landscape navigation and layout behavior.
 - [ ] Add shared skeleton, empty, error, retry, confirmation, modal, snackbar/toast and media-loading patterns.
