@@ -91,6 +91,7 @@ Deno.test({
       const secondLogin = await challengeClient.auth.signInWithPassword({ email: email!, password: password! });
       assert(!secondLogin.error && secondLogin.data.session, "Second integration-test login failed.");
       const secondSessionId = jwtSessionId(secondLogin.data.session.access_token);
+      await challengeClient.realtime.setAuth(secondLogin.data.session.access_token);
       const secondAssurance = await challengeClient.auth.mfa.getAuthenticatorAssuranceLevel();
       assert(
         secondAssurance.data?.currentLevel === "aal1" && secondAssurance.data?.nextLevel === "aal2",
@@ -145,6 +146,7 @@ Deno.test({
 
       const secondAal2Session = await challengeClient.auth.getSession();
       assert(secondAal2Session.data.session, "Verified AAL2 session token is unavailable.");
+      await challengeClient.realtime.setAuth(secondAal2Session.data.session.access_token);
       const aal2Call = await fetch(callUrl, {
         method: "POST",
         headers: {
@@ -182,6 +184,7 @@ Deno.test({
         p_session_id: secondSessionId,
       });
       assert(!revoked.error && revoked.data === true, "Individual session revocation failed.");
+      await challengeClient.realtime.setAuth(secondAal2Session.data.session.access_token);
 
       const revokedPresence = await subscribeToOwnPresence(
         challengeClient,
