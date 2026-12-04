@@ -249,6 +249,16 @@ fun PrivacySettingsScreen(
                 }
             )
 
+            SwitchSetting(
+                title = "Lock your profile",
+                description = "Only friends can view your full profile, timeline posts, stories, photos, videos, albums and friend list. Basic discovery details and friend requests still follow your other settings.",
+                checked = current.profileLocked,
+                onCheckedChange = {
+                    privacy = current.copy(profileLocked = it)
+                    successMessage = null
+                }
+            )
+
             PrivacyChoice(
                 title = "Date of birth visibility",
                 description = "Controls who can see your date of birth.",
@@ -605,14 +615,15 @@ fun PrivacySettingsScreen(
                                     friendRequestPermission = settings.friendRequestPermission,
                                     followingPermission = settings.followingPermission,
                                     allowNameDiscovery = settings.allowNameDiscovery,
-                                    allowUsernameDiscovery = settings.allowUsernameDiscovery
+                                    allowUsernameDiscovery = settings.allowUsernameDiscovery,
+                                    profileLocked = settings.profileLocked
                                 )
                             )
 
-                            successMessage = if (settings.friendListVisibility == "custom") {
-                                "Privacy settings and custom friend-list audience saved successfully."
-                            } else {
-                                "Privacy settings saved successfully."
+                            successMessage = when {
+                                settings.profileLocked -> "Profile lock and privacy settings saved successfully."
+                                settings.friendListVisibility == "custom" -> "Privacy settings and custom friend-list audience saved successfully."
+                                else -> "Privacy settings saved successfully."
                             }
                         } catch (e: Exception) {
                             errorMessage = e.message ?: "Unable to save privacy settings."
