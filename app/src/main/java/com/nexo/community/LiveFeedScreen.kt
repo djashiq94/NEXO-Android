@@ -279,15 +279,12 @@ fun LiveFeedScreen(
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 18.dp),
+        contentPadding = PaddingValues(start = NexoSpacing.xs, end = NexoSpacing.xs, top = NexoSpacing.xs, bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item {
-            Card(
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(Modifier.padding(12.dp)) {
+            NexoSurfaceCard {
+                Column(Modifier.padding(NexoSpacing.md)) {
                     Text("Create post", fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
@@ -297,7 +294,7 @@ fun LiveFeedScreen(
                         placeholder = { Text("What's on your mind?") },
                         minLines = 1,
                         maxLines = 4,
-                        shape = RoundedCornerShape(12.dp)
+                        shape = MaterialTheme.shapes.medium
                     )
                     if (selectedMediaUris.isNotEmpty()) {
                         LazyRow(
@@ -340,7 +337,7 @@ fun LiveFeedScreen(
                         }
                     }
                     Spacer(Modifier.height(8.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    NexoDivider()
                     Spacer(Modifier.height(6.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
