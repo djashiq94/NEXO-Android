@@ -222,6 +222,11 @@ Work chronologically through these phases. Existing implementation is checked on
 - [x] Add registered notification-device listing/removal, sign-out-of-other-sessions action, and security alerts for new-device registration and revoked sessions.
 - [x] Enforce MFA assurance and active-session checks in the privileged nexo-call-session Edge Function before issuing call credentials.
 - [ ] Add automated integration tests for TOTP enrollment/challenge, AAL2 policy enforcement, individual session revocation and revoked-token rejection across PostgREST, Storage, Realtime and calling.
+  - [x] Extract and unit-test the Android AAL1/AAL2 challenge decision; CI runs the JVM test suite.
+  - [x] Extract and Deno-test the calling Edge Function's fail-closed MFA gate and active-session gate.
+  - [x] Add a rollback-only SQL integration suite for live-session rejection, current-session revocation protection, least-privilege session RPC grants, and restrictive MFA/session policies on public, Storage and Realtime surfaces; executed successfully against the connected Supabase project.
+  - [x] Add a live Supabase integration test that enrolls/verifies TOTP, checks AAL1 rejection by PostgREST/Storage/calling, challenges to AAL2, revokes a second session and verifies rejection of its still-unexpired token.
+  - [ ] Configure a dedicated non-production Supabase test account in GitHub Actions Secrets (NEXO_SECURITY_TEST_SUPABASE_URL, NEXO_SECURITY_TEST_PUBLISHABLE_KEY, NEXO_SECURITY_TEST_EMAIL, NEXO_SECURITY_TEST_PASSWORD) and run the live integration test in CI. Realtime private-channel publish/subscribe runtime coverage remains to be added; SQL confirms the restrictive Realtime policy is present.
 - [x] Implement own/member profile data, avatar/cover upload, edit profile and basic privacy settings.
 - [x] Implement friend/follower/following lists, profile timeline, media gallery, photo albums and featured profile items.
 - [ ] Add profile lock, pinned posts and complete Friends/Photos/Videos/Reels/Details profile sections with consistent authorization.
