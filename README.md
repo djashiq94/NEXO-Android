@@ -6,7 +6,7 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 |---|---|
 | Android package | `com.nexo.community` |
 | Android SDK | compile 37 / target 35; minimum 26 |
-| App version | `0.2.3+700` (versionCode 700; latest documentation commit rebuilt successfully and all four ABI APKs were republished) |
+| App version | `0.2.3+701` (versionCode 701; compact app-shell header and five-item primary navigation; CI and all four ABI updater publications passed) |
 | Language / UI | Kotlin 2.x project, Jetpack Compose, Material 3 |
 | Backend | Supabase (Postgres, Auth, Storage, Realtime, Edge Functions) |
 | Firebase | Firebase Cloud Messaging integration with queued server delivery, multi-device registration, and device unregistration before sign-out |
@@ -25,6 +25,17 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 8. Never put Supabase service-role/secret keys or other credentials in Android code, Git, logs or documentation.
 9. Do not weaken RLS or broaden table grants just to make a client request work. Audit authorization at the database boundary.
 10. **After every successful GitHub Actions workflow build, update this README before moving to the next implementation step.** Record the workflow run number and result, commit/branch, app version, every change/addition included in that build, migrations/backend changes and verification evidence, known limitations, runtime tests still pending, and the complete remaining/future plan. Never label planned or unverified work as completed. If a build fails, record the failure and fix; do not publish a success entry.
+
+### UI redesign — first app-shell increment — Build #701 — 4 December 2026
+
+- Owner-approved direction: the **entire NEXO app** is to follow Facebook-like information architecture, navigation, screen hierarchy and interaction patterns while retaining NEXO branding and original assets. The full multi-phase roadmap is documented above.
+- MainActivity app shell: compact NEXO header; direct Search, Messages and Notifications shortcuts; five primary destinations Home, Friends, Videos, Groups and Profile; a more restrained light/dark social-surface color system.
+- The five-item navigation is the primary route set; secondary destinations remain accessible through the header menu pending the full secondary navigation drawer implementation.
+- Commit: `3be22197cdce4e763fd3b14dd3a369c2c29176aa`.
+- GitHub Actions [Build #701](https://github.com/djashiq94/NEXO-Android/actions/runs/47255496576) completed successfully. Kotlin diagnostics, Android XML validation, debug APK build, four ABI APK packaging, and in-app updater publication/readback passed.
+- App version: `0.2.3+701`, versionCode 701.
+- This is the first shell increment only. Home composer/feed refinement, the complete secondary drawer and full-app screen redesign remain in progress/planned.
+- Device-level navigation, responsive layout, light/dark and multi-account runtime acceptance remain pending.
 
 ## NEXO full-app redesign — Facebook-like experience (owner-approved, 4 December 2026)
 
