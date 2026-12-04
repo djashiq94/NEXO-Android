@@ -14,6 +14,25 @@ function jwtSessionId(accessToken: string): string {
   return decoded.session_id;
 }
 
+async function subscribeToOwnPresence(
+  client: ReturnType<typeof createClient>,
+  userId: string,
+): Promise<{ channel: ReturnType<typeof client.channel>; status: string }> {
+  const channel = client.channel(`nexo:presence:${userId}`, {
+    config: { private: true },
+  });
+  const status = await new Promise<string>((resolve) => {
+    const timeout = setTimeout(() => resolve("TIMEOUT"), 10_000);
+    channel.subscribe((nextStatus) => {
+      if (nextStatus === "SUBSCRIBED" || nextStatus === "CHANNEL_ERROR" || nextStatus === "TIMED_OUT") {
+        clearTimeout(timeout);
+        resolve(nextStatus);
+      }
+    });
+  });
+  return { channel, status };
+}
+
 function totpCode(secret: string, email: string): string {
   const totp = new TOTP({
     issuer: "NEXO",
@@ -75,6 +94,16 @@ Deno.test({
         "Second login did not start at AAL1 with AAL2 required.",
       );
 
+      const aal1Presence = await subscribeToOwnPresence(
+        challengeClient,
+        secondLogin.data.user.id,
+      );
+      assert(
+        aal1Presence.status === "CHANNEL_ERROR",
+        "Realtime presence did not reject the AAL1 session.",
+      );
+      await challengeClient.removeChannel(aal1Presence.channel);
+
       const blockedRest = await challengeClient.from("profiles").select("id").limit(1);
       assert(
         Boolean(blockedRest.error) && String(blockedRest.error?.details ?? "").includes("NEXO_MFA_REQUIRED"),
@@ -111,6 +140,15 @@ Deno.test({
       const secondAal2 = await challengeClient.auth.mfa.getAuthenticatorAssuranceLevel();
       assert(secondAal2.data?.currentLevel === "aal2", "Second session did not reach AAL2.");
 
+      const aal2Presence = await subscribeToOwnPresence(
+        challengeClient,
+        secondLogin.data.user.id,
+      );
+      assert(aal2Presence.status === "SUBSCRIBED", "Realtime presence did not accept the AAL2 session.");
+      const presenceTrack = await aal2Presence.channel.track({ status: "online" });
+      assert(presenceTrack === "ok", "AAL2 session could not publish authorized presence.");
+      await challengeClient.removeChannel(aal2Presence.channel);
+
       const listedSessions = await primary.rpc("nexo_auth_sessions_get_my", {
         p_limit: 100,
         p_offset: 0,
@@ -125,6 +163,16 @@ Deno.test({
         p_session_id: secondSessionId,
       });
       assert(!revoked.error && revoked.data === true, "Individual session revocation failed.");
+
+      const revokedPresence = await subscribeToOwnPresence(
+        challengeClient,
+        secondLogin.data.user.id,
+      );
+      assert(
+        revokedPresence.status === "CHANNEL_ERROR",
+        "Realtime presence accepted a revoked session.",
+      );
+      await challengeClient.removeChannel(revokedPresence.channel);
 
       const revokedRest = await challengeClient.from("profiles").select("id").limit(1);
       assert(
