@@ -229,10 +229,11 @@ object NexoPushManager {
         if (client.auth.currentUserOrNull() == null) return false
 
         return try {
-            client.postgrest.rpc(
+            val removed = client.postgrest.rpc(
                 function = "nexo_push_remove_device",
                 parameters = buildJsonObject { put("p_device_id", deviceId) }
             ).decodeAs<Boolean>()
+            if (!removed) return false
             preferences.edit().remove(NEXO_DEVICE_ID_KEY).apply()
             true
         } catch (e: Exception) {
@@ -260,38 +261,38 @@ object NexoPushManager {
                     return@withLock
                 }
                 try {
-                val deviceName =
-                    "${Build.MANUFACTURER} ${Build.MODEL}".take(200)
-
-                val appVersion = try {
-                    @Suppress("DEPRECATION")
-                    context.packageManager
-                        .getPackageInfo(context.packageName, 0)
-                        .versionName
-                        ?.take(100)
-                } catch (_: Exception) {
-                    null
-                }
-
-                val deviceId = client.postgrest.rpc(
-                    function = "nexo_push_register_device",
-                    parameters = buildJsonObject {
-                        put("p_device_token", token)
-                        put("p_platform", "android")
-                        put("p_device_name", deviceName)
-                        if (appVersion != null) {
-                            put("p_app_version", appVersion)
-                        }
+                    val deviceName =
+                        "${Build.MANUFACTURER} ${Build.MODEL}".take(200)
+    
+                    val appVersion = try {
+                        @Suppress("DEPRECATION")
+                        context.packageManager
+                            .getPackageInfo(context.packageName, 0)
+                            .versionName
+                            ?.take(100)
+                    } catch (_: Exception) {
+                        null
                     }
-                ).decodeAs<String>()
-
-                context.getSharedPreferences(
-                    NEXO_PUSH_PREFS,
-                    Context.MODE_PRIVATE
-                ).edit()
-                    .putString(NEXO_DEVICE_ID_KEY, deviceId)
-                    .apply()
-                NexoDiagnostics.record("push_device_registration_succeeded", "platform=android; registration_id_saved=true")
+    
+                    val deviceId = client.postgrest.rpc(
+                        function = "nexo_push_register_device",
+                        parameters = buildJsonObject {
+                            put("p_device_token", token)
+                            put("p_platform", "android")
+                            put("p_device_name", deviceName)
+                            if (appVersion != null) {
+                                put("p_app_version", appVersion)
+                            }
+                        }
+                    ).decodeAs<String>()
+    
+                    context.getSharedPreferences(
+                        NEXO_PUSH_PREFS,
+                        Context.MODE_PRIVATE
+                    ).edit()
+                        .putString(NEXO_DEVICE_ID_KEY, deviceId)
+                        .apply()
+                    NexoDiagnostics.record("push_device_registration_succeeded", "platform=android; registration_id_saved=true")
                 } catch (e: Exception) {
                     NexoDiagnostics.record("push_device_registration_failed", "reason=${e::class.simpleName}")
                     android.util.Log.e(
