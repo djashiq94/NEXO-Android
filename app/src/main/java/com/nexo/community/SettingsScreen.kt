@@ -42,6 +42,18 @@ fun SettingsScreen(
     onOpenAccountInformation: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val appVersion = remember(context) {
+        runCatching {
+            val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
+            val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                packageInfo.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                packageInfo.versionCode.toLong()
+            }
+            "${packageInfo.versionName ?: "Unknown"} (${versionCode})"
+        }.getOrDefault("Unavailable")
+    }
     var showLogoutDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var showCallDiagnostics by remember { mutableStateOf(false) }
@@ -188,7 +200,7 @@ fun SettingsScreen(
             )
 
             Text(
-                text = "Version ${BuildConfig.VERSION_NAME}",
+                text = "Version ${appVersion.substringBefore(" (")}",
                 modifier = Modifier.padding(12.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -216,7 +228,7 @@ fun SettingsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Your World. Your People.", fontWeight = FontWeight.SemiBold)
                     Text("NEXO is a community app for connecting with friends, sharing updates, discovering communities and staying in touch.")
-                    Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Version $appVersion", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
             confirmButton = {
