@@ -62,7 +62,9 @@ data class NexoProfilePrivacy(
     @SerialName("allow_name_discovery")
     val allowNameDiscovery: Boolean = true,
     @SerialName("allow_username_discovery")
-    val allowUsernameDiscovery: Boolean = true
+    val allowUsernameDiscovery: Boolean = true,
+    @SerialName("profile_locked")
+    val profileLocked: Boolean = false
 )
 
 @Serializable
@@ -107,7 +109,9 @@ data class NexoProfilePrivacyUpdate(
     @SerialName("allow_name_discovery")
     val allowNameDiscovery: Boolean,
     @SerialName("allow_username_discovery")
-    val allowUsernameDiscovery: Boolean
+    val allowUsernameDiscovery: Boolean,
+    @SerialName("profile_locked")
+    val profileLocked: Boolean
 )
 
 // =====================================================
