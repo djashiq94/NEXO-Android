@@ -9,6 +9,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.util.UUID
+import kotlin.time.Duration.Companion.minutes
 
 @Serializable
 data class NexoGroupConversation(
@@ -223,6 +224,20 @@ object GroupRepository {
                 put("p_policy", policy)
             }
         ).decodeAs<Boolean>()
+    }
+
+    /**
+     * Creates a short-lived URL only for a group the current member still belongs to.
+     * The private bucket remains private; callers must not cache this URL beyond its expiry.
+     */
+    suspend fun getMyGroupAvatarSignedUrl(conversationId: String, path: String): String? {
+        require(conversationId.isNotBlank() && path.isNotBlank()) {
+            "Group photo is unavailable."
+        }
+        if (currentMemberRole(conversationId) == null) return null
+        return NexoSupabase.client.storage
+            .from(GROUP_MEDIA_BUCKET)
+            .createSignedUrl(path, expiresIn = 30.minutes)
     }
 
     suspend fun uploadGroupAvatar(conversationId: String, jpegBytes: ByteArray): String {
