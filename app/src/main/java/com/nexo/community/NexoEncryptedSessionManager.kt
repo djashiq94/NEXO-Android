@@ -84,6 +84,7 @@ internal class NexoEncryptedSessionManager(
     )
     private val storageKey = "session_$accountSlotId"
     private val keyAlias = "com.nexo.community.auth.${accountSlotId.replace("-", "")}"
+    private val legacySessionKey = "sb-ruerfdxpbywfyqtgzopi-supabase-co-session"
     private val json = Json {
         encodeDefaults = true
         ignoreUnknownKeys = true
@@ -106,7 +107,7 @@ internal class NexoEncryptedSessionManager(
             }
         } else if (accountSlotId == NexoSupabase.DEFAULT_ACCOUNT_SLOT) {
             // Migrate the existing default SDK session exactly once; never copy it to another account slot.
-            val legacyManager = SettingsSessionManager()
+            val legacyManager = SettingsSessionManager(key = legacySessionKey)
             val legacySession = runCatching { legacyManager.loadSession() }.getOrNull()
             if (legacySession != null) {
                 val serialized = json.encodeToString(legacySession)
