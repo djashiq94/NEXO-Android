@@ -879,12 +879,36 @@ fun LivePostCard(
                                     deleteMenu = false
                                 }
                             )
+                            if (post.sharedPostId == null) {
+                                DropdownMenuItem(
+                                    text = { Text("Repost to your feed") },
+                                    onClick = {
+                                        repostComment = ""
+                                        repostVisibility = "friends"
+                                        repostError = null
+                                        repostDialog = true
+                                        deleteMenu = false
+                                    }
+                                )
+                            }
                             DropdownMenuItem(text = { Text("Delete post") }, onClick = { deleteMenu = false; onDelete() })
                         } else {
                             DropdownMenuItem(
                                 text = { Text(if (isAuthorFavorite) "Remove from Favorites" else "Add to Favorites") },
                                 onClick = { deleteMenu = false; onToggleFavorite() }
                             )
+                            if (post.sharedPostId == null) {
+                                DropdownMenuItem(
+                                    text = { Text("Repost to your feed") },
+                                    onClick = {
+                                        repostComment = ""
+                                        repostVisibility = "friends"
+                                        repostError = null
+                                        repostDialog = true
+                                        deleteMenu = false
+                                    }
+                                )
+                            }
                             DropdownMenuItem(text = { Text("Show more like this") }, onClick = { deleteMenu = false; onPreference("show_more") })
                             DropdownMenuItem(text = { Text("Show less like this") }, onClick = { deleteMenu = false; onPreference("show_less") })
                             DropdownMenuItem(text = { Text("Hide post") }, onClick = { deleteMenu = false; onPreference("hide") })
@@ -1022,13 +1046,29 @@ fun LivePostCard(
                 Text(mediaError.orEmpty(), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
             }
             HorizontalDivider(Modifier.padding(top = 13.dp, bottom = 5.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box {
-                    TextButton(onClick = { reactionMenu = true }) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    TextButton(
+                        onClick = { reactionMenu = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                    ) {
                         val selectedReaction = reactionOptions.firstOrNull { it.first == post.viewerReaction }
-                        Text(
-                            "${selectedReaction?.second?.substringBefore(' ') ?: "♡"} ${selectedReaction?.second?.substringAfter(' ') ?: "Like"} ${post.reactionCount}"
+                        Icon(
+                            if (selectedReaction == null) Icons.Default.FavoriteBorder else Icons.Default.Favorite,
+                            contentDescription = null,
+                            tint = if (selectedReaction == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
                         )
+                        Spacer(Modifier.width(5.dp))
+                        Text(selectedReaction?.second?.substringAfter(' ') ?: "Like", maxLines = 1)
+                        if (post.reactionCount > 0) {
+                            Spacer(Modifier.width(4.dp))
+                            Text(post.reactionCount.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                     DropdownMenu(
                         expanded = reactionMenu,
@@ -1045,51 +1085,55 @@ fun LivePostCard(
                         }
                     }
                 }
-                if (post.sharedPostId == null) {
-                    TextButton(onClick = {
-                        repostComment = ""
-                        repostVisibility = "friends"
-                        repostError = null
-                        repostDialog = true
-                    }) {
-                        Text("Repost")
-                    }
-                }
-                TextButton(onClick = {
-                    shareDialog = true
-                    shareError = null
-                    shareStatus = null
-                    shareLoading = true
-                    scope.launch {
-                        try {
-                            val friendsResult = FriendsRepository.loadMyFriends(limit = 100)
-                            if (!friendsResult.success) {
-                                shareError = friendsResult.error ?: "Conversations could not be loaded."
-                            } else {
-                                val conversationsResult = MessagingRepository.loadMyConversations(
-                                    friends = friendsResult.friends,
-                                    limit = 100
-                                )
-                                if (conversationsResult.success) {
-                                    shareDestinations = conversationsResult.data.orEmpty()
-                                        .filter { it.conversationType in setOf("direct", "group") }
-                                } else {
-                                    shareError = conversationsResult.error ?: "Conversations could not be loaded."
-                                }
-                            }
-                        } catch (_: Exception) {
-                            shareError = "Conversations could not be loaded. Please try again."
-                        } finally {
-                            shareLoading = false
-                        }
-                    }
-                }) {
-                    Text("Share")
-                }
-                TextButton(onClick = { commentDialog = true }) {
-                    Icon(Icons.Default.Send, contentDescription = "Comment")
+                TextButton(
+                    onClick = { commentDialog = true },
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                ) {
+                    Icon(Icons.Default.Send, contentDescription = null)
                     Spacer(Modifier.width(5.dp))
-                    Text("Comment ${post.commentCount}")
+                    Text("Comment", maxLines = 1)
+                    if (post.commentCount > 0) {
+                        Spacer(Modifier.width(4.dp))
+                        Text(post.commentCount.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                TextButton(
+                    onClick = {
+                        shareDialog = true
+                        shareError = null
+                        shareStatus = null
+                        shareLoading = true
+                        scope.launch {
+                            try {
+                                val friendsResult = FriendsRepository.loadMyFriends(limit = 100)
+                                if (!friendsResult.success) {
+                                    shareError = friendsResult.error ?: "Conversations could not be loaded."
+                                } else {
+                                    val conversationsResult = MessagingRepository.loadMyConversations(
+                                        friends = friendsResult.friends,
+                                        limit = 100
+                                    )
+                                    if (conversationsResult.success) {
+                                        shareDestinations = conversationsResult.data.orEmpty()
+                                            .filter { it.conversationType in setOf("direct", "group") }
+                                    } else {
+                                        shareError = conversationsResult.error ?: "Conversations could not be loaded."
+                                    }
+                                }
+                            } catch (_: Exception) {
+                                shareError = "Conversations could not be loaded. Please try again."
+                            } finally {
+                                shareLoading = false
+                            }
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                ) {
+                    Icon(Icons.Default.Send, contentDescription = null)
+                    Spacer(Modifier.width(5.dp))
+                    Text("Share", maxLines = 1)
                 }
             }
             if (shareStatus != null) {
