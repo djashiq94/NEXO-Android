@@ -2,6 +2,8 @@ package com.nexo.community
 
 import android.content.Intent
 import android.net.Uri
+import android.text.format.DateUtils
+import java.time.Instant
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -44,6 +46,18 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
 
+
+private fun formatNexoPostTime(value: String): String {
+    return runCatching {
+        DateUtils.getRelativeTimeSpanString(
+            Instant.parse(value).toEpochMilli(),
+            System.currentTimeMillis(),
+            DateUtils.MINUTE_IN_MILLIS
+        ).toString()
+    }.getOrElse {
+        value.replace("T", " ").take(16)
+    }
+}
 
 private data class SelectedPostMediaFile(
     val fileName: String,
@@ -265,8 +279,8 @@ fun LiveFeedScreen(
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 22.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item {
             Card(
@@ -740,12 +754,22 @@ fun LivePostCard(
     var editVisibilityMenu by remember(post.postId) { mutableStateOf(false) }
     var savingEdit by remember(post.postId) { mutableStateOf(false) }
     var editError by remember(post.postId) { mutableStateOf<String?>(null) }
+    var authorPhotoUrl by remember(post.postId, post.profilePhotoUrl) { mutableStateOf<String?>(null) }
     var postMedia by remember(post.postId) { mutableStateOf(emptyList<NexoPostAttachment>()) }
     var postMediaLoading by remember(post.postId) { mutableStateOf(true) }
     var mediaError by remember(post.postId) { mutableStateOf<String?>(null) }
     var selectedViewerMedia by remember(post.postId) { mutableStateOf<NexoPostAttachment?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+
+    LaunchedEffect(post.authorId, post.profilePhotoUrl, isOwnPost) {
+        authorPhotoUrl = null
+        val path = post.profilePhotoUrl?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        authorPhotoUrl = runCatching {
+            if (isOwnPost) ProfileRepository.getPhotoSignedUrl(path)
+            else ProfileRepository.getOtherMemberPhotoSignedUrl(post.authorId, path)
+        }.getOrNull()
+    }
 
     LaunchedEffect(post.postId, post.sharedPostId) {
         postMediaLoading = true
@@ -796,10 +820,30 @@ fun LivePostCard(
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(42.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+                    Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(post.authorName.trim().split(" ").filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1) }.ifBlank { "N" }, fontWeight = FontWeight.Bold)
+                    val initials = post.authorName.trim()
+                        .split(" ")
+                        .filter { it.isNotBlank() }
+                        .take(2)
+                        .joinToString("") { it.take(1) }
+                        .ifBlank { "N" }
+                    if (!authorPhotoUrl.isNullOrBlank()) {
+                        SubcomposeAsyncImage(
+                            model = authorPhotoUrl,
+                            contentDescription = "${post.authorName} profile photo",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop,
+                            loading = { Text(initials, fontWeight = FontWeight.Bold) },
+                            error = { Text(initials, fontWeight = FontWeight.Bold) }
+                        )
+                    } else {
+                        Text(initials, fontWeight = FontWeight.Bold)
+                    }
                 }
                 Spacer(Modifier.width(10.dp))
                 Column(
@@ -811,16 +855,17 @@ fun LivePostCard(
                     Text(
                         listOfNotNull(
                             post.username?.takeIf { it.isNotBlank() }?.let { "@$it" },
-                            post.createdAt.replace("T", " ").take(16),
+                            formatNexoPostTime(post.createdAt),
                             post.visibility.replace("_", " ")
                         ).joinToString(" · "),
                         fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
                     )
                 }
                 Box {
                     IconButton(onClick = { deleteMenu = true }) {
-                        Icon(if (isOwnPost) Icons.Default.DeleteOutline else Icons.Default.MoreVert, contentDescription = "Post options")
+                        Icon(Icons.Default.MoreVert, contentDescription = "Post options")
                     }
                     DropdownMenu(expanded = deleteMenu, onDismissRequest = { deleteMenu = false }) {
                         if (isOwnPost) {
@@ -866,7 +911,7 @@ fun LivePostCard(
             }
             Spacer(Modifier.height(12.dp))
             if (post.content.isNotBlank()) {
-                Text(post.content, fontSize = 14.sp, lineHeight = 21.sp)
+                Text(post.content, fontSize = 14.sp, lineHeight = 20.sp)
                 if (postMedia.isNotEmpty()) Spacer(Modifier.height(10.dp))
             }
             if (post.sharedPostId != null) {
@@ -910,7 +955,7 @@ fun LivePostCard(
                                 model = media.signedUrl,
                                 contentDescription = "Photo: ${media.fileName}",
                                 modifier = Modifier.weight(1f).aspectRatio(1f)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(8.dp))
                                     .background(MaterialTheme.colorScheme.surfaceVariant)
                                     .clickable { openPostMedia(media) },
                                 contentScale = ContentScale.Crop,
@@ -937,7 +982,7 @@ fun LivePostCard(
                             model = media.signedUrl,
                             contentDescription = "Photo: ${media.fileName}",
                             modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 360.dp)
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(RoundedCornerShape(8.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant)
                                 .clickable { openPostMedia(media) },
                             contentScale = ContentScale.Crop,
