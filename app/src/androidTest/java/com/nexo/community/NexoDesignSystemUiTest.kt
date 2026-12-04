@@ -1,0 +1,83 @@
+package com.nexo.community
+
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.testTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.text.style.TextAlign
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class NexoDesignSystemUiTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun avatarUsesInitialsWhenNoPrivatePhotoIsAvailable() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoAvatar(
+                    imageUrl = null,
+                    displayName = "Ashiqur Rahman",
+                    modifier = Modifier.testTag("member-avatar"),
+                    size = NexoSpacing.xxl
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("AR").assertIsDisplayed()
+        composeRule.onNodeWithTag("member-avatar").assertIsDisplayed()
+    }
+
+    @Test
+    fun primaryButtonCannotBePressedWhileLoading() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoPrimaryButton(
+                    text = "Continue",
+                    onClick = {},
+                    loading = true
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Continue")
+            .assertIsDisplayed()
+            .assertIsNotEnabled()
+    }
+
+    @Test
+    fun sharedSurfaceCardRendersItsContent() {
+        composeRule.setContent {
+            NexoTheme(darkMode = true) {
+                NexoSurfaceCard {
+                    androidx.compose.material3.Text("Shared NEXO surface")
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Shared NEXO surface").assertIsDisplayed()
+    }
+
+    @Test
+    fun emptyStateKeepsTitleAndExplanationAccessible() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoEmptyState(
+                    title = "No groups yet",
+                    message = "Create a group to get started."
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("No groups yet").assertIsDisplayed()
+        composeRule.onNodeWithText("Create a group to get started.")
+            .assertIsDisplayed()
+    }
+}

@@ -112,6 +112,15 @@ jobs:
       - name: Run Android JVM unit tests
         run: gradle -p . testDebugUnitTest --stacktrace --console=plain
 
+      - name: Run Compose UI tests on an Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: gradle -p . connectedDebugAndroidTest --stacktrace --console=plain
+
       - name: Validate Android XML files
         run: |
           python3 - <<'PY'
