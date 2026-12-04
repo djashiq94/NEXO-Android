@@ -230,6 +230,11 @@ Work chronologically through these phases. Existing implementation is checked on
 - [x] Implement own/member profile data, avatar/cover upload, edit profile and basic privacy settings.
 - [x] Implement friend/follower/following lists, profile timeline, media gallery, photo albums and featured profile items.
 - [ ] Add profile lock, pinned posts and complete Friends/Photos/Videos/Reels/Details profile sections with consistent authorization.
+  - [x] Add the profile-lock setting and enforce it across member profile details, friend lists, profile/cover media, timeline posts, albums, stories and Reels authorization.
+  - [x] Complete the existing Friends, Photos, Videos, Albums and About sections for own and other-member profiles, respecting profile and friend-list visibility.
+  - [x] Add one secure pinned post per profile, owner-only pin/unpin actions, pinned-first timeline ordering and privacy-filtered pinned-post lookup.
+  - [x] Add a profile-scoped Reels RPC and vertical playback section on own and other-member profiles; server filtering enforces profile lock, blocks, relationship visibility and post audience before signed media URLs are issued.
+  - [ ] Add automated profile pin/Reels UI tests and run live owner/friend/non-friend/blocked-user acceptance against dedicated test accounts.
 - [x] Create the first shared NEXO theme foundation with semantic colors, spacing/radius tokens, Material 3 light/dark schemes, section headers, cards and loading/empty/error primitives in NexoDesignSystem.kt.
 - [ ] Extract a shared NEXO design system: semantic color tokens, typography, spacing, shapes, elevations, surfaces, buttons, avatars, dividers and common state components.
 - [ ] Migrate the app shell and every existing screen to shared design tokens without changing backend behavior.
