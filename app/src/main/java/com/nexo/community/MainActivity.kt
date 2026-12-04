@@ -709,7 +709,8 @@ private fun NexoApp(
                         editingPrivacySettings = false
                         selectedMemberUserId = null
                         selectedConversationId = null
-                    }
+                    },
+                    onSwitchSavedAccount = onSwitchAccount
                 )
             }
 
