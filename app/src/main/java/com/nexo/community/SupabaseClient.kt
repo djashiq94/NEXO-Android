@@ -114,7 +114,7 @@ object NexoSupabase {
     private suspend fun activateSlot(slotId: String) {
         val preferences = accountPreferences()
         val oldClient = activeClient
-        if (oldClient?.auth?.currentUserOrNull() != null) {
+        if (oldClient != null) {
             check(NexoPushManager.unregisterCurrentDevice(requireApplicationContext())) {
                 "Could not detach this device from the current account's notifications."
             }
