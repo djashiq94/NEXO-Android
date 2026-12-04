@@ -236,7 +236,7 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Add a profile-scoped Reels RPC and vertical playback section on own and other-member profiles; server filtering enforces profile lock, blocks, relationship visibility and post audience before signed media URLs are issued.
   - [ ] Add automated profile pin/Reels UI tests and run live owner/friend/non-friend/blocked-user acceptance against dedicated test accounts.
 - [x] Create the first shared NEXO theme foundation with semantic colors, spacing/radius tokens, Material 3 light/dark schemes, section headers, cards and loading/empty/error primitives in NexoDesignSystem.kt.
-- [ ] Extract a shared NEXO design system: semantic color tokens, typography, spacing, shapes, elevations, surfaces, buttons, avatars, dividers and common state components.
+- [x] Extract a shared NEXO design system: semantic color tokens, typography, spacing, shapes, elevations, surfaces, buttons, avatars, dividers and common state components in NexoDesignSystem.kt.
 - [ ] Migrate the app shell and every existing screen to shared design tokens without changing backend behavior.
 - [ ] Redesign the mobile top bar, bottom navigation and drawer as one coherent Facebook-inspired navigation system; correct the More route and keep Messages/Alerts/Search reachable.
 - [ ] Add adaptive tablet/foldable/landscape navigation and layout behavior.
