@@ -60,9 +60,6 @@ jobs:
       - name: Run Edge Function security gate tests
         run: deno test supabase/functions/nexo-call-session/security_test.ts
 
-      - name: Run Android JVM unit tests
-        run: gradle -p . testDebugUnitTest --stacktrace --console=plain
-
       - name: Run live Supabase security integration tests when test credentials are configured
         env:
           NEXO_SECURITY_TEST_SUPABASE_URL: ${{ secrets.NEXO_SECURITY_TEST_SUPABASE_URL }}
@@ -111,6 +108,9 @@ jobs:
           test -f app/src/main/res/values/nexo_icon_colors.xml
 
           echo "NEXO launcher icon resources verified."
+
+      - name: Run Android JVM unit tests
+        run: gradle -p . testDebugUnitTest --stacktrace --console=plain
 
       - name: Validate Android XML files
         run: |
