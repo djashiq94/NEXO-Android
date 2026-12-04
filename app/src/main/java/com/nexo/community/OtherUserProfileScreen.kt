@@ -1154,13 +1154,7 @@ fun OtherUserProfileScreen(
 
                         if (!member.canViewProfileDetails) {
 
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(18.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surface
-                                )
-                            ) {
+                            NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                                 Column(
                                     modifier = Modifier.fillMaxWidth().padding(22.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
