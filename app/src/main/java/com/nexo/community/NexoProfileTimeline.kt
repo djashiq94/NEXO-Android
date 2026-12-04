@@ -44,6 +44,7 @@ fun NexoProfileTimeline(
     val currentUserId = remember { PostsRepository.currentUserId() }
 
     var posts by remember(memberUserId) { mutableStateOf(emptyList<NexoPost>()) }
+    var pinnedPostId by remember(memberUserId) { mutableStateOf<String?>(null) }
     var isLoading by remember(memberUserId) { mutableStateOf(false) }
     var isLoadingMore by remember(memberUserId) { mutableStateOf(false) }
     var hasMore by remember(memberUserId) { mutableStateOf(true) }
@@ -68,9 +69,10 @@ fun NexoProfileTimeline(
                 limit = 20,
                 offset = offset
             )
+            pinnedPostId = ProfilePinRepository.loadPinnedPostId(memberUserId).getOrNull()
 
             if (result.success) {
-                val page = result.posts
+                val page = result.posts.map { it.copy(isPinned = it.postId == pinnedPostId) }
                 posts = if (refresh) page else (posts + page).distinctBy { it.postId }
                 hasMore = page.size == 20
                 errorMessage = null
@@ -223,6 +225,25 @@ fun NexoProfileTimeline(
                         } else {
                             errorMessage = result.exceptionOrNull()?.message
                                 ?: "The post could not be deleted."
+                        }
+                    }
+                }
+                ,
+                onPinToggle = { shouldPin ->
+                    scope.launch {
+                        val result = if (shouldPin) {
+                            ProfilePinRepository.pinPost(post.postId)
+                        } else {
+                            ProfilePinRepository.unpinPost()
+                        }
+                        if (result.isSuccess && result.getOrDefault(false)) {
+                            pinnedPostId = if (shouldPin) post.postId else null
+                            posts = posts
+                                .map { it.copy(isPinned = it.postId == pinnedPostId) }
+                                .sortedByDescending { it.isPinned }
+                        } else {
+                            errorMessage = result.exceptionOrNull()?.message
+                                ?: "The profile pin could not be updated."
                         }
                     }
                 }
