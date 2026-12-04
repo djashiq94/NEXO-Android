@@ -809,41 +809,20 @@ fun LivePostCard(
     }
 
     Card(
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.medium,
         border = if (isHighlighted) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
         colors = CardDefaults.cardColors(
             containerColor = if (isHighlighted) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f)
             else MaterialTheme.colorScheme.surface
         )
     ) {
-        Column(Modifier.padding(12.dp)) {
+        Column(Modifier.padding(NexoSpacing.md)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center
-                ) {
-                    val initials = post.authorName.trim()
-                        .split(" ")
-                        .filter { it.isNotBlank() }
-                        .take(2)
-                        .joinToString("") { it.take(1) }
-                        .ifBlank { "N" }
-                    if (!authorPhotoUrl.isNullOrBlank()) {
-                        SubcomposeAsyncImage(
-                            model = authorPhotoUrl,
-                            contentDescription = "${post.authorName} profile photo",
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop,
-                            loading = { Text(initials, fontWeight = FontWeight.Bold) },
-                            error = { Text(initials, fontWeight = FontWeight.Bold) }
-                        )
-                    } else {
-                        Text(initials, fontWeight = FontWeight.Bold)
-                    }
-                }
+                NexoAvatar(
+                    imageUrl = authorPhotoUrl,
+                    displayName = post.authorName,
+                    size = 42.dp
+                )
                 Spacer(Modifier.width(10.dp))
                 Column(
                     Modifier.weight(1f).clickable {
