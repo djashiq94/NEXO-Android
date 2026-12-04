@@ -535,13 +535,6 @@ private fun FriendListCard(
         friend.username ?: "NEXO Member"
     }
 
-    val initials = listOfNotNull(
-        friend.firstName?.firstOrNull(),
-        friend.lastName?.firstOrNull()
-    ).joinToString("").ifBlank {
-        friend.username?.firstOrNull()?.uppercase() ?: "N"
-    }
-
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(17.dp),
@@ -561,36 +554,11 @@ private fun FriendListCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
 
-                Box(
-                    modifier = Modifier
-                        .size(52.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.linearGradient(
-                                listOf(
-                                    Color(0xFF7652D6),
-                                    Color(0xFF356AE6)
-                                )
-                            )
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (!photoUrl.isNullOrBlank()) {
-                        AsyncImage(
-                            model = photoUrl,
-                            contentDescription = "$fullName profile photo",
-                            modifier = Modifier.fillMaxSize().clip(CircleShape),
-                            contentScale = ContentScale.Crop
-                        )
-                    } else {
-                        Text(
-                            initials,
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                    }
-                }
+                NexoAvatar(
+                    imageUrl = photoUrl,
+                    displayName = fullName,
+                    size = 52.dp
+                )
 
                 Spacer(Modifier.width(12.dp))
 
