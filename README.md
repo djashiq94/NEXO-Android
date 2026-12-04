@@ -562,8 +562,18 @@ This alternative is prepared in source but is **not yet connected or tested**. F
 
 - Follow-up CI cost guard: the Android workflow push trigger now ignores `docs/**`, `ci/**`, and `.github/workflows/**` in addition to `README.md`. Manual `workflow_dispatch` remains available. This prevents documentation, helper-script and workflow-only edits from needlessly attempting hosted builds.
 
-## Build NEXO from an Android phone
+## Build NEXO in GitHub Codespaces
 
-Use the private GitHub Codespaces build environment when GitHub Actions included compute is exhausted. Setup and manual APK build instructions: [docs/CODESPACES_BUILD.md](docs/CODESPACES_BUILD.md).
+Use the private GitHub Codespaces cloud build environment when GitHub Actions included compute is exhausted. The Linux build runs on GitHub infrastructure; no personal phone or computer is used as a runner. A browser is only the remote interface. Setup and manual APK build instructions: [docs/CODESPACES_BUILD.md](docs/CODESPACES_BUILD.md).
 
 Codespaces has a separate, limited monthly free allowance; it is not unlimited. Stop the codespace when idle and do not enable paid usage for this workflow.
+
+
+### 4 December 2026 — Codespaces cloud-build preparation follow-up
+
+- Rechecked the live `main` branch and confirmed the Codespaces dev container, Android SDK/Gradle setup script, manual APK build script and setup guide are present. The current branch head before this update was `498edd4328498de1839303d7241febba0c32132b`.
+- Corrected the Codespaces guide wording: the build executes on GitHub's cloud Linux VM; a personal device is not a build runner. The browser is only a remote interface.
+- Added `.devcontainer/**` to the Android workflow's `paths-ignore`. The Codespaces configuration commits had unnecessarily triggered GitHub Actions runs #851 and #852. Runs #848–#852 have no job steps recorded, consistent with failure before runner allocation; no Android build or test ran in those jobs. This change prevents future cloud-environment-only edits from consuming Actions attempts.
+- Rechecked Build #843: Deno security unit tests and Android JVM unit tests passed, but the Compose emulator never booted (ADB could not find `emulator-5554`; the action timed out). Instrumented UI tests and subsequent APK compilation/package/publication were not reached. The profile pin/Reels UI test coverage exists in `NexoProfileUiTest.kt`, but remains unverified until an emulator run completes.
+- The Codespaces build script intentionally runs JVM unit tests and creates a debug APK; it does not run emulator instrumentation or publish the in-app update manifest. No build is claimed until the cloud command is executed and its output is verified.
+- The latest verified Android APK remains Build #771. No source-code build result is inferred from the later runner-allocation failures.
