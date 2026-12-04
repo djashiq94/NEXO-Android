@@ -18,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -34,6 +36,7 @@ fun FriendsScreen(
     var friends by remember {
         mutableStateOf<List<NexoFriendListMember>>(emptyList())
     }
+    var friendPhotoUrls by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
 
     var isLoading by remember { mutableStateOf(true) }
     var isLoadingMore by remember { mutableStateOf(false) }
@@ -242,6 +245,23 @@ fun FriendsScreen(
         loadFriends(refresh = true)
     }
 
+    // Friend-list RPC photo paths are already privacy-filtered. Sign only the
+    // approved paths and fall back to initials if a photo cannot be loaded.
+    LaunchedEffect(friends.map { it.userId to it.profilePhotoUrl }) {
+        friendPhotoUrls = emptyMap()
+        friends.take(FRIENDS_PAGE_SIZE).forEach { friend ->
+            val path = friend.profilePhotoUrl?.takeIf { it.isNotBlank() } ?: return@forEach
+            launch {
+                try {
+                    val signedUrl = ProfileRepository.getOtherMemberPhotoSignedUrl(friend.userId, path)
+                    friendPhotoUrls = friendPhotoUrls + (friend.userId to signedUrl)
+                } catch (_: Exception) {
+                    // Keep the initials avatar when the private image is unavailable.
+                }
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -389,6 +409,7 @@ fun FriendsScreen(
 
                         FriendListCard(
                             friend = friend,
+                            photoUrl = friendPhotoUrls[friend.userId],
                             isBusy = friend.userId in busyUserIds,
                             isMessaging = friend.userId in messagingUserIds,
                             onOpenProfile = {
@@ -497,6 +518,7 @@ fun FriendsScreen(
 @Composable
 private fun FriendListCard(
     friend: NexoFriendListMember,
+    photoUrl: String?,
     isBusy: Boolean,
     isMessaging: Boolean,
     onOpenProfile: () -> Unit,
@@ -553,12 +575,21 @@ private fun FriendListCard(
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        initials,
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleMedium
-                    )
+                    if (!photoUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = photoUrl,
+                            contentDescription = "$fullName profile photo",
+                            modifier = Modifier.fillMaxSize().clip(CircleShape),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Text(
+                            initials,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
                 }
 
                 Spacer(Modifier.width(12.dp))
