@@ -72,6 +72,7 @@ fun DiscoverScreen(
     val incomingRequests = remember {
         mutableStateListOf<NexoIncomingFriendRequest>()
     }
+    var requestPhotoUrls by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
 
     val busyUsers = remember {
         mutableStateListOf<String>()
@@ -156,6 +157,21 @@ fun DiscoverScreen(
                     memberPhotoUrls = memberPhotoUrls + (member.userId to signedUrl)
                 } catch (_: Exception) {
                     // The card continues to show initials when no photo is available.
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(incomingRequests.map { it.senderUserId to it.profilePhotoUrl }) {
+        requestPhotoUrls = emptyMap()
+        incomingRequests.forEach { request ->
+            val path = request.profilePhotoUrl?.takeIf { it.isNotBlank() } ?: return@forEach
+            launch {
+                try {
+                    val signedUrl = ProfileRepository.getOtherMemberPhotoSignedUrl(request.senderUserId, path)
+                    requestPhotoUrls = requestPhotoUrls + (request.senderUserId to signedUrl)
+                } catch (_: Exception) {
+                    // Retain initials when the member's photo is unavailable.
                 }
             }
         }
@@ -336,6 +352,7 @@ fun DiscoverScreen(
 
                     IncomingRequestCard(
                         request = request,
+                        photoUrl = requestPhotoUrls[request.senderUserId],
                         isBusy = request.requestId in busyRequests,
                         onOpenProfile = {
                             onOpenMemberProfile(request.senderUserId)
@@ -670,6 +687,7 @@ fun DiscoverScreen(
 @Composable
 private fun IncomingRequestCard(
     request: NexoIncomingFriendRequest,
+    photoUrl: String?,
     isBusy: Boolean,
     onOpenProfile: () -> Unit,
     onAccept: () -> Unit,
@@ -694,36 +712,63 @@ private fun IncomingRequestCard(
             modifier = Modifier.padding(14.dp)
         ) {
 
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(onClick = onOpenProfile)
+                    .clickable(onClick = onOpenProfile),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = displayName,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-
-                request.username?.let {
+                val initials = listOfNotNull(
+                    request.firstName?.firstOrNull(),
+                    request.lastName?.firstOrNull()
+                ).joinToString("").ifBlank {
+                    request.username?.firstOrNull()?.uppercase() ?: "N"
+                }
+                Box(
+                    modifier = Modifier
+                        .size(58.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (!photoUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = photoUrl,
+                            contentDescription = "$displayName profile photo",
+                            modifier = Modifier.fillMaxSize().clip(CircleShape),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Text(
+                            initials,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                }
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "@$it",
-                        style = MaterialTheme.typography.bodySmall,
+                        text = displayName,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
                     )
-                }
-
-                Text(
-                    text = "Member ID: ${request.senderMemberId}",
-                    style = MaterialTheme.typography.bodySmall
-                )
-
-                request.city?.takeIf { it.isNotBlank() }?.let {
+                    request.username?.let {
+                        Text(
+                            text = "@$it",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                     Text(
-                        text = "City: $it",
+                        text = "Member ID: ${request.senderMemberId}",
                         style = MaterialTheme.typography.bodySmall
                     )
+                    request.city?.takeIf { it.isNotBlank() }?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
 
