@@ -712,6 +712,7 @@ fun LivePostCard(
     onEdit: suspend (String, String) -> Result<Boolean>,
     onDelete: () -> Unit,
     onRepostCreated: () -> Unit = {},
+    canPinPost: Boolean = false,
     onPinToggle: (Boolean) -> Unit = {}
 ) {
     var reactionMenu by remember(post.postId) { mutableStateOf(false) }
@@ -878,13 +879,15 @@ fun LivePostCard(
                     }
                     DropdownMenu(expanded = deleteMenu, onDismissRequest = { deleteMenu = false }) {
                         if (isOwnPost) {
-                            DropdownMenuItem(
-                                text = { Text(if (post.isPinned) "Unpin from profile" else "Pin to profile") },
-                                onClick = {
-                                    deleteMenu = false
-                                    onPinToggle(!post.isPinned)
-                                }
-                            )
+                            if (canPinPost) {
+                                DropdownMenuItem(
+                                    text = { Text(if (post.isPinned) "Unpin from profile" else "Pin to profile") },
+                                    onClick = {
+                                        deleteMenu = false
+                                        onPinToggle(!post.isPinned)
+                                    }
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text("Edit post") },
                                 onClick = {
