@@ -1,0 +1,431 @@
+package com.nexo.community
+
+import android.graphics.Bitmap
+import android.graphics.Color as AndroidColor
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.mfa.FactorType
+import io.github.jan.supabase.auth.user.UserMfaFactor
+import kotlinx.coroutines.launch
+
+private data class NexoMfaEnrollment(
+    val factorId: String,
+    val secret: String,
+    val uri: String,
+    val challengeId: String
+)
+
+data class NexoMfaFactorOption(
+    val id: String,
+    val label: String,
+    val type: String
+)
+
+/**
+ * Opt-in TOTP enrollment and factor management. Supabase Auth remains the
+ * source of truth; the app never stores the authenticator secret locally.
+ */
+@Composable
+fun NexoMfaSettingsSection() {
+    val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
+    var factors by remember { mutableStateOf<List<UserMfaFactor>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var setup by remember { mutableStateOf<NexoMfaEnrollment?>(null) }
+    var verificationCode by remember { mutableStateOf("") }
+    var factorToRemove by remember { mutableStateOf<UserMfaFactor?>(null) }
+
+    suspend fun refreshFactors() {
+        factors = NexoSupabase.client.auth.mfa.retrieveFactorsForCurrentUser()
+        loading = false
+    }
+
+    LaunchedEffect(NexoSupabase.activeAccountSlotId()) {
+        loading = true
+        error = null
+        try {
+            refreshFactors()
+        } catch (e: Exception) {
+            error = e.message ?: "Could not load your authenticator settings."
+            loading = false
+        }
+    }
+
+    val verifiedFactors = factors.filter { it.isVerified && it.factorType == "totp" }
+    val pendingFactors = factors.filter { !it.isVerified && it.factorType == "totp" }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Icon(Icons.Default.Security, contentDescription = null)
+                Text(
+                    "Two-factor authentication",
+                    modifier = Modifier.padding(start = 10.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            Text(
+                "Protect your account with a time-based code from an authenticator app. NEXO never stores your authenticator secret.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            if (loading) {
+                CircularProgressIndicator(modifier = Modifier.size(24.dp))
+            } else if (verifiedFactors.isNotEmpty()) {
+                Text(
+                    "Authenticator protection is enabled",
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                verifiedFactors.forEach { factor ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(factor.friendlyName ?: "Authenticator app", fontWeight = FontWeight.Medium)
+                            Text("Verified TOTP factor", style = MaterialTheme.typography.bodySmall)
+                        }
+                        TextButton(onClick = { factorToRemove = factor }, enabled = !busy) {
+                            Text("Remove")
+                        }
+                    }
+                }
+                Text(
+                    "Keep access to your authenticator app. If you lose every enrolled factor, NEXO cannot bypass Supabase's verification.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Text("Two-factor authentication is currently off.")
+                Button(
+                    onClick = {
+                        scope.launch {
+                            busy = true
+                            error = null
+                            try {
+                                val enrolled = NexoSupabase.client.auth.mfa.enroll(
+                                    factorType = FactorType.TOTP,
+                                    friendlyName = "NEXO Android"
+                                ) {
+                                    issuer = "NEXO"
+                                }
+                                val challenge = NexoSupabase.client.auth.mfa.createChallenge(enrolled.id)
+                                setup = NexoMfaEnrollment(
+                                    factorId = enrolled.id,
+                                    secret = enrolled.data.secret,
+                                    uri = enrolled.data.uri,
+                                    challengeId = challenge.id
+                                )
+                                verificationCode = ""
+                            } catch (e: Exception) {
+                                error = e.message ?: "Could not start authenticator setup."
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    },
+                    enabled = !busy
+                ) {
+                    if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                    else Text("Set up authenticator")
+                }
+            }
+
+            if (pendingFactors.isNotEmpty() && setup == null) {
+                Text(
+                    "An unfinished authenticator setup exists. Remove it and start again to generate a new QR code.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                pendingFactors.forEach { factor ->
+                    TextButton(
+                        onClick = { factorToRemove = factor },
+                        enabled = !busy
+                    ) { Text("Remove unfinished setup") }
+                }
+            }
+
+            setup?.let { enrollment ->
+                Spacer(Modifier.height(4.dp))
+                Text("1. Scan this QR code", fontWeight = FontWeight.SemiBold)
+                val qrBitmap = remember(enrollment.uri) {
+                    val matrix = QRCodeWriter().encode(
+                        enrollment.uri,
+                        BarcodeFormat.QR_CODE,
+                        640,
+                        640
+                    )
+                    Bitmap.createBitmap(matrix.width, matrix.height, Bitmap.Config.ARGB_8888).also { bitmap ->
+                        for (y in 0 until matrix.height) {
+                            for (x in 0 until matrix.width) {
+                                bitmap.setPixel(x, y, if (matrix.get(x, y)) AndroidColor.BLACK else AndroidColor.WHITE)
+                            }
+                        }
+                    }.asImageBitmap()
+                }
+                Image(
+                    bitmap = qrBitmap,
+                    contentDescription = "NEXO authenticator setup QR code",
+                    modifier = Modifier.size(210.dp).align(Alignment.CenterHorizontally)
+                )
+                Text("Use Google Authenticator, Microsoft Authenticator, 1Password or another TOTP app.")
+                Text("Can't scan? Enter this setup key manually:", fontWeight = FontWeight.SemiBold)
+                Text(enrollment.secret, style = MaterialTheme.typography.bodyLarge)
+                OutlinedButton(onClick = { clipboard.setText(AnnotatedString(enrollment.secret)) }) {
+                    Text("Copy setup key")
+                }
+                Text("2. Enter the current six-digit code", fontWeight = FontWeight.SemiBold)
+                OutlinedTextField(
+                    value = verificationCode,
+                    onValueChange = { verificationCode = it.filter(Char::isDigit).take(6) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Authenticator code") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    enabled = !busy
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                busy = true
+                                error = null
+                                try {
+                                    require(verificationCode.length == 6) { "Enter the six-digit code from your authenticator app." }
+                                    NexoSupabase.client.auth.mfa.verifyChallenge(
+                                        factorId = enrollment.factorId,
+                                        challengeId = enrollment.challengeId,
+                                        code = verificationCode
+                                    )
+                                    setup = null
+                                    verificationCode = ""
+                                    refreshFactors()
+                                } catch (e: Exception) {
+                                    error = e.message ?: "The authenticator code could not be verified."
+                                } finally {
+                                    busy = false
+                                }
+                            }
+                        },
+                        enabled = !busy && verificationCode.length == 6
+                    ) {
+                        if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                        else Text("Verify and enable")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                busy = true
+                                try {
+                                    NexoSupabase.client.auth.mfa.unenroll(enrollment.factorId)
+                                    setup = null
+                                    refreshFactors()
+                                } catch (e: Exception) {
+                                    error = e.message ?: "Could not cancel authenticator setup."
+                                } finally {
+                                    busy = false
+                                }
+                            }
+                        },
+                        enabled = !busy
+                    ) { Text("Cancel") }
+                }
+            }
+
+            error?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+
+    factorToRemove?.let { factor ->
+        AlertDialog(
+            onDismissRequest = { if (!busy) factorToRemove = null },
+            icon = { androidx.compose.material3.Icon(Icons.Default.Lock, contentDescription = null) },
+            title = { Text("Remove authenticator?") },
+            text = {
+                Text("This removes this verified factor from your NEXO account. You may need to verify your current session with another factor first.")
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !busy,
+                    onClick = {
+                        scope.launch {
+                            busy = true
+                            error = null
+                            try {
+                                NexoSupabase.client.auth.mfa.unenroll(factor.id)
+                                NexoSupabase.client.auth.refreshCurrentSession()
+                                factorToRemove = null
+                                setup = null
+                                refreshFactors()
+                            } catch (e: Exception) {
+                                error = e.message ?: "Could not remove this authenticator."
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    }
+                ) { Text("Remove authenticator") }
+            },
+            dismissButton = {
+                TextButton(onClick = { factorToRemove = null }, enabled = !busy) { Text("Keep it") }
+            }
+        )
+    }
+}
+
+/** Login gate displayed before any authenticated NEXO destination is rendered. */
+@Composable
+fun NexoMfaChallengeScreen(
+    factors: List<NexoMfaFactorOption>,
+    onVerified: () -> Unit,
+    onSignOut: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var selectedFactorId by remember(factors) { mutableStateOf(factors.firstOrNull()?.id.orEmpty()) }
+    var code by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        androidx.compose.material3.Icon(
+            Icons.Default.Lock,
+            contentDescription = null,
+            modifier = Modifier.size(44.dp),
+            tint = MaterialTheme.colorScheme.primary
+        )
+        Text("Verify it's you", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(
+            "This account has two-factor authentication enabled. Enter the current code from your authenticator app to continue.",
+            style = MaterialTheme.typography.bodyMedium
+        )
+        if (factors.size > 1) {
+            factors.forEach { factor ->
+                androidx.compose.material3.RadioButton(
+                    selected = selectedFactorId == factor.id,
+                    onClick = { selectedFactorId = factor.id }
+                )
+                Text(factor.label)
+            }
+        } else {
+            Text(factors.firstOrNull()?.label ?: "Authenticator app")
+        }
+        OutlinedTextField(
+            value = code,
+            onValueChange = { code = it.filter(Char::isDigit).take(6) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("Six-digit code") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            enabled = !busy
+        )
+        Button(
+            onClick = {
+                scope.launch {
+                    busy = true
+                    error = null
+                    try {
+                        require(selectedFactorId.isNotBlank()) { "No verified authenticator is available." }
+                        require(code.length == 6) { "Enter the six-digit authenticator code." }
+                        val challenge = NexoSupabase.client.auth.mfa.createChallenge(selectedFactorId)
+                        NexoSupabase.client.auth.mfa.verifyChallenge(
+                            factorId = selectedFactorId,
+                            challengeId = challenge.id,
+                            code = code
+                        )
+                        onVerified()
+                    } catch (e: Exception) {
+                        error = e.message ?: "The code could not be verified. Check it and try again."
+                        code = ""
+                    } finally {
+                        busy = false
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !busy && code.length == 6
+        ) {
+            if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp))
+            else Text("Verify and continue")
+        }
+        OutlinedButton(onClick = onSignOut, enabled = !busy) {
+            Text("Sign out")
+        }
+        error?.let {
+            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+fun NexoMfaCheckFailedScreen(onRetry: () -> Unit, onSignOut: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("We couldn't verify your security status", style = MaterialTheme.typography.titleLarge)
+        Text(
+            "NEXO keeps your account locked until it can confirm whether an additional verification step is required. Check your connection and retry.",
+            style = MaterialTheme.typography.bodyMedium
+        )
+        Button(onClick = onRetry) { Text("Retry security check") }
+        OutlinedButton(onClick = onSignOut) { Text("Sign out") }
+    }
+}
