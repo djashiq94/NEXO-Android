@@ -224,6 +224,7 @@ Work chronologically through these phases. Existing implementation is checked on
 - [ ] Add automated integration tests for TOTP enrollment/challenge, AAL2 policy enforcement, individual session revocation and revoked-token rejection across PostgREST, Storage, Realtime and calling.
   - [x] Extract and unit-test the Android AAL1/AAL2 challenge decision; CI runs the JVM test suite.
   - [x] Extract and Deno-test the calling Edge Function's fail-closed MFA gate and active-session gate.
+  - [x] Deploy the updated `nexo-call-session` Edge Function with its tested security module; deployed version 12 with JWT verification enabled.
   - [x] Add a rollback-only SQL integration suite for live-session rejection, current-session revocation protection, least-privilege session RPC grants, and restrictive MFA/session policies on public, Storage and Realtime surfaces; executed successfully against the connected Supabase project.
   - [x] Add a live Supabase integration test that enrolls/verifies TOTP, checks AAL1 rejection by PostgREST/Storage/calling, challenges to AAL2, revokes a second session and verifies rejection of its still-unexpired token.
   - [x] Extend the live integration test to verify Realtime presence subscription/publish succeeds at AAL2 and fails for AAL1 and revoked sessions; also verify revoked Storage and calling access are rejected.
