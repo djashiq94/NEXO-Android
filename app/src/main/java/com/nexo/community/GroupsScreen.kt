@@ -156,7 +156,7 @@ fun GroupsScreen(
                 } else {
                     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(groups, key = { it.conversation.id }) { group ->
-                            Card(shape = RoundedCornerShape(18.dp)) {
+                            NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(14.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         NexoAvatar(
