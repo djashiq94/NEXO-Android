@@ -255,6 +255,9 @@ Work chronologically through these phases. Existing implementation is checked on
 - [x] Remove the unreachable Tab.More route that duplicated the Home feed, leaving the actual navigation destinations explicit.
 - [x] Add separate Photos and Videos tabs to own and other-member profiles, filtering the existing privacy-authorized media gallery results.
 - [ ] Add unit/UI test scaffolding for auth state, routing, shared components and profile privacy behavior.
+  - [x] Add JVM coverage for the AAL1/AAL2 authentication gate.
+  - [x] Add Compose UI tests for avatar fallback/accessibility, disabled loading buttons, shared surfaces and empty states; CI runs them on an Android emulator.
+  - [ ] Add route-transition and profile privacy/pinning UI tests, including owner/friend/non-friend/blocked-user fixtures.
 
 ### Phase 2 — News Feed, Composer, Reactions, Comments & Stories
 
