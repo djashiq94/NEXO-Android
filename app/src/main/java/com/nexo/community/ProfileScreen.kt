@@ -339,6 +339,7 @@ fun ProfileScreen(
                     val profileSections = listOf(
                         "posts" to "Posts",
                         "photos" to "Photos",
+                        "videos" to "Videos",
                         "albums" to "Albums",
                         "friends" to "Friends",
                         "about" to "About"
@@ -364,7 +365,13 @@ fun ProfileScreen(
                         )
                         "photos" -> NexoProfileMediaGallery(
                             memberUserId = member.id,
-                            isOwnProfile = true
+                            isOwnProfile = true,
+                            mediaTypeFilter = "image"
+                        )
+                        "videos" -> NexoProfileMediaGallery(
+                            memberUserId = member.id,
+                            isOwnProfile = true,
+                            mediaTypeFilter = "video"
                         )
                         "albums" -> NexoProfileAlbumsScreen(
                             memberUserId = member.id,
