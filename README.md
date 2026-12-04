@@ -544,3 +544,18 @@ Prior-history constraints reconfirmed: Firebase is already implemented and must 
 - Build #847 / run 47312222108, attempt 1 and retry attempt 2, both failed before runner allocation (`runner_id: 0`, no runner name, no steps or logs). Therefore the updated workflow has not yet run on a hosted runner and emulator success is not verified.
 - The repository is private. The connected GitHub interface cannot read the account's Actions billing/quota or repository Actions policy settings. If further runs continue to fail before runner allocation, the owner must check repository Settings → Actions → General and account Settings → Billing & licensing → Usage, then contact GitHub Support with run IDs `47312222108` and `47301885334` if those settings are normal. Do not treat these pre-allocation failures as application-code failures.
 - GitHub Status reported a brief Actions degradation earlier on Dec 4, resolved by 02:30 UTC; the latest #847 attempts occurred later, so the public status incident does not establish the cause of these individual failures.
+
+## Temporary alternative CI — Appcircle free Starter
+
+A private-repository alternative build path has been prepared while GitHub Actions hosted-runner compute is exhausted:
+
+- Build helper: `ci/appcircle-build.sh`.
+- Setup and limitations: `docs/APPCIRCLE_BUILD_SETUP.md`.
+- Provider's published Starter allowance: 20 builds/month, one concurrent build, 30 minutes maximum per build (verify the live plan before use).
+- Appcircle supports connecting a private GitHub repository through its GitHub App. Keep NEXO private and grant access only to this repository.
+- The prepared script runs Android JVM unit tests, Deno call-session security unit tests, builds the four ABI debug APKs, and copies the APKs into Appcircle's artifact output directory.
+- Emulator/Compose instrumentation, live Supabase security integration and automatic Supabase update publication are deliberately not claimed as migrated. They require separate setup/verification.
+- **Account eligibility:** Appcircle's terms require the customer to be legally able to enter a binding contract. If the repository owner is not legally eligible, a parent/guardian must own and manage the Appcircle account and authorize access. Do not misstate age or share credentials.
+- The existing GitHub Actions workflow is unchanged. Do not trigger extra GitHub-hosted builds until the included allowance resets.
+
+This alternative is prepared in source but is **not yet connected or tested**. First setup requires an eligible account owner to authorize the Appcircle GitHub App and create the build profile; then run one manual build and verify its artifacts.
