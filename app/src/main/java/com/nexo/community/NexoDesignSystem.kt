@@ -287,7 +287,8 @@ fun NexoAvatar(
     displayName: String,
     modifier: Modifier = Modifier,
     size: Dp = 44.dp,
-    contentDescription: String? = null
+    contentDescription: String? = null,
+    fallbackIcon: ImageVector? = null
 ) {
     val initials = displayName.trim()
         .split(Regex("\\s+"))
@@ -304,7 +305,11 @@ fun NexoAvatar(
     ) {
         if (imageUrl.isNullOrBlank()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(initials, style = MaterialTheme.typography.labelLarge)
+                if (fallbackIcon != null) {
+                    Icon(fallbackIcon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    Text(initials, style = MaterialTheme.typography.labelLarge)
+                }
             }
         } else {
             SubcomposeAsyncImage(
