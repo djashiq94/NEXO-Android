@@ -441,16 +441,19 @@ fun NexoDeviceSecuritySection() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var devices by remember { mutableStateOf<List<NexoRegisteredDevice>>(emptyList()) }
+    var sessions by remember { mutableStateOf<List<NexoAuthSession>>(emptyList()) }
     var events by remember { mutableStateOf<List<NexoSecurityEvent>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var deviceToRemove by remember { mutableStateOf<NexoRegisteredDevice?>(null) }
+    var sessionToRevoke by remember { mutableStateOf<NexoAuthSession?>(null) }
     var confirmSignOutOthers by remember { mutableStateOf(false) }
     val currentDeviceId = NexoPushManager.currentRegisteredDeviceId(context)
 
     suspend fun refresh() {
+        sessions = NexoSecurityRepository.loadSessions()
         devices = NexoSecurityRepository.loadDevices()
         events = NexoSecurityRepository.loadSecurityEvents()
         loading = false
@@ -482,6 +485,46 @@ fun NexoDeviceSecuritySection() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
+            Text("Active login sessions", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            if (loading) {
+                CircularProgressIndicator(modifier = Modifier.size(22.dp))
+            } else if (sessions.isEmpty()) {
+                Text("No active login sessions were returned.")
+            } else {
+                sessions.forEach { session ->
+                    androidx.compose.material3.HorizontalDivider()
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                if (session.isCurrent) "This session" else "Signed-in session",
+                                fontWeight = FontWeight.Medium,
+                                color = if (session.isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                session.userAgent?.takeIf { it.isNotBlank() } ?: "Unknown device or app",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            Text(
+                                "Last active " + (session.refreshedAt ?: session.updatedAt ?: session.createdAt ?: "unavailable") +
+                                    " • " + (session.aal ?: "aal1").uppercase(),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (!session.isCurrent) {
+                            TextButton(
+                                onClick = { sessionToRevoke = session },
+                                enabled = !busy
+                            ) { Text("Revoke") }
+                        }
+                    }
+                }
+            }
+
+            Text("Registered notification devices", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             if (loading) {
                 CircularProgressIndicator(modifier = Modifier.size(22.dp))
             } else if (devices.isEmpty()) {
@@ -542,7 +585,11 @@ fun NexoDeviceSecuritySection() {
             events.forEach { event ->
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        if (event.eventType == "new_device_registered") "New device registered" else "Account security activity",
+                        when (event.eventType) {
+                            "new_device_registered" -> "New device registered"
+                            "session_revoked" -> "Login session revoked"
+                            else -> "Account security activity"
+                        },
                         fontWeight = FontWeight.Medium,
                         color = if (event.readAt == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                     )
@@ -551,7 +598,10 @@ fun NexoDeviceSecuritySection() {
                             event.deviceName?.takeIf { it.isNotBlank() },
                             event.platform?.uppercase(),
                             event.appVersion?.takeIf { it.isNotBlank() }?.let { "App $it" }
-                        ).joinToString(" • ").ifBlank { "A device was added to this account." },
+                        ).joinToString(" • ").ifBlank {
+                            if (event.eventType == "session_revoked") "A signed-in session was revoked."
+                            else "A device was added to this account."
+                        },
                         style = MaterialTheme.typography.bodySmall
                     )
                     Text(event.createdAt, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -590,6 +640,42 @@ fun NexoDeviceSecuritySection() {
                 enabled = !busy && !loading
             ) { Text("Refresh devices and alerts") }
         }
+    }
+
+    sessionToRevoke?.let { session ->
+        AlertDialog(
+            onDismissRequest = { if (!busy) sessionToRevoke = null },
+            title = { Text("Revoke this session?") },
+            text = {
+                Text("This will delete the selected Supabase Auth session, invalidate its refresh token, and disable push notifications associated with it. Its already-issued access token will also be rejected by NEXO's session checks.")
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !busy,
+                    onClick = {
+                        scope.launch {
+                            busy = true
+                            error = null
+                            message = null
+                            try {
+                                val revoked = NexoSecurityRepository.revokeSession(session.sessionId)
+                                check(revoked) { "That session is no longer available. Refresh the list." }
+                                sessionToRevoke = null
+                                refresh()
+                                message = "The selected login session was revoked."
+                            } catch (e: Exception) {
+                                error = e.message ?: "Could not revoke that session."
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    }
+                ) { Text("Revoke session") }
+            },
+            dismissButton = {
+                TextButton(onClick = { sessionToRevoke = null }, enabled = !busy) { Text("Cancel") }
+            }
+        )
     }
 
     deviceToRemove?.let { device ->
