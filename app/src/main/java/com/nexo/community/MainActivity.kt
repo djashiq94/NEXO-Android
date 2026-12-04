@@ -581,6 +581,7 @@ private fun NexoApp(
                 is SessionStatus.NotAuthenticated -> {
 
                     rememberedAccountId = null
+                    mfaRequiredFactors = emptyList()
                     authUiState = AuthUiState.SignedOut
 
                     themeOwnerId = null
@@ -728,7 +729,6 @@ private fun NexoApp(
 
             verificationCompleted -> {
                 EmailVerifiedScreen {
-                    authUiState = AuthUiState.Loading
                     selected = Tab.Home
                     editingProfile = false
                     editingPrivacySettings = false
@@ -745,7 +745,6 @@ private fun NexoApp(
             authUiState == AuthUiState.SignedOut -> {
                 AuthScreen(
                     onAuthenticated = {
-                        authUiState = AuthUiState.Loading
                         selected = Tab.Home
                         editingProfile = false
                         editingPrivacySettings = false
