@@ -1228,6 +1228,7 @@ fun OtherUserProfileScreen(
                                 add("posts" to "Posts")
                                 add("photos" to "Photos")
                                 add("videos" to "Videos")
+                                add("reels" to "Reels")
                                 add("albums" to "Albums")
                                 if (member.canViewFriendList) add("friends" to "Friends")
                                 add("about" to "About")
@@ -1265,6 +1266,10 @@ fun OtherUserProfileScreen(
                                     memberUserId = member.userId,
                                     isOwnProfile = false,
                                     mediaTypeFilter = "video"
+                                )
+                                "reels" -> NexoProfileReelsSection(
+                                    memberUserId = member.userId,
+                                    isOwnProfile = false
                                 )
                                 "albums" -> NexoProfileAlbumsScreen(
                                     memberUserId = member.userId,
