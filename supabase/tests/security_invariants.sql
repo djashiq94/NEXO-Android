@@ -45,6 +45,45 @@ begin
         raise exception 'Expected at least 19 restrictive MFA/session policies; found %', v_policy_count;
     end if;
 
+    -- Profile pinning is one-per-owner, owner-only, and limited to active own posts.
+    if to_regclass('public.profile_pinned_posts') is null then
+        raise exception 'Profile pinned-post table is missing';
+    end if;
+    select pg_get_functiondef('public.nexo_profile_pin_post(uuid)'::regprocedure)
+      into v_definition;
+    if position('p.author_id = v_user_id' in v_definition) = 0
+       or position('p.status = ''active''' in v_definition) = 0
+       or position('p.deleted_at is null' in v_definition) = 0 then
+        raise exception 'Profile pin RPC does not enforce post ownership and active state';
+    end if;
+
+    select pg_get_functiondef('public.nexo_profile_pinned_post_get(uuid)'::regprocedure)
+      into v_definition;
+    if position('nexo_profile_lock_blocks_view' in v_definition) = 0
+       or position('nexo_posts_can_view_post' in v_definition) = 0
+       or position('user_blocks' in v_definition) = 0 then
+        raise exception 'Pinned-post lookup does not enforce profile and post privacy';
+    end if;
+
+    select pg_get_functiondef('public.nexo_posts_get_member_reels(uuid,integer,integer)'::regprocedure)
+      into v_definition;
+    if position('nexo_profile_lock_blocks_view' in v_definition) = 0
+       or position('nexo_posts_can_view_post' in v_definition) = 0
+       or position('p.author_id = p_member_user_id' in v_definition) = 0 then
+        raise exception 'Member Reels RPC does not enforce owner and privacy filters';
+    end if;
+
+    if not exists (
+        select 1 from pg_policies
+        where schemaname = 'public'
+          and tablename = 'profile_pinned_posts'
+          and policyname = 'nexo_require_aal2_for_enrolled_users'
+          and permissive = 'RESTRICTIVE'
+          and roles @> array['authenticated']::name[]
+    ) then
+        raise exception 'Profile pinned-post table is missing the restrictive MFA/session policy';
+    end if;
+
     -- Session RPCs must be callable by authenticated users and not anon/public.
     if not has_function_privilege('authenticated', 'public.nexo_auth_sessions_get_my(integer,integer)', 'EXECUTE')
        or not has_function_privilege('authenticated', 'public.nexo_auth_sessions_revoke(uuid)', 'EXECUTE')
