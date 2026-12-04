@@ -39,7 +39,10 @@ fun SettingsScreen(
     logoutError: String?,
     onDismissLogoutError: () -> Unit,
     onOpenPrivacySettings: () -> Unit = {},
-    onOpenAccountInformation: () -> Unit = {}
+    onOpenAccountInformation: () -> Unit = {},
+    onAddAccount: () -> Unit = {},
+    onSwitchAccount: (String) -> Unit = {},
+    onRemoveAccount: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val appVersion = remember(context) {
@@ -55,6 +58,8 @@ fun SettingsScreen(
         }.getOrDefault("Unavailable")
     }
     var showLogoutDialog by remember { mutableStateOf(false) }
+    var showAccountSwitcherDialog by remember { mutableStateOf(false) }
+    var accountToRemove by remember { mutableStateOf<NexoSavedAccount?>(null) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var showCallDiagnostics by remember { mutableStateOf(false) }
     var diagnosticText by remember { mutableStateOf(CallDiagnostics.exportText()) }
@@ -149,6 +154,12 @@ fun SettingsScreen(
                 title = "Account information",
                 description = "Edit your profile information and photos.",
                 onClick = onOpenAccountInformation
+            )
+            SettingsItem(
+                icon = Icons.Default.People,
+                title = "Switch accounts",
+                description = "Add another account or switch between saved accounts on this device.",
+                onClick = { showAccountSwitcherDialog = true }
             )
         }
 
@@ -292,6 +303,66 @@ fun SettingsScreen(
                     }) { Text("Close") }
                 }
             }
+        )
+    }
+
+    if (showAccountSwitcherDialog) {
+        val accounts = NexoSupabase.savedAccounts()
+        AlertDialog(
+            onDismissRequest = { showAccountSwitcherDialog = false },
+            title = { Text("Accounts on this device") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (accounts.isEmpty()) {
+                        Text("No saved accounts yet. Add another account to switch between profiles.")
+                    }
+                    accounts.forEach { account ->
+                        Card(shape = MaterialTheme.shapes.medium) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(account.displayName, fontWeight = FontWeight.SemiBold)
+                                    Text(account.email, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if (account.slotId == NexoSupabase.activeAccountSlotId()) {
+                                        Text("Current account", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                    }
+                                }
+                                if (account.slotId != NexoSupabase.activeAccountSlotId()) {
+                                    TextButton(onClick = { onSwitchAccount(account.slotId) }) { Text("Switch") }
+                                }
+                                IconButton(onClick = { accountToRemove = account }) {
+                                    Icon(Icons.Default.DeleteOutline, contentDescription = "Remove saved account", tint = MaterialTheme.colorScheme.error)
+                                }
+                            }
+                        }
+                    }
+                    OutlinedButton(onClick = onAddAccount, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.Add, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Add another account")
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAccountSwitcherDialog = false }) { Text("Done") }
+            }
+        )
+    }
+
+    accountToRemove?.let { account ->
+        AlertDialog(
+            onDismissRequest = { accountToRemove = null },
+            title = { Text("Remove saved account?") },
+            text = { Text("This removes the encrypted sign-in session from this device. The NEXO account and its content will not be deleted.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    accountToRemove = null
+                    onRemoveAccount(account.slotId)
+                }) { Text("Remove account", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { accountToRemove = null }) { Text("Cancel") } }
         )
     }
 
