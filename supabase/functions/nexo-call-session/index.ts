@@ -90,6 +90,16 @@ Deno.serve(async (request: Request) => {
       }, 403);
     }
 
+    // Confirm that this JWT's session still exists. Supabase access JWTs can
+    // remain cryptographically valid until expiry after a session is revoked.
+    const { error: activeSessionError } = await authClient.rpc(
+      "nexo_auth_sessions_get_my",
+      { p_limit: 1, p_offset: 0 },
+    );
+    if (activeSessionError) {
+      return json({ error: "This login session is no longer active. Sign in again." }, 401);
+    }
+
     const user = authData.user;
     const admin = createClient(supabaseUrl, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
