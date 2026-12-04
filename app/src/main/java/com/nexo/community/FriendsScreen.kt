@@ -300,13 +300,10 @@ fun FriendsScreen(
         }
 
         if (errorMessage != null) {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 10.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer
-                )
+            NexoSurfaceCard(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                containerColor = MaterialTheme.colorScheme.errorContainer,
+                elevation = NexoElevation.flat
             ) {
                 Column(Modifier.padding(12.dp)) {
                     Text(
@@ -324,13 +321,10 @@ fun FriendsScreen(
         }
 
         if (successMessage != null) {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 10.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer
-                )
+            NexoSurfaceCard(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                elevation = NexoElevation.flat
             ) {
                 Row(
                     modifier = Modifier.padding(12.dp),
