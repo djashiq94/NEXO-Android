@@ -1173,13 +1173,13 @@ fun OtherUserProfileScreen(
                                     )
                                     Spacer(Modifier.height(12.dp))
                                     Text(
-                                        "This profile is private",
+                                        "This profile is locked or private",
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold
                                     )
                                     Spacer(Modifier.height(6.dp))
                                     Text(
-                                        "This member has limited who can view their profile information and posts.",
+                                        "Only approved viewers can see this member’s full profile information, posts and media. Send a friend request to connect if you know them.",
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         style = MaterialTheme.typography.bodyMedium
                                     )
