@@ -269,38 +269,22 @@ fun LiveFeedScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Card(shape = RoundedCornerShape(20.dp)) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("Your community, together.", fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    Text("Share an update with your NEXO world.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-                    Spacer(Modifier.height(12.dp))
+            Card(
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(Modifier.padding(12.dp)) {
+                    Text("Create post", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = draft,
                         onValueChange = { draft = it.take(5000) },
                         modifier = Modifier.fillMaxWidth(),
                         placeholder = { Text("What's on your mind?") },
-                        minLines = 3,
-                        maxLines = 7,
-                        shape = RoundedCornerShape(15.dp),
-                        supportingText = { Text("${draft.length}/5000") }
+                        minLines = 1,
+                        maxLines = 4,
+                        shape = RoundedCornerShape(12.dp)
                     )
-                    Spacer(Modifier.height(10.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedButton(
-                            onClick = {
-                                mediaPicker.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
-                                )
-                            },
-                            enabled = !posting && selectedMediaUris.size < 10
-                        ) {
-                            Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
-                            Spacer(Modifier.width(6.dp))
-                            Text("Add photos/videos")
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Text("${selectedMediaUris.size}/10", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
                     if (selectedMediaUris.isNotEmpty()) {
                         LazyRow(
                             modifier = Modifier.fillMaxWidth(),
@@ -311,7 +295,7 @@ fun LiveFeedScreen(
                                 val uri = selectedMediaUris[index]
                                 val mime = remember(uri) { context.contentResolver.getType(uri).orEmpty() }
                                 Box(
-                                    Modifier.size(88.dp).clip(RoundedCornerShape(12.dp))
+                                    Modifier.size(88.dp).clip(RoundedCornerShape(10.dp))
                                         .background(MaterialTheme.colorScheme.surfaceVariant)
                                 ) {
                                     if (mime.startsWith("image/")) {
@@ -341,19 +325,49 @@ fun LiveFeedScreen(
                             }
                         }
                     }
-                    Spacer(Modifier.height(4.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box {
-                            OutlinedButton(onClick = { visibilityMenu = true }) {
-                                Text(when (visibility) {
-                                    "public" -> "Public"
-                                    "followers" -> "Followers"
-                                    "only_me" -> "Only me"
-                                    else -> "Friends"
-                                })
+                    Spacer(Modifier.height(8.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        TextButton(
+                            onClick = {
+                                mediaPicker.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                                )
+                            },
+                            enabled = !posting && selectedMediaUris.size < 10,
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
+                        ) {
+                            Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, tint = Color(0xFF45BD62))
+                            Spacer(Modifier.width(5.dp))
+                            Text(if (selectedMediaUris.isEmpty()) "Photo/video" else "Media ${selectedMediaUris.size}/10")
+                        }
+                        Box(modifier = Modifier.weight(1f)) {
+                            TextButton(
+                                onClick = { visibilityMenu = true },
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    when (visibility) {
+                                        "public" -> "Public"
+                                        "followers" -> "Followers"
+                                        "only_me" -> "Only me"
+                                        else -> "Friends"
+                                    },
+                                    maxLines = 1
+                                )
                             }
                             DropdownMenu(expanded = visibilityMenu, onDismissRequest = { visibilityMenu = false }) {
-                                listOf("public" to "Public", "friends" to "Friends", "followers" to "Followers", "only_me" to "Only me").forEach { option ->
+                                listOf(
+                                    "public" to "Public",
+                                    "friends" to "Friends",
+                                    "followers" to "Followers",
+                                    "only_me" to "Only me"
+                                ).forEach { option ->
                                     DropdownMenuItem(
                                         text = { Text(option.second) },
                                         onClick = { visibility = option.first; visibilityMenu = false }
@@ -361,9 +375,9 @@ fun LiveFeedScreen(
                                 }
                             }
                         }
-                        Spacer(Modifier.weight(1f))
                         Button(
                             enabled = (draft.isNotBlank() || selectedMediaUris.isNotEmpty()) && !posting,
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                             onClick = {
                                 val mediaToUpload = selectedMediaUris.toList()
                                 val caption = draft
@@ -413,7 +427,6 @@ fun LiveFeedScreen(
                             Text("Post")
                         }
                     }
-                    Text("Photos and MP4 videos up to 25 MB each · up to 10 files per post.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -773,14 +786,14 @@ fun LivePostCard(
     }
 
     Card(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(12.dp),
         border = if (isHighlighted) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
         colors = CardDefaults.cardColors(
             containerColor = if (isHighlighted) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f)
             else MaterialTheme.colorScheme.surface
         )
     ) {
-        Column(Modifier.padding(15.dp)) {
+        Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier.size(42.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
