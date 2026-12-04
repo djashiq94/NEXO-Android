@@ -26,6 +26,14 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 9. Do not weaken RLS or broaden table grants just to make a client request work. Audit authorization at the database boundary.
 10. **After every successful GitHub Actions workflow build, update this README before moving to the next implementation step.** Record the workflow run number and result, commit/branch, app version, every change/addition included in that build, migrations/backend changes and verification evidence, known limitations, runtime tests still pending, and the complete remaining/future plan. Never label planned or unverified work as completed. If a build fails, record the failure and fix; do not publish a success entry.
 
+### Navigation drawer — Build #703 failure and correction — 4 December 2026
+
+- Added a grouped modal secondary navigation drawer and replaced the top-bar overflow dropdown with a menu button. Existing destinations are Discover, Broadcast channels, Notifications and Settings & privacy; appearance switching is also available from the drawer. Primary five-tab navigation and direct top-bar Search/Messages/Notifications remain.
+- Build #703 [did not pass](https://github.com/djashiq94/NEXO-Android/actions/runs/47257056043): Kotlin reported that the Scaffold content parameter was missing because the new drawer wrapper's closing brace was placed before Scaffold's trailing content lambda. The Kotlin source had no reported API/type mismatch; this was a Compose call-structure error.
+- Corrected the wrapper boundary in source commit `d3533b60a952f6324d0befae7805923a1d18db2a`. Build #704 is the required re-verification; no success is claimed for #703.
+- App version remains `0.2.3+702` until a complete build and updater publication succeeds.
+- Runtime drawer gestures, back dismissal, destination selection, screen-size and theme behavior remain part of the owner’s consolidated device test.
+
 ### Home composer and post-card visual refinement — Build #702 — 4 December 2026
 
 - Compact social-feed composer: "Create post" heading, reduced-height prompt, compact media selection, audience selector and publish action row.
@@ -114,7 +122,7 @@ This is a full-app redesign layered over the existing NEXO product. It is not a 
 |---|---|---|
 | Global visual direction and Facebook-like information architecture | **Approved** | Owner instruction 4 December 2026; NEXO branding must remain original. |
 | Compact header and five-item primary navigation | **Implemented; CI passed** | Build #701, commit `3be22197cdce4e763fd3b14dd3a369c2c29176aa`; source change is an initial app-shell step, not the complete shell/drawer redesign. |
-| Full secondary navigation drawer | Planned | Implement destinations and role-aware visibility without dead entries. |
+| Full secondary navigation drawer | **Implemented in source; CI recheck pending** | Grouped modal drawer for existing Discover, Channels, Notifications and Settings routes; appearance toggle; Build #703 exposed a Scaffold trailing-content boundary error, corrected in commit `d3533b60a952f6324d0befae7805923a1d18db2a`; Build #704 pending. |
 | Home composer and feed card first visual refinement | **Implemented; CI passed** | Build #702; compact composer, one-to-four-line prompt, photo/video and audience controls, reduced card radius/spacing. Existing publishing and upload logic retained. Stories/friends strip and feed controls remain in the next Home pass. |
 | Profile and relationship screen visual redesign | Planned | Preserve privacy-filtered profile APIs and all existing actions. |
 | Search, messaging, groups, notifications, videos, events, saved/memories, settings, admin, onboarding | Planned | Redesign each complete module and its navigation, not just its landing screen. |
