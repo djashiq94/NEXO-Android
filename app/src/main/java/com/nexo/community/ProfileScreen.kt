@@ -340,6 +340,7 @@ fun ProfileScreen(
                         "posts" to "Posts",
                         "photos" to "Photos",
                         "videos" to "Videos",
+                        "reels" to "Reels",
                         "albums" to "Albums",
                         "friends" to "Friends",
                         "about" to "About"
@@ -372,6 +373,10 @@ fun ProfileScreen(
                             memberUserId = member.id,
                             isOwnProfile = true,
                             mediaTypeFilter = "video"
+                        )
+                        "reels" -> NexoProfileReelsSection(
+                            memberUserId = member.id,
+                            isOwnProfile = true
                         )
                         "albums" -> NexoProfileAlbumsScreen(
                             memberUserId = member.id,
