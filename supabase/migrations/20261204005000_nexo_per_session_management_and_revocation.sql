@@ -83,7 +83,9 @@ alter table public.nexo_security_events
     add constraint nexo_security_events_event_type_check
     check (event_type in ('new_device_registered', 'session_revoked'));
 
-create or replace function public.nexo_security_events_get_my(
+drop function if exists public.nexo_security_events_get_my(integer, integer);
+
+create function public.nexo_security_events_get_my(
     p_limit integer default 30,
     p_offset integer default 0
 )
