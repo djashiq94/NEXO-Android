@@ -106,19 +106,18 @@ internal class NexoEncryptedSessionManager(
             }
         } else if (accountSlotId == NexoSupabase.DEFAULT_ACCOUNT_SLOT) {
             // Migrate the existing default SDK session exactly once; never copy it to another account slot.
-            runCatching {
-                val legacyManager = SettingsSessionManager()
-                val legacySession = legacyManager.loadSession()
-                if (legacySession != null) {
-                    val serialized = json.encodeToString(legacySession)
-                    preferences.edit().putString(
-                        storageKey,
-                        NexoKeystoreCrypto.encrypt(keyAlias, serialized)
-                    ).apply()
-                    legacyManager.deleteSession()
-                }
-                legacySession
-            }.getOrNull()
+            val legacyManager = SettingsSessionManager()
+            val legacySession = runCatching { legacyManager.loadSession() }.getOrNull()
+            if (legacySession != null) {
+                val serialized = json.encodeToString(legacySession)
+                preferences.edit().putString(
+                    storageKey,
+                    NexoKeystoreCrypto.encrypt(keyAlias, serialized)
+                ).apply()
+                // If cleanup fails, the encrypted copy is still usable and takes precedence next launch.
+                runCatching { legacyManager.deleteSession() }
+            }
+            legacySession
         } else {
             null
         }
