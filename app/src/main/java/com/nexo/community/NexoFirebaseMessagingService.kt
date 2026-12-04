@@ -15,6 +15,7 @@ import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.SignOutScope
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +23,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -165,8 +167,56 @@ class NexoFirebaseMessagingService : FirebaseMessagingService() {
     }
 }
 
+data class NexoOtherSessionSignOutResult(
+    val sessionsRevoked: Boolean,
+    val otherDevicesDeactivated: Boolean
+)
+
 object NexoPushManager {
     private val deviceRegistrationMutex = Mutex()
+
+    fun currentRegisteredDeviceId(context: Context): String? =
+        context.getSharedPreferences(NEXO_PUSH_PREFS, Context.MODE_PRIVATE)
+            .getString(NEXO_DEVICE_ID_KEY, null)
+
+    fun clearLocalDeviceIdIfMatches(context: Context, deviceId: String) {
+        val preferences = context.getSharedPreferences(NEXO_PUSH_PREFS, Context.MODE_PRIVATE)
+        if (preferences.getString(NEXO_DEVICE_ID_KEY, null) == deviceId) {
+            preferences.edit().remove(NEXO_DEVICE_ID_KEY).apply()
+        }
+    }
+
+    /**
+     * Revokes other Supabase refresh-token sessions while retaining this session,
+     * then deactivates their registered FCM devices. Existing access JWTs remain
+     * valid until their normal expiry, as defined by Supabase Auth.
+     */
+    suspend fun signOutOtherSessions(context: Context): NexoOtherSessionSignOutResult =
+        deviceRegistrationMutex.withLock {
+            val client = NexoSupabase.client
+            check(client.auth.currentUserOrNull() != null) { "Sign in to manage sessions." }
+            val keepDeviceId = currentRegisteredDeviceId(context)
+
+            client.auth.signOut(SignOutScope.OTHERS)
+
+            val devicesDeactivated = try {
+                client.postgrest.rpc(
+                    function = "nexo_push_deactivate_other_devices",
+                    parameters = buildJsonObject {
+                        if (keepDeviceId == null) put("p_keep_device_id", JsonNull)
+                        else put("p_keep_device_id", keepDeviceId)
+                    }
+                ).decodeAs<Boolean>()
+            } catch (e: Exception) {
+                android.util.Log.e("NEXO_SECURITY", "Other sessions were revoked, but push-device cleanup failed.", e)
+                false
+            }
+
+            NexoOtherSessionSignOutResult(
+                sessionsRevoked = true,
+                otherDevicesDeactivated = devicesDeactivated
+            )
+        }
 
 
     fun ensureNotificationChannel(context: Context) {
