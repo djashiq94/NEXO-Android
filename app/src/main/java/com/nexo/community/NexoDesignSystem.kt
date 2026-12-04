@@ -118,6 +118,7 @@ fun NexoSectionHeader(
     subtitle: String? = null,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    actionEnabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -137,7 +138,7 @@ fun NexoSectionHeader(
             }
         }
         if (!actionLabel.isNullOrBlank() && onAction != null) {
-            TextButton(onClick = onAction) { Text(actionLabel) }
+            TextButton(onClick = onAction, enabled = actionEnabled) { Text(actionLabel) }
         }
     }
 }
