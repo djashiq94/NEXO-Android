@@ -84,6 +84,15 @@ begin
         raise exception 'Profile pinned-post table is missing the restrictive MFA/session policy';
     end if;
 
+    -- Internal security hooks and trigger functions must not be exposed as client RPCs.
+    if has_function_privilege('anon', 'public.nexo_mfa_pre_request()', 'EXECUTE')
+       or not has_function_privilege('authenticated', 'public.nexo_mfa_pre_request()', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_security_event_on_device_registration()', 'EXECUTE')
+       or has_function_privilege('authenticated', 'public.nexo_security_event_on_device_registration()', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_security_events_get_my(integer,integer)', 'EXECUTE') then
+        raise exception 'Internal security function grants are not least-privilege';
+    end if;
+
     -- Session RPCs must be callable by authenticated users and not anon/public.
     if not has_function_privilege('authenticated', 'public.nexo_auth_sessions_get_my(integer,integer)', 'EXECUTE')
        or not has_function_privilege('authenticated', 'public.nexo_auth_sessions_revoke(uuid)', 'EXECUTE')
