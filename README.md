@@ -241,6 +241,7 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Apply the shared type scale and semantic theme to the application shell; add a persistent NEXO top bar with drawer, Search, Messages and Notifications actions.
   - [x] Migrate the Home composer to shared surface, spacing, shape and divider tokens.
   - [x] Migrate member avatars in Friends, Discover, Groups and Notifications to the shared privacy-aware avatar component.
+  - [x] Migrate standard cards in Friends, Discover, Groups, Notifications, Settings and own/member profile sections to the shared NexoSurfaceCard, including semantic unread/error/success variants.
   - [ ] Migrate the remaining profile, feed cards, groups, messaging, notifications, settings, discovery and legal screens to the shared surface, button, spacing, typography and divider components.
 - [ ] Redesign the mobile top bar, bottom navigation and drawer as one coherent Facebook-inspired navigation system; correct the More route and keep Messages/Alerts/Search reachable.
 - [ ] Add adaptive tablet/foldable/landscape navigation and layout behavior.
