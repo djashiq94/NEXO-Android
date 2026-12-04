@@ -144,7 +144,7 @@ fun GroupsScreen(
         }
 
         if (loading) {
-            NexoLoadingState()
+            NexoLoadingState(modifier = Modifier.weight(1f))
         } else {
             error?.let { message ->
                 NexoErrorState(message = message, onRetry = { scope.launch { refresh() } })
