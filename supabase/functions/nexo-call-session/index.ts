@@ -75,6 +75,21 @@ Deno.serve(async (request: Request) => {
     });
     const { data: authData, error: authError } = await authClient.auth.getUser();
     if (authError || !authData.user) return json({ error: "Your session has expired. Sign in again." }, 401);
+
+    // This function uses a service-role client for call lifecycle operations, so
+    // enforce the user's opted-in MFA requirement before crossing that boundary.
+    const { data: assurance, error: assuranceError } =
+      await authClient.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (assuranceError) {
+      return json({ error: "We could not verify your account security level. Try again." }, 403);
+    }
+    if (assurance.nextLevel === "aal2" && assurance.currentLevel !== "aal2") {
+      return json({
+        error: "Complete two-factor verification before starting or managing a call.",
+        code: "MFA_REQUIRED",
+      }, 403);
+    }
+
     const user = authData.user;
     const admin = createClient(supabaseUrl, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
