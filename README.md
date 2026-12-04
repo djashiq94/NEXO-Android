@@ -7,10 +7,10 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source implementation commit: 1f0b206ba618cf81862d2c5f2c27f0d1833e94f0
+- Latest source implementation commit: 1b59323c09170346a48e3826e04b7e996f48baa7
 - Latest README-only update: fd84359f5fb7643335c7a50dfe0b756427823c5a
-- Latest verified Android build: GitHub Actions Build #745, run 47278623585, conclusion success, 4 December 2026, for source commit 1f0b206ba618cf81862d2c5f2c27f0d1833e94f0. README-only commits are excluded from the Android workflow by paths-ignore.
-- App version produced by Build #745: 0.2.3+745. Workflow confirms ABI APK preparation and in-app update publication succeeded.
+- Latest verified Android build: GitHub Actions Build #749, run 47279545708, conclusion success, 4 December 2026, for source commit 1b59323c09170346a48e3826e04b7e996f48baa7. README-only commits are excluded from the Android workflow by paths-ignore.
+- App version produced by Build #749: 0.2.3+749. Workflow confirms ABI APK preparation and in-app update publication succeeded.
 
 ---
 
@@ -199,8 +199,8 @@ Work chronologically through these phases. Existing implementation is checked on
 - [x] Add an Android Keystore AES-GCM SessionManager with isolated encrypted session slots, encrypted saved-account metadata and transparent migration of the existing Supabase URL-scoped session.
 - [x] Add account management in Settings to add an account slot, switch saved accounts and remove saved sessions without deleting server-side account data.
 - [x] Serialize FCM device registration/removal with account switching and logout; require server confirmation before switching or clearing a registered device.
-- [ ] Add a saved-account picker on the signed-out login screen so users can return to a previously saved account before signing into a newly added one.
-- [ ] Implement secure multi-account add/switch/remove with encrypted local session storage and isolated account-scoped preferences.
+- [x] Add a saved-account picker on the signed-out login screen so users can return to a previously saved account before signing into a newly added one.
+- [x] Implement secure multi-account add/switch/remove with encrypted local session storage and isolated account-scoped preferences.
 - [ ] Add supported two-factor authentication, active-session/device management, remote session revocation and security alerts.
 - [x] Implement own/member profile data, avatar/cover upload, edit profile and basic privacy settings.
 - [x] Implement friend/follower/following lists, profile timeline, media gallery, photo albums and featured profile items.
@@ -391,6 +391,13 @@ Keep these unchecked until the owner or a designated tester actually exercises t
 ### 4 December 2026 — Phase 1 shared design foundation and first integration build
 
 ### 4 December 2026 — Phase 1 navigation/profile media batch — Build #729
+
+### 4 December 2026 — Phase 1 signed-out saved-account picker integration — Build #749
+
+- Added a saved-account picker to the signed-out login screen. It lists only account slots with a currently authenticated active session or a persisted encrypted session; it does not display stale registry entries with no usable session.
+- Connected picker selection to the account-switch flow already used by Settings. The account slot is activated before the app resumes the authenticated session, and existing auth/session restoration remains in place.
+- Build #749 / run 47279545708 succeeded for source commit 1b59323c09170346a48e3826e04b7e996f48baa7. Android compilation and the workflow's APK packaging/update publication steps passed.
+- Phase 1 checkboxes for encrypted session storage, account management, push isolation, signed-out account picker and secure multi-account add/switch/remove are now checked. The earlier explicit deferral of phone OTP remains in force; do not implement phone authentication or recovery until reopened by the owner.
 
 ### 4 December 2026 — Phase 1 encrypted multi-account session batch — Build #745
 
