@@ -184,7 +184,6 @@ private enum class Tab(val label: String) {
     Notifications("Alerts"),
     Profile("Profile"),
     Settings("Settings"),
-    More("More")
 }
 
 private enum class AuthUiState {
@@ -799,7 +798,7 @@ private fun NexoApp(
                             ) {
                                 listOf(Tab.Home, Tab.Friends, Tab.Videos, Tab.Groups, Tab.Profile).forEach { tab ->
                                     NavigationBarItem(
-                                        selected = tab != Tab.More && selected == tab,
+                                        selected = selected == tab,
                                         onClick = {
                                             navigateToTab(tab)
                                         },
@@ -816,7 +815,6 @@ private fun NexoApp(
                                                     Tab.Notifications -> Icons.Default.Notifications
                                                     Tab.Profile -> Icons.Default.Person
                                                     Tab.Settings -> Icons.Default.Settings
-                                                    Tab.More -> Icons.Default.MoreHoriz
                                                 },
                                                 contentDescription = tab.label
                                             )
@@ -1090,10 +1088,6 @@ private fun NexoApp(
                                             }
                                         )
                                     }
-                                }
-
-                                Tab.More -> {
-                                    LiveFeedScreen(onOpenMemberProfile = { selectedMemberUserId = it })
                                 }
 
                                 Tab.Settings -> {
