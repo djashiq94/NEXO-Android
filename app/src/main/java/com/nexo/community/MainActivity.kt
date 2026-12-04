@@ -44,6 +44,7 @@ import android.widget.Toast
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.mfa.AuthenticatorAssuranceLevel
 import io.github.jan.supabase.auth.handleDeeplinks
 import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.postgrest.query.filter.FilterOperator
@@ -218,6 +219,8 @@ private enum class Tab(val label: String) {
 private enum class AuthUiState {
     Loading,
     SignedOut,
+    MfaRequired,
+    SecurityCheckFailed,
     SignedIn
 }
 
@@ -384,6 +387,7 @@ private fun NexoApp(
     }
 
     var rememberedAccountId by remember { mutableStateOf<String?>(null) }
+    var mfaRequiredFactors by remember { mutableStateOf<List<NexoMfaFactorOption>>(emptyList()) }
 
     // Keep the Alerts badge current even while another tab is visible.
     LaunchedEffect(authUiState) {
@@ -484,11 +488,49 @@ private fun NexoApp(
     // AUTHENTICATION SESSION. Capture the client/slot pair so a late event from the old account cannot be recorded under a newly selected slot.
     val sessionAccountSlotId = NexoSupabase.activeAccountSlotId()
     val sessionSupabaseClient = NexoSupabase.client
+
+    suspend fun evaluateMfaGate() {
+        val assurance = sessionSupabaseClient.auth.mfa.getAuthenticatorAssuranceLevel()
+        if (
+            assurance.next == AuthenticatorAssuranceLevel.AAL2 &&
+            assurance.current != AuthenticatorAssuranceLevel.AAL2
+        ) {
+            val factors = sessionSupabaseClient.auth.mfa.retrieveFactorsForCurrentUser()
+                .filter { it.isVerified }
+                .map { factor ->
+                    NexoMfaFactorOption(
+                        id = factor.id,
+                        label = factor.friendlyName
+                            ?: if (factor.factorType == "totp") "Authenticator app" else "Phone verification",
+                        type = factor.factorType
+                    )
+                }
+            check(factors.isNotEmpty()) { "Your account requires a second factor, but no verified factor is available." }
+            mfaRequiredFactors = factors
+            authUiState = AuthUiState.MfaRequired
+        } else {
+            mfaRequiredFactors = emptyList()
+            authUiState = AuthUiState.SignedIn
+        }
+    }
+
     LaunchedEffect(sessionAccountSlotId, sessionSupabaseClient) {
         sessionSupabaseClient.auth.sessionStatus.collect { status ->
             when (status) {
 
                 is SessionStatus.Authenticated -> {
+                    // Fail closed while checking whether this account has opted into MFA.
+                    authUiState = AuthUiState.Loading
+                    try {
+                        evaluateMfaGate()
+                    } catch (securityError: Exception) {
+                        mfaRequiredFactors = emptyList()
+                        authUiState = AuthUiState.SecurityCheckFailed
+                        NexoDiagnostics.record(
+                            "mfa_security_check_failed",
+                            "reason=${securityError::class.simpleName}"
+                        )
+                    }
 
                     val authenticatedUser = status.session.user
                     val authenticatedUserId = authenticatedUser?.id
@@ -511,11 +553,11 @@ private fun NexoApp(
                         )
                     }
 
-                    authUiState = AuthUiState.SignedIn
+                    if (authUiState == AuthUiState.SignedIn) {
+                        NexoPushManager.syncToken(context.applicationContext)
+                    }
 
-                    NexoPushManager.syncToken(context.applicationContext)
-
-                    if (
+                    if (authUiState == AuthUiState.SignedIn &&
                         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                         !notificationPermissionRequested
                     ) {
@@ -686,7 +728,7 @@ private fun NexoApp(
 
             verificationCompleted -> {
                 EmailVerifiedScreen {
-                    authUiState = AuthUiState.SignedIn
+                    authUiState = AuthUiState.Loading
                     selected = Tab.Home
                     editingProfile = false
                     editingPrivacySettings = false
@@ -703,7 +745,7 @@ private fun NexoApp(
             authUiState == AuthUiState.SignedOut -> {
                 AuthScreen(
                     onAuthenticated = {
-                        authUiState = AuthUiState.SignedIn
+                        authUiState = AuthUiState.Loading
                         selected = Tab.Home
                         editingProfile = false
                         editingPrivacySettings = false
@@ -711,6 +753,47 @@ private fun NexoApp(
                         selectedConversationId = null
                     },
                     onSwitchSavedAccount = onSwitchAccount
+                )
+            }
+
+            authUiState == AuthUiState.MfaRequired -> {
+                NexoMfaChallengeScreen(
+                    factors = mfaRequiredFactors,
+                    onVerified = { authUiState = AuthUiState.Loading },
+                    onSignOut = {
+                        coroutineScope.launch {
+                            runCatching {
+                                NexoPushManager.unregisterDeviceAndSignOut(context.applicationContext)
+                            }.onFailure {
+                                Toast.makeText(context, "Could not safely sign out. Check your connection and retry.", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                )
+            }
+
+            authUiState == AuthUiState.SecurityCheckFailed -> {
+                NexoMfaCheckFailedScreen(
+                    onRetry = {
+                        coroutineScope.launch {
+                            authUiState = AuthUiState.Loading
+                            try {
+                                sessionSupabaseClient.auth.refreshCurrentSession()
+                                evaluateMfaGate()
+                            } catch (_: Exception) {
+                                authUiState = AuthUiState.SecurityCheckFailed
+                            }
+                        }
+                    },
+                    onSignOut = {
+                        coroutineScope.launch {
+                            runCatching {
+                                NexoPushManager.unregisterDeviceAndSignOut(context.applicationContext)
+                            }.onFailure {
+                                Toast.makeText(context, "Could not safely sign out. Check your connection and retry.", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
                 )
             }
 
