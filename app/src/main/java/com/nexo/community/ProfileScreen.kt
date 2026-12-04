@@ -304,10 +304,7 @@ fun ProfileScreen(
                     }
 
                     Spacer(Modifier.height(14.dp))
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(17.dp)
-                    ) {
+                    NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
