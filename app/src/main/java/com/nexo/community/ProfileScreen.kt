@@ -411,10 +411,7 @@ fun ProfileScreen(
                                 }
                             }
                         }
-                        else -> Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(17.dp)
-                        ) {
+                        else -> NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                             Column(
                                 modifier = Modifier.padding(18.dp),
                                 verticalArrangement = Arrangement.spacedBy(14.dp)
