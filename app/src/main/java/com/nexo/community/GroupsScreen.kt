@@ -159,30 +159,12 @@ fun GroupsScreen(
                             Card(shape = RoundedCornerShape(18.dp)) {
                                 Column(Modifier.padding(14.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        val avatarUrl = groupPhotoUrls[group.conversation.id]
-                                        if (avatarUrl != null) {
-                                            AsyncImage(
-                                                model = avatarUrl,
-                                                contentDescription = "${group.conversation.title ?: "Group"} photo",
-                                                contentScale = ContentScale.Crop,
-                                                modifier = Modifier.size(54.dp).clip(CircleShape)
-                                            )
-                                        } else {
-                                            Surface(
-                                                modifier = Modifier.size(54.dp),
-                                                shape = CircleShape,
-                                                color = MaterialTheme.colorScheme.primaryContainer
-                                            ) {
-                                                Box(contentAlignment = Alignment.Center) {
-                                                    Icon(
-                                                        Icons.Default.Groups,
-                                                        contentDescription = null,
-                                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                        modifier = Modifier.size(29.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
+                                        NexoAvatar(
+                                            imageUrl = groupPhotoUrls[group.conversation.id],
+                                            displayName = group.conversation.title ?: "Group",
+                                            size = 54.dp,
+                                            fallbackIcon = Icons.Default.Groups
+                                        )
                                         Spacer(Modifier.width(12.dp))
                                         Column(Modifier.weight(1f)) {
                                             Text(
