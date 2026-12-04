@@ -1,4 +1,4 @@
-import { createClient } from "jsr:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
 import { Secret, TOTP } from "npm:otpauth@9.3.6";
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -14,7 +14,7 @@ function jwtSessionId(accessToken: string): string {
   return decoded.session_id;
 }
 
-type SecurityTestClient = ReturnType<typeof createClient>;
+type SecurityTestClient = SupabaseClient<any, "public", any, any, any>;
 type SecurityTestChannel = ReturnType<SecurityTestClient["channel"]>;
 
 async function subscribeToOwnPresence(
