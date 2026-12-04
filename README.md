@@ -7,12 +7,25 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source implementation commit: 1b59323c09170346a48e3826e04b7e996f48baa7
+- Latest source implementation commit: b9baeaca8482800b5a2a871ebbf671c07fc45833
 - Latest README-only update: fd84359f5fb7643335c7a50dfe0b756427823c5a
-- Latest verified Android build: GitHub Actions Build #749, run 47279545708, conclusion success, 4 December 2026, for source commit 1b59323c09170346a48e3826e04b7e996f48baa7. README-only commits are excluded from the Android workflow by paths-ignore.
-- App version produced by Build #749: 0.2.3+749. Workflow confirms ABI APK preparation and in-app update publication succeeded.
+- Latest verified Android build: GitHub Actions Build #771, run 47285720034, conclusion success, 4 December 2026, for source commit b9baeaca8482800b5a2a871ebbf671c07fc45833. APK compilation, ABI packaging and in-app update publication all passed. README-only commits are excluded from the Android workflow by paths-ignore.
+- App version produced by Build #771: 0.2.3+771.
 
 ---
+
+## Autonomous continuation protocol
+
+Every new NEXO work chat must begin by reading this README, locating the first unchecked **non-deferred** task, and continuing implementation without asking the owner what to do next. Do not stop after planning, reporting, updating this README or completing one small subtask.
+
+- Continue through the master phases in order and work in coordinated batches across Android UI, repositories/state, Supabase schema/RPC/RLS/Storage, Realtime and Edge Functions where required.
+- Skip tasks explicitly labelled **DEFERRED BY OWNER**; keep them unchecked and continue to the next unblocked deliverable. Do not reopen mobile OTP/recovery without explicit instruction.
+- Update this README immediately when deliverables are completed; check only work that has source implementation and backend integration evidence. Keep tests/owner acceptance unchecked until actually performed.
+- Build and inspect GitHub Actions at meaningful integration milestones. Never claim device acceptance based on CI.
+- Inspect existing code, migrations and current Supabase schema before changing them. Preserve working behavior, privacy and data. Never replace a working module with a mock or placeholder.
+- Use connected GitHub and Supabase tools for repository/database work. Use other connected integrations only when they materially support the task. Identify any external provider/configuration dependency in this README while continuing all unblocked work.
+- Pause only for destructive/irreversible changes or paid infrastructure changes that require the owner's approval. Do not pause for routine implementation decisions.
+- At the start of a new chat, also retrieve relevant prior NEXO implementation conversations and the latest Master Development Report when available; disclose if historical source material cannot be retrieved rather than inventing details.
 
 ## 1. Product vision
 
@@ -39,21 +52,21 @@ Product principles:
 | Platform | Native Android application, Kotlin, Java 17 bytecode, min SDK 26, target SDK 35, compile SDK 37 | app/build.gradle.kts, app/src/main/AndroidManifest.xml |
 | UI | Jetpack Compose, Material 3, Material icons, lifecycle-aware Compose | app/build.gradle.kts, MainActivity.kt and screen modules |
 | App shell/navigation | MainActivity owns auth state, session restoration, tab/drawer navigation, deep links, theme, presence and notification badge | MainActivity.kt |
-| Authentication | Supabase Auth email sign-up/sign-in, email verification callback, password recovery and password update | AuthScreen.kt, MainActivity.kt |
+| Authentication | Supabase Auth email sign-up/sign-in, email verification callback, password recovery, password update, TOTP MFA/AAL2 challenge gate and encrypted multi-account sessions | AuthScreen.kt, NexoMfaScreens.kt, NexoEncryptedSessionManager.kt, MainActivity.kt |
 | Data access | Supabase Kotlin SDK: Auth, PostgREST, Storage, Realtime and Edge Functions | SupabaseClient.kt, repository modules |
 | Realtime | Supabase Realtime Postgres changes, broadcast and presence flows | ChatScreen.kt, MessagesScreen.kt, PresenceRepository.kt, NotificationsScreen.kt |
 | Media | Supabase private storage buckets, signed URLs, Android media pickers, image/video playback and media viewers | PostsRepository.kt, StoriesRepository.kt, MessagingRepository.kt, NexoImageViewer.kt |
 | Push | Firebase Cloud Messaging and Android notification service | NexoFirebaseMessagingService.kt, NexoPush worker functions |
 | Calls | Cloudflare RealtimeKit UI/Core 3.2.0, server-mediated call session lifecycle | CallRepository.kt, ChatScreen.kt, supabase/functions/nexo-call-session/index.ts |
 | Phone and QR | libphonenumber, Google Play Services Code Scanner and ZXing | AuthScreen.kt, ContactQrScreen.kt, ContactQrRepository.kt |
-| Diagnostics | Persistent, privacy-conscious app action/event diagnostics and database audit viewer | CallDiagnostics.kt, DiagnosticsRepository.kt, SettingsScreen.kt |
+| Security | Android Keystore AES-GCM account sessions, TOTP MFA, active-session inventory/revocation, registered-device controls and security alerts | NexoEncryptedSessionManager.kt, NexoSecurityRepository.kt, NexoMfaScreens.kt, NexoFirebaseMessagingService.kt |\n| Diagnostics | Persistent, privacy-conscious app action/event diagnostics and database audit viewer | CallDiagnostics.kt, DiagnosticsRepository.kt, SettingsScreen.kt |
 | Distribution | GitHub Actions debug APK builds, ABI-specific APKs, Supabase-backed in-app update publisher | .github/workflows/android-debug.yml, AppUpdateRepository.kt, supabase/functions/nexo-app-update-publisher/index.ts |
 
 ### Backend and database
 
 - Supabase project currently connected to the app: project ref ruerfdxpbywfyqtgzopi.
 - PostgreSQL public schema contains the core profile, privacy, friend graph, conversation, messaging, call, post, story, notification, feed-preference, channel, album and moderation tables. The audit read the live table inventory with RLS metadata; the complete source of truth for schema changes is the ordered SQL migration directory.
-- SQL migrations: supabase/migrations/. The current repository scan found 81 migration files.
+- SQL migrations: supabase/migrations/. The current repository scan found 86 migration files.
 - Supabase Edge Functions currently present: nexo-app-update-publisher, nexo-call-cleanup-worker, nexo-call-session, nexo-message-expiry-worker, nexo-push-worker, nexo-realtimekit-webhook and nexo-stories-expiry-worker.
 - Storage uses private buckets and signed URLs for sensitive media. Existing RLS policies and SECURITY DEFINER RPC authorization must be reviewed before every backend extension.
 - Do not use service-role credentials in Android. Never add secrets to source control.
@@ -62,7 +75,7 @@ Product principles:
 
 | Area | Android modules | Backend/schema references |
 |---|---|---|
-| App shell, auth, legal, settings | MainActivity.kt, AuthScreen.kt, LegalScreens.kt, SettingsScreen.kt, PrivacySettingsScreen.kt | Supabase Auth, profiles, member_private, profile_privacy, account_settings, member_consents |
+| App shell, auth, legal, settings | MainActivity.kt, AuthScreen.kt, NexoMfaScreens.kt, NexoEncryptedSessionManager.kt, NexoSecurityRepository.kt, LegalScreens.kt, SettingsScreen.kt, PrivacySettingsScreen.kt | Supabase Auth, auth.sessions, auth.mfa_factors, profiles, member_private, profile_privacy, account_settings, nexo_security_events |
 | Home, posts and feed | LiveFeedScreen.kt, PostsRepository.kt, NexoImageViewer.kt | posts, post_reactions, post_comments, post_attachments, feed_member_favorites, feed_post_feedback, feed_member_snoozes; feed/post RPC migrations |
 | Stories | StoriesComponents.kt, StoriesRepository.kt | stories, story_views, nexo-story-media; story foundation/retention/visibility migrations |
 | Short videos | NexoShortVideoScreen.kt, NexoShortVideoDialogs.kt, ShortVideoRepository.kt | scoped video feed RPC, post_attachments, content_reports |
@@ -71,7 +84,7 @@ Product principles:
 | Groups and channels | GroupsScreen.kt, GroupRepository.kt, ChannelsScreen.kt, ChannelRepository.kt | conversations, conversation_members, group_invitations, broadcast_channel_settings |
 | Messaging and calls | MessagesScreen.kt, ChatScreen.kt, MessagingRepository.kt, PresenceRepository.kt, CallRepository.kt, MessagingReadReceiptPrivacySection.kt | conversations, conversation_members, messages, message_attachments, message_receipts, message_reactions, message_pins, message_stars, message_requests, call_sessions, call_participants, conversation_albums |
 | Notifications and push | NotificationsScreen.kt, NotificationsRepository.kt, NotificationPreferencesRepository.kt, NexoFirebaseMessagingService.kt | member_notifications, notification_preferences, conversation_notification_settings, user_devices, push_notification_queue |
-| Operations and updates | DiagnosticsRepository.kt, CallDiagnostics.kt, AppUpdateRepository.kt, SystemAnnouncementsRepository.kt | nexo_diagnostic_audit, nexo_system_announcements; publisher/push/call/expiry functions |
+| Security and operations | NexoMfaScreens.kt, NexoSecurityRepository.kt, NexoFirebaseMessagingService.kt, DiagnosticsRepository.kt, CallDiagnostics.kt, AppUpdateRepository.kt | auth.sessions, auth.mfa_factors, user_devices, nexo_security_events; MFA pre-request/RLS policies and call-session enforcement |
 
 ---
 
@@ -194,14 +207,21 @@ Work chronologically through these phases. Existing implementation is checked on
 - [x] Implement email registration, email/password login, email confirmation callback, password recovery and password update.
 - [x] Implement required registration fields, DOB validation, worldwide country list, phone number parsing and duplicate email/mobile checks.
 - [x] Restore authenticated Supabase sessions on app launch and keep users signed in until explicit logout.
-- [ ] Implement real mobile OTP registration and verification with provider, rate limits, expiry, resend cooldown and server-side verified-phone enforcement.
-- [ ] Keep mobile-number recovery unavailable while mobile OTP remains deferred; revisit both together only when the owner reopens phone authentication.
+- [ ] **DEFERRED BY OWNER — DO NOT IMPLEMENT until the owner explicitly reopens phone authentication.** Implement real mobile OTP registration and verification with provider, rate limits, expiry, resend cooldown and server-side verified-phone enforcement.
+- [ ] **DEFERRED BY OWNER — DO NOT IMPLEMENT until mobile OTP is reopened.** Keep mobile-number recovery unavailable while mobile OTP remains deferred; revisit both together only when the owner reopens phone authentication.
 - [x] Add an Android Keystore AES-GCM SessionManager with isolated encrypted session slots, encrypted saved-account metadata and transparent migration of the existing Supabase URL-scoped session.
 - [x] Add account management in Settings to add an account slot, switch saved accounts and remove saved sessions without deleting server-side account data.
 - [x] Serialize FCM device registration/removal with account switching and logout; require server confirmation before switching or clearing a registered device.
 - [x] Add a saved-account picker on the signed-out login screen so users can return to a previously saved account before signing into a newly added one.
 - [x] Implement secure multi-account add/switch/remove with encrypted local session storage and isolated account-scoped preferences.
-- [ ] Add supported two-factor authentication, active-session/device management, remote session revocation and security alerts.
+- [x] Implement opt-in Supabase Auth TOTP enrollment with QR provisioning, manual secret fallback, challenge verification, factor removal and backup authenticator enrollment.
+- [x] Gate authenticated app entry on Supabase Auth assurance level; fail closed when the MFA status check cannot be completed.
+- [x] Enforce verified-factor AAL2 at the database/API boundary using the PostgREST pre-request hook, covering direct table requests and SECURITY DEFINER RPCs; add matching Storage and Realtime restrictive RLS policies.
+- [x] Enforce current-session existence for authenticated PostgREST requests, Storage and Realtime; reject revoked/expired session JWTs before protected NEXO data access.
+- [x] Add active Supabase Auth session inventory, per-session revoke, current-session protection, refresh-token cascade revocation, linked push-device deactivation and security-event audit entries.
+- [x] Add registered notification-device listing/removal, sign-out-of-other-sessions action, and security alerts for new-device registration and revoked sessions.
+- [x] Enforce MFA assurance and active-session checks in the privileged nexo-call-session Edge Function before issuing call credentials.
+- [ ] Add automated integration tests for TOTP enrollment/challenge, AAL2 policy enforcement, individual session revocation and revoked-token rejection across PostgREST, Storage, Realtime and calling.
 - [x] Implement own/member profile data, avatar/cover upload, edit profile and basic privacy settings.
 - [x] Implement friend/follower/following lists, profile timeline, media gallery, photo albums and featured profile items.
 - [ ] Add profile lock, pinned posts and complete Friends/Photos/Videos/Reels/Details profile sections with consistent authorization.
@@ -398,6 +418,21 @@ Keep these unchecked until the owner or a designated tester actually exercises t
 - Connected picker selection to the account-switch flow already used by Settings. The account slot is activated before the app resumes the authenticated session, and existing auth/session restoration remains in place.
 - Build #749 / run 47279545708 succeeded for source commit 1b59323c09170346a48e3826e04b7e996f48baa7. Android compilation and the workflow's APK packaging/update publication steps passed.
 - Phase 1 checkboxes for encrypted session storage, account management, push isolation, signed-out account picker and secure multi-account add/switch/remove are now checked. The earlier explicit deferral of phone OTP remains in force; do not implement phone authentication or recovery until reopened by the owner.
+
+### 4 December 2026 — Phase 1 TOTP MFA, session management and security alerts — Build #771
+
+- Added `NexoMfaScreens.kt`: TOTP enrollment with QR/manual setup key, code verification, factor removal, backup authenticator enrollment and a sign-in challenge screen.
+- Updated `MainActivity.kt` to check Supabase Auth's current/next assurance levels before showing authenticated destinations. MFA verification is required when a verified factor exists; a failed security check fails closed. Push token sync and authenticated UI effects run only after the gate passes.
+- Added migrations `20261204002000_nexo_mfa_totp_and_aal_enforcement.sql` and `20261204002100_nexo_mfa_realtime_enforcement.sql`. The PostgREST pre-request hook protects direct requests and SECURITY DEFINER RPCs; restrictive RLS policies protect authenticated public tables, Storage objects and Realtime messages for enrolled users.
+- Added migration `20261204003000_nexo_security_devices_and_alerts.sql`: private security-event inbox, trusted notification-device registration alerts and an RPC to deactivate other devices.
+- Added migration `20261204004000_nexo_security_event_access.sql`: private, owner-scoped security event retrieval and read-state updates.
+- Added migration `20261204005000_nexo_per_session_management_and_revocation.sql`: link FCM registrations to Auth session IDs, enumerate current user's active Auth sessions, revoke an individual session, delete its refresh-token lineage, disable its associated push registration, record a security event, and reject revoked JWTs through PostgREST/Storage/Realtime checks.
+- Updated `nexo-call-session` to require AAL2 when the user has a verified factor and to verify that the Supabase Auth session still exists before privileged call lifecycle actions.
+- Added `NexoSecurityRepository.kt` and Settings UI for active login sessions, individual revocation, registered notification devices, bulk sign-out of other sessions, and security alerts.
+- Supabase live verification confirmed all five migrations applied, the authenticator role has `pgrst.db_pre_request=public.nexo_mfa_pre_request`, 17 existing public-table AAL2 restrictive policies plus Storage, Realtime and the security-event policy exist, and session/security RPCs are executable by authenticated users.
+- No SMS provider, paid infrastructure or new third-party service was introduced. Mobile-number OTP and recovery remain explicitly deferred by the owner.
+- GitHub Actions Build #771 / run 47285720034 succeeded for source commit `b9baeaca8482800b5a2a871ebbf671c07fc45833`; Kotlin compilation, ABI APK preparation and in-app update publication passed. App version: `0.2.3+771`.
+- Owner device acceptance remains pending by design. Next unblocked Phase 1 item: profile lock, pinned posts and the remaining profile sections; mobile OTP is deferred and must be skipped unless the owner reopens it.
 
 ### 4 December 2026 — Phase 1 encrypted multi-account session batch — Build #745
 
