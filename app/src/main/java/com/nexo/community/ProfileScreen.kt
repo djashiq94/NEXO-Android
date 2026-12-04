@@ -379,10 +379,7 @@ fun ProfileScreen(
                             memberUserId = member.id,
                             isOwnProfile = true
                         )
-                        "friends" -> Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(17.dp)
-                        ) {
+                        "friends" -> NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                             Column(
                                 modifier = Modifier.fillMaxWidth().padding(18.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
