@@ -247,6 +247,8 @@ Work chronologically through these phases. Existing implementation is checked on
   - [ ] Migrate the remaining profile, feed cards, groups, messaging, notifications, settings, discovery and legal screens to the shared surface, button, spacing, typography and divider components.
 - [x] Align mobile top bar, bottom navigation and drawer into one Facebook-inspired navigation system: top-bar Search/Messages/Alerts, bottom Home/Friends/Videos/Groups/Profile, and drawer Discover/Channels/Profile/Messages/Alerts/Settings. The obsolete duplicate `Tab.More` route remains removed by design.
 - [ ] Add adaptive tablet/foldable/landscape navigation and layout behavior.
+  - [x] Add a NavigationRail at widths of 600dp and above, hide the phone bottom bar in expanded layouts, and preserve Search/Messages/Alerts in the top bar.
+  - [ ] Add responsive content max-width/two-column layouts and foldable hinge/posture-aware behavior.
 - [ ] Add shared skeleton, empty, error, retry, confirmation, modal, snackbar/toast and media-loading patterns.
 - [ ] Add accessibility semantics, touch target, focus order, dynamic text scaling and contrast checks to the shared component system.
 - [x] Remove obsolete demo-only feed, post-card, avatar and placeholder screen composables from MainActivity.kt after confirming they had no active route references.
