@@ -494,3 +494,14 @@ Prior-history constraints reconfirmed: Firebase is already implemented and must 
 - First unfinished implementation priorities are Phase 1: complete shared design system/app shell/navigation, secure account switching, profile parity and security settings. Mobile OTP remains deferred by the owner's earlier instruction.
 - Device/runtime tests remain pending for the consolidated test round.
 
+
+
+### 4 December 2026 — Autonomous continuation resumed
+
+- Re-read the live README and continued from the first unchecked non-deferred Phase 1 item. The two phone-authentication tasks remain explicitly deferred and were skipped.
+- The remaining security-integration CI task requires a dedicated non-production Supabase account and four GitHub Actions secrets. The live test and workflow step already exist, but the connected GitHub interface does not expose Actions secret management. No dedicated non-production credentials were available in the retrieved project context. A test user was not created in the production Supabase project, and no paid Supabase branch was provisioned because that would introduce infrastructure cost. Keep this item unchecked and continue with other unblocked work.
+- Searched the retrievable Library for the separate Master Development Report; no NEXO report was found. Relevant prior conversation retrieval returned the continuation constraints but not the missing report. The live README and repository remain the source of truth; no historical implementation details were invented.
+- Inspected GitHub Actions Build #839 / run 47295501674. It failed during Kotlin compilation because MainActivity.kt contained one extra closing brace at line 1415. Removed the unmatched brace in commit 838dcebd05eba7120a84ceb429396e4161d18671; a new integration run was started.
+- Extracted the owner-only profile pin menu item into NexoProfilePinAction.kt and integrated it into the existing post menu. Added an injectable member-Reels page loader so the profile Reels empty/error states can be tested without live network data. Added Compose UI coverage for owner pin/unpin, non-owner pin-action absence, own-profile Reels empty state and other-member Reels empty state.
+- Profile UI test batch commit: 0191b906987d690ba4a7960549e13fe6423bf46a. GitHub Actions Build #843 / run 47298277394 is still running; do not mark the UI test subtask complete until emulator tests and the full build pass.
+- Live owner/friend/non-friend/blocked-user acceptance remains a separate owner/device test and must stay unchecked until exercised with dedicated test accounts.
