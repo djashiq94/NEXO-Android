@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ExitToApp
@@ -19,6 +20,8 @@ import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
@@ -26,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import coil.compose.AsyncImage
 import java.io.ByteArrayOutputStream
 import kotlin.math.max
 
@@ -72,6 +76,7 @@ fun GroupsScreen(
 ) {
     val scope = rememberCoroutineScope()
     var groups by remember { mutableStateOf<List<NexoGroupSummary>>(emptyList()) }
+    var groupPhotoUrls by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var invitations by remember { mutableStateOf<List<NexoGroupInvitation>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var working by remember { mutableStateOf(false) }
@@ -95,6 +100,24 @@ fun GroupsScreen(
     }
 
     LaunchedEffect(Unit) { refresh() }
+
+    // Group avatar paths are private. Resolve short-lived URLs only after the
+    // member's active membership has been confirmed by GroupRepository.
+    LaunchedEffect(groups.map { it.conversation.id to it.conversation.avatarPath }) {
+        val signed = mutableMapOf<String, String>()
+        groups.forEach { group ->
+            val path = group.conversation.avatarPath?.takeIf { it.isNotBlank() }
+                ?: return@forEach
+            try {
+                GroupRepository.getMyGroupAvatarSignedUrl(group.conversation.id, path)
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { signed[group.conversation.id] = it }
+            } catch (_: Exception) {
+                // Keep the branded initials/icon fallback when a photo is unavailable.
+            }
+        }
+        groupPhotoUrls = signed
+    }
 
     LaunchedEffect(openInvitationsInitially) {
         if (openInvitationsInitially) {
@@ -141,11 +164,42 @@ fun GroupsScreen(
                             Card(shape = RoundedCornerShape(18.dp)) {
                                 Column(Modifier.padding(14.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Default.Groups, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(36.dp))
-                                        Spacer(Modifier.width(10.dp))
+                                        val avatarUrl = groupPhotoUrls[group.conversation.id]
+                                        if (avatarUrl != null) {
+                                            AsyncImage(
+                                                model = avatarUrl,
+                                                contentDescription = "${group.conversation.title ?: "Group"} photo",
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.size(54.dp).clip(CircleShape)
+                                            )
+                                        } else {
+                                            Surface(
+                                                modifier = Modifier.size(54.dp),
+                                                shape = CircleShape,
+                                                color = MaterialTheme.colorScheme.primaryContainer
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Icon(
+                                                        Icons.Default.Groups,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                        modifier = Modifier.size(29.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        Spacer(Modifier.width(12.dp))
                                         Column(Modifier.weight(1f)) {
-                                            Text(group.conversation.title ?: "Untitled group", fontWeight = FontWeight.SemiBold)
-                                            Text("${group.memberCount} members · ${group.myRole.replaceFirstChar { it.uppercase() }}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(
+                                                group.conversation.title ?: "Untitled group",
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1
+                                            )
+                                            Text(
+                                                "${group.memberCount} members · ${group.myRole.replaceFirstChar { it.uppercase() }}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
                                         }
                                         IconButton(onClick = { leaveTarget = group }) { Icon(Icons.Default.ExitToApp, "Leave group") }
                                     }
