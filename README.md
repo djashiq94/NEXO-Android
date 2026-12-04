@@ -7,10 +7,10 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Last audited source feature commit: 06f5325710039bd507d5d929ce5a799eae4de288
-- Latest README-only commit before this rewrite: ec22794940f50e56e9d3f2ce0cc830d4637798db
-- Latest verified Android build for the audited feature commit: GitHub Actions Build #717, run 47270781709, conclusion success, 4 December 2026. The documentation-only README commit is excluded from the Android workflow by paths-ignore.
-- App version produced by the workflow convention: 0.2.3+717. Confirm the published manifest/artifact before treating external distribution as independently verified.
+- Latest source implementation commit: 64abf9c189450e13deb4931bc5bc0eebe944c878
+- Latest README-only update: fd84359f5fb7643335c7a50dfe0b756427823c5a
+- Latest verified Android build: GitHub Actions Build #724, run 47275044272, conclusion success, 4 December 2026, for source commit 64abf9c189450e13deb4931bc5bc0eebe944c878. README-only commits are excluded from the Android workflow by paths-ignore.
+- App version produced by Build #724: 0.2.3+724. Workflow confirms ABI APK preparation and in-app update publication succeeded.
 
 ---
 
@@ -200,13 +200,14 @@ Work chronologically through these phases. Existing implementation is checked on
 - [x] Implement own/member profile data, avatar/cover upload, edit profile and basic privacy settings.
 - [x] Implement friend/follower/following lists, profile timeline, media gallery, photo albums and featured profile items.
 - [ ] Add profile lock, pinned posts and complete Friends/Photos/Videos/Reels/Details profile sections with consistent authorization.
+- [x] Create the first shared NEXO theme foundation with semantic colors, spacing/radius tokens, Material 3 light/dark schemes, section headers, cards and loading/empty/error primitives in NexoDesignSystem.kt.
 - [ ] Extract a shared NEXO design system: semantic color tokens, typography, spacing, shapes, elevations, surfaces, buttons, avatars, dividers and common state components.
 - [ ] Migrate the app shell and every existing screen to shared design tokens without changing backend behavior.
 - [ ] Redesign the mobile top bar, bottom navigation and drawer as one coherent Facebook-inspired navigation system; correct the More route and keep Messages/Alerts/Search reachable.
 - [ ] Add adaptive tablet/foldable/landscape navigation and layout behavior.
 - [ ] Add shared skeleton, empty, error, retry, confirmation, modal, snackbar/toast and media-loading patterns.
 - [ ] Add accessibility semantics, touch target, focus order, dynamic text scaling and contrast checks to the shared component system.
-- [ ] Remove obsolete demo-only feed composables from MainActivity.kt after confirming no active references.
+- [x] Remove obsolete demo-only feed, post-card, avatar and placeholder screen composables from MainActivity.kt after confirming they had no active route references.
 - [ ] Add unit/UI test scaffolding for auth state, routing, shared components and profile privacy behavior.
 
 ### Phase 2 — News Feed, Composer, Reactions, Comments & Stories
@@ -379,6 +380,16 @@ Keep these unchecked until the owner or a designated tester actually exercises t
 ## 8. Session log
 
 ### 4 December 2026 — Full Facebook + Messenger parity audit and master plan
+
+### 4 December 2026 — Phase 1 shared design foundation and first integration build
+
+- Added app/src/main/java/com/nexo/community/NexoDesignSystem.kt with shared semantic NEXO colors, spacing/radius tokens, light/dark Material 3 theme, reusable section header/card and loading/empty/retryable-error components.
+- MainActivity.kt now uses NexoTheme(darkMode = dark) so the app shell and all screens inherit one central theme.
+- GroupsScreen.kt now uses shared section-header, loading, empty and retryable-error components while preserving its existing group repository and actions.
+- Removed unused demo-only DemoPost/FeedScreen/PostCard/Avatar/SimpleScreen code from MainActivity.kt after confirming there were no active references; the active Home route remains LiveFeedScreen.
+- Source batch commit: 64abf9c189450e13deb4931bc5bc0eebe944c878.
+- GitHub Actions Build #724 / run 47275044272 succeeded. APK compilation, ABI packaging and in-app update publication steps all succeeded. Version convention: 0.2.3+724.
+- The shared design-system foundation is complete; full migration of every screen, typography/component tokens, adaptive navigation, account switching and the remaining Phase 1 items are still open.
 
 - Re-scanned the live main branch recursively: 153 tracked files; reviewed the core app shell, auth, feed, posts, stories, short videos, profiles, friend/discovery, groups, channels, messaging, calls, notifications, settings, privacy, build workflow, migrations and live public-table inventory.
 - Identified the explicit mobile OTP and mobile recovery limitations in AuthScreen.kt.
