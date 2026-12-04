@@ -226,7 +226,8 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Extract and Deno-test the calling Edge Function's fail-closed MFA gate and active-session gate.
   - [x] Add a rollback-only SQL integration suite for live-session rejection, current-session revocation protection, least-privilege session RPC grants, and restrictive MFA/session policies on public, Storage and Realtime surfaces; executed successfully against the connected Supabase project.
   - [x] Add a live Supabase integration test that enrolls/verifies TOTP, checks AAL1 rejection by PostgREST/Storage/calling, challenges to AAL2, revokes a second session and verifies rejection of its still-unexpired token.
-  - [ ] Configure a dedicated non-production Supabase test account in GitHub Actions Secrets (NEXO_SECURITY_TEST_SUPABASE_URL, NEXO_SECURITY_TEST_PUBLISHABLE_KEY, NEXO_SECURITY_TEST_EMAIL, NEXO_SECURITY_TEST_PASSWORD) and run the live integration test in CI. Realtime private-channel publish/subscribe runtime coverage remains to be added; SQL confirms the restrictive Realtime policy is present.
+  - [x] Extend the live integration test to verify Realtime presence subscription/publish succeeds at AAL2 and fails for AAL1 and revoked sessions; also verify revoked Storage and calling access are rejected.
+  - [ ] Configure a dedicated non-production Supabase test account in GitHub Actions Secrets (NEXO_SECURITY_TEST_SUPABASE_URL, NEXO_SECURITY_TEST_PUBLISHABLE_KEY, NEXO_SECURITY_TEST_EMAIL, NEXO_SECURITY_TEST_PASSWORD) and run the live integration test in CI.
 - [x] Implement own/member profile data, avatar/cover upload, edit profile and basic privacy settings.
 - [x] Implement friend/follower/following lists, profile timeline, media gallery, photo albums and featured profile items.
 - [ ] Add profile lock, pinned posts and complete Friends/Photos/Videos/Reels/Details profile sections with consistent authorization.
