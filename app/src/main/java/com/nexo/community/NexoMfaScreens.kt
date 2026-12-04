@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -430,5 +431,240 @@ fun NexoMfaCheckFailedScreen(onRetry: () -> Unit, onSignOut: () -> Unit) {
         )
         Button(onClick = onRetry) { Text("Retry security check") }
         OutlinedButton(onClick = onSignOut) { Text("Sign out") }
+    }
+}
+
+
+/** Registered push devices and server-backed security alerts. */
+@Composable
+fun NexoDeviceSecuritySection() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var devices by remember { mutableStateOf<List<NexoRegisteredDevice>>(emptyList()) }
+    var events by remember { mutableStateOf<List<NexoSecurityEvent>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var deviceToRemove by remember { mutableStateOf<NexoRegisteredDevice?>(null) }
+    var confirmSignOutOthers by remember { mutableStateOf(false) }
+    val currentDeviceId = NexoPushManager.currentRegisteredDeviceId(context)
+
+    suspend fun refresh() {
+        devices = NexoSecurityRepository.loadDevices()
+        events = NexoSecurityRepository.loadSecurityEvents()
+        loading = false
+    }
+
+    LaunchedEffect(NexoSupabase.activeAccountSlotId()) {
+        loading = true
+        error = null
+        try {
+            refresh()
+        } catch (e: Exception) {
+            error = e.message ?: "Could not load device security information."
+            loading = false
+        }
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("Devices and sessions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(
+                "Registered notification devices are listed below. Removing a device stops NEXO push notifications on it; use the session action to revoke other logins.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            if (loading) {
+                CircularProgressIndicator(modifier = Modifier.size(22.dp))
+            } else if (devices.isEmpty()) {
+                Text("No registered notification devices.")
+            } else {
+                devices.forEach { device ->
+                    androidx.compose.material3.HorizontalDivider()
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            val name = device.deviceName?.takeIf { it.isNotBlank() } ?: "Unknown device"
+                            Text(name, fontWeight = FontWeight.Medium)
+                            Text(
+                                listOfNotNull(
+                                    device.platform.uppercase(),
+                                    device.appVersion?.takeIf { it.isNotBlank() }?.let { "App $it" },
+                                    if (device.deviceId == currentDeviceId) "This device" else null
+                                ).joinToString(" • "),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                if (device.isActive) "Push notifications active • Last seen " + device.lastSeenAt
+                                else "Push notifications disabled • Last seen " + device.lastSeenAt,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        TextButton(
+                            onClick = { deviceToRemove = device },
+                            enabled = !busy && device.isActive
+                        ) { Text("Remove") }
+                    }
+                }
+            }
+
+            Button(
+                onClick = { confirmSignOutOthers = true },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !busy && devices.isNotEmpty()
+            ) {
+                if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                else Text("Sign out of other sessions")
+            }
+            Text(
+                "Supabase revokes other refresh-token sessions. Previously issued access tokens can remain valid until their normal expiry. Other registered push devices are disabled as part of this action.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            androidx.compose.material3.HorizontalDivider()
+            Text("Security alerts", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            if (!loading && events.isEmpty()) {
+                Text("No recent security alerts.")
+            }
+            events.forEach { event ->
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        if (event.eventType == "new_device_registered") "New device registered" else "Account security activity",
+                        fontWeight = FontWeight.Medium,
+                        color = if (event.readAt == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        listOfNotNull(
+                            event.deviceName?.takeIf { it.isNotBlank() },
+                            event.platform?.uppercase(),
+                            event.appVersion?.takeIf { it.isNotBlank() }?.let { "App $it" }
+                        ).joinToString(" • ").ifBlank { "A device was added to this account." },
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(event.createdAt, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (event.readAt == null) {
+                        TextButton(
+                            onClick = {
+                                scope.launch {
+                                    try {
+                                        NexoSecurityRepository.markSecurityEventRead(event.eventId)
+                                        events = NexoSecurityRepository.loadSecurityEvents()
+                                    } catch (e: Exception) {
+                                        error = e.message ?: "Could not update this alert."
+                                    }
+                                }
+                            }
+                        ) { Text("Mark as read") }
+                    }
+                }
+            }
+
+            message?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            OutlinedButton(
+                onClick = {
+                    scope.launch {
+                        loading = true
+                        error = null
+                        try {
+                            refresh()
+                        } catch (e: Exception) {
+                            error = e.message ?: "Could not refresh device security information."
+                            loading = false
+                        }
+                    }
+                },
+                enabled = !busy && !loading
+            ) { Text("Refresh devices and alerts") }
+        }
+    }
+
+    deviceToRemove?.let { device ->
+        AlertDialog(
+            onDismissRequest = { if (!busy) deviceToRemove = null },
+            title = { Text("Remove notification device?") },
+            text = {
+                Text("NEXO will stop sending push notifications to " + (device.deviceName ?: "this device") + ". This does not sign the account out of that device.")
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !busy,
+                    onClick = {
+                        scope.launch {
+                            busy = true
+                            error = null
+                            message = null
+                            try {
+                                val removed = NexoSecurityRepository.removeDevice(device.deviceId)
+                                check(removed) { "That device could not be removed. Refresh the list and try again." }
+                                NexoPushManager.clearLocalDeviceIdIfMatches(context, device.deviceId)
+                                deviceToRemove = null
+                                refresh()
+                                message = "Push notifications were disabled for that device."
+                            } catch (e: Exception) {
+                                error = e.message ?: "Could not remove that device."
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    }
+                ) { Text("Remove device") }
+            },
+            dismissButton = {
+                TextButton(onClick = { deviceToRemove = null }, enabled = !busy) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (confirmSignOutOthers) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) confirmSignOutOthers = false },
+            title = { Text("Sign out of other sessions?") },
+            text = {
+                Text("NEXO will revoke other Supabase refresh-token sessions and disable push notifications on other registered devices. This device stays signed in. Previously issued access tokens may remain valid until they expire.")
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !busy,
+                    onClick = {
+                        scope.launch {
+                            busy = true
+                            error = null
+                            message = null
+                            try {
+                                val result = NexoPushManager.signOutOtherSessions(context.applicationContext)
+                                confirmSignOutOthers = false
+                                refresh()
+                                message = if (result.otherDevicesDeactivated) {
+                                    "Other login sessions were revoked and other push devices were disabled."
+                                } else {
+                                    "Other login sessions were revoked, but some push-device registrations could not be disabled. Review the device list."
+                                }
+                            } catch (e: Exception) {
+                                error = e.message ?: "Could not revoke other sessions."
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    }
+                ) { Text("Sign out other sessions") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmSignOutOthers = false }, enabled = !busy) { Text("Cancel") }
+            }
+        )
     }
 }
