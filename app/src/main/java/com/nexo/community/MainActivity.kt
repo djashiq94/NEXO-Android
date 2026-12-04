@@ -591,24 +591,43 @@ private fun NexoApp(
         }
     }
 
+    // Familiar, restrained social-network surfaces: white cards on a soft
+    // neutral canvas, with NEXO blue as the primary interaction color.
     val colorScheme = if (dark) {
         darkColorScheme(
-            primary = Color(0xFF9CB8FF),
-            secondary = Color(0xFFC3A9FF),
-            background = Color(0xFF10131B),
-            surface = Color(0xFF191E29)
+            primary = Color(0xFF4599FF),
+            secondary = Color(0xFFB0B3B8),
+            tertiary = Color(0xFF57C7C2),
+            background = Color(0xFF18191A),
+            surface = Color(0xFF242526),
+            surfaceVariant = Color(0xFF3A3B3C),
+            onBackground = Color(0xFFE4E6EB),
+            onSurface = Color(0xFFE4E6EB),
+            onSurfaceVariant = Color(0xFFB0B3B8)
         )
     } else {
         lightColorScheme(
-            primary = NexoBlue,
-            secondary = NexoPurple,
+            primary = Color(0xFF0866FF),
+            secondary = Color(0xFF65676B),
             tertiary = NexoTeal,
-            background = Color(0xFFF6F7FB),
-            surface = Color.White
+            background = Color(0xFFF0F2F5),
+            surface = Color.White,
+            surfaceVariant = Color(0xFFE4E6EB),
+            onBackground = Color(0xFF1C1E21),
+            onSurface = Color(0xFF1C1E21),
+            onSurfaceVariant = Color(0xFF65676B)
         )
     }
 
-    MaterialTheme(colorScheme = colorScheme) {
+    val nexoShapes = Shapes(
+        extraSmall = RoundedCornerShape(4.dp),
+        small = RoundedCornerShape(8.dp),
+        medium = RoundedCornerShape(12.dp),
+        large = RoundedCornerShape(16.dp),
+        extraLarge = RoundedCornerShape(20.dp)
+    )
+
+    MaterialTheme(colorScheme = colorScheme, shapes = nexoShapes) {
 
         when {
 
@@ -673,8 +692,11 @@ private fun NexoApp(
                             legalDocument == null &&
                             !editingPrivacySettings
                         ) {
-                            NavigationBar {
-                                listOf(Tab.Home, Tab.Videos, Tab.Friends, Tab.Messages, Tab.Groups, Tab.Profile).forEach { tab ->
+                            NavigationBar(
+                                containerColor = MaterialTheme.colorScheme.surface,
+                                tonalElevation = 2.dp
+                            ) {
+                                listOf(Tab.Home, Tab.Friends, Tab.Videos, Tab.Groups, Tab.Profile).forEach { tab ->
                                     NavigationBarItem(
                                         selected = tab != Tab.More && selected == tab,
                                         onClick = {
@@ -1435,106 +1457,124 @@ private fun NexoTopBar(
     onNavigate: (Tab) -> Unit,
     onThemeToggle: () -> Unit
 ) {
-    Row(
-        Modifier
+    Column(
+        modifier = Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 18.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.nexo_logo),
-            contentDescription = "NEXO logo",
+        Row(
             modifier = Modifier
-                .size(42.dp)
-                .clip(RoundedCornerShape(12.dp)),
-            contentScale = ContentScale.Crop
-        )
-
-        Spacer(Modifier.width(10.dp))
-
-        Column(Modifier.weight(1f)) {
+                .fillMaxWidth()
+                .height(58.dp)
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.nexo_logo),
+                contentDescription = "NEXO",
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape),
+                contentScale = ContentScale.Crop
+            )
+            Spacer(Modifier.width(8.dp))
             Text(
                 "NEXO",
+                modifier = Modifier.weight(1f),
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = 21.sp,
-                color = MaterialTheme.colorScheme.onSurface,
-                letterSpacing = 1.sp
+                fontSize = 25.sp,
+                color = MaterialTheme.colorScheme.primary,
+                letterSpacing = (-0.6).sp
             )
 
-            Text(
-                "Your World. Your People.",
-                fontSize = 10.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+            IconButton(onClick = onSearch) {
+                Icon(
+                    Icons.Default.Search,
+                    contentDescription = "Search NEXO",
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
 
-        IconButton(onClick = onThemeToggle) {
-            Icon(
-                if (dark) Icons.Default.LightMode
-                else Icons.Default.DarkMode,
-                contentDescription = "Toggle appearance"
-            )
-        }
+            IconButton(onClick = { onNavigate(Tab.Messages) }) {
+                Icon(
+                    Icons.Default.Chat,
+                    contentDescription = "Messages",
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
 
-        IconButton(onClick = onSearch) {
-            Icon(Icons.Default.Search, contentDescription = "Search and discover")
-        }
-
-        // Facebook-style notification shortcut: keep Alerts visible in the
-        // top app bar and show the unread count on the bell, not on More.
-        Box {
-            IconButton(onClick = { onNavigate(Tab.Notifications) }) {
-                Box {
-                    Icon(
-                        Icons.Default.Notifications,
-                        contentDescription = if (notificationUnreadCount > 0L) {
-                            "Notifications, $notificationUnreadCount unread"
-                        } else {
-                            "Notifications"
-                        }
-                    )
-                    if (notificationUnreadCount > 0L) {
-                        Badge(modifier = Modifier.align(Alignment.TopEnd)) {
-                            Text(
-                                if (notificationUnreadCount > 99L) {
-                                    "99+"
-                                } else {
-                                    notificationUnreadCount.toString()
-                                }
-                            )
+            Box {
+                IconButton(onClick = { onNavigate(Tab.Notifications) }) {
+                    Box {
+                        Icon(
+                            Icons.Default.Notifications,
+                            contentDescription = if (notificationUnreadCount > 0L) {
+                                "Notifications, $notificationUnreadCount unread"
+                            } else {
+                                "Notifications"
+                            },
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                        if (notificationUnreadCount > 0L) {
+                            Badge(modifier = Modifier.align(Alignment.TopEnd)) {
+                                Text(
+                                    if (notificationUnreadCount > 99L) "99+"
+                                    else notificationUnreadCount.toString()
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
 
-        Box {
-            IconButton(onClick = { onMoreMenuExpandedChange(true) }) {
-                Icon(Icons.Default.MoreVert, contentDescription = "More options")
-            }
-            DropdownMenu(
-                expanded = moreMenuExpanded,
-                onDismissRequest = { onMoreMenuExpandedChange(false) }
-            ) {
-                DropdownMenuItem(
-                    text = { Text("Discover people") },
-                    leadingIcon = { Icon(Icons.Default.Explore, null) },
-                    onClick = { onNavigate(Tab.Discover) }
-                )
-                DropdownMenuItem(
-                    text = { Text("Broadcast channels") },
-                    leadingIcon = { Icon(Icons.Default.Groups, null) },
-                    onClick = { onNavigate(Tab.Channels) }
-                )
-                HorizontalDivider()
-                DropdownMenuItem(
-                    text = { Text("Settings & privacy") },
-                    leadingIcon = { Icon(Icons.Default.Settings, null) },
-                    onClick = { onNavigate(Tab.Settings) }
-                )
+            Box {
+                IconButton(onClick = { onMoreMenuExpandedChange(true) }) {
+                    Icon(
+                        Icons.Default.MoreVert,
+                        contentDescription = "Menu",
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                DropdownMenu(
+                    expanded = moreMenuExpanded,
+                    onDismissRequest = { onMoreMenuExpandedChange(false) }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Discover people") },
+                        leadingIcon = { Icon(Icons.Default.Explore, null) },
+                        onClick = { onNavigate(Tab.Discover) }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Broadcast channels") },
+                        leadingIcon = { Icon(Icons.Default.Groups, null) },
+                        onClick = { onNavigate(Tab.Channels) }
+                    )
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text(if (dark) "Switch to light mode" else "Switch to dark mode") },
+                        leadingIcon = {
+                            Icon(
+                                if (dark) Icons.Default.LightMode else Icons.Default.DarkMode,
+                                contentDescription = null
+                            )
+                        },
+                        onClick = {
+                            onThemeToggle()
+                            onMoreMenuExpandedChange(false)
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Settings & privacy") },
+                        leadingIcon = { Icon(Icons.Default.Settings, null) },
+                        onClick = { onNavigate(Tab.Settings) }
+                    )
+                }
             }
         }
+        HorizontalDivider(
+            thickness = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+        )
     }
 }
 
