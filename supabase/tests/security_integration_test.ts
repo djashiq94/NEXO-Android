@@ -14,10 +14,13 @@ function jwtSessionId(accessToken: string): string {
   return decoded.session_id;
 }
 
+type SecurityTestClient = ReturnType<typeof createClient>;
+type SecurityTestChannel = ReturnType<SecurityTestClient["channel"]>;
+
 async function subscribeToOwnPresence(
-  client: ReturnType<typeof createClient>,
+  client: SecurityTestClient,
   userId: string,
-): Promise<{ channel: ReturnType<typeof client.channel>; status: string }> {
+): Promise<{ channel: SecurityTestChannel; status: string }> {
   const channel = client.channel(`nexo:presence:${userId}`, {
     config: { private: true },
   });
