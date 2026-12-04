@@ -1044,79 +1044,71 @@ fun OtherUserProfileScreen(
 
                         Spacer(Modifier.height(9.dp))
 
-                        // Message button
-                        Button(
-                            onClick = {
-                                openMessageConversation()
-                            },
+                        // Keep the two most common relationship actions together.
+                        // Follow remains independent from friendship.
+                        Row(
                             modifier = Modifier.fillMaxWidth(),
-                            enabled = !isBlockedByMe && !isMessagingLoading && !isActionLoading,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF16A6A1)
-                            )
+                            horizontalArrangement = Arrangement.spacedBy(9.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            if (isMessagingLoading) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(19.dp),
-                                    color = Color.White,
-                                    strokeWidth = 2.dp
+                            Button(
+                                onClick = { openMessageConversation() },
+                                modifier = Modifier.weight(1f),
+                                enabled = !isBlockedByMe && !isMessagingLoading && !isActionLoading,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF16A6A1)
                                 )
-                                Spacer(Modifier.width(9.dp))
-                                Text("Opening conversation...")
-                            } else {
-                                Icon(
-                                    Icons.Default.Chat,
-                                    contentDescription = null
-                                )
-                                Spacer(Modifier.width(9.dp))
-                                Text("Message")
-                            }
-                        }
-
-                        Spacer(Modifier.height(9.dp))
-
-                        // Follow is independent from friendship.
-                        if (member.isFollowing) {
-                            OutlinedButton(
-                                onClick = { unfollowMember() },
-                                modifier = Modifier.fillMaxWidth(),
-                                enabled = !isBlockedByMe && !isActionLoading && !isMessagingLoading
                             ) {
-                                Text("Unfollow")
-                            }
-                        } else {
-                            OutlinedButton(
-                                onClick = { followMember() },
-                                modifier = Modifier.fillMaxWidth(),
-                                enabled = !isBlockedByMe && !isActionLoading && !isMessagingLoading
-                            ) {
-                                Text("Follow")
-                            }
-                        }
-
-                        OutlinedButton(
-                            onClick = {
-                                if (isBlockedByMe) {
-                                    updateMemberBlockStatus(false)
+                                if (isMessagingLoading) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        color = Color.White,
+                                        strokeWidth = 2.dp
+                                    )
                                 } else {
-                                    showBlockDialog = true
+                                    Icon(Icons.Default.Chat, contentDescription = null)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Message")
                                 }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = !isActionLoading && !isMessagingLoading
-                        ) {
-                            Text(
-                                if (isBlockedByMe) "Unblock member" else "Block member",
-                                color = MaterialTheme.colorScheme.error
-                            )
+                            }
+
+                            OutlinedButton(
+                                onClick = {
+                                    if (member.isFollowing) unfollowMember() else followMember()
+                                },
+                                modifier = Modifier.weight(1f),
+                                enabled = !isBlockedByMe && !isActionLoading && !isMessagingLoading
+                            ) {
+                                Text(if (member.isFollowing) "Following" else "Follow")
+                            }
                         }
 
-                        OutlinedButton(
-                            onClick = { updateMemberRestrictionStatus(!isRestrictedByMe) },
+                        Spacer(Modifier.height(4.dp))
+
+                        // Safety and moderation controls are intentionally secondary.
+                        Row(
                             modifier = Modifier.fillMaxWidth(),
-                            enabled = !isActionLoading && !isMessagingLoading && !isBlockedByMe
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(if (isRestrictedByMe) "Remove restriction" else "Restrict member")
+                            TextButton(
+                                onClick = {
+                                    if (isBlockedByMe) updateMemberBlockStatus(false)
+                                    else showBlockDialog = true
+                                },
+                                enabled = !isActionLoading && !isMessagingLoading
+                            ) {
+                                Text(
+                                    if (isBlockedByMe) "Unblock" else "Block",
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                            TextButton(
+                                onClick = { updateMemberRestrictionStatus(!isRestrictedByMe) },
+                                enabled = !isActionLoading && !isMessagingLoading && !isBlockedByMe
+                            ) {
+                                Text(if (isRestrictedByMe) "Remove restriction" else "Restrict")
+                            }
                         }
 
                         if (isRestrictedByMe) {
