@@ -26,6 +26,77 @@ Android-first community platform built with Kotlin, Jetpack Compose and Supabase
 9. Do not weaken RLS or broaden table grants just to make a client request work. Audit authorization at the database boundary.
 10. **After every successful GitHub Actions workflow build, update this README before moving to the next implementation step.** Record the workflow run number and result, commit/branch, app version, every change/addition included in that build, migrations/backend changes and verification evidence, known limitations, runtime tests still pending, and the complete remaining/future plan. Never label planned or unverified work as completed. If a build fails, record the failure and fix; do not publish a success entry.
 
+## NEXO full-app redesign — Facebook-like experience (owner-approved, 4 December 2026)
+
+**Product direction:** The entire NEXO app—not only Home and Profile—must feel as familiar, clear and easy to use as Facebook. Use Facebook as the product-wide usability reference for information architecture, navigation, screen hierarchy, interaction patterns and visual density. Preserve NEXO's own brand name, approved logo/emblem, original assets, community identity and blue/purple/teal palette. Do not use Facebook logos, trademarks, proprietary artwork or copy its source code.
+
+This is a full-app redesign layered over the existing NEXO product. It is not a backend rewrite. Keep all existing accounts, data, tables, RPCs, storage buckets, Edge Functions, privacy decisions and authorization rules. Where a screen is already functional, redesign its presentation and interaction without removing its capability. A control must not be displayed as functional unless its action is implemented.
+
+### Product-wide experience principles
+
+- **Familiar social-network structure:** compact top app bar, direct access to search, messages and notifications, a clear five-item primary navigation, and a full secondary-destination drawer/menu.
+- **Consistent visual language:** restrained surfaces, readable type hierarchy, predictable spacing, familiar icon placement, clear dividers, consistent card and sheet styles, and appropriately sized touch targets.
+- **Fast and scannable:** compact headers and composers, clear content grouping, feed-first layouts, concise labels, progressive disclosure for secondary actions, and no unnecessary oversized cards.
+- **Identity and continuity:** the same navigation model, back behavior, loading/error/empty states, menus, dialogs, profile identity and interaction conventions across all modules.
+- **Inclusive and responsive:** Android small-screen support, accessibility labels, readable contrast, scalable text, keyboard-safe forms, and light/dark themes that respect device settings and the existing user override.
+- **Privacy by default:** every redesigned screen continues to use the existing audience checks, signed media URLs, block/restrict rules, group membership rules, message permissions and backend authorization. Never reveal private content merely to make a screen look populated.
+- **No fake parity:** identify unsupported capabilities honestly. Do not add dead buttons, pretend online indicators, sample user content in production, or claim runtime verification from a successful compile.
+
+### Target app structure and navigation
+
+**Primary navigation (five destinations):**
+1. **Home** — personalized feed, Stories, composer, friends/online shortcuts and feed filters.
+2. **Friends** — friend requests, suggestions/discovery, friend list and relationship management.
+3. **Videos** — vertical short-video experience with For You/Friends/Following, creator links and content actions.
+4. **Groups** — joined groups, discovery, invitations and group creation.
+5. **Profile** — signed-in member profile, timeline, photos/albums, featured content and profile settings entry.
+
+**Compact top app bar:** NEXO identity, Search, Messages and Notifications, with clear unread badges where supported. Search, messages and notifications remain one-tap destinations.
+
+**Secondary navigation drawer/menu:** profile/account shortcuts; Creator Dashboard; Saved; Memories; Events; Pages/channels where already supported; Albums/media; Settings & Privacy; Help & Support; and administrative tools only for authorized platform administrators. Organize longer lists into labeled/expandable groups. Keep secondary destinations out of the five-item primary navigation.
+
+### Full redesign work plan
+
+| Phase | Screens / scope | Target experience and implementation work | Exit criteria |
+|---|---|---|---|
+| 0. Foundation and design system | Theme, typography, colors, shapes, spacing, shared controls, app shell | Establish reusable NEXO social design tokens and shared components; compact header; primary navigation; secondary drawer; consistent badges, cards, tabs, dialogs, sheets, buttons, empty/loading/error states. | Navigation destinations are correct; device theme/user override works; existing routes and state restoration remain intact; build green. |
+| 1. Home and feed | Home, composer, Stories, friends/online strip, feed filters, post cards, comments, reactions, share/repost | Familiar feed hierarchy; compact "Create post" composer; horizontal Stories; quick friend entry; clear For You/Latest/Friends/Following/Favorites filters; readable post author/header/content/media/actions; accessible overflow menus and comment entry. | All existing post, media, audience, reaction, comment, share, repost, report and feed-preference behavior is preserved; build and backend checks pass. |
+| 2. Profiles and relationships | Own profile, other-member profile, edit profile, friends/followers/following, requests, discovery | Familiar cover-photo/avatar identity block, name/bio, relationship/action buttons, profile tabs, timeline, photos/albums, featured content, mutual/social context only when authorized; consistent friend and follow flows. | Own/other profile privacy, audiences, relationship actions, media access and navigation remain enforced for two accounts. |
+| 3. Search and discovery | Global search, people, posts, groups, content discovery | One consistent search entry point, categorized results, filters, recent searches only where supported, profile/post/group result cards, safe empty/error states. | Search routes to exact authorized result; no private profile/post/group data leakage. |
+| 4. Stories and short videos | Story creation/viewer/archive if supported; Videos/Reels feed and creator pages | Familiar full-screen story progression and controls; clear story creation entry; vertical video paging, creator identity, reactions/comments/share/report and lifecycle-safe playback. | Media playback, expiration, audience rules, navigation and lifecycle verified; no autoplay outside intended active page. |
+| 5. Messaging and calls | Inbox, message requests, direct/group conversations, attachments, shared albums, call entry/in-call screens | Messenger-inspired inbox and conversation hierarchy; clear composer, reply context, receipts, attachments, typing and conversation options; hide message actions until 500 ms long-press; contextual actions only when permitted. Preserve the existing call provider UI and security boundaries. | Existing message, request, block/restrict, disappearing-message, attachment and call behavior preserved; long-press/action permissions verified. E2EE remains unclaimed until independently implemented and audited. |
+| 6. Groups and communities | Group discovery, group home, discussions, members, invites, admin/moderator tools | Familiar group cover/header, joined/member context, group feed, pinned/featured information where supported, member list, invitations and role-specific actions. | Membership, privacy, invite and role matrix remains enforced; unauthorized actions denied. |
+| 7. Notifications and activity | Notification list, filters, unread state, preferences, deep links | Clear activity center with actor/context, grouping, unread styling, actionable deep links, preferences and quiet hours. | Every displayed notification opens the correct authorized target; badge/list/realtime/push behavior tested. |
+| 8. Events and participation | Event discovery, event details, create/edit, invitees, RSVP, calendar/map | Familiar event cards and details with date/time/location, privacy, invitation and RSVP states. Reuse existing schema only if it meets requirements; review data model and authorization before any new migration. | Event lifecycle, audience and RSVP permissions pass end-to-end tests. |
+| 9. Saved, memories and media | Saved content, Memories, Albums, photos/videos library | Dedicated saved-content list and memory surfaces; clear album/photo/video organization, ownership, audience and sharing. Do not imply a feature is active until its backend workflow exists. | All media remains owner/audience protected; deletion and storage cleanup are safe and tested. |
+| 10. Settings, privacy and account | Settings hub, privacy shortcuts, account/security, notification preferences, blocked/restricted lists, sessions | Group settings by understandable categories; familiar switches and explanations; consistent forms and confirmation patterns; account/session controls and privacy shortcuts. | Every visible setting persists and is enforced by backend rules; no security weakening. |
+| 11. Creator and platform administration | Creator Dashboard, content management, moderation/report review, admin dashboard | Role-aware dashboards and clear moderation queues, report details, review actions, audit history and platform configuration. Hide admin routes from ordinary members and enforce admin checks server-side. | Admin-only access verified; ordinary members denied; actions auditable. |
+| 12. Onboarding and account flows | Welcome, sign-up, email verification, login, password reset, permissions | Consistent NEXO-branded, Facebook-familiar but original account flow; clear progress, validation, keyboard behavior, confirmation and recovery states. Preserve mandatory registration fields, email verification and persistent login. | Registration/auth/session rules unchanged; accessibility and error handling pass. |
+| 13. Final consistency and release QA | Every screen and shared interaction | Apply common components and navigation; remove inconsistent layouts and duplicate entry points; check touch targets, accessibility, contrast, localization readiness, performance, crash handling and small-screen layouts. | Full screen-by-screen checklist, multi-account/device acceptance, green build and no unresolved critical/high security issue. |
+
+### Implementation and verification rules
+
+1. Work phase-by-phase, starting with the shared design system/app shell and then Home, Profiles, and the remaining modules in the order above.
+2. Inspect each screen and its current repository/backend contract before editing. Patch existing code; do not replace modules wholesale without necessity.
+3. Do not invent missing requirements or backend capabilities. If an existing destination is only partially implemented, record the gap and implement it against the existing security model.
+4. Keep the app usable after every increment. Each meaningful source change must run the Android GitHub Actions workflow.
+5. After each successful workflow, update this README with the exact run number, commit, version, changes, verification evidence and remaining limitations before starting the next increment.
+6. Verify backend/RLS/RPC/storage behavior for any affected capability. Never weaken access controls to simplify UI.
+7. Separate source implementation, CI compilation, backend authorization review and physical-device/two-account runtime acceptance. A green build is not a substitute for runtime testing.
+8. The owner will perform one consolidated device test after the implementation pass; do not repeatedly interrupt implementation to request permission or ask for intermediate testing. Record all unverified runtime checks for that final test round.
+
+### Redesign progress
+
+| Area | Status | Evidence / next action |
+|---|---|---|
+| Global visual direction and Facebook-like information architecture | **Approved** | Owner instruction 4 December 2026; NEXO branding must remain original. |
+| Compact header and five-item primary navigation | **Implemented; CI passed** | Build #701, commit `3be22197cdce4e763fd3b14dd3a369c2c29176aa`; source change is an initial app-shell step, not the complete shell/drawer redesign. |
+| Full secondary navigation drawer | Planned | Implement destinations and role-aware visibility without dead entries. |
+| Home composer, Stories, friends strip and feed card visual refinement | In progress | Preserve existing data, media, feed and audience behavior. |
+| Profile and relationship screen visual redesign | Planned | Preserve privacy-filtered profile APIs and all existing actions. |
+| Search, messaging, groups, notifications, videos, events, saved/memories, settings, admin, onboarding | Planned | Redesign each complete module and its navigation, not just its landing screen. |
+| Consolidated device/two-account acceptance | Pending owner test | Complete after the implementation pass; do not claim CI as device acceptance. |
+
 ## Current implementation
 - Messaging inbox controls added in source: server-paged inbox/archive membership retrieval, per-member archive/unarchive and mark-unread RPCs, unread-marker persistence, and conversation/recent-message search. Build verification passed in #245; two-account runtime verification remains pending.
 
@@ -46,7 +117,7 @@ This is a live, incrementally developed application—not the original starter p
 - Block/unblock foundation is implemented: members can block or unblock from another member's profile and manage their blocked list in Privacy Settings. The database enforces blocks across direct messaging, friend requests and follows; pending requests, existing friendships and follows between the pair are removed when a block is applied. Existing direct conversations and their messages are hidden for both users while blocked; shared group conversations remain unaffected. Two-account runtime verification remains pending.
 - Restrict mode foundation is implemented: members can restrict/unrestrict from another member's profile and manage the restricted list in Privacy Settings. Restrict is directional and does not remove friendships or follows. Existing direct chats are moved into the restrictor's incoming Message Requests; future direct-chat attempts from the restricted member are routed to requests. Message sending and attachment upload remain gated while a request is pending/declined; accepting a request explicitly restores messaging. Block rules still take precedence. Two-account runtime verification remains pending.
 - Notification preference repository and settings UI, including message/group/friend-request/reaction/comment preferences and quiet-hours schedule controls.
-- Home connected to a Supabase-backed post feed: text/caption creation, visibility, load/refresh, reaction and delete.
+- Home connected to a Supabase-backed post feed: text/caption creation, visibility, load/refresh, reaction and delete. The app shell now uses a compact NEXO header with direct Search/Messages/Notifications shortcuts and five primary destinations (Home/Friends/Videos/Groups/Profile); this is the first shell increment, not completion of the full drawer redesign.
 - Post comments support submission, paged retrieval, author-only editing, and soft deletion by either the comment author or parent-post author. Android exposes Edit/Delete from each eligible comment's overflow menu; comment deletion updates the feed count. Backend writes use authenticated RPCs and retain the comment row with status='deleted'.
 - Post-media upload registration now performs best-effort deletion of a newly uploaded object if metadata registration fails. Storage RLS permits deletion only when the object belongs to the signed-in user and is not registered to any post; registered media remains protected by the existing author/post rule. The live helper and policy were deployed; runtime upload-failure testing remains pending.
 - Post photo/video attachments implemented in source: a dedicated private `nexo-post-media` bucket, up to 10 JPEG/PNG/WebP images or MP4 videos per post (enforced by a database unique index), 25 MB per file, draft-to-publish flow, metadata registration RPCs and audience-checked signed media URLs. Two-account upload/view authorization testing remains pending; physical storage cleanup on post deletion and abandoned-upload cleanup are separate follow-up work.
