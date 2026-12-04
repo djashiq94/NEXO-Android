@@ -577,3 +577,10 @@ Codespaces has a separate, limited monthly free allowance; it is not unlimited. 
 - Rechecked Build #843: Deno security unit tests and Android JVM unit tests passed, but the Compose emulator never booted (ADB could not find `emulator-5554`; the action timed out). Instrumented UI tests and subsequent APK compilation/package/publication were not reached. The profile pin/Reels UI test coverage exists in `NexoProfileUiTest.kt`, but remains unverified until an emulator run completes.
 - The Codespaces build script intentionally runs JVM unit tests and creates a debug APK; it does not run emulator instrumentation or publish the in-app update manifest. No build is claimed until the cloud command is executed and its output is verified.
 - The latest verified Android APK remains Build #771. No source-code build result is inferred from the later runner-allocation failures.
+
+
+### 4 December 2026 — Codespaces build self-repair
+
+- Updated `ci/build-apk-codespaces.sh` so it automatically runs `.devcontainer/setup-android.sh` whenever Gradle or Android `sdkmanager` is missing, instead of stopping with the generic “Gradle is not installed” message. It now verifies both executables after setup and prints the exact missing path if setup still fails.
+- Change commit: `b725a4abd82addd36a4c53119d5b92239dc9b59d`.
+- The change is committed but has not been executed inside the owner's Codespace. APK generation and tests remain unverified.
