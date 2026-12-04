@@ -23,6 +23,7 @@ Product principles:
 - Familiar interaction patterns, original NEXO identity, colors, iconography and copy.
 - Preserve the approved NEXO launcher emblem: text-free blue/green/orange interconnected-people mark on a deep navy/blue background; do not add the NEXO wordmark inside the app icon.
 - Real data and authenticated server operations; never use mock feeds, simulated success or decorative controls that do nothing.
+- Preserve the existing Firebase Messaging/Crashlytics setup; do not duplicate Firebase configuration. Keep Cloudflare RealtimeKit credentials and provider secrets exclusively in Supabase server-side secrets; never place them in Android, GitHub source or chat. Avoid changes to the established call lifecycle unless a verified issue requires them.
 - Privacy and authorization are foundational. A user must never gain access to a post, story, profile detail, group, attachment, conversation or call merely because a screen can display its URL or identifier.
 - Preserve existing working functionality and data. Extend existing APIs and migrations rather than replacing core modules.
 - Every feature is end-to-end: UI, state, repository, database/API, realtime behavior where applicable, storage permissions, error handling and acceptance evidence.
@@ -122,7 +123,7 @@ Exact file references are repository-relative. A table or migration alone is not
 
 | Functional area | Current gap or known defect | Exact references to update | Required outcome |
 |---|---|---|---|
-| Mobile OTP registration | Selecting mobile verification currently returns a message that an SMS provider must be configured and exits registration. | AuthScreen.kt; Supabase Auth provider configuration | Complete an actual SMS OTP provider flow, rate limiting, expiry, resend cooldown, attempt limits and verified-phone state before exposing it as an available method. |
+| Mobile OTP registration | Selecting mobile verification currently returns a message that an SMS provider must be configured and exits registration. The owner previously asked to leave OTP functions for now, so this remains intentionally deferred. | AuthScreen.kt; Supabase Auth provider configuration | Keep the current honest unavailable state. Do not resume OTP implementation until the owner explicitly reopens it; if reopened, build a real provider flow with rate limits, expiry, resend cooldown and verified-phone enforcement. |
 | Mobile-number recovery | Recovery screen accepts mobile-looking input but explicitly says mobile recovery is unavailable and only email recovery runs. | AuthScreen.kt | Implement verified-phone recovery or label the method unavailable without implying it works. |
 | Account switching | No account switcher or secure multi-account session vault was found. | MainActivity.kt, AuthScreen.kt, SupabaseClient.kt, SettingsScreen.kt | Add secure add/switch/remove account flows only after defining encrypted local token/session storage and clear sign-out semantics. |
 | Feed composer completeness | Current composer supports text and media but no complete Facebook-style background text, feelings/activity, tagging, location check-in, scheduling or audience presets beyond existing visibility values. | LiveFeedScreen.kt, PostsRepository.kt | Build a structured composer and authenticated backend support for every exposed action. |
@@ -194,7 +195,7 @@ Work chronologically through these phases. Existing implementation is checked on
 - [x] Implement required registration fields, DOB validation, worldwide country list, phone number parsing and duplicate email/mobile checks.
 - [x] Restore authenticated Supabase sessions on app launch and keep users signed in until explicit logout.
 - [ ] Implement real mobile OTP registration and verification with provider, rate limits, expiry, resend cooldown and server-side verified-phone enforcement.
-- [ ] Implement verified-mobile password recovery or remove the unavailable option from the recovery UX.
+- [ ] Keep mobile-number recovery unavailable while mobile OTP remains deferred; revisit both together only when the owner reopens phone authentication.
 - [ ] Implement secure multi-account add/switch/remove with encrypted local session storage and isolated account-scoped preferences.
 - [ ] Add supported two-factor authentication, active-session/device management, remote session revocation and security alerts.
 - [x] Implement own/member profile data, avatar/cover upload, edit profile and basic privacy settings.
@@ -357,7 +358,7 @@ A separate Master Development Report was not found in the retrievable Library se
 Keep these unchecked until the owner or a designated tester actually exercises them on device with at least two ordinary accounts where applicable.
 
 - [ ] Fresh install, registration, email verification, sign-in, session restore after app restart, password recovery and logout.
-- [ ] Mobile OTP and account switching after those features are implemented.
+- [ ] Mobile OTP and mobile recovery remain deferred; test them only if the owner later reopens phone authentication.
 - [ ] Edit profile details, avatar and cover; verify persistence and privacy on a second account.
 - [ ] Friend requests, follow/unfollow, unfriend, block/unblock, restrict/unrestrict and custom friend-list audience.
 - [ ] Feed scopes, pagination, Favorites, hide/show-more/show-less, snooze, reset and all seven reactions.
@@ -383,6 +384,8 @@ Keep these unchecked until the owner or a designated tester actually exercises t
 
 ### 4 December 2026 — Phase 1 shared design foundation and first integration build
 
+Prior-history constraints reconfirmed: Firebase is already implemented and must not be duplicated; calling credentials stay server-side in Supabase Secrets; the owner deferred device/two-account testing until the implementation pass is complete; mobile OTP was previously paused and remains deferred.
+
 - Added app/src/main/java/com/nexo/community/NexoDesignSystem.kt with shared semantic NEXO colors, spacing/radius tokens, light/dark Material 3 theme, reusable section header/card and loading/empty/retryable-error components.
 - MainActivity.kt now uses NexoTheme(darkMode = dark) so the app shell and all screens inherit one central theme.
 - GroupsScreen.kt now uses shared section-header, loading, empty and retryable-error components while preserving its existing group repository and actions.
@@ -395,6 +398,6 @@ Keep these unchecked until the owner or a designated tester actually exercises t
 - Identified the explicit mobile OTP and mobile recovery limitations in AuthScreen.kt.
 - Confirmed the current app build #717 succeeded for commit 06f5325710039bd507d5d929ce5a799eae4de288.
 - Replaced this README with the complete feature parity audit, architecture map and five-phase chronological work plan.
-- First unfinished implementation priorities are Phase 1: shared design system/app shell/navigation, mobile OTP provider path, secure account switching and profile parity; proceed automatically without asking the owner.
+- First unfinished implementation priorities are Phase 1: complete shared design system/app shell/navigation, secure account switching, profile parity and security settings. Mobile OTP remains deferred by the owner's earlier instruction.
 - Device/runtime tests remain pending for the consolidated test round.
 
