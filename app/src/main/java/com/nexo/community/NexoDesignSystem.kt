@@ -29,6 +29,20 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Typography
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.sp
+import coil.compose.SubcomposeAsyncImage
 
 /** Shared visual tokens for the NEXO social and messaging experience. */
 object NexoColors {
@@ -103,7 +117,12 @@ fun NexoTheme(
         extraLarge = RoundedCornerShape(NexoRadii.extraLarge)
     )
 
-    MaterialTheme(colorScheme = scheme, shapes = shapes, content = content)
+    MaterialTheme(
+        colorScheme = scheme,
+        shapes = shapes,
+        typography = NexoTypography,
+        content = content
+    )
 }
 
 
@@ -207,4 +226,167 @@ fun NexoSectionHeader(
             TextButton(onClick = onAction, enabled = actionEnabled) { Text(actionLabel) }
         }
     }
+}
+
+
+/** Type scale shared by feed, profiles, groups, chat and settings. */
+private val NexoTypography = Typography().copy(
+    headlineLarge = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontSize = 30.sp,
+        lineHeight = 36.sp,
+        fontWeight = FontWeight.Bold
+    ),
+    headlineMedium = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontSize = 26.sp,
+        lineHeight = 32.sp,
+        fontWeight = FontWeight.Bold
+    ),
+    titleLarge = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontSize = 20.sp,
+        lineHeight = 26.sp,
+        fontWeight = FontWeight.SemiBold
+    ),
+    titleMedium = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontSize = 16.sp,
+        lineHeight = 22.sp,
+        fontWeight = FontWeight.SemiBold
+    ),
+    bodyLarge = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontSize = 16.sp,
+        lineHeight = 24.sp
+    ),
+    bodyMedium = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontSize = 14.sp,
+        lineHeight = 20.sp
+    ),
+    labelLarge = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        fontWeight = FontWeight.SemiBold
+    )
+)
+
+object NexoElevation {
+    val flat = 0.dp
+    val card = 1.dp
+    val raised = 3.dp
+    val dialog = 6.dp
+}
+
+/** Consistent circular member avatar with initials fallback and image-error handling. */
+@Composable
+fun NexoAvatar(
+    imageUrl: String?,
+    displayName: String,
+    modifier: Modifier = Modifier,
+    size: Dp = 44.dp,
+    contentDescription: String? = null
+) {
+    val initials = displayName.trim()
+        .split(Regex("\\s+"))
+        .mapNotNull { it.firstOrNull() }
+        .take(2)
+        .joinToString("")
+        .uppercase()
+        .ifBlank { "N" }
+
+    Surface(
+        modifier = modifier.size(size),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceVariant
+    ) {
+        if (imageUrl.isNullOrBlank()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(initials, style = MaterialTheme.typography.labelLarge)
+            }
+        } else {
+            SubcomposeAsyncImage(
+                model = imageUrl,
+                contentDescription = contentDescription ?: displayName,
+                modifier = Modifier.fillMaxSize().clip(CircleShape),
+                contentScale = ContentScale.Crop,
+                loading = {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(initials, style = MaterialTheme.typography.labelLarge)
+                    }
+                },
+                error = {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(initials, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            )
+        }
+    }
+}
+
+/** Standard primary action with a consistent loading/disabled state. */
+@Composable
+fun NexoPrimaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    loading: Boolean = false
+) {
+    Button(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled && !loading,
+        shape = MaterialTheme.shapes.medium,
+        colors = ButtonDefaults.buttonColors()
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            if (loading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.onPrimary
+                )
+                Spacer(Modifier.size(NexoSpacing.xs))
+            }
+            Text(text)
+        }
+    }
+}
+
+/** Standard secondary action matching the shared shape and spacing tokens. */
+@Composable
+fun NexoOutlinedActionButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        shape = MaterialTheme.shapes.medium
+    ) {
+        Text(text)
+    }
+}
+
+/** Semantic separator used between social cards, message rows and settings groups. */
+@Composable
+fun NexoDivider(
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.outlineVariant
+) {
+    HorizontalDivider(
+        modifier = modifier,
+        thickness = 1.dp,
+        color = color
+    )
 }
