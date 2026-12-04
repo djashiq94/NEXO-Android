@@ -147,6 +147,7 @@ fun SettingsScreen(
         NotificationPreferencesSection()
         SystemAnnouncementAdminSection()
         MessagingReadReceiptPrivacySection()
+        NexoMfaSettingsSection()
 
         SettingsSection(title = "Account") {
             SettingsItem(
