@@ -17,6 +17,7 @@
 - E2EE architecture/audit: [docs/E2EE_ARCHITECTURE.md](docs/E2EE_ARCHITECTURE.md).
 - GitHub Actions runner troubleshooting: [docs/ACTIONS_RUNNER_DIAGNOSTICS.md](docs/ACTIONS_RUNNER_DIAGNOSTICS.md).
 - Latest verified Android build: GitHub Actions Build #771, run 47285720034, conclusion success, 4 December 2026, for source commit b9baeaca8482800b5a2a871ebbf671c07fc45833. APK compilation, ABI packaging and in-app update publication all passed. README-only commits are excluded from the Android workflow by paths-ignore.
+- Latest owner-reported installed Codespaces APK: `0.2.3+cs865f505d` (version code `20261205503`), derived from source commit `865f505df4259cc8368784d83b39fe76d23d7f2f`. The owner confirms installation. This proves the artifact was built and installed, but no new GitHub-hosted CI, emulator suite or consolidated two-account acceptance is implied.
 - App version produced by Build #771: 0.2.3+771.
 
 ---
