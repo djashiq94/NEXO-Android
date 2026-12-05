@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -139,26 +140,44 @@ fun NexoProfileAlbumsScreen(
     suspend fun refreshAlbums() {
         isLoading = true
         errorMessage = null
-        val result = ProfileAlbumsRepository.loadAlbums(memberUserId)
-        if (result.isSuccess) {
-            albums = result.getOrDefault(emptyList())
-            errorMessage = null
-        } else {
-            errorMessage = result.exceptionOrNull()?.message ?: "Albums could not be loaded."
+        try {
+            val result = ProfileAlbumsRepository.loadAlbums(memberUserId)
+            if (result.isSuccess) {
+                albums = result.getOrDefault(emptyList())
+                errorMessage = null
+            } else {
+                errorMessage = result.exceptionOrNull()?.message
+                    ?: "Albums could not be loaded."
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            errorMessage = error.message?.takeIf { it.isNotBlank() }
+                ?: "Albums could not be loaded. Please try again."
+        } finally {
+            isLoading = false
         }
-        isLoading = false
     }
 
     suspend fun refreshItems(albumId: String) {
         itemsLoading = true
-        val result = ProfileAlbumsRepository.loadItems(albumId)
-        if (result.isSuccess) {
-            albumItems = result.getOrDefault(emptyList())
-            errorMessage = null
-        } else {
-            errorMessage = result.exceptionOrNull()?.message ?: "Album photos could not be loaded."
+        try {
+            val result = ProfileAlbumsRepository.loadItems(albumId)
+            if (result.isSuccess) {
+                albumItems = result.getOrDefault(emptyList())
+                errorMessage = null
+            } else {
+                errorMessage = result.exceptionOrNull()?.message
+                    ?: "Album photos could not be loaded."
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            errorMessage = error.message?.takeIf { it.isNotBlank() }
+                ?: "Album photos could not be loaded. Please try again."
+        } finally {
+            itemsLoading = false
         }
-        itemsLoading = false
     }
 
     LaunchedEffect(memberUserId) { refreshAlbums() }
