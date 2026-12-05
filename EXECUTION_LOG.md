@@ -105,3 +105,11 @@ Checked the latest four runs after Build #771:
 - Source is committed. The Deno test has **not** run locally or in Actions; no dedicated Account A/B credentials have been supplied/configured. The Actions runner allocation blocker remains unresolved, and no Gradle or Android emulator run has occurred.
 - Do not mark the two-account suite as passed until the four dedicated Account A/B secrets are configured and the live Supabase test is observed passing in a real CI run. Use email-confirmed, active, distinct non-production accounts without enrolled TOTP factors for this suite; the existing separate TOTP test remains responsible for MFA/AAL2 verification.
 - Preserve the original installed debug signing certificate. No new APK was built or published; the last verified APK remains Build #771 (`0.2.3+771`).
+
+### CI confirmation after adding the two-account suite — 5 December 2026
+
+- The source push for the test suite triggered run #948 (head `e36ad1ec...`) and the follow-up source push triggered #949 (head `f5722ca9...`). Both jobs used the intended `ubuntu-latest` label but again ended in 1–2 seconds with `runner_id=0`, empty runner name and zero steps. They did not load or execute the new Deno test.
+- The final test-source revision uses a recipient-side RLS absence assertion for delete-for-everyone, because the existing `nexo_messaging_can_view_message()` helper intentionally hides globally deleted messages. It also resets a reused direct conversation's disappearing timer to 0 before the timer-specific test.
+- Acceptance instructions now require email-confirmed, active, distinct non-production Accounts A/B with no verified TOTP factors enrolled for this suite. The TOTP security integration test remains separate. These new test accounts are intentionally disposable because suite cleanup resets their pairwise relationship state.
+- Latest documentation update for this prerequisite clarification: `21203fb3d1d5a9d0a0c9eda17ed8a72fbae47a77`.
+- The Deno test is source-committed and wired into CI, but it has not been syntax/type-checked or executed by a runner. Do not mark it passed until the Actions runner is available and the required secrets are provisioned.
