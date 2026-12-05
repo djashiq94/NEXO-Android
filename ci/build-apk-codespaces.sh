@@ -31,7 +31,7 @@ if [[ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]]; then
   exit 1
 fi
 
-for command_name in curl python3 gh keytool; do
+for command_name in curl python3 gh keytool base64; do
   command -v "$command_name" >/dev/null 2>&1 || {
     echo "Required command not found: $command_name" >&2
     exit 1
@@ -95,6 +95,20 @@ KEY_FINGERPRINT="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -s
 if [[ -z "$KEY_FINGERPRINT" ]]; then
   echo "The shared Android signing keystore could not be opened." >&2
   exit 1
+fi
+# When a repository-scoped Codespaces secret is injected, compare the local
+# file with that canonical key even when a debug.keystore already exists.
+if [[ -n "${NEXO_DEBUG_KEYSTORE_BASE64:-}" ]]; then
+  EXPECTED_KEYSTORE="$(mktemp)"
+  trap 'rm -f "$LATEST_MANIFEST" "$EXPECTED_KEYSTORE"' EXIT
+  printf '%s' "$NEXO_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$EXPECTED_KEYSTORE"
+  EXPECTED_KEY_FINGERPRINT="$(keytool -list -v -keystore "$EXPECTED_KEYSTORE" -storepass android -alias androiddebugkey 2>/dev/null | awk -F': ' '/SHA256:/{print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+  if [[ -z "$EXPECTED_KEY_FINGERPRINT" || "$KEY_FINGERPRINT" != "$EXPECTED_KEY_FINGERPRINT" ]]; then
+    echo "The local debug keystore does not match the shared GitHub signing secret." >&2
+    echo "Refusing to publish an APK that Android cannot install over the current NEXO app." >&2
+    exit 1
+  fi
+  rm -f "$EXPECTED_KEYSTORE"
 fi
 SYNC_MARKER="$HOME/.android/nexo-debug-key-github-synced.sha256"
 
