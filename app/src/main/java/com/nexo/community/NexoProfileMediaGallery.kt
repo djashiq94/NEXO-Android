@@ -237,15 +237,10 @@ fun NexoProfileMediaGallery(
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop,
                                 loading = {
-                                    Box(
+                                    NexoMediaLoadingPlaceholder(
                                         modifier = Modifier.fillMaxSize(),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(22.dp),
-                                            strokeWidth = 2.dp
-                                        )
-                                    }
+                                        description = "Loading profile photo"
+                                    )
                                 },
                                 error = {
                                     Box(
