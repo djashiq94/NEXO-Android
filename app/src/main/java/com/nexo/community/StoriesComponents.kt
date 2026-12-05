@@ -61,7 +61,7 @@ fun NexoStoriesStrip(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Stories", fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("Stories", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             NexoTextButton(onClick = onCreateStory) {
                 Icon(Icons.Default.Add, contentDescription = null)
                 Spacer(Modifier.width(3.dp))
@@ -77,7 +77,7 @@ fun NexoStoriesStrip(
             ) {
                 CircularProgressIndicator(modifier = Modifier.size(17.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.width(8.dp))
-                Text("Loading stories…", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Loading stories…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
             LazyRow(
@@ -121,7 +121,7 @@ fun NexoStoriesStrip(
                         ) {
                             Text(
                                 "Create story",
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -181,7 +181,7 @@ fun NexoStoriesStrip(
                                 latest.caption,
                                 modifier = Modifier.fillMaxWidth().align(Alignment.Center).padding(horizontal = 10.dp, vertical = 28.dp),
                                 color = Color.White,
-                                fontSize = 13.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 5,
                                 textAlign = TextAlign.Center
@@ -230,7 +230,7 @@ fun NexoStoriesStrip(
                             Text(
                                 initials,
                                 color = MaterialTheme.colorScheme.onSurface,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -242,7 +242,7 @@ fun NexoStoriesStrip(
                                 .fillMaxWidth()
                                 .padding(horizontal = 8.dp, vertical = 9.dp),
                             color = Color.White,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 2
                         )
@@ -302,7 +302,7 @@ fun NexoStoryCreateDialog(
                 selectedMedia?.let {
                     Text(
                         "Media selected · 25 MB maximum",
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -338,11 +338,11 @@ fun NexoStoryCreateDialog(
                 }
                 Text(
                     "Stories disappear after 24 hours. Your audience and blocked-member settings are enforced by NEXO.",
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 error?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
             }
         },
@@ -451,14 +451,14 @@ fun NexoStoryViewerDialog(
                         Text(ownerName, fontWeight = FontWeight.Bold)
                         Text(
                             "24-hour story · ${story.visibility.replace("_", " ")}",
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     if (isOwnStory) {
                         Text(
                             "${story.viewCount} views",
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         IconButton(onClick = { confirmDelete = true }) {
@@ -555,7 +555,7 @@ fun NexoStoryViewerDialog(
                         "${index + 1} of ${stories.size}",
                         modifier = Modifier.weight(1f),
                         textAlign = TextAlign.Center,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     IconButton(
@@ -566,7 +566,7 @@ fun NexoStoryViewerDialog(
                 }
                 error?.takeIf { story.storyType != "text" }?.let {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                         NexoOutlinedActionButton(
                             text = "Try again",
                             onClick = { mediaRetryToken++ },
@@ -578,7 +578,7 @@ fun NexoStoryViewerDialog(
                     Text(
                         it,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 11.sp
+                        style = MaterialTheme.typography.labelSmall
                     )
                 }
             }
