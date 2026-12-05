@@ -465,6 +465,75 @@ Deno.test({
         "The threaded comments RPC did not preserve the reply-to-parent relationship.",
       );
 
+      type CommentReactionState = {
+        comment_id: string;
+        reaction_count: number;
+        viewer_reaction: string | null;
+      };
+      const firstReaction = await rpc<CommentReactionState[]>(
+        b.client,
+        "nexo_posts_toggle_comment_reaction",
+        { p_comment_id: parentCommentId, p_reaction: "love" },
+      );
+      assert(
+        firstReaction.length === 1 &&
+          firstReaction[0].comment_id === parentCommentId &&
+          firstReaction[0].reaction_count === 1 &&
+          firstReaction[0].viewer_reaction === "love",
+        "Account B could not add a love reaction to an accessible comment.",
+      );
+
+      const authorSummary = await rpc<CommentReactionState[]>(
+        a.client,
+        "nexo_posts_get_comment_reaction_summaries",
+        { p_comment_ids: [parentCommentId] },
+      );
+      assert(
+        authorSummary.length === 1 &&
+          authorSummary[0].reaction_count === 1 &&
+          authorSummary[0].viewer_reaction === null,
+        "The comment owner did not receive the aggregate count without another user's reaction identity.",
+      );
+
+      const changedReaction = await rpc<CommentReactionState[]>(
+        b.client,
+        "nexo_posts_toggle_comment_reaction",
+        { p_comment_id: parentCommentId, p_reaction: "haha" },
+      );
+      assert(
+        changedReaction.length === 1 &&
+          changedReaction[0].reaction_count === 1 &&
+          changedReaction[0].viewer_reaction === "haha",
+        "Changing a comment reaction created a duplicate reaction row.",
+      );
+
+      const removedReaction = await rpc<CommentReactionState[]>(
+        b.client,
+        "nexo_posts_toggle_comment_reaction",
+        { p_comment_id: parentCommentId, p_reaction: "haha" },
+      );
+      assert(
+        removedReaction.length === 1 &&
+          removedReaction[0].reaction_count === 0 &&
+          removedReaction[0].viewer_reaction === null,
+        "Selecting the current comment reaction did not remove it.",
+      );
+
+      const invalidReaction = await b.client.rpc(
+        "nexo_posts_toggle_comment_reaction",
+        { p_comment_id: parentCommentId, p_reaction: "star" },
+      );
+      assert(Boolean(invalidReaction.error), "An unsupported comment reaction was accepted.");
+
+      const directReactionRead = await b.client
+        .from("post_comment_reactions")
+        .select("comment_id")
+        .limit(1);
+      assert(
+        Boolean(directReactionRead.error),
+        "A client could directly read private comment-reaction rows instead of using the aggregate RPC.",
+      );
+
       if (pinnedPostSnapshot) {
         await rpc(a.client, "nexo_profile_pin_post", { p_post_id: pinnedPostSnapshot });
       } else {
