@@ -9,77 +9,8 @@ APK="${ROOT_DIR}/app/build/outputs/apk/debug/app-universal-debug.apk"
 ANDROID_HOME="${ANDROID_HOME:-$HOME/android-sdk}"
 LOCAL_BIN="$HOME/.local/bin"
 
-install_gh() {
-  if command -v gh >/dev/null 2>&1; then
-    return
-  fi
-
-  echo "GitHub CLI (gh) is missing. Installing it in $LOCAL_BIN..."
-  mkdir -p "$LOCAL_BIN"
-
-  # Prefer the OS package manager when sudo is available. Fall back to the
-  # official GitHub CLI release archive for minimal Codespaces images.
-  if command -v apt-get >/dev/null 2>&1 && command -v sudo >/dev/null 2>&1; then
-    if sudo apt-get update && sudo apt-get install -y gh; then
-      hash -r
-      command -v gh >/dev/null 2>&1 && return
-    fi
-    echo "OS package installation was unavailable; using the official release archive."
-  fi
-
-  for required in curl python3 tar sha256sum; do
-    command -v "$required" >/dev/null 2>&1 || {
-      echo "Cannot bootstrap GitHub CLI: required bootstrap utility '$required' is missing." >&2
-      exit 1
-    }
-  done
-
-  local machine arch release_json archive_name checksum_name archive_url checksum_url temp_dir
-  machine="$(uname -m)"
-  case "$machine" in
-    x86_64|amd64) arch="amd64" ;;
-    aarch64|arm64) arch="arm64" ;;
-    *)
-      echo "Automatic GitHub CLI installation does not support architecture: $machine" >&2
-      exit 1
-      ;;
-  esac
-
-  release_json="$(curl -fsSL https://api.github.com/repos/cli/cli/releases/latest)"
-  read -r archive_name checksum_name archive_url checksum_url < <(
-    RELEASE_JSON="$release_json" ARCH="$arch" python3 - <<'PY'
-import json, os
-release = json.loads(os.environ["RELEASE_JSON"])
-version = release["tag_name"].lstrip("v")
-arch = os.environ["ARCH"]
-prefix = f"gh_{version}_linux_{arch}"
-assets = {a["name"]: a["browser_download_url"] for a in release.get("assets", [])}
-archive = prefix + ".tar.gz"
-checksums = "gh_" + version + "_checksums.txt"
-if archive not in assets or checksums not in assets:
-    raise SystemExit("The official GitHub CLI release is missing its Linux archive or checksum file.")
-print(archive, checksums, assets[archive], assets[checksums])
-PY
-  )
-
-  temp_dir="$(mktemp -d)"
-  trap 'rm -rf "$temp_dir"' RETURN
-  curl -fsSL "$archive_url" -o "$temp_dir/$archive_name"
-  curl -fsSL "$checksum_url" -o "$temp_dir/$checksum_name"
-  (cd "$temp_dir" && grep -F "  $archive_name" "$checksum_name" | sha256sum -c -)
-  tar -xzf "$temp_dir/$archive_name" -C "$temp_dir"
-  install -m 0755 "$temp_dir/${archive_name%.tar.gz}/bin/gh" "$LOCAL_BIN/gh"
-  export PATH="$LOCAL_BIN:$PATH"
-  hash -r
-  command -v gh >/dev/null 2>&1 || {
-    echo "GitHub CLI installation did not complete successfully." >&2
-    exit 1
-  }
-  echo "Installed GitHub CLI: $(gh --version | head -n 1)"
-}
-
-install_gh
-export PATH="$LOCAL_BIN:$PATH"
+source "$ROOT_DIR/ci/ensure-gh.sh"
+export PATH="$HOME/.local/bin:$PATH"
 
 for command_name in keytool base64; do
   command -v "$command_name" >/dev/null 2>&1 || {
