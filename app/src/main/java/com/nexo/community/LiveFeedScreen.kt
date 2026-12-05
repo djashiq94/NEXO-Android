@@ -496,7 +496,18 @@ fun LiveFeedScreen(
         }
 
         if (loading && posts.isEmpty()) {
-            item { Box(Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+            item {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
+                ) {
+                    repeat(3) { index ->
+                        NexoPostCardSkeleton(
+                            description = "Loading feed post ${index + 1}"
+                        )
+                    }
+                }
+            }
         } else if (posts.isEmpty()) {
             item {
                 NexoSurfaceCard(
@@ -974,9 +985,10 @@ fun LivePostCard(
                                     .clickable { openPostMedia(media) },
                                 contentScale = ContentScale.Crop,
                                 loading = {
-                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                                    }
+                                    NexoMediaLoadingPlaceholder(
+                                        modifier = Modifier.fillMaxSize(),
+                                        description = "Loading post photo"
+                                    )
                                 },
                                 error = {
                                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1001,9 +1013,10 @@ fun LivePostCard(
                                 .clickable { openPostMedia(media) },
                             contentScale = ContentScale.Crop,
                             loading = {
-                                Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) {
-                                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-                                }
+                                NexoMediaLoadingPlaceholder(
+                                    modifier = Modifier.fillMaxWidth().height(220.dp),
+                                    description = "Loading post photo"
+                                )
                             },
                             error = {
                                 Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) {
