@@ -358,6 +358,7 @@ Work chronologically through these phases. Existing implementation is checked on
 - [x] Implement comment creation, editing/deletion and post editing/deletion.
 - [x] Implement attributed reposts and sharing posts into conversations.
 - [x] Implement text/photo/video stories with 24-hour expiry, audience visibility and viewer tracking.
+  - [x] Add retryable media loading, shared accessible media placeholder and cancellation-safe story deletion; keep story visible when marking a view fails (2 Compose tests are present in source). 
   - [ ] Viewer identities are not available through the current feed contract; add an owner-only viewer-list RPC before claiming a full viewer list.
 - [ ] Build the full Facebook-style composer: background text posts, feelings/activities, tagging, check-ins, audience presets, scheduled publishing and edit/cancel scheduled posts.
   - [ ] Implement only after adding versioned post metadata, mention/check-in tables, schedule state and a verified scheduled-publish worker; see [FEATURE_SCHEMA_GAPS.md](docs/FEATURE_SCHEMA_GAPS.md).
@@ -377,6 +378,7 @@ Work chronologically through these phases. Existing implementation is checked on
 - [ ] Add permanent profile Story Highlights with cover selection, ordering and audience controls.
 - [ ] Add automated post/story media validation, upload retry/resume, thumbnail generation and retention cleanup.
 - [ ] Add feed/story integration tests for audience visibility, blocked users, deleted media, expired stories and pagination.
+  - [x] Add focused story viewer UI tests for media retry and non-blocking view-tracking failures. Full two-account audience/expiry integration acceptance remains pending.
 
 ### Phase 3 — Full Messenger Real-Time Chat, Media, Customization & Audio/Video Calls
 
