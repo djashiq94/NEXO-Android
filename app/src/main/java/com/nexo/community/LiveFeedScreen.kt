@@ -504,8 +504,15 @@ fun LiveFeedScreen(
             item { Box(Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
         } else if (posts.isEmpty()) {
             item {
-                Card {
-                    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                NexoSurfaceCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    containerColor = MaterialTheme.colorScheme.surface
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(NexoSpacing.xl),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
+                    ) {
                         val emptyTitle = when (feedScope) {
                             "favorites" -> "No Favorites posts yet"
                             "friends" -> "No posts from friends yet"
@@ -521,7 +528,6 @@ fun LiveFeedScreen(
                             else -> "Share an update or connect with friends to see more posts in your feed."
                         }
                         Text(emptyTitle, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(4.dp))
                         Text(emptyDescription, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -808,13 +814,11 @@ fun LivePostCard(
         }
     }
 
-    Card(
+    NexoSurfaceCard(
         shape = MaterialTheme.shapes.medium,
         border = if (isHighlighted) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
-        colors = CardDefaults.cardColors(
-            containerColor = if (isHighlighted) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f)
-            else MaterialTheme.colorScheme.surface
-        )
+        containerColor = if (isHighlighted) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f)
+        else MaterialTheme.colorScheme.surface
     ) {
         Column(Modifier.padding(NexoSpacing.md)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -933,9 +937,10 @@ fun LivePostCard(
                 if (postMedia.isNotEmpty()) Spacer(Modifier.height(10.dp))
             }
             if (post.sharedPostId != null) {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                    shape = RoundedCornerShape(14.dp),
+                NexoSurfaceCard(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = MaterialTheme.shapes.medium,
+                    elevation = NexoElevation.flat,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1039,7 +1044,7 @@ fun LivePostCard(
             if (mediaError != null) {
                 Text(mediaError.orEmpty(), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
             }
-            HorizontalDivider(Modifier.padding(top = 13.dp, bottom = 5.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
+            NexoDivider(Modifier.padding(top = 13.dp, bottom = 5.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
