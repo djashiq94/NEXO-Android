@@ -328,47 +328,32 @@ fun MessagesScreen(
         }
 
         if (errorMessage != null && conversations.isEmpty() && !isLoading) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(28.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+            Box(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                contentAlignment = Alignment.Center
             ) {
-                Text(errorMessage.orEmpty(), color = MaterialTheme.colorScheme.error)
-                Spacer(Modifier.height(12.dp))
-                NexoPrimaryButton(
-                    text = "Try again",
-                    onClick = { scope.launch { refreshInbox() } }
+                NexoErrorState(
+                    message = errorMessage.orEmpty(),
+                    onRetry = { scope.launch { refreshInbox() } },
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         } else if (isLoading && conversations.isEmpty()) {
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
+            NexoLoadingState(
+                message = "Loading conversations",
+                modifier = Modifier.fillMaxWidth().weight(1f)
+            )
         } else if (filteredConversations.isEmpty()) {
-            Column(
-                modifier = Modifier.fillMaxWidth().weight(1f).padding(32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Icon(
-                    if (showArchived) Icons.Default.Chat else Icons.Default.Chat,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(42.dp)
-                )
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    if (searchQuery.isNotBlank()) "No matching conversations"
-                    else if (showArchived) "No archived conversations"
-                    else "No conversations yet",
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    if (searchQuery.isNotBlank()) "Try another name or search term."
-                    else if (showArchived) "Conversations you archive will appear here."
-                    else "Open a friend's profile, Groups or Channels to start connecting.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            NexoEmptyState(
+                title = if (searchQuery.isNotBlank()) "No matching conversations"
+                else if (showArchived) "No archived conversations"
+                else "No conversations yet",
+                message = if (searchQuery.isNotBlank()) "Try another name or search term."
+                else if (showArchived) "Conversations you archive will appear here."
+                else "Open a friend's profile, Groups or Channels to start connecting.",
+                icon = Icons.Default.Chat,
+                modifier = Modifier.fillMaxWidth().weight(1f)
+            )
         } else {
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
