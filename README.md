@@ -8,7 +8,7 @@
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
 - Latest source/test implementation commit: f5722ca9e5eb5e6454971d0c0169f0235c0f4abc
-- Latest architecture/audit documentation commit: 3f007e50598446907601cab80fe539413d5520c6
+- Latest architecture/audit documentation commit: 02c28bea64f68315fb213678384704609f98247b
 - Latest README-only update: see the latest dated implementation log below.
 - Product parity comparison and prioritized roadmap: [README — Product Status, Parity Report & Roadmap](#product-status-parity-report--roadmap-updated-5-december-2026).
 - Running engineering record: [EXECUTION_LOG.md](EXECUTION_LOG.md).
@@ -368,6 +368,7 @@ Work chronologically through these phases. Existing implementation is checked on
 - [ ] Add permission-aware location pins/sharing and safe previews.
 - [ ] Complete message request spam controls, reporting, filtering and per-user privacy preferences.
 - [ ] Audit and complete true end-to-end encryption if the product requires it; prove client cryptography/key verification/rotation/recovery before making security claims.
+- [ ] Review and enable Supabase Auth leaked-password protection after a separate signup/password-update regression plan; it is currently reported disabled by Supabase Security Advisor. Do not change Auth configuration without verifying the impact and required recovery path.
   - [x] Complete read-only Android/live-Supabase encryption audit and scaffold `docs/E2EE_ARCHITECTURE.md`; identify existing schema/RPC groundwork, default-deny access, missing client protocol, key verification/rotation/recovery and encrypted attachment pipeline.
   - [ ] Reconcile live-only key tables/RPCs into checked-in migrations after protocol selection; qualify a maintained protocol/library for all four ABIs and minimum SDK before any production enablement.
   - [ ] Implement and independently review client protocol, authenticated device identities, verified key changes, direct/group ratchets/epochs, secure recovery and ciphertext-only message/attachment transport.
@@ -434,11 +435,12 @@ These instructions are mandatory for every chat and every development session.
 
 ### Repository scan
 
-- Recursive main-branch tree: 189 tracked files (227 tree entries including directories); the tree response was not truncated.
+- Recursive main-branch tree: 190 tracked files (228 tree entries including directories); the tree response was not truncated.
 - Android Kotlin modules include AuthScreen, MainActivity, LiveFeedScreen, PostsRepository, StoriesComponents/Repository, NexoShortVideoScreen/Repository, Profile/OtherUserProfile screens and repositories, Friends/Discover, Groups, Channels, Messages, Chat, MessagingRepository, CallRepository, PresenceRepository, Notifications, Settings, Privacy and Diagnostics.
 - Backend functions present: nexo-app-update-publisher, nexo-call-cleanup-worker, nexo-call-session, nexo-message-expiry-worker, nexo-push-worker, nexo-realtimekit-webhook and nexo-stories-expiry-worker.
 - SQL migration files in repository: 90.
 - Live Supabase public table inventory includes profiles/member_private/profile_privacy, friend graph, conversations/messages/attachments/receipts/reactions, calls, posts/comments/attachments, stories/views, notifications/push devices, channels, albums, feed preferences, content reports and admin/audit infrastructure.
+- A 5 December 2026 Supabase Security Advisor snapshot reported 40 RLS-enabled/no-policy tables (INFO), 195 authenticated-callable SECURITY DEFINER RPCs (WARN) and leaked-password protection disabled (WARN). The E2EE tables were separately confirmed default-denied for direct client table privileges; function/table findings require per-object review rather than blanket grants or blanket revocation.
 - No dedicated Android source modules or first-class public tables for Pages, Marketplace or Events were found in this scan.
 - Tracked Android tests include 10 shared design-system Compose tests, 4 profile pin/Reels Compose tests and 4 MFA assurance-gate JVM tests. Tracked Supabase tests include the security integration test, rollback-only SQL invariants and the new opt-in two-account social/messaging integration suite. Live tests need dedicated test-user secrets; the latest Android UI batch still requires a fresh Codespaces build and emulator run.
 
