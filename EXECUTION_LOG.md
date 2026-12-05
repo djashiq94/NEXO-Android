@@ -671,3 +671,11 @@ Checked the latest four runs after Build #771:
 - Checked workflow run `47541998230` for source commit `091ddf956bd3ee12e3a69d16d04a040dfee657e6`.
 - The job failed before runner allocation (`runner_id=0`, no runner name, zero steps). No checkout, Deno, Gradle, Kotlin or Android emulator work ran.
 - The source changes therefore remain uncompiled and all new JVM/Compose test cases remain unexecuted. The Actions runner/account-usage blocker is still external to the source and unresolved.
+
+
+### 5 December 2026 — Complete Story media header reads
+
+- Hardened the pre-upload Story media signature check to read up to the full 12-byte header even when an input stream returns short reads. This avoids incorrectly rejecting a valid WebP/MP4 file if the first read supplies fewer than 12 bytes.
+- The read remains bounded to 12 bytes and the existing temporary media file is still deleted in the surrounding `finally` block.
+- Source commit: `7e46dfe0be41a0e5e289b5125b1d8d75c0230115`; README pointer update: `71de58a33a8b2178120336ad4da04424f6191118`.
+- **Verification status:** source review only; build and media upload acceptance remain pending.
