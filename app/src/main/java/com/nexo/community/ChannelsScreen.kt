@@ -83,7 +83,7 @@ fun ChannelsScreen(onOpenChannel: (String, String) -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Button(onClick = { showCreateDialog = true }, enabled = !creating) { Text("Create") }
+            NexoPrimaryButton(text = "Create", onClick = { showCreateDialog = true }, loading = creating)
         }
 
         OutlinedTextField(
@@ -103,9 +103,11 @@ fun ChannelsScreen(onOpenChannel: (String, String) -> Unit) {
                 { showSubscribed = true },
                 label = { Text("Following (" + channels.count { it.isSubscribed }.toString() + ")") }
             )
-            OutlinedButton(onClick = { scope.launch { refresh() } }, enabled = !loading) {
-                Text("Search")
-            }
+            NexoOutlinedActionButton(
+                text = "Search",
+                onClick = { scope.launch { refresh() } },
+                enabled = !loading
+            )
         }
 
         if (loading) {
@@ -113,7 +115,10 @@ fun ChannelsScreen(onOpenChannel: (String, String) -> Unit) {
         } else {
             error?.let {
                 Text(it, color = MaterialTheme.colorScheme.error)
-                OutlinedButton(onClick = { scope.launch { refresh() } }) { Text("Try again") }
+                NexoOutlinedActionButton(
+                    text = "Try again",
+                    onClick = { scope.launch { refresh() } }
+                )
             }
 
             if (visibleChannels.isEmpty() && error == null) {
@@ -130,7 +135,7 @@ fun ChannelsScreen(onOpenChannel: (String, String) -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(visibleChannels, key = { it.conversationId }) { channel ->
-                        Card(shape = RoundedCornerShape(18.dp)) {
+                        NexoSurfaceCard(shape = RoundedCornerShape(18.dp)) {
                             Column(
                                 modifier = Modifier.padding(14.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -158,18 +163,21 @@ fun ChannelsScreen(onOpenChannel: (String, String) -> Unit) {
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     if (channel.isSubscribed) {
-                                        Button(
+                                        NexoPrimaryButton(
+                                            text = "Open channel",
                                             onClick = { onOpenChannel(channel.conversationId, channel.title) },
                                             modifier = Modifier.weight(1f)
-                                        ) { Text("Open channel") }
+                                        )
 
                                         if (channel.isPublisher) {
-                                            OutlinedButton(
+                                            NexoOutlinedActionButton(
+                                                text = "Publishers",
                                                 onClick = { manageChannel = channel },
                                                 modifier = Modifier.weight(1f)
-                                            ) { Text("Publishers") }
+                                            )
                                         } else {
-                                            OutlinedButton(
+                                            NexoOutlinedActionButton(
+                                                text = "Leave",
                                                 onClick = {
                                                     workingChannelId = channel.conversationId
                                                     scope.launch {
@@ -184,13 +192,13 @@ fun ChannelsScreen(onOpenChannel: (String, String) -> Unit) {
                                                     }
                                                 },
                                                 modifier = Modifier.weight(1f),
-                                                enabled = workingChannelId == null
-                                            ) {
-                                                Text(if (workingChannelId == channel.conversationId) "Leaving…" else "Leave")
-                                            }
+                                                enabled = workingChannelId == null,
+                                                loading = workingChannelId == channel.conversationId
+                                            )
                                         }
                                     } else {
-                                        Button(
+                                        NexoPrimaryButton(
+                                            text = "Follow channel",
                                             onClick = {
                                                 workingChannelId = channel.conversationId
                                                 scope.launch {
@@ -205,10 +213,9 @@ fun ChannelsScreen(onOpenChannel: (String, String) -> Unit) {
                                                 }
                                             },
                                             modifier = Modifier.fillMaxWidth(),
-                                            enabled = workingChannelId == null
-                                        ) {
-                                            Text(if (workingChannelId == channel.conversationId) "Following…" else "Follow channel")
-                                        }
+                                            enabled = workingChannelId == null,
+                                            loading = workingChannelId == channel.conversationId
+                                        )
                                     }
                                 }
                             }
