@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -265,34 +264,22 @@ fun NexoProfileAlbumsScreen(
             }
 
             if (isLoading && albums.isEmpty()) {
-                Row(Modifier.fillMaxWidth().padding(NexoSpacing.lg), horizontalArrangement = Arrangement.Center) {
-                    CircularProgressIndicator()
-                }
+                NexoLoadingState(message = "Loading photo albums…")
             }
             if (errorMessage != null) {
-                Text(errorMessage.orEmpty(), color = MaterialTheme.colorScheme.error)
-                NexoOutlinedActionButton(
-                    text = "Try again",
-                    onClick = { scope.launch { refreshAlbums() } }
+                NexoErrorState(
+                    message = errorMessage.orEmpty(),
+                    onRetry = { scope.launch { refreshAlbums() } }
                 )
             }
             if (!isLoading && albums.isEmpty() && errorMessage == null) {
-                NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(22.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
-                        Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(34.dp))
-                        Text("No photo albums yet", fontWeight = FontWeight.SemiBold)
-                        Text(
-                            if (isOwnProfile) "Create an album to organize your photos."
-                            else "This member has no albums visible to you.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                }
+                NexoEmptyState(
+                    title = "No photo albums yet",
+                    message = if (isOwnProfile) "Create an album to organize your photos."
+                        else "This member has no albums visible to you.",
+                    icon = Icons.Default.AddPhotoAlternate,
+                    modifier = Modifier.heightIn(min = 120.dp)
+                )
             }
 
             albums.forEach { album ->
