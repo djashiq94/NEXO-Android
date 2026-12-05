@@ -35,6 +35,8 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.roundToPx
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -55,6 +57,39 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import coil.compose.SubcomposeAsyncImage
+
+/**
+ * Keeps reading surfaces centered and bounded on wide tablets/foldables while
+ * remaining full-width on phones. The outer modifier retains the available
+ * width; the child is measured at the smaller content width.
+ */
+fun Modifier.nexoResponsiveWidth(maxWidth: Dp = 1200.dp): Modifier = this.then(
+    Modifier.layout { measurable, constraints ->
+        if (!constraints.hasBoundedWidth) {
+            val placeable = measurable.measure(constraints)
+            layout(placeable.width, placeable.height) {
+                placeable.placeRelative(0, 0)
+            }
+        } else {
+            val contentWidth = minOf(
+                constraints.maxWidth,
+                maxWidth.roundToPx()
+            ).coerceAtLeast(constraints.minWidth)
+            val placeable = measurable.measure(
+                constraints.copy(
+                    minWidth = contentWidth,
+                    maxWidth = contentWidth
+                )
+            )
+            layout(constraints.maxWidth, placeable.height) {
+                placeable.placeRelative(
+                    x = (constraints.maxWidth - placeable.width) / 2,
+                    y = 0
+                )
+            }
+        }
+    }
+)
 
 /** Shared visual tokens for the NEXO social and messaging experience. */
 object NexoColors {
