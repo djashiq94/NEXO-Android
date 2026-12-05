@@ -196,14 +196,21 @@ if ! env -u GH_TOKEN -u GITHUB_TOKEN gh auth status --hostname github.com >/dev/
   echo "Run bash ci/sync-debug-signing-key.sh to complete the one-time setup." >&2
   exit 1
 fi
-if ! env -u GH_TOKEN -u GITHUB_TOKEN gh secret list --repo "$REPO" --app actions | awk 'NR > 1 {print $1}' | grep -Fxq "NEXO_DEBUG_KEYSTORE_BASE64"; then
-  echo "GitHub Actions signing secret NEXO_DEBUG_KEYSTORE_BASE64 is missing." >&2
-  echo "Run ci/sync-debug-signing-key.sh before publishing this release." >&2
+# Verify secret metadata through the REST API. Older gh releases can render
+# secret-list output differently, so parsing the human-readable table is brittle.
+# These GET endpoints return metadata only; GitHub never reveals the secret value.
+if ! env -u GH_TOKEN -u GITHUB_TOKEN gh api "repos/$REPO/actions/secrets/NEXO_DEBUG_KEYSTORE_BASE64" \
+    | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if d.get("name") == "NEXO_DEBUG_KEYSTORE_BASE64" else 1)'; then
+  echo "GitHub Actions signing secret NEXO_DEBUG_KEYSTORE_BASE64 could not be verified." >&2
+  echo "The secret may be missing, or the GitHub token may lack repository secret read access." >&2
+  echo "Run bash ci/sync-debug-signing-key.sh only if the secret is actually absent." >&2
   exit 1
 fi
-if ! env -u GH_TOKEN -u GITHUB_TOKEN gh secret list --user --app codespaces | awk 'NR > 1 {print $1}' | grep -Fxq "NEXO_DEBUG_KEYSTORE_BASE64"; then
-  echo "The restricted Codespaces signing secret NEXO_DEBUG_KEYSTORE_BASE64 is missing." >&2
-  echo "Run ci/sync-debug-signing-key.sh before publishing this release." >&2
+if ! env -u GH_TOKEN -u GITHUB_TOKEN gh api "user/codespaces/secrets/NEXO_DEBUG_KEYSTORE_BASE64" \
+    | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if d.get("name") == "NEXO_DEBUG_KEYSTORE_BASE64" else 1)'; then
+  echo "The Codespaces user secret NEXO_DEBUG_KEYSTORE_BASE64 could not be verified." >&2
+  echo "The secret may be missing, or the GitHub token may lack Codespaces secret read access." >&2
+  echo "Run bash ci/sync-debug-signing-key.sh only if the secret is actually absent." >&2
   exit 1
 fi
 if [[ -s "$SYNC_MARKER" && "$(cat "$SYNC_MARKER")" != "$KEY_FINGERPRINT" ]]; then
