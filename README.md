@@ -7,7 +7,7 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source/test implementation commit: 91d2a173290b6c4aec9905bbdb885196573370d1
+- Latest source/test implementation commit: c4331b0228638854078a2962d5160d69f362e538
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
 - Latest README-only update: see the latest dated implementation log below.
 - Product parity comparison and prioritized roadmap: [README — Product Status, Parity Report & Roadmap](#product-status-parity-report--roadmap-updated-5-december-2026).
@@ -335,12 +335,16 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Add the shared Snackbar host to the app shell and route the two MFA sign-out error messages through it; migrate the remaining screen-specific Toasts and modal patterns.
   - [ ] Extend the shared loading/empty/error/retry/confirmation/Snackbar patterns to every remaining screen and verify cancel/loading states.
 - [ ] Add accessibility semantics, touch target, focus order, dynamic text scaling and contrast checks to the shared component system.
+  - [x] Add accessible progress semantics/descriptions to list/post skeletons and media loading placeholders; add a shared icon-only action requiring a description and enforcing a 48dp minimum target.
+  - [x] Add JVM contrast-ratio regression tests for light/dark body and secondary text and primary brand colors (normal-text threshold 4.5:1).
+  - [ ] Audit remaining interactive icons, focus traversal, TalkBack workflows and large font/window scaling across all screens.
 - [x] Remove obsolete demo-only feed, post-card, avatar and placeholder screen composables from MainActivity.kt after confirming they had no active route references.
 - [x] Remove the unreachable Tab.More route that duplicated the Home feed, leaving the actual navigation destinations explicit.
 - [x] Add separate Photos and Videos tabs to own and other-member profiles, filtering the existing privacy-authorized media gallery results.
 - [ ] Add unit/UI test scaffolding for auth state, routing, shared components and profile privacy behavior.
   - [x] Add JVM coverage for the AAL1/AAL2 authentication gate.
-  - [x] Add Compose UI tests for avatar fallback/accessibility, disabled loading buttons, shared surfaces and empty states; CI runs them on an Android emulator.
+  - [x] Add Compose UI tests for avatar fallback/accessibility, disabled loading buttons, shared surfaces, empty/error states, skeleton/media/dialog/Snackbar/adaptive/icon controls; the design-system suite has 20 UI test methods and the profile suite has 6 methods in source. The newest methods have not yet run because GitHub cannot allocate a runner.
+  - [x] Add JVM contrast regression tests for light/dark semantic text and brand foregrounds (3 methods); tracked app tests now contain 33 methods across four JVM/Compose test classes.
   - [ ] Add route-transition and profile privacy/pinning UI tests, including owner/friend/non-friend/blocked-user fixtures.
 
 ### Phase 2 — News Feed, Composer, Reactions, Comments & Stories
@@ -443,14 +447,14 @@ These instructions are mandatory for every chat and every development session.
 
 ### Repository scan
 
-- Recursive main-branch tree: 190 tracked files (228 tree entries including directories); the tree response was not truncated.
+- Recursive main-branch tree: 191 tracked files (229 tree entries including directories); the tree response was not truncated.
 - Android Kotlin modules include AuthScreen, MainActivity, LiveFeedScreen, PostsRepository, StoriesComponents/Repository, NexoShortVideoScreen/Repository, Profile/OtherUserProfile screens and repositories, Friends/Discover, Groups, Channels, Messages, Chat, MessagingRepository, CallRepository, PresenceRepository, Notifications, Settings, Privacy and Diagnostics.
 - Backend functions present: nexo-app-update-publisher, nexo-call-cleanup-worker, nexo-call-session, nexo-message-expiry-worker, nexo-push-worker, nexo-realtimekit-webhook and nexo-stories-expiry-worker.
 - SQL migration files in repository: 90.
 - Live Supabase public table inventory includes profiles/member_private/profile_privacy, friend graph, conversations/messages/attachments/receipts/reactions, calls, posts/comments/attachments, stories/views, notifications/push devices, channels, albums, feed preferences, content reports and admin/audit infrastructure.
 - A 5 December 2026 Supabase Security Advisor snapshot reported 40 RLS-enabled/no-policy tables (INFO), 195 authenticated-callable SECURITY DEFINER RPCs (WARN) and leaked-password protection disabled (WARN). The E2EE tables were separately confirmed default-denied for direct client table privileges; function/table findings require per-object review rather than blanket grants or blanket revocation.
 - No dedicated Android source modules or first-class public tables for Pages, Marketplace or Events were found in this scan.
-- Tracked Android tests include 10 shared design-system Compose tests, 4 profile pin/Reels Compose tests and 4 MFA assurance-gate JVM tests. Tracked Supabase tests include the security integration test, rollback-only SQL invariants and the new opt-in two-account social/messaging integration suite. Live tests need dedicated test-user secrets; the latest Android UI batch still requires a fresh Codespaces build and emulator run.
+- Tracked Android test source now contains 20 shared design-system Compose tests, 6 profile Compose tests, 4 MFA assurance-gate JVM tests and 3 accessibility contrast JVM tests (33 methods across four test classes). Tracked Supabase tests include the security integration test, rollback-only SQL invariants and the opt-in two-account social/messaging integration suite. The latest Android UI batch still requires a fresh build and emulator run; current GitHub runner allocation fails before workflow steps.
 
 ### Latest verified build
 
