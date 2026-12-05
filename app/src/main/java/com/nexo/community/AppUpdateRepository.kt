@@ -1,6 +1,8 @@
 package com.nexo.community
 
 import android.content.Context
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.pm.PackageInfoCompat
 import kotlinx.coroutines.Dispatchers
@@ -159,15 +161,22 @@ object AppUpdateRepository {
                     "The update checksum did not match. The APK was discarded."
                 }
 
+                val signatureFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    PackageManager.GET_SIGNING_CERTIFICATES
+                } else {
+                    @Suppress("DEPRECATION")
+                    PackageManager.GET_SIGNATURES
+                }
                 @Suppress("DEPRECATION")
                 val archiveInfo = context.packageManager.getPackageArchiveInfo(
                     temporaryFile.absolutePath,
-                    0
+                    signatureFlags
                 ) ?: error("Android could not read the downloaded APK.")
 
                 require(archiveInfo.packageName == PACKAGE_NAME) {
                     "The downloaded package is not the NEXO application."
                 }
+                requireMatchingSigningCertificate(context, archiveInfo)
 
                 val archiveCode =
                     PackageInfoCompat.getLongVersionCode(archiveInfo).toInt()
@@ -186,6 +195,42 @@ object AppUpdateRepository {
             } finally {
                 connection.disconnect()
             }
+        }
+    }
+
+    private fun requireMatchingSigningCertificate(
+        context: Context,
+        candidateArchive: PackageInfo
+    ) {
+        val signatureFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            @Suppress("DEPRECATION")
+            PackageManager.GET_SIGNATURES
+        }
+
+        @Suppress("DEPRECATION")
+        val installedInfo = context.packageManager.getPackageInfo(PACKAGE_NAME, signatureFlags)
+
+        fun certificates(packageInfo: PackageInfo): Set<String> {
+            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                packageInfo.signingInfo?.apkContentsSigners
+                    ?.map { it.toCharsString() }
+                    ?.toSet()
+                    .orEmpty()
+            } else {
+                @Suppress("DEPRECATION")
+                packageInfo.signatures?.map { it.toCharsString() }?.toSet().orEmpty()
+            }
+        }
+
+        val installedCertificates = certificates(installedInfo)
+        val candidateCertificates = certificates(candidateArchive)
+        require(
+            installedCertificates.isNotEmpty() &&
+                installedCertificates == candidateCertificates
+        ) {
+            "The update is signed with a different NEXO certificate and cannot update this installation. The APK was discarded."
         }
     }
 
