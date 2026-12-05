@@ -104,7 +104,7 @@ fun ProfileScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 18.dp, end = 10.dp, top = 16.dp, bottom = 12.dp),
+                .padding(start = 18.dp, end = 10.dp, top = NexoSpacing.md, bottom = NexoSpacing.sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -137,7 +137,7 @@ fun ProfileScreen(
 
             errorMessage != null -> {
                 NexoSurfaceCard(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(NexoSpacing.md),
                     containerColor = MaterialTheme.colorScheme.errorContainer
                 ) {
                     Column(
@@ -305,7 +305,7 @@ fun ProfileScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 15.dp, horizontal = 8.dp),
+                                .padding(vertical = 15.dp, horizontal = NexoSpacing.xs),
                             horizontalArrangement = Arrangement.SpaceEvenly,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -377,7 +377,7 @@ fun ProfileScreen(
                         "friends" -> NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                             Column(
                                 modifier = Modifier.fillMaxWidth().padding(18.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                                verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
                             ) {
                                 Text(
                                     "Your friends",
@@ -455,7 +455,7 @@ fun ProfileScreen(
                         }
                     )
                 }
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(NexoSpacing.xl))
             }
         }
     }
