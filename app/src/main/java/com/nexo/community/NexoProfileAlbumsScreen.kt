@@ -341,7 +341,7 @@ fun NexoProfileAlbumsScreen(
                     )
                 }
                 if (isOwnProfile) {
-                    NexoNexoTextButton(onClick = {
+                    NexoTextButton(onClick = {
                         editingAlbum = selectedAlbum
                         albumTitle = selectedAlbum.title
                         albumDescription = selectedAlbum.description
@@ -565,7 +565,7 @@ fun NexoProfileAlbumsScreen(
                 }
             },
             confirmButton = {
-                NexoNexoTextButton(
+                NexoTextButton(
                     enabled = !savingAlbum && albumTitle.trim().isNotEmpty(),
                     onClick = {
                         scope.launch {
@@ -596,7 +596,7 @@ fun NexoProfileAlbumsScreen(
                 }
             },
             dismissButton = {
-                NexoNexoTextButton(onClick = { showAlbumDialog = false }, enabled = !savingAlbum) { Text("Cancel") }
+                NexoTextButton(onClick = { showAlbumDialog = false }, enabled = !savingAlbum) { Text("Cancel") }
             }
         )
     }
