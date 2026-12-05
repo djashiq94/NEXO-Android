@@ -53,6 +53,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -507,26 +508,36 @@ fun NexoProfileReelsSection(
             errorMessage = null
             videos = emptyList()
             activeIndex = 0
-            listState.scrollToItem(0)
         } else {
             if (isLoading || isLoadingMore || !hasMore) return
             isLoadingMore = true
         }
 
-        val offset = if (reset) 0 else videos.size
-        val result = loadMemberVideosPage(memberUserId, 20, offset)
-        if (result.isSuccess) {
-            val page = result.getOrDefault(emptyList())
-            videos = if (reset) page else (videos + page).distinctBy { it.videoAttachmentId }
-            hasMore = page.size == 20
-            errorMessage = null
-        } else {
-            errorMessage = result.exceptionOrNull()?.message
+        try {
+            if (reset) listState.scrollToItem(0)
+            val offset = if (reset) 0 else videos.size
+            val result = loadMemberVideosPage(memberUserId, 20, offset)
+            if (result.isSuccess) {
+                val page = result.getOrDefault(emptyList())
+                videos = if (reset) page else (videos + page).distinctBy { it.videoAttachmentId }
+                hasMore = page.size == 20
+                errorMessage = null
+            } else {
+                errorMessage = result.exceptionOrNull()?.message
+                    ?.takeIf { it.isNotBlank() }
+                    ?: "This member's Reels couldn't be loaded."
+                if (reset) hasMore = false
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            errorMessage = error.message?.takeIf { it.isNotBlank() }
                 ?: "This member's Reels couldn't be loaded."
             if (reset) hasMore = false
+        } finally {
+            isLoading = false
+            isLoadingMore = false
         }
-        isLoading = false
-        isLoadingMore = false
     }
 
     LaunchedEffect(memberUserId) {
