@@ -1938,6 +1938,21 @@ fun LivePostCard(
                                     }
                                 }
                             }
+                            item(key = "comment-cursor-more") {
+                                if (commentHasMore) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.Center
+                                    ) {
+                                        NexoOutlinedActionButton(
+                                            text = if (commentsLoadingMore) "Loading comments…" else "Load older comments",
+                                            onClick = { loadMoreComments() },
+                                            enabled = !commentsLoadingMore,
+                                            loading = commentsLoadingMore
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                     replyingToComment?.let { parent ->
@@ -2076,6 +2091,13 @@ fun LivePostCard(
                     enabled = !submittingComment
                 ) { Text("Close") }
             }
+        )
+    }
+
+    commentToReport?.let { selectedComment ->
+        NexoCommentReportDialog(
+            comment = selectedComment,
+            onDismiss = { commentToReport = null }
         )
     }
 
