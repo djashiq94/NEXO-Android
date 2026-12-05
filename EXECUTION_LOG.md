@@ -564,3 +564,13 @@ Checked the latest four runs after Build #771:
 - Source commits: `3e0f30c4757c2487bc0109353df22ff193e61724`, `733ce9e32fe862f48a9773fa0c9458fdb1af504e`, `044e2e73561c242fe09d5c5d876e185ee850260e`, `a4fa0e79afbab1db7189644afa3161d3e53ea1df`; README update: `5feaa066a89fcd248391c1e5520ae6def01e0c2f`.
 - **Verification status:** GitHub Actions Build #1215 / run `47525228364` failed before runner allocation (`runner_id: 0`, no steps/logs). It did not compile or test the new upload code. No current-main Gradle/JVM/Compose/APK or two-account run is claimed. Keep those acceptance tasks unchecked.
 - Remaining media work includes stronger automated MIME/content validation, thumbnail generation, persistent retry across app restarts and cleanup acceptance. Story Highlights remain blocked by the migration-history reconciliation gate.
+
+
+### 5 December 2026 — Client-side media signature validation
+
+- Added a shared `NexoMediaFileRules` contract for JPEG, PNG, WebP, GIF and MP4 headers, supported MIME types and the 25 MiB bound. It rejects truncated headers and obvious MIME/content mismatches.
+- Integrated signature checks before post attachment, comment attachment and Story media uploads. The existing backend registration RPCs, private buckets, audience checks and Storage RLS remain authoritative; the client check is defense in depth and does not claim full server-side malware/content inspection.
+- Added `NexoMediaFileRulesTest` coverage for all supported file headers, unsupported types, MIME mismatches, truncated headers and size boundaries.
+- Updated README and `docs/FEATURE_SCHEMA_GAPS.md` to record the implemented client validation and resumable upload path, while leaving server-side inspection, thumbnails, persistent retry and acceptance open.
+- Source commits: `c20a34021da0c36b462eb58ba6e36a1310097955`, `e034698f4a333f5fedf903ad47d28a3ce17a3922`, `e69f6c13fbca983a39bc59829ee036bf21e98e93`, `bc4b2ebf3c54c1ea65dbd1fb84fa68b645c8ce25`, `3c776bc0c5f1c3a851f8236d6fd9eafa8d43ddfe`.
+- **Verification status:** Actions Build #1220 / run `47525440098` again failed before runner allocation (`runner_id: 0`, no steps/logs). The new JVM tests and Android source have not compiled or executed in CI. No build or device acceptance is claimed.
