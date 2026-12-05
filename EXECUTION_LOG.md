@@ -315,3 +315,13 @@ Checked the latest four runs after Build #771:
 - Latest code-triggered Android Actions run inspected: #1079 (`47505924423`), head `286926c910eeedf2f9f52c6943e6499f9689078b`. The build job completed as failure with no steps, so it did not run checkout, Gradle, Kotlin compilation, JVM tests, emulator tests or APK publication.
 - The following Codespaces builder and documentation changes are excluded by the workflow's existing `paths-ignore`; no unnecessary Android build was triggered for those changes.
 - Current `main` head: `bf08c6ee6de5b9895b559de1eabbb15b42e1614a`. Both Android Actions and `ci/build-apk-codespaces.sh` now reference the committed Gradle wrapper; source/UI changes remain pending a fresh Codespaces compile and tests.
+
+
+### 5 December 2026 — Profile-lock timeline authorization gap fixed
+
+- Live read-only inspection found that `nexo_posts_get_member_profile` enforced block and profile-visibility checks but omitted `nexo_profile_lock_blocks_view`. A locked account with a public post could therefore have that post returned by the member-timeline RPC to a non-friend.
+- Added the missing helper guard before profile-visibility evaluation. Owners retain access to their own timeline; a locked profile remains viewable by accepted friends according to the helper's policy, while blocked users and non-friends are denied.
+- Applied Supabase migration `20261205120000_nexo_profile_timeline_lock_enforcement`; confirmed the migration is present in the project's migration history and the deployed function definition contains the guard.
+- Extended the dedicated two-account Deno social integration suite to snapshot and restore Account A's profile privacy, temporarily enable a public locked profile, create a unique public test post, assert the owner can read it and a non-friend cannot, and delete the fixture immediately. A final cleanup fallback restores the original privacy values and removes any remaining fixture.
+- Live two-account execution remains pending dedicated non-production CI credentials. No personal/production accounts were used and no profile privacy values or post data were changed during this audit.
+- Supabase critical security checks currently report no findings. Warning-level Auth/RLS performance and SECURITY DEFINER execute notices remain under review; the latter require per-function authorization review rather than blanket revocation of intentionally exposed authenticated RPCs.
