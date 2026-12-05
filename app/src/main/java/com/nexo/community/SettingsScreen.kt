@@ -194,7 +194,7 @@ fun SettingsScreen(
                 onClick = onOpenTerms
             )
 
-            HorizontalDivider()
+            NexoDivider()
 
             SettingsItem(
                 icon = Icons.Default.PrivacyTip,
@@ -319,9 +319,9 @@ fun SettingsScreen(
                         Text("No saved accounts yet. Add another account to switch between profiles.")
                     }
                     accounts.forEach { account ->
-                        Card(shape = MaterialTheme.shapes.medium) {
+                        NexoSurfaceCard(shape = MaterialTheme.shapes.medium) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                modifier = Modifier.fillMaxWidth().padding(NexoSpacing.md),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(Modifier.weight(1f)) {
@@ -597,7 +597,7 @@ private fun NotificationPreferencesSection() {
                     enabled = !isSaving,
                     onCheckedChange = { updatePreference("comments_enabled", it) }
                 )
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                NexoDivider(modifier = Modifier.padding(vertical = 8.dp))
                 NotificationPreferenceRow(
                     title = "Quiet hours",
                     description = "Pause push notifications during your chosen hours",
@@ -776,27 +776,26 @@ private fun AppUpdateSection() {
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(
+        Row(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
+            NexoOutlinedActionButton(
+                text = "Check now",
                 enabled = !checking && !downloading,
                 onClick = { scope.launch { checkUpdates() } }
-            ) {
-                Text("Check now")
-            }
+            )
 
             val cachedApk = apkFile?.takeIf { it.exists() }
             if (cachedApk != null) {
-                Button(
+                NexoPrimaryButton(
+                    text = "Install update",
                     enabled = !checking && !downloading,
                     onClick = { confirmInstall = true }
-                ) {
-                    Text("Install update")
-                }
+                )
             } else if (update != null) {
-                Button(
+                NexoPrimaryButton(
+                    text = "Download update",
                     enabled = !checking && !downloading,
                     onClick = {
-                        val selectedUpdate = update ?: return@Button
+                        val selectedUpdate = update ?: return@NexoPrimaryButton
                         scope.launch {
                             downloading = true
                             error = null
@@ -811,9 +810,7 @@ private fun AppUpdateSection() {
                             downloading = false
                         }
                     }
-                ) {
-                    Text("Download update")
-                }
+                )
             }
         }
     }
