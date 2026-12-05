@@ -419,6 +419,38 @@ fun NexoOutlinedActionButton(
     }
 }
 
+/** Lightweight text action for toolbar, inline and dialog actions. */
+@Composable
+fun NexoTextActionButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    loading: Boolean = false,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    contentColor: Color = MaterialTheme.colorScheme.primary
+) {
+    TextButton(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled && !loading,
+        colors = ButtonDefaults.textButtonColors(contentColor = contentColor)
+    ) {
+        if (loading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(16.dp),
+                strokeWidth = 2.dp,
+                color = contentColor
+            )
+            Spacer(Modifier.size(NexoSpacing.xs))
+        } else if (leadingIcon != null) {
+            leadingIcon()
+            Spacer(Modifier.size(NexoSpacing.xs))
+        }
+        Text(text)
+    }
+}
+
 /** Semantic separator used between social cards, message rows and settings groups. */
 @Composable
 fun NexoDivider(
