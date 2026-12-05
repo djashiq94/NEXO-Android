@@ -86,6 +86,7 @@ object AppUpdateRepository {
             }
         }
 
+    @Suppress("DEPRECATION")
     suspend fun downloadAndVerify(
         context: Context,
         manifest: NexoAppUpdateManifest
@@ -198,6 +199,7 @@ object AppUpdateRepository {
         }
     }
 
+    @Suppress("DEPRECATION")
     private fun requireMatchingSigningCertificate(
         context: Context,
         candidateArchive: PackageInfo
