@@ -638,3 +638,12 @@ Checked the latest four runs after Build #771:
 - Updated README accessibility coverage; this is a focused source-level improvement, not a claim that full TalkBack/focus traversal has been tested on a device.
 - Source commits: `ba62481cdb6b52f99d0d3363df3839c8bc6a1438`, `aa1d3618abc9947e41abe28a994cd76ba6019f88`; README update: `be3968c32e24614527f7d96d7ff2159b4ad95e29`.
 - **Verification status:** no Compose accessibility scanner or physical TalkBack session was run.
+
+
+### 5 December 2026 — Reels comment and video-share dialog recovery
+
+- Migrated Reels comment loading/empty/error states to the shared NEXO primitives. A failed initial page or later comment operation now exposes an in-dialog retry that refreshes the thread; refresh is guarded against concurrent requests and cancellation continues to propagate.
+- Split video-share conversation-list loading errors from send errors, added retryable shared loading/error states and an explicit empty state, and extracted the conversation/friend loader for reuse.
+- The video-share dialog now lets the user retry failed conversation loading without dismissing the composer. Existing send status/error handling and audience privacy copy remain intact.
+- Source commit: `ec9214516704fc88389f296695e45e567d0ce33c`; README update: `3466866ef38b2b977844f5e2d9be7a8b1d271556`.
+- **Verification status:** no Gradle, JVM or Compose UI test was executed for this source change.
