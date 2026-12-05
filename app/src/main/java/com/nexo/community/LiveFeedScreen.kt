@@ -828,7 +828,17 @@ fun LiveFeedScreen(
                             else if (result.isFailure) error = result.exceptionOrNull()?.message ?: "Post could not be deleted."
                         }
                     },
-                    onRepostCreated = { scope.launch { loadFeedPage(refresh = true) } }
+                    onRepostCreated = { scope.launch { loadFeedPage(refresh = true) } },
+                    onStoryShared = {
+                        scope.launch {
+                            try {
+                                stories = StoriesRepository.loadFeed()
+                                storiesError = null
+                            } catch (exception: Exception) {
+                                storiesError = exception.message ?: "Stories could not be refreshed."
+                            }
+                        }
+                    }
                 )
             }
         }
