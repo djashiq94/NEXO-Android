@@ -685,3 +685,6 @@ Checked the latest four runs after Build #771:
 
 - Checked workflow run `47542135167` for source commit `7e46dfe0be41a0e5e289b5125b1d8d75c0230115`.
 - The job again failed before runner allocation: `runner_id=0`, no runner name and zero steps. This run did not compile or test the Story media header-read change.
+
+
+- README pointer correction: refreshed the top-level source/test commit reference to `7e46dfe0be41a0e5e289b5125b1d8d75c0230115` after the Story media header-read hardening. README correction commit: `2eefc4256decddb0bc3f7981542b7f98458f70ea`.
