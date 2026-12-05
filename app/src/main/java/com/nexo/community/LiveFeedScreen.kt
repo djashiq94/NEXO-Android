@@ -197,7 +197,10 @@ fun LiveFeedScreen(
         val requestToken = feedRequestToken
         val requestedScope = feedScope
         try {
-            if (refresh) feedCursor = null
+            if (refresh) {
+                feedCursor = null
+                hasMorePosts = false
+            }
             val result = PostsRepository.loadFeedCursor(
                 scope = requestedScope,
                 limit = 30,
