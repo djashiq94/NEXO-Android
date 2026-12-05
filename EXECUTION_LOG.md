@@ -585,3 +585,13 @@ Checked the latest four runs after Build #771:
 - Source commits: `13b4e7147e5e49ddf9c56e112c1999c98c31e348`, `abd18e2e61c52375af5dc1d671a49bda91a5aac5`, `a08c5740d6530c71b4e8ff34cd16ea8a4d135662`, `ec67624c0522dedba97971716157dea53acbccbd`, `33d1a7efe819ce7d544f3a3fcd55927ca840425c`, `1fda47d39846b62fa3c4dfcbc82720dcf0c7cbdd`.
 - README update: `6a42b553afd3a5675aab538e635aa1c5e51a8d44`.
 - **Verification status:** no current-main Gradle build, JVM test, Compose UI test or device acceptance was run. Keep the shared-control verification checkboxes open until a real Codespaces/CI result is available.
+
+
+### 5 December 2026 — Adaptive hinge-boundary regression coverage
+
+- Extracted `shouldUseNexoTwoPane` as the single inclusive width-boundary decision used by the adaptive Compose layout, so the exact breakpoint can be unit tested rather than duplicated in test-only logic.
+- Added JVM regression cases for book posture at 559/560/561dp, flat posture at 839/840/841dp, exact hinge-gap equality, minimum-gap preservation, and unchanged gap behavior for tabletop/non-separating layouts.
+- Updated README to mark exact hinge-boundary tests complete. Evaluating additional two-pane feed/community surfaces remains open until suitable real secondary content and layout behavior are identified.
+- Source commits: `4288963a5a9f1fb6063dfcc4427cae4d7371d727`, `1b97f686d55fa2b9d7db0178f8096968b182348d`, `7b0908ec384d7ac5d2e6c08474b0ae74d19e1799`.
+- README update: `f8b32c1d1540c59a633e9d7d928f0b86d63f2fda`.
+- **Verification status:** JVM tests have been added but not executed. No Gradle build, Compose suite or foldable-device acceptance is claimed.
