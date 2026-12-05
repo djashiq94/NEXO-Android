@@ -621,3 +621,11 @@ Checked the latest four runs after Build #771:
 - Checked Build #1229 (run `47541038409`) for source commit `7b0908ec384d7ac5d2e6c08474b0ae74d19e1799` and Build #1232 (run `47541280765`) for source commit `2bdf13d70821fd3ceeeed9fb4ee53f1554e45872`.
 - Both jobs failed before runner allocation: `runner_id=0`, empty runner name, and zero steps. Neither run checked out source or invoked Gradle; these are not source compilation failures.
 - Latest source pointer in README refreshed to `2bdf13d70821fd3ceeeed9fb4ee53f1554e45872`. The README/log-only commits that followed do not trigger the Android build because of workflow path filters.
+
+
+### 5 December 2026 — Dynamic font scaling accessibility regression
+
+- Added a Compose UI regression test to the shared design-system suite. It renders the same NEXO body text at 100% and 200% system font scale and asserts the measured text height increases.
+- Updated README's design-system suite count from 20 to 21 UI test methods and recorded the new accessibility test source.
+- Source commits: `d7e09853e20a2618dfcbb61fedffc4bab935e684`, `17997a16ab55b783691a95dccfebad2bb21a56bf`; README update: `12a85bd888ab0ff6470b18f71844b1ea2c2d713c`.
+- **Verification status:** the Compose UI test has not been run. TalkBack/focus-order and device font/window-scale acceptance remain open.
