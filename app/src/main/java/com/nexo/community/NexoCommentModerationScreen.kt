@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -157,17 +156,23 @@ internal fun NexoCommentModerationDialog(
                         }
                     }
                 }
-                if (errorMessage != null) {
+                if (errorMessage != null && reports.isNotEmpty()) {
                     Text(errorMessage.orEmpty(), color = MaterialTheme.colorScheme.error)
                 }
                 when {
-                    isLoading -> Box(
-                        modifier = Modifier.fillMaxWidth().padding(18.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator()
-                    }
-                    reports.isEmpty() -> Text("No comment reports in this queue.")
+                    isLoading -> NexoLoadingState(
+                        message = "Loading moderation reports…",
+                        modifier = Modifier.heightIn(min = 96.dp)
+                    )
+                    errorMessage != null && reports.isEmpty() -> NexoErrorState(
+                        message = errorMessage.orEmpty(),
+                        onRetry = { scope.launch { loadReports(reset = true) } }
+                    )
+                    reports.isEmpty() -> NexoEmptyState(
+                        title = "Queue is clear",
+                        message = "No comment reports match this filter.",
+                        modifier = Modifier.heightIn(min = 96.dp)
+                    )
                     else -> LazyColumn(
                         modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
                         verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
