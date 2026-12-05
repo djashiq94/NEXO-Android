@@ -321,7 +321,7 @@ fun ContactQrActions(
                 }
             },
             confirmButton = {
-                TextButton(
+                NexoTextButton(
                     onClick = { shareMyCode() },
                     enabled = myCode != null
                 ) {
@@ -330,25 +330,25 @@ fun ContactQrActions(
             },
             dismissButton = {
                 Row {
-                    TextButton(
+                    NexoTextButton(
                         onClick = { copyMyCode() },
                         enabled = myCode != null
                     ) {
                         Text("Copy")
                     }
-                    TextButton(
+                    NexoTextButton(
                         onClick = { showRotateDialog = true },
                         enabled = myCode != null && !loadingCode
                     ) {
                         Text("Regenerate")
                     }
-                    TextButton(
+                    NexoTextButton(
                         onClick = { showRevokeDialog = true },
                         enabled = myCode != null && !loadingCode
                     ) {
                         Text("Disable")
                     }
-                    TextButton(onClick = { showMyCodeDialog = false }) {
+                    NexoTextButton(onClick = { showMyCodeDialog = false }) {
                         Text("Close")
                     }
                 }
@@ -364,7 +364,7 @@ fun ContactQrActions(
                 Text("The existing code will stop working. People will need to scan or paste your new code.")
             },
             confirmButton = {
-                TextButton(
+                NexoTextButton(
                     onClick = {
                         showRotateDialog = false
                         loadingCode = true
@@ -385,7 +385,7 @@ fun ContactQrActions(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showRotateDialog = false }) {
+                NexoTextButton(onClick = { showRotateDialog = false }) {
                     Text("Cancel")
                 }
             }
@@ -400,7 +400,7 @@ fun ContactQrActions(
                 Text("The current QR code will stop working until you create a new one.")
             },
             confirmButton = {
-                TextButton(
+                NexoTextButton(
                     onClick = {
                         showRevokeDialog = false
                         loadingCode = true
@@ -423,7 +423,7 @@ fun ContactQrActions(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showRevokeDialog = false }) {
+                NexoTextButton(onClick = { showRevokeDialog = false }) {
                     Text("Cancel")
                 }
             }
