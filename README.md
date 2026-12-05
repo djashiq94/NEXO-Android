@@ -951,3 +951,10 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 - Chat now displays those failures through its existing in-screen error treatment instead of repository-level Android Toasts. The existing `finishCall()` cleanup calls, call end callback, session cleanup and diagnostic events remain unchanged.
 - Removed the remaining Toast dependency from `CallRepository.kt`; the app shell and Contact QR Toasts were already migrated to Snackbar/inline feedback. No Toast calls remain in the inspected UI/call paths.
 - Source-level only. The call lifecycle must be recompiled and its failure/cleanup paths re-tested before acceptance; no CI run reached any build step.
+
+
+### 5 December 2026 — Final inspected Toast path replaced
+
+- Replaced the last Chat image-attachment open failure Toast with an inline error message beneath the preview. The preview remains available and the message is reset when the user retries opening it.
+- Follow-up source scan confirms zero `Toast.makeText` calls in `MainActivity.kt`, `ContactQrScreen.kt`, `CallRepository.kt` and `ChatScreen.kt`. Call provider failures now flow through the Chat screen's existing error state; attachment-open failures stay local to the attachment preview.
+- This closes the Toast migration for the inspected account, QR and calling paths. It is still source-only and must be compiled/tested with the rest of the batch.
