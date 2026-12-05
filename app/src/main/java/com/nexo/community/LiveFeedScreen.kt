@@ -138,7 +138,8 @@ private fun readSelectedPostMedia(context: android.content.Context, uri: android
 fun LiveFeedScreen(
     onOpenMemberProfile: (String) -> Unit = {},
     highlightPostId: String? = null,
-    onNotificationPostHandled: () -> Unit = {}
+    onNotificationPostHandled: () -> Unit = {},
+    onOpenPost: (String) -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
@@ -895,7 +896,8 @@ fun LiveFeedScreen(
                 StoriesRepository.deleteStory(storyId)
                 stories = StoriesRepository.loadFeed()
                 storiesError = null
-            }
+            },
+            onOpenSharedPost = onOpenPost
         )
     }
 }
@@ -917,6 +919,7 @@ fun LivePostCard(
     onEdit: suspend (String, String) -> Result<Boolean>,
     onDelete: () -> Unit,
     onRepostCreated: () -> Unit = {},
+    onStoryShared: () -> Unit = {},
     canPinPost: Boolean = false,
     onPinToggle: (Boolean) -> Unit = {}
 ) {
@@ -960,6 +963,12 @@ fun LivePostCard(
     var repostComment by remember(post.postId) { mutableStateOf("") }
     var repostVisibility by remember(post.postId) { mutableStateOf("friends") }
     var repostVisibilityMenu by remember(post.postId) { mutableStateOf(false) }
+    var storyShareDialog by remember(post.postId) { mutableStateOf(false) }
+    var storyShareCaption by remember(post.postId) { mutableStateOf("") }
+    var storyShareVisibility by remember(post.postId) { mutableStateOf("friends") }
+    var storyShareVisibilityMenu by remember(post.postId) { mutableStateOf(false) }
+    var storySharing by remember(post.postId) { mutableStateOf(false) }
+    var storyShareError by remember(post.postId) { mutableStateOf<String?>(null) }
     var reposting by remember(post.postId) { mutableStateOf(false) }
     var repostError by remember(post.postId) { mutableStateOf<String?>(null) }
     var deleteMenu by remember(post.postId) { mutableStateOf(false) }
@@ -1189,6 +1198,16 @@ fun LivePostCard(
                                     }
                                 )
                             }
+                            DropdownMenuItem(
+                                text = { Text("Share to your story") },
+                                onClick = {
+                                    storyShareCaption = ""
+                                    storyShareVisibility = "friends"
+                                    storyShareError = null
+                                    storyShareDialog = true
+                                    deleteMenu = false
+                                }
+                            )
                             DropdownMenuItem(text = { Text("Delete post") }, onClick = { deleteMenu = false; onDelete() })
                         } else {
                             DropdownMenuItem(
@@ -1207,6 +1226,16 @@ fun LivePostCard(
                                     }
                                 )
                             }
+                            DropdownMenuItem(
+                                text = { Text("Share to your story") },
+                                onClick = {
+                                    storyShareCaption = ""
+                                    storyShareVisibility = "friends"
+                                    storyShareError = null
+                                    storyShareDialog = true
+                                    deleteMenu = false
+                                }
+                            )
                             DropdownMenuItem(text = { Text("Show more like this") }, onClick = { deleteMenu = false; onPreference("show_more") })
                             DropdownMenuItem(text = { Text("Show less like this") }, onClick = { deleteMenu = false; onPreference("show_less") })
                             DropdownMenuItem(text = { Text("Hide post") }, onClick = { deleteMenu = false; onPreference("hide") })
@@ -1471,6 +1500,102 @@ fun LivePostCard(
 
     selectedViewerMedia?.let { selected ->
         NexoMediaViewer(media = selected, onDismiss = { selectedViewerMedia = null })
+    }
+
+    if (storyShareDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!storySharing) storyShareDialog = false },
+            title = { Text("Share to your story") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)) {
+                    OutlinedTextField(
+                        value = storyShareCaption,
+                        onValueChange = { storyShareCaption = it.take(1000) },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Add a message (optional)") },
+                        minLines = 2,
+                        maxLines = 4,
+                        enabled = !storySharing,
+                        supportingText = { Text("${storyShareCaption.length}/1000") }
+                    )
+                    Box {
+                        NexoOutlinedActionButton(
+                            text = "Story audience: " + when (storyShareVisibility) {
+                                "public" -> "Public"
+                                "followers" -> "Followers"
+                                else -> "Friends"
+                            },
+                            onClick = { storyShareVisibilityMenu = true },
+                            enabled = !storySharing
+                        )
+                        DropdownMenu(
+                            expanded = storyShareVisibilityMenu,
+                            onDismissRequest = { storyShareVisibilityMenu = false }
+                        ) {
+                            listOf(
+                                "public" to "Public",
+                                "friends" to "Friends",
+                                "followers" to "Followers"
+                            ).forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option.second) },
+                                    onClick = {
+                                        storyShareVisibility = option.first
+                                        storyShareVisibilityMenu = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        "This story links to the original post. People can open it only while they still have permission to view that post; its original audience, blocks and privacy settings always apply.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    storyShareError?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+            confirmButton = {
+                NexoTextButton(
+                    enabled = !storySharing,
+                    onClick = {
+                        scope.launch {
+                            storySharing = true
+                            storyShareError = null
+                            try {
+                                val originalPostId = post.sharedPostId ?: post.postId
+                                StoriesRepository.createPostShareStory(
+                                    postId = originalPostId,
+                                    caption = storyShareCaption,
+                                    visibility = storyShareVisibility
+                                )
+                                storyShareDialog = false
+                                shareStatus = "Added to your story."
+                                onStoryShared()
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (exception: Exception) {
+                                storyShareError = exception.message?.takeIf { it.isNotBlank() }
+                                    ?: "The post couldn't be added to your story."
+                            } finally {
+                                storySharing = false
+                            }
+                        }
+                    }
+                ) {
+                    if (storySharing) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    else Text("Share story")
+                }
+            },
+            dismissButton = {
+                NexoTextButton(
+                    onClick = { storyShareDialog = false },
+                    enabled = !storySharing
+                ) { Text("Cancel") }
+            }
+        )
     }
 
     if (repostDialog) {
