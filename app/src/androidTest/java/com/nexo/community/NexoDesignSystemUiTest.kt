@@ -5,6 +5,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.Icon
 import androidx.compose.ui.test.testTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.text.style.TextAlign
@@ -79,5 +83,41 @@ class NexoDesignSystemUiTest {
         composeRule.onNodeWithText("No groups yet").assertIsDisplayed()
         composeRule.onNodeWithText("Create a group to get started.")
             .assertIsDisplayed()
+    }
+
+    @Test
+    fun primaryButtonPreservesLeadingIconAndLabel() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoPrimaryButton(
+                    text = "Edit profile",
+                    onClick = {},
+                    leadingIcon = {
+                        Icon(Icons.Default.Edit, contentDescription = "Edit profile icon")
+                    }
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Edit profile icon").assertIsDisplayed()
+        composeRule.onNodeWithText("Edit profile").assertIsDisplayed()
+    }
+
+    @Test
+    fun outlinedButtonPreservesLeadingIconAndLabel() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoOutlinedActionButton(
+                    text = "Create post",
+                    onClick = {},
+                    leadingIcon = {
+                        Icon(Icons.Default.Edit, contentDescription = "Create post icon")
+                    }
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Create post icon").assertIsDisplayed()
+        composeRule.onNodeWithText("Create post").assertIsDisplayed()
     }
 }
