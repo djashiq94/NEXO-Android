@@ -260,7 +260,7 @@ private fun VoiceMessageAttachment(
                 if (isMine) Color.White.copy(alpha = 0.14f)
                 else MaterialTheme.colorScheme.surface
             )
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .padding(horizontal = NexoSpacing.xs, vertical = NexoSpacing.xxs),
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconButton(
@@ -474,7 +474,7 @@ private fun MessageGalleryItem(
                 }
             }
         }
-        Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
+        Column(modifier = Modifier.weight(1f).padding(start = NexoSpacing.sm)) {
             Text(attachment.fileName ?: "Shared attachment", style = MaterialTheme.typography.bodyMedium, maxLines = 2)
             Text(
                 buildString {
@@ -1986,7 +1986,7 @@ fun ChatScreen(
                 .statusBarsPadding()
                 .background(MaterialTheme.colorScheme.surface)
                 .padding(
-                    horizontal = 8.dp,
+                    horizontal = NexoSpacing.xs,
                     vertical = 6.dp
                 ),
             verticalAlignment = Alignment.CenterVertically
@@ -2157,7 +2157,7 @@ fun ChatScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(MaterialTheme.colorScheme.surface)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = NexoSpacing.sm, vertical = NexoSpacing.xs),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 OutlinedTextField(
@@ -2274,7 +2274,7 @@ fun ChatScreen(
                         "No messages yet. Start the conversation!",
                         modifier = Modifier
                             .align(Alignment.Center)
-                            .padding(24.dp),
+                            .padding(NexoSpacing.xl),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -2542,7 +2542,7 @@ fun ChatScreen(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .horizontalScroll(rememberScrollState())
-                                                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                                                    .padding(horizontal = NexoSpacing.xxs, vertical = 2.dp),
                                                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
@@ -2711,7 +2711,7 @@ fun ChatScreen(
                                         }
                                     }
 
-                                    Spacer(Modifier.height(4.dp))
+                                    Spacer(Modifier.height(NexoSpacing.xxs))
 
                                     if (message.deletedAt == null) {
                                         messageAttachments[message.id].orEmpty().forEach { attachment ->
@@ -2894,7 +2894,7 @@ fun ChatScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(MaterialTheme.colorScheme.surface)
-                    .padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 2.dp),
+                    .padding(start = 18.dp, end = 18.dp, top = NexoSpacing.xxs, bottom = 2.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelSmall
             )
@@ -2906,7 +2906,7 @@ fun ChatScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(MaterialTheme.colorScheme.surface)
-                    .padding(start = 18.dp, end = 18.dp, top = 4.dp),
+                    .padding(start = 18.dp, end = 18.dp, top = NexoSpacing.xxs),
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.labelMedium
             )
@@ -2917,11 +2917,11 @@ fun ChatScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                    .padding(horizontal = 14.dp, vertical = NexoSpacing.xs),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(Icons.Default.Mic, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Column(modifier = Modifier.weight(1f).padding(start = 8.dp)) {
+                Column(modifier = Modifier.weight(1f).padding(start = NexoSpacing.xs)) {
                     Text("Voice message ready", style = MaterialTheme.typography.bodyMedium)
                     Text(formatVoiceDuration(voiceRecordingElapsedSeconds), style = MaterialTheme.typography.labelSmall)
                 }
@@ -2945,7 +2945,7 @@ fun ChatScreen(
             ) {
                 Text(
                     "Only channel publishers can post. You can read and react to channel updates.",
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = NexoSpacing.md),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium
                 )
@@ -3134,7 +3134,7 @@ fun ChatScreen(
                         .fillMaxWidth()
                         .heightIn(max = 420.dp)
                         .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
                 ) {
                     OutlinedTextField(
                         value = stickerSearchQuery,
@@ -3257,7 +3257,7 @@ fun ChatScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(NexoSpacing.xs))
                     NexoPrimaryButton(
                         text = "Create album",
                         onClick = {
@@ -3275,7 +3275,7 @@ fun ChatScreen(
                         enabled = albumTitleDraft.isNotBlank() && !isCreatingAlbum,
                         loading = isCreatingAlbum
                     )
-                    NexoDivider(Modifier.padding(vertical = 8.dp))
+                    NexoDivider(Modifier.padding(vertical = NexoSpacing.xs))
                     when {
                         isLoadingAlbums -> Box(Modifier.fillMaxWidth().height(90.dp), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator()
@@ -3312,7 +3312,7 @@ fun ChatScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(NexoSpacing.xs))
                     when {
                         isLoadingAlbumItems -> Box(Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator()
@@ -3371,7 +3371,7 @@ fun ChatScreen(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xxs)
                     ) {
                         listOf("All", "Photos", "Videos", "Files").forEach { filter ->
                             FilterChip(
@@ -3381,7 +3381,7 @@ fun ChatScreen(
                             )
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(NexoSpacing.xs))
                     when {
                         isLoadingMediaGallery -> Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator()
@@ -3389,7 +3389,7 @@ fun ChatScreen(
                         visibleMedia.isEmpty() -> Text(
                             if (galleryAttachments.isEmpty()) "No shared media or files in this conversation yet."
                             else "No items in this category.",
-                            modifier = Modifier.padding(vertical = 24.dp),
+                            modifier = Modifier.padding(vertical = NexoSpacing.xl),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         else -> LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
@@ -3446,7 +3446,7 @@ fun ChatScreen(
                         .verticalScroll(rememberScrollState())
                 ) {
                     Text("Choose the reason that best describes the issue.", style = MaterialTheme.typography.bodySmall)
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(NexoSpacing.xs))
                     reasons.forEach { (value, label) ->
                         Row(
                             modifier = Modifier
@@ -3463,7 +3463,7 @@ fun ChatScreen(
                             Text(label, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(NexoSpacing.xs))
                     OutlinedTextField(
                         value = reportDetails,
                         onValueChange = { if (it.length <= 2000) reportDetails = it },
@@ -3535,7 +3535,7 @@ fun ChatScreen(
                         maxLines = 3,
                         style = MaterialTheme.typography.bodyMedium
                     )
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(NexoSpacing.sm))
                     when {
                         isLoadingForwardDestinations -> {
                             Row(
@@ -3737,7 +3737,7 @@ fun ChatScreen(
             onDismissRequest = { if (!isUpdatingChatTheme) showChatThemeDialog = false },
             title = { Text("Chat theme") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
                     Text("This changes the chat appearance only on your account.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     themeOptions.forEach { (value, label) ->
                         val preview = chatThemePalette(value)
@@ -3747,7 +3747,7 @@ fun ChatScreen(
                             color = if (selectedChatTheme == value) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().clickable(enabled = !isUpdatingChatTheme) { selectedChatTheme = value }.padding(horizontal = 10.dp, vertical = 8.dp),
+                                modifier = Modifier.fillMaxWidth().clickable(enabled = !isUpdatingChatTheme) { selectedChatTheme = value }.padding(horizontal = 10.dp, vertical = NexoSpacing.xs),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Surface(modifier = Modifier.size(28.dp), shape = RoundedCornerShape(9.dp), color = if (value == "default") MaterialTheme.colorScheme.primary else preview.first) { }
