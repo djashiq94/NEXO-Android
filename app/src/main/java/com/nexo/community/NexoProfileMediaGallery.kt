@@ -194,7 +194,11 @@ fun NexoProfileMediaGallery(
             NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                 NexoErrorState(
                     message = message,
-                    onRetry = { scope.launch { loadMedia(refresh = retryRefresh) } },
+                    onRetry = {
+                        if (!isLoading && !isLoadingMore) {
+                            scope.launch { loadMedia(refresh = retryRefresh) }
+                        }
+                    },
                     modifier = Modifier.padding(NexoSpacing.sm)
                 )
             }
