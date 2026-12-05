@@ -323,7 +323,7 @@ fun PrivacySettingsScreen(
                         ).joinToString(" ").ifBlank {
                             member.username ?: "NEXO Member"
                         }
-                        Card(
+                        NexoSurfaceCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 3.dp)
@@ -458,7 +458,7 @@ fun PrivacySettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 else -> restrictedMembers.forEach { member ->
-                    Card(
+                    NexoSurfaceCard(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
                     ) {
                         Row(
@@ -523,7 +523,7 @@ fun PrivacySettingsScreen(
                 }
                 else -> {
                     blockedMembers.forEach { member ->
-                        Card(
+                        NexoSurfaceCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 4.dp)
@@ -589,9 +589,10 @@ fun PrivacySettingsScreen(
                 Spacer(modifier = Modifier.height(8.dp))
             }
 
-            Button(
+            NexoPrimaryButton(
+                text = "Save Privacy Settings",
                 onClick = {
-                    val settings = privacy ?: return@Button
+                    val settings = privacy ?: return@NexoPrimaryButton
 
                     scope.launch {
                         saving = true
@@ -635,17 +636,9 @@ fun PrivacySettingsScreen(
                 enabled = !saving && !loading && !customAudienceLoading &&
                     (privacy?.friendListVisibility != "custom" ||
                         customAudienceSelectedIds.size <= 500),
+                loading = saving,
                 modifier = Modifier.fillMaxWidth()
-            ) {
-                if (saving) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.height(20.dp),
-                        strokeWidth = 2.dp
-                    )
-                } else {
-                    Text("Save Privacy Settings")
-                }
-            }
+            )
 
             Spacer(modifier = Modifier.height(24.dp))
         }
@@ -659,7 +652,7 @@ private fun SwitchSetting(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    Card(
+    NexoSurfaceCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 5.dp)
@@ -703,7 +696,7 @@ private fun PrivacyChoice(
         it.first == selectedValue
     }?.second ?: selectedValue
 
-    Card(
+    NexoSurfaceCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 5.dp)
