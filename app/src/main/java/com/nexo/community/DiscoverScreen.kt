@@ -207,7 +207,7 @@ fun DiscoverScreen(
                 )
             },
             confirmButton = {
-                TextButton(
+                NexoTextButton(
                     enabled = member.userId !in busyUsers,
                     onClick = {
                         scope.launch {
@@ -253,7 +253,7 @@ fun DiscoverScreen(
                 }
             },
             dismissButton = {
-                TextButton(
+                NexoTextButton(
                     enabled = member.userId !in busyUsers,
                     onClick = {
                         memberToUnfriend = null
