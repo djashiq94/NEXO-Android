@@ -1,0 +1,268 @@
+package com.nexo.community
+
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+
+private const val NEXO_REEL_MAX_BYTES = 25 * 1024 * 1024
+
+private data class NexoSelectedReel(
+    val bytes: ByteArray,
+    val fileName: String
+)
+
+private fun readSelectedReel(context: Context, uri: Uri): NexoSelectedReel {
+    val resolver = context.contentResolver
+    val mimeType = resolver.getType(uri)?.lowercase()
+    require(mimeType == "video/mp4") {
+        "Choose an MP4 video to create a Reel."
+    }
+
+    val name = resolver.query(
+        uri,
+        arrayOf(OpenableColumns.DISPLAY_NAME),
+        null,
+        null,
+        null
+    )?.use { cursor ->
+        if (cursor.moveToFirst()) {
+            cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME))
+        } else null
+    } ?: "nexo_reel.mp4"
+
+    val output = ByteArrayOutputStream()
+    resolver.openInputStream(uri)?.use { input ->
+        val buffer = ByteArray(8192)
+        var totalBytes = 0
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            totalBytes += read
+            require(totalBytes <= NEXO_REEL_MAX_BYTES) {
+                "Reel videos must be 25 MB or smaller."
+            }
+            output.write(buffer, 0, read)
+        }
+    } ?: throw IllegalArgumentException("The selected video could not be opened.")
+
+    val bytes = output.toByteArray()
+    require(bytes.isNotEmpty()) { "The selected video is empty." }
+    return NexoSelectedReel(bytes = bytes, fileName = name)
+}
+
+/**
+ * Creates a Reel using the existing post-draft and private MP4 attachment flow.
+ * The current server treats eligible MP4 video posts as Reels; no client-only
+ * Reel record or placeholder publishing state is created.
+ */
+@Composable
+fun NexoReelCreatorDialog(
+    onDismiss: () -> Unit,
+    onPublished: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var selectedVideo by remember { mutableStateOf<Uri?>(null) }
+    var caption by remember { mutableStateOf("") }
+    var visibility by remember { mutableStateOf("friends") }
+    var audienceMenuExpanded by remember { mutableStateOf(false) }
+    var isPublishing by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    val picker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            selectedVideo = uri
+            errorMessage = null
+        }
+    }
+
+    fun discardDraftSafely(postId: String) {
+        scope.launch {
+            withContext(NonCancellable) {
+                PostsRepository.discardPostDraft(postId)
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!isPublishing) onDismiss() },
+        title = { Text("Create Reel") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    "Choose one MP4 video. The published video will appear in the Reels feed and your profile's Reels section, using the audience you select.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                NexoOutlinedActionButton(
+                    text = if (selectedVideo == null) "Choose video" else "Choose a different video",
+                    onClick = {
+                        picker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
+                        )
+                    },
+                    enabled = !isPublishing
+                )
+                selectedVideo?.let { uri ->
+                    Text(
+                        uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+                            ?: "Video selected",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                OutlinedTextField(
+                    value = caption,
+                    onValueChange = { caption = it.take(5000) },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !isPublishing,
+                    label = { Text("Caption") },
+                    minLines = 2,
+                    maxLines = 5,
+                    supportingText = { Text("${caption.length}/5000") }
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    NexoOutlinedActionButton(
+                        text = "Audience: " + when (visibility) {
+                            "public" -> "Public"
+                            "followers" -> "Followers"
+                            "only_me" -> "Only me"
+                            else -> "Friends"
+                        },
+                        onClick = { audienceMenuExpanded = true },
+                        enabled = !isPublishing
+                    )
+                    DropdownMenu(
+                        expanded = audienceMenuExpanded,
+                        onDismissRequest = { audienceMenuExpanded = false }
+                    ) {
+                        listOf(
+                            "public" to "Public",
+                            "friends" to "Friends",
+                            "followers" to "Followers",
+                            "only_me" to "Only me"
+                        ).forEach { option ->
+                            DropdownMenuItem(
+                                text = { Text(option.second) },
+                                onClick = {
+                                    visibility = option.first
+                                    audienceMenuExpanded = false
+                                },
+                                enabled = !isPublishing
+                            )
+                        }
+                    }
+                }
+                errorMessage?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error)
+                }
+                Text(
+                    "MP4 only · maximum 25 MB. Music tracks, custom thumbnails and advanced editing are not part of this creator yet.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+        },
+        confirmButton = {
+            NexoPrimaryButton(
+                text = if (isPublishing) "Publishing" else "Publish Reel",
+                loading = isPublishing,
+                enabled = selectedVideo != null && !isPublishing,
+                onClick = {
+                    val videoUri = selectedVideo ?: return@NexoPrimaryButton
+                    val reelCaption = caption.trim()
+                    val reelVisibility = visibility
+                    scope.launch {
+                        isPublishing = true
+                        errorMessage = null
+                        var draftId: String? = null
+                        var published = false
+                        try {
+                            val video = withContext(Dispatchers.IO) {
+                                readSelectedReel(context, videoUri)
+                            }
+                            draftId = PostsRepository.createPostDraft(
+                                content = reelCaption,
+                                visibility = reelVisibility
+                            ).getOrThrow()
+
+                            PostsRepository.uploadPostAttachment(
+                                postId = draftId,
+                                originalFileName = video.fileName,
+                                mimeType = "video/mp4",
+                                bytes = video.bytes,
+                                sortOrder = 0
+                            ).getOrThrow()
+
+                            check(PostsRepository.publishPostDraft(draftId).getOrThrow()) {
+                                "The Reel could not be published. Please try again."
+                            }
+                            published = true
+                            onPublished()
+                            onDismiss()
+                        } catch (cancelled: CancellationException) {
+                            if (draftId != null && !published) {
+                                withContext(NonCancellable) {
+                                    PostsRepository.discardPostDraft(draftId)
+                                }
+                            }
+                            throw cancelled
+                        } catch (exception: Exception) {
+                            if (draftId != null && !published) {
+                                PostsRepository.discardPostDraft(draftId)
+                            }
+                            errorMessage = exception.message?.takeIf { it.isNotBlank() }
+                                ?: "The Reel could not be published. Please try again."
+                        } finally {
+                            isPublishing = false
+                        }
+                    }
+                }
+            )
+        },
+        dismissButton = {
+            NexoTextButton(
+                onClick = onDismiss,
+                enabled = !isPublishing
+            ) {
+                Text("Cancel")
+            }
+        }
+    )
+}
