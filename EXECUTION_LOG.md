@@ -595,3 +595,13 @@ Checked the latest four runs after Build #771:
 - Source commits: `4288963a5a9f1fb6063dfcc4427cae4d7371d727`, `1b97f686d55fa2b9d7db0178f8096968b182348d`, `7b0908ec384d7ac5d2e6c08474b0ae74d19e1799`.
 - README update: `f8b32c1d1540c59a633e9d7d928f0b86d63f2fda`.
 - **Verification status:** JVM tests have been added but not executed. No Gradle build, Compose suite or foldable-device acceptance is claimed.
+
+
+### 5 December 2026 — Privacy Settings loading recovery
+
+- Replaced the initial Privacy Settings spinner/error text with shared NEXO loading and retry states.
+- Extracted the initial privacy fetch into a reusable suspend loader so a failed first load can be retried without navigating away.
+- Added explicit coroutine-cancellation propagation; a screen leaving composition no longer risks treating cancellation as an ordinary load error.
+- README records this as another completed shared-state screen migration.
+- Source commit: `01a2150f93952b3dc23bb6de2159402e495a51ef`; README update: `1cb3503d362978c47dceb6b2e76831e5a087986c`.
+- **Verification status:** no Gradle or Compose test execution is available for this source change yet.
