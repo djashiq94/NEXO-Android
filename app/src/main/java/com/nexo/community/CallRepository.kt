@@ -9,7 +9,6 @@ import android.net.Network
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.widget.Toast
 import android.util.Log
 import com.cloudflare.realtimekit.RealtimeKitClient
 import com.cloudflare.realtimekit.RtkMeetingRoomEventListener
@@ -244,7 +243,8 @@ fun launchNexoRealtimeKitMeeting(
     context: Context,
     authToken: String,
     callType: String,
-    onCallEnded: () -> Unit
+    onCallEnded: () -> Unit,
+    onCallError: (String) -> Unit = {}
 ) {
     require(authToken.isNotBlank()) {
         "The calling service returned an empty participant token."
@@ -478,11 +478,7 @@ fun launchNexoRealtimeKitMeeting(
             )
             finishCall()
             activity.runOnUiThread {
-                Toast.makeText(
-                    activity,
-                    "Call connection timed out. Check Wi-Fi restrictions or try mobile data.",
-                    Toast.LENGTH_LONG
-                ).show()
+onCallError("Call connection timed out. Check Wi-Fi restrictions or try mobile data.")
             }
         }
     }
@@ -520,11 +516,7 @@ fun launchNexoRealtimeKitMeeting(
                 // A failed SDK handshake must release the already-created backend call.
                 finishCall()
                 activity.runOnUiThread {
-                    Toast.makeText(
-                        activity,
-                        "Could not connect to the calling service. Check your Wi-Fi or try mobile data.",
-                        Toast.LENGTH_LONG
-                    ).show()
+onCallError("Could not connect to the calling service. Check your Wi-Fi or try mobile data.")
                 }
             }
 
@@ -564,11 +556,7 @@ fun launchNexoRealtimeKitMeeting(
                 // release it so the other participant is not left ringing.
                 finishCall()
                 activity.runOnUiThread {
-                    Toast.makeText(
-                        activity,
-                        "Could not join the call. Check your connection and try again.",
-                        Toast.LENGTH_LONG
-                    ).show()
+onCallError("Could not join the call. Check your connection and try again.")
                 }
             }
 
