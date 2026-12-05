@@ -983,3 +983,11 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 - Latest code-triggered Android Actions run inspected: #1079 (`47505924423`), head `286926c910eeedf2f9f52c6943e6499f9689078b`. The build job completed as failure with no steps, so it did not run checkout, Gradle, Kotlin compilation, JVM tests, emulator tests or APK publication.
 - The following Codespaces builder and documentation changes are excluded by the workflow's existing `paths-ignore`; no unnecessary Android build was triggered for those changes.
 - Current `main` head: `bf08c6ee6de5b9895b559de1eabbb15b42e1614a`. Both Android Actions and `ci/build-apk-codespaces.sh` now reference the committed Gradle wrapper; source/UI changes remain pending a fresh Codespaces compile and tests.
+
+
+### 5 December 2026 — Codespaces Kotlin compile fixes
+
+- Fixed the missing Compose `Modifier.height` import in `ChannelsScreen.kt`, used by the shared publisher-loading state.
+- Added the Compose `sp` unit import to `MainActivity.kt` and changed the fractional NEXO wordmark letter-spacing literal from `Double` to `Float` (`-0.6f`), matching the supported `TextUnit` extension receiver.
+- These are compile-only corrections; UI dimensions and visual intent are unchanged. The exact Codespaces build command must be rerun to verify compilation, JVM tests and APK assembly. No successful build is claimed by this source commit.
+
