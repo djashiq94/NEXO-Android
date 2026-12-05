@@ -40,6 +40,15 @@ Six live `SECURITY DEFINER` RPCs exist. Their current privilege check showed `an
 
 All six functions use an empty `search_path` and check the authenticated user/membership/device context in the function body. This is a positive baseline, not a completed security audit. Any future changes must re-check function owners, grants, nested SECURITY DEFINER calls, active-session/AAL enforcement, RLS and storage boundaries.
 
+### Project-wide Supabase Security Advisor context
+
+A read-only Security Advisor snapshot taken on 5 December 2026 also reported:
+
+- 40 project tables with RLS enabled but no policies (INFO). The three E2EE tables are among them. For those three, a separate privilege query confirmed that `anon` and `authenticated` have no direct SELECT/INSERT/UPDATE privileges, so this is currently a closed/default-deny configuration rather than evidence of public table exposure. Other tables require their own grants/RPC audit; do not generalize this result.
+- 195 authenticated-callable `SECURITY DEFINER` functions (WARN). This is a generic linter signal, not proof that each function is unsafe. NEXO deliberately exposes several RPCs to authenticated users; each must be audited for identity, ownership, membership, active-session/AAL, fixed search path and least-privilege grants. The six E2EE RPCs were inspected individually for their main user/device/membership guards, but still require adversarial SQL tests and security review.
+- Supabase Auth leaked-password protection was reported disabled (WARN). This is a separate account-security backlog item; it was not changed during the E2EE audit because enabling it affects signup/password-update acceptance and needs its own configuration and regression test plan.
+
+
 No corresponding encryption migration files or Android call sites for these RPCs were found in the current tracked `main` tree. Treat the live schema/functions as **database-side groundwork that has not been reconciled into the repository migration source of truth**. Export/reconcile them through the normal migration workflow before modifying them; do not hand-edit production objects.
 
 ## 2. Security goals and trust boundaries
