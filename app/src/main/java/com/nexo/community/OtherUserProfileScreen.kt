@@ -786,9 +786,10 @@ fun OtherUserProfileScreen(
 
                     Spacer(Modifier.height(18.dp))
 
-                    Button(onClick = { loadProfile() }) {
-                        Text("Try Again")
-                    }
+                    NexoPrimaryButton(
+                        text = "Try Again",
+                        onClick = { loadProfile() }
+                    )
                 }
             }
 
@@ -954,15 +955,12 @@ fun OtherUserProfileScreen(
                         // Friendship actions
                         if (member.isFriend) {
 
-                            Button(
-                                onClick = {
-                                    showUnfriendDialog = true
-                                },
+                            NexoPrimaryButton(
+                                text = "Friends",
+                                onClick = { showUnfriendDialog = true },
                                 modifier = Modifier.fillMaxWidth(),
                                 enabled = !isBlockedByMe && !isActionLoading && !isMessagingLoading
-                            ) {
-                                Text("Friends")
-                            }
+                            )
 
                         } else if (member.incomingRequestPending) {
 
@@ -971,64 +969,54 @@ fun OtherUserProfileScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(9.dp)
                                 ) {
-                                    Button(
-                                        onClick = {
-                                            respondToRequest(true)
-                                        },
+                                    NexoPrimaryButton(
+                                        text = "Accept",
+                                        onClick = { respondToRequest(true) },
                                         modifier = Modifier.weight(1f),
                                         enabled = !isBlockedByMe && !isActionLoading && !isMessagingLoading
-                                    ) {
-                                        Text("Accept")
-                                    }
+                                    )
 
-                                    OutlinedButton(
-                                        onClick = {
-                                            respondToRequest(false)
-                                        },
+                                    NexoOutlinedActionButton(
+                                        text = "Reject",
+                                        onClick = { respondToRequest(false) },
                                         modifier = Modifier.weight(1f),
                                         enabled = !isBlockedByMe && !isActionLoading && !isMessagingLoading
-                                    ) {
-                                        Text("Reject")
-                                    }
+                                    )
                                 }
                             } else {
-                                OutlinedButton(
+                                NexoOutlinedActionButton(
+                                    text = "Friend request received",
                                     onClick = {},
                                     modifier = Modifier.fillMaxWidth(),
                                     enabled = false
-                                ) {
-                                    Text("Friend request received")
-                                }
+                                )
                             }
 
                         } else if (member.outgoingRequestPending) {
 
                             if (outgoingRequestId != null) {
-                                OutlinedButton(
+                                NexoOutlinedActionButton(
+                                    text = "Cancel Request",
                                     onClick = { cancelRequest() },
                                     modifier = Modifier.fillMaxWidth(),
                                     enabled = !isBlockedByMe && !isActionLoading && !isMessagingLoading
-                                ) {
-                                    Text("Cancel Request")
-                                }
+                                )
                             } else {
-                                OutlinedButton(
+                                NexoOutlinedActionButton(
+                                    text = "Request Pending",
                                     onClick = {},
                                     modifier = Modifier.fillMaxWidth(),
                                     enabled = false
-                                ) {
-                                    Text("Request Pending")
-                                }
+                                )
                             }
 
                         } else {
-                            Button(
+                            NexoPrimaryButton(
+                                text = "Add Friend",
                                 onClick = { sendRequest() },
                                 modifier = Modifier.fillMaxWidth(),
                                 enabled = !isBlockedByMe && !isActionLoading && !isMessagingLoading
-                            ) {
-                                Text("Add Friend")
-                            }
+                            )
                         }
 
                         Spacer(Modifier.height(9.dp))
@@ -1061,15 +1049,14 @@ fun OtherUserProfileScreen(
                                 }
                             }
 
-                            OutlinedButton(
+                            NexoOutlinedActionButton(
+                                text = if (member.isFollowing) "Following" else "Follow",
                                 onClick = {
                                     if (member.isFollowing) unfollowMember() else followMember()
                                 },
                                 modifier = Modifier.weight(1f),
                                 enabled = !isBlockedByMe && !isActionLoading && !isMessagingLoading
-                            ) {
-                                Text(if (member.isFollowing) "Following" else "Follow")
-                            }
+                            )
                         }
 
                         Spacer(Modifier.height(4.dp))
@@ -1283,12 +1270,11 @@ fun OtherUserProfileScreen(
                                             style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.SemiBold
                                         )
-                                        Button(
+                                        NexoPrimaryButton(
+                                            text = "View friends",
                                             onClick = { openMemberRelationshipList("friends") },
                                             modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            Text("View friends")
-                                        }
+                                        )
                                     }
                                 }
                                 else -> NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
@@ -1414,7 +1400,7 @@ fun OtherUserProfileScreen(
                                             )
                                         }
                                     }
-                                    HorizontalDivider()
+                                    NexoDivider()
                                 }
 
                                 if (memberFriendsHasMore) {
@@ -1648,11 +1634,9 @@ private fun ProfileMessageCard(
         MaterialTheme.colorScheme.onSecondaryContainer
     }
 
-    Card(
+    NexoSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = containerColor
-        )
+        containerColor = containerColor
     ) {
         Row(
             modifier = Modifier.padding(12.dp),
