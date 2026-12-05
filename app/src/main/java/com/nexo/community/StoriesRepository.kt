@@ -50,6 +50,14 @@ data class NexoStoryReactionSummary(
 )
 
 @Serializable
+data class NexoStoryViewer(
+    @SerialName("viewer_id") val viewerId: String,
+    @SerialName("viewer_name") val viewerName: String,
+    @SerialName("viewer_photo_url") val viewerPhotoUrl: String? = null,
+    @SerialName("viewed_at") val viewedAt: String
+)
+
+@Serializable
 data class NexoStoryReply(
     @SerialName("reply_id") val replyId: String,
     @SerialName("story_id") val storyId: String,
@@ -250,6 +258,22 @@ object StoriesRepository {
                 if (reaction == null) put("p_reaction", JsonNull) else put("p_reaction", reaction)
             }
         ).decodeList<NexoStoryReactionSummary>()
+    }
+
+    suspend fun loadViewers(
+        storyId: String,
+        limit: Int = 50,
+        offset: Int = 0
+    ): List<NexoStoryViewer> {
+        require(storyId.isNotBlank()) { "Invalid story." }
+        return NexoSupabase.client.postgrest.rpc(
+            "nexo_stories_get_viewers",
+            buildJsonObject {
+                put("p_story_id", storyId)
+                put("p_limit", limit.coerceIn(1, 100))
+                put("p_offset", offset.coerceAtLeast(0))
+            }
+        ).decodeList<NexoStoryViewer>()
     }
 
     suspend fun sendReply(storyId: String, body: String): String {
