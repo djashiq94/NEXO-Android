@@ -308,3 +308,10 @@ Checked the latest four runs after Build #771:
 - Updated `ci/build-apk-codespaces.sh` to use the repository's committed `gradlew` wrapper for JVM tests, clean APK assembly and Gradle daemon shutdown. Removed reliance on `$HOME/.local/gradle/gradle-9.5.0/bin/gradle` from the release script; Android SDK setup remains unchanged.
 - The Android Actions workflow and Codespaces release script now both use the same repository-pinned Gradle 9.5.0 wrapper. This reduces environment drift between local/online builds.
 - This change does not alter signing, ABI packaging, manifest versioning or Supabase APK publication. The script has not yet been executed against the latest source; compilation and publication remain unverified.
+
+
+### CI status after consolidated UI/feedback source batch — 5 December 2026
+
+- Latest code-triggered Android Actions run inspected: #1079 (`47505924423`), head `286926c910eeedf2f9f52c6943e6499f9689078b`. The build job completed as failure with no steps, so it did not run checkout, Gradle, Kotlin compilation, JVM tests, emulator tests or APK publication.
+- The following Codespaces builder and documentation changes are excluded by the workflow's existing `paths-ignore`; no unnecessary Android build was triggered for those changes.
+- Current `main` head: `bf08c6ee6de5b9895b559de1eabbb15b42e1614a`. Both Android Actions and `ci/build-apk-codespaces.sh` now reference the committed Gradle wrapper; source/UI changes remain pending a fresh Codespaces compile and tests.
