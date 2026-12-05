@@ -157,7 +157,7 @@ if [[ -z "$APKSIGNER" ]]; then
 fi
 for APK in "$OUTPUT_DIR/app-universal-debug.apk" "$OUTPUT_DIR"/app-*-debug.apk; do
   [[ -s "$APK" ]] || continue
-  APK_FINGERPRINT="$("$APKSIGNER" verify --print-certs "$APK" 2>/dev/null | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+  APK_FINGERPRINT="$("$APKSIGNER" verify --print-certs "$APK" 2>/dev/null | awk '/certificate SHA-256 digest:/ {sub(/^.*certificate SHA-256 digest:[[:space:]]*/, ""); print; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
   if [[ -z "$KEY_FINGERPRINT" || "$APK_FINGERPRINT" != "$KEY_FINGERPRINT" ]]; then
     echo "APK signature mismatch for $APK; refusing to publish an update." >&2
     exit 1
