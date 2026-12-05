@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertTrue
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.Modifier
@@ -22,6 +23,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.ui.test.testTag
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -379,6 +382,43 @@ class NexoDesignSystemUiTest {
 
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Shared NEXO snackbar").assertIsDisplayed()
+    }
+
+
+    @Test
+    fun bodyTextRespondsToSystemFontScaling() {
+        var defaultHeight = 0
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
+                    androidx.compose.material3.Text(
+                        "Accessible scalable text",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.testTag("font-scale-sample")
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        defaultHeight = composeRule.onNodeWithTag("font-scale-sample")
+            .fetchSemanticsNode().size.height
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) {
+                    androidx.compose.material3.Text(
+                        "Accessible scalable text",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.testTag("font-scale-sample")
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        val enlargedHeight = composeRule.onNodeWithTag("font-scale-sample")
+            .fetchSemanticsNode().size.height
+
+        assertTrue("Text height should increase at 200% font scale", enlargedHeight > defaultHeight)
     }
 
 }
