@@ -755,11 +755,11 @@ fun AuthScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(24.dp),
+                    .padding(NexoSpacing.xl),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(NexoSpacing.xl))
 
                 Text(
                     text = "NEXO",
@@ -782,7 +782,7 @@ fun AuthScreen(
 
                     Text("Log in to your NEXO account.")
 
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(NexoSpacing.xl))
 
                     OutlinedTextField(
                         value = loginEmail,
@@ -795,7 +795,7 @@ fun AuthScreen(
                         )
                     )
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(NexoSpacing.sm))
 
                     OutlinedTextField(
                         value = loginPassword,
@@ -827,7 +827,7 @@ fun AuthScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(NexoSpacing.sm))
 
                     NexoPrimaryButton(
                         text = "Log In",
@@ -838,7 +838,7 @@ fun AuthScreen(
                     )
 
                     if (savedAccounts.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(NexoSpacing.xs))
                         NexoOutlinedActionButton(
                             text = "Use a saved account",
                             onClick = { showSavedAccountsDialog = true },
@@ -852,7 +852,7 @@ fun AuthScreen(
                             onDismissRequest = { showSavedAccountsDialog = false },
                             title = { Text("Saved NEXO accounts") },
                             text = {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
                                     savedAccounts.forEach { account ->
                                         NexoOutlinedButton(
                                             onClick = {
@@ -877,7 +877,7 @@ fun AuthScreen(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(NexoSpacing.md))
 
                     NexoTextButton(
                         onClick = {
@@ -904,7 +904,7 @@ fun AuthScreen(
                         color = MaterialTheme.colorScheme.primary
                     )
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(NexoSpacing.md))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -932,7 +932,7 @@ fun AuthScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(NexoSpacing.lg))
 
                     when (registrationStep) {
 
@@ -943,7 +943,7 @@ fun AuthScreen(
                                 fontWeight = FontWeight.Bold
                             )
 
-                            Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.height(NexoSpacing.md))
 
                             OutlinedTextField(
                                 value = firstName,
@@ -953,7 +953,7 @@ fun AuthScreen(
                                 singleLine = true
                             )
 
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(NexoSpacing.sm))
 
                             OutlinedTextField(
                                 value = lastName,
@@ -963,7 +963,7 @@ fun AuthScreen(
                                 singleLine = true
                             )
 
-                            Spacer(modifier = Modifier.height(20.dp))
+                            Spacer(modifier = Modifier.height(NexoSpacing.lg))
 
                             Text(
                                 "Date of birth",
@@ -975,12 +975,12 @@ fun AuthScreen(
                                 style = MaterialTheme.typography.bodySmall
                             )
 
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(NexoSpacing.xs))
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement =
-                                    Arrangement.spacedBy(8.dp)
+                                    Arrangement.spacedBy(NexoSpacing.xs)
                             ) {
                                 OutlinedTextField(
                                     value = birthYear,
@@ -1031,7 +1031,7 @@ fun AuthScreen(
                                 )
                             }
 
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(NexoSpacing.sm))
 
                             Text(
                                 "You must be at least 13 years old to register. Additional parental consent may be required by applicable law.",
@@ -1046,7 +1046,7 @@ fun AuthScreen(
                                 fontWeight = FontWeight.Bold
                             )
 
-                            Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.height(NexoSpacing.md))
 
                             OutlinedTextField(
                                 value = email,
@@ -1059,7 +1059,7 @@ fun AuthScreen(
                                 )
                             )
 
-                            Spacer(modifier = Modifier.height(20.dp))
+                            Spacer(modifier = Modifier.height(NexoSpacing.lg))
 
                             Text(
                                 "Mobile number",
@@ -1071,7 +1071,7 @@ fun AuthScreen(
                                 style = MaterialTheme.typography.bodySmall
                             )
 
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(NexoSpacing.xs))
 
                             NexoOutlinedActionButton(
                                 text = "${selectedCountry?.name ?: "Select country"} " +
@@ -1083,7 +1083,7 @@ fun AuthScreen(
                                 modifier = Modifier.fillMaxWidth()
                             )
 
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(NexoSpacing.sm))
 
                             OutlinedTextField(
                                 value = phoneNumber,
@@ -1111,7 +1111,7 @@ fun AuthScreen(
                                 )
                             )
 
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(NexoSpacing.xs))
 
                             Text(
                                 "Enter your number without the country code. NEXO will add the selected calling code.",
@@ -1126,7 +1126,7 @@ fun AuthScreen(
                                 fontWeight = FontWeight.Bold
                             )
 
-                            Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.height(NexoSpacing.md))
 
                             OutlinedTextField(
                                 value = password,
@@ -1141,7 +1141,7 @@ fun AuthScreen(
                                 )
                             )
 
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(NexoSpacing.sm))
 
                             OutlinedTextField(
                                 value = confirmPassword,
@@ -1156,7 +1156,7 @@ fun AuthScreen(
                                 )
                             )
 
-                            Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.height(NexoSpacing.md))
 
                             Text(
                                 "Password requirements:",
@@ -1177,7 +1177,7 @@ fun AuthScreen(
                                 fontWeight = FontWeight.Bold
                             )
 
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(NexoSpacing.sm))
 
                             Row(
                                 modifier = Modifier
@@ -1241,9 +1241,9 @@ fun AuthScreen(
                                 )
                             }
 
-                            Spacer(modifier = Modifier.height(20.dp))
+                            Spacer(modifier = Modifier.height(NexoSpacing.lg))
                             NexoDivider()
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(NexoSpacing.sm))
 
                             Text(
                                 "Review your information",
@@ -1261,9 +1261,9 @@ fun AuthScreen(
                                 }"
                             )
 
-                            Spacer(modifier = Modifier.height(20.dp))
+                            Spacer(modifier = Modifier.height(NexoSpacing.lg))
                             NexoDivider()
-                            Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.height(NexoSpacing.md))
 
                             Text(
                                 "Terms & Conditions and Privacy Policy",
@@ -1271,7 +1271,7 @@ fun AuthScreen(
                                 fontWeight = FontWeight.Bold
                             )
 
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(NexoSpacing.xs))
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -1288,14 +1288,14 @@ fun AuthScreen(
                                 Column(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .padding(top = 12.dp)
+                                        .padding(top = NexoSpacing.sm)
                                 ) {
                                     Text(
                                         "I agree to the NEXO Terms & Conditions and confirm that I have read and understood the Privacy Policy.",
                                         style = MaterialTheme.typography.bodyMedium
                                     )
 
-                                    Spacer(modifier = Modifier.height(12.dp))
+                                    Spacer(modifier = Modifier.height(NexoSpacing.sm))
 
                                     Text(
                                         text = "View Terms & Conditions",
@@ -1307,7 +1307,7 @@ fun AuthScreen(
                                         }
                                     )
 
-                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Spacer(modifier = Modifier.height(NexoSpacing.xs))
 
                                     Text(
                                         text = "View Privacy Policy",
@@ -1322,7 +1322,7 @@ fun AuthScreen(
                             }
 
                             if (!termsAndPrivacyAccepted) {
-                                Spacer(modifier = Modifier.height(8.dp))
+                                Spacer(modifier = Modifier.height(NexoSpacing.xs))
 
                                 Text(
                                     "This checkbox is mandatory to create your NEXO account.",
@@ -1333,11 +1333,11 @@ fun AuthScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(NexoSpacing.xl))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
                     ) {
                         if (registrationStep > 1) {
                             NexoOutlinedActionButton(
@@ -1389,7 +1389,7 @@ fun AuthScreen(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(NexoSpacing.md))
 
                     NexoTextButton(
                         onClick = {
@@ -1405,7 +1405,7 @@ fun AuthScreen(
                 }
 
                 if (message.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(NexoSpacing.md))
 
                     Text(
                         text = message,
@@ -1418,7 +1418,7 @@ fun AuthScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(32.dp))
+                Spacer(modifier = Modifier.height(NexoSpacing.xxl))
             }
         }
     }
@@ -1438,7 +1438,7 @@ fun AuthScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp)
+                        .padding(NexoSpacing.md)
                 ) {
                     Text(
                         "Select your country",
@@ -1446,7 +1446,7 @@ fun AuthScreen(
                         fontWeight = FontWeight.Bold
                     )
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(NexoSpacing.sm))
 
                     OutlinedTextField(
                         value = countrySearch,
@@ -1458,14 +1458,14 @@ fun AuthScreen(
                         singleLine = true
                     )
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(NexoSpacing.sm))
 
                     Text(
                         "${filteredCountries.size} countries and territories",
                         style = MaterialTheme.typography.bodySmall
                     )
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(NexoSpacing.xs))
 
                     LazyColumn(
                         modifier = Modifier
@@ -1485,7 +1485,7 @@ fun AuthScreen(
                                         countryDialogOpen = false
                                         countrySearch = ""
                                     }
-                                    .padding(vertical = 12.dp),
+                                    .padding(vertical = NexoSpacing.sm),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(
@@ -1515,13 +1515,13 @@ fun AuthScreen(
                             item {
                                 Text(
                                     "No matching country found.",
-                                    modifier = Modifier.padding(16.dp)
+                                    modifier = Modifier.padding(NexoSpacing.md)
                                 )
                             }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(NexoSpacing.xs))
 
                     NexoTextButton(
                         onClick = {
@@ -1557,7 +1557,7 @@ private fun ForgotPasswordScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(24.dp),
+                .padding(NexoSpacing.xl),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(modifier = Modifier.height(48.dp))
@@ -1579,7 +1579,7 @@ private fun ForgotPasswordScreen(
                 fontWeight = FontWeight.Bold
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(NexoSpacing.sm))
 
             Text(
                 text = "Enter the email address or mobile number registered with your NEXO account.",
@@ -1605,7 +1605,7 @@ private fun ForgotPasswordScreen(
                 )
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(NexoSpacing.sm))
 
             Text(
                 text = "Email recovery is available now. Mobile-number recovery will be added soon.",
@@ -1613,7 +1613,7 @@ private fun ForgotPasswordScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(NexoSpacing.xl))
 
             NexoPrimaryButton(
                 text = "Send Recovery Link",
@@ -1624,7 +1624,7 @@ private fun ForgotPasswordScreen(
             )
 
             if (message.isNotBlank()) {
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(NexoSpacing.lg))
 
                 Text(
                     text = message,
@@ -1637,7 +1637,7 @@ private fun ForgotPasswordScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(NexoSpacing.xl))
 
             NexoTextButton(
                 onClick = onBackToLogin,
