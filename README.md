@@ -12,6 +12,7 @@
 - Product parity comparison and prioritized roadmap: [README — Product Status, Parity Report & Roadmap](#product-status-parity-report--roadmap-updated-5-december-2026).
 - Running engineering record: [EXECUTION_LOG.md](EXECUTION_LOG.md).
 - Two-account device acceptance: [docs/TWO_ACCOUNT_ACCEPTANCE.md](docs/TWO_ACCOUNT_ACCEPTANCE.md).
+- GitHub Actions runner troubleshooting: [docs/ACTIONS_RUNNER_DIAGNOSTICS.md](docs/ACTIONS_RUNNER_DIAGNOSTICS.md).
 - Latest verified Android build: GitHub Actions Build #771, run 47285720034, conclusion success, 4 December 2026, for source commit b9baeaca8482800b5a2a871ebbf671c07fc45833. APK compilation, ABI packaging and in-app update publication all passed. README-only commits are excluded from the Android workflow by paths-ignore.
 - App version produced by Build #771: 0.2.3+771.
 
@@ -425,7 +426,7 @@ These instructions are mandatory for every chat and every development session.
 
 ### Repository scan
 
-- Recursive main-branch tree: 185 tracked files (223 tree entries including directories); the tree response was not truncated.
+- Recursive main-branch tree: 188 tracked files (226 tree entries including directories); the tree response was not truncated.
 - Android Kotlin modules include AuthScreen, MainActivity, LiveFeedScreen, PostsRepository, StoriesComponents/Repository, NexoShortVideoScreen/Repository, Profile/OtherUserProfile screens and repositories, Friends/Discover, Groups, Channels, Messages, Chat, MessagingRepository, CallRepository, PresenceRepository, Notifications, Settings, Privacy and Diagnostics.
 - Backend functions present: nexo-app-update-publisher, nexo-call-cleanup-worker, nexo-call-session, nexo-message-expiry-worker, nexo-push-worker, nexo-realtimekit-webhook and nexo-stories-expiry-worker.
 - SQL migration files in repository: 90.
