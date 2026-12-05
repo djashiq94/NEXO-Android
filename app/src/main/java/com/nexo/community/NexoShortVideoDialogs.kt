@@ -41,6 +41,9 @@ internal fun NexoShortVideoCommentsDialog(
     val scope = rememberCoroutineScope()
     var comments by remember(postId) { mutableStateOf(emptyList<NexoPostComment>()) }
     var commentText by remember(postId) { mutableStateOf("") }
+    var replyingToComment by remember(postId) { mutableStateOf<NexoPostComment?>(null) }
+    var reactionMenuCommentId by remember(postId) { mutableStateOf<String?>(null) }
+    var reactingCommentIds by remember(postId) { mutableStateOf(emptySet<String>()) }
     var isLoading by remember(postId) { mutableStateOf(false) }
     var isLoadingMore by remember(postId) { mutableStateOf(false) }
     var hasMoreComments by remember(postId) { mutableStateOf(false) }
@@ -110,6 +113,34 @@ internal fun NexoShortVideoCommentsDialog(
         }
     }
 
+    fun toggleCommentReaction(commentId: String, reaction: String) {
+        if (commentId in reactingCommentIds) return
+        reactingCommentIds = reactingCommentIds + commentId
+        scope.launch {
+            try {
+                val result = PostsRepository.toggleCommentReaction(commentId, reaction)
+                if (result.isSuccess) {
+                    val state = result.getOrThrow()
+                    comments = comments.map { comment ->
+                        if (comment.commentId == commentId) {
+                            comment.copy(
+                                reactionCount = state.reactionCount,
+                                viewerReaction = state.viewerReaction
+                            )
+                        } else comment
+                    }
+                } else {
+                    errorMessage = result.exceptionOrNull()?.message
+                        ?: "The comment reaction couldn't be saved."
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } finally {
+                reactingCommentIds = reactingCommentIds - commentId
+            }
+        }
+    }
+
     LaunchedEffect(postId) { refreshComments() }
 
     AlertDialog(
@@ -143,7 +174,50 @@ internal fun NexoShortVideoCommentsDialog(
                                 )
                             }
                         }
-                        Text(comment.createdAt, style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                comment.createdAt,
+                                style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (comment.parentCommentId == null) {
+                                NexoTextButton(onClick = { replyingToComment = comment }, enabled = !isSending) {
+                                    Text("Reply")
+                                }
+                            }
+                            Box {
+                                val selected = NexoCommentReactions.find(comment.viewerReaction)
+                                NexoTextButton(
+                                    onClick = { reactionMenuCommentId = comment.commentId },
+                                    enabled = comment.commentId !in reactingCommentIds
+                                ) {
+                                    Text(selected?.let { "${it.emoji} ${it.label}" } ?: "React")
+                                }
+                                DropdownMenu(
+                                    expanded = reactionMenuCommentId == comment.commentId,
+                                    onDismissRequest = { reactionMenuCommentId = null }
+                                ) {
+                                    NexoCommentReactions.options.forEach { option ->
+                                        DropdownMenuItem(
+                                            text = { Text("${option.emoji} ${option.label}") },
+                                            onClick = {
+                                                reactionMenuCommentId = null
+                                                toggleCommentReaction(comment.commentId, option.id)
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                            if (comment.reactionCount > 0) {
+                                Text(
+                                    comment.reactionCount.toString(),
+                                    style = androidx.compose.material3.MaterialTheme.typography.labelSmall
+                                )
+                            }
+                        }
                     }
                 }
                 if (hasMoreComments) {
@@ -160,11 +234,23 @@ internal fun NexoShortVideoCommentsDialog(
                 errorMessage?.let {
                     Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error)
                 }
+                replyingToComment?.let { parent ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Replying to ${parent.authorName.ifBlank { "NEXO member" }}",
+                            modifier = Modifier.weight(1f),
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.primary
+                        )
+                        NexoTextButton(onClick = { replyingToComment = null }, enabled = !isSending) {
+                            Text("Cancel")
+                        }
+                    }
+                }
                 OutlinedTextField(
                     value = commentText,
                     onValueChange = { commentText = it.take(2000) },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Write a comment") },
+                    label = { Text(if (replyingToComment == null) "Write a comment" else "Write a reply") },
                     minLines = 2,
                     maxLines = 4,
                     enabled = !isSending
@@ -179,9 +265,15 @@ internal fun NexoShortVideoCommentsDialog(
                         isSending = true
                         errorMessage = null
                         try {
-                            val result = PostsRepository.addComment(postId, commentText)
+                            val replyTarget = replyingToComment
+                            val result = if (replyTarget == null) {
+                                PostsRepository.addComment(postId, commentText)
+                            } else {
+                                PostsRepository.addCommentReply(postId, replyTarget.commentId, commentText)
+                            }
                             if (result.isSuccess) {
                                 commentText = ""
+                                replyingToComment = null
                                 onCommentAdded()
                                 refreshComments()
                             } else {
