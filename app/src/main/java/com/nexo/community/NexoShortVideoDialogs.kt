@@ -42,15 +42,25 @@ internal fun NexoShortVideoCommentsDialog(
     var comments by remember(postId) { mutableStateOf(emptyList<NexoPostComment>()) }
     var commentText by remember(postId) { mutableStateOf("") }
     var isLoading by remember(postId) { mutableStateOf(false) }
+    var isLoadingMore by remember(postId) { mutableStateOf(false) }
+    var hasMoreComments by remember(postId) { mutableStateOf(false) }
+    var nextCursorCreatedAt by remember(postId) { mutableStateOf<String?>(null) }
+    var nextCursorCommentId by remember(postId) { mutableStateOf<String?>(null) }
     var isSending by remember(postId) { mutableStateOf(false) }
     var errorMessage by remember(postId) { mutableStateOf<String?>(null) }
 
     suspend fun refreshComments() {
         isLoading = true
         try {
-            val result = PostsRepository.loadComments(postId, limit = 50, offset = 0)
+            nextCursorCreatedAt = null
+            nextCursorCommentId = null
+            val result = PostsRepository.loadCommentPage(postId, limit = 20)
             if (result.isSuccess) {
-                comments = result.getOrDefault(emptyList())
+                val page = result.getOrThrow()
+                comments = page.comments
+                hasMoreComments = page.hasMore
+                nextCursorCreatedAt = page.nextCursorCreatedAt
+                nextCursorCommentId = page.nextCursorCommentId
                 errorMessage = null
             } else {
                 errorMessage = "Comments couldn't be loaded. Please try again."
@@ -62,6 +72,41 @@ internal fun NexoShortVideoCommentsDialog(
                 ?: "Comments couldn't be loaded. Please try again."
         } finally {
             isLoading = false
+        }
+    }
+
+    fun loadMoreComments() {
+        val cursorCreatedAt = nextCursorCreatedAt ?: return
+        val cursorCommentId = nextCursorCommentId ?: return
+        if (!hasMoreComments || isLoadingMore || isLoading) return
+        scope.launch {
+            isLoadingMore = true
+            try {
+                val result = PostsRepository.loadCommentPage(
+                    postId,
+                    afterCreatedAt = cursorCreatedAt,
+                    afterCommentId = cursorCommentId,
+                    limit = 20
+                )
+                if (result.isSuccess) {
+                    val page = result.getOrThrow()
+                    comments = (comments + page.comments).distinctBy(NexoPostComment::commentId)
+                    hasMoreComments = page.hasMore
+                    nextCursorCreatedAt = page.nextCursorCreatedAt
+                    nextCursorCommentId = page.nextCursorCommentId
+                    errorMessage = null
+                } else {
+                    errorMessage = result.exceptionOrNull()?.message
+                        ?: "Older comments couldn't be loaded."
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                errorMessage = exception.message?.takeIf { it.isNotBlank() }
+                    ?: "Older comments couldn't be loaded."
+            } finally {
+                isLoadingMore = false
+            }
         }
     }
 
@@ -81,16 +126,40 @@ internal fun NexoShortVideoCommentsDialog(
                     }
                 }
                 comments.forEach { comment ->
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(
+                        modifier = Modifier.padding(start = if (comment.parentCommentId != null) 18.dp else 0.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
                         Text(comment.authorName.ifBlank { "NEXO member" }, fontWeight = FontWeight.SemiBold)
                         Text(comment.body)
+                        comment.attachments.forEach { attachment ->
+                            val mediaUrl = attachment.signedUrl
+                            if (attachment.mediaType == "image" && !mediaUrl.isNullOrBlank()) {
+                                coil.compose.SubcomposeAsyncImage(
+                                    model = mediaUrl,
+                                    contentDescription = "Comment attachment: ${attachment.fileName}",
+                                    modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp),
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                                )
+                            }
+                        }
                         Text(comment.createdAt, style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
                     }
+                }
+                if (hasMoreComments) {
+                    NexoOutlinedActionButton(
+                        text = if (isLoadingMore) "Loading comments…" else "Load older comments",
+                        onClick = { loadMoreComments() },
+                        enabled = !isLoadingMore,
+                        loading = isLoadingMore
+                    )
                 }
                 if (!isLoading && comments.isEmpty() && errorMessage == null) {
                     Text("No comments yet. Start the conversation.")
                 }
-                errorMessage?.let { Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
+                errorMessage?.let {
+                    Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error)
+                }
                 OutlinedTextField(
                     value = commentText,
                     onValueChange = { commentText = it.take(2000) },
