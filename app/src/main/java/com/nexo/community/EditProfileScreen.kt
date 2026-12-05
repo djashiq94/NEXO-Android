@@ -707,7 +707,7 @@ fun EditProfileScreen(
             },
             confirmButton = {
 
-                TextButton(
+                NexoTextButton(
                     onClick = {
                         sourceDialogTarget = null
                         launchCamera(target)
@@ -718,7 +718,7 @@ fun EditProfileScreen(
             },
             dismissButton = {
 
-                TextButton(
+                NexoTextButton(
                     onClick = {
 
                         // Save the target before closing the dialog.
