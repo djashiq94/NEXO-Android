@@ -1133,7 +1133,11 @@ private fun NexoApp(
                                     LiveFeedScreen(
                                         onOpenMemberProfile = { selectedMemberUserId = it },
                                         highlightPostId = postNotificationTargetId,
-                                        onNotificationPostHandled = { postNotificationTargetId = null }
+                                        onNotificationPostHandled = { postNotificationTargetId = null },
+                                        onOpenPost = { postId ->
+                                            postNotificationTargetId = postId
+                                            selected = Tab.Home
+                                        }
                                     )
                                 }
 
