@@ -39,11 +39,26 @@ fi
 
 KEY_FINGERPRINT="$(keytool -list -v -keystore "$KEYSTORE" -storepass android -alias androiddebugkey 2>/dev/null \
   | awk -F': ' '/SHA256:/{print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
-APK_FINGERPRINT="$("$APKSIGNER" verify --print-certs "$APK" 2>/dev/null \
-  | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -n 1 \
+APKSIGNER_OUTPUT=""
+if ! APKSIGNER_OUTPUT="$("$APKSIGNER" verify --print-certs "$APK" 2>&1)"; then
+  echo "Android could not verify the existing APK with apksigner:" >&2
+  printf '%s\\n' "$APKSIGNER_OUTPUT" >&2
+  echo "No GitHub secret was changed. Keep the installed app; do not uninstall it." >&2
+  exit 1
+fi
+APK_FINGERPRINT="$(printf '%s\\n' "$APKSIGNER_OUTPUT" \
+  | awk '/certificate SHA-256 digest:/ {sub(/^.*certificate SHA-256 digest:[[:space:]]*/, ""); print; exit}' \
   | tr -d ':' | tr '[:upper:]' '[:lower:]')"
 
-if [[ -z "$KEY_FINGERPRINT" || -z "$APK_FINGERPRINT" || "$KEY_FINGERPRINT" != "$APK_FINGERPRINT" ]]; then
+if [[ -z "$APK_FINGERPRINT" ]]; then
+  echo "apksigner verified the APK but did not return a readable SHA-256 certificate fingerprint." >&2
+  echo "Diagnostic output (certificate details only):" >&2
+  printf '%s\\n' "$APKSIGNER_OUTPUT" >&2
+  echo "No GitHub secret was changed. Keep the installed app; do not uninstall it." >&2
+  exit 1
+fi
+
+if [[ -z "$KEY_FINGERPRINT" || "$KEY_FINGERPRINT" != "$APK_FINGERPRINT" ]]; then
   echo "The local debug keystore does not match the APK artifact's signing certificate." >&2
   echo "Keystore fingerprint: ${KEY_FINGERPRINT:-unavailable}" >&2
   echo "APK fingerprint:      ${APK_FINGERPRINT:-unavailable}" >&2
