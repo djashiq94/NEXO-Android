@@ -71,7 +71,7 @@ fun ChannelsScreen(onOpenChannel: (String, String) -> Unit) {
     val visibleChannels = channels.filter { !showSubscribed || it.isSubscribed }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
+        modifier = Modifier.fillMaxSize().padding(16.dp).nexoResponsiveWidth(maxWidth = 1080.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
