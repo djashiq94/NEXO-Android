@@ -7,7 +7,7 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source implementation commit: e4a302b51e81cb55cdb112bc4ef351b0a68bd778
+- Latest source implementation commit: 8745fe24ddcbf0a663a1f1a5523c0ba89ebd4a3d
 - Latest README-only update: see the latest dated implementation log below.
 - Latest verified Android build: GitHub Actions Build #771, run 47285720034, conclusion success, 4 December 2026, for source commit b9baeaca8482800b5a2a871ebbf671c07fc45833. APK compilation, ABI packaging and in-app update publication all passed. README-only commits are excluded from the Android workflow by paths-ignore.
 - App version produced by Build #771: 0.2.3+771.
@@ -652,3 +652,11 @@ Codespaces has a separate, limited monthly free allowance; it is not unlimited. 
 - Source commits in this pass include `89a3c75426507e358e76727fea0e897603363b94`, `5c42369dd378b9ba1d6163d5181cdf776d3ed1f7`, `5dbc56768704af2fc648f45bd6bef56c23817d54`, `dd7cd134831d5d5c7153172222883afb62be71c9`, `e4a302b51e81cb55cdb112bc4ef351b0a68bd778`, `8165b0951ab5d9ceb66b8a2410fa9884f6499835`, `246b185816c8a9368f3acfc7bf66df777bc302e5`, `32a54251ac2c08cf9ff90f8f41237209ebd55516` and `933fa50188995175bee0dc9b245fca3b7e2029e4`.
 - Final source audit covers the current Compose screens, including auth, main shell, feeds, groups, channels, chat, inbox, notifications, profiles, profile privacy, albums/gallery/featured, short videos, stories, MFA/device security, QR, legal, image viewer and messaging-read-receipt settings. Direct Material primitives remain only where the shared NEXO wrapper implementations own them.
 - **Build checkpoint:** GitHub Actions run #942 (`47486883799`) ended before any job steps were reported (`steps: null`), so it did not compile or test this source. The dedicated Codespaces JVM build and Android emulator Compose suite remain pending; do not publish/install this UI batch until those checks pass.
+
+
+### 5 December 2026 — Android status-bar inset correction
+
+- Fixed the custom NEXO top bar overlapping the Android status bar. `NexoTopBar` now applies Compose `statusBarsPadding()` after its surface background, so the toolbar reserves the actual system status-bar and display-cutout inset while keeping the surface color behind it.
+- The content row remains 58dp high; only the system-provided inset is added above it. No fixed pixel/dp spacer or backend behavior change.
+- Source commit: `8745fe24ddcbf0a663a1f1a5523c0ba89ebd4a3d`.
+- **Verification:** committed to `main`; compile/device verification is still pending.
