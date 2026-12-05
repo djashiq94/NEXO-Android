@@ -655,3 +655,12 @@ Checked the latest four runs after Build #771:
 - This supplements the explicit click labels and Button roles added to those tiles, giving the Story strip a focused accessibility regression check without relying on live Supabase data.
 - Source commit: `2af865cbe556388bd75b025f9925d24abb388989`; README update: `875184198fc2cd0b7ea717146834aa3904fd1b39`.
 - **Verification status:** test source added but not executed; TalkBack focus traversal and physical-device acceptance remain open.
+
+
+### 5 December 2026 — Retry concurrency guard follow-up
+
+- Preserved the prior disabled-while-loading behavior after migrating to shared retry components: gallery refresh, album-list refresh, album-photo refresh, moderation-report refresh and Privacy Settings retry now check their relevant in-flight flags before launching.
+- This prevents rapid repeated TalkBack/touch activation from starting overlapping refreshes. The Reels comment and share loaders already reject duplicate refreshes internally.
+- Source commits: `abf222a7ca0bbe0c7df2e6dcb24a8652e09d73b8`, `75d0ccde000ef0491abf9144cc38dbf766c31bee`, `3dd0acb9d8e6a359edef6e02ea0f3ba76538333b`, `a6ac122eabf5af10e4669e178a79a374cc77672e`, `091ddf956bd3ee12e3a69d16d04a040dfee657e6`.
+- README pointer update: `c2ec84095fc21765cdfe6ec2a06dbf50a3f62a0c`.
+- **Verification status:** source-level review only; build and Compose tests remain pending.
