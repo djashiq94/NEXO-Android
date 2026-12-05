@@ -105,7 +105,7 @@ internal fun resolveNexoTwoPaneBreakpoint(
     defaultBreakpoint: Dp,
     foldLayout: NexoFoldLayoutInfo
 ): Dp = if (foldLayout.posture == NexoFoldPosture.BOOK && foldLayout.isSeparating) {
-    minOf(defaultBreakpoint, 600.dp)
+    minOf(defaultBreakpoint, 560.dp)
 } else {
     defaultBreakpoint
 }
