@@ -362,6 +362,7 @@ private fun MessageImageAttachment(
     val context = LocalContext.current
     var signedUrl by remember(attachment.id) { mutableStateOf<String?>(null) }
     var previewFailed by remember(attachment.id) { mutableStateOf(false) }
+    var openError by remember(attachment.id) { mutableStateOf(false) }
     var retryCount by remember(attachment.id) { mutableIntStateOf(0) }
 
     LaunchedEffect(attachment.id, retryCount) {
@@ -386,6 +387,7 @@ private fun MessageImageAttachment(
                 .heightIn(max = 280.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .clickable {
+                    openError = false
                     try {
                         context.startActivity(
                             Intent(Intent.ACTION_VIEW).apply {
@@ -393,11 +395,7 @@ private fun MessageImageAttachment(
                             }
                         )
                     } catch (_: Exception) {
-                        android.widget.Toast.makeText(
-                            context,
-                            "No app is available to open this image.",
-                            android.widget.Toast.LENGTH_SHORT
-                        ).show()
+                        openError = true
                     }
                 }
         )
@@ -428,6 +426,13 @@ private fun MessageImageAttachment(
                 CircularProgressIndicator()
             }
         }
+    }
+    if (openError) {
+        Text(
+            "No app is available to open this image.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error
+        )
     }
 }
 
