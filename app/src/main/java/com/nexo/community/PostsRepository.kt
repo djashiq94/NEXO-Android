@@ -243,13 +243,14 @@ data class NexoFeedCursorRow(
 }
 
 private suspend fun uploadNexoMediaResumable(
+    context: android.content.Context,
     bucketName: String,
     storagePath: String,
     mimeType: String,
     bytes: ByteArray,
     tempPrefix: String
 ) {
-    val tempFile = File.createTempFile(tempPrefix, ".upload", java.io.File(System.getProperty("java.io.tmpdir")))
+    val tempFile = File.createTempFile(tempPrefix, ".upload", context.cacheDir)
     try {
         FileOutputStream(tempFile).use { output ->
             output.write(bytes)
@@ -626,6 +627,7 @@ object PostsRepository {
     }
 
     suspend fun addCommentWithMedia(
+        context: android.content.Context,
         postId: String,
         body: String,
         parentCommentId: String?,
@@ -674,6 +676,7 @@ object PostsRepository {
 
             try {
                 uploadNexoMediaResumable(
+                    context = context,
                     bucketName = "nexo-comment-media",
                     storagePath = storagePath!!,
                     mimeType = media.mimeType,
@@ -1002,6 +1005,7 @@ object PostsRepository {
     }
 
     suspend fun uploadPostAttachment(
+        context: android.content.Context,
         postId: String,
         originalFileName: String,
         mimeType: String,
@@ -1026,6 +1030,7 @@ object PostsRepository {
             val storagePath = "$userId/$postId/${UUID.randomUUID()}_$safeName"
 
             uploadNexoMediaResumable(
+                context = context,
                 bucketName = "nexo-post-media",
                 storagePath = storagePath,
                 mimeType = mimeType,
