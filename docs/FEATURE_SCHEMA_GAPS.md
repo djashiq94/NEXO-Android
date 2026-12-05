@@ -22,9 +22,9 @@
 | Tag people | No post-tag/mention table or RPC found | Authorized user tagging, notification rules, removal/edit behavior and privacy filtering |
 | Check-ins / locations | No post location/check-in table or RPC found | Explicit location permission, safe place lookup, location visibility controls and deletion |
 | Scheduled posts | No `scheduled_posts` table or schedule/publish worker RPC found | Schedule state/timezone, edit/cancel RPCs, idempotent worker and privacy validation at publish time |
-| Nested comments/replies | `post_comments` has body/status/time but no parent-comment relationship | Parent ID, thread/pagination RPCs, depth/ordering rules and cycle/abuse protections |
-| Comment reactions | No dedicated comment-reaction table or RPC found | Unique per-user reaction rows, visibility enforcement, counter reconciliation |
-| Comment photo/video/GIF attachments | Current post-comment rows have no attachment metadata or attachment registration contract | Private bucket rules, attachment metadata, upload-size/MIME validation and cleanup |
+| Nested comments/replies | `post_comments.parent_comment_id` supports one-level replies with visibility-checked add/read RPCs | Stable thread pagination, abuse/rate controls and moderation remain open |
+| Comment reactions | `post_comment_reactions` has one row per member/comment; authenticated-only toggle/summary RPCs enforce post visibility, serialize toggles, return aggregate counts plus the viewer's own reaction, and clean up rows after soft deletion | Live two-account execution and UI/device acceptance remain pending |
+| Comment photo/video/GIF attachments | No comment attachment table, private storage bucket or registration/read RPC exists; the existing post-media bucket is protected by post-specific authorization | Separate private bucket, comment-owner/path validation, visibility-filtered registration/read RPCs, upload-size/MIME validation, signed URLs and retention/cleanup |
 | Story reactions/replies | Story feed/create/delete/mark-viewed RPCs exist, but no story reaction/reply table or function found | Story audience-aware response model, notification policy, delete/expiry cascade and moderation |
 | Story viewer list | `nexo_stories_feed` returns only aggregate `view_count`; no authorized viewer-list RPC found | Owner-only, privacy-reviewed viewer listing with expiry/deletion constraints |
 | Story stickers/text overlays/media editing | Story stores a type, caption, media path and MIME type; no editable overlay/asset schema or media-processing pipeline found | Versioned overlay metadata or rendered asset pipeline, thumbnail/transcode processing and safe upload validation |
@@ -32,12 +32,12 @@
 | Location sharing in chat | No conversation location-pin table/RPC found | Time-limited location payloads, user-controlled precision/expiry and safe map previews |
 | Advanced Reels creator | Existing MP4 post path supports a basic Create Reel flow | Separate draft editing, trim/crop, thumbnail selection/generation, licensed audio catalog, moderation and creator insights are not yet supported |
 
-The table-name audit for `poll`, `story_reaction`, `story_reply`, `comment_reaction`, `scheduled_post`, `checkin`, `location`, `mention`, `hashtag` and `post_tag` returned no matching public tables in the connected project. No production data or message content was read to establish that absence.
+The current audit confirms `post_comment_reactions` now exists. The remaining table-name audit for `poll`, `story_reaction`, `story_reply`, `scheduled_post`, `checkin`, `location`, `mention`, `hashtag` and `post_tag` returned no matching public tables in the connected project. No production data or message content was read to establish that absence.
 
 ## Implementation order after migration tooling is available
 
 1. **Post composition:** schema for activities, mentions, check-ins and scheduled publishing; then write/read RPCs, notifications, scheduling worker and privacy tests.
-2. **Comments:** thread parent relationship, pagination, reactions and authorized comment-media attachment lifecycle; then client nesting, moderation and retry states.
+2. **Comments:** one-level parent/reply relationship and seven-reaction backend/client flow are now implemented; remaining work is private media attachment lifecycle, stable cursor pagination, moderation and retry/acceptance coverage.
 3. **Stories:** authorized viewer-list RPC, reactions/replies, response notifications, overlays and media processing; apply expiry/deletion cleanup and owner-only viewer access.
 4. **Chat extras:** group polls and location pins with clear expiry, member permissions and Realtime lifecycle.
 5. **Reels:** keep the current MP4-post compatibility path; add editing, thumbnail/audio/media processing and moderation only after their schema/provider dependencies are designed.
