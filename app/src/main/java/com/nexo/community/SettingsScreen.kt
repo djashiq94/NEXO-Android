@@ -87,7 +87,8 @@ fun SettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(16.dp)
+            .nexoResponsiveWidth(maxWidth = 960.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(
