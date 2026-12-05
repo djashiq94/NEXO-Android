@@ -87,9 +87,9 @@ fun SettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp)
+            .padding(NexoSpacing.md)
             .nexoResponsiveWidth(maxWidth = 960.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(NexoSpacing.md)
     ) {
         Text(
             text = "Settings",
@@ -108,7 +108,7 @@ fun SettingsScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = NexoSpacing.xs),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(Icons.Default.DarkMode, contentDescription = null)
@@ -215,7 +215,7 @@ fun SettingsScreen(
 
             Text(
                 text = "Version ${appVersion.substringBefore(" (")}",
-                modifier = Modifier.padding(12.dp),
+                modifier = Modifier.padding(NexoSpacing.sm),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -239,7 +239,7 @@ fun SettingsScreen(
             icon = { Icon(Icons.Default.Info, contentDescription = null) },
             title = { Text("About NEXO") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
                     Text("Your World. Your People.", fontWeight = FontWeight.SemiBold)
                     Text("NEXO is a community app for connecting with friends, sharing updates, discovering communities and staying in touch.")
                     Text("Version $appVersion", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -267,7 +267,7 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(NexoSpacing.sm))
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -496,7 +496,7 @@ private fun NotificationPreferencesSection() {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(NexoSpacing.xs))
 
         when {
             isLoading && preferences == null -> {
@@ -598,7 +598,7 @@ private fun NotificationPreferencesSection() {
                     enabled = !isSaving,
                     onCheckedChange = { updatePreference("comments_enabled", it) }
                 )
-                NexoDivider(modifier = Modifier.padding(vertical = 8.dp))
+                NexoDivider(modifier = Modifier.padding(vertical = NexoSpacing.xs))
                 NotificationPreferenceRow(
                     title = "Quiet hours",
                     description = "Pause push notifications during your chosen hours",
@@ -960,7 +960,7 @@ private fun SettingsSection(
                 color = MaterialTheme.colorScheme.primary
             )
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(NexoSpacing.xs))
 
             content()
         }
@@ -978,7 +978,7 @@ private fun SettingsItem(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(vertical = 12.dp),
+            .padding(vertical = NexoSpacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
