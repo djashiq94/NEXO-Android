@@ -688,3 +688,11 @@ Checked the latest four runs after Build #771:
 
 
 - README pointer correction: refreshed the top-level source/test commit reference to `7e46dfe0be41a0e5e289b5125b1d8d75c0230115` after the Story media header-read hardening. README correction commit: `2eefc4256decddb0bc3f7981542b7f98458f70ea`.
+
+
+### 5 December 2026 — Adaptive two-pane Compose placement test
+
+- Added an Android Compose UI test that measures the actual pane bounds at 560dp: a separating book-posture hinge selects the side-by-side layout, while a flat window of the same width remains stacked.
+- This complements the JVM boundary tests for 559/560/561dp and 839/840/841dp and verifies the Compose component consumes the tested posture/breakpoint helper.
+- Source commits: `466592d32a8441bfb0ae470ff39a22a4b8d811fe`, `30c67e8a4362d86f132d5905ffb97fed720bb381`; README update: `1029303cdd34a76add2ba87749f035424cf5a7e1`.
+- Updated the design-system instrumentation test count to 22. **Verification status:** test source only; Android emulator execution remains pending.
