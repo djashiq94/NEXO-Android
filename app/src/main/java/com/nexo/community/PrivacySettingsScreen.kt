@@ -165,7 +165,7 @@ fun PrivacySettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp)
+            .padding(NexoSpacing.md)
             .nexoResponsiveWidth(maxWidth = 960.dp)
     ) {
         Row(
@@ -182,7 +182,7 @@ fun PrivacySettingsScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(NexoSpacing.md))
 
         if (loading) {
             CircularProgressIndicator(
@@ -206,7 +206,7 @@ fun PrivacySettingsScreen(
                 style = MaterialTheme.typography.bodyMedium
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(NexoSpacing.xs))
 
             SwitchSetting(
                 title = "Allow name discovery",
@@ -228,7 +228,7 @@ fun PrivacySettingsScreen(
                 }
             )
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(NexoSpacing.lg))
 
             Text(
                 text = "Profile Privacy",
@@ -292,7 +292,7 @@ fun PrivacySettingsScreen(
             )
 
             if (current.friendListVisibility == "custom") {
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(NexoSpacing.xs))
                 Text(
                     text = "Custom audience",
                     style = MaterialTheme.typography.titleMedium
@@ -332,7 +332,7 @@ fun PrivacySettingsScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    .padding(horizontal = NexoSpacing.sm, vertical = NexoSpacing.xs),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
@@ -362,10 +362,10 @@ fun PrivacySettingsScreen(
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(NexoSpacing.sm))
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(NexoSpacing.lg))
 
             Text(
                 text = "Activity Privacy",
@@ -402,7 +402,7 @@ fun PrivacySettingsScreen(
                 }
             )
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(NexoSpacing.lg))
 
             Text(
                 text = "Friend & Follow Permissions",
@@ -440,16 +440,16 @@ fun PrivacySettingsScreen(
             )
 
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(NexoSpacing.lg))
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(NexoSpacing.lg))
             Text(text = "Restricted Members", style = MaterialTheme.typography.titleLarge)
             Text(
                 text = "Restricting someone does not remove your friendship or follow relationship.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(NexoSpacing.xs))
             when {
                 restrictedMembersLoading -> CircularProgressIndicator(
                     modifier = Modifier.align(Alignment.CenterHorizontally)
@@ -460,10 +460,10 @@ fun PrivacySettingsScreen(
                 )
                 else -> restrictedMembers.forEach { member ->
                     NexoSurfaceCard(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                        modifier = Modifier.fillMaxWidth().padding(vertical = NexoSpacing.xxs)
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            modifier = Modifier.fillMaxWidth().padding(NexoSpacing.sm),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
@@ -508,7 +508,7 @@ fun PrivacySettingsScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(NexoSpacing.xs))
 
             when {
                 blockedMembersLoading -> {
@@ -527,12 +527,12 @@ fun PrivacySettingsScreen(
                         NexoSurfaceCard(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 4.dp)
+                                .padding(vertical = NexoSpacing.xxs)
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(12.dp),
+                                    .padding(NexoSpacing.sm),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
@@ -578,7 +578,7 @@ fun PrivacySettingsScreen(
                     color = MaterialTheme.colorScheme.error
                 )
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(NexoSpacing.xs))
             }
 
             if (successMessage != null) {
@@ -587,7 +587,7 @@ fun PrivacySettingsScreen(
                     color = MaterialTheme.colorScheme.primary
                 )
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(NexoSpacing.xs))
             }
 
             NexoPrimaryButton(
@@ -641,7 +641,7 @@ fun PrivacySettingsScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(NexoSpacing.xl))
         }
     }
 }
@@ -753,7 +753,7 @@ private fun PrivacyChoice(
 
                             Text(
                                 text = option.second,
-                                modifier = Modifier.padding(start = 8.dp)
+                                modifier = Modifier.padding(start = NexoSpacing.xs)
                             )
                         }
                     }
