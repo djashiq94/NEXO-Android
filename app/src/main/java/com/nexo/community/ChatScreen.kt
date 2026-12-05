@@ -136,11 +136,45 @@ private fun formatLastSeen(value: String?): String {
     }
 }
 
-private val NEXO_STICKERS = listOf(
-    "😀", "😂", "🥰", "😍", "😎", "🤔", "😭", "😡",
-    "👍", "👎", "👏", "🙌", "🙏", "❤️", "🔥", "🎉",
-    "💯", "✨", "🤝", "🥳", "🤗", "😴", "🤩", "💐"
+private data class NexoStickerDefinition(
+    val emoji: String,
+    val name: String,
+    val pack: String
 )
+
+private val NEXO_STICKER_DEFINITIONS = listOf(
+    NexoStickerDefinition("😀", "grinning smile happy", "Faces"),
+    NexoStickerDefinition("😂", "laughing tears funny", "Faces"),
+    NexoStickerDefinition("🥰", "smiling hearts affection", "Faces"),
+    NexoStickerDefinition("😍", "heart eyes love", "Faces"),
+    NexoStickerDefinition("😎", "cool sunglasses", "Faces"),
+    NexoStickerDefinition("🤔", "thinking curious", "Faces"),
+    NexoStickerDefinition("😭", "crying tears sad", "Faces"),
+    NexoStickerDefinition("😡", "angry frustrated", "Faces"),
+    NexoStickerDefinition("🥳", "party celebration face", "Faces"),
+    NexoStickerDefinition("🤗", "hug warm caring", "Faces"),
+    NexoStickerDefinition("😴", "sleepy tired", "Faces"),
+    NexoStickerDefinition("🤩", "star struck excited", "Faces"),
+    NexoStickerDefinition("👍", "thumbs up approve yes", "Reactions"),
+    NexoStickerDefinition("👎", "thumbs down disagree no", "Reactions"),
+    NexoStickerDefinition("👏", "clap applause well done", "Reactions"),
+    NexoStickerDefinition("🙌", "hands raised celebrate", "Reactions"),
+    NexoStickerDefinition("🙏", "thanks please gratitude", "Reactions"),
+    NexoStickerDefinition("🤝", "handshake deal agreement", "Reactions"),
+    NexoStickerDefinition("❤️", "red heart love", "Symbols"),
+    NexoStickerDefinition("🔥", "fire hot trending", "Celebrations"),
+    NexoStickerDefinition("🎉", "party popper congratulations", "Celebrations"),
+    NexoStickerDefinition("💯", "hundred points perfect", "Celebrations"),
+    NexoStickerDefinition("✨", "sparkles shine", "Symbols"),
+    NexoStickerDefinition("💐", "bouquet flowers", "Celebrations"),
+    NexoStickerDefinition("🎂", "birthday cake", "Celebrations"),
+    NexoStickerDefinition("🫶", "heart hands support", "Reactions"),
+    NexoStickerDefinition("🌟", "glowing star", "Symbols")
+)
+
+private val NEXO_STICKERS = NEXO_STICKER_DEFINITIONS.map { it.emoji }
+private val NEXO_STICKER_PACK_NAMES =
+    listOf("All") + NEXO_STICKER_DEFINITIONS.map { it.pack }.distinct()
 
 private fun chatThemePalette(theme: String): Triple<Color, Color, Color> = when (theme) {
     "ocean" -> Triple(Color(0xFF176B87), Color(0xFFDDF4F7), Color(0xFFEAF7FA))
@@ -630,6 +664,8 @@ fun ChatScreen(
         mutableStateOf("")
     }
     var showStickerPicker by remember(conversationId) { mutableStateOf(false) }
+    var stickerSearchQuery by remember(conversationId) { mutableStateOf("") }
+    var selectedStickerPack by remember(conversationId) { mutableStateOf("All") }
 
     var isLoading by remember {
         mutableStateOf(true)
@@ -3096,49 +3132,109 @@ fun ChatScreen(
     }
 
     if (showStickerPicker) {
+        val filteredStickers = NEXO_STICKER_DEFINITIONS.filter { sticker ->
+            (selectedStickerPack == "All" || sticker.pack == selectedStickerPack) &&
+                (
+                    stickerSearchQuery.isBlank() ||
+                        sticker.emoji.contains(stickerSearchQuery.trim(), ignoreCase = true) ||
+                        sticker.name.contains(stickerSearchQuery.trim(), ignoreCase = true) ||
+                        sticker.pack.contains(stickerSearchQuery.trim(), ignoreCase = true)
+                    )
+        }
+
         AlertDialog(
-            onDismissRequest = { showStickerPicker = false },
+            onDismissRequest = { if (!isSending) showStickerPicker = false },
             title = { Text("Stickers") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    NEXO_STICKERS.chunked(4).forEach { stickerRow ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            stickerRow.forEach { sticker ->
-                                NexoTextButton(
-                                    onClick = {
-                                        showStickerPicker = false
-                                        scope.launch {
-                                            isSending = true
-                                            errorMessage = null
-                                            try {
-                                                val result = MessagingRepository.sendTextMessage(
-                                                    conversationId = conversationId,
-                                                    message = sticker
-                                                )
-                                                if (result.success) {
-                                                    publishTyping(false)
-                                                    loadConversation()
-                                                } else {
-                                                    errorMessage = safeError(
-                                                        result.error,
-                                                        "Sticker could not be sent. Please try again."
-                                                    )
-                                                }
-                                            } catch (_: Exception) {
-                                                errorMessage = "Sticker could not be sent. Please try again."
-                                            } finally {
-                                                isSending = false
-                                            }
-                                        }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = stickerSearchQuery,
+                        onValueChange = { stickerSearchQuery = it.take(40) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        enabled = !isSending,
+                        label = { Text("Search stickers") }
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        NEXO_STICKER_PACK_NAMES.forEach { pack ->
+                            NexoTextButton(
+                                onClick = { selectedStickerPack = pack },
+                                enabled = !isSending,
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    pack,
+                                    color = if (selectedStickerPack == pack) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
                                     },
-                                    enabled = !isSending,
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-                                ) {
-                                    Text(sticker, style = MaterialTheme.typography.headlineMedium)
+                                    fontWeight = if (selectedStickerPack == pack) FontWeight.Bold else FontWeight.Normal
+                                )
+                            }
+                        }
+                    }
+                    if (filteredStickers.isEmpty()) {
+                        Text(
+                            "No stickers match your search.",
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    } else {
+                        filteredStickers.chunked(4).forEach { stickerRow ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                stickerRow.forEach { sticker ->
+                                    NexoTextButton(
+                                        onClick = {
+                                            showStickerPicker = false
+                                            stickerSearchQuery = ""
+                                            selectedStickerPack = "All"
+                                            scope.launch {
+                                                isSending = true
+                                                errorMessage = null
+                                                try {
+                                                    val result = MessagingRepository.sendTextMessage(
+                                                        conversationId = conversationId,
+                                                        message = sticker.emoji
+                                                    )
+                                                    if (result.success) {
+                                                        publishTyping(false)
+                                                        loadConversation()
+                                                    } else {
+                                                        errorMessage = safeError(
+                                                            result.error,
+                                                            "Sticker could not be sent. Please try again."
+                                                        )
+                                                    }
+                                                } catch (_: Exception) {
+                                                    errorMessage = "Sticker could not be sent. Please try again."
+                                                } finally {
+                                                    isSending = false
+                                                }
+                                            }
+                                        },
+                                        enabled = !isSending,
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                                    ) {
+                                        Text(
+                                            sticker.emoji,
+                                            style = MaterialTheme.typography.headlineMedium
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -3146,7 +3242,16 @@ fun ChatScreen(
                 }
             },
             confirmButton = {
-                NexoTextButton(onClick = { showStickerPicker = false }) { Text("Close") }
+                NexoTextButton(
+                    onClick = {
+                        showStickerPicker = false
+                        stickerSearchQuery = ""
+                        selectedStickerPack = "All"
+                    },
+                    enabled = !isSending
+                ) {
+                    Text("Close")
+                }
             }
         )
     }
