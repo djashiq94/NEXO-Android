@@ -936,3 +936,10 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 - Replaced the three Activity-level saved-account add/switch/remove failure Toasts with the app shell's existing `SnackbarHostState`/`NexoSnackbarHost`, preserving the same failure messages and account operations.
 - The remaining Toast calls found in `CallRepository.kt` are tied to RealtimeKit initialization/join failure callbacks and are still a separate call-lifecycle feedback path; they were not mechanically moved because the repository currently receives an Activity and has no Snackbar state contract. Call lifecycle/cleanup behavior was left untouched.
 - Source-level change only; build/Compose tests remain pending.
+
+
+### 5 December 2026 — Shared feedback migration continuation
+
+- The shared Snackbar host now handles saved-account operation failures in the app shell, and Contact QR success feedback is rendered inline rather than as a transient Toast.
+- A repository scan still finds three call-provider Toasts in the RealtimeKit SDK initialization/join failure callbacks. These are intentionally left for a call-specific UI event contract so that moving them does not alter the existing call cleanup/timeout lifecycle.
+- The feedback-pattern migration is therefore partial; no completion checkbox was changed.
