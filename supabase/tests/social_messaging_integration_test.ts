@@ -403,6 +403,105 @@ Deno.test({
       );
       ownedPosts.push({ client: a.client, id: friendProfilePostId });
 
+      const secondFeedPostId = await rpc<string>(
+        a.client,
+        "nexo_posts_create",
+        {
+          p_content: runTag + " second feed cursor post",
+          p_visibility: "public",
+        },
+      );
+      ownedPosts.push({ client: a.client, id: secondFeedPostId });
+
+      type FeedCursorTestRow = {
+        post_id: string;
+        page_has_more: boolean;
+        next_cursor_score: number | null;
+        next_cursor_favorite_priority: number | null;
+        next_cursor_feedback_priority: number | null;
+        next_cursor_created_at: string | null;
+        next_cursor_post_id: string | null;
+      };
+      const firstFriendsFeedPage = await rpc<FeedCursorTestRow[]>(
+        b.client,
+        "nexo_posts_get_feed_cursor",
+        { p_scope: "friends", p_limit: 1 },
+      );
+      assert(
+        firstFriendsFeedPage.length === 1 &&
+          firstFriendsFeedPage[0].page_has_more &&
+          firstFriendsFeedPage[0].next_cursor_created_at !== null &&
+          firstFriendsFeedPage[0].next_cursor_post_id !== null &&
+          firstFriendsFeedPage[0].next_cursor_score === null &&
+          firstFriendsFeedPage[0].next_cursor_favorite_priority === null &&
+          firstFriendsFeedPage[0].next_cursor_feedback_priority === null,
+        "The Friends feed did not return a timestamp/ID-only continuation cursor.",
+      );
+      const nextFriendsFeedPage = await rpc<FeedCursorTestRow[]>(
+        b.client,
+        "nexo_posts_get_feed_cursor",
+        {
+          p_scope: "friends",
+          p_limit: 1,
+          p_after_created_at: firstFriendsFeedPage[0].next_cursor_created_at,
+          p_after_post_id: firstFriendsFeedPage[0].next_cursor_post_id,
+        },
+      );
+      assert(
+        nextFriendsFeedPage.length === 1 &&
+          nextFriendsFeedPage[0].post_id !== firstFriendsFeedPage[0].post_id,
+        "The Friends feed cursor repeated the previous post or skipped its next page.",
+      );
+
+      const firstRecommendedFeedPage = await rpc<FeedCursorTestRow[]>(
+        b.client,
+        "nexo_posts_get_feed_cursor",
+        { p_scope: "all", p_limit: 1 },
+      );
+      assert(
+        firstRecommendedFeedPage.length === 1 &&
+          firstRecommendedFeedPage[0].page_has_more &&
+          firstRecommendedFeedPage[0].next_cursor_score !== null &&
+          firstRecommendedFeedPage[0].next_cursor_favorite_priority !== null &&
+          firstRecommendedFeedPage[0].next_cursor_feedback_priority !== null &&
+          firstRecommendedFeedPage[0].next_cursor_created_at !== null &&
+          firstRecommendedFeedPage[0].next_cursor_post_id !== null,
+        "The Recommended feed did not return its complete ranking cursor tuple.",
+      );
+      const nextRecommendedFeedPage = await rpc<FeedCursorTestRow[]>(
+        b.client,
+        "nexo_posts_get_feed_cursor",
+        {
+          p_scope: "all",
+          p_limit: 1,
+          p_after_score: firstRecommendedFeedPage[0].next_cursor_score,
+          p_after_favorite_priority: firstRecommendedFeedPage[0].next_cursor_favorite_priority,
+          p_after_feedback_priority: firstRecommendedFeedPage[0].next_cursor_feedback_priority,
+          p_after_created_at: firstRecommendedFeedPage[0].next_cursor_created_at,
+          p_after_post_id: firstRecommendedFeedPage[0].next_cursor_post_id,
+        },
+      );
+      assert(
+        nextRecommendedFeedPage.length === 1 &&
+          nextRecommendedFeedPage[0].post_id !== firstRecommendedFeedPage[0].post_id,
+        "The Recommended feed cursor repeated the first post or failed to advance.",
+      );
+
+      const invalidRecommendedFeedCursor = await b.client.rpc(
+        "nexo_posts_get_feed_cursor",
+        {
+          p_scope: "all",
+          p_limit: 1,
+          p_after_created_at: firstRecommendedFeedPage[0].next_cursor_created_at,
+          p_after_post_id: firstRecommendedFeedPage[0].next_cursor_post_id,
+          p_after_score: firstRecommendedFeedPage[0].next_cursor_score,
+        },
+      );
+      assert(
+        Boolean(invalidRecommendedFeedCursor.error),
+        "The Recommended feed accepted a partially supplied ranking cursor.",
+      );
+
       const sharedStoryId = await rpc<string>(
         b.client,
         "nexo_stories_create_post_share",
