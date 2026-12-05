@@ -267,13 +267,34 @@ Deno.test({
 
       const blockedProfilePostId = await rpc<string>(
         a.client,
-        "nexo_posts_create",
+        "nexo_posts_create_with_background",
         {
-          p_content: runTag + " temporary blocked-profile post",
+          p_content: runTag + " temporary blocked-profile background post",
           p_visibility: "public",
+          p_background_style: "ocean",
         },
       );
       ownedPosts.push({ client: a.client, id: blockedProfilePostId });
+
+      const ownerBackgroundStyles = await rpc<Array<{ post_id: string; background_style: string }>>(
+        a.client,
+        "nexo_posts_get_background_styles",
+        { p_post_ids: [blockedProfilePostId] },
+      );
+      assert(
+        ownerBackgroundStyles.some((row) => row.post_id === blockedProfilePostId && row.background_style === "ocean"),
+        "The owner could not retrieve their text-post background metadata.",
+      );
+      const publicViewerBackgroundStyles = await rpc<Array<{ post_id: string; background_style: string }>>(
+        b.client,
+        "nexo_posts_get_background_styles",
+        { p_post_ids: [blockedProfilePostId] },
+      );
+      assert(
+        publicViewerBackgroundStyles.some((row) => row.post_id === blockedProfilePostId && row.background_style === "ocean"),
+        "A viewer allowed to read the public post could not retrieve its background metadata.",
+      );
+
       await rpc(a.client, "nexo_block_user", { p_blocked_user_id: b.userId });
 
       const blockedMemberProfile = await rpc<Array<{ can_view_profile_details: boolean }>>(
@@ -293,6 +314,15 @@ Deno.test({
       assert(
         !blockedTimeline.some((post) => post.post_id === blockedProfilePostId),
         "A blocked account could read a public profile timeline post.",
+      );
+      const blockedBackgroundStyles = await rpc<Array<{ post_id: string; background_style: string }>>(
+        b.client,
+        "nexo_posts_get_background_styles",
+        { p_post_ids: [blockedProfilePostId] },
+      );
+      assert(
+        !blockedBackgroundStyles.some((row) => row.post_id === blockedProfilePostId),
+        "A blocked account could retrieve background metadata for a public post.",
       );
 
       await rpc(a.client, "nexo_unblock_user", { p_blocked_user_id: b.userId });
