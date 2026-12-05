@@ -740,7 +740,7 @@ fun LiveFeedScreen(
                             }
                         }
                     },
-                    onComment = { body, parentCommentId ->
+                    onComment = { body, parentCommentId, media ->
                         val postId = post.postId
                         if (postId in commentingPostIds) {
                             Result.failure(IllegalStateException("A comment is already being sent."))
@@ -771,7 +771,9 @@ fun LiveFeedScreen(
                             }
 
                             try {
-                                val result = if (parentCommentId == null) {
+                                val result = if (media != null) {
+                                    PostsRepository.addCommentWithMedia(postId, body, parentCommentId, media)
+                                } else if (parentCommentId == null) {
                                     PostsRepository.addComment(postId, body)
                                 } else {
                                     PostsRepository.addCommentReply(postId, parentCommentId, body)
