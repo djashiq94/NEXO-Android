@@ -266,7 +266,7 @@ fun NotificationsScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 18.dp, end = 12.dp, top = 14.dp, bottom = 8.dp),
+                .padding(start = 18.dp, end = NexoSpacing.sm, top = 14.dp, bottom = NexoSpacing.xs),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -304,7 +304,7 @@ fun NotificationsScreen(
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
         ) {
             notificationFilters.forEach { filter ->
                 FilterChip(
@@ -323,7 +323,7 @@ fun NotificationsScreen(
         if (realtimeMessage != null) {
             Text(
                 realtimeMessage!!,
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = NexoSpacing.xxs),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelSmall
             )
@@ -392,7 +392,7 @@ fun NotificationsScreen(
                 if (hasMore) {
                     item(key = "load_more_notifications") {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = NexoSpacing.xs),
                             horizontalArrangement = Arrangement.Center
                         ) {
                             if (isLoadingMore) {
@@ -462,7 +462,7 @@ private fun NotificationCard(
         elevation = if (unread) NexoElevation.card else NexoElevation.flat
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 13.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 13.dp, top = NexoSpacing.sm, bottom = NexoSpacing.sm, end = NexoSpacing.xxs),
             verticalAlignment = Alignment.CenterVertically
         ) {
             NexoAvatar(
@@ -473,7 +473,7 @@ private fun NotificationCard(
                 contentDescription = "Notification sender"
             )
             Column(
-                modifier = Modifier.weight(1f).padding(start = 12.dp, end = 4.dp)
+                modifier = Modifier.weight(1f).padding(start = NexoSpacing.sm, end = NexoSpacing.xxs)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
