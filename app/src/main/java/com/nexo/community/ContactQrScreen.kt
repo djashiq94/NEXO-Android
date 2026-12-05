@@ -228,7 +228,7 @@ fun ContactQrActions(
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
         ) {
             Text(
                 text = "Connect with QR",
@@ -242,7 +242,7 @@ fun ContactQrActions(
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
             ) {
                 NexoOutlinedActionButton(
                     text = "My QR code",
@@ -292,7 +292,7 @@ fun ContactQrActions(
             text = {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
                 ) {
                     when {
                         loadingCode -> androidx.compose.material3.CircularProgressIndicator()
