@@ -7,7 +7,7 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source/test implementation commit: `7e46dfe0be41a0e5e289b5125b1d8d75c0230115` (shared profile/moderation/album states, retryable Reels dialogs, adaptive hinge-boundary and font-scaling tests, Story accessibility coverage, and complete Story media-header reads; current build/test verification pending).
+- Latest source/test implementation commit: `30c67e8a4362d86f132d5905ffb97fed720bb381` (shared retry-state migrations, adaptive hinge unit/Compose tests, font-scaling and Story accessibility tests, and media-validation hardening; current build/test verification pending).
 - Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates comment reactions, comment media, cursor pagination, moderation and story sharing; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
 - Latest feature schema audit/documentation commit: 0f957975632955f77c80ffd1f3e178668e4da2ba
@@ -339,6 +339,7 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Add lifecycle-aware Jetpack WindowManager posture observation at the app root; classify book/tabletop/flat postures and expose hinge dimensions through a shared CompositionLocal. Profile two-pane layouts now activate from 560dp in book posture and reserve the hinge width as the pane gutter. Add eight JVM tests for posture classification, book/flat breakpoints and hinge-gap sizing.
   - [x] Add tabletop-specific short-video placement: keep the snap-scrolling video viewport in the upper pane and show the selected creator/caption in the lower pane, separated by at least the reported hinge height.
   - [x] Add exact hinge-boundary positioning tests for book posture (559/560/561dp) and flat posture (839/840/841dp), plus exact hinge-gap and tabletop/non-separating behavior. The adaptive Compose layout now calls the same tested inclusive-breakpoint helper.
+  - [x] Add Compose UI coverage at 560dp proving a separating book hinge uses the two-pane layout while a flat window at the same width remains stacked.
   - [ ] Evaluate and implement two-pane patterns for additional feed/community screens where real secondary content is available.
 - [ ] Add shared skeleton, empty, error, retry, confirmation, modal, snackbar/toast and media-loading patterns.
   - [x] Add reusable list-row and post-card skeletons, media loading placeholder, retryable error state, confirmation dialog and Snackbar host; apply skeletons to Home, Friends, Groups, Inbox and Notifications, and shared media loading to Home/profile gallery.
@@ -362,7 +363,7 @@ Work chronologically through these phases. Existing implementation is checked on
 - [x] Add separate Photos and Videos tabs to own and other-member profiles, filtering the existing privacy-authorized media gallery results.
 - [ ] Add unit/UI test scaffolding for auth state, routing, shared components and profile privacy behavior.
   - [x] Add JVM coverage for the AAL1/AAL2 authentication gate.
-  - [x] Add Compose UI tests for avatar fallback/accessibility, disabled loading buttons, shared surfaces, empty/error states, skeleton/media/dialog/Snackbar/adaptive/icon controls; the design-system suite has 21 UI test methods and the profile suite has 6 methods in source. The newest methods have not yet run because GitHub cannot allocate a runner.
+  - [x] Add Compose UI tests for avatar fallback/accessibility, disabled loading buttons, shared surfaces, empty/error states, skeleton/media/dialog/Snackbar/adaptive/icon controls; the design-system suite has 22 UI test methods and the profile suite has 6 methods in source. The newest methods have not yet run because GitHub cannot allocate a runner.
   - [x] Add JVM regression tests for light/dark text contrast, optimistic feed reaction/comment rollback and searchable sticker-catalog filtering; tracked app tests now contain 65 methods across 11 classes.
   - [ ] Add route-transition and profile privacy/pinning UI tests, including owner/friend/non-friend/blocked-user fixtures.
 
