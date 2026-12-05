@@ -71,7 +71,7 @@ fun LegalDocumentScreen(
                 style = MaterialTheme.typography.bodySmall
             )
 
-            HorizontalDivider(
+            NexoDivider(
                 modifier = Modifier.padding(vertical = 18.dp)
             )
 
