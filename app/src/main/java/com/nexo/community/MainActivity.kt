@@ -310,13 +310,13 @@ private fun NexoApp(
                 )
             },
             confirmButton = {
-                NexoNexoTextButton(onClick = {
+                NexoTextButton(onClick = {
                     startupAppUpdate = null
                     selected = Tab.Settings
                 }) { Text("Open updater") }
             },
             dismissButton = {
-                NexoNexoTextButton(onClick = { startupAppUpdate = null }) { Text("Later") }
+                NexoTextButton(onClick = { startupAppUpdate = null }) { Text("Later") }
             }
         )
     }
@@ -860,7 +860,7 @@ private fun NexoApp(
                                 modifier = Modifier.padding(horizontal = 12.dp)
                             )
 
-                            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                            NexoDivider(modifier = Modifier.padding(vertical = 8.dp))
                             Text(
                                 "YOUR ACTIVITY",
                                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -897,7 +897,7 @@ private fun NexoApp(
                                 modifier = Modifier.padding(horizontal = 12.dp)
                             )
 
-                            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                            NexoDivider(modifier = Modifier.padding(vertical = 8.dp))
                             Text(
                                 "PREFERENCES",
                                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -1473,11 +1473,9 @@ private fun PasswordRecoveryScreen(
 
             Spacer(Modifier.height(18.dp))
 
-            Card(
+            NexoSurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                )
+                containerColor = MaterialTheme.colorScheme.surfaceVariant
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp)
@@ -1509,7 +1507,8 @@ private fun PasswordRecoveryScreen(
 
             Spacer(Modifier.height(24.dp))
 
-            Button(
+            NexoPrimaryButton(
+                text = "Update Password",
                 onClick = {
                     when {
                         !passwordPattern.matches(newPassword) -> {
@@ -1546,24 +1545,10 @@ private fun PasswordRecoveryScreen(
                         }
                     }
                 },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp),
+                modifier = Modifier.fillMaxWidth().height(54.dp),
                 enabled = !isLoading,
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                if (isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(21.dp),
-                        strokeWidth = 2.dp
-                    )
-                } else {
-                    Text(
-                        "Update Password",
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
+                loading = isLoading
+            )
         }
     }
 }
@@ -1642,19 +1627,11 @@ private fun EmailVerifiedScreen(
 
         Spacer(Modifier.height(30.dp))
 
-        Button(
+        NexoPrimaryButton(
+            text = "Continue to NEXO",
             onClick = onContinue,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp),
-            shape = RoundedCornerShape(15.dp)
-        ) {
-            Text(
-                "Continue to NEXO",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
+            modifier = Modifier.fillMaxWidth().height(54.dp)
+        )
     }
 }
 
@@ -1695,15 +1672,11 @@ private fun VerificationErrorScreen(
 
         Spacer(Modifier.height(28.dp))
 
-        Button(
+        NexoPrimaryButton(
+            text = "Back to Sign In",
             onClick = onBackToSignIn,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp),
-            shape = RoundedCornerShape(14.dp)
-        ) {
-            Text("Back to Sign In")
-        }
+            modifier = Modifier.fillMaxWidth().height(52.dp)
+        )
     }
 }
 
@@ -1792,8 +1765,7 @@ private fun NexoTopBar(
                 )
             }
         }
-        HorizontalDivider(
-            thickness = 1.dp,
+        NexoDivider(
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
         )
     }
