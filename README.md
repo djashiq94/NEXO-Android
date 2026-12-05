@@ -66,7 +66,7 @@ Product principles:
 
 - Supabase project currently connected to the app: project ref ruerfdxpbywfyqtgzopi.
 - PostgreSQL public schema contains the core profile, privacy, friend graph, conversation, messaging, call, post, story, notification, feed-preference, channel, album and moderation tables. The audit read the live table inventory with RLS metadata; the complete source of truth for schema changes is the ordered SQL migration directory.
-- SQL migrations: supabase/migrations/. The current repository scan found 86 migration files.
+- SQL migrations: supabase/migrations/. The current repository scan found 90 migration files.
 - Supabase Edge Functions currently present: nexo-app-update-publisher, nexo-call-cleanup-worker, nexo-call-session, nexo-message-expiry-worker, nexo-push-worker, nexo-realtimekit-webhook and nexo-stories-expiry-worker.
 - Storage uses private buckets and signed URLs for sensitive media. Existing RLS policies and SECURITY DEFINER RPC authorization must be reviewed before every backend extension.
 - Do not use service-role credentials in Android. Never add secrets to source control.
@@ -422,10 +422,10 @@ These instructions are mandatory for every chat and every development session.
 
 ### Repository scan
 
-- Recursive main-branch tree: 153 tracked files; tree response was not truncated.
+- Recursive main-branch tree: 185 tracked files (223 tree entries including directories); the tree response was not truncated.
 - Android Kotlin modules include AuthScreen, MainActivity, LiveFeedScreen, PostsRepository, StoriesComponents/Repository, NexoShortVideoScreen/Repository, Profile/OtherUserProfile screens and repositories, Friends/Discover, Groups, Channels, Messages, Chat, MessagingRepository, CallRepository, PresenceRepository, Notifications, Settings, Privacy and Diagnostics.
 - Backend functions present: nexo-app-update-publisher, nexo-call-cleanup-worker, nexo-call-session, nexo-message-expiry-worker, nexo-push-worker, nexo-realtimekit-webhook and nexo-stories-expiry-worker.
-- SQL migration files in repository: 81.
+- SQL migration files in repository: 90.
 - Live Supabase public table inventory includes profiles/member_private/profile_privacy, friend graph, conversations/messages/attachments/receipts/reactions, calls, posts/comments/attachments, stories/views, notifications/push devices, channels, albums, feed preferences, content reports and admin/audit infrastructure.
 - No dedicated Android source modules or first-class public tables for Pages, Marketplace or Events were found in this scan.
 - Tracked JVM and Compose UI test sources now exist, including authentication-assurance and shared design-system coverage. The recent shared-control migration and status-bar inset change still require a fresh Codespaces build and emulator test run; the presence of tests is not evidence that these latest changes passed.
@@ -500,8 +500,8 @@ Keep these unchecked until the owner or a designated tester actually exercises t
 - Added the executive Facebook + Messenger vs. NEXO feature comparison, practical parity scorecard, explicit account-security/E2EE boundary and eight-priority roadmap requested in the master execution prompt. The detailed implementation audit remains below it as the feature-level source of truth.
 - Reconciled stale security statements: TOTP MFA, AAL2 checks, server-side session enforcement, active-session revocation, registered-device management, security alerts and AES-GCM encrypted local account sessions are now documented as implemented in source. Device/two-account acceptance and dedicated CI credentials remain pending.
 - Updated the historical Build #717 snapshot to the latest still-verified Build #771 (`0.2.3+771`, run `47285720034`, source commit `b9baeaca8482800b5a2a871ebbf671c07fc45833`).
-- Confirmed current Actions runs #942–#945 fail before any job steps are exposed; the job records have `steps: null` and no logs URL. These failures therefore provide no Kotlin/Gradle compile or test result. Do not infer a source compile defect from them.
-- The shared design-system migration and custom-toolbar status-bar inset fix remain source-committed but unverified by a fresh Codespaces build/emulator run.
+- Inspected Actions runs #942–#945. Each build job failed within 1–2 seconds, had `runner_id=0`, an empty runner name and zero steps; the job records also expose no log URL. The log download for #945 returned `BlobNotFound`. These runs never reached checkout or Gradle and therefore provide no Kotlin/compile/test result. The failure is at runner/job startup; the precise account/service cause is not exposed by the available API. Do not change Kotlin source to address this without a runner error.
+- The shared design-system migration and custom-toolbar status-bar inset fix remain source-committed but unverified by a fresh Codespaces build/emulator run. The connected session exposes GitHub source and Actions metadata but no interactive Codespaces shell or Android emulator control.
 - Next execution priority: diagnose Actions runner/job startup failure, then run the owner-controlled Codespaces build and the Compose emulator suite. This session's connected tools expose GitHub source/Actions metadata but no interactive Codespaces terminal or Android emulator control; the build cannot be truthfully reported as run from this session.
 
 
