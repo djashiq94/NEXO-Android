@@ -502,6 +502,18 @@ Keep these unchecked until the owner or a designated tester actually exercises t
 
 ## 8. Session log
 
+### 5 December 2026 — Opt-in two-account social/messaging suite
+
+- Added `supabase/tests/social_messaging_integration_test.ts` and wired it into Deno CI. Uses two separate authenticated publishable-key clients; checks friend requests, follower state, direct messages, reactions, replies, edits, delete-for-everyone visibility, disappearing-message expiry scheduling, block and restrict enforcement.
+- Cleanup deliberately resets the relationship state between the two accounts and deletes the uniquely tagged test messages. Only dedicated disposable non-production users may be configured; they must be email-confirmed, active, distinct and have no verified TOTP factor enrolled. MFA remains covered by the separate security integration test.
+- Added the four owner-provisioned CI secrets for Account A/B email/password in `docs/TWO_ACCOUNT_ACCEPTANCE.md`; project URL/publishable key reuse the existing non-production security-test secrets. No service-role key is used.
+- Source/CI/docs commits: test `e36ad1ec19430600f67a50bd4c452db00315052f`, RLS-compatible assertion `f5722ca9e5eb5e6454971d0c0169f0235c0f4abc`, workflow `d7db9c9b4a9dd6066585fbc55a91f8f8eb4383dd`, manual checklist `c3e7251b2b92f42aee4162fc16866d9a835b8ca5` and test-account prerequisite `21203fb3d1d5a9d0a0c9eda17ed8a72fbae47a77`.
+- Runs #948 and #949 failed before runner allocation (`runner_id=0`, empty runner name, zero steps). The new Deno test has not executed or been syntax/type-checked by CI. The Codespaces Android JVM build and Compose emulator suite also remain pending.
+- Current source inventory: 189 tracked files, 90 SQL migrations, two Android instrumentation test classes, one Android JVM test class and three Supabase test files.
+- Latest verified APK remains Build #771 (`0.2.3+771`). Do not mark any newer source as build- or device-verified.
+
+
+
 ### 5 December 2026 — Product parity report and execution-plan reconciliation
 
 - Added the executive Facebook + Messenger vs. NEXO feature comparison, practical parity scorecard, explicit account-security/E2EE boundary and eight-priority roadmap requested in the master execution prompt. The detailed implementation audit remains below it as the feature-level source of truth.
