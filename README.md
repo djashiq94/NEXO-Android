@@ -346,6 +346,7 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Apply shared loading, empty and retryable error states to Channels and publisher loading, Group member loading, Discover friend requests/member search, Settings notification preferences, and the Contact QR generation/retry dialog.
   - [x] Extend shared loading/retry states to profile timeline, Photos/Videos gallery, album listing and album-photo detail, Featured profile content and the admin comment-moderation queue; use shared empty states for album and moderation results. Existing retry in-flight guards are preserved.
   - [x] Migrate the initial Privacy Settings load to shared loading/error/retry UI; retry reuses the same loader and propagates coroutine cancellation rather than swallowing it.
+  - [x] Apply shared loading, empty and retry states to the Reels comment dialog and the video-share conversation picker; failed conversation/comment loads now have an in-dialog retry path.
   - [ ] Extend the shared loading/empty/error/retry/confirmation/Snackbar patterns to every remaining screen and verify cancel/loading states.
 - [ ] Add accessibility semantics, touch target, focus order, dynamic text scaling and contrast checks to the shared component system.
   - [x] Add accessible progress semantics/descriptions to list/post skeletons and media loading placeholders; add a shared icon-only action requiring a description and enforcing a 48dp minimum target.
