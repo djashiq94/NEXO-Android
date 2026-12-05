@@ -7,7 +7,7 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source/test implementation commit: `30f5e21ef05baad7f9035c39a8ca20039d0bb187` (shared retry-state migrations, adaptive hinge unit/Compose tests, font-scaling and Story accessibility tests, plus TalkBack labels for album, photo and Featured profile cards; current build/test verification pending).
+- Latest source/test implementation commit: `d786f8cfd9499e75f9c493757494a2e123a5c0da` (shared retry-state migrations, accessible Reels loading states, adaptive hinge unit/Compose tests, font-scaling and Story accessibility tests; current build/test verification pending).
 - Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates comment reactions, comment media, cursor pagination, moderation and story sharing; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
 - Latest feature schema audit/documentation commit: 0f957975632955f77c80ffd1f3e178668e4da2ba
@@ -345,6 +345,7 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Add reusable list-row and post-card skeletons, media loading placeholder, retryable error state, confirmation dialog and Snackbar host; apply skeletons to Home, Friends, Groups, Inbox and Notifications, and shared media loading to Home/profile gallery.
   - [x] Add the shared Snackbar host to the app shell and route the two MFA sign-out error messages through it; migrate the remaining screen-specific Toasts and modal patterns.
   - [x] Apply shared loading, empty and retryable error states to Channels and publisher loading, Group member loading, Discover friend requests/member search, Settings notification preferences, and the Contact QR generation/retry dialog.
+  - [x] Replace the profile Reels spinner with the shared loading state and add a visible, high-contrast loading label to the full-screen Videos surface.
   - [x] Extend shared loading/retry states to profile timeline, Photos/Videos gallery, album listing and album-photo detail, Featured profile content and the admin comment-moderation queue; use shared empty states for album and moderation results. Existing retry in-flight guards are preserved.
   - [x] Migrate the initial Privacy Settings load to shared loading/error/retry UI; retry reuses the same loader and propagates coroutine cancellation rather than swallowing it.
   - [x] Apply shared loading, empty and retry states to the Reels comment dialog and the video-share conversation picker; failed conversation/comment loads now have an in-dialog retry path.
