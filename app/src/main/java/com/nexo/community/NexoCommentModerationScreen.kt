@@ -166,7 +166,11 @@ internal fun NexoCommentModerationDialog(
                     )
                     errorMessage != null && reports.isEmpty() -> NexoErrorState(
                         message = errorMessage.orEmpty(),
-                        onRetry = { scope.launch { loadReports(reset = true) } }
+                        onRetry = {
+                            if (!isLoading && !isLoadingMore) {
+                                scope.launch { loadReports(reset = true) }
+                            }
+                        }
                     )
                     reports.isEmpty() -> NexoEmptyState(
                         title = "Queue is clear",
