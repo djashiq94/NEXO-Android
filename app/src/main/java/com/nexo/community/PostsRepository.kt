@@ -370,9 +370,9 @@ object PostsRepository {
             row.nextCursorCreatedAt?.let { createdAt ->
                 row.nextCursorPostId?.let { postId ->
                     NexoFeedCursor(
-                        score = row.nextCursorScore,
-                        favoritePriority = row.nextCursorFavoritePriority,
-                        feedbackPriority = row.nextCursorFeedbackPriority,
+                        score = row.nextCursorScore.takeIf { scope == "all" },
+                        favoritePriority = row.nextCursorFavoritePriority.takeIf { scope == "all" },
+                        feedbackPriority = row.nextCursorFeedbackPriority.takeIf { scope == "all" },
                         createdAt = createdAt,
                         postId = postId
                     )
