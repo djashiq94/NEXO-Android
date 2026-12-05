@@ -7,7 +7,7 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source/test implementation commit: `d786f8cfd9499e75f9c493757494a2e123a5c0da` (shared retry-state migrations, accessible Reels loading states, adaptive hinge unit/Compose tests, font-scaling and Story accessibility tests; current build/test verification pending).
+- Latest source/test implementation commit: `0cd7d0807a0c53aefbc403740412a25576c0a134` (immersive media loading accessibility; current build/test verification pending). (shared retry-state migrations, accessible Reels loading states, adaptive hinge unit/Compose tests, font-scaling and Story accessibility tests; current build/test verification pending).
 - Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates comment reactions, comment media, cursor pagination, moderation and story sharing; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
 - Latest feature schema audit/documentation commit: 0f957975632955f77c80ffd1f3e178668e4da2ba
@@ -1040,3 +1040,11 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 - [x] Add JVM cursor validation/model tests and two-account integration-test source for Friends and Recommended page advancement, complete ranking cursors and incomplete-cursor rejection.
 - [ ] Run the cursor integration test with dedicated non-production accounts, and run `:app:testDebugUnitTest`, Compose UI tests and `:app:assembleDebug` on current `main`. Also verify page behavior after new engagement/favorite/feedback changes while scrolling.
 
+
+
+### 6 December 2026 — Immersive media loading accessibility
+
+- Added explicit TalkBack descriptions and indeterminate progress semantics to the full-screen image and video loading indicators in `NexoMediaViewer.kt`.
+- Preserved the black immersive viewer surface, loading visuals, retry behavior, signed-URL authorization and video lifecycle; no repository, database or media-access behavior changed.
+- Source commit: `0cd7d0807a0c53aefbc403740412a25576c0a134`.
+- **Verification:** source-only. Current-main JVM/Compose tests and APK compilation have not run; keep accessibility/build acceptance open.
