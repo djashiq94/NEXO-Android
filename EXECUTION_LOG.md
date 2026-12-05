@@ -359,3 +359,11 @@ Checked the latest four runs after Build #771:
 - Extended the dedicated two-account Deno integration suite: Account A snapshots its current pinned post, temporarily enables a public locked profile, creates a unique public post and pins it. The test verifies Account A can read its own pinned post while Account B (a non-friend after pair reset) cannot retrieve it through `nexo_profile_pinned_post_get`.
 - The test restores the original pinned post (or clears the temporary pin if none existed), restores the original profile visibility/lock values, and deletes the temporary post. Cleanup fallback handles assertion or RPC failures after the snapshot.
 - The suite still requires the dedicated non-production account secrets in GitHub Actions; it has not been executed live. Reels authorization and friend/blocked-user acceptance remain outstanding.
+
+
+### 5 December 2026 — Two-account profile-lock relationship matrix
+
+- Expanded the live social integration suite to cover four viewer states against Account A's profile: owner access, non-friend denial under profile lock, blocked-user denial with profile lock disabled, and accepted-friend access while profile lock is enabled.
+- The friend case now verifies profile details, timeline post and pinned-post visibility; the blocked case verifies profile details and timeline denial even for a public profile/post.
+- Each temporary public post is tagged with the unique test run ID and deleted immediately; the owner's prior privacy values and pinned post are restored. The final cleanup fallback restores privacy/pin state, removes remaining test posts, and resets the account pair.
+- This extends the test source only. It still requires the dedicated non-production credentials and a functioning Actions runner for live execution. Reels/media authorization acceptance remains outstanding.
