@@ -99,7 +99,7 @@ internal fun NexoShortVideoCommentsDialog(
             }
         },
         confirmButton = {
-            NexoNexoTextButton(
+            NexoTextButton(
                 enabled = commentText.trim().isNotEmpty() && !isSending,
                 onClick = {
                     scope.launch {
@@ -121,7 +121,7 @@ internal fun NexoShortVideoCommentsDialog(
             }
         },
         dismissButton = {
-            NexoNexoTextButton(onClick = onDismiss) { Text("Close") }
+            NexoTextButton(onClick = onDismiss) { Text("Close") }
         }
     )
 }
@@ -246,7 +246,7 @@ internal fun NexoShortVideoShareDialog(
             }
         },
         confirmButton = {
-            NexoNexoTextButton(
+            NexoTextButton(
                 enabled = !isSending && (if (mode == "chat") selectedConversationId != null else true),
                 onClick = {
                     scope.launch {
@@ -276,7 +276,7 @@ internal fun NexoShortVideoShareDialog(
             }
         },
         dismissButton = {
-            NexoNexoTextButton(onClick = onDismiss) { Text("Cancel") }
+            NexoTextButton(onClick = onDismiss) { Text("Cancel") }
         }
     )
 }
@@ -335,7 +335,7 @@ internal fun NexoShortVideoReportDialog(
             }
         },
         confirmButton = {
-            NexoNexoTextButton(
+            NexoTextButton(
                 enabled = !isSending,
                 onClick = {
                     scope.launch {
@@ -365,7 +365,7 @@ internal fun NexoShortVideoReportDialog(
             }
         },
         dismissButton = {
-            NexoNexoTextButton(onClick = onDismiss, enabled = !isSending) { Text("Cancel") }
+            NexoTextButton(onClick = onDismiss, enabled = !isSending) { Text("Cancel") }
         }
     )
 }
