@@ -409,7 +409,7 @@ Work chronologically through these phases. Existing implementation is checked on
 - [x] Add audience-aware authenticated RPCs to set/remove a reaction and return grouped counts plus the current viewer's selection. The same live story-visibility check is required for every interaction.
 - [x] Add private `story_replies` with a 1,000-character limit. The owner may read all replies; each sender may read only their own replies. Replies are not exposed to other story viewers.
 - [x] Send social notifications to the story owner for new/replaced reactions and replies through the existing notification-record RPC; self-interactions are suppressed and repeated reaction notifications are grouped.
-- [x] Add repository models/RPC methods and Story viewer controls for reactions, private reply composition and owner reply preview. The viewer content scrolls to keep the controls usable on smaller screens.
+- [x] Add repository models/RPC methods and Story viewer controls for reactions, private reply composition, sender-only reply history and owner reply preview. The viewer content scrolls to keep the controls usable on smaller screens.
 - [x] Add two-account integration-test source for empty/reaction summaries, owner aggregate view, and reply access for sender and owner.
 - [x] Add owner-only paginated viewer identities with the same live story/expiry check. Only the story owner can call the viewer-list RPC; the Story viewer opens a scrollable list from its view-count control.
 - [x] Extend the two-account integration-test source to prove the owner sees a viewer while that viewer is denied access to the identity list.
