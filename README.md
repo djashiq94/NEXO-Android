@@ -7,7 +7,7 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source/test implementation commit: `ac70e23ce57bdddb8d6ef76262a618c1f057fcf1` (private shared-post story references, original-audience rechecks, story preview/navigation and regression-test source; Android/Deno execution still pending).
+- Latest source/test implementation commit: `0d31d574026698c7c246e810324ecb2597a72a7f` (Home feed keyset pagination added across Recommended, Latest, Friends, Following and Favorites; current Android/Deno execution still pending).
 - Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates comment reactions, comment media, cursor pagination, moderation and story sharing; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
 - Latest feature schema audit/documentation commit: 296f18f6cd038695f6f106bcb857f0e417e1978e
@@ -1002,4 +1002,14 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 - Fixed the missing Compose `Modifier.height` import in `ChannelsScreen.kt`, used by the shared publisher-loading state.
 - Added the Compose `sp` unit import to `MainActivity.kt` and changed the fractional NEXO wordmark letter-spacing literal from `Double` to `Float` (`-0.6f`), matching the supported `TextUnit` extension receiver.
 - These are compile-only corrections; UI dimensions and visual intent are unchanged. The exact Codespaces build command must be rerun to verify compilation, JVM tests and APK assembly. No successful build is claimed by this source commit.
+
+
+
+### Home feed cursor pagination — implemented 5 December 2026
+
+- [x] Add authenticated-only `nexo_posts_get_feed_cursor` for Recommended, Latest, Friends, Following and Favorites. Chronological scopes use a stable `(created_at, post_id)` keyset; Recommended uses favorite priority, feedback priority, relevance score, timestamp and post ID.
+- [x] Freeze the Recommended feed's recency calculation with a server-issued `ranking_as_of` value carried between cursor pages. A page reads one extra row to return an explicit `has_more` flag and next cursor.
+- [x] Switch the Home feed repository and UI from growing client offsets to server-issued continuation tokens, retaining the old offset API for compatibility. Add a composite active-post timestamp/ID index.
+- [x] Add JVM cursor validation/model tests and two-account integration-test source for Friends and Recommended page advancement, complete ranking cursors and incomplete-cursor rejection.
+- [ ] Run the cursor integration test with dedicated non-production accounts, and run `:app:testDebugUnitTest`, Compose UI tests and `:app:assembleDebug` on current `main`. Also verify page behavior after new engagement/favorite/feedback changes while scrolling.
 
