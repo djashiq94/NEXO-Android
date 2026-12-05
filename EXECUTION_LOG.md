@@ -200,3 +200,13 @@ Checked the latest four runs after Build #771:
 
 **Verification:** Source and live read-only database contract checks only. No new APK build, Deno/Gradle/Compose test run or device acceptance. Owner-reported installed APK remains `0.2.3+cs865f505d` (version code `20261205503`); last GitHub Actions-verified APK remains Build #771.
 
+
+### 5 December 2026 — First consolidated Codespaces compile and member-profile correction
+
+- Owner ran `bash ci/build-apk-codespaces.sh` against local source commit `dd54c992f38ba29be642ded436f8e4b7420bd1b7`. Launcher icon resources were restored successfully and `testDebugUnitTest` began, but `compileDebugKotlin` failed before unit tests ran.
+- The compiler errors in `OtherUserProfileScreen.kt` showed unresolved helper references (`downloadMemberPhoto`, `formatNexoLastSeen`, `ProfileMessageCard`, `ProfileCount`, `ProfileDetailRow`) plus “private is not applicable to local function” and a missing closing brace. These are consistent with the adaptive two-pane refactor leaving the outer member-profile composable scope open.
+- Restored the missing closing scope before the top-level profile helper declarations in `OtherUserProfileScreen.kt`. Fix commit: `73163a5d1b9823dae9850db19dc4e803db8a2aa2`.
+- This correction is source-only and has not yet been recompiled. The owner must pull the fix and rerun the build to confirm no further compiler errors. Do not install the failed artifact.
+- Added a pure sticker-catalogue/filter module and six JVM search/filter tests. The source test inventory contains 65 methods across 11 classes (28 Compose UI and 37 JVM tests); none of this latest batch is claimed as passed.
+- No production Supabase schema or data was changed in this UI batch.
+
