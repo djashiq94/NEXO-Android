@@ -237,8 +237,10 @@ fun NexoProfileFeaturedSection(
             NexoErrorState(
                 message = errorMessage.orEmpty(),
                 onRetry = {
-                    scope.launch {
-                        if (isManaging) refreshCandidates() else refreshFeatured()
+                    if (!isLoading && !isLoadingCandidates) {
+                        scope.launch {
+                            if (isManaging) refreshCandidates() else refreshFeatured()
+                        }
                     }
                 }
             )
