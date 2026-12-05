@@ -146,7 +146,7 @@ fun NexoShortVideoScreen(
                     if (errorMessage != null) {
                         Text(errorMessage.orEmpty(), color = Color.White)
                     }
-                    TextButton(onClick = { scope.launch { loadPage(reset = true) } }) {
+                    NexoTextButton(onClick = { scope.launch { loadPage(reset = true) } }) {
                         Icon(Icons.Default.Refresh, contentDescription = null, tint = Color.White)
                         Text(" Refresh", color = Color.White)
                     }
@@ -312,7 +312,7 @@ private fun NexoShortVideoPage(
                     else "This video couldn't be played.",
                     color = Color.White
                 )
-                TextButton(onClick = {
+                NexoTextButton(onClick = {
                     if (mediaUnavailable) onOpenPost()
                     else {
                         hasError = false
@@ -330,7 +330,7 @@ private fun NexoShortVideoPage(
             modifier = Modifier.align(Alignment.TopEnd).padding(top = 68.dp, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = onToggleMute) {
+            NexoTextButton(onClick = onToggleMute) {
                 Icon(
                     if (isMuted) Icons.Default.VolumeOff else Icons.Default.VolumeUp,
                     contentDescription = if (isMuted) "Unmute" else "Mute",
@@ -377,7 +377,7 @@ private fun NexoShortVideoPage(
                     style = MaterialTheme.typography.bodySmall
                 )
             }
-            TextButton(onClick = onOpenPost) {
+            NexoTextButton(onClick = onOpenPost) {
                 Text("Open post", color = Color.White)
             }
         }
@@ -387,18 +387,18 @@ private fun NexoShortVideoPage(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            TextButton(onClick = onLike) {
+            NexoTextButton(onClick = onLike) {
                 Text(
                     (if (item.viewerReaction == "like") "♥" else "♡") + "\n" + item.reactionCount,
                     color = if (item.viewerReaction == "like") Color(0xFFFF6B7A) else Color.White,
                     fontWeight = FontWeight.Bold
                 )
             }
-            TextButton(onClick = onComments) {
+            NexoTextButton(onClick = onComments) {
                 Text("Comments\n${item.commentCount}", color = Color.White)
             }
-            TextButton(onClick = onShare) { Text("Share", color = Color.White) }
-            TextButton(onClick = onReport) { Text("Report", color = Color.White) }
+            NexoTextButton(onClick = onShare) { Text("Share", color = Color.White) }
+            NexoTextButton(onClick = onReport) { Text("Report", color = Color.White) }
         }
 
     }
@@ -579,7 +579,7 @@ fun NexoProfileReelsSection(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall
                     )
-                    TextButton(onClick = { scope.launch { loadPage(reset = true) } }) {
+                    NexoTextButton(onClick = { scope.launch { loadPage(reset = true) } }) {
                         Icon(Icons.Default.Refresh, contentDescription = null)
                         Text(" Retry")
                     }
