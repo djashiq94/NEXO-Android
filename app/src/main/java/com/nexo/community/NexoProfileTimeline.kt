@@ -118,7 +118,7 @@ fun NexoProfileTimeline(
         }
 
         if (isLoading && posts.isEmpty()) {
-            NexoSurfaceNexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+            NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(22.dp),
                     horizontalArrangement = Arrangement.Center,
