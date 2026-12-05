@@ -225,9 +225,7 @@ private fun ViewerMessage(
     ) {
         Text(message, color = Color.White)
         if (actionLabel != null && onAction != null) {
-            Button(onClick = onAction) {
-                Text(actionLabel)
-            }
+            NexoPrimaryButton(text = actionLabel, onClick = onAction)
         }
     }
 }
