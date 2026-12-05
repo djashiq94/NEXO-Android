@@ -1060,6 +1060,8 @@ fun ChatScreen(
             val currentMemberRole = if (isGroupConversation) {
                 try {
                     GroupRepository.currentMemberRole(conversationId)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (_: Exception) {
                     null
                 }
@@ -1163,9 +1165,11 @@ fun ChatScreen(
                     "Unable to load messages. Please try again."
                 )
             }
-        } catch (_: Exception) {
-            errorMessage =
-                "Unable to load this conversation. Please try again."
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (exception: Exception) {
+            errorMessage = exception.message?.takeIf { it.isNotBlank() }
+                ?: "Unable to load this conversation. Please try again."
         } finally {
             isLoading = false
         }
@@ -1231,8 +1235,11 @@ fun ChatScreen(
                         .forEach { messageReceipts[it.messageId] = it }
                 }
             }
-        } catch (_: Exception) {
-            errorMessage = "Older messages could not be loaded. Please try again."
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (exception: Exception) {
+            errorMessage = exception.message?.takeIf { it.isNotBlank() }
+                ?: "Older messages could not be loaded. Please try again."
         } finally {
             isLoadingOlderMessages = false
         }
@@ -1893,8 +1900,11 @@ fun ChatScreen(
             val messageOrder = allMessageIds.withIndex().associate { it.value to it.index }
             galleryAttachments = loaded.distinctBy { it.id }
                 .sortedBy { messageOrder[it.messageId] ?: Int.MAX_VALUE }
-        } catch (_: Exception) {
-            errorMessage = "Shared media could not be loaded. Please try again."
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (exception: Exception) {
+            errorMessage = exception.message?.takeIf { it.isNotBlank() }
+                ?: "Shared media could not be loaded. Please try again."
         } finally {
             isLoadingMediaGallery = false
         }
@@ -1926,8 +1936,11 @@ fun ChatScreen(
                         "Notification settings could not be updated. Please try again."
                     )
                 }
-            } catch (_: Exception) {
-                errorMessage = "Notification settings could not be updated. Please try again."
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                errorMessage = exception.message?.takeIf { it.isNotBlank() }
+                    ?: "Notification settings could not be updated. Please try again."
             } finally {
                 isUpdatingMute = false
                 showConversationMenu = false
