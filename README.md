@@ -870,3 +870,8 @@ Codespaces has a separate, limited monthly free allowance; it is not unlimited. 
 - The content row remains 58dp high; only the system-provided inset is added above it. No fixed pixel/dp spacer or backend behavior change.
 - Source commit: `8745fe24ddcbf0a663a1f1a5523c0ba89ebd4a3d`.
 - **Verification:** committed to `main`; compile/device verification is still pending.
+
+
+### CI Gradle wrapper alignment — 5 December 2026
+
+All seven Gradle invocations in the Android Actions workflow now use the committed `./gradlew` wrapper (Gradle 9.5.0), including dependency diagnostics, JVM tests, emulator UI tests and APK assembly. The runner remains `ubuntu-latest`; the Java/SDK, signing, security-test, emulator and update-publication stages are unchanged. This improves build-tool reproducibility but does not fix the separate Actions runner-allocation failure. The latest observed run (#1042) had runner ID 0 and no steps. The owner has since reported a successful Codespaces build and installation; CI/emulator/two-account acceptance remain unverified.
