@@ -7,7 +7,7 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source/test implementation commit: `0cd7d0807a0c53aefbc403740412a25576c0a134` (immersive media loading accessibility; current build/test verification pending).
+- Latest source/test implementation commit: `488523184f986373eeb1377330043ff954ec511a` (Edit Profile retryable shared loading/error states; current build/test verification pending).
 - Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates comment reactions, comment media, cursor pagination, moderation and story sharing; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
 - Latest feature schema audit/documentation commit: 0f957975632955f77c80ffd1f3e178668e4da2ba
@@ -349,6 +349,7 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Extend shared loading/retry states to profile timeline, Photos/Videos gallery, album listing and album-photo detail, Featured profile content and the admin comment-moderation queue; use shared empty states for album and moderation results. Existing retry in-flight guards are preserved.
   - [x] Migrate the initial Privacy Settings load to shared loading/error/retry UI; retry reuses the same loader and propagates coroutine cancellation rather than swallowing it.
   - [x] Apply shared loading, empty and retry states to the Reels comment dialog and the video-share conversation picker; failed conversation/comment loads now have an in-dialog retry path.
+  - [x] Migrate Edit Profile's initial profile load to the shared loading and retryable error components; retry re-runs profile and photo loading without altering upload/save behavior.
   - [ ] Extend the shared loading/empty/error/retry/confirmation/Snackbar patterns to every remaining screen and verify cancel/loading states.
 - [ ] Add accessibility semantics, touch target, focus order, dynamic text scaling and contrast checks to the shared component system.
   - [x] Add accessible progress semantics/descriptions to list/post skeletons and media loading placeholders; add a shared icon-only action requiring a description and enforcing a 48dp minimum target.
@@ -1055,3 +1056,11 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 - Build #1252 / run `47552694213` was triggered by the immersive media accessibility source commit `0cd7d0807a0c53aefbc403740412a25576c0a134`.
 - The build job ended with `runner_id=0`, an empty runner name and zero steps. It did not check out source or run Gradle, Kotlin compilation, JVM tests, Compose UI tests or APK assembly.
 - The source change therefore remains uncompiled and untested. This is the same runner-allocation blocker, not evidence of a Kotlin/build failure.
+
+
+### 6 December 2026 — Edit Profile retryable loading state
+
+- Replaced the Edit Profile screen's raw initial spinner and one-way load failure with the shared NEXO loading and retryable error components.
+- Added a dedicated load-attempt state so retry re-runs the existing profile, profile-photo and cover-photo loading sequence. Kept upload, crop, save, navigation and privacy behavior unchanged.
+- Source commit: `488523184f986373eeb1377330043ff954ec511a`.
+- **Verification:** source-level review only. Current-main Gradle/JVM/Compose/APK verification remains pending due to the Actions runner-allocation failures recorded below.
