@@ -12,6 +12,7 @@ class NexoFeedCursorTest {
             score = 321.75,
             favoritePriority = 0,
             feedbackPriority = 2,
+            rankingAsOf = "2026-12-05T10:00:00Z",
             createdAt = "2026-12-05T10:00:00Z",
             postId = "post-1"
         )
@@ -19,6 +20,7 @@ class NexoFeedCursorTest {
         assertFalse(valid.copy(score = null).isValidFor("all"))
         assertFalse(valid.copy(favoritePriority = null).isValidFor("all"))
         assertFalse(valid.copy(feedbackPriority = 3).isValidFor("all"))
+        assertFalse(valid.copy(rankingAsOf = null).isValidFor("all"))
         assertFalse(valid.copy(favoritePriority = 2).isValidFor("all"))
     }
 
