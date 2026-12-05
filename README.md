@@ -103,12 +103,75 @@ Status meanings:
 
 Exact file references are repository-relative. A table or migration alone is not treated as proof of a complete user-facing feature.
 
+### Product Status, Parity Report & Roadmap (Updated 5 December 2026)
+
+> **Verification & Audit Note**
+>
+> This report reflects NEXO's documented implementation on `main` as of **5 December 2026**. "Implemented" means corresponding application and backend code exists; it does not automatically mean every feature has passed full device testing.
+>
+> - **Latest CI-verified build:** Build #771 (`v0.2.3+771`), run `47285720034`. Later Actions failures did not reach compilation or test steps.
+> - **Pending verification:** The shared design-system migration and Android status-bar toolbar fix are committed on `main`, but still need a Codespaces build and emulator acceptance.
+> - **Security audit reconciliation:** Older security snapshots are superseded by the implementation of TOTP MFA, session assurance checks, active-session management, device revocation and encrypted local session storage.
+
+#### Broad product comparison: Facebook + Messenger vs. NEXO
+
+**Overall verdict:** NEXO has established a substantial foundation for an integrated social network and messaging app, combining profiles, feeds, friends, stories, short-video viewing, groups, broadcast channels, private messaging, calls and account security in one Android application. It is not yet at full Facebook + Messenger feature parity, primarily in creator tools, unified search, community publishing, commerce and end-to-end messaging encryption.
+
+| Product area | Facebook + Messenger | NEXO today (`main`) | NEXO's position |
+|---|---|---|---|
+| **Home feed** | Mature personalized feed, recommendations and ranking controls | For You, Latest, Friends, Following, favourites, hide/show-more feedback and snooze | Strong foundation; ranking and polish need work |
+| **Posts and composer** | Text, media, music, tagging, backgrounds and rich creation tools | Text, multi-photo/video, audience controls, seven reactions, edit/delete and repost | Partial — advanced composer tools are missing |
+| **Profiles** | Profiles, media, friends, interests and extensive controls | Avatar, cover, bio, timeline, Friends, Photos, Videos, albums, featured items, profile lock and pinned posts | Strong foundation |
+| **Friends and following** | Requests, lists, following, suggestions and mutual connections | Requests, accept/reject, unfriend, follow/unfollow, lists, block and restrict | Good core coverage |
+| **Stories** | Creation, editing, music, tagging, sharing and audience controls | Text/image/video stories, audience controls, viewer tracking and 24-hour expiry | Partial — needs replies, reactions, stickers, overlays and highlights |
+| **Reels / short videos** | Full creator and viewer ecosystem and recommendation engine | Vertical short-video viewer, playback, reactions, comments entry, share and report | Major gap — viewer exists; creator platform is missing |
+| **Groups** | Dedicated community feeds, discovery, administration and moderation | Creation, invitations, membership, roles, removal and leaving | Partial — needs group posts, rules, announcements and moderation |
+| **Channels** | Messenger Communities and broadcast options | Broadcast channels with discovery, joining, subscribers and publisher roles | Useful foundation |
+| **Pages** | Business/creator Pages, publishing, followers, roles and insights | No complete Pages feature | Missing |
+| **Marketplace** | Listings, seller messaging, collections and collaborative buying | No Marketplace module | Missing |
+| **Events** | Creation, discovery, invitations, RSVPs and reminders | No complete Events module | Missing |
+| **Search** | Broad people and content search, AI-assisted discovery | Member search and QR-based discovery | Major gap — no unified content search |
+| **Private messaging** | Full Messenger inbox, direct/group chats, requests and rich media | Direct/group chats, search, archive, message requests and private attachments | Strong foundation |
+| **Message actions** | Reactions, replies, forwards, edits, deletes, themes and disappearing messages | Reactions, reply/quote, forward, edit, delete-for-me/everyone, pin, star, read receipts, themes and disappearing messages | Good feature coverage |
+| **Voice messages** | Voice notes, playback controls and background listening | Voice recording and playback | Good foundation; playback polish remains |
+| **Audio/video calls** | Mature calling, HD video and noise suppression | Cloudflare RealtimeKit audio/video calls with server-mediated lifecycle | Partial — group calls, reconnection, history and screen sharing need verification |
+| **Notifications** | Integrated social, messaging and platform alerts | In-app inbox, categories, unread counts, realtime updates, push and quiet hours | Strong foundation |
+| **Account security** | Mature account and messaging security controls | TOTP MFA, session/device management, revocation, encrypted local sessions and backend authorization | Promising foundation; E2EE is a separate gap |
+| **Moderation and safety** | Platform-level reporting, enforcement and admin tooling | Block/restrict, privacy controls and content-report infrastructure | Needs substantial expansion |
+| **Platforms** | Android, iOS, web and broader Meta ecosystem | Android-first application | Major reach gap |
+
+#### Practical parity scorecard
+
+- **Strong foundation:** Profiles, Friends, feed basics, messaging basics, notifications and account security.
+- **Partially complete:** Stories, Reels, Groups, Search, Calling and Moderation.
+- **Not yet complete:** Pages, Marketplace, Events, Saved, Memories, unified search and end-to-end encryption (E2EE).
+
+#### Security boundary: account security vs. end-to-end encryption
+
+NEXO implements account-level and access-level protections, including TOTP MFA, session revocation, device controls, private media storage and server-side authorization. These are **not equivalent to end-to-end encryption**.
+
+> **Policy:** NEXO's encryption audit remains unfinished. Until client-side cryptography, key verification, key rotation, recovery and attachment encryption are implemented and independently assessed, NEXO must **not** claim that messages or calls are end-to-end encrypted.
+
+#### Prioritized roadmap
+
+| Priority | Workstream | Strategic rationale |
+|---:|---|---|
+| **1** | Build, UI and two-account acceptance | Ensure existing features compile cleanly and work reliably together |
+| **2** | Messaging security and call reliability | Establish trust in communication and RealtimeKit call stability |
+| **3** | Rich Feed composer and threaded comments | Make everyday posting and discussion feel complete |
+| **4** | Full Stories and Reels creation | Transition NEXO from a viewing app into a content creation platform |
+| **5** | Complete Groups and moderation | Transform groups into full communities with publishing and safety tooling |
+| **6** | Unified Search and Discovery | Enable users to discover posts, groups, videos and people in one place |
+| **7** | Pages and Events | Add business, creator and real-world community capabilities |
+| **8** | Marketplace, Saved and Memories | Expand the ecosystem once core trust, search and moderation are proven |
+
 ### 3.1 Already Added
 
 | Functional area | Existing implementation | Exact source/module references | Evidence and boundary |
 |---|---|---|---|
 | Email authentication and registration | Email sign-up, email/password login, mandatory profile fields, date-of-birth validation, country-aware international phone parsing, duplicate email/mobile availability checks, terms/privacy acceptance and email confirmation instructions | app/src/main/java/com/nexo/community/AuthScreen.kt | Registration and login are real Supabase Auth operations; email confirmation is required by the configured flow. Mobile OTP is explicitly excluded below. |
 | Session lifecycle | Session restoration on app launch, authenticated/signed-out/loading states, password recovery callback and explicit logout | MainActivity.kt, AuthScreen.kt, SupabaseClient.kt, SettingsScreen.kt | Existing session is restored and logout is an explicit user action. Multi-account switching is not implemented. |
+| Account and session security | Opt-in Supabase Auth TOTP enrollment/challenge and AAL2 gate; active-session inventory and revocation; registered-device inventory/removal; security alerts; encrypted AES-GCM per-account local sessions and account switching | NexoMfaScreens.kt, NexoSecurityRepository.kt, NexoEncryptedSessionManager.kt, MainActivity.kt, SettingsScreen.kt; MFA/session SQL migrations and `nexo-call-session` | Server-side assurance/session checks protect PostgREST, Storage, Realtime and privileged calling paths. This is account/access security, not message E2EE. Owner/device acceptance and dedicated CI test-account coverage remain pending. |
 | Profile identity and editing | First/last name, username, bio/profile details, profile photo and cover photo upload/edit flow | ProfileScreen.kt, EditProfileScreen.kt, ProfileRepository.kt, ProfileModels.kt | Existing profile data and private media are integrated with the repository. |
 | Profile timeline and media | Own/member timelines, profile post counts, separate Photos and Videos tabs backed by the privacy-filtered media gallery, profile photo albums and featured profile items | ProfileScreen.kt, OtherUserProfileScreen.kt, NexoProfileTimeline.kt, NexoProfileMediaGallery.kt, NexoProfileAlbumsScreen.kt, NexoProfileFeaturedSection.kt, ProfileAlbumsRepository.kt, ProfileFeaturedRepository.kt | Photos/Videos tabs filter the existing authorized media results; exact visibility and media behavior still requires two-account acceptance. |
 | Friend graph and follow | Send/accept/reject/cancel friend requests, unfriend, follow/unfollow, friend lists and member friends/followers/following views | DiscoverScreen.kt, FriendsScreen.kt, OtherUserProfileScreen.kt, FriendsRepository.kt, ProfileRepository.kt | Server RPCs and privacy-gated list functions exist. |
@@ -173,7 +236,7 @@ Exact file references are repository-relative. A table or migration alone is not
 | Functional area | Missing end-to-end capability | Planned modules/backend |
 |---|---|---|
 | Multi-account | Add account, secure account switcher, remove remembered account and session isolation | MainActivity.kt, AuthScreen.kt, encrypted local account/session store; requires security review |
-| Account security | Live account_settings includes a two_factor_enabled boolean, but no corresponding public RPC, Auth MFA flow, active-device/session list, revoke-session UI or login-alert flow was found. | account_settings table; AuthScreen.kt, SettingsScreen.kt, Supabase Auth configuration | Treat the boolean as a stored preference/flag only, not proof of MFA. Add provider-backed MFA and session controls with server-side verification and recovery safeguards. |
+| End-to-end encrypted messaging | No verified client-side cryptographic implementation, key verification, rotation, recovery or attachment encryption was established by the audit. | MessagingRepository.kt, ChatScreen.kt, encryption-related schema objects | Keep E2EE unclaimed. Complete a threat model and architecture, then implement and independently audit the client cryptography and key lifecycle before making any security claim. |
 | Feed scheduling | Schedule a post for a future time, edit/cancel scheduled posts and process scheduled publishing | LiveFeedScreen.kt, PostsRepository.kt, scheduled_posts table/RPC/worker |
 | Rich post composer | Feeling/activity, person tagging, location check-in, background text styles, richer audience picker and scheduled publishing | LiveFeedScreen.kt, PostsRepository.kt, posts schema/RPCs, notification triggers |
 | Story highlights | Permanent profile highlight collections, cover, ordering and visibility | ProfileScreen.kt, StoriesComponents.kt, new highlight schema/RPCs/storage authorization |
@@ -365,19 +428,19 @@ These instructions are mandatory for every chat and every development session.
 - SQL migration files in repository: 81.
 - Live Supabase public table inventory includes profiles/member_private/profile_privacy, friend graph, conversations/messages/attachments/receipts/reactions, calls, posts/comments/attachments, stories/views, notifications/push devices, channels, albums, feed preferences, content reports and admin/audit infrastructure.
 - No dedicated Android source modules or first-class public tables for Pages, Marketplace or Events were found in this scan.
-- No tracked unit/UI test source tree was found in the recursive file list. Add automated tests as a work-plan deliverable.
+- Tracked JVM and Compose UI test sources now exist, including authentication-assurance and shared design-system coverage. The recent shared-control migration and status-bar inset change still require a fresh Codespaces build and emulator test run; the presence of tests is not evidence that these latest changes passed.
 
 ### Latest verified build
 
 | Field | Value |
 |---|---|
 | Workflow | Build NEXO Android APK |
-| Run | #717 / 47270781709 |
+| Run | #771 / 47285720034 |
 | Result | success |
-| Feature commit | 06f5325710039bd507d5d929ce5a799eae4de288 |
-| Commit summary | Privacy-aware group avatars; membership checked before signed avatar URL |
-| App version convention | 0.2.3+717 |
-| Workflow URL | https://github.com/djashiq94/NEXO-Android/actions/runs/47270781709 |
+| Feature commit | b9baeaca8482800b5a2a871ebbf671c07fc45833 |
+| Commit summary | TOTP MFA, AAL2 enforcement, active-session/device security and the integrated security baseline |
+| App version convention | 0.2.3+771 |
+| Workflow URL | https://github.com/djashiq94/NEXO-Android/actions/runs/47285720034 |
 | Owner device tests | Pending |
 
 ### Most recent implemented batch before this audit
@@ -390,7 +453,7 @@ These instructions are mandatory for every chat and every development session.
 ### Important known limitations
 
 - Mobile OTP registration and mobile password recovery are explicitly unavailable in AuthScreen.kt; email verification/recovery is the implemented path.
-- Encrypted per-account sessions and a Settings account manager are implemented; the signed-out saved-account picker and owner device acceptance remain pending. The live account_settings table has a two_factor_enabled flag, but no complete Auth MFA implementation was found.
+- TOTP MFA enrollment/challenge, an AAL2 authenticated-entry gate, server-side AAL2 and active-session enforcement, session inventory/revocation, registered-device management, security alerts and encrypted AES-GCM per-account local sessions/account switching are implemented in source. The signed-out saved-account picker is also implemented. Live two-account/device acceptance and dedicated non-production CI credentials remain pending; do not confuse these controls with E2EE.
 - Stories do not yet have highlights, reactions/replies, stickers or a full creator editor.
 - Short-video viewing exists; creator upload/edit/audio-track workflow is absent.
 - Pages, Marketplace and Events are absent as complete product modules.
@@ -431,6 +494,16 @@ Keep these unchecked until the owner or a designated tester actually exercises t
 ---
 
 ## 8. Session log
+
+### 5 December 2026 — Product parity report and execution-plan reconciliation
+
+- Added the executive Facebook + Messenger vs. NEXO feature comparison, practical parity scorecard, explicit account-security/E2EE boundary and eight-priority roadmap requested in the master execution prompt. The detailed implementation audit remains below it as the feature-level source of truth.
+- Reconciled stale security statements: TOTP MFA, AAL2 checks, server-side session enforcement, active-session revocation, registered-device management, security alerts and AES-GCM encrypted local account sessions are now documented as implemented in source. Device/two-account acceptance and dedicated CI credentials remain pending.
+- Updated the historical Build #717 snapshot to the latest still-verified Build #771 (`0.2.3+771`, run `47285720034`, source commit `b9baeaca8482800b5a2a871ebbf671c07fc45833`).
+- Confirmed current Actions runs #942–#945 fail before any job steps are exposed; the job records have `steps: null` and no logs URL. These failures therefore provide no Kotlin/Gradle compile or test result. Do not infer a source compile defect from them.
+- The shared design-system migration and custom-toolbar status-bar inset fix remain source-committed but unverified by a fresh Codespaces build/emulator run.
+- Next execution priority: diagnose Actions runner/job startup failure, then run the owner-controlled Codespaces build and the Compose emulator suite. This session's connected tools expose GitHub source/Actions metadata but no interactive Codespaces terminal or Android emulator control; the build cannot be truthfully reported as run from this session.
+
 
 ### 4 December 2026 — Full Facebook + Messenger parity audit and master plan
 
