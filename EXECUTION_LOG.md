@@ -399,3 +399,10 @@ Checked the latest four runs after Build #771:
 - Extended the two-account social integration suite to create a temporary public background post through `nexo_posts_create_with_background`, confirm the owner can retrieve its style metadata, and confirm a non-friend who can view the public post can retrieve the style.
 - The test then blocks that viewer and verifies the metadata RPC no longer returns the background style for the blocked account, even though the underlying post is public. The test post is included in the suite's existing cleanup fallback and is deleted after the block assertions.
 - This validates that background metadata cannot bypass the post visibility/block policy. The live suite remains pending dedicated non-production credentials and a functioning Actions runner.
+
+
+### 5 December 2026 — Security integration suite source audit
+
+- Re-audited `supabase/tests/security_integration_test.ts` against the README checklist. The existing live suite covers TOTP factor enrollment, challenge and verification; AAL1-to-AAL2 assurance transitions; rejection by Realtime presence, PostgREST, Storage and the calling Edge Function at AAL1; successful AAL2 use; per-session revocation; rejection of the revoked token by Realtime, Storage, PostgREST and calling; and confirmation that the active primary session remains valid.
+- Updated the README to distinguish source implementation (complete) from live CI execution (still pending). The suite requires a dedicated non-production MFA test account and cannot safely use a personal or production account.
+- No live credentials were used or changed during this source audit.
