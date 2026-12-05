@@ -570,7 +570,7 @@ private fun GroupManagementDialog(
                 }
 
                 if (isAdmin) {
-                    HorizontalDivider()
+                    NexoDivider()
                     Text("Pending invitations (${pending.size})", fontWeight = FontWeight.SemiBold)
                     if (pending.isEmpty()) {
                         Text("There are no pending invitations.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
