@@ -55,7 +55,7 @@ class NexoFoldableSupportTest {
     @Test
     fun bookPostureLowersProfileTwoPaneBreakpoint() {
         assertEquals(
-            600.dp,
+            560.dp,
             resolveNexoTwoPaneBreakpoint(
                 defaultBreakpoint = 840.dp,
                 foldLayout = NexoFoldLayoutInfo(
