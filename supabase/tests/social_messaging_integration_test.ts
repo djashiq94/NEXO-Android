@@ -181,6 +181,10 @@ Deno.test({
         { p_recipient_id: b.userId },
       );
       assert(typeof conversationId === "string" && conversationId.length > 0, "A direct conversation was not created.");
+      await rpc(a.client, "nexo_messaging_set_disappearing_timer", {
+        p_conversation_id: conversationId,
+        p_timer_seconds: 0,
+      });
 
       const originalBody = runTag + " original message";
       const messageId = await rpc<string>(
@@ -242,9 +246,21 @@ Deno.test({
         { p_message_id: deleteId, p_delete_for: "everyone" },
       );
       assert(deleteResult === true, "Delete-for-everyone did not complete.");
-      const deleted = await readMessage(b.client, deleteId);
-      assert(Boolean(deleted.deleted_at), "Account B did not receive the deleted-message state.");
+      // Deleted-for-everyone rows are deliberately hidden by
+      // nexo_messaging_can_view_message(), so the recipient should no longer
+      // be able to select the row through RLS.
+      const { data: deletedVisible, error: deletedReadError } = await b.client
+        .from("messages")
+        .select("id")
+        .eq("id", deleteId)
+        .maybeSingle();
+      assert(
+        !deletedReadError && deletedVisible === null,
+        "The deleted-for-everyone message remained visible to Account B.",
+      );
 
+      // Reused direct conversations may have a timer from an earlier test.
+      // Reset it before testing the explicit one-day expiry case.
       await rpc(a.client, "nexo_messaging_set_disappearing_timer", {
         p_conversation_id: conversationId,
         p_timer_seconds: 86400,
