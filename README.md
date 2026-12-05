@@ -7,10 +7,10 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source/test implementation commit: `0d31d574026698c7c246e810324ecb2597a72a7f` (Home feed keyset pagination added across Recommended, Latest, Friends, Following and Favorites; current Android/Deno execution still pending).
+- Latest source implementation commit: `3c776bc0c5f1c3a851f8236d6fd9eafa8d43ddfe` (resumable post/comment uploads and client-side Story media signature validation; build/test verification pending).
 - Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates comment reactions, comment media, cursor pagination, moderation and story sharing; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
-- Latest feature schema audit/documentation commit: 296f18f6cd038695f6f106bcb857f0e417e1978e
+- Latest feature schema audit/documentation commit: 0f957975632955f77c80ffd1f3e178668e4da2ba
 - Latest README-only update: see the latest dated implementation log below.
 - Product parity comparison and prioritized roadmap: [README — Product Status, Parity Report & Roadmap](#product-status-parity-report--roadmap-updated-5-december-2026).
 - Running engineering record: [EXECUTION_LOG.md](EXECUTION_LOG.md).
