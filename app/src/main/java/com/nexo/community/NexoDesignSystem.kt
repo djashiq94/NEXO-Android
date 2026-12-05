@@ -45,6 +45,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -635,6 +637,35 @@ fun NexoAvatar(
                 }
             )
         }
+    }
+}
+
+/**
+ * Accessible icon-only action with a consistent minimum touch target.
+ * The descriptive label is exposed through the merged IconButton semantics.
+ */
+@Composable
+fun NexoIconActionButton(
+    image: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    tint: Color = MaterialTheme.colorScheme.onSurface
+) {
+    require(contentDescription.isNotBlank()) {
+        "Icon actions must include an accessibility description."
+    }
+    IconButton(
+        onClick = onClick,
+        modifier = modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+        enabled = enabled
+    ) {
+        Icon(
+            imageVector = image,
+            contentDescription = contentDescription,
+            tint = tint
+        )
     }
 }
 
