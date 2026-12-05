@@ -174,8 +174,9 @@ data class NexoFeedCursor(
     fun isValidFor(scope: String): Boolean {
         if (createdAt.isBlank() || postId.isBlank()) return false
         return if (scope == "all") {
-            score != null && favoritePriority in 0..1 &&
-                feedbackPriority in 0..2 && !rankingAsOf.isNullOrBlank()
+            score != null && favoritePriority != null && favoritePriority in 0..1 &&
+                feedbackPriority != null && feedbackPriority in 0..2 &&
+                !rankingAsOf.isNullOrBlank()
         } else {
             score == null && favoritePriority == null &&
                 feedbackPriority == null && rankingAsOf == null
