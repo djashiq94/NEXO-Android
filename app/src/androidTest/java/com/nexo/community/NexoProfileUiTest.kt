@@ -119,4 +119,65 @@ class NexoProfileUiTest {
         composeRule.onNodeWithText("This member has no videos available to you.").assertIsDisplayed()
         assertEquals("member-id", requestedMemberId)
     }
+
+    @Test
+    fun reelsShowsThrownLoaderErrorAndRetriesSuccessfully() {
+        var attempts = 0
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoProfileReelsSection(
+                    memberUserId = "member-id",
+                    isOwnProfile = false,
+                    loadMemberVideosPage = { _, _, _ ->
+                        attempts += 1
+                        if (attempts == 1) {
+                            throw IllegalStateException("Temporary video service error")
+                        }
+                        Result.success(emptyList())
+                    }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Temporary video service error").assertIsDisplayed()
+        composeRule.onNodeWithText(" Retry").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("No Reels to show").assertIsDisplayed()
+        composeRule.onNodeWithText("Temporary video service error").assertDoesNotExist()
+        assertEquals(2, attempts)
+    }
+
+    @Test
+    fun profileTimelineShowsThrownLoaderErrorAndRetriesCorrectPage() {
+        var attempts = 0
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoProfileTimeline(
+                    memberUserId = "member-id",
+                    isOwnProfile = false,
+                    loadMemberPostsPage = { _, _, _ ->
+                        attempts += 1
+                        if (attempts == 1) {
+                            throw IllegalStateException("Temporary timeline service error")
+                        }
+                        NexoPostsResult(success = true, posts = emptyList())
+                    },
+                    loadPinnedPost = { Result.success(null) }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Temporary timeline service error").assertIsDisplayed()
+        composeRule.onNodeWithText("Try again").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("No posts to show").assertIsDisplayed()
+        composeRule.onNodeWithText("Temporary timeline service error").assertDoesNotExist()
+        assertEquals(2, attempts)
+    }
 }
