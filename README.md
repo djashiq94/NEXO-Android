@@ -1074,3 +1074,11 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 - Preserved attachment access checks, media metadata, player lifecycle and existing message-image retry behavior.
 - Source commit: `194d73520c495a8b3eb18d213ec5d41104e7b93f`.
 - **Verification:** source-level review only; current-main Gradle/JVM/Compose/APK verification remains pending.
+
+
+### Actions runner status — Builds #1253 and #1254
+
+- Build #1253 / run `47553552376` was triggered by Edit Profile retry-state source commit `488523184f986373eeb1377330043ff954ec511a`.
+- Build #1254 / run `47553604274` was triggered by chat media loading/retry source commit `194d73520c495a8b3eb18d213ec5d41104e7b93f`.
+- Both build jobs failed before runner allocation. Their job records report `runner_id=0`, an empty runner name and zero steps.
+- Neither change reached checkout, Gradle, Kotlin compilation, JVM/Compose tests or APK assembly. These results indicate the continuing hosted-runner allocation blocker, not a source-code compilation result.
