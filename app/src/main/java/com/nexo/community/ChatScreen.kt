@@ -137,46 +137,6 @@ private fun formatLastSeen(value: String?): String {
     }
 }
 
-private data class NexoStickerDefinition(
-    val emoji: String,
-    val name: String,
-    val pack: String
-)
-
-private val NEXO_STICKER_DEFINITIONS = listOf(
-    NexoStickerDefinition("😀", "grinning smile happy", "Faces"),
-    NexoStickerDefinition("😂", "laughing tears funny", "Faces"),
-    NexoStickerDefinition("🥰", "smiling hearts affection", "Faces"),
-    NexoStickerDefinition("😍", "heart eyes love", "Faces"),
-    NexoStickerDefinition("😎", "cool sunglasses", "Faces"),
-    NexoStickerDefinition("🤔", "thinking curious", "Faces"),
-    NexoStickerDefinition("😭", "crying tears sad", "Faces"),
-    NexoStickerDefinition("😡", "angry frustrated", "Faces"),
-    NexoStickerDefinition("🥳", "party celebration face", "Faces"),
-    NexoStickerDefinition("🤗", "hug warm caring", "Faces"),
-    NexoStickerDefinition("😴", "sleepy tired", "Faces"),
-    NexoStickerDefinition("🤩", "star struck excited", "Faces"),
-    NexoStickerDefinition("👍", "thumbs up approve yes", "Reactions"),
-    NexoStickerDefinition("👎", "thumbs down disagree no", "Reactions"),
-    NexoStickerDefinition("👏", "clap applause well done", "Reactions"),
-    NexoStickerDefinition("🙌", "hands raised celebrate", "Reactions"),
-    NexoStickerDefinition("🙏", "thanks please gratitude", "Reactions"),
-    NexoStickerDefinition("🤝", "handshake deal agreement", "Reactions"),
-    NexoStickerDefinition("❤️", "red heart love", "Symbols"),
-    NexoStickerDefinition("🔥", "fire hot trending", "Celebrations"),
-    NexoStickerDefinition("🎉", "party popper congratulations", "Celebrations"),
-    NexoStickerDefinition("💯", "hundred points perfect", "Celebrations"),
-    NexoStickerDefinition("✨", "sparkles shine", "Symbols"),
-    NexoStickerDefinition("💐", "bouquet flowers", "Celebrations"),
-    NexoStickerDefinition("🎂", "birthday cake", "Celebrations"),
-    NexoStickerDefinition("🫶", "heart hands support", "Reactions"),
-    NexoStickerDefinition("🌟", "glowing star", "Symbols")
-)
-
-private val NEXO_STICKERS = NEXO_STICKER_DEFINITIONS.map { it.emoji }
-private val NEXO_STICKER_PACK_NAMES =
-    listOf("All") + NEXO_STICKER_DEFINITIONS.map { it.pack }.distinct()
-
 private fun chatThemePalette(theme: String): Triple<Color, Color, Color> = when (theme) {
     "ocean" -> Triple(Color(0xFF176B87), Color(0xFFDDF4F7), Color(0xFFEAF7FA))
     "forest" -> Triple(Color(0xFF2F6B4F), Color(0xFFE3F2E8), Color(0xFFF0F7F1))
@@ -3133,15 +3093,10 @@ fun ChatScreen(
     }
 
     if (showStickerPicker) {
-        val filteredStickers = NEXO_STICKER_DEFINITIONS.filter { sticker ->
-            (selectedStickerPack == "All" || sticker.pack == selectedStickerPack) &&
-                (
-                    stickerSearchQuery.isBlank() ||
-                        sticker.emoji.contains(stickerSearchQuery.trim(), ignoreCase = true) ||
-                        sticker.name.contains(stickerSearchQuery.trim(), ignoreCase = true) ||
-                        sticker.pack.contains(stickerSearchQuery.trim(), ignoreCase = true)
-                    )
-        }
+        val filteredStickers = filterNexoStickers(
+            query = stickerSearchQuery,
+            selectedPack = selectedStickerPack
+        )
 
         AlertDialog(
             onDismissRequest = { if (!isSending) showStickerPicker = false },
