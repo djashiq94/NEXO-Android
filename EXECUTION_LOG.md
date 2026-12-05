@@ -161,3 +161,11 @@ Checked the latest four runs after Build #771:
 5. Keep E2EE implementation unstarted until the architecture/library qualification, migration reconciliation, protocol tests and independent review are completed.
 
 **First unfinished implementation priority:** Phase 1 build + two-account acceptance. The source-side live social/messaging test and E2EE architecture audit are prepared, but neither has a passing test result. Mobile OTP and mobile-number recovery remain deferred by the owner.
+
+## Owner-reported Codespaces installation — 5 December 2026
+
+- The owner confirms that the newly built NEXO APK is installed with version name `0.2.3+cs865f505d` and version code `20261205503`.
+- The version suffix corresponds to source commit `865f505df4259cc8368784d83b39fe76d23d7f2f`, the main-branch head recorded at the prior execution handoff. Subsequent commits in the current work batch are documentation/test updates and were not part of that installed artifact.
+- Update the baseline accordingly: the Codespaces artifact is now owner-reported built and installed. Keep GitHub Actions Build #771 as the last independently CI-verified release/publication workflow. Do not state that the newer APK passed Android emulator, UI suite, live Supabase integration or two-device acceptance without evidence.
+- The owner explicitly asked to continue planned implementation without requiring an intermediate APK; the next install is reserved for the consolidated task-completion build.
+
