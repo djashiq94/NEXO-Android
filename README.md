@@ -7,11 +7,12 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source implementation commit: 8745fe24ddcbf0a663a1f1a5523c0ba89ebd4a3d
+- Latest source/test implementation commit: f5722ca9e5eb5e6454971d0c0169f0235c0f4abc
 - Latest README-only update: see the latest dated implementation log below.
 - Product parity comparison and prioritized roadmap: [README — Product Status, Parity Report & Roadmap](#product-status-parity-report--roadmap-updated-5-december-2026).
 - Running engineering record: [EXECUTION_LOG.md](EXECUTION_LOG.md).
 - Two-account device acceptance: [docs/TWO_ACCOUNT_ACCEPTANCE.md](docs/TWO_ACCOUNT_ACCEPTANCE.md).
+- Live two-account social/messaging integration test: [supabase/tests/social_messaging_integration_test.ts](supabase/tests/social_messaging_integration_test.ts).
 - GitHub Actions runner troubleshooting: [docs/ACTIONS_RUNNER_DIAGNOSTICS.md](docs/ACTIONS_RUNNER_DIAGNOSTICS.md).
 - Latest verified Android build: GitHub Actions Build #771, run 47285720034, conclusion success, 4 December 2026, for source commit b9baeaca8482800b5a2a871ebbf671c07fc45833. APK compilation, ABI packaging and in-app update publication all passed. README-only commits are excluded from the Android workflow by paths-ignore.
 - App version produced by Build #771: 0.2.3+771.
@@ -296,6 +297,8 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Add a live Supabase integration test that enrolls/verifies TOTP, checks AAL1 rejection by PostgREST/Storage/calling, challenges to AAL2, revokes a second session and verifies rejection of its still-unexpired token.
   - [x] Extend the live integration test to verify Realtime presence subscription/publish succeeds at AAL2 and fails for AAL1 and revoked sessions; also verify revoked Storage and calling access are rejected.
   - [ ] Configure a dedicated non-production Supabase test account in GitHub Actions Secrets (NEXO_SECURITY_TEST_SUPABASE_URL, NEXO_SECURITY_TEST_PUBLISHABLE_KEY, NEXO_SECURITY_TEST_EMAIL, NEXO_SECURITY_TEST_PASSWORD) and run the live integration test in CI.
+- [x] Add an opt-in live two-account social/messaging Deno integration suite using separate authenticated publishable-key clients; cover friendship, follow, direct-message delivery, reactions, replies, edits, deletion, disappearing-timer scheduling and block/restrict enforcement. The suite uses uniquely tagged test messages and cleanup on exit; it does not use a service-role key.
+- [ ] Configure two dedicated non-production test users in GitHub Actions Secrets (`NEXO_SOCIAL_TEST_ACCOUNT_A_EMAIL`, `NEXO_SOCIAL_TEST_ACCOUNT_A_PASSWORD`, `NEXO_SOCIAL_TEST_ACCOUNT_B_EMAIL`, `NEXO_SOCIAL_TEST_ACCOUNT_B_PASSWORD`) alongside the existing security-test project URL/publishable-key secrets, then run both live integration suites in CI. The test resets the friendship/follow/block/restriction state between these two dedicated accounts, so never configure personal or production accounts.
 - [x] Implement own/member profile data, avatar/cover upload, edit profile and basic privacy settings.
 - [x] Implement friend/follower/following lists, profile timeline, media gallery, photo albums and featured profile items.
 - [ ] Add profile lock, pinned posts and complete Friends/Photos/Videos/Reels/Details profile sections with consistent authorization.
@@ -426,13 +429,13 @@ These instructions are mandatory for every chat and every development session.
 
 ### Repository scan
 
-- Recursive main-branch tree: 188 tracked files (226 tree entries including directories); the tree response was not truncated.
+- Recursive main-branch tree: 189 tracked files (227 tree entries including directories); the tree response was not truncated.
 - Android Kotlin modules include AuthScreen, MainActivity, LiveFeedScreen, PostsRepository, StoriesComponents/Repository, NexoShortVideoScreen/Repository, Profile/OtherUserProfile screens and repositories, Friends/Discover, Groups, Channels, Messages, Chat, MessagingRepository, CallRepository, PresenceRepository, Notifications, Settings, Privacy and Diagnostics.
 - Backend functions present: nexo-app-update-publisher, nexo-call-cleanup-worker, nexo-call-session, nexo-message-expiry-worker, nexo-push-worker, nexo-realtimekit-webhook and nexo-stories-expiry-worker.
 - SQL migration files in repository: 90.
 - Live Supabase public table inventory includes profiles/member_private/profile_privacy, friend graph, conversations/messages/attachments/receipts/reactions, calls, posts/comments/attachments, stories/views, notifications/push devices, channels, albums, feed preferences, content reports and admin/audit infrastructure.
 - No dedicated Android source modules or first-class public tables for Pages, Marketplace or Events were found in this scan.
-- Tracked JVM and Compose UI test sources now exist, including authentication-assurance and shared design-system coverage. The recent shared-control migration and status-bar inset change still require a fresh Codespaces build and emulator test run; the presence of tests is not evidence that these latest changes passed.
+- Tracked Android tests include 10 shared design-system Compose tests, 4 profile pin/Reels Compose tests and 4 MFA assurance-gate JVM tests. Tracked Supabase tests include the security integration test, rollback-only SQL invariants and the new opt-in two-account social/messaging integration suite. Live tests need dedicated test-user secrets; the latest Android UI batch still requires a fresh Codespaces build and emulator run.
 
 ### Latest verified build
 
