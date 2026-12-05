@@ -144,13 +144,13 @@ fun NexoProfileFeaturedSection(
         }
 
         if (isLoading && featuredItems.isEmpty()) {
-            Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.Center) {
+            Row(Modifier.fillMaxWidth().padding(NexoSpacing.sm), horizontalArrangement = Arrangement.Center) {
                 CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
             }
         } else if (featuredItems.isEmpty()) {
             NexoSurfaceCard(Modifier.fillMaxWidth()) {
                 Column(
-                    Modifier.fillMaxWidth().padding(16.dp),
+                    Modifier.fillMaxWidth().padding(NexoSpacing.md),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text("No featured items yet", fontWeight = FontWeight.SemiBold)
@@ -204,7 +204,7 @@ fun NexoProfileFeaturedSection(
                             }
                             Column(
                                 Modifier.fillMaxWidth().padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                verticalArrangement = Arrangement.spacedBy(NexoSpacing.xxs)
                             ) {
                                 Text(
                                     when (item.itemType) {
@@ -261,7 +261,7 @@ fun NexoProfileFeaturedSection(
             text = {
                 Column(
                     Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
                 ) {
                     Text("Featured now (${featuredItems.size}/6)", fontWeight = FontWeight.SemiBold)
                     if (featuredItems.isEmpty()) {
@@ -269,13 +269,13 @@ fun NexoProfileFeaturedSection(
                     }
                     featuredItems.forEachIndexed { index, item ->
                         NexoSurfaceCard(Modifier.fillMaxWidth()) {
-                            Column(Modifier.fillMaxWidth().padding(9.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(9.dp), verticalArrangement = Arrangement.spacedBy(NexoSpacing.xxs)) {
                                 Text(
                                     "${item.itemType.replaceFirstChar { it.uppercase() }} · ${item.title}",
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1
                                 )
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xxs)) {
                                     NexoTextButton(
                                         enabled = index > 0,
                                         onClick = {
@@ -335,7 +335,7 @@ fun NexoProfileFeaturedSection(
                         candidates.forEach { candidate ->
                             Row(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant).padding(8.dp),
+                                    .background(MaterialTheme.colorScheme.surfaceVariant).padding(NexoSpacing.xs),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (!candidate.mediaUrl.isNullOrBlank()) {
@@ -354,7 +354,7 @@ fun NexoProfileFeaturedSection(
                                         Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
                                     }
                                 }
-                                Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                                Column(Modifier.weight(1f).padding(horizontal = NexoSpacing.xs)) {
                                     Text(candidate.title.ifBlank { candidate.itemType }, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                     Text(
                                         "${candidate.itemType.replaceFirstChar { it.uppercase() }} · ${candidate.summary.orEmpty()}",
