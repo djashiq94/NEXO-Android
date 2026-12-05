@@ -424,6 +424,22 @@ fun NexoStoryViewerDialog(
         story.firstName?.takeIf { it.isNotBlank() },
         story.lastName?.takeIf { it.isNotBlank() }
     ).joinToString(" ").ifBlank { story.username ?: "NEXO member" }
+    var reactionSummary by remember(story.storyId) { mutableStateOf<List<NexoStoryReactionSummary>>(emptyList()) }
+    var replyDraft by remember(story.storyId) { mutableStateOf("") }
+    var storyReplies by remember(story.storyId) { mutableStateOf<List<NexoStoryReply>>(emptyList()) }
+    var replySending by remember(story.storyId) { mutableStateOf(false) }
+    var interactionError by remember(story.storyId) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(story.storyId) {
+        try {
+            reactionSummary = StoriesRepository.loadReactionSummary(story.storyId)
+            if (isOwnStory) storyReplies = StoriesRepository.loadReplies(story.storyId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // The story may expire or become inaccessible while the viewer is open.
+        }
+    }
 
     LaunchedEffect(story.storyId, mediaRetryToken) {
         mediaUrl = null
@@ -621,6 +637,91 @@ fun NexoStoryViewerDialog(
                 if (story.storyType != "text" && story.caption.isNotBlank()) {
                     Text(story.caption, style = MaterialTheme.typography.bodyMedium)
                 }
+                Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
+                    Text("Reactions", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        listOf("like" to "👍", "love" to "❤️", "haha" to "😂", "wow" to "😮", "sad" to "😢", "angry" to "😠").forEach { (value, emoji) ->
+                            val selected = reactionSummary.firstOrNull()?.viewerReaction == value
+                            TextButton(
+                                onClick = {
+                                    scope.launch {
+                                        interactionError = null
+                                        try {
+                                            reactionSummary = StoriesRepository.setReaction(story.storyId, if (selected) null else value)
+                                        } catch (cancelled: CancellationException) {
+                                            throw cancelled
+                                        } catch (exception: Exception) {
+                                            interactionError = exception.message ?: "Reaction could not be saved."
+                                        }
+                                    }
+                                },
+                                contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
+                            ) {
+                                Text(if (selected) "$emoji✓" else emoji)
+                                val count = reactionSummary.firstOrNull { it.reaction == value }?.reactionCount ?: 0L
+                                if (count > 0) Text(count.toString(), style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+                if (!isOwnStory) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
+                    ) {
+                        OutlinedTextField(
+                            value = replyDraft,
+                            onValueChange = { replyDraft = it.take(1000) },
+                            modifier = Modifier.weight(1f),
+                            placeholder = { Text("Reply privately…") },
+                            maxLines = 2,
+                            enabled = !replySending
+                        )
+                        NexoTextButton(
+                            enabled = !replySending && replyDraft.isNotBlank(),
+                            onClick = {
+                                scope.launch {
+                                    replySending = true
+                                    interactionError = null
+                                    try {
+                                        StoriesRepository.sendReply(story.storyId, replyDraft)
+                                        replyDraft = ""
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (exception: Exception) {
+                                        interactionError = exception.message ?: "Reply could not be sent."
+                                    } finally {
+                                        replySending = false
+                                    }
+                                }
+                            }
+                        ) {
+                            if (replySending) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            else Text("Send")
+                        }
+                    }
+                } else if (storyReplies.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Private replies", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                        storyReplies.takeLast(3).forEach { reply ->
+                            Text(
+                                "${reply.senderName}: ${reply.body}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2
+                            )
+                        }
+                    }
+                }
+                interactionError?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                }
+
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(
                         onClick = { if (index > 0) index-- },
