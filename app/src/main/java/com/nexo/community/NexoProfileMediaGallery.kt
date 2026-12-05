@@ -146,18 +146,16 @@ fun NexoProfileMediaGallery(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            OutlinedButton(
+            NexoOutlinedActionButton(
+                text = "Refresh",
                 onClick = { scope.launch { loadMedia(refresh = true) } },
-                enabled = !isLoading && !isLoadingMore
-            ) {
-                Icon(Icons.Default.Refresh, contentDescription = null)
-                Spacer(Modifier.size(5.dp))
-                Text("Refresh")
-            }
+                enabled = !isLoading && !isLoadingMore,
+                leadingIcon = { Icon(Icons.Default.Refresh, contentDescription = null) }
+            )
         }
 
         if (isLoading && media.isEmpty()) {
-            Card(modifier = Modifier.fillMaxWidth()) {
+            NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(22.dp),
                     horizontalArrangement = Arrangement.Center,
@@ -169,7 +167,7 @@ fun NexoProfileMediaGallery(
                 }
             }
         } else if (visibleMedia.isEmpty() && errorMessage == null) {
-            Card(modifier = Modifier.fillMaxWidth()) {
+            NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(22.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -197,18 +195,17 @@ fun NexoProfileMediaGallery(
         }
 
         errorMessage?.let { message ->
-            Card(modifier = Modifier.fillMaxWidth()) {
+            NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(message, color = MaterialTheme.colorScheme.error)
-                    OutlinedButton(
+                    NexoOutlinedActionButton(
+                        text = "Try again",
                         onClick = { scope.launch { loadMedia(refresh = media.isEmpty()) } },
                         enabled = !isLoading && !isLoadingMore
-                    ) {
-                        Text("Try again")
-                    }
+                    )
                 }
             }
         }
@@ -280,17 +277,13 @@ fun NexoProfileMediaGallery(
         }
 
         if (hasMore && media.isNotEmpty()) {
-            Button(
+            NexoPrimaryButton(
+                text = if (isLoadingMore) "Loading…" else "Load more media",
                 onClick = { scope.launch { loadMedia(refresh = false) } },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !isLoading && !isLoadingMore
-            ) {
-                if (isLoadingMore) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.size(8.dp))
-                }
-                Text(if (isLoadingMore) "Loading…" else "Load more media")
-            }
+                enabled = !isLoading && !isLoadingMore,
+                loading = isLoadingMore
+            )
         }
     }
 }
