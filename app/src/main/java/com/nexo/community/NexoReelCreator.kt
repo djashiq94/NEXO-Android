@@ -74,7 +74,11 @@ internal suspend fun publishNexoReelDraft(
         if (!published) {
             draftId?.let { createdDraftId ->
                 withContext(NonCancellable) {
-                    discardDraft(createdDraftId)
+                    try {
+                        discardDraft(createdDraftId)
+                    } catch (cleanupError: Exception) {
+                        cancelled.addSuppressed(cleanupError)
+                    }
                 }
             }
         }
@@ -82,7 +86,13 @@ internal suspend fun publishNexoReelDraft(
     } catch (exception: Exception) {
         if (!published) {
             draftId?.let { createdDraftId ->
-                discardDraft(createdDraftId)
+                withContext(NonCancellable) {
+                    try {
+                        discardDraft(createdDraftId)
+                    } catch (cleanupError: Exception) {
+                        exception.addSuppressed(cleanupError)
+                    }
+                }
             }
         }
         throw exception
