@@ -271,7 +271,7 @@ fun FriendsScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 16.dp, bottom = 12.dp),
+                .padding(top = NexoSpacing.md, bottom = NexoSpacing.sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -305,7 +305,7 @@ fun FriendsScreen(
                 containerColor = MaterialTheme.colorScheme.errorContainer,
                 elevation = NexoElevation.flat
             ) {
-                Column(Modifier.padding(12.dp)) {
+                Column(Modifier.padding(NexoSpacing.sm)) {
                     Text(
                         errorMessage ?: "",
                         color = MaterialTheme.colorScheme.onErrorContainer
@@ -326,7 +326,7 @@ fun FriendsScreen(
                 elevation = NexoElevation.flat
             ) {
                 Row(
-                    modifier = Modifier.padding(12.dp),
+                    modifier = Modifier.padding(NexoSpacing.sm),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -571,7 +571,7 @@ private fun FriendListCard(
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(NexoSpacing.sm))
 
             NexoDivider(
                 color = MaterialTheme.colorScheme.outlineVariant
