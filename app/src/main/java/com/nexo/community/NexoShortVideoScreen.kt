@@ -76,6 +76,7 @@ fun NexoShortVideoScreen(
     var shareTarget by remember { mutableStateOf<NexoShortVideoItem?>(null) }
     var reportTarget by remember { mutableStateOf<NexoShortVideoItem?>(null) }
     var showReelCreator by remember { mutableStateOf(false) }
+    var reactingVideoIds by remember { mutableStateOf(emptySet<String>()) }
 
     suspend fun loadPage(reset: Boolean) {
         if (reset) {
@@ -85,29 +86,41 @@ fun NexoShortVideoScreen(
             errorMessage = null
             videos = emptyList()
             activeIndex = 0
-            listState.scrollToItem(0)
         } else {
             if (isLoading || isLoadingMore || !hasMore) return
             isLoadingMore = true
+            errorMessage = null
         }
 
-        val offset = if (reset) 0 else videos.size
-        val result = ShortVideoRepository.loadVideos(
-            scope = feedScope,
-            limit = 20,
-            offset = offset
-        )
-        if (result.isSuccess) {
-            val page = result.getOrDefault(emptyList())
-            videos = if (reset) page else videos + page
-            hasMore = page.size == 20
-            errorMessage = null
-        } else {
-            errorMessage = "Videos couldn't be loaded. Check your connection and try again."
+        try {
+            if (reset) listState.scrollToItem(0)
+            val offset = if (reset) 0 else videos.size
+            val result = ShortVideoRepository.loadVideos(
+                scope = feedScope,
+                limit = 20,
+                offset = offset
+            )
+            if (result.isSuccess) {
+                val page = result.getOrDefault(emptyList())
+                videos = if (reset) page else (videos + page).distinctBy { it.videoAttachmentId }
+                hasMore = page.size == 20
+                errorMessage = null
+            } else {
+                errorMessage = result.exceptionOrNull()?.message
+                    ?.takeIf { it.isNotBlank() }
+                    ?: "Videos couldn't be loaded. Check your connection and try again."
+                if (reset) hasMore = false
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (exception: Exception) {
+            errorMessage = exception.message?.takeIf { it.isNotBlank() }
+                ?: "Videos couldn't be loaded. Check your connection and try again."
             if (reset) hasMore = false
+        } finally {
+            isLoading = false
+            isLoadingMore = false
         }
-        isLoading = false
-        isLoadingMore = false
     }
 
     LaunchedEffect(feedScope) {
@@ -172,17 +185,75 @@ fun NexoShortVideoScreen(
                             onOpenPost = { onOpenPost(item.postId) },
                             onLike = {
                                 scope.launch {
-                                    val result = PostsRepository.toggleLike(item.postId)
-                                    if (result.isSuccess) {
-                                        val reaction = result.getOrThrow()
+                                    val videoId = item.videoAttachmentId
+                                    if (videoId in reactingVideoIds) return@launch
+                                    val previous = videos.firstOrNull {
+                                        it.videoAttachmentId == videoId
+                                    } ?: return@launch
+                                    val previousState = NexoFeedReactionState(
+                                        reaction = previous.viewerReaction,
+                                        count = previous.reactionCount
+                                    )
+                                    val optimisticState = applyOptimisticFeedReaction(
+                                        previous = previousState,
+                                        requestedReaction = "like"
+                                    )
+
+                                    fun rollbackReaction() {
                                         videos = videos.map { current ->
-                                            if (current.videoAttachmentId == item.videoAttachmentId) {
-                                                current.copy(
-                                                    reactionCount = reaction.reactionCount,
-                                                    viewerReaction = if (reaction.reacted) "like" else null
+                                            if (current.videoAttachmentId != videoId) {
+                                                current
+                                            } else {
+                                                val currentState = NexoFeedReactionState(
+                                                    reaction = current.viewerReaction,
+                                                    count = current.reactionCount
                                                 )
-                                            } else current
+                                                val restored = rollbackOptimisticFeedReaction(
+                                                    current = currentState,
+                                                    optimistic = optimisticState,
+                                                    previous = previousState
+                                                )
+                                                if (restored == currentState) current
+                                                else current.copy(
+                                                    viewerReaction = restored.reaction,
+                                                    reactionCount = restored.count
+                                                )
+                                            }
                                         }
+                                    }
+
+                                    reactingVideoIds = reactingVideoIds + videoId
+                                    videos = videos.map { current ->
+                                        if (current.videoAttachmentId == videoId) current.copy(
+                                            viewerReaction = optimisticState.reaction,
+                                            reactionCount = optimisticState.count
+                                        ) else current
+                                    }
+
+                                    try {
+                                        val result = PostsRepository.toggleLike(item.postId)
+                                        val serverState = result.getOrNull()
+                                        if (result.isSuccess && serverState != null) {
+                                            videos = videos.map { current ->
+                                                if (current.videoAttachmentId == videoId) current.copy(
+                                                    reactionCount = serverState.reactionCount,
+                                                    viewerReaction = if (serverState.reacted) "like" else null
+                                                ) else current
+                                            }
+                                        } else {
+                                            rollbackReaction()
+                                            errorMessage = result.exceptionOrNull()?.message
+                                                ?: "Reaction could not be confirmed. Please try again."
+                                        }
+                                    } catch (cancelled: CancellationException) {
+                                        rollbackReaction()
+                                        throw cancelled
+                                    } catch (exception: Exception) {
+                                        rollbackReaction()
+                                        errorMessage = exception.message?.takeIf { it.isNotBlank() }
+                                            ?: "Reaction failed. Please try again."
+                                    } finally {
+                                        reactingVideoIds = reactingVideoIds - videoId
                                     }
                                 }
                             },
