@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.LifecycleEventObserver
@@ -1728,7 +1729,7 @@ private fun NexoTopBar(
                 fontWeight = FontWeight.ExtraBold,
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.primary,
-                letterSpacing = (-0.6).sp
+                letterSpacing = (-0.6f).sp
             )
 
             NexoIconActionButton(
