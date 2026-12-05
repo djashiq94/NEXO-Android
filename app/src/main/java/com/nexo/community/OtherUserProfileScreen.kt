@@ -741,15 +741,12 @@ fun OtherUserProfileScreen(
 
             Spacer(Modifier.weight(1f))
 
-            IconButton(
+            NexoIconActionButton(
+                image = Icons.Default.Refresh,
+                contentDescription = "Refresh profile",
                 onClick = { loadProfile() },
                 enabled = !isLoading
-            ) {
-                Icon(
-                    Icons.Default.Refresh,
-                    contentDescription = "Refresh profile"
-                )
-            }
+            )
         }
 
         when {
