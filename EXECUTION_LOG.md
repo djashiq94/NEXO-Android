@@ -286,3 +286,11 @@ Checked the latest four runs after Build #771:
 - The shared Snackbar host now handles saved-account operation failures in the app shell, and Contact QR success feedback is rendered inline rather than as a transient Toast.
 - A repository scan still finds three call-provider Toasts in the RealtimeKit SDK initialization/join failure callbacks. These are intentionally left for a call-specific UI event contract so that moving them does not alter the existing call cleanup/timeout lifecycle.
 - The feedback-pattern migration is therefore partial; no completion checkbox was changed.
+
+
+### 5 December 2026 — RealtimeKit call feedback moved into Chat UI
+
+- Added a call-error callback to `launchNexoRealtimeKitMeeting` and routed the three SDK initialization timeout/failure and room-join failure messages to the calling screen's existing `errorMessage` state.
+- Chat now displays those failures through its existing in-screen error treatment instead of repository-level Android Toasts. The existing `finishCall()` cleanup calls, call end callback, session cleanup and diagnostic events remain unchanged.
+- Removed the remaining Toast dependency from `CallRepository.kt`; the app shell and Contact QR Toasts were already migrated to Snackbar/inline feedback. No Toast calls remain in the inspected UI/call paths.
+- Source-level only. The call lifecycle must be recompiled and its failure/cleanup paths re-tested before acceptance; no CI run reached any build step.
