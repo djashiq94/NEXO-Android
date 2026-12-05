@@ -166,7 +166,8 @@ class NexoProfileUiTest {
                         }
                         NexoPostsResult(success = true, posts = emptyList())
                     },
-                    loadPinnedPost = { Result.success(null) }
+                    loadPinnedPost = { Result.success(null) },
+                    currentUserIdProvider = { null }
                 )
             }
         }
