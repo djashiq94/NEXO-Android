@@ -340,11 +340,11 @@ fun SettingsScreen(
                             }
                         }
                     }
-                    OutlinedButton(onClick = onAddAccount, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Default.Add, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Add another account")
-                    }
+                    NexoOutlinedActionButton(
+                        text = "Add another account",
+                        onClick = onAddAccount,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             },
             confirmButton = {
@@ -890,8 +890,10 @@ private fun SystemAnnouncementAdminSection() {
                 maxLines = 5,
                 modifier = Modifier.fillMaxWidth()
             )
-            Button(
+            NexoPrimaryButton(
+                text = "Publish announcement",
                 enabled = !isPublishing && title.isNotBlank() && body.isNotBlank(),
+                loading = isPublishing,
                 onClick = {
                     scope.launch {
                         isPublishing = true
@@ -908,10 +910,7 @@ private fun SystemAnnouncementAdminSection() {
                         isPublishing = false
                     }
                 }
-            ) {
-                if (isPublishing) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                else Text("Publish announcement")
-            }
+            )
             if (successMessage != null) Text(successMessage!!, color = MaterialTheme.colorScheme.primary)
             if (errorMessage != null) Text(errorMessage!!, color = MaterialTheme.colorScheme.error)
         }
