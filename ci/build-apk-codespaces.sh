@@ -3,6 +3,7 @@ set -euo pipefail
 set +x
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+REPO="djashiq94/NEXO-Android"
 cd "$ROOT_DIR"
 
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/android-sdk}"
@@ -83,6 +84,13 @@ if [[ ! -s "$HOME/.android/debug.keystore" ]]; then
   echo "The APK already installed on the device must be updated with its original signing certificate." >&2
   exit 1
 fi
+KEY_FINGERPRINT="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey 2>/dev/null | awk -F': ' '/SHA256:/{print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+SYNC_MARKER="$HOME/.android/nexo-debug-key-github-synced.sha256"
+if [[ -z "$KEY_FINGERPRINT" || ! -s "$SYNC_MARKER" || "$(cat "$SYNC_MARKER")" != "$KEY_FINGERPRINT" ]]; then
+  echo "The current Codespaces signing key has not been synchronized to GitHub Actions." >&2
+  echo "Run: bash ci/sync-debug-signing-key.sh" >&2
+  exit 1
+fi
 
 echo "Building NEXO source $BUILD_SHA as $VERSION_NAME (code $VERSION_CODE)."
 echo "Stopping stale Gradle daemons..."
@@ -105,7 +113,6 @@ if [[ -z "$APKSIGNER" ]]; then
   echo "Android apksigner was not found; cannot verify the release signature." >&2
   exit 1
 fi
-KEY_FINGERPRINT="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey 2>/dev/null | awk -F': ' '/SHA256:/{print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
 for APK in "$OUTPUT_DIR/app-universal-debug.apk" "$OUTPUT_DIR"/app-*-debug.apk; do
   [[ -s "$APK" ]] || continue
   APK_FINGERPRINT="$("$APKSIGNER" verify --print-certs "$APK" 2>/dev/null | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
@@ -141,8 +148,13 @@ for abi in abis:
 print(json.dumps(variants, separators=(",", ":")))
 PY
 
-echo "Checking GitHub identity and access..."
+echo "Checking GitHub identity, signing secret and repository access..."
 gh auth status >/dev/null
+if ! gh secret list --repo "$REPO" --json name --jq '.[].name' | grep -Fxq "NEXO_DEBUG_KEYSTORE_BASE64"; then
+  echo "GitHub Actions secret NEXO_DEBUG_KEYSTORE_BASE64 is missing." >&2
+  echo "Run ci/sync-debug-signing-key.sh before publishing this release." >&2
+  exit 1
+fi
 GITHUB_TOKEN="$(gh auth token)"
 if [[ -z "$GITHUB_TOKEN" ]]; then
   echo "GitHub CLI did not return an authenticated token." >&2
