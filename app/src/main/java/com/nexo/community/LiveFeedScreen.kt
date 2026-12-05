@@ -866,6 +866,7 @@ fun LivePostCard(
     var reposting by remember(post.postId) { mutableStateOf(false) }
     var repostError by remember(post.postId) { mutableStateOf<String?>(null) }
     var deleteMenu by remember(post.postId) { mutableStateOf(false) }
+    var showRecommendationExplanation by remember(post.postId) { mutableStateOf(false) }
     var editDialog by remember(post.postId) { mutableStateOf(false) }
     var editDraft by remember(post.postId) { mutableStateOf(post.content) }
     var editVisibility by remember(post.postId) { mutableStateOf(post.visibility) }
@@ -1029,11 +1030,29 @@ fun LivePostCard(
                 }
             }
             if (post.isSuggested) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Suggested for you",
+                        modifier = Modifier.weight(1f),
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    NexoTextButton(
+                        onClick = { showRecommendationExplanation = true },
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                    ) {
+                        Text("Why this post?", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
                 Text(
-                    "Suggested for you · ${post.recommendationReason ?: "Recent public post"}",
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Medium
+                    post.recommendationReason?.takeIf { it.isNotBlank() }
+                        ?: "NEXO selected this post for your feed.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall
                 )
             }
             if (post.sharedPostId != null) {
@@ -1690,6 +1709,32 @@ fun LivePostCard(
             },
             dismissButton = {
                 NexoTextButton(onClick = { commentToDelete = null }, enabled = !deletingComment) { Text("Cancel") }
+            }
+        )
+    }
+
+    
+    if (showRecommendationExplanation) {
+        AlertDialog(
+            onDismissRequest = { showRecommendationExplanation = false },
+            title = { Text("Why you're seeing this post") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        post.recommendationReason?.takeIf { it.isNotBlank() }
+                            ?: "NEXO selected this post for your feed, but no more specific reason is available."
+                    )
+                    Text(
+                        "You can shape future recommendations using the post menu: Show more like this, Show less like this, Hide post, or Snooze this member.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            },
+            confirmButton = {
+                NexoTextButton(onClick = { showRecommendationExplanation = false }) {
+                    Text("Got it")
+                }
             }
         )
     }
