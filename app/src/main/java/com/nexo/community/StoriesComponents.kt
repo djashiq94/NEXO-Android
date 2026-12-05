@@ -441,7 +441,7 @@ fun NexoStoryViewerDialog(
     LaunchedEffect(story.storyId) {
         try {
             reactionSummary = StoriesRepository.loadReactionSummary(story.storyId)
-            if (isOwnStory) storyReplies = StoriesRepository.loadReplies(story.storyId)
+            storyReplies = StoriesRepository.loadReplies(story.storyId)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -723,6 +723,7 @@ fun NexoStoryViewerDialog(
                                     try {
                                         StoriesRepository.sendReply(story.storyId, replyDraft)
                                         replyDraft = ""
+                                        storyReplies = StoriesRepository.loadReplies(story.storyId)
                                     } catch (cancelled: CancellationException) {
                                         throw cancelled
                                     } catch (exception: Exception) {
@@ -737,9 +738,14 @@ fun NexoStoryViewerDialog(
                             else Text("Send")
                         }
                     }
-                } else if (storyReplies.isNotEmpty()) {
+                }
+                if (storyReplies.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Private replies", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            if (isOwnStory) "Private replies" else "Your replies",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
                         storyReplies.takeLast(3).forEach { reply ->
                             Text(
                                 "${reply.senderName}: ${reply.body}",
