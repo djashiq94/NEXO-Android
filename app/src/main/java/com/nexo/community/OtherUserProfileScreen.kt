@@ -723,7 +723,7 @@ fun OtherUserProfileScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surface)
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+                .padding(horizontal = NexoSpacing.xs, vertical = NexoSpacing.xs),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
@@ -764,7 +764,7 @@ fun OtherUserProfileScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(24.dp),
+                        .padding(NexoSpacing.xl),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
@@ -948,7 +948,7 @@ fun OtherUserProfileScreen(
                             )
                         }
 
-                        Spacer(Modifier.height(16.dp))
+                        Spacer(Modifier.height(NexoSpacing.md))
 
                         // Friendship actions
                         if (member.isFriend) {
@@ -1047,7 +1047,7 @@ fun OtherUserProfileScreen(
                             )
                         }
 
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(NexoSpacing.xxs))
 
                         // Safety and moderation controls are intentionally secondary.
                         Row(
@@ -1094,7 +1094,7 @@ fun OtherUserProfileScreen(
                         }
 
                         if (isActionLoading) {
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(NexoSpacing.sm))
                             CircularProgressIndicator(
                                 modifier = Modifier.size(24.dp),
                                 strokeWidth = 2.dp
@@ -1102,7 +1102,7 @@ fun OtherUserProfileScreen(
                         }
 
                         if (errorMessage != null) {
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(NexoSpacing.sm))
 
                             ProfileMessageCard(
                                 message = errorMessage!!,
@@ -1114,7 +1114,7 @@ fun OtherUserProfileScreen(
                         }
 
                         if (successMessage != null) {
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(NexoSpacing.sm))
 
                             ProfileMessageCard(
                                 message = successMessage!!,
@@ -1140,7 +1140,7 @@ fun OtherUserProfileScreen(
                                         modifier = Modifier.size(38.dp),
                                         tint = MaterialTheme.colorScheme.primary
                                     )
-                                    Spacer(Modifier.height(12.dp))
+                                    Spacer(Modifier.height(NexoSpacing.sm))
                                     Text(
                                         "This profile is locked or private",
                                         style = MaterialTheme.typography.titleMedium,
@@ -1240,7 +1240,7 @@ fun OtherUserProfileScreen(
                                 "friends" -> NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                                     Column(
                                         modifier = Modifier.fillMaxWidth().padding(18.dp),
-                                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                                        verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
                                     ) {
                                         Text(
                                             "Friends",
@@ -1265,13 +1265,13 @@ fun OtherUserProfileScreen(
                                     }
                                 }
                                 else -> NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
-                                    Column(modifier = Modifier.padding(16.dp)) {
+                                    Column(modifier = Modifier.padding(NexoSpacing.md)) {
                                         Text(
                                             "About",
                                             style = MaterialTheme.typography.titleLarge,
                                             fontWeight = FontWeight.Bold
                                         )
-                                        Spacer(Modifier.height(12.dp))
+                                        Spacer(Modifier.height(NexoSpacing.sm))
                                         if (!member.bio.isNullOrBlank()) {
                                             ProfileDetailRow("Bio", member.bio)
                                         }
@@ -1634,7 +1634,7 @@ private fun ProfileMessageCard(
         containerColor = containerColor
     ) {
         Row(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(NexoSpacing.sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
