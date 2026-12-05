@@ -424,3 +424,16 @@ Checked the latest four runs after Build #771:
 - Added the Compose `sp` unit import to `MainActivity.kt` and changed the fractional NEXO wordmark letter-spacing literal from `Double` to `Float` (`-0.6f`), matching the supported `TextUnit` extension receiver.
 - These are compile-only corrections; UI dimensions and visual intent are unchanged. The exact Codespaces build command must be rerun to verify compilation, JVM tests and APK assembly. No successful build is claimed by this source commit.
 
+
+
+### 5 December 2026 — Comment reactions and reply-count consistency
+
+- Added the private `post_comment_reactions` table with a unique `(comment_id, user_id)` key, a seven-reaction allowlist, RLS enabled and no direct `anon` or `authenticated` table privileges.
+- Added `nexo_posts_toggle_comment_reaction` and `nexo_posts_get_comment_reaction_summaries`. Both are `SECURITY DEFINER` with an empty search path, callable by authenticated users only, and use `nexo_posts_can_view_post` plus active-comment/parent checks. Summary reads expose aggregate counts and only the current viewer's own reaction, not other members' reaction identities.
+- Added a follow-up lifecycle migration that serializes per-member/per-comment toggles with a transaction advisory lock, locks the active comment row during the write, and removes reaction rows when a comment or its parent post is soft-deleted.
+- Live database verification confirmed RLS is enabled, direct table read/write grants are absent, and both RPCs have `anon_execute=false`, `authenticated_execute=true`, with an empty search path. The migrations are applied to Supabase project `ruerfdxpbywfyqtgzopi`.
+- Added seven reaction options to the Android comment UI, repository toggle handling, viewer reaction/count hydration in threaded comment reads and per-comment in-flight protection. Fixed the existing reply submission path so both Home and profile timelines route through the same optimistic comment-count flow; profile timeline counts now increment for root comments and replies.
+- Added three JVM tests for the reaction catalogue and extended the two-account social integration test to cover reaction add/change/remove, allowlist rejection, aggregate identity privacy, direct-table access denial and rejection of reactions on a soft-deleted reply.
+- Updated `README.md` and `docs/FEATURE_SCHEMA_GAPS.md` to distinguish completed reaction implementation from pending media attachments, cursor pagination, moderation and live acceptance.
+- **Verification status:** Supabase migrations and read-only privilege checks passed. Android JVM/Compose tests and APK assembly have **not** been rerun for these new source commits. The Deno two-account test has source assertions only and remains unexecuted because dedicated non-production account secrets are not configured. The latest owner-reported Codespaces build at commit `43d5afadbdd020b03c72b9b046647d9a35920880` predates this feature.
+- **Security Advisor note:** the project still reports the general authenticated-callable SECURITY DEFINER linter warning (affected functions include the new authenticated-only RPCs) and the pre-existing leaked-password protection warning. No blanket privilege revocation or Auth configuration change was made; the new RPC grants and RLS boundary were individually inspected.
