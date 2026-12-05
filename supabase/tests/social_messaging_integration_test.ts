@@ -119,6 +119,7 @@ Deno.test({
     let pinnedPostSnapshotCaptured = false;
     const ownedMessages: Array<{ client: TestClient; id: string }> = [];
     const ownedPosts: Array<{ client: TestClient; id: string }> = [];
+    const ownedCommentMedia: Array<{ client: TestClient; path: string }> = [];
     const runTag = "nexo-social-" + crypto.randomUUID();
 
     try {
@@ -543,6 +544,87 @@ Deno.test({
         replyReaction.length === 1 && replyReaction[0].reaction_count === 1,
         "Account B could not react to its own threaded reply.",
       );
+      const pngBytes = Uint8Array.from(
+        atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p6sAAAAASUVORK5CYII="),
+        (character) => character.charCodeAt(0),
+      );
+      const commentMediaPath = `${b.userId}/${friendProfilePostId}/${replyCommentId}/${crypto.randomUUID()}.png`;
+      const uploadCommentMedia = await b.client.storage
+        .from("nexo-comment-media")
+        .upload(commentMediaPath, pngBytes, {
+          contentType: "image/png",
+          upsert: false,
+        });
+      assert(!uploadCommentMedia.error, "Account B could not upload a private image attachment to its comment reply.");
+      ownedCommentMedia.push({ client: b.client, path: commentMediaPath });
+
+      const commentAttachmentId = await rpc<string>(
+        b.client,
+        "nexo_posts_register_comment_attachment",
+        {
+          p_comment_id: replyCommentId,
+          p_storage_path: commentMediaPath,
+          p_file_name: "reply-image.png",
+          p_mime_type: "image/png",
+          p_file_size_bytes: pngBytes.byteLength,
+          p_sort_order: 0,
+        },
+      );
+      assert(Boolean(commentAttachmentId), "The uploaded comment media metadata was not registered.");
+
+      const visibleCommentMedia = await rpc<Array<{
+        attachment_id: string;
+        comment_id: string;
+        storage_path: string;
+        mime_type: string;
+      }>>(
+        a.client,
+        "nexo_posts_get_comment_attachments",
+        { p_comment_ids: [replyCommentId] },
+      );
+      assert(
+        visibleCommentMedia.length === 1 &&
+          visibleCommentMedia[0].attachment_id === commentAttachmentId &&
+          visibleCommentMedia[0].storage_path === commentMediaPath,
+        "The accepted friend could not read the authorized comment media metadata.",
+      );
+
+      const signedCommentMedia = await a.client.storage
+        .from("nexo-comment-media")
+        .createSignedUrl(commentMediaPath, 60);
+      assert(
+        !signedCommentMedia.error && Boolean(signedCommentMedia.data?.signedUrl),
+        "An accepted friend could not receive a short-lived URL for authorized comment media.",
+      );
+
+      const directAttachmentRead = await b.client
+        .from("post_comment_attachments")
+        .select("id")
+        .limit(1);
+      assert(
+        Boolean(directAttachmentRead.error),
+        "A client could directly read private comment attachment metadata.",
+      );
+
+      await rpc(a.client, "nexo_block_user", { p_blocked_user_id: b.userId });
+      const blockedCommentMedia = await rpc<Array<{ attachment_id: string }>>(
+        b.client,
+        "nexo_posts_get_comment_attachments",
+        { p_comment_ids: [replyCommentId] },
+      );
+      assert(
+        blockedCommentMedia.length === 0,
+        "A blocked member retained access to private comment media metadata.",
+      );
+      const blockedSignedUrl = await b.client.storage
+        .from("nexo-comment-media")
+        .createSignedUrl(commentMediaPath, 60);
+      assert(
+        Boolean(blockedSignedUrl.error),
+        "A blocked member could still sign a URL for comment media.",
+      );
+      await rpc(a.client, "nexo_unblock_user", { p_blocked_user_id: b.userId });
+
       const deletedReply = await rpc<boolean>(
         a.client,
         "nexo_posts_delete_comment",
@@ -557,6 +639,22 @@ Deno.test({
       assert(
         deletedReplySummary.length === 0,
         "A soft-deleted comment remained eligible for reaction-summary reads.",
+      );
+      const deletedCommentMedia = await rpc<Array<{ attachment_id: string }>>(
+        a.client,
+        "nexo_posts_get_comment_attachments",
+        { p_comment_ids: [replyCommentId] },
+      );
+      assert(
+        deletedCommentMedia.length === 0,
+        "A soft-deleted comment still exposed private attachment metadata.",
+      );
+      const deletedMediaSignedUrl = await b.client.storage
+        .from("nexo-comment-media")
+        .createSignedUrl(commentMediaPath, 60);
+      assert(
+        Boolean(deletedMediaSignedUrl.error),
+        "A soft-deleted comment still allowed new signed media URLs.",
       );
       const reactToDeletedReply = await b.client.rpc(
         "nexo_posts_toggle_comment_reaction",
@@ -754,6 +852,9 @@ Deno.test({
             p_message_id: message.id,
             p_delete_for: "everyone",
           });
+        }
+        for (const media of ownedCommentMedia) {
+          await media.client.storage.from("nexo-comment-media").remove([media.path]).catch(() => undefined);
         }
         await resetPair(accountA, accountB);
       }
