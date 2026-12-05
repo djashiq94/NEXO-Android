@@ -148,7 +148,7 @@ fun NexoShortVideoScreen(
 
             videos.isEmpty() -> {
                 Column(
-                    modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                    modifier = Modifier.align(Alignment.Center).padding(NexoSpacing.xl),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -284,8 +284,8 @@ fun NexoShortVideoScreen(
             modifier = Modifier.align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .background(Color.Black.copy(alpha = 0.38f))
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                .padding(horizontal = NexoSpacing.xs, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xxs),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
@@ -397,9 +397,9 @@ private fun NexoShortVideoPage(
         }
         if (hasError || mediaUnavailable) {
             Column(
-                modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                modifier = Modifier.align(Alignment.Center).padding(NexoSpacing.xl),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
             ) {
                 Text(
                     if (mediaUnavailable) "This video is temporarily unavailable."
@@ -436,7 +436,7 @@ private fun NexoShortVideoPage(
         Column(
             modifier = Modifier.align(Alignment.BottomStart)
                 .fillMaxWidth(0.76f)
-                .padding(start = 16.dp, end = 8.dp, bottom = 18.dp),
+                .padding(start = NexoSpacing.md, end = NexoSpacing.xs, bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(
@@ -477,9 +477,9 @@ private fun NexoShortVideoPage(
         }
 
         Column(
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 28.dp),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = NexoSpacing.xs, bottom = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
         ) {
             NexoTextButton(onClick = onLike) {
                 Text(
@@ -667,7 +667,7 @@ fun NexoProfileReelsSection(
                 Column(
                     Modifier.fillMaxWidth().padding(22.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
                 ) {
                     Text(
                         if (isOwnProfile) "Your Reels will appear here" else "No Reels to show",
@@ -735,7 +735,7 @@ fun NexoProfileReelsSection(
                     }
                     if (isLoadingMore) {
                         CircularProgressIndicator(
-                            modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
+                            modifier = Modifier.align(Alignment.BottomCenter).padding(NexoSpacing.md),
                             color = Color.White
                         )
                     }
