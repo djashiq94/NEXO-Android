@@ -74,6 +74,12 @@ async function validateGitHubRun(token: string, runId: number, versionCode: numb
   if (!Number.isSafeInteger(runId) || runId <= 0) {
     throw new Error("Invalid GitHub Actions run ID.");
   }
+  // Android's application versionCode is a signed 32-bit integer. NEXO now
+  // uses a date-based monotonically increasing release sequence rather than
+  // equating the Android version code with GitHub's much smaller run number.
+  if (!Number.isSafeInteger(versionCode) || versionCode <= 0 || versionCode > 2_100_000_000) {
+    throw new Error("Invalid Android application version code.");
+  }
 
   const response = await fetch(
     `https://api.github.com/repos/${REPOSITORY}/actions/runs/${runId}`,
@@ -99,7 +105,8 @@ async function validateGitHubRun(token: string, runId: number, versionCode: numb
     run.head_branch !== "main" ||
     run.status !== "in_progress" ||
     !["push", "workflow_dispatch"].includes(run.event) ||
-    run.run_number !== versionCode ||
+    !Number.isSafeInteger(run.run_number) ||
+    run.run_number <= 0 ||
     !/^[a-f0-9]{40}$/i.test(run.head_sha)
   ) {
     throw new Error("This is not an active NEXO main-branch release build.");
