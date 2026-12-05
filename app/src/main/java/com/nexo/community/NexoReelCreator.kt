@@ -36,6 +36,15 @@ import java.io.ByteArrayOutputStream
 
 private const val NEXO_REEL_MAX_BYTES = 25 * 1024 * 1024
 
+internal fun validateNexoReelMedia(mimeType: String?, byteCount: Long) {
+    require(mimeType?.lowercase() == "video/mp4") {
+        "Choose an MP4 video to create a Reel."
+    }
+    require(byteCount in 1..NEXO_REEL_MAX_BYTES.toLong()) {
+        "Reel videos must be between 1 byte and 25 MB."
+    }
+}
+
 private data class NexoSelectedReel(
     val bytes: ByteArray,
     val fileName: String
@@ -44,9 +53,7 @@ private data class NexoSelectedReel(
 private fun readSelectedReel(context: Context, uri: Uri): NexoSelectedReel {
     val resolver = context.contentResolver
     val mimeType = resolver.getType(uri)?.lowercase()
-    require(mimeType == "video/mp4") {
-        "Choose an MP4 video to create a Reel."
-    }
+    validateNexoReelMedia(mimeType, 1L)
 
     val name = resolver.query(
         uri,
@@ -76,7 +83,7 @@ private fun readSelectedReel(context: Context, uri: Uri): NexoSelectedReel {
     } ?: throw IllegalArgumentException("The selected video could not be opened.")
 
     val bytes = output.toByteArray()
-    require(bytes.isNotEmpty()) { "The selected video is empty." }
+    validateNexoReelMedia(mimeType, bytes.size.toLong())
     return NexoSelectedReel(bytes = bytes, fileName = name)
 }
 
@@ -105,14 +112,6 @@ fun NexoReelCreatorDialog(
         if (uri != null) {
             selectedVideo = uri
             errorMessage = null
-        }
-    }
-
-    fun discardDraftSafely(postId: String) {
-        scope.launch {
-            withContext(NonCancellable) {
-                PostsRepository.discardPostDraft(postId)
-            }
         }
     }
 
