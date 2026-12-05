@@ -107,14 +107,14 @@ jobs:
           set +e
           {
             echo "===== DEBUG RUNTIME CLASSPATH ====="
-            gradle -p . :app:dependencies --configuration debugRuntimeClasspath --console=plain
+            ./gradlew :app:dependencies --configuration debugRuntimeClasspath --console=plain
             echo
             echo "===== KTOR CLIENT AND ENGINES ====="
-            gradle -p . :app:dependencyInsight --dependency ktor-client --configuration debugRuntimeClasspath --console=plain
+            ./gradlew :app:dependencyInsight --dependency ktor-client --configuration debugRuntimeClasspath --console=plain
             echo
             echo "===== REALTIMEKIT CORE ====="
-            gradle -p . :app:dependencyInsight --dependency com.cloudflare.realtimekit:core-android --configuration debugRuntimeClasspath --console=plain
-            gradle -p . :app:dependencyInsight --dependency com.cloudflare.realtimekit:core --configuration debugRuntimeClasspath --console=plain
+            ./gradlew :app:dependencyInsight --dependency com.cloudflare.realtimekit:core-android --configuration debugRuntimeClasspath --console=plain
+            ./gradlew :app:dependencyInsight --dependency com.cloudflare.realtimekit:core --configuration debugRuntimeClasspath --console=plain
           } > dependency-report.txt 2>&1
           cat dependency-report.txt
 
@@ -141,7 +141,7 @@ jobs:
           echo "NEXO launcher icon resources verified."
 
       - name: Run Android JVM unit tests
-        run: gradle -p . testDebugUnitTest --stacktrace --console=plain
+        run: ./gradlew testDebugUnitTest --stacktrace --console=plain
 
       # Follow android-emulator-runner's documented Linux KVM setup.
       - name: Enable KVM group permissions
@@ -171,7 +171,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-linux-hw-accel: auto
-          script: gradle -p . connectedDebugAndroidTest --stacktrace --console=plain
+          script: ./gradlew connectedDebugAndroidTest --stacktrace --console=plain
 
       - name: Validate Android XML files
         run: |
@@ -227,7 +227,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          gradle -p . -PnexoVersionCode="$NEXO_VERSION_CODE" -PnexoVersionName="$NEXO_VERSION_NAME" clean assembleDebug --stacktrace --info --console=plain 2>&1 | tee build-log.txt
+          ./gradlew -PnexoVersionCode="$NEXO_VERSION_CODE" -PnexoVersionName="$NEXO_VERSION_NAME" clean assembleDebug --stacktrace --info --console=plain 2>&1 | tee build-log.txt
           BUILD_STATUS=${PIPESTATUS[0]}
 
           echo "BUILD_STATUS=$BUILD_STATUS"
