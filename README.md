@@ -8,11 +8,13 @@
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
 - Latest source/test implementation commit: f5722ca9e5eb5e6454971d0c0169f0235c0f4abc
+- Latest architecture/audit documentation commit: 3f007e50598446907601cab80fe539413d5520c6
 - Latest README-only update: see the latest dated implementation log below.
 - Product parity comparison and prioritized roadmap: [README — Product Status, Parity Report & Roadmap](#product-status-parity-report--roadmap-updated-5-december-2026).
 - Running engineering record: [EXECUTION_LOG.md](EXECUTION_LOG.md).
 - Two-account device acceptance: [docs/TWO_ACCOUNT_ACCEPTANCE.md](docs/TWO_ACCOUNT_ACCEPTANCE.md).
 - Live two-account social/messaging integration test: [supabase/tests/social_messaging_integration_test.ts](supabase/tests/social_messaging_integration_test.ts).
+- E2EE architecture/audit: [docs/E2EE_ARCHITECTURE.md](docs/E2EE_ARCHITECTURE.md).
 - GitHub Actions runner troubleshooting: [docs/ACTIONS_RUNNER_DIAGNOSTICS.md](docs/ACTIONS_RUNNER_DIAGNOSTICS.md).
 - Latest verified Android build: GitHub Actions Build #771, run 47285720034, conclusion success, 4 December 2026, for source commit b9baeaca8482800b5a2a871ebbf671c07fc45833. APK compilation, ABI packaging and in-app update publication all passed. README-only commits are excluded from the Android workflow by paths-ignore.
 - App version produced by Build #771: 0.2.3+771.
@@ -231,7 +233,7 @@ NEXO implements account-level and access-level protections, including TOTP MFA, 
 | Friends and discovery | Search, requests, friend/follow actions and avatars exist. | DiscoverScreen.kt, FriendsScreen.kt, DiscoverRepository.kt | Add suggestion quality/mutual context, debounced search, fast list virtualization and clearer relationship state transitions. |
 | Groups and channels | Functional group membership and broadcast channels exist. | GroupsScreen.kt, GroupRepository.kt, ChannelsScreen.kt, ChannelRepository.kt | Upgrade discoverability, moderation surfaces, member roles, group/channel media and realtime member/content updates. |
 | Messenger UX | Advanced chat actions, realtime events, voice notes, shared albums, themes and calls exist. | ChatScreen.kt, MessagesScreen.kt, MessagingRepository.kt | Improve message virtualization, optimistic send/retry, media prefetch, accessibility, keyboard behavior, multi-device reconciliation and call interruption handling. |
-| Encryption readiness | Encryption-related key/settings/envelope tables exist in the database inventory. | MessagingRepository.kt, Supabase schema: user_encryption_keys, conversation_encryption_settings, conversation_key_envelopes | Audit whether client-side cryptography, key verification, rotation, recovery and attachment encryption are actually implemented. Do not claim end-to-end encryption from table names alone. |
+| Encryption readiness | Live Supabase has empty key registry/settings/envelope tables and six authenticated-only SECURITY DEFINER key-management RPCs; no NEXO client protocol integration was found. | NexoEncryptedSessionManager.kt, MessagingRepository.kt, ChatScreen.kt; live schema/RPCs; docs/E2EE_ARCHITECTURE.md | Existing AES-GCM protects local Auth sessions only. Live key tables have RLS enabled, no policies and no direct client-role table grants; all three had zero rows. Message body remains plaintext-capable and attachments use normal Storage paths. Keep E2EE unclaimed until client protocol, device verification, rotation/recovery, attachment encryption and independent review pass. |
 | Notifications | Realtime and push delivery, grouping, preferences and inbox controls exist. | NotificationsScreen.kt, NotificationsRepository.kt, NexoFirebaseMessagingService.kt | Improve category routing, deduplication, push token lifecycle, delivery observability, quiet-hours edge cases and notification grouping UX. |
 | Responsive UI | Native Android phone layout exists. | MainActivity.kt and all Compose screens | Add adaptive tablet/foldable and landscape layouts; desktop floating chat dock is a separate platform capability and should not be simulated on phones. |
 | Performance and reliability | Pagination, diagnostics and some lifecycle handling exist. | LiveFeedScreen.kt, ChatScreen.kt, MessagesScreen.kt, CallRepository.kt, CallDiagnostics.kt | Profile slow queries, memory/media pressure, realtime reconnects, cancellation, background lifecycle, crash-free startup and low-bandwidth behavior. |
@@ -366,6 +368,9 @@ Work chronologically through these phases. Existing implementation is checked on
 - [ ] Add permission-aware location pins/sharing and safe previews.
 - [ ] Complete message request spam controls, reporting, filtering and per-user privacy preferences.
 - [ ] Audit and complete true end-to-end encryption if the product requires it; prove client cryptography/key verification/rotation/recovery before making security claims.
+  - [x] Complete read-only Android/live-Supabase encryption audit and scaffold `docs/E2EE_ARCHITECTURE.md`; identify existing schema/RPC groundwork, default-deny access, missing client protocol, key verification/rotation/recovery and encrypted attachment pipeline.
+  - [ ] Reconcile live-only key tables/RPCs into checked-in migrations after protocol selection; qualify a maintained protocol/library for all four ABIs and minimum SDK before any production enablement.
+  - [ ] Implement and independently review client protocol, authenticated device identities, verified key changes, direct/group ratchets/epochs, secure recovery and ciphertext-only message/attachment transport.
 - [ ] Verify group-call behavior and complete call history, missed-call center, reconnection, network quality and participant controls.
 - [ ] Add screen sharing only where RealtimeKit, Android OS and privacy permissions support it; expose no fake control.
 - [ ] Improve optimistic message send/retry, upload resume, virtualized history, realtime reconnect and multi-device reconciliation.
@@ -501,6 +506,16 @@ Keep these unchecked until the owner or a designated tester actually exercises t
 ---
 
 ## 8. Session log
+
+### 5 December 2026 — E2EE repository and live-database audit
+
+- Added `docs/E2EE_ARCHITECTURE.md` with a threat model, protocol/library qualification criteria, device identity, verification, key lifecycle, recovery, attachment encryption, Supabase access, and release gates. It is an architecture/audit document only; no E2EE code or production schema was enabled.
+- Android audit: `NexoEncryptedSessionManager.kt` uses Android Keystore AES-GCM for Supabase Auth session data at rest only. `MessagingRepository.kt` and `ChatScreen.kt` do not implement message encryption or key protocol calls; `app/build.gradle.kts` has no dedicated messaging cryptography/protocol dependency.
+- Live Supabase read-only audit: `user_encryption_keys`, `conversation_encryption_settings` and `conversation_key_envelopes` all had zero rows. RLS is enabled on all three, there are no policies and neither `anon` nor `authenticated` has direct table SELECT/INSERT/UPDATE privileges. Current `messages.body` remains plaintext-capable and `message_attachments` stores ordinary Storage paths.
+- Found six live `SECURITY DEFINER` key-management RPCs: register/revoke public key, list conversation public keys, fetch own envelopes, set conversation encryption and store a key envelope. The inspected privilege state was `anon_execute=false`, `authenticated_execute=true`; the functions use an empty search path and authenticate/membership-check as applicable. These are server-side groundwork, not a client E2EE protocol.
+- Noted gaps: no key identity/signature verification or transparency status, no client-generated keys/ratchets/MLS epochs, revoking a public key does not itself rotate all affected conversations, setting the encryption flag does not establish cryptographic sessions, no ciphertext message/attachment pipeline, and these live objects were not found in tracked SQL migrations.
+- No schema grants, RLS policies, migrations, key records or message behavior were changed. Direct access remains default-denied. Next E2EE work requires protocol/library qualification and schema/migration reconciliation, not enabling the flag.
+
 
 ### 5 December 2026 — Opt-in two-account social/messaging suite
 
