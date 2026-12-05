@@ -7,7 +7,7 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source/test implementation commit: f5722ca9e5eb5e6454971d0c0169f0235c0f4abc
+- Latest source/test implementation commit: 91d2a173290b6c4aec9905bbdb885196573370d1
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
 - Latest README-only update: see the latest dated implementation log below.
 - Product parity comparison and prioritized roadmap: [README — Product Status, Parity Report & Roadmap](#product-status-parity-report--roadmap-updated-5-december-2026).
@@ -309,7 +309,8 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Complete the existing Friends, Photos, Videos, Albums and About sections for own and other-member profiles, respecting profile and friend-list visibility.
   - [x] Add one secure pinned post per profile, owner-only pin/unpin actions, pinned-first timeline ordering and privacy-filtered pinned-post lookup.
   - [x] Add a profile-scoped Reels RPC and vertical playback section on own and other-member profiles; server filtering enforces profile lock, blocks, relationship visibility and post audience before signed media URLs are issued.
-  - [ ] Add automated profile pin/Reels UI tests and run live owner/friend/non-friend/blocked-user acceptance against dedicated test accounts.
+  - [x] Add Compose UI coverage for profile pin/unpin actions, Reels privacy-safe empty state, and thrown-loader retry recovery for Reels and timeline (source contains 6 profile UI tests; execution is still pending CI/device verification).
+  - [ ] Run live owner/friend/non-friend/blocked-user profile-lock, pinned-post and Reels authorization acceptance with dedicated non-production accounts.
 - [x] Create the first shared NEXO theme foundation with semantic colors, spacing/radius tokens, Material 3 light/dark schemes, section headers, cards and loading/empty/error primitives in NexoDesignSystem.kt.
 - [x] Extract a shared NEXO design system: semantic color tokens, typography, spacing, shapes, elevations, surfaces, buttons, avatars, dividers and common state components in NexoDesignSystem.kt.
 - [ ] Migrate the app shell and every existing screen to shared design tokens without changing backend behavior.
@@ -317,7 +318,8 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Migrate the Home composer to shared surface, spacing, shape and divider tokens.
   - [x] Migrate member avatars in Friends, Discover, Groups and Notifications to the shared privacy-aware avatar component.
   - [x] Migrate standard cards in Friends, Discover, Groups, Notifications, Settings and own/member profile sections to the shared NexoSurfaceCard, including semantic unread/error/success variants.
-  - [ ] Migrate the remaining profile, feed cards, groups, messaging, notifications, settings, discovery and legal screens to the shared surface, button, spacing, typography and divider components.
+  - [x] Replace direct Material Card/Button/OutlinedButton/TextButton/Divider primitives in active screens with the shared NEXO wrappers; a repository-wide source search finds the underlying Material primitives only inside `NexoDesignSystem.kt`.
+  - [ ] Complete the remaining screen-level spacing and typography-token normalization, then re-audit legal/contextual surfaces.
   - [x] Add full-slot `NexoTextButton` and migrate dialog/inline text actions across authentication, QR, feed, friends, groups, channels, chat, inbox, profile, settings, MFA, privacy, stories and short-video screens.
   - [x] Extend shared filled/outlined action components with compact padding, custom colors and loading-aware disabled states; migrate Friends/Discover action rows and pagination.
   - [ ] Run the Codespaces JVM build and Android emulator Compose UI suite for this shared-control migration.
@@ -325,8 +327,13 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Render the root NEXO navigation bar once from the app-shell Scaffold; remove the duplicate centered Material toolbar and keep contextual chat/member/legal/privacy headers separate.
 - [ ] Add adaptive tablet/foldable/landscape navigation and layout behavior.
   - [x] Add a NavigationRail at widths of 600dp and above, hide the phone bottom bar in expanded layouts, and preserve Search/Messages/Alerts in the top bar.
-  - [ ] Add responsive content max-width/two-column layouts and foldable hinge/posture-aware behavior.
+  - [x] Add centered responsive max-width content to Home, Friends, Discover, Groups, Channels, Inbox, Notifications, Settings, Privacy, own Profile and member Profile; add a reusable width modifier.
+  - [x] Add an adaptive two-pane profile layout at 840dp: profile tabs/timeline/media remain primary and Featured content moves to a side pane; compact layouts preserve Featured-first stacked order.
+  - [ ] Add foldable hinge/posture-aware behavior and evaluate two-pane patterns for additional feed/community screens.
 - [ ] Add shared skeleton, empty, error, retry, confirmation, modal, snackbar/toast and media-loading patterns.
+  - [x] Add reusable list-row and post-card skeletons, media loading placeholder, retryable error state, confirmation dialog and Snackbar host; apply skeletons to Home, Friends, Groups, Inbox and Notifications, and shared media loading to Home/profile gallery.
+  - [x] Add the shared Snackbar host to the app shell and route the two MFA sign-out error messages through it; migrate the remaining screen-specific Toasts and modal patterns.
+  - [ ] Extend the shared loading/empty/error/retry/confirmation/Snackbar patterns to every remaining screen and verify cancel/loading states.
 - [ ] Add accessibility semantics, touch target, focus order, dynamic text scaling and contrast checks to the shared component system.
 - [x] Remove obsolete demo-only feed, post-card, avatar and placeholder screen composables from MainActivity.kt after confirming they had no active route references.
 - [x] Remove the unreachable Tab.More route that duplicated the Home feed, leaving the actual navigation destinations explicit.
@@ -509,6 +516,27 @@ Keep these unchecked until the owner or a designated tester actually exercises t
 ---
 
 ## 8. Session log
+
+### 5 December 2026 — Profile reliability, shared states and responsive profile layout
+
+- Hardened profile Reels, timeline, media gallery, Featured and Albums loaders against thrown repository/network exceptions. All rethrow coroutine cancellation and clear loading flags in `finally`; timeline and media retry the same refresh/pagination mode that failed.
+- Added profile UI tests for thrown Reels/timeline loader exceptions and successful retry; current profile suite contains 6 test methods.
+- Extended `NexoDesignSystem.kt` with `NexoSkeletonBlock`, `NexoListRowSkeleton`, `NexoPostCardSkeleton`, `NexoMediaLoadingPlaceholder`, `NexoConfirmationDialog`, `NexoSnackbarHost`, `NexoResponsiveWidth` and `NexoAdaptiveTwoPane`.
+- Replaced first-load spinners with shared row skeletons in Friends (5), Groups (4), Inbox (6) and Notifications (6); Home now shows three post-card skeletons. Home media and profile gallery images use the shared accessible media placeholder.
+- Added a root NEXO Snackbar host and replaced the two MFA sign-out failure Toasts with Snackbar messages.
+- Migrated Friends and Discover unfriend confirmation dialogs to the shared destructive confirmation component; the Friends dialog stays visible and disabled while the relationship action is running.
+- Applied centered max-width content to Home, Friends, Discover, Groups, Channels, Inbox, Notifications, Settings, Privacy and own/member profile. Added 840dp adaptive two-pane own/member profile content: tabs/timeline/media remain primary and Featured shifts into a side panel; compact mode keeps Featured above profile tabs.
+- Expanded design-system Compose tests to 18 methods and profile Compose tests to 6 methods, for **24 UI test methods present in source**. This count describes test source only; the Actions runner has not executed any tests.
+- Removed stale direct Material control imports from profile timeline/media/Featured/albums and Discover after the shared-wrapper migration.
+
+### Verification and blocker
+
+- Latest GitHub Actions run at time of this entry: #996 / `47494063732`, head `91d2a173...`. Job `145593063580` again failed in 2 seconds with `runner_id=0`, empty runner name and zero steps. No checkout, Deno, Gradle, compile or tests ran.
+- The user confirms the installed Codespaces APK is `0.2.3+cs865f505d` (version code `20261205503`); this is the installed artifact from source commit `865f505...`, not the new source batch above.
+- Last independently GitHub Actions verified APK remains Build #771 / `0.2.3+771`. No new APK was requested or built; the user wants the next install only after the planned work batch is completed.
+- No Supabase schema or production data changed in this batch. All changes are Android UI/source/tests.
+
+
 
 ### 5 December 2026 — E2EE repository and live-database audit
 
