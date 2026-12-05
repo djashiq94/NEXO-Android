@@ -169,3 +169,19 @@ Checked the latest four runs after Build #771:
 - Update the baseline accordingly: the Codespaces artifact is now owner-reported built and installed. Keep GitHub Actions Build #771 as the last independently CI-verified release/publication workflow. Do not state that the newer APK passed Android emulator, UI suite, live Supabase integration or two-device acceptance without evidence.
 - The owner explicitly asked to continue planned implementation without requiring an intermediate APK; the next install is reserved for the consolidated task-completion build.
 
+
+## 5 December 2026 — Reel publishing lifecycle and short-video dialog resilience
+
+- Extracted a testable `publishNexoReelDraft` coordinator. It uses dependency-injected draft create, private media upload, publish and discard operations.
+- A failed upload, false publish response or coroutine cancellation attempts to discard the draft. Cancellation cleanup runs under `NonCancellable`. If cleanup also fails, that exception is attached as suppressed so it does not replace the original failure/cancellation.
+- Added `NexoReelPublishLifecycleTest.kt` with six JVM tests: success/no discard, upload failure/discard, publish false/discard, draft create failure/no discard, cancellation/discard/rethrow and cleanup failure does not mask original error.
+- Replaced short-video share, repost and report Toasts with persistent in-dialog status text. Successful submissions disable duplicate submission.
+- Hardened short-video comment load/send, share conversation discovery, share/repost send and report send: thrown errors are converted into user-visible errors, coroutine cancellation is rethrown, and loading/sending flags always reset in `finally`.
+- Removed stale Material action/Toast/LocalContext imports from `NexoShortVideoDialogs.kt`.
+- Current Android source tests now contain 58 methods across 9 files (20 design-system Compose, 6 profile Compose, 2 story Compose, 4 MFA JVM, 3 contrast JVM, 6 feed state JVM, 5 Reel validation JVM, 6 sticker catalog JVM and 6 Reel lifecycle JVM). They have not run because GitHub's runner cannot be allocated.
+- Repository tree: 200 tracked files and 90 SQL migrations.
+
+**Commits:** `4b16ded07e5fb2473cdebe6c1e5803338d7f599d`, `7f7cee9840bad5158ea7d4f47093d088c29147cd`, `90fb9dd56244bef8598b2fc3d75ef1ede061e7a4`, `abb9539066937591449acf5ca4160bdb91bb56c7`, `17f89c141df1843c81ccc9cf7530bbf05dbee6f4`.
+
+**Verification:** Source only. No Gradle/Android/Deno tests ran; latest GitHub runner failure remains #1024 / `47495443710`, job `145597391426` with `runner_id=0` and zero steps. Installed APK remains owner-reported `0.2.3+cs865f505d` (code `20261205503`); last GitHub Actions-verified APK remains Build #771.
+
