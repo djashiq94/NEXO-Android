@@ -172,8 +172,8 @@ internal fun NexoShortVideoShareDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { mode = "chat"; errorMessage = null }) { Text("Send to chat") }
-                    OutlinedButton(onClick = { mode = "repost"; errorMessage = null }) { Text("Repost to feed") }
+                    NexoOutlinedActionButton(text = "Send to chat", onClick = { mode = "chat"; errorMessage = null })
+                    NexoOutlinedActionButton(text = "Repost to feed", onClick = { mode = "repost"; errorMessage = null })
                 }
 
                 if (mode == "chat") {
@@ -215,14 +215,15 @@ internal fun NexoShortVideoShareDialog(
                         minLines = 2,
                         maxLines = 4
                     )
-                    OutlinedButton(onClick = { visibilityMenu = true }) {
-                        Text("Audience: " + when (visibility) {
+                    NexoOutlinedActionButton(
+                        text = "Audience: " + when (visibility) {
                             "public" -> "Public"
                             "followers" -> "Followers"
                             "only_me" -> "Only me"
                             else -> "Friends"
-                        })
-                    }
+                        },
+                        onClick = { visibilityMenu = true }
+                    )
                     DropdownMenu(expanded = visibilityMenu, onDismissRequest = { visibilityMenu = false }) {
                         listOf(
                             "public" to "Public",
@@ -310,9 +311,10 @@ internal fun NexoShortVideoReportDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("Reports are private and reviewed by NEXO moderators.")
-                OutlinedButton(onClick = { reasonMenu = true }) {
-                    Text(reasons.first { it.first == reason }.second)
-                }
+                NexoOutlinedActionButton(
+                    text = reasons.first { it.first == reason }.second,
+                    onClick = { reasonMenu = true }
+                )
                 DropdownMenu(expanded = reasonMenu, onDismissRequest = { reasonMenu = false }) {
                     reasons.forEach { option ->
                         DropdownMenuItem(
