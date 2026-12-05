@@ -367,3 +367,10 @@ Checked the latest four runs after Build #771:
 - The friend case now verifies profile details, timeline post and pinned-post visibility; the blocked case verifies profile details and timeline denial even for a public profile/post.
 - Each temporary public post is tagged with the unique test run ID and deleted immediately; the owner's prior privacy values and pinned post are restored. The final cleanup fallback restores privacy/pin state, removes remaining test posts, and resets the account pair.
 - This extends the test source only. It still requires the dedicated non-production credentials and a functioning Actions runner for live execution. Reels/media authorization acceptance remains outstanding.
+
+
+### 5 December 2026 — Accessibility touch-target regression coverage
+
+- Extended the shared design-system Compose UI test for `NexoIconActionButton`: it now asserts the action's spoken label is exposed and its semantics bounds are at least 48dp wide and 48dp high.
+- Static source audit across 20 high-traffic app screens found no `contentDescription = null` within the inspected `IconButton`, clickable, combined-clickable or shared icon-action contexts. Decorative icons remain allowed to omit descriptions.
+- The source audit and test additions do not replace device TalkBack, keyboard/focus-order or large-font acceptance. Those remain open, and the new UI assertion has not executed because CI runner allocation is failing.
