@@ -295,7 +295,7 @@ fun LiveFeedScreen(
         item {
             NexoSurfaceCard {
                 Column(Modifier.padding(NexoSpacing.md)) {
-                    Text("Create post", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text("Create post", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = draft,
@@ -333,7 +333,7 @@ fun LiveFeedScreen(
                                             verticalArrangement = Arrangement.Center
                                         ) {
                                             Icon(Icons.Default.PlayCircleOutline, contentDescription = null, modifier = Modifier.size(30.dp))
-                                            Text("Video", fontSize = 11.sp)
+                                            Text("Video", style = MaterialTheme.typography.labelSmall)
                                         }
                                     }
                                     IconButton(
@@ -461,7 +461,7 @@ fun LiveFeedScreen(
                 Text(
                     storiesError.orEmpty(),
                     color = MaterialTheme.colorScheme.error,
-                    fontSize = 12.sp
+                    style = MaterialTheme.typography.bodySmall
                 )
             }
         }
@@ -479,7 +479,7 @@ fun LiveFeedScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Your feed", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text("Your feed", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     NexoTextButton(onClick = { showResetFeedDialog = true }, enabled = !loading && !loadingMore) { Text("Reset") }
                     NexoTextButton(onClick = { refresh() }, enabled = !loading && !loadingMore) { Text("Refresh") }
                 }
@@ -954,14 +954,14 @@ fun LivePostCard(
                             formatNexoPostTime(post.createdAt),
                             post.visibility.replace("_", " ")
                         ).joinToString(" · "),
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1
                     )
                     if (post.isPinned) {
                         Text(
                             "📌 Pinned to profile",
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -1065,7 +1065,7 @@ fun LivePostCard(
             }
             Spacer(Modifier.height(12.dp))
             if (post.content.isNotBlank()) {
-                Text(post.content, fontSize = 14.sp, lineHeight = 20.sp)
+                Text(post.content, style = MaterialTheme.typography.bodyMedium)
                 if (postMedia.isNotEmpty()) Spacer(Modifier.height(10.dp))
             }
             if (post.sharedPostId != null) {
@@ -1122,7 +1122,7 @@ fun LivePostCard(
                                 },
                                 error = {
                                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                        Text("Unavailable", fontSize = 10.sp, color = MaterialTheme.colorScheme.error)
+                                        Text("Unavailable", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                                     }
                                 }
                             )
@@ -1150,7 +1150,7 @@ fun LivePostCard(
                             },
                             error = {
                                 Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) {
-                                    Text("Image unavailable", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                                    Text("Image unavailable", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         )
@@ -1167,8 +1167,8 @@ fun LivePostCard(
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text("Video", fontWeight = FontWeight.SemiBold)
-                                Text(media.fileName, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                                Text("Tap to play", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                                Text(media.fileName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                Text("Tap to play", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                             }
                         }
                     }
@@ -1176,7 +1176,7 @@ fun LivePostCard(
                 }
             }
             if (mediaError != null) {
-                Text(mediaError.orEmpty(), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                Text(mediaError.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
             NexoDivider(Modifier.padding(top = 13.dp, bottom = 5.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
             Row(
@@ -1270,7 +1270,7 @@ fun LivePostCard(
                 }
             }
             if (shareStatus != null) {
-                Text(shareStatus.orEmpty(), color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
+                Text(shareStatus.orEmpty(), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -1547,7 +1547,7 @@ fun LivePostCard(
                                                 (if (comment.isOwnComment) " · You" else ""),
                                             modifier = Modifier.weight(1f),
                                             fontWeight = FontWeight.SemiBold,
-                                            fontSize = 13.sp
+                                            style = MaterialTheme.typography.bodySmall
                                         )
                                         if (comment.isOwnComment || isOwnPost) {
                                             Box {
@@ -1624,11 +1624,11 @@ fun LivePostCard(
                                             }
                                         }
                                     } else {
-                                        Text(comment.body, fontSize = 14.sp)
+                                        Text(comment.body, style = MaterialTheme.typography.bodyMedium)
                                     }
                                     Text(
                                         comment.createdAt.replace("T", " ").take(16),
-                                        fontSize = 10.sp,
+                                        style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
@@ -1757,10 +1757,10 @@ private fun HomeConnectionsStrip(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Friends", fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("Friends", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(
                     "Quick connections from your community",
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -1780,14 +1780,14 @@ private fun HomeConnectionsStrip(
                 ) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(9.dp))
-                    Text("Loading friends…", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Loading friends…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             friends.isEmpty() -> {
                 Text(
                     error ?: "Your accepted friends will appear here.",
                     modifier = Modifier.padding(vertical = 6.dp),
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -1856,14 +1856,14 @@ private fun HomeConnectionsStrip(
                             Text(
                                 displayName,
                                 maxLines = 1,
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 if (isOnline) "Online" else "Friend",
                                 maxLines = 1,
-                                fontSize = 10.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = if (isOnline) Color(0xFF16A34A) else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
