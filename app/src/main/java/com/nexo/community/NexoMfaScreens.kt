@@ -121,9 +121,9 @@ fun NexoMfaSettingsSection() {
     val verifiedFactors = factors.filter { it.isVerified }
     val pendingFactors = factors.filter { !it.isVerified && it.factorType == "totp" }
 
-    Card(
+    NexoSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -165,7 +165,7 @@ fun NexoMfaSettingsSection() {
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
-                        NexoNexoTextButton(onClick = { factorToRemove = factor }, enabled = !busy) {
+                        NexoTextButton(onClick = { factorToRemove = factor }, enabled = !busy) {
                             Text("Remove")
                         }
                     }
@@ -177,22 +177,20 @@ fun NexoMfaSettingsSection() {
                 )
             } else {
                 Text("Two-factor authentication is currently off.")
-                Button(
+                NexoPrimaryButton(
+                    text = "Set up authenticator",
                     onClick = { scope.launch { beginEnrollment() } },
-                    enabled = !busy
-                ) {
-                    if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp))
-                    else Text("Set up authenticator")
-                }
+                    enabled = !busy,
+                    loading = busy
+                )
             }
 
             if (!loading && verifiedFactors.isNotEmpty() && setup == null) {
-                OutlinedButton(
+                NexoOutlinedActionButton(
+                    text = "Add backup authenticator",
                     onClick = { scope.launch { beginEnrollment() } },
                     enabled = !busy
-                ) {
-                    Text("Add backup authenticator")
-                }
+                )
             }
 
             if (pendingFactors.isNotEmpty() && setup == null) {
@@ -202,7 +200,7 @@ fun NexoMfaSettingsSection() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 pendingFactors.forEach { factor ->
-                    NexoNexoTextButton(
+                    NexoTextButton(
                         onClick = { factorToRemove = factor },
                         enabled = !busy
                     ) { Text("Remove unfinished setup") }
@@ -235,9 +233,10 @@ fun NexoMfaSettingsSection() {
                 Text("Use Google Authenticator, Microsoft Authenticator, 1Password or another TOTP app.")
                 Text("Can't scan? Enter this setup key manually:", fontWeight = FontWeight.SemiBold)
                 Text(enrollment.secret, style = MaterialTheme.typography.bodyLarge)
-                OutlinedButton(onClick = { clipboard.setText(AnnotatedString(enrollment.secret)) }) {
-                    Text("Copy setup key")
-                }
+                NexoOutlinedActionButton(
+                    text = "Copy setup key",
+                    onClick = { clipboard.setText(AnnotatedString(enrollment.secret)) }
+                )
                 Text("2. Enter the current six-digit code", fontWeight = FontWeight.SemiBold)
                 OutlinedTextField(
                     value = verificationCode,
@@ -311,7 +310,7 @@ fun NexoMfaSettingsSection() {
                 Text("This removes this verified factor from your NEXO account. You may need to verify your current session with another factor first.")
             },
             confirmButton = {
-                NexoNexoTextButton(
+                NexoTextButton(
                     enabled = !busy,
                     onClick = {
                         scope.launch {
@@ -333,7 +332,7 @@ fun NexoMfaSettingsSection() {
                 ) { Text("Remove authenticator") }
             },
             dismissButton = {
-                NexoNexoTextButton(onClick = { factorToRemove = null }, enabled = !busy) { Text("Keep it") }
+                NexoTextButton(onClick = { factorToRemove = null }, enabled = !busy) { Text("Keep it") }
             }
         )
     }
@@ -417,9 +416,7 @@ fun NexoMfaChallengeScreen(
             if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp))
             else Text("Verify and continue")
         }
-        OutlinedButton(onClick = onSignOut, enabled = !busy) {
-            Text("Sign out")
-        }
+        NexoOutlinedActionButton(text = "Sign out", onClick = onSignOut, enabled = !busy)
         error?.let {
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
@@ -438,8 +435,8 @@ fun NexoMfaCheckFailedScreen(onRetry: () -> Unit, onSignOut: () -> Unit) {
             "NEXO keeps your account locked until it can confirm whether an additional verification step is required. Check your connection and retry.",
             style = MaterialTheme.typography.bodyMedium
         )
-        Button(onClick = onRetry) { Text("Retry security check") }
-        OutlinedButton(onClick = onSignOut) { Text("Sign out") }
+        NexoPrimaryButton(text = "Retry security check", onClick = onRetry)
+        NexoOutlinedActionButton(text = "Sign out", onClick = onSignOut)
     }
 }
 
@@ -479,9 +476,9 @@ fun NexoDeviceSecuritySection() {
         }
     }
 
-    Card(
+    NexoSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -501,7 +498,7 @@ fun NexoDeviceSecuritySection() {
                 Text("No active login sessions were returned.")
             } else {
                 sessions.forEach { session ->
-                    androidx.compose.material3.HorizontalDivider()
+                    NexoDivider()
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
@@ -524,7 +521,7 @@ fun NexoDeviceSecuritySection() {
                             )
                         }
                         if (!session.isCurrent) {
-                            NexoNexoTextButton(
+                            NexoTextButton(
                                 onClick = { sessionToRevoke = session },
                                 enabled = !busy
                             ) { Text("Revoke") }
@@ -540,7 +537,7 @@ fun NexoDeviceSecuritySection() {
                 Text("No registered notification devices.")
             } else {
                 devices.forEach { device ->
-                    androidx.compose.material3.HorizontalDivider()
+                    NexoDivider()
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
@@ -564,7 +561,7 @@ fun NexoDeviceSecuritySection() {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        NexoNexoTextButton(
+                        NexoTextButton(
                             onClick = { deviceToRemove = device },
                             enabled = !busy && device.isActive && device.deviceId != currentDeviceId
                         ) { Text(if (device.deviceId == currentDeviceId) "This device" else "Remove") }
@@ -572,21 +569,20 @@ fun NexoDeviceSecuritySection() {
                 }
             }
 
-            Button(
+            NexoPrimaryButton(
+                text = "Sign out of other sessions",
                 onClick = { confirmSignOutOthers = true },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !busy && sessions.any { !it.isCurrent }
-            ) {
-                if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp))
-                else Text("Sign out of other sessions")
-            }
+                enabled = !busy && sessions.any { !it.isCurrent },
+                loading = busy
+            )
             Text(
                 "Supabase revokes the other refresh-token sessions. NEXO's PostgREST, Storage, Realtime and call-session checks reject their old access tokens immediately; other registered push devices are disabled too.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            androidx.compose.material3.HorizontalDivider()
+            NexoDivider()
             Text("Security alerts", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             if (!loading && events.isEmpty()) {
                 Text("No recent security alerts.")
@@ -615,7 +611,7 @@ fun NexoDeviceSecuritySection() {
                     )
                     Text(event.createdAt, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (event.readAt == null) {
-                        NexoNexoTextButton(
+                        NexoTextButton(
                             onClick = {
                                 scope.launch {
                                     try {
@@ -633,7 +629,8 @@ fun NexoDeviceSecuritySection() {
 
             message?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-            OutlinedButton(
+            NexoOutlinedActionButton(
+                text = "Refresh devices and alerts",
                 onClick = {
                     scope.launch {
                         loading = true
@@ -646,8 +643,9 @@ fun NexoDeviceSecuritySection() {
                         }
                     }
                 },
-                enabled = !busy && !loading
-            ) { Text("Refresh devices and alerts") }
+                enabled = !busy && !loading,
+                loading = loading
+            )
         }
     }
 
@@ -659,7 +657,7 @@ fun NexoDeviceSecuritySection() {
                 Text("This will delete the selected Supabase Auth session, invalidate its refresh token, and disable push notifications associated with it. Its already-issued access token will also be rejected by NEXO's session checks.")
             },
             confirmButton = {
-                NexoNexoTextButton(
+                NexoTextButton(
                     enabled = !busy,
                     onClick = {
                         scope.launch {
@@ -682,7 +680,7 @@ fun NexoDeviceSecuritySection() {
                 ) { Text("Revoke session") }
             },
             dismissButton = {
-                NexoNexoTextButton(onClick = { sessionToRevoke = null }, enabled = !busy) { Text("Cancel") }
+                NexoTextButton(onClick = { sessionToRevoke = null }, enabled = !busy) { Text("Cancel") }
             }
         )
     }
@@ -695,7 +693,7 @@ fun NexoDeviceSecuritySection() {
                 Text("NEXO will stop sending push notifications to " + (device.deviceName ?: "this device") + ". This does not sign the account out of that device.")
             },
             confirmButton = {
-                NexoNexoTextButton(
+                NexoTextButton(
                     enabled = !busy,
                     onClick = {
                         scope.launch {
@@ -719,7 +717,7 @@ fun NexoDeviceSecuritySection() {
                 ) { Text("Remove device") }
             },
             dismissButton = {
-                NexoNexoTextButton(onClick = { deviceToRemove = null }, enabled = !busy) { Text("Cancel") }
+                NexoTextButton(onClick = { deviceToRemove = null }, enabled = !busy) { Text("Cancel") }
             }
         )
     }
@@ -732,7 +730,7 @@ fun NexoDeviceSecuritySection() {
                 Text("NEXO will revoke other Supabase refresh-token sessions and disable push notifications on other registered devices. This device stays signed in, and NEXO's protected services will reject the revoked sessions immediately.")
             },
             confirmButton = {
-                NexoNexoTextButton(
+                NexoTextButton(
                     enabled = !busy,
                     onClick = {
                         scope.launch {
@@ -758,7 +756,7 @@ fun NexoDeviceSecuritySection() {
                 ) { Text("Sign out other sessions") }
             },
             dismissButton = {
-                NexoNexoTextButton(onClick = { confirmSignOutOthers = false }, enabled = !busy) { Text("Cancel") }
+                NexoTextButton(onClick = { confirmSignOutOthers = false }, enabled = !busy) { Text("Cancel") }
             }
         )
     }
