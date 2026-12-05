@@ -335,3 +335,13 @@ Checked the latest four runs after Build #771:
 - Added four JVM tests for non-separating folds, vertical/book posture, horizontal/tabletop posture and flat dual-screen behavior.
 - Source changes are committed on `main`. Build/JVM/Compose execution remains pending because recent Actions jobs failed before runner allocation; this foldable work is not marked verified. Tabletop-specific video/control placement, hinge-coordinate layout assertions and two-pane evaluation on feed/community screens remain open.
 - API reference: Android Developers, [Make your app fold aware](https://developer.android.com/develop/adaptive-apps/guides/foldables/make-your-app-fold-aware) and [Jetpack WindowManager releases](https://developer.android.com/jetpack/androidx/releases/window).
+
+
+### 5 December 2026 — Shared screen-state migration continuation
+
+- Migrated Channels screen loading, empty results, retryable errors and publisher-list loading to the shared NEXO state components.
+- Migrated Group publisher/member detail loading to the shared loading state while preserving the existing list/empty content.
+- Migrated Discover incoming-request loading/empty and member-search loading/empty/initial guidance to shared states. Per-action failures remain visible in the existing inline error region so request/follow/unfriend flows are not coupled to a generic retry action.
+- Migrated Settings notification-preference loading and failure/retry to shared states.
+- Migrated Contact QR generation and failure/retry in the QR dialog to shared loading/error components; the retry action reuses the existing guarded QR-load function.
+- No repository, auth, privacy, navigation or backend logic changed. These source-only UI changes remain pending Compose/JVM verification.
