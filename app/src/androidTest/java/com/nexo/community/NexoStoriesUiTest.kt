@@ -67,6 +67,50 @@ class NexoStoriesUiTest {
     }
 
     @Test
+    fun sharedPostStoryShowsReferenceAndOpensOriginalPost() {
+        var openedPostId: String? = null
+        val story = NexoStoryRow(
+            storyId = "shared-story-id",
+            userId = "story-owner-id",
+            firstName = "Story",
+            lastName = "Owner",
+            username = "storyowner",
+            storyType = "post_share",
+            caption = "A short note from the story owner",
+            mediaPath = null,
+            mimeType = null,
+            visibility = "public",
+            createdAt = "2026-12-05T10:00:00Z",
+            expiresAt = "2026-12-06T10:00:00Z",
+            viewedByMe = false,
+            viewCount = 0L,
+            sharedPostId = "original-post-id",
+            sharedPostAuthorName = "Original Author",
+            sharedPostContent = "Original post text",
+            sharedPostVisibility = "friends"
+        )
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoStoryViewerDialog(
+                    stories = listOf(story),
+                    currentUserId = "viewer-id",
+                    onDismiss = {},
+                    onMarkViewed = {},
+                    onDelete = {},
+                    onOpenSharedPost = { openedPostId = it }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Shared a post").assertIsDisplayed()
+        composeRule.onNodeWithText("Original post text").assertIsDisplayed()
+        composeRule.onNodeWithText("Open original post").performClick()
+        assertEquals("original-post-id", openedPostId)
+    }
+
+    @Test
     fun storyStillOpensWhenViewTrackingFails() {
         composeRule.setContent {
             NexoTheme(darkMode = false) {
