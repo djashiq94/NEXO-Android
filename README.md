@@ -344,7 +344,9 @@ Work chronologically through these phases. Existing implementation is checked on
 - [ ] Add accessibility semantics, touch target, focus order, dynamic text scaling and contrast checks to the shared component system.
   - [x] Add accessible progress semantics/descriptions to list/post skeletons and media loading placeholders; add a shared icon-only action requiring a description and enforcing a 48dp minimum target.
   - [x] Add JVM contrast-ratio regression tests for light/dark body and secondary text and primary brand colors (normal-text threshold 4.5:1).
-  - [ ] Audit remaining interactive icons, focus traversal, TalkBack workflows and large font/window scaling across all screens.
+  - [x] Add a Compose UI assertion that the shared icon-action control exposes its accessibility label and meets the 48dp minimum width and height.
+  - [x] Static source audit of 20 high-traffic screens found no icon actions with a null content description in the inspected IconButton/clickable contexts.
+  - [ ] Audit focus traversal, TalkBack workflows, large font/window scaling and the remaining screens on devices/emulators.
 - [x] Remove obsolete demo-only feed, post-card, avatar and placeholder screen composables from MainActivity.kt after confirming they had no active route references.
 - [x] Remove the unreachable Tab.More route that duplicated the Home feed, leaving the actual navigation destinations explicit.
 - [x] Add separate Photos and Videos tabs to own and other-member profiles, filtering the existing privacy-authorized media gallery results.
