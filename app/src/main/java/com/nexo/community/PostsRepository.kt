@@ -480,7 +480,7 @@ object PostsRepository {
 
             val safeName = media.fileName
                 .substringAfterLast('/')
-                .substringAfterLast('\\\\')
+                .substringAfterLast('\\')
                 .replace(Regex("[^A-Za-z0-9._-]"), "_")
                 .take(120)
                 .ifBlank { "comment-media" }
