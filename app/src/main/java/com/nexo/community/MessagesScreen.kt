@@ -339,10 +339,13 @@ fun MessagesScreen(
                 )
             }
         } else if (isLoading && conversations.isEmpty()) {
-            NexoLoadingState(
-                message = "Loading conversations",
-                modifier = Modifier.fillMaxWidth().weight(1f)
-            )
+            Column(
+                modifier = Modifier.fillMaxWidth().weight(1f).padding(vertical = NexoSpacing.xs)
+            ) {
+                repeat(6) { index ->
+                    NexoListRowSkeleton(description = "Loading conversation row ${index + 1}")
+                }
+            }
         } else if (filteredConversations.isEmpty()) {
             NexoEmptyState(
                 title = if (searchQuery.isNotBlank()) "No matching conversations"
