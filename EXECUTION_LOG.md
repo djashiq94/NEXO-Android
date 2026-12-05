@@ -406,3 +406,13 @@ Checked the latest four runs after Build #771:
 - Re-audited `supabase/tests/security_integration_test.ts` against the README checklist. The existing live suite covers TOTP factor enrollment, challenge and verification; AAL1-to-AAL2 assurance transitions; rejection by Realtime presence, PostgREST, Storage and the calling Edge Function at AAL1; successful AAL2 use; per-session revocation; rejection of the revoked token by Realtime, Storage, PostgREST and calling; and confirmation that the active primary session remains valid.
 - Updated the README to distinguish source implementation (complete) from live CI execution (still pending). The suite requires a dedicated non-production MFA test account and cannot safely use a personal or production account.
 - No live credentials were used or changed during this source audit.
+
+
+### 5 December 2026 — One-level threaded post replies
+
+- Added nullable `post_comments.parent_comment_id` with a self-referential cascade FK and a thread-order index.
+- Added `nexo_posts_add_comment_reply`, which first verifies the viewer can access the post, accepts only active top-level parent comments belonging to that post, delegates body validation and comment creation to the existing comment RPC, then links the new reply to its parent. Added `nexo_posts_get_comments_threaded` to return parent IDs and order each reply after its parent while rechecking post visibility.
+- Android now decodes `parent_comment_id`, loads comments through the threaded RPC, supports Reply/Cancel reply in the existing comment dialog, indents replies, and routes submissions through the reply RPC. Closing the dialog clears the reply target.
+- Extended the two-account social integration suite to create a parent comment as Account A, reply as accepted friend Account B, and assert the threaded read returns the correct parent-child relationship. The test fixture is attached to a temporary post that the suite deletes during cleanup.
+- Applied migrations `20261205140000_nexo_nested_post_comment_replies` and `20261205143000_nexo_comment_reply_visibility_guard`. Verified both new RPCs are executable by authenticated users, not `anon`, and use an empty search path.
+- Android/ Deno integration execution remains pending a working runner and dedicated non-production credentials. Comment reactions, media attachments, full pagination and moderation remain open.
