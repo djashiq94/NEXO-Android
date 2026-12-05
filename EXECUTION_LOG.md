@@ -325,3 +325,13 @@ Checked the latest four runs after Build #771:
 - Extended the dedicated two-account Deno social integration suite to snapshot and restore Account A's profile privacy, temporarily enable a public locked profile, create a unique public test post, assert the owner can read it and a non-friend cannot, and delete the fixture immediately. A final cleanup fallback restores the original privacy values and removes any remaining fixture. This is acceptance coverage for the end-to-end rule, not evidence that the pre-migration per-post helper was bypassable.
 - Live two-account execution remains pending dedicated non-production CI credentials. No personal/production accounts were used and no profile privacy values or post data were changed during this audit.
 - Supabase critical security checks currently report no findings. Warning-level Auth/RLS performance and SECURITY DEFINER execute notices remain under review; the latter require per-function authorization review rather than blanket revocation of intentionally exposed authenticated RPCs.
+
+
+### 5 December 2026 — Foldable posture foundation and profile book layout
+
+- Added the stable Jetpack WindowManager 1.5.1 dependency and a lifecycle-aware Compose provider that observes separating folding features through `WindowInfoTracker`. It classifies book, tabletop and flat postures, converts hinge bounds from pixels to dp using the current display density, and exposes the compact posture model through `LocalNexoFoldLayoutInfo`.
+- Wrapped the app root in the provider without changing auth/session or navigation state.
+- Updated the shared profile two-pane component: in book posture it uses a 600dp minimum breakpoint instead of 840dp and reserves at least the hinge width between the primary and secondary panes. Existing phone and non-foldable tablet breakpoints are unchanged.
+- Added four JVM tests for non-separating folds, vertical/book posture, horizontal/tabletop posture and flat dual-screen behavior.
+- Source changes are committed on `main`. Build/JVM/Compose execution remains pending because recent Actions jobs failed before runner allocation; this foldable work is not marked verified. Tabletop-specific video/control placement, hinge-coordinate layout assertions and two-pane evaluation on feed/community screens remain open.
+- API reference: Android Developers, [Make your app fold aware](https://developer.android.com/develop/adaptive-apps/guides/foldables/make-your-app-fold-aware) and [Jetpack WindowManager releases](https://developer.android.com/jetpack/androidx/releases/window).
