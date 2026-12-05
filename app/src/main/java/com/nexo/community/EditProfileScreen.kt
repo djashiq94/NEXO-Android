@@ -291,7 +291,7 @@ private fun PhotoCropDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .padding(NexoSpacing.md),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
 
@@ -396,7 +396,7 @@ private fun PhotoCropDialog(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
                 ) {
 
                     NexoOutlinedActionButton(
@@ -805,7 +805,7 @@ fun EditProfileScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(NexoSpacing.md),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
 
