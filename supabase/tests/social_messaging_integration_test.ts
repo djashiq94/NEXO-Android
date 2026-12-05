@@ -120,6 +120,7 @@ Deno.test({
     const ownedMessages: Array<{ client: TestClient; id: string }> = [];
     const ownedPosts: Array<{ client: TestClient; id: string }> = [];
     const ownedCommentMedia: Array<{ client: TestClient; path: string }> = [];
+    const ownedCommentReports: Array<{ client: TestClient; id: string }> = [];
     const runTag = "nexo-social-" + crypto.randomUUID();
 
     try {
@@ -516,6 +517,7 @@ Deno.test({
         },
       );
       assert(Boolean(commentReportId), "Account B could not submit a report for Account A's comment.");
+      ownedCommentReports.push({ client: b.client, id: commentReportId });
       const duplicateCommentReport = await b.client.rpc(
         "nexo_content_submit_comment_report",
         {
@@ -956,6 +958,11 @@ Deno.test({
           await safeRpc(message.client, "nexo_messaging_delete_message", {
             p_message_id: message.id,
             p_delete_for: "everyone",
+          });
+        }
+        for (const report of ownedCommentReports) {
+          await safeRpc(report.client, "nexo_content_withdraw_own_comment_report", {
+            p_report_id: report.id,
           });
         }
         for (const media of ownedCommentMedia) {
