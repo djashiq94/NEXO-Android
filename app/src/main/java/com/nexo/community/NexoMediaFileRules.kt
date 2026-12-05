@@ -33,9 +33,10 @@ object NexoMediaFileRules {
             "image/webp" -> header.size >= 12 &&
                 startsWith(0x52, 0x49, 0x46, 0x46) &&
                 header.sliceArray(8..11).contentEquals(byteArrayOf(0x57, 0x45, 0x42, 0x50))
-            "image/gif" -> startsWith(0x47, 0x49, 0x46, 0x38) &&
-                (header.getOrNull(4)?.toInt()?.and(0xff) in setOf(0x37, 0x39)) &&
-                header.getOrNull(5)?.toInt()?.and(0xff) == 0x61
+            "image/gif" -> header.size >= 6 &&
+                startsWith(0x47, 0x49, 0x46, 0x38) &&
+                ((header[4].toInt() and 0xff) == 0x37 || (header[4].toInt() and 0xff) == 0x39) &&
+                (header[5].toInt() and 0xff) == 0x61
             "video/mp4" -> header.size >= 12 &&
                 header.sliceArray(4..7).contentEquals(byteArrayOf(0x66, 0x74, 0x79, 0x70))
             else -> false
