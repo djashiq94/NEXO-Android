@@ -307,16 +307,11 @@ fun DiscoverScreen(
                 fontWeight = FontWeight.Bold
             )
 
-            OutlinedButton(
-                onClick = {
-                    scope.launch {
-                        loadIncomingRequests()
-                    }
-                },
+            NexoOutlinedActionButton(
+                text = "Refresh",
+                onClick = { scope.launch { loadIncomingRequests() } },
                 enabled = !isLoadingRequests
-            ) {
-                Text("Refresh")
-            }
+            )
         }
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -475,17 +470,12 @@ fun DiscoverScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        Button(
-            onClick = {
-                searchMembers(false)
-            },
+        NexoPrimaryButton(
+            text = "Search Members",
+            onClick = { searchMembers(false) },
             modifier = Modifier.fillMaxWidth(),
-            enabled = searchText.isNotBlank() &&
-                !isLoading &&
-                !isLoadingMore
-        ) {
-            Text("Search Members")
-        }
+            enabled = searchText.isNotBlank() && !isLoading && !isLoadingMore
+        )
 
         Spacer(modifier = Modifier.height(12.dp))
 
@@ -750,21 +740,19 @@ private fun IncomingRequestCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
 
-                Button(
+                NexoPrimaryButton(
+                    text = "Accept",
                     onClick = onAccept,
                     enabled = !isBusy,
                     modifier = Modifier.weight(1f)
-                ) {
-                    Text("Accept")
-                }
+                )
 
-                OutlinedButton(
+                NexoOutlinedActionButton(
+                    text = "Reject",
                     onClick = onReject,
                     enabled = !isBusy,
                     modifier = Modifier.weight(1f)
-                ) {
-                    Text("Reject")
-                }
+                )
 
                 if (isBusy) {
                     CircularProgressIndicator()
@@ -867,12 +855,11 @@ private fun MemberCard(
 
                     Spacer(modifier = Modifier.weight(1f))
 
-                    OutlinedButton(
+                    NexoOutlinedActionButton(
+                        text = "Unfriend",
                         onClick = onUnfriend,
                         enabled = !isBusy
-                    ) {
-                        Text("Unfriend")
-                    }
+                    )
                 }
             } else if (member.incomingRequestPending) {
                 Text(
@@ -885,12 +872,11 @@ private fun MemberCard(
                     style = MaterialTheme.typography.bodySmall
                 )
             } else {
-                Button(
+                NexoPrimaryButton(
+                    text = "Add Friend",
                     onClick = onSendRequest,
                     enabled = !isBusy
-                ) {
-                    Text("Add Friend")
-                }
+                )
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -902,19 +888,17 @@ private fun MemberCard(
             ) {
 
                 if (member.isFollowing) {
-                    OutlinedButton(
+                    NexoOutlinedActionButton(
+                        text = "Following",
                         onClick = onUnfollow,
                         enabled = !isBusy
-                    ) {
-                        Text("Following")
-                    }
+                    )
                 } else {
-                    Button(
+                    NexoPrimaryButton(
+                        text = "Follow",
                         onClick = onFollow,
                         enabled = !isBusy
-                    ) {
-                        Text("Follow")
-                    }
+                    )
                 }
 
                 if (isBusy) {
