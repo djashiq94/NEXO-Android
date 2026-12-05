@@ -68,3 +68,16 @@ Checked the latest four runs after Build #771:
 - Retried the failed job for workflow run #945 once through GitHub Actions. GitHub accepted the retry, but run attempt 2 again failed before runner allocation: job ID `145580225679`, `runner_id=0`, empty runner name, zero steps, start `06:38:27Z`, finish `06:38:28Z`.
 - No checkout, setup, dependency resolution, Gradle invocation, Kotlin compilation or test ran. Repeated retries are not useful until the hosted-runner/account-usage issue is cleared. No workflow YAML or application source changes were made to mask this external blocker.
 - Latest documentation-link commit on `main`: `bd00acd710a6110090c3d83b43c1d22b0f88aa66`.
+
+### Runner-trigger cleanup and diagnostic handoff — 5 December 2026
+
+- Added `docs/ACTIONS_RUNNER_DIAGNOSTICS.md` with the exact failed job/run IDs, runner labels, timestamps, evidence boundaries, and non-spending checks for owner billing/usage and repository Actions policy.
+- The public GitHub Status page currently shows Actions operational and no incident reported for 5 December; its 4 December Actions incident is marked resolved. The NEXO jobs failed on 5 December after the reported resolution. This does not exclude a private account/repository-specific restriction.
+- Confirmed the two additional documentation commits (#946 and #947) also failed before runner allocation: #946 job `145580153420` and #947 job `145580306941`, both `ubuntu-latest`, `runner_id=0`, empty runner name, zero steps and 1–2 second duration.
+- Fixed the repository workflow's push `paths-ignore` list to include `EXECUTION_LOG.md`. README, `docs/**`, CI helpers, devcontainer setup and workflow files are already ignored. `workflow_dispatch` remains enabled. The workflow-only fix is ignored by its own push trigger.
+- Updated README's repository inventory to 188 tracked files, 90 migrations and the currently present three JVM/Compose test source files. This count includes the new diagnostics guide and all documentation files.
+- No Gradle, Kotlin compile, JVM test, Android emulator test, Codespaces build or device acceptance could be run from this connected session. Latest verified APK remains Build #771 (`0.2.3+771`).
+
+**New commits:** workflow path-ignore fix `2fd6cf9ffc3a3a9c927642c73233b6b0b3d8a133`; runner diagnostics guide `555f2bedb365ffefa23a0a49918d1695f3cc40e4`; README link/inventory refresh `4f01eaf36035adab4598f9cc238870a885dfcb6d`.
+
+**Phase 1 remains blocked** on a usable build environment and owner-controlled device/test accounts. The first outstanding manual diagnostic is to inspect the failed run summary annotation and private-repository Actions usage/policy; do not enable paid usage as a workaround.
