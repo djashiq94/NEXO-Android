@@ -55,6 +55,7 @@ internal fun NexoShortVideoCommentsDialog(
     var errorMessage by remember(postId) { mutableStateOf<String?>(null) }
 
     suspend fun refreshComments() {
+        if (isLoading) return
         isLoading = true
         try {
             nextCursorCreatedAt = null
@@ -154,9 +155,7 @@ internal fun NexoShortVideoCommentsDialog(
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 if (isLoading && comments.isEmpty()) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                        CircularProgressIndicator()
-                    }
+                    NexoLoadingState(message = "Loading comments…")
                 }
                 comments.forEach { comment ->
                     Column(
@@ -235,11 +234,16 @@ internal fun NexoShortVideoCommentsDialog(
                         loading = isLoadingMore
                     )
                 }
-                if (!isLoading && comments.isEmpty() && errorMessage == null) {
-                    Text("No comments yet. Start the conversation.")
-                }
-                errorMessage?.let {
-                    Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error)
+                when {
+                    !isLoading && comments.isEmpty() && errorMessage == null -> NexoEmptyState(
+                        title = "No comments yet",
+                        message = "Start the conversation.",
+                        modifier = Modifier.heightIn(min = 96.dp)
+                    )
+                    errorMessage != null -> NexoErrorState(
+                        message = errorMessage.orEmpty(),
+                        onRetry = { scope.launch { refreshComments() } }
+                    )
                 }
                 replyingToComment?.let { parent ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
