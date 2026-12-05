@@ -27,11 +27,14 @@ If GitHub says the free Codespaces quota is exhausted, stop here. Do not enable 
 
 ## Build the debug APK
 
-Open the Codespaces terminal (Terminal > New Terminal) and run:
+Before the first release from this Codespace, complete the **One-time signing setup for in-app updates** section below. It must finish successfully before building, so future APKs have the same signing certificate as the app currently installed on your device. You only need to sync the key once.
 
+After that one-time setup, open the Codespaces terminal (Terminal > New Terminal) and run:
+
+    git pull origin main
     bash ci/build-apk-codespaces.sh
 
-The script runs Android JVM unit tests, builds the universal and four ABI-specific debug APKs, verifies their signing certificate, and publishes the update to Supabase. Publication is accepted only when GitHub confirms that the authenticated account can write to the private repository and the built commit is exactly the current `main` branch.
+The script runs Android JVM unit tests, builds the universal and four ABI-specific debug APKs, verifies their signing certificate against the shared GitHub key, and publishes the update to Supabase. Publication is accepted only when GitHub confirms that the authenticated account can write to the private repository and the built commit is exactly the current `main` branch.
 
 The universal APK is also saved as:
 
