@@ -1,5 +1,9 @@
 package com.nexo.community
 
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -204,4 +208,103 @@ class NexoDesignSystemUiTest {
         composeRule.onNodeWithContentDescription("Create post icon").assertIsDisplayed()
         composeRule.onNodeWithText("Create post").assertIsDisplayed()
     }
+
+    @Test
+    fun listRowSkeletonExposesAccessibleLoadingSemantics() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoListRowSkeleton(description = "Loading conversations")
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Loading conversations").assertIsDisplayed()
+    }
+
+    @Test
+    fun mediaLoadingPlaceholderExposesAccessibleProgress() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoMediaLoadingPlaceholder(
+                    modifier = Modifier.size(120.dp),
+                    description = "Loading profile media"
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Loading profile media").assertIsDisplayed()
+    }
+
+    @Test
+    fun confirmationDialogRunsItsConfirmedAction() {
+        var confirmed = false
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoConfirmationDialog(
+                    visible = true,
+                    onDismiss = {},
+                    title = "Delete item?",
+                    message = "This action cannot be undone.",
+                    confirmLabel = "Delete item",
+                    destructive = true,
+                    onConfirm = { confirmed = true }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Delete item").performClick()
+        assert(confirmed)
+    }
+
+    @Test
+    fun confirmationDialogIsAbsentWhenNotVisible() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoConfirmationDialog(
+                    visible = false,
+                    onDismiss = {},
+                    title = "Hidden confirmation",
+                    message = "This should not appear.",
+                    onConfirm = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Hidden confirmation").assertDoesNotExist()
+    }
+
+    @Test
+    fun sharedErrorStateRetryActionRuns() {
+        var retried = false
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoErrorState(
+                    message = "Unable to load this section.",
+                    onRetry = { retried = true }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Unable to load this section.").assertIsDisplayed()
+        composeRule.onNodeWithText("Try again").performClick()
+        assert(retried)
+    }
+
+    @Test
+    fun snackbarHostDisplaysSharedAppMessage() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                val hostState = remember { SnackbarHostState() }
+                LaunchedEffect(hostState) {
+                    hostState.showSnackbar("Shared NEXO snackbar")
+                }
+                NexoSnackbarHost(hostState = hostState)
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Shared NEXO snackbar").assertIsDisplayed()
+    }
+
 }
