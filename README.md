@@ -7,7 +7,7 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source/test implementation commit: f92e975bcba9344f3ac55a5ae2dd583d4166a195
+- Latest source/test implementation commit: 17f89c141df1843c81ccc9cf7530bbf05dbee6f4
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
 - Latest feature schema audit/documentation commit: 296f18f6cd038695f6f106bcb857f0e417e1978e
 - Latest README-only update: see the latest dated implementation log below.
@@ -468,7 +468,7 @@ These instructions are mandatory for every chat and every development session.
 
 ### Repository scan
 
-- Recursive main-branch tree: 199 tracked files (237 tree entries including directories); the tree response was not truncated.
+- Recursive main-branch tree: 200 tracked files (238 tree entries including directories); the tree response was not truncated.
 - Android Kotlin modules include AuthScreen, MainActivity, LiveFeedScreen, PostsRepository, StoriesComponents/Repository, NexoShortVideoScreen/Repository, Profile/OtherUserProfile screens and repositories, Friends/Discover, Groups, Channels, Messages, Chat, MessagingRepository, CallRepository, PresenceRepository, Notifications, Settings, Privacy and Diagnostics.
 - Backend functions present: nexo-app-update-publisher, nexo-call-cleanup-worker, nexo-call-session, nexo-message-expiry-worker, nexo-push-worker, nexo-realtimekit-webhook and nexo-stories-expiry-worker.
 - SQL migration files in repository: 90.
@@ -476,7 +476,7 @@ These instructions are mandatory for every chat and every development session.
 - A 5 December 2026 Supabase Security Advisor snapshot reported 40 RLS-enabled/no-policy tables (INFO), 195 authenticated-callable SECURITY DEFINER RPCs (WARN) and leaked-password protection disabled (WARN). The E2EE tables were separately confirmed default-denied for direct client table privileges; function/table findings require per-object review rather than blanket grants or blanket revocation.
 - No dedicated Android source modules or first-class public tables for Pages, Marketplace or Events were found in this scan.
 - The live post/story/chat schema still lacks dedicated contracts for scheduled posts, tags/mentions/check-ins, nested comments, comment reactions/media, story reactions/replies/viewer lists, group polls and expiring location pins. See [FEATURE_SCHEMA_GAPS.md](docs/FEATURE_SCHEMA_GAPS.md); do not implement these as client-only placeholders.
-- Tracked Android test source now contains 20 shared design-system Compose tests, 6 profile Compose tests, 2 story Compose tests, 4 MFA JVM tests, 3 accessibility contrast JVM tests, 6 optimistic-feed JVM tests, 5 Reel-validation JVM tests and 6 sticker-catalog JVM tests: **52 methods across 8 Android test classes**. Tracked Supabase tests include the security integration test, rollback-only SQL invariants and the opt-in two-account social/messaging suite. These source tests have not run in CI because the GitHub runner fails before workflow steps.
+- Tracked Android test source now contains 20 shared design-system Compose tests, 6 profile Compose tests, 2 story Compose tests, 4 MFA JVM tests, 3 accessibility contrast JVM tests, 6 optimistic-feed JVM tests, 5 Reel-validation JVM tests, 6 sticker-catalog JVM tests and 6 Reel publish-lifecycle JVM tests: **58 methods across 9 Android test classes**. Tracked Supabase tests include the security integration test, rollback-only SQL invariants and the opt-in two-account social/messaging suite. These source tests have not run in CI because the GitHub runner fails before workflow steps.
 
 ### Latest verified build
 
@@ -555,6 +555,17 @@ Keep these unchecked until the owner or a designated tester actually exercises t
 - Added [docs/FEATURE_SCHEMA_GAPS.md](docs/FEATURE_SCHEMA_GAPS.md) from live Supabase metadata inspection. It records that scheduled posts, post mentions/check-ins, threaded comments, comment reactions/media, story reactions/replies/viewer lists, group polls and location pins lack server contracts. No fake UI controls or production DDL were added.
 
 **Key commits:** optimistic feed reducer `2561558d8ad75941f2216d797cef0dd4fb4360e4`, Home integration `06513d57849b942674e0c921841ba71049c0661f`, feed tests `88ffa52d87d2792843afe47c360cbd63c8c6fcb0`, recommendation explanation `176997986aef2bd0b1aa4ce65d172dc527c9eb9c`; local sticker catalogue `16b14b5abe5ee440a9c288589e022787733d2db8`, Chat picker `9f0f2416d58c94de748a7f9df28b75d0a5f96e10`, sticker tests `15c4bfceaef6316eba6bd448ac06c52c3895ce34`; story viewer retry `86ad41cd4501ff7945b32a7c24ef4ba1306afe93`, story UI tests `7892fe64fcab2aa3a59d79d9c1d5a066ec0d3f84`; Reel creator `9fe76517e3aa8f7a3069ba4ab8192f53f577565e`, Reels screen entry `2f060f539e6b32eb4832fbe040a812ad927f44a2`, validation `0bf8cdef87b6ab6eb4757db009405479a5922985`, validation tests `923f5216ce5c6224e1f5675b5df228a802546339`, Reels optimistic likes/pagination `84bbdb9b9acc9983f5b7bcef03b7f760d09910a2`, stable draft cleanup `f92e975bcba9344f3ac55a5ae2dd583d4166a195`; feature schema gaps `296f18f6cd038695f6f106bcb857f0e417e1978e`.
+
+
+### 5 December 2026 — Reel publish lifecycle and short-video dialog reliability
+
+- Extracted `publishNexoReelDraft` in `NexoReelCreator.kt` with injected create/upload/publish/discard operations. Failed or cancelled publication attempts to discard a created draft in a `NonCancellable` cleanup block. Cleanup errors are attached as suppressed exceptions and do not hide the original upload/publish/cancellation error.
+- Added `NexoReelPublishLifecycleTest.kt` with six JVM tests covering success/no discard, upload-failure cleanup, false publish result cleanup, draft-creation failure, cancellation cleanup/rethrow and cleanup-failure suppression.
+- Replaced the three short-video dialog Toast messages (chat share, feed repost, video report) with in-dialog success status messages; duplicate submission is disabled once successful.
+- Hardened short-video comment loading/submission, share conversation discovery, share/repost submission and report submission against thrown exceptions and coroutine cancellation. Each flow uses a `finally` block to reset loading/sending state.
+- Removed stale Android Toast/Material button imports from the short-video dialog file.
+
+**Commits:** Reel lifecycle coordinator `4b16ded07e5fb2473cdebe6c1e5803338d7f599d`; preserve original error during failed cleanup `7f7cee9840bad5158ea7d4f47093d088c29147cd`; six lifecycle tests `90fb9dd56244bef8598b2fc3d75ef1ede061e7a4`; short-video status feedback `abb9539066937591449acf5ca4160bdb91bb56c7`; cancellation-safe comment/share/report flows `17f89c141df1843c81ccc9cf7530bbf05dbee6f4`.
 
 ### Verification boundary
 
