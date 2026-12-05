@@ -109,18 +109,16 @@ fun NexoProfileTimeline(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            OutlinedButton(
+            NexoOutlinedActionButton(
+                text = "Refresh",
                 onClick = { scope.launch { loadPosts(refresh = true) } },
-                enabled = !isLoading && !isLoadingMore
-            ) {
-                Icon(Icons.Default.Refresh, contentDescription = null)
-                Spacer(Modifier.size(5.dp))
-                Text("Refresh")
-            }
+                enabled = !isLoading && !isLoadingMore,
+                leadingIcon = { Icon(Icons.Default.Refresh, contentDescription = null) }
+            )
         }
 
         if (isLoading && posts.isEmpty()) {
-            Card(modifier = Modifier.fillMaxWidth()) {
+            NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(22.dp),
                     horizontalArrangement = Arrangement.Center,
@@ -167,12 +165,11 @@ fun NexoProfileTimeline(
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodyMedium
                     )
-                    OutlinedButton(
+                    NexoOutlinedActionButton(
+                        text = "Try again",
                         onClick = { scope.launch { loadPosts(refresh = posts.isEmpty()) } },
                         enabled = !isLoading && !isLoadingMore
-                    ) {
-                        Text("Try again")
-                    }
+                    )
                 }
             }
         }
@@ -252,17 +249,13 @@ fun NexoProfileTimeline(
         }
 
         if (hasMore && posts.isNotEmpty()) {
-            Button(
+            NexoPrimaryButton(
+                text = if (isLoadingMore) "Loading…" else "Load more posts",
                 onClick = { scope.launch { loadPosts(refresh = false) } },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !isLoading && !isLoadingMore
-            ) {
-                if (isLoadingMore) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.size(8.dp))
-                }
-                Text(if (isLoadingMore) "Loading…" else "Load more posts")
-            }
+                enabled = !isLoading && !isLoadingMore,
+                loading = isLoadingMore
+            )
         }
     }
 }
