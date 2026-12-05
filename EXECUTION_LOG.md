@@ -747,3 +747,12 @@ Checked the latest four runs after Build #771:
 - Added a dedicated load-attempt state so retry re-runs the existing profile, profile-photo and cover-photo loading sequence. Kept upload, crop, save, navigation and privacy behavior unchanged.
 - Source commit: `488523184f986373eeb1377330043ff954ec511a`.
 - **Verification:** source-level review only. Current-main Gradle/JVM/Compose/APK verification remains pending due to the Actions runner-allocation failures recorded below.
+
+
+### 6 December 2026 — Chat media loading and retry consistency
+
+- Replaced the voice-message attachment's raw loading spinner with the shared accessible NEXO media-loading placeholder.
+- Added a retry action for failed message-gallery signed-URL resolution. Retry resets the transient preview state and re-runs the existing authorization-filtered signed-URL request; the Open action remains disabled until a URL is available.
+- Preserved attachment access checks, media metadata, player lifecycle and existing message-image retry behavior.
+- Source commit: `194d73520c495a8b3eb18d213ec5d41104e7b93f`.
+- **Verification:** source-level review only; current-main Gradle/JVM/Compose/APK verification remains pending.
