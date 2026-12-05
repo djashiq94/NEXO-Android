@@ -144,9 +144,7 @@ fun NexoProfileFeaturedSection(
         }
 
         if (isLoading && featuredItems.isEmpty()) {
-            Row(Modifier.fillMaxWidth().padding(NexoSpacing.sm), horizontalArrangement = Arrangement.Center) {
-                CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-            }
+            NexoLoadingState(message = "Loading featured items…")
         } else if (featuredItems.isEmpty()) {
             NexoSurfaceCard(Modifier.fillMaxWidth()) {
                 Column(
@@ -236,21 +234,14 @@ fun NexoProfileFeaturedSection(
         }
 
         if (errorMessage != null) {
-            Text(
-                errorMessage.orEmpty(),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall
-            )
-            NexoTextButton(
-                enabled = !isLoading && !isLoadingCandidates,
-                onClick = {
+            NexoErrorState(
+                message = errorMessage.orEmpty(),
+                onRetry = {
                     scope.launch {
                         if (isManaging) refreshCandidates() else refreshFeatured()
                     }
                 }
-            ) {
-                Text("Try again")
-            }
+            )
         }
     }
 
