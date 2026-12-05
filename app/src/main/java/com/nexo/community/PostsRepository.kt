@@ -3,8 +3,12 @@ package com.nexo.community
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.storage.storage
+import io.github.jan.supabase.storage.createOrContinueUpload
 import io.ktor.http.ContentType
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
+import java.io.File
+import java.io.FileOutputStream
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.util.UUID
@@ -236,6 +240,30 @@ data class NexoFeedCursorRow(
         recommendationReason = recommendationReason,
         isSuggested = isSuggested
     )
+}
+
+private suspend fun uploadNexoMediaResumable(
+    bucketName: String,
+    storagePath: String,
+    mimeType: String,
+    bytes: ByteArray,
+    tempPrefix: String
+) {
+    val tempFile = File.createTempFile(tempPrefix, ".upload", java.io.File(System.getProperty("java.io.tmpdir")))
+    try {
+        FileOutputStream(tempFile).use { output ->
+            output.write(bytes)
+            output.flush()
+        }
+        val bucket = NexoSupabase.client.storage.from(bucketName)
+        val upload = bucket.resumable.createOrContinueUpload(storagePath, tempFile) {
+            contentType = ContentType.parse(mimeType)
+        }
+        upload.startOrResumeUploading()
+        upload.stateFlow.first { it.isDone }
+    } finally {
+        tempFile.delete()
+    }
 }
 
 object PostsRepository {
@@ -645,12 +673,13 @@ object PostsRepository {
             storagePath = "$userId/$postId/$commentId/${UUID.randomUUID()}_$safeName"
 
             try {
-                NexoSupabase.client.storage.from("nexo-comment-media").upload(
-                    path = storagePath!!,
-                    data = media.bytes
-                ) {
-                    contentType = ContentType.parse(media.mimeType)
-                }
+                uploadNexoMediaResumable(
+                    bucketName = "nexo-comment-media",
+                    storagePath = storagePath!!,
+                    mimeType = media.mimeType,
+                    bytes = media.bytes,
+                    tempPrefix = "nexo_comment_"
+                )
                 NexoSupabase.client.postgrest.rpc(
                     function = "nexo_posts_register_comment_attachment",
                     parameters = buildJsonObject {
@@ -996,12 +1025,13 @@ object PostsRepository {
                 .ifBlank { "media" }
             val storagePath = "$userId/$postId/${UUID.randomUUID()}_$safeName"
 
-            NexoSupabase.client.storage.from("nexo-post-media").upload(
-                path = storagePath,
-                data = bytes
-            ) {
-                contentType = ContentType.parse(mimeType)
-            }
+            uploadNexoMediaResumable(
+                bucketName = "nexo-post-media",
+                storagePath = storagePath,
+                mimeType = mimeType,
+                bytes = bytes,
+                tempPrefix = "nexo_post_"
+            )
 
             try {
                 NexoSupabase.client.postgrest.rpc(
