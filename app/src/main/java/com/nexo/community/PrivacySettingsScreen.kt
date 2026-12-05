@@ -195,7 +195,9 @@ fun PrivacySettingsScreen(
         } else if (privacy == null) {
             NexoErrorState(
                 message = errorMessage ?: "Privacy settings could not be loaded.",
-                onRetry = { scope.launch { refreshPrivacySettings() } }
+                onRetry = {
+                    if (!loading) scope.launch { refreshPrivacySettings() }
+                }
             )
         } else {
             val current = privacy!!
