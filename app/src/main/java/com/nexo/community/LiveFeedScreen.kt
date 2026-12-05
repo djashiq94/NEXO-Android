@@ -888,6 +888,7 @@ fun LivePostCard(
     )
     var commentDialog by remember(post.postId) { mutableStateOf(false) }
     var commentDraft by remember(post.postId) { mutableStateOf("") }
+    var replyingToComment by remember(post.postId) { mutableStateOf<NexoPostComment?>(null) }
     var comments by remember(post.postId) { mutableStateOf(emptyList<NexoPostComment>()) }
     var commentsLoading by remember(post.postId) { mutableStateOf(false) }
     var commentsError by remember(post.postId) { mutableStateOf<String?>(null) }
@@ -1593,7 +1594,11 @@ fun LivePostCard(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             items(comments, key = { it.commentId }) { comment ->
-                                Column(Modifier.fillMaxWidth()) {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(
+                                        start = if (comment.parentCommentId != null) 24.dp else 0.dp
+                                    )
+                                ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
                                             comment.authorName.ifBlank { "NEXO member" } +
@@ -1684,15 +1689,37 @@ fun LivePostCard(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
+                                    if (comment.parentCommentId == null) {
+                                        NexoTextButton(
+                                            onClick = { replyingToComment = comment },
+                                            enabled = !submittingComment
+                                        ) {
+                                            Text("Reply", style = MaterialTheme.typography.labelMedium)
+                                        }
+                                    }
                                 }
                             }
+                        }
+                    }
+                    replyingToComment?.let { parent ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "Replying to ${parent.authorName.ifBlank { "NEXO member" }}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.weight(1f)
+                            )
+                            NexoTextButton(
+                                onClick = { replyingToComment = null },
+                                enabled = !submittingComment
+                            ) { Text("Cancel") }
                         }
                     }
                     OutlinedTextField(
                         value = commentDraft,
                         onValueChange = { commentDraft = it.take(2000) },
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("Write a comment…") },
+                        placeholder = { Text(if (replyingToComment == null) "Write a comment…" else "Write a reply…") },
                         minLines = 2,
                         maxLines = 4,
                         enabled = !submittingComment
@@ -1707,9 +1734,19 @@ fun LivePostCard(
                         scope.launch {
                             submittingComment = true
                             commentsError = null
-                            val result = onComment(body)
+                            val replyTarget = replyingToComment
+                            val result = if (replyTarget != null) {
+                                PostsRepository.addCommentReply(
+                                    postId = post.postId,
+                                    parentCommentId = replyTarget.commentId,
+                                    body = body
+                                )
+                            } else {
+                                onComment(body)
+                            }
                             if (result.isSuccess) {
                                 commentDraft = ""
+                                replyingToComment = null
                                 val refreshed = PostsRepository.loadComments(post.postId)
                                 if (refreshed.isSuccess) comments = refreshed.getOrDefault(emptyList())
                                 else commentsError = refreshed.exceptionOrNull()?.message ?: "Comment was added, but the list could not refresh."
@@ -1721,7 +1758,7 @@ fun LivePostCard(
                     }
                 ) {
                     if (submittingComment) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                    else Text("Comment")
+                    else Text(if (replyingToComment == null) "Comment" else "Reply")
                 }
             },
             dismissButton = {
