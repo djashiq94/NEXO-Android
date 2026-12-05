@@ -34,7 +34,12 @@ data class NexoStoryRow(
     @SerialName("created_at") val createdAt: String,
     @SerialName("expires_at") val expiresAt: String,
     @SerialName("viewed_by_me") val viewedByMe: Boolean = false,
-    @SerialName("view_count") val viewCount: Long = 0L
+    @SerialName("view_count") val viewCount: Long = 0L,
+    @SerialName("shared_post_id") val sharedPostId: String? = null,
+    @SerialName("shared_post_author_name") val sharedPostAuthorName: String? = null,
+    @SerialName("shared_post_content") val sharedPostContent: String? = null,
+    @SerialName("shared_post_created_at") val sharedPostCreatedAt: String? = null,
+    @SerialName("shared_post_visibility") val sharedPostVisibility: String? = null
 )
 
 object StoriesRepository {
@@ -169,6 +174,27 @@ object StoriesRepository {
         } finally {
             temp.delete()
         }
+    }
+
+    suspend fun createPostShareStory(
+        postId: String,
+        caption: String,
+        visibility: String
+    ): String {
+        require(postId.isNotBlank()) { "The original post is unavailable." }
+        require(caption.length <= 1000) { "Story captions can contain up to 1,000 characters." }
+        require(visibility in setOf("public", "friends", "followers")) {
+            "Choose a valid story audience."
+        }
+        require(currentUserId() != null) { "Please sign in again." }
+        return NexoSupabase.client.postgrest.rpc(
+            "nexo_stories_create_post_share",
+            buildJsonObject {
+                put("p_post_id", postId)
+                put("p_caption", caption.trim())
+                put("p_visibility", visibility)
+            }
+        ).decodeAs<String>()
     }
 
     suspend fun getSignedMediaUrl(path: String): String {
