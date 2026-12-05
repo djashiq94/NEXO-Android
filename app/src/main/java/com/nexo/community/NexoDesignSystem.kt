@@ -419,6 +419,33 @@ fun NexoOutlinedActionButton(
     }
 }
 
+/** Shared text-button treatment with the full Material content slot for dialog and inline actions. */
+@Composable
+fun NexoTextButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    shape: Shape = MaterialTheme.shapes.medium,
+    colors: androidx.compose.material3.ButtonColors = ButtonDefaults.textButtonColors(),
+    contentPadding: PaddingValues = PaddingValues(
+        horizontal = NexoSpacing.md,
+        vertical = NexoSpacing.xs
+    ),
+    interactionSource: androidx.compose.foundation.interaction.MutableInteractionSource? = null,
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit
+) {
+    TextButton(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        shape = shape,
+        colors = colors,
+        contentPadding = contentPadding,
+        interactionSource = interactionSource,
+        content = content
+    )
+}
+
 /** Lightweight text action for toolbar, inline and dialog actions. */
 @Composable
 fun NexoTextActionButton(
