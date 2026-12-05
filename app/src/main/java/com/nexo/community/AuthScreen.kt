@@ -829,30 +829,22 @@ fun AuthScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    Button(
+                    NexoPrimaryButton(
+                        text = "Log In",
                         onClick = { loginAccount() },
                         modifier = Modifier.fillMaxWidth(),
-                        enabled = !isLoading
-                    ) {
-                        if (isLoading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.height(20.dp),
-                                strokeWidth = 2.dp
-                            )
-                        } else {
-                            Text("Log In")
-                        }
-                    }
+                        enabled = !isLoading,
+                        loading = isLoading
+                    )
 
                     if (savedAccounts.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedButton(
+                        NexoOutlinedActionButton(
+                            text = "Use a saved account",
                             onClick = { showSavedAccountsDialog = true },
                             modifier = Modifier.fillMaxWidth(),
                             enabled = !isLoading
-                        ) {
-                            Text("Use a saved account")
-                        }
+                        )
                     }
 
                     if (showSavedAccountsDialog) {
@@ -862,7 +854,7 @@ fun AuthScreen(
                             text = {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     savedAccounts.forEach { account ->
-                                        OutlinedButton(
+                                        NexoOutlinedButton(
                                             onClick = {
                                                 showSavedAccountsDialog = false
                                                 onSwitchSavedAccount(account.slotId)
@@ -1081,18 +1073,15 @@ fun AuthScreen(
 
                             Spacer(modifier = Modifier.height(8.dp))
 
-                            OutlinedButton(
+                            NexoOutlinedActionButton(
+                                text = "${selectedCountry?.name ?: "Select country"} " +
+                                    "(${selectedCountry?.callingCode ?: ""})",
                                 onClick = {
                                     countrySearch = ""
                                     countryDialogOpen = true
                                 },
                                 modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    "${selectedCountry?.name ?: "Select country"} " +
-                                        "(${selectedCountry?.callingCode ?: ""})"
-                                )
-                            }
+                            )
 
                             Spacer(modifier = Modifier.height(12.dp))
 
@@ -1253,7 +1242,7 @@ fun AuthScreen(
                             }
 
                             Spacer(modifier = Modifier.height(20.dp))
-                            Divider()
+                            NexoDivider()
                             Spacer(modifier = Modifier.height(12.dp))
 
                             Text(
@@ -1273,7 +1262,7 @@ fun AuthScreen(
                             )
 
                             Spacer(modifier = Modifier.height(20.dp))
-                            Divider()
+                            NexoDivider()
                             Spacer(modifier = Modifier.height(16.dp))
 
                             Text(
@@ -1351,27 +1340,31 @@ fun AuthScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         if (registrationStep > 1) {
-                            OutlinedButton(
+                            NexoOutlinedActionButton(
+                                text = "Back",
                                 onClick = {
                                     registrationStep--
                                     message = ""
                                 },
                                 modifier = Modifier.weight(1f),
                                 enabled = !isLoading
-                            ) {
-                                Text("Back")
-                            }
+                            )
                         }
 
-                        Button(
+                        NexoPrimaryButton(
+                            text = if (registrationStep == 4) {
+                                "Create Account"
+                            } else if (registrationStep == 2) {
+                                "Check & Continue"
+                            } else {
+                                "Continue"
+                            },
                             onClick = {
                                 when {
                                     registrationStep == 2 -> {
                                         if (validateCurrentStep()) {
                                             scope.launch {
-                                                val available =
-                                                    performAvailabilityCheck()
-
+                                                val available = performAvailabilityCheck()
                                                 if (available) {
                                                     registrationStep = 3
                                                     message = ""
@@ -1387,31 +1380,13 @@ fun AuthScreen(
                                         }
                                     }
 
-                                    else -> {
-                                        registerAccount()
-                                    }
+                                    else -> registerAccount()
                                 }
                             },
                             modifier = Modifier.weight(1f),
-                            enabled = !isLoading
-                        ) {
-                            if (isLoading) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.height(20.dp),
-                                    strokeWidth = 2.dp
-                                )
-                            } else {
-                                Text(
-                                    if (registrationStep == 4) {
-                                        "Create Account"
-                                    } else if (registrationStep == 2) {
-                                        "Check & Continue"
-                                    } else {
-                                        "Continue"
-                                    }
-                                )
-                            }
-                        }
+                            enabled = !isLoading,
+                            loading = isLoading
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -1533,7 +1508,7 @@ fun AuthScreen(
                                 )
                             }
 
-                            Divider()
+                            NexoDivider()
                         }
 
                         if (filteredCountries.isEmpty()) {
@@ -1640,20 +1615,13 @@ private fun ForgotPasswordScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            Button(
+            NexoPrimaryButton(
+                text = "Send Recovery Link",
                 onClick = onSendRecovery,
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !isLoading
-            ) {
-                if (isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.height(20.dp),
-                        strokeWidth = 2.dp
-                    )
-                } else {
-                    Text("Send Recovery Link")
-                }
-            }
+                enabled = !isLoading,
+                loading = isLoading
+            )
 
             if (message.isNotBlank()) {
                 Spacer(modifier = Modifier.height(20.dp))
