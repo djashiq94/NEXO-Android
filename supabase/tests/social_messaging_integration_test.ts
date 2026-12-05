@@ -114,7 +114,9 @@ Deno.test({
     let accountA: TestAccount | null = null;
     let accountB: TestAccount | null = null;
     let conversationId: string | null = null;
+    let profilePrivacySnapshot: { profile_visibility: string; profile_locked: boolean } | null = null;
     const ownedMessages: Array<{ client: TestClient; id: string }> = [];
+    const ownedPosts: Array<{ client: TestClient; id: string }> = [];
     const runTag = "nexo-social-" + crypto.randomUUID();
 
     try {
@@ -125,6 +127,69 @@ Deno.test({
 
       assert(a.userId !== b.userId, "The two integration-test credentials must belong to different users.");
       await resetPair(a, b);
+
+      // Profile-lock regression: a public profile and public post must still be
+      // hidden from a non-friend when the owner enables profile lock.
+      const privacyBefore = await a.client
+        .from("profile_privacy")
+        .select("profile_visibility,profile_locked")
+        .eq("user_id", a.userId)
+        .single();
+      assert(
+        !privacyBefore.error && privacyBefore.data,
+        "Could not snapshot Account A's profile privacy before the profile-lock test.",
+      );
+      profilePrivacySnapshot = {
+        profile_visibility: privacyBefore.data.profile_visibility,
+        profile_locked: privacyBefore.data.profile_locked,
+      };
+
+      const lockEnabled = await a.client
+        .from("profile_privacy")
+        .update({ profile_visibility: "public", profile_locked: true })
+        .eq("user_id", a.userId)
+        .select("user_id")
+        .single();
+      assert(!lockEnabled.error && lockEnabled.data, "Could not enable profile lock on the dedicated test account.");
+
+      const profileLockPostId = await rpc<string>(
+        a.client,
+        "nexo_posts_create",
+        {
+          p_content: runTag + " temporary profile-lock regression post",
+          p_visibility: "public",
+        },
+      );
+      ownedPosts.push({ client: a.client, id: profileLockPostId });
+
+      const lockedMemberProfile = await rpc<Array<{ can_view_profile_details: boolean }>>(
+        b.client,
+        "nexo_get_member_profile",
+        { p_member_user_id: a.userId },
+      );
+      assert(
+        lockedMemberProfile.length === 1 && lockedMemberProfile[0].can_view_profile_details === false,
+        "The non-friend unexpectedly received profile details while the profile was locked.",
+      );
+
+      const lockedTimeline = await rpc<Array<{ post_id: string }>>(
+        b.client,
+        "nexo_posts_get_member_profile",
+        { p_member_user_id: a.userId, p_limit: 20, p_offset: 0 },
+      );
+      assert(
+        !lockedTimeline.some((post) => post.post_id === profileLockPostId),
+        "A non-friend could read a public profile timeline post while profile lock was enabled.",
+      );
+
+      const restoredPrivacy = await a.client
+        .from("profile_privacy")
+        .update(profilePrivacySnapshot)
+        .eq("user_id", a.userId)
+        .select("user_id")
+        .single();
+      assert(!restoredPrivacy.error && restoredPrivacy.data, "Could not restore Account A's original profile privacy.");
+      profilePrivacySnapshot = null;
 
       const sentRequest = await rpc<RelationshipAction>(
         a.client,
@@ -300,7 +365,16 @@ Deno.test({
       assert(Boolean(restrictedSend.error), "A restricted non-friend unexpectedly sent a private message.");
       await rpc(a.client, "nexo_unrestrict_user", { p_restricted_user_id: b.userId });
     } finally {
+      if (accountA && profilePrivacySnapshot) {
+        await accountA.client
+          .from("profile_privacy")
+          .update(profilePrivacySnapshot)
+          .eq("user_id", accountA.userId);
+      }
       if (accountA && accountB) {
+        for (const post of ownedPosts) {
+          await safeRpc(post.client, "nexo_posts_delete", { p_post_id: post.id });
+        }
         if (conversationId) {
           await safeRpc(accountA.client, "nexo_messaging_set_disappearing_timer", {
             p_conversation_id: conversationId,
