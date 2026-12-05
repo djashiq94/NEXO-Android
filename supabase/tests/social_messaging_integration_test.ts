@@ -534,6 +534,39 @@ Deno.test({
         "A client could directly read private comment-reaction rows instead of using the aggregate RPC.",
       );
 
+      const replyReaction = await rpc<CommentReactionState[]>(
+        b.client,
+        "nexo_posts_toggle_comment_reaction",
+        { p_comment_id: replyCommentId, p_reaction: "care" },
+      );
+      assert(
+        replyReaction.length === 1 && replyReaction[0].reaction_count === 1,
+        "Account B could not react to its own threaded reply.",
+      );
+      const deletedReply = await rpc<boolean>(
+        a.client,
+        "nexo_posts_delete_comment",
+        { p_comment_id: replyCommentId },
+      );
+      assert(deletedReply, "The post owner could not delete a reply for lifecycle cleanup testing.");
+      const deletedReplySummary = await rpc<CommentReactionState[]>(
+        a.client,
+        "nexo_posts_get_comment_reaction_summaries",
+        { p_comment_ids: [replyCommentId] },
+      );
+      assert(
+        deletedReplySummary.length === 0,
+        "A soft-deleted comment remained eligible for reaction-summary reads.",
+      );
+      const reactToDeletedReply = await b.client.rpc(
+        "nexo_posts_toggle_comment_reaction",
+        { p_comment_id: replyCommentId, p_reaction: "care" },
+      );
+      assert(
+        Boolean(reactToDeletedReply.error),
+        "A reaction could be added after the comment was deleted.",
+      );
+
       if (pinnedPostSnapshot) {
         await rpc(a.client, "nexo_profile_pin_post", { p_post_id: pinnedPostSnapshot });
       } else {
