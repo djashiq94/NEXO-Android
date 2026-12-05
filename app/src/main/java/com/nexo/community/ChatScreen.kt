@@ -1046,6 +1046,8 @@ fun ChatScreen(
                         messageReceipts[receipt.messageId] = receipt
                     }
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             // Receipt loading must never interrupt messaging.
         }
@@ -1307,6 +1309,8 @@ fun ChatScreen(
                             "Attachment could not be sent. Please try again."
                         )
                     }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (e: Exception) {
                     errorMessage = safeError(
                         e.message,
@@ -1372,6 +1376,8 @@ fun ChatScreen(
                         if (albums.success) conversationAlbums = albums.data.orEmpty()
                         statusMessage = "Media added to album."
                     } else errorMessage = safeError(result.error, "Media could not be added.")
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (e: Exception) {
                     errorMessage = safeError(e.message, "Media could not be added.")
                 } finally {
@@ -1502,6 +1508,8 @@ fun ChatScreen(
                 } else {
                     errorMessage = safeError(result.error, "Voice message could not be sent. Please try again.")
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 errorMessage = safeError(e.message, "Voice message could not be sent. Please try again.")
             } finally {
@@ -2607,6 +2615,8 @@ fun ChatScreen(
                                                                         )
                                                                     }
                                                                 }
+                                                            } catch (cancelled: CancellationException) {
+                                                                throw cancelled
                                                             } catch (_: Exception) {
                                                                 errorMessage = "Available conversations could not be loaded. Please try again."
                                                             } finally {
@@ -3080,6 +3090,8 @@ fun ChatScreen(
                                         "Message could not be sent. Please try again."
                                     )
                                 }
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
                             } catch (_: Exception) {
                                 errorMessage =
                                     "Message could not be sent. Please try again."
@@ -3194,6 +3206,8 @@ fun ChatScreen(
                                                             "Sticker could not be sent. Please try again."
                                                         )
                                                     }
+                                                } catch (cancelled: CancellationException) {
+                                                    throw cancelled
                                                 } catch (_: Exception) {
                                                     errorMessage = "Sticker could not be sent. Please try again."
                                                 } finally {
@@ -3483,6 +3497,8 @@ fun ChatScreen(
                                     } else {
                                         errorMessage = safeError(result.error, "Report could not be submitted. Please try again.")
                                     }
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
                                 } catch (_: Exception) {
                                     errorMessage = "Report could not be submitted. Please try again."
                                 } finally {
@@ -3564,6 +3580,8 @@ fun ChatScreen(
                                                                 "Message could not be forwarded. Please try again."
                                                             )
                                                         }
+                                                    } catch (cancelled: CancellationException) {
+                                                        throw cancelled
                                                     } catch (_: Exception) {
                                                         errorMessage = "Message could not be forwarded. Please try again."
                                                     } finally {
