@@ -933,51 +933,26 @@ private fun NexoApp(
                     topBar = {
                         if (
                             selectedConversationId == null &&
+                            selectedMemberUserId == null &&
                             legalDocument == null &&
                             !editingPrivacySettings
                         ) {
-                            CenterAlignedTopAppBar(
-                                title = {
-                                    Text(
-                                        "NEXO",
-                                        style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.ExtraBold
+                            NexoTopBar(
+                                notificationUnreadCount = notificationUnreadCount,
+                                onOpenMenu = { coroutineScope.launch { drawerState.open() } },
+                                onSearch = {
+                                    val actionId = NexoDiagnostics.beginAction("TopBar", "Search")
+                                    NexoDiagnostics.actionResult(
+                                        actionId,
+                                        "navigated",
+                                        "destination=Discover"
                                     )
+                                    selected = Tab.Discover
+                                    editingProfile = false
+                                    editingPrivacySettings = false
+                                    selectedMemberUserId = null
                                 },
-                                navigationIcon = {
-                                    IconButton(
-                                        onClick = { coroutineScope.launch { drawerState.open() } }
-                                    ) {
-                                        Icon(Icons.Default.Menu, contentDescription = "Open navigation")
-                                    }
-                                },
-                                actions = {
-                                    IconButton(onClick = { navigateToTab(Tab.Discover) }) {
-                                        Icon(Icons.Default.Search, contentDescription = "Search NEXO")
-                                    }
-                                    IconButton(onClick = { navigateToTab(Tab.Messages) }) {
-                                        Icon(Icons.Default.Chat, contentDescription = "Messages")
-                                    }
-                                    BadgedBox(
-                                        badge = {
-                                            if (notificationUnreadCount > 0L) {
-                                                Badge {
-                                                    Text(
-                                                        if (notificationUnreadCount > 99L) "99+"
-                                                        else notificationUnreadCount.toString()
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    ) {
-                                        IconButton(onClick = { navigateToTab(Tab.Notifications) }) {
-                                            Icon(Icons.Default.Notifications, contentDescription = "Notifications")
-                                        }
-                                    }
-                                },
-                                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                                    containerColor = MaterialTheme.colorScheme.surface
-                                )
+                                onNavigate = navigateToTab
                             )
                         }
                     },
@@ -1139,20 +1114,6 @@ private fun NexoApp(
                             )
 
                         } else {
-
-                            NexoTopBar(
-                                notificationUnreadCount = notificationUnreadCount,
-                                onOpenMenu = { coroutineScope.launch { drawerState.open() } },
-                                onSearch = {
-                                    val actionId = NexoDiagnostics.beginAction("TopBar", "Search")
-                                    NexoDiagnostics.actionResult(actionId, "navigated", "destination=Discover")
-                                    selected = Tab.Discover
-                                    editingProfile = false
-                                    editingPrivacySettings = false
-                                    selectedMemberUserId = null
-                                },
-                                onNavigate = navigateToTab
-                            )
 
                             when (selected) {
 
