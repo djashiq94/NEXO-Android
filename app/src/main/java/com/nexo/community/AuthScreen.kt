@@ -814,7 +814,7 @@ fun AuthScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End
                     ) {
-                        TextButton(
+                        NexoTextButton(
                             onClick = {
                                 recoveryIdentifier = loginEmail
                                 message = ""
@@ -878,7 +878,7 @@ fun AuthScreen(
                                 }
                             },
                             confirmButton = {
-                                TextButton(onClick = { showSavedAccountsDialog = false }) {
+                                NexoTextButton(onClick = { showSavedAccountsDialog = false }) {
                                     Text("Cancel")
                                 }
                             }
@@ -887,7 +887,7 @@ fun AuthScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    TextButton(
+                    NexoTextButton(
                         onClick = {
                             isLogin = false
                             registrationStep = 1
@@ -1416,7 +1416,7 @@ fun AuthScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    TextButton(
+                    NexoTextButton(
                         onClick = {
                             isLogin = true
                             registrationStep = 1
@@ -1548,7 +1548,7 @@ fun AuthScreen(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    TextButton(
+                    NexoTextButton(
                         onClick = {
                             countryDialogOpen = false
                             countrySearch = ""
@@ -1671,7 +1671,7 @@ private fun ForgotPasswordScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            TextButton(
+            NexoTextButton(
                 onClick = onBackToLogin,
                 enabled = !isLoading
             ) {
