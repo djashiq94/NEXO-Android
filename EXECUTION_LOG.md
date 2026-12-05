@@ -113,3 +113,31 @@ Checked the latest four runs after Build #771:
 - Acceptance instructions now require email-confirmed, active, distinct non-production Accounts A/B with no verified TOTP factors enrolled for this suite. The TOTP security integration test remains separate. These new test accounts are intentionally disposable because suite cleanup resets their pairwise relationship state.
 - Latest documentation update for this prerequisite clarification: `21203fb3d1d5a9d0a0c9eda17ed8a72fbae47a77`.
 - The Deno test is source-committed and wired into CI, but it has not been syntax/type-checked or executed by a runner. Do not mark it passed until the Actions runner is available and the required secrets are provisioned.
+
+## 5 December 2026 — E2EE architecture audit and Supabase security review
+
+### Completed (documentation/audit only)
+
+- Added `docs/E2EE_ARCHITECTURE.md` and linked it from README. It records the threat model, current Android/backend baseline, protocol/library selection gates, account/device identity, key verification, direct/group protocol lifecycle, message/attachment encryption, recovery, server authorization, implementation stages and security test matrix.
+- Android source audit confirms `NexoKeystoreCrypto` uses AES-GCM only to protect Supabase Auth sessions at rest via Android Keystore. The current `MessagingRepository`/Chat UI do not call E2EE/key RPCs or encrypt message bodies/attachments; the app Gradle dependencies contain no dedicated E2EE protocol library.
+- Read-only inspection of live Supabase project `ruerfdxpbywfyqtgzopi`:
+  - `user_encryption_keys`, `conversation_encryption_settings` and `conversation_key_envelopes` each contain 0 rows.
+  - All three have RLS enabled, no policies and no direct `anon`/`authenticated` SELECT/INSERT/UPDATE table privileges. Direct client table access is therefore currently default-denied; no grants/policies were added.
+  - `messages.body` remains a plaintext-capable text column; `message_attachments` holds ordinary Storage paths and media metadata. The read-only aggregate count at audit time found 23 messages with a non-null body and 5 attachment rows; no message content was selected or logged.
+  - Six live `SECURITY DEFINER` key-management functions exist. All six were confirmed `anon_execute=false`, `authenticated_execute=true`; definitions use an empty search path and apply auth/device/membership checks as appropriate. They provide groundwork only; they do not generate/verify client keys or encrypt message payloads. The key-registration RPC checks only key/algorithm string lengths and does not perform identity-key signature/proof-of-possession or algorithm allow-list validation; the revocation RPC does not itself rotate conversation epochs.
+  - These live tables/functions were not found in the tracked `supabase/migrations` tree, so treat the database/source migration history as drift to reconcile before changing them.
+- A Supabase Security Advisor snapshot reported 40 RLS-enabled/no-policy tables (INFO), 195 authenticated-callable `SECURITY DEFINER` functions (WARN), and Auth leaked-password protection disabled (WARN). These are project-wide linter signals, not proof that every function is vulnerable. The three E2EE tables were independently verified to have no direct client table privileges. The leaked-password protection finding is a separate unchecked auth-hardening item; it was not changed during this audit.
+- Documented protocol candidates for evaluation: Signal's asynchronous initial key agreement/Double Ratchet family for direct messages and IETF MLS (RFC 9420/RFC 9750) for groups; no library or protocol has been selected or installed. The libsignal repository itself states external use is unsupported, so any candidate needs licensing, maintenance, Java/Android, ABI and API-stability qualification before production use.
+- No production Supabase DDL, grants, policies, encryption flags, key rows, app message code or UI labels were changed.
+
+### Commits
+
+- E2EE architecture/audit scaffold: `3f007e50598446907601cab80fe539413d5520c6`.
+- Added project-wide Security Advisor findings: README `0d60b16462666d94396025ee2592d6a2d3b35018`, architecture doc `02c28bea64f68315fb213678384704609f98247b`.
+- Clarified key-registration validation limitation: `c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e`.
+
+### Verification boundaries
+
+- This was a read-only database audit plus documentation. No E2EE implementation, migration, key creation, table grant or policy change was deployed.
+- The E2EE implementation task remains unchecked. Next required work is a library/protocol qualification spike and migration-history reconciliation after Phase 1 build/device verification is restored.
+- The latest Android UI source remains unbuilt; live two-account social/messaging suite remains unexecuted because runs #948/#949 again failed before runner allocation. The latest verified APK remains Build #771 (`0.2.3+771`).
