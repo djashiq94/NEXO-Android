@@ -1,6 +1,9 @@
 package com.nexo.community
 
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertTrue
 import androidx.compose.material3.SnackbarHostState
@@ -210,6 +213,28 @@ class NexoDesignSystemUiTest {
 
         composeRule.onNodeWithContentDescription("Create post icon").assertIsDisplayed()
         composeRule.onNodeWithText("Create post").assertIsDisplayed()
+    }
+
+    @Test
+    fun responsiveWidthKeepsOuterSurfaceAndCentersBoundedContent() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                androidx.compose.foundation.layout.Box(
+                    modifier = Modifier
+                        .requiredWidth(1000.dp)
+                        .nexoResponsiveWidth(maxWidth = 600.dp)
+                ) {
+                    androidx.compose.foundation.layout.Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("responsive-inner-content")
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("responsive-inner-content")
+            .assertWidthIsEqualTo(600.dp)
     }
 
     @Test
