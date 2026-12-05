@@ -213,6 +213,17 @@ class NexoDesignSystemUiTest {
     }
 
     @Test
+    fun postSkeletonExposesAccessibleLoadingState() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoPostCardSkeleton(description = "Loading home feed post")
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Loading home feed post").assertIsDisplayed()
+    }
+
+    @Test
     fun listRowSkeletonExposesAccessibleLoadingSemantics() {
         composeRule.setContent {
             NexoTheme(darkMode = false) {
