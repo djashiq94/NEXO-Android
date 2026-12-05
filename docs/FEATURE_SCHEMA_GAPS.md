@@ -29,6 +29,7 @@
 | Comment photo/video/GIF attachments | Private `nexo-comment-media` bucket, `post_comment_attachments` metadata table, authenticated registration/read RPCs, author/post visibility checks, Storage RLS, short-lived signed URLs and deletion cleanup queue; the existing five-minute service-role worker is deployed at v9 | Live two-account/device acceptance, worker execution evidence, and UI support for multiple attachments per comment remain open |
 | Story post sharing | `stories.shared_post_id` references the original post with `ON DELETE CASCADE`; `nexo_stories_create_post_share` validates source access, and `nexo_stories_can_view`/`nexo_stories_feed` recheck original visibility, blocks and profile/privacy rules before returning a preview | Two-account live acceptance and current Android build verification remain pending |
 | Story reactions/replies | `story_reactions` stores one allowlisted reaction per member/story; `story_replies` stores private text replies. Authenticated RPCs re-check live story audience/block/expiry rules; only the owner and each sender can read replies. Reactions/replies notify the owner through `nexo_notifications_record` | Live two-account/notification delivery acceptance and current Android build remain pending; owner-only viewer list, reply moderation and media replies remain open |
+| Story Highlights | No dedicated Highlight collection/item tables or RPCs exist. A design contract specifies independent media copies, audience intersection, cover/order controls and retryable cleanup; see [STORY_HIGHLIGHTS_DESIGN.md](STORY_HIGHLIGHTS_DESIGN.md) | Blocked until migration-history drift is reconciled and the CLI-generated migration can be reviewed/replayed |
 | Story viewer list | `nexo_stories_get_viewers` returns paginated viewer identities only to the authenticated story owner, after rechecking story visibility/expiry; the viewer dialog is owner-only | Two-account live acceptance and current Android build remain pending; viewer-list privacy review and UI pagination acceptance remain open |
 | Story stickers/text overlays/media editing | Story stores a type, caption, media path and MIME type; no editable overlay/asset schema or media-processing pipeline found | Versioned overlay metadata or rendered asset pipeline, thumbnail/transcode processing and safe upload validation |
 | Group-chat polls | No poll, poll-option or vote table/RPC found | Group membership/role authorization, unique votes, close/edit rules and Realtime updates |
@@ -41,7 +42,7 @@ The current audit confirms `post_comment_reactions`, `post_comment_attachments` 
 
 1. **Post composition:** schema for activities, mentions, check-ins and scheduled publishing; then write/read RPCs, notifications, scheduling worker and privacy tests.
 2. **Comments:** one-level parent/reply relationship, seven-reaction backend/client flow, private photo/video/GIF attachment lifecycle, root-thread cursor pagination, comment reporting and a platform-admin-only Settings moderation panel are implemented. The Android composer currently supports one attachment per comment; the server supports up to four metadata rows. Remaining work is abuse/rate controls and live acceptance.
-3. **Stories:** post-share reference and original-post privacy rechecks are implemented. Remaining items: authorized viewer-list RPC, reactions/replies, response notifications, overlays and media processing; continue expiry/deletion and owner-only viewer review.
+3. **Stories:** post-share reference, reactions/replies, response notifications and owner-only viewer-list RPC are implemented in source/backend. Remaining items: Story Highlights, stickers/overlays/media editing and live acceptance. Highlights design is documented; do not apply schema changes until migration-history reconciliation is complete.
 4. **Chat extras:** group polls and location pins with clear expiry, member permissions and Realtime lifecycle.
 5. **Reels:** keep the current MP4-post compatibility path; add editing, thumbnail/audio/media processing and moderation only after their schema/provider dependencies are designed.
 
@@ -61,3 +62,10 @@ The current audit confirms `post_comment_reactions`, `post_comment_attachments` 
 - Retryable story media loading that does not block media when view tracking fails.
 - Searchable local sticker collections using the current text-message transport.
 - Basic Create Reel flow using an MP4 post attachment, selected audience and the existing draft/publish RPCs.
+
+
+## Story Highlights design and migration gate
+
+The first-release design is documented in [STORY_HIGHLIGHTS_DESIGN.md](STORY_HIGHLIGHTS_DESIGN.md). It preserves 24-hour Story expiry by copying eligible media into independent private Highlight objects, retains the source Story audience as a second authorization boundary, and queues removed Highlight media for retryable cleanup. No Story Highlights schema or Android UI has been implemented yet.
+
+On 5 December 2026, the connected project reported 110 migration records while the repository contained 109 migration files. 106 migration basenames matched after timestamp normalization; three tracked basenames had no exact live match and four live records had no exact tracked basename. The live records nexo_messaging_inbox_summaries and nexo_call_lifecycle_reliability are examples without exact tracked SQL files. Reconcile/recover this history before extending the social schema.
