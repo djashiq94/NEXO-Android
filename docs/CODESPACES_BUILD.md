@@ -37,6 +37,25 @@ The script runs Android JVM unit tests and builds the universal debug APK. Outpu
 
 In the VS Code Explorer, open the artifacts folder, use the file context menu, and choose **Download** to save the APK to the phone. Android may ask you to approve installation from the browser or file manager.
 
+## One-time signing setup for in-app updates
+
+The APK currently installed from this Codespace is signed with this Codespace's Android debug keystore. GitHub Actions must use that exact same certificate, or Android will reject an update and may require uninstalling the installed app.
+
+1. Keep the Codespace used to build the currently installed APK. Do not delete or recreate it before exporting its key.
+2. In its terminal, run:
+
+       bash ci/sync-debug-signing-key.sh
+
+3. The helper checks that `~/.android/debug.keystore` matches the APK built in this Codespace, then pipes the keystore directly into GitHub's repository Actions secret store as `NEXO_DEBUG_KEYSTORE_BASE64`. It does not print the keystore or commit it to the repository.
+4. If the helper reports a certificate mismatch, stop. Do not install another APK or uninstall NEXO; the key must be reconciled before the next release.
+5. After the secret is uploaded, the GitHub Actions workflow can build and publish updates using the same signing identity.
+
+The Actions workflow intentionally fails before APK packaging when this secret is missing. It no longer relies on a runner cache that could restore a different debug certificate.
+
+Codespaces builds are still development artifacts and are not published to the in-app updater. Install future releases from **NEXO → Settings → App updates** after a GitHub Actions run confirms both APK build success and successful Supabase update publication.
+
+Android version codes now use a UTC date-based sequence plus the monotonically increasing GitHub workflow run number. This keeps the next Actions release newer than the timestamp-versioned Codespaces APK already installed.
+
 ## Stop the codespace
 
 When finished, open https://github.com/codespaces, open the menu for the NEXO codespace, and choose **Stop**. Do not leave it running in the background.
