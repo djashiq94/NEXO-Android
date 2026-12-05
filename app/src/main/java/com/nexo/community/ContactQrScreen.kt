@@ -8,7 +8,6 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.graphics.Bitmap
 import android.util.Log
-import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -108,6 +107,7 @@ fun ContactQrActions(
     var loadingCode by remember { mutableStateOf(false) }
     var resolvingCode by remember { mutableStateOf(false) }
     var actionError by remember { mutableStateOf<String?>(null) }
+    var actionMessage by remember { mutableStateOf<String?>(null) }
 
     val qrBitmap = remember(myCode) {
         myCode?.let { ContactQrCodec.createBitmap(ContactQrCodec.payload(it)) }
@@ -219,7 +219,8 @@ fun ContactQrActions(
         clipboard.setPrimaryClip(
             ClipData.newPlainText("NEXO contact code", ContactQrCodec.payload(code))
         )
-        Toast.makeText(context, "NEXO contact code copied", Toast.LENGTH_SHORT).show()
+        actionError = null
+        actionMessage = "NEXO contact code copied"
     }
 
     NexoSurfaceCard(
@@ -279,6 +280,13 @@ fun ContactQrActions(
                 Text(
                     text = it,
                     color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            actionMessage?.let {
+                Text(
+                    text = it,
+                    color = MaterialTheme.colorScheme.primary,
                     style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -408,7 +416,8 @@ fun ContactQrActions(
                                 ContactQrRepository.revokeCode()
                                 myCode = null
                                 showMyCodeDialog = false
-                                Toast.makeText(context, "NEXO contact QR disabled", Toast.LENGTH_SHORT).show()
+                                actionError = null
+                                actionMessage = "NEXO contact QR disabled"
                             } catch (error: Exception) {
                                 actionError = "Unable to disable your contact code."
                                 Log.e("NEXO_QR", "Unable to revoke contact QR code.", error)
