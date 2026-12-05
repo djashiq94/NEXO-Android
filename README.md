@@ -395,7 +395,7 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Surface the backend-provided recommendation reason behind a "Why this post?" action, with links to existing Show more/Show less/Hide/Snooze controls.
   - [x] Add optimistic reaction/comment count updates, per-post in-flight guards, server reconciliation and rollback that does not overwrite newer refreshed state.
   - [x] Make feed and video-feed refresh/pagination loaders cancellation-safe and retryable after thrown exceptions; keep post ID deduplication during feed refresh.
-  - [ ] Replace current offset pagination with stable keyset/cursor pagination after adding and verifying a backward-compatible server RPC/index contract.
+  - [x] Replace Home offset pagination with authenticated server-issued keyset cursors across Recommended, Latest, Friends, Following and Favorites. The Recommended cursor carries a fixed ranking timestamp and complete ranking tuple; chronological scopes use (created_at, post_id). The live RPC is present with an empty search_path and authenticated-only EXECUTE (anon/PUBLIC denied), and the three cursor migrations are recorded as applied. JVM and two-account test sources exist; execution remains pending.
 - [ ] Add remaining Story creator/viewer features: stickers, text overlays and media editing.
   - [x] Make story photo/video media loading retryable, share the accessible media placeholder, and prevent view-tracking failures from blocking story display; keep deletion cancellation-safe.
   - [x] Add one-per-member story reactions (Like/Love/Haha/Wow/Sad/Angry), aggregate counts and the viewer's current selection through audience-checked authenticated RPCs.
@@ -417,6 +417,7 @@ Work chronologically through these phases. Existing implementation is checked on
 
 - [ ] Implement permanent profile Story Highlights with cover selection, ordering and audience controls. Design contract: [STORY_HIGHLIGHTS_DESIGN.md](docs/STORY_HIGHLIGHTS_DESIGN.md). **Blocked before schema/UI implementation:** reconcile Supabase migration history first; the live project and repository each have 110 migration entries, but only 35 match exact version/name; 74 mapped sources have version drift, one call-lifecycle source is missing, and one tracked posts_foundation file is unmatched. See docs/MIGRATION_RECONCILIATION.csv. Do not bypass this gate with direct remote DDL or client-only placeholders.
 - [ ] Add automated post/story media validation, upload retry/resume, thumbnail generation and retention cleanup.
+  - [x] Use Supabase resumable chunked uploads for Story media, post attachments and comment media. Post/comment transfer temp files are written only to the app cache and removed in a finally block; comment rollback and post upload cancellation propagation are preserved. Thumbnail generation, comprehensive automated validation and upload/retention acceptance remain open.
 - [ ] Add feed/story integration tests for audience visibility, blocked users, deleted media, expired stories and pagination.
   - [x] Add focused story viewer UI tests for media retry and non-blocking view-tracking failures. Full two-account audience/expiry integration acceptance remains pending.
 
