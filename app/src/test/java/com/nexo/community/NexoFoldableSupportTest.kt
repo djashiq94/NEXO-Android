@@ -1,5 +1,6 @@
 package com.nexo.community
 
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
