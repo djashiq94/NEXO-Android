@@ -184,11 +184,27 @@ jobs:
         run: |
           set -euo pipefail
           VERSION_DAY="$(date -u +%Y%m%d)"
-          VERSION_CODE="$((10#${VERSION_DAY} * 100 + GITHUB_RUN_NUMBER))"
-          if (( VERSION_CODE <= 0 || VERSION_CODE > 2100000000 )); then
-            echo "Calculated Android version code is outside the supported range: $VERSION_CODE" >&2
+          MANIFEST_URL="https://ruerfdxpbywfyqtgzopi.supabase.co/storage/v1/object/public/nexo-app-updates/latest.json"
+          MANIFEST_FILE="$(mktemp)"
+          trap 'rm -f "$MANIFEST_FILE"' EXIT
+          HTTP_STATUS="$(curl --silent --show-error --location --output "$MANIFEST_FILE" --write-out '%{http_code}' "$MANIFEST_URL?nocache=$(date +%s)")"
+          if [[ "$HTTP_STATUS" == "200" ]]; then
+            LATEST_VERSION_CODE="$(python3 -c 'import json,sys; print(int(json.load(open(sys.argv[1])).get("version_code", 0)))' "$MANIFEST_FILE")"
+          elif [[ "$HTTP_STATUS" == "404" ]]; then
+            LATEST_VERSION_CODE=0
+          else
+            echo "Could not read the current NEXO update manifest (HTTP $HTTP_STATUS)." >&2
             exit 1
           fi
+          VERSION_CODE="$(python3 - "$VERSION_DAY" "$GITHUB_RUN_NUMBER" "$LATEST_VERSION_CODE" <<'PY'
+          import sys
+          day, run_number, latest = map(int, sys.argv[1:])
+          version_code = max(day * 100 + run_number, latest + 1)
+          if version_code <= 0 or version_code > 2_100_000_000:
+              raise SystemExit(f"Android version code is outside the supported range: {version_code}")
+          print(version_code)
+          PY
+          )"
           VERSION_NAME="0.2.3+$GITHUB_RUN_NUMBER"
           echo "NEXO_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           echo "NEXO_VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
