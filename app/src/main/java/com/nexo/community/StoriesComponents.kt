@@ -56,7 +56,7 @@ fun NexoStoriesStrip(
         }.thenByDescending { it.value.firstOrNull()?.createdAt.orEmpty() }
     )
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -71,12 +71,12 @@ fun NexoStoriesStrip(
 
         if (loading && stories.isEmpty()) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(vertical = NexoSpacing.xs),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 CircularProgressIndicator(modifier = Modifier.size(17.dp), strokeWidth = 2.dp)
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(NexoSpacing.xs))
                 Text("Loading stories…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
@@ -108,7 +108,7 @@ fun NexoStoriesStrip(
                                     .size(42.dp)
                                     .clip(CircleShape)
                                     .background(MaterialTheme.colorScheme.primary)
-                                    .padding(8.dp),
+                                    .padding(NexoSpacing.xs),
                                 tint = Color.White
                             )
                         }
@@ -218,7 +218,7 @@ fun NexoStoriesStrip(
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopStart)
-                                .padding(8.dp)
+                                .padding(NexoSpacing.xs)
                                 .size(36.dp)
                                 .clip(CircleShape)
                                 .background(if (allViewed) Color.White.copy(alpha = .75f) else MaterialTheme.colorScheme.primary)
@@ -443,8 +443,8 @@ fun NexoStoryViewerDialog(
             tonalElevation = 6.dp
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier.fillMaxWidth().padding(NexoSpacing.md),
+                verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -531,7 +531,7 @@ fun NexoStoryViewerDialog(
                         else -> {
                             Text(
                                 story.caption,
-                                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                                modifier = Modifier.fillMaxWidth().padding(NexoSpacing.xl),
                                 color = Color.White,
                                 fontSize = 25.sp,
                                 fontWeight = FontWeight.SemiBold,
