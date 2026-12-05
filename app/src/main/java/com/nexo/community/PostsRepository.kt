@@ -340,7 +340,8 @@ object PostsRepository {
         scope: String = "all",
         limit: Int = 30,
         cursor: NexoFeedCursor? = null
-    ): Result<NexoFeedCursorPage> = runCatching {
+    ): Result<NexoFeedCursorPage> {
+        return try {
         requireUserId()
         require(scope in setOf("all", "latest", "friends", "following", "favorites")) {
             "Choose a valid feed."
@@ -387,11 +388,18 @@ object PostsRepository {
             }
         }
         val hydratedPosts = attachBackgroundStyles(rows.map(NexoFeedCursorRow::toPost))
-        NexoFeedCursorPage(
-            posts = hydratedPosts,
-            hasMore = rows.firstOrNull()?.pageHasMore ?: false,
-            nextCursor = nextCursor
+        Result.success(
+            NexoFeedCursorPage(
+                posts = hydratedPosts,
+                hasMore = rows.firstOrNull()?.pageHasMore ?: false,
+                nextCursor = nextCursor
+            )
         )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (exception: Exception) {
+            Result.failure(exception)
+        }
     }
 
     suspend fun loadFeed(
