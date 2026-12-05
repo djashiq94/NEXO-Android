@@ -163,6 +163,67 @@ data class NexoPostsResult(
     val error: String? = null
 )
 
+data class NexoFeedCursor(
+    val score: Double? = null,
+    val favoritePriority: Int? = null,
+    val feedbackPriority: Int? = null,
+    val createdAt: String,
+    val postId: String
+)
+
+data class NexoFeedCursorPage(
+    val posts: List<NexoPost>,
+    val hasMore: Boolean,
+    val nextCursor: NexoFeedCursor?
+)
+
+@Serializable
+data class NexoFeedCursorRow(
+    @SerialName("post_id") val postId: String,
+    @SerialName("author_id") val authorId: String,
+    @SerialName("author_name") val authorName: String = "",
+    val username: String? = null,
+    @SerialName("profile_photo_url") val profilePhotoUrl: String? = null,
+    val content: String,
+    val visibility: String,
+    @SerialName("created_at") val createdAt: String,
+    @SerialName("reaction_count") val reactionCount: Long = 0,
+    @SerialName("comment_count") val commentCount: Long = 0,
+    @SerialName("viewer_reaction") val viewerReaction: String? = null,
+    @SerialName("shared_post_id") val sharedPostId: String? = null,
+    @SerialName("shared_author_name") val sharedAuthorName: String? = null,
+    @SerialName("shared_content") val sharedContent: String? = null,
+    @SerialName("shared_created_at") val sharedCreatedAt: String? = null,
+    @SerialName("recommendation_reason") val recommendationReason: String? = null,
+    @SerialName("is_suggested") val isSuggested: Boolean = false,
+    @SerialName("page_has_more") val pageHasMore: Boolean = false,
+    @SerialName("next_cursor_score") val nextCursorScore: Double? = null,
+    @SerialName("next_cursor_favorite_priority") val nextCursorFavoritePriority: Int? = null,
+    @SerialName("next_cursor_feedback_priority") val nextCursorFeedbackPriority: Int? = null,
+    @SerialName("next_cursor_created_at") val nextCursorCreatedAt: String? = null,
+    @SerialName("next_cursor_post_id") val nextCursorPostId: String? = null
+) {
+    fun toPost() = NexoPost(
+        postId = postId,
+        authorId = authorId,
+        authorName = authorName,
+        username = username,
+        profilePhotoUrl = profilePhotoUrl,
+        content = content,
+        visibility = visibility,
+        createdAt = createdAt,
+        reactionCount = reactionCount,
+        commentCount = commentCount,
+        viewerReaction = viewerReaction,
+        sharedPostId = sharedPostId,
+        sharedAuthorName = sharedAuthorName,
+        sharedContent = sharedContent,
+        sharedCreatedAt = sharedCreatedAt,
+        recommendationReason = recommendationReason,
+        isSuggested = isSuggested
+    )
+}
+
 object PostsRepository {
     private fun requireUserId(): String =
         NexoSupabase.client.auth.currentUserOrNull()?.id
@@ -259,6 +320,71 @@ object PostsRepository {
                 error = e.message ?: "Unable to load this profile's posts."
             )
         }
+    }
+
+    suspend fun loadFeedCursor(
+        scope: String = "all",
+        limit: Int = 30,
+        cursor: NexoFeedCursor? = null
+    ): Result<NexoFeedCursorPage> = runCatching {
+        requireUserId()
+        require(scope in setOf("all", "latest", "friends", "following", "favorites")) {
+            "Choose a valid feed."
+        }
+        require(limit in 1..50) { "Choose a valid feed page size." }
+        if (cursor != null) {
+            require(cursor.createdAt.isNotBlank() && cursor.postId.isNotBlank()) {
+                "The feed continuation cursor is incomplete."
+            }
+            if (scope == "all") {
+                require(
+                    cursor.score != null &&
+                        cursor.favoritePriority in 0..1 &&
+                        cursor.feedbackPriority in 0..2
+                ) { "The recommended feed cursor is incomplete." }
+            } else {
+                require(
+                    cursor.score == null &&
+                        cursor.favoritePriority == null &&
+                        cursor.feedbackPriority == null
+                ) { "This feed scope expects a timestamp and post ID cursor only." }
+            }
+        }
+
+        val rows = NexoSupabase.client.postgrest.rpc(
+            function = "nexo_posts_get_feed_cursor",
+            parameters = buildJsonObject {
+                put("p_scope", scope)
+                put("p_limit", limit)
+                if (cursor != null) {
+                    put("p_after_created_at", cursor.createdAt)
+                    put("p_after_post_id", cursor.postId)
+                    cursor.score?.let { put("p_after_score", it) }
+                    cursor.favoritePriority?.let { put("p_after_favorite_priority", it) }
+                    cursor.feedbackPriority?.let { put("p_after_feedback_priority", it) }
+                }
+            }
+        ).decodeList<NexoFeedCursorRow>()
+
+        val nextCursor = rows.firstOrNull()?.let { row ->
+            row.nextCursorCreatedAt?.let { createdAt ->
+                row.nextCursorPostId?.let { postId ->
+                    NexoFeedCursor(
+                        score = row.nextCursorScore,
+                        favoritePriority = row.nextCursorFavoritePriority,
+                        feedbackPriority = row.nextCursorFeedbackPriority,
+                        createdAt = createdAt,
+                        postId = postId
+                    )
+                }
+            }
+        }
+        val hydratedPosts = attachBackgroundStyles(rows.map(NexoFeedCursorRow::toPost))
+        NexoFeedCursorPage(
+            posts = hydratedPosts,
+            hasMore = rows.firstOrNull()?.pageHasMore ?: false,
+            nextCursor = nextCursor
+        )
     }
 
     suspend fun loadFeed(
