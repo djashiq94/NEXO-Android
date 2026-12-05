@@ -211,8 +211,10 @@ fun GroupsScreen(
                                     Text(invitation.groupTitle, fontWeight = FontWeight.SemiBold)
                                     Text("You've been invited to join this group.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Button(
-                                            modifier = Modifier.weight(1f), enabled = !working,
+                                        NexoPrimaryButton(
+                                            text = "Accept",
+                                            modifier = Modifier.weight(1f),
+                                            enabled = !working,
                                             onClick = { scope.launch {
                                                 working = true
                                                 error = null
@@ -223,9 +225,11 @@ fun GroupsScreen(
                                                     error = e.message ?: "Could not accept invitation."
                                                 } finally { working = false }
                                             } }
-                                        ) { Text("Accept") }
-                                        OutlinedButton(
-                                            modifier = Modifier.weight(1f), enabled = !working,
+                                        )
+                                        NexoOutlinedActionButton(
+                                            text = "Decline",
+                                            modifier = Modifier.weight(1f),
+                                            enabled = !working,
                                             onClick = { scope.launch {
                                                 working = true
                                                 error = null
@@ -236,7 +240,7 @@ fun GroupsScreen(
                                                     error = e.message ?: "Could not decline invitation."
                                                 } finally { working = false }
                                             } }
-                                        ) { Text("Decline") }
+                                        )
                                     }
                                 }
                             }
@@ -398,13 +402,12 @@ private fun GroupManagementDialog(
                         minLines = 2,
                         enabled = !working
                     )
-                    OutlinedButton(
+                    NexoOutlinedActionButton(
+                        text = if (avatarPath == null) "Add group photo" else "Change group photo",
                         onClick = { avatarPicker.launch("image/*") },
                         enabled = !working,
                         modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(if (avatarPath == null) "Add group photo" else "Change group photo")
-                    }
+                    )
                     Text(
                         "Group photos are stored privately and are only accessible to active group members.",
                         style = MaterialTheme.typography.bodySmall,
@@ -474,7 +477,7 @@ private fun GroupManagementDialog(
                     Text("Invitation policy: ${if (invitePolicy == "all_members") "All members" else "Admins only"}", style = MaterialTheme.typography.bodySmall)
                 }
 
-                HorizontalDivider()
+                NexoDivider()
                 Text("Members (${members.size})", fontWeight = FontWeight.SemiBold)
                 if (loading) {
                     CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
@@ -531,7 +534,7 @@ private fun GroupManagementDialog(
                                     ) { Text("Remove", color = MaterialTheme.colorScheme.error) }
                                 }
                             }
-                            HorizontalDivider()
+                            NexoDivider()
                         }
                     }
                 }
