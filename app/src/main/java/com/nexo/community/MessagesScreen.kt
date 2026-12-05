@@ -467,7 +467,7 @@ fun MessagesScreen(
                             }
                         }
                     }
-                    HorizontalDivider(
+                    NexoDivider(
                         modifier = Modifier.padding(start = 76.dp),
                         color = MaterialTheme.colorScheme.outlineVariant
                     )
