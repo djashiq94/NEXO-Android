@@ -507,6 +507,7 @@ fun LiveFeedScreen(
                                                         readSelectedPostMedia(context, uri)
                                                     }
                                                     PostsRepository.uploadPostAttachment(
+                                                        context = context,
                                                         postId = postId,
                                                         originalFileName = file.fileName,
                                                         mimeType = file.mimeType,
@@ -780,7 +781,7 @@ fun LiveFeedScreen(
 
                             try {
                                 val result = if (media != null) {
-                                    PostsRepository.addCommentWithMedia(postId, body, parentCommentId, media)
+                                    PostsRepository.addCommentWithMedia(context, postId, body, parentCommentId, media)
                                 } else if (parentCommentId == null) {
                                     PostsRepository.addComment(postId, body)
                                 } else {
