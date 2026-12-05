@@ -327,13 +327,16 @@ internal fun NexoShortVideoShareDialog(
     var isLoading by remember(item.videoAttachmentId) { mutableStateOf(false) }
     var isSending by remember(item.videoAttachmentId) { mutableStateOf(false) }
     var errorMessage by remember(item.videoAttachmentId) { mutableStateOf<String?>(null) }
+    var optionsError by remember(item.videoAttachmentId) { mutableStateOf<String?>(null) }
     var statusMessage by remember(item.videoAttachmentId) { mutableStateOf<String?>(null) }
     var commentary by remember(item.videoAttachmentId) { mutableStateOf("") }
     var visibility by remember(item.videoAttachmentId) { mutableStateOf("friends") }
     var visibilityMenu by remember(item.videoAttachmentId) { mutableStateOf(false) }
 
-    LaunchedEffect(item.videoAttachmentId) {
+    suspend fun loadShareOptions() {
+        if (isLoading) return
         isLoading = true
+        optionsError = null
         try {
             val friendsResult = FriendsRepository.loadMyFriends(limit = 100, offset = 0)
             if (friendsResult.success) {
@@ -346,21 +349,24 @@ internal fun NexoShortVideoShareDialog(
                 if (inbox.success) {
                     conversations = inbox.data.orEmpty()
                         .filter { it.conversationType == "direct" || it.conversationType == "group" }
-                    errorMessage = null
                 } else {
-                    errorMessage = inbox.error ?: "Conversations couldn't be loaded."
+                    optionsError = inbox.error ?: "Conversations couldn't be loaded."
                 }
             } else {
-                errorMessage = friendsResult.error ?: "Friends couldn't be loaded."
+                optionsError = friendsResult.error ?: "Friends couldn't be loaded."
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (exception: Exception) {
-            errorMessage = exception.message?.takeIf { it.isNotBlank() }
+            optionsError = exception.message?.takeIf { it.isNotBlank() }
                 ?: "Conversations couldn't be loaded."
         } finally {
             isLoading = false
         }
+    }
+
+    LaunchedEffect(item.videoAttachmentId) {
+        loadShareOptions()
     }
 
     val sourcePostId = item.sharedPostId ?: item.postId
@@ -380,13 +386,18 @@ internal fun NexoShortVideoShareDialog(
 
                 if (mode == "chat") {
                     Text("Choose a conversation", fontWeight = FontWeight.SemiBold)
-                    if (isLoading) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                            CircularProgressIndicator()
-                        }
-                    } else if (conversations.isEmpty()) {
-                        Text("No available conversations were found.")
-                    } else {
+                    when {
+                        isLoading -> NexoLoadingState(message = "Loading conversations…")
+                        optionsError != null -> NexoErrorState(
+                            message = optionsError.orEmpty(),
+                            onRetry = { scope.launch { loadShareOptions() } }
+                        )
+                        conversations.isEmpty() -> NexoEmptyState(
+                            title = "No conversations available",
+                            message = "Start a conversation before sharing a video.",
+                            modifier = Modifier.heightIn(min = 96.dp)
+                        )
+                        else -> {
                         conversations.forEach { conversation ->
                             Row(
                                 Modifier.fillMaxWidth().clickable { selectedConversationId = conversation.conversationId },
