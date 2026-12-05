@@ -7,8 +7,9 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source/test implementation commit: c4331b0228638854078a2962d5160d69f362e538
+- Latest source/test implementation commit: f92e975bcba9344f3ac55a5ae2dd583d4166a195
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
+- Latest feature schema audit/documentation commit: 296f18f6cd038695f6f106bcb857f0e417e1978e
 - Latest README-only update: see the latest dated implementation log below.
 - Product parity comparison and prioritized roadmap: [README — Product Status, Parity Report & Roadmap](#product-status-parity-report--roadmap-updated-5-december-2026).
 - Running engineering record: [EXECUTION_LOG.md](EXECUTION_LOG.md).
@@ -16,6 +17,7 @@
 - Live two-account social/messaging integration test: [supabase/tests/social_messaging_integration_test.ts](supabase/tests/social_messaging_integration_test.ts).
 - E2EE architecture/audit: [docs/E2EE_ARCHITECTURE.md](docs/E2EE_ARCHITECTURE.md).
 - GitHub Actions runner troubleshooting: [docs/ACTIONS_RUNNER_DIAGNOSTICS.md](docs/ACTIONS_RUNNER_DIAGNOSTICS.md).
+- Social feature backend requirements: [docs/FEATURE_SCHEMA_GAPS.md](docs/FEATURE_SCHEMA_GAPS.md).
 - Latest verified Android build: GitHub Actions Build #771, run 47285720034, conclusion success, 4 December 2026, for source commit b9baeaca8482800b5a2a871ebbf671c07fc45833. APK compilation, ABI packaging and in-app update publication all passed. README-only commits are excluded from the Android workflow by paths-ignore.
 - Latest owner-reported installed Codespaces APK: `0.2.3+cs865f505d` (version code `20261205503`), derived from source commit `865f505df4259cc8368784d83b39fe76d23d7f2f`. The owner confirms installation. This proves the artifact was built and installed, but no new GitHub-hosted CI, emulator suite or consolidated two-account acceptance is implied.
 - App version produced by Build #771: 0.2.3+771.
@@ -356,11 +358,22 @@ Work chronologically through these phases. Existing implementation is checked on
 - [x] Implement comment creation, editing/deletion and post editing/deletion.
 - [x] Implement attributed reposts and sharing posts into conversations.
 - [x] Implement text/photo/video stories with 24-hour expiry, audience visibility and viewer tracking.
+  - [ ] Viewer identities are not available through the current feed contract; add an owner-only viewer-list RPC before claiming a full viewer list.
 - [ ] Build the full Facebook-style composer: background text posts, feelings/activities, tagging, check-ins, audience presets, scheduled publishing and edit/cancel scheduled posts.
+  - [ ] Implement only after adding versioned post metadata, mention/check-in tables, schedule state and a verified scheduled-publish worker; see [FEATURE_SCHEMA_GAPS.md](docs/FEATURE_SCHEMA_GAPS.md).
 - [ ] Add nested comment threads/replies, comment reactions, photo/video/GIF comments, pagination and moderation.
+  - [ ] Requires parent-comment relationship, comment-reaction storage, comment-attachment lifecycle and thread/pagination RPCs; no matching live contract exists yet.
 - [ ] Complete share destinations: feed repost, story share and direct/group message share with original-content privacy preserved.
+  - [x] Keep attributed feed repost and direct/group conversation sharing on the existing authenticated post/message RPCs.
+  - [ ] Add a story-share reference contract and visibility re-check so shared story previews cannot bypass the original post's audience.
 - [ ] Upgrade feed ranking, ranking explanations, deduplication, optimistic reactions/comments, rollback, refresh and cursor pagination.
+  - [x] Surface the backend-provided recommendation reason behind a "Why this post?" action, with links to existing Show more/Show less/Hide/Snooze controls.
+  - [x] Add optimistic reaction/comment count updates, per-post in-flight guards, server reconciliation and rollback that does not overwrite newer refreshed state.
+  - [x] Make feed and video-feed refresh/pagination loaders cancellation-safe and retryable after thrown exceptions; keep post ID deduplication during feed refresh.
+  - [ ] Replace current offset pagination with stable keyset/cursor pagination after adding and verifying a backward-compatible server RPC/index contract.
 - [ ] Add story reactions/replies, stickers, text overlays, media editing, viewer list, and secure response notifications.
+  - [x] Make story photo/video media loading retryable, share the accessible media placeholder, and prevent view-tracking failures from blocking story display; keep deletion cancellation-safe.
+  - [ ] Add owner-authorized viewer-list RPC plus story reaction/reply persistence and response notifications; current feed RPC only exposes aggregate view_count.
 - [ ] Add permanent profile Story Highlights with cover selection, ordering and audience controls.
 - [ ] Add automated post/story media validation, upload retry/resume, thumbnail generation and retention cleanup.
 - [ ] Add feed/story integration tests for audience visibility, blocked users, deleted media, expired stories and pagination.
@@ -376,8 +389,12 @@ Work chronologically through these phases. Existing implementation is checked on
 - [x] Integrate server-mediated RealtimeKit audio/video calls, participant lifecycle and incoming call push.
 - [x] Implement broadcast channels and publisher role support as a separate communication surface.
 - [ ] Complete searchable GIF and sticker-pack sending/receiving with safe provider integration and robust rendering.
+  - [x] Add keyword-searchable local emoji sticker categories (Faces, Reactions, Celebrations, Symbols) over the existing text-message transport, with six JVM filter/catalog tests and descriptive TalkBack labels.
+  - [ ] Add a safe external GIF provider and downloadable sticker-pack protocol; remote provider credentials/catalog/media rendering are not configured.
 - [ ] Add group-chat polls with options, votes, closing, permissions and realtime updates.
+  - [ ] Requires poll, option and vote persistence plus group-role RPCs; no matching live tables or functions were found.
 - [ ] Add permission-aware location pins/sharing and safe previews.
+  - [ ] Requires explicit, expiring location payload storage and member-authorized RPCs; no matching live location schema exists.
 - [ ] Complete message request spam controls, reporting, filtering and per-user privacy preferences.
 - [ ] Audit and complete true end-to-end encryption if the product requires it; prove client cryptography/key verification/rotation/recovery before making security claims.
 - [ ] Review and enable Supabase Auth leaked-password protection after a separate signup/password-update regression plan; it is currently reported disabled by Supabase Security Advisor. Do not change Auth configuration without verifying the impact and required recovery path.
@@ -396,6 +413,8 @@ Work chronologically through these phases. Existing implementation is checked on
 - [x] Implement group creation, invitations, member management, role changes, leave/remove and group avatars.
 - [x] Implement broadcast channels with discovery, join/leave, members and publisher management.
 - [ ] Add full Reels creator workflow: upload, edit, delete, captions, thumbnails, audio tracks, draft/publish and moderation.
+  - [x] Add a dedicated Create Reel flow using Android Photo Picker VideoOnly, MP4 validation, 25 MB limit, caption/audience selection and existing authenticated draft/upload/publish RPCs; failed drafts are discarded. The server already surfaces published MP4 post attachments in the Reels feed and profile Reels section.
+  - [ ] Add trim/edit, custom thumbnail generation, licensed audio catalog/tracks, creator moderation and richer draft management.
 - [ ] Add group content feed, announcements, rules, join questions, admin/moderator tools and content moderation queue.
 - [ ] Add Facebook-style Pages for business/creator identities, roles, followers/likes, Page feed, publishing and inbox automation.
 - [ ] Add Page insights and analytics with privacy-aware aggregate metrics.
@@ -447,14 +466,15 @@ These instructions are mandatory for every chat and every development session.
 
 ### Repository scan
 
-- Recursive main-branch tree: 191 tracked files (229 tree entries including directories); the tree response was not truncated.
+- Recursive main-branch tree: 199 tracked files (237 tree entries including directories); the tree response was not truncated.
 - Android Kotlin modules include AuthScreen, MainActivity, LiveFeedScreen, PostsRepository, StoriesComponents/Repository, NexoShortVideoScreen/Repository, Profile/OtherUserProfile screens and repositories, Friends/Discover, Groups, Channels, Messages, Chat, MessagingRepository, CallRepository, PresenceRepository, Notifications, Settings, Privacy and Diagnostics.
 - Backend functions present: nexo-app-update-publisher, nexo-call-cleanup-worker, nexo-call-session, nexo-message-expiry-worker, nexo-push-worker, nexo-realtimekit-webhook and nexo-stories-expiry-worker.
 - SQL migration files in repository: 90.
 - Live Supabase public table inventory includes profiles/member_private/profile_privacy, friend graph, conversations/messages/attachments/receipts/reactions, calls, posts/comments/attachments, stories/views, notifications/push devices, channels, albums, feed preferences, content reports and admin/audit infrastructure.
 - A 5 December 2026 Supabase Security Advisor snapshot reported 40 RLS-enabled/no-policy tables (INFO), 195 authenticated-callable SECURITY DEFINER RPCs (WARN) and leaked-password protection disabled (WARN). The E2EE tables were separately confirmed default-denied for direct client table privileges; function/table findings require per-object review rather than blanket grants or blanket revocation.
 - No dedicated Android source modules or first-class public tables for Pages, Marketplace or Events were found in this scan.
-- Tracked Android test source now contains 20 shared design-system Compose tests, 6 profile Compose tests, 4 MFA assurance-gate JVM tests and 3 accessibility contrast JVM tests (33 methods across four test classes). Tracked Supabase tests include the security integration test, rollback-only SQL invariants and the opt-in two-account social/messaging integration suite. The latest Android UI batch still requires a fresh build and emulator run; current GitHub runner allocation fails before workflow steps.
+- The live post/story/chat schema still lacks dedicated contracts for scheduled posts, tags/mentions/check-ins, nested comments, comment reactions/media, story reactions/replies/viewer lists, group polls and expiring location pins. See [FEATURE_SCHEMA_GAPS.md](docs/FEATURE_SCHEMA_GAPS.md); do not implement these as client-only placeholders.
+- Tracked Android test source now contains 20 shared design-system Compose tests, 6 profile Compose tests, 2 story Compose tests, 4 MFA JVM tests, 3 accessibility contrast JVM tests, 6 optimistic-feed JVM tests, 5 Reel-validation JVM tests and 6 sticker-catalog JVM tests: **52 methods across 8 Android test classes**. Tracked Supabase tests include the security integration test, rollback-only SQL invariants and the opt-in two-account social/messaging suite. These source tests have not run in CI because the GitHub runner fails before workflow steps.
 
 ### Latest verified build
 
@@ -480,7 +500,7 @@ These instructions are mandatory for every chat and every development session.
 
 - Mobile OTP registration and mobile password recovery are explicitly unavailable in AuthScreen.kt; email verification/recovery is the implemented path.
 - TOTP MFA enrollment/challenge, an AAL2 authenticated-entry gate, server-side AAL2 and active-session enforcement, session inventory/revocation, registered-device management, security alerts and encrypted AES-GCM per-account local sessions/account switching are implemented in source. The signed-out saved-account picker is also implemented. Live two-account/device acceptance and dedicated non-production CI credentials remain pending; do not confuse these controls with E2EE.
-- Stories do not yet have highlights, reactions/replies, stickers or a full creator editor.
+- Stories support text/photo/video, expiry, audience visibility and view tracking. Story Highlights, reactions/replies, text overlays, media editing and owner-only viewer lists still lack a complete end-to-end backend/client contract. Chat's local searchable emoji stickers do not imply story-sticker support.
 - Short-video viewing exists; creator upload/edit/audio-track workflow is absent.
 - Pages, Marketplace and Events are absent as complete product modules.
 - Search is member discovery, not unified cross-content search.
@@ -520,6 +540,28 @@ Keep these unchecked until the owner or a designated tester actually exercises t
 ---
 
 ## 8. Session log
+
+### 5 December 2026 — Optimistic feed, story resilience, searchable stickers and basic Reels creator
+
+- Added pure feed optimistic-state reducers in `NexoFeedOptimisticState.kt`; Home reactions/comments now update immediately, enforce per-post in-flight guards, reconcile authoritative server results and conditionally roll back without overwriting a newer refreshed state.
+- Made Home feed and video-feed pagination/refresh cancellation-safe and retryable after thrown exceptions. Added recommendation explanations driven by the existing backend `recommendation_reason` field and linked users to existing preference actions.
+- Added a searchable, grouped local emoji-sticker catalogue (Faces, Reactions, Celebrations, Symbols) on the existing chat message transport. Search matches keywords, emoji and pack names, and send actions expose descriptive accessibility labels. External GIF-provider/catalog integration remains outstanding.
+- Made story media loading retryable and cancellation-safe. Story display continues when the view-tracking RPC fails; own-story viewer shows an honest warning. Story deletion rethrows coroutine cancellation and resets loading state.
+- Added `NexoStoriesUiTest.kt` coverage for media retry and view-tracking failure behavior.
+- Added a basic dedicated Create Reel flow from the Videos screen. It uses Android Photo Picker VideoOnly, validates MP4 MIME and 1–25 MB size, allows caption and audience selection, creates an existing post draft, uploads one private video attachment, publishes and reloads the Reels feed. A failed/cancelled upload/publish attempts to discard the draft. The live `nexo_posts_get_member_reels` RPC confirms that published, privacy-authorized MP4 post attachments are the current Reels representation; no new schema was added.
+- Added five JVM Reel media-validation tests and six sticker catalogue/search tests. Optimistic feed state has six JVM tests. Current Android test sources contain 52 methods across 8 test classes (20 design-system Compose, 6 profile Compose, 2 story Compose, 4 MFA JVM, 3 contrast JVM, 6 feed-state JVM, 5 Reel validation JVM, 6 sticker-catalog JVM). None of the newest methods have a passing CI result yet.
+- Added [docs/FEATURE_SCHEMA_GAPS.md](docs/FEATURE_SCHEMA_GAPS.md) from live Supabase metadata inspection. It records that scheduled posts, post mentions/check-ins, threaded comments, comment reactions/media, story reactions/replies/viewer lists, group polls and location pins lack server contracts. No fake UI controls or production DDL were added.
+
+**Key commits:** feed optimistic state `f084b2269fa742c727b0b3c977c7493837982df2`; sticker catalogue and search `16b14b5abe5ee440a9c288589e022787733d2db8`, `9f0f2416d58c94de748a7f9df28b75d0a5f96e10`; story viewer retry `86ad41cd4501ff7945b32a7c24ef4ba1306afe93`; Reel creator `9fe76517e3aa8f7a3069ba4ab8192f53f577565e`, Reels screen entry `2f060f539e6b32eb4832fbe040a812ad927f44a2`, media validation `0bf8cdef87b6ab6eb4757db009405479a5922985`, Reels optimistic likes/pagination `84bbdb9b9acc9983f5b7bcef03b7f760d09910a2`, stable draft cleanup `f92e975bcba9344f3ac55a5ae2dd583d4166a195`; feature schema gaps `296f18f6cd038695f6f106bcb857f0e417e1978e`.
+
+### Verification boundary
+
+- Latest inspected workflow run remains #1024 / `47495443710`, head `f92e975b...`; job `145597391426` has `runner_id=0`, empty runner name and zero steps, failing one second after start. It did not compile or run Deno/Gradle/tests.
+- The user-reported installed APK remains `0.2.3+cs865f505d` (version code `20261205503`), built from earlier commit `865f505...`. New source commits described above are not included in that installed build.
+- Last independently Actions-verified APK remains Build #771 / `0.2.3+771`. No new APK has been built or installed in this batch.
+- No production database schema, RLS policy, grant, row or storage object was modified.
+
+
 
 ### 5 December 2026 — Profile reliability, shared states and responsive profile layout
 
