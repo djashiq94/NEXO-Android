@@ -31,11 +31,13 @@ Open the Codespaces terminal (Terminal > New Terminal) and run:
 
     bash ci/build-apk-codespaces.sh
 
-The script runs Android JVM unit tests and builds the universal debug APK. Output:
+The script runs Android JVM unit tests, builds the universal and four ABI-specific debug APKs, verifies their signing certificate, and publishes the update to Supabase. Publication is accepted only when GitHub confirms that the authenticated account can write to the private repository and the built commit is exactly the current `main` branch.
+
+The universal APK is also saved as:
 
     artifacts/nexo-universal-debug.apk
 
-In the VS Code Explorer, open the artifacts folder, use the file context menu, and choose **Download** to save the APK to the phone. Android may ask you to approve installation from the browser or file manager.
+For normal updates, use **NEXO → Settings → App updates → Check now** after the script confirms publication. The Explorer download is available for manual testing, but the in-app updater is the preferred installation route.
 
 ## One-time signing setup for in-app updates
 
@@ -48,13 +50,11 @@ The APK currently installed from this Codespace is signed with this Codespace's 
 
 3. The helper checks that `~/.android/debug.keystore` matches the APK built in this Codespace, then pipes the keystore directly into GitHub's repository Actions secret store as `NEXO_DEBUG_KEYSTORE_BASE64`. It does not print the keystore or commit it to the repository.
 4. If the helper reports a certificate mismatch, stop. Do not install another APK or uninstall NEXO; the key must be reconciled before the next release.
-5. After the secret is uploaded, the GitHub Actions workflow can build and publish updates using the same signing identity.
+5. After the secret is uploaded, both Codespaces and GitHub Actions can use the same debug signing identity. The Codespaces publisher additionally verifies the account's repository write permission and that the source commit is the current `main` SHA before it creates upload URLs.
 
 The Actions workflow intentionally fails before APK packaging when this secret is missing. It no longer relies on a runner cache that could restore a different debug certificate.
 
-Codespaces builds are still development artifacts and are not published to the in-app updater. Install future releases from **NEXO → Settings → App updates** after a GitHub Actions run confirms both APK build success and successful Supabase update publication.
-
-Android version codes now use a UTC date-based sequence plus the monotonically increasing GitHub workflow run number. This keeps the next Actions release newer than the timestamp-versioned Codespaces APK already installed.
+Codespaces now publishes four ABI-specific APKs and the update manifest to Supabase through the authenticated `nexo-app-update-publisher` Edge Function. It does not expose the service-role key or place a GitHub token in the repository. Android version codes use a UTC date-based sequence plus the increasing GitHub workflow run number (for Actions), or the current manifest's next available code (for Codespaces), so releases remain newer than the timestamp-versioned APK already installed.
 
 ## Stop the codespace
 
@@ -64,7 +64,7 @@ When finished, open https://github.com/codespaces, open the menu for the NEXO co
 
 - This is a manual build environment, not an always-on CI runner.
 - It does not run Android emulator UI tests.
-- It does not publish update manifests to Supabase.
+- It publishes the NEXO APK variants and update manifest to Supabase only after the server verifies repository write access and the exact current main-branch commit.
 - It does not deploy Supabase migrations or Edge Functions.
 - The build script does not require or expose Supabase service-role credentials.
 - The APK is a debug build, not a production-signed release.
