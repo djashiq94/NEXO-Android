@@ -39,7 +39,13 @@ import kotlinx.coroutines.launch
 fun NexoProfileTimeline(
     memberUserId: String,
     isOwnProfile: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    loadMemberPostsPage: suspend (String, Int, Int) -> NexoPostsResult = { userId, limit, offset ->
+        PostsRepository.loadMemberPosts(userId, limit, offset)
+    },
+    loadPinnedPost: suspend (String) -> Result<String?> = { userId ->
+        ProfilePinRepository.loadPinnedPostId(userId)
+    }
 ) {
     val scope = rememberCoroutineScope()
     val currentUserId = remember { PostsRepository.currentUserId() }
@@ -67,12 +73,8 @@ fun NexoProfileTimeline(
         retryRefresh = refresh
         try {
             val offset = if (refresh) 0 else posts.size
-            val result = PostsRepository.loadMemberPosts(
-                memberUserId = memberUserId,
-                limit = 20,
-                offset = offset
-            )
-            pinnedPostId = ProfilePinRepository.loadPinnedPostId(memberUserId).getOrNull()
+            val result = loadMemberPostsPage(memberUserId, 20, offset)
+            pinnedPostId = loadPinnedPost(memberUserId).getOrNull()
 
             if (result.success) {
                 val page = result.posts.map { it.copy(isPinned = it.postId == pinnedPostId) }
