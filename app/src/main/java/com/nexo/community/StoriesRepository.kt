@@ -157,8 +157,13 @@ object StoriesRepository {
 
             val mediaHeader = ByteArray(12)
             val headerBytes = temp.inputStream().use { input ->
-                val count = input.read(mediaHeader)
-                if (count > 0) mediaHeader.copyOf(count) else byteArrayOf()
+                var offset = 0
+                while (offset < mediaHeader.size) {
+                    val count = input.read(mediaHeader, offset, mediaHeader.size - offset)
+                    if (count <= 0) break
+                    offset += count
+                }
+                mediaHeader.copyOf(offset)
             }
             require(NexoMediaFileRules.hasValidSignature(mimeType, headerBytes)) {
                 "The selected Story media does not match its file type."
