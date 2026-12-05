@@ -1,0 +1,60 @@
+# NEXO Social Feature Backend Gaps
+
+**Audit date:** 5 December 2026  
+**Environment:** Read-only inspection of the active NEXO Supabase project and checked-in Android repository.  
+**Purpose:** Keep planned Facebook-style social features tied to real database contracts. This is an audit/design record; it does not deploy schema changes or add fake client-only controls.
+
+## Existing capabilities confirmed
+
+- Posts support text content, audience visibility, drafts, publish/discard, edit/delete, repost attribution and photo/video attachments.
+- The feed supports For You/recommended, Latest, Friends and Following scopes; Favorites, hide/show-more/show-less, snooze and preference reset are already wired.
+- Reactions are stored in `post_reactions`; post comments are stored in `post_comments` and support create, edit and delete.
+- Stories support text/image/video creation, audience visibility, expiry, feed retrieval and view tracking. The feed RPC returns `viewed_by_me` and aggregate `view_count`.
+- Reels are currently modeled as eligible published posts with MP4 attachments in the private `nexo-post-media` bucket. The existing profile Reels query selects active, privacy-authorized video attachments. The new Create Reel dialog uses this supported path rather than inventing a separate Reel row.
+- Chat messages support text/media attachments; the app already has local emoji stickers sent as ordinary text message bodies. A categorized, keyword-searchable local sticker catalogue has been added. This is not an external GIF provider or a downloadable sticker-pack service.
+
+## Live schema findings and missing contracts
+
+| Planned feature | Current database support observed | What is still required before a real implementation |
+|---|---|---|
+| Composer text backgrounds | `posts.content` is text; no background/style field | Versioned style metadata and server validation; client must preserve original text and accessibility |
+| Feelings / activities | No corresponding post field/table/RPC found | Structured activity type/catalogue, optional entity reference, privacy and moderation |
+| Tag people | No post-tag/mention table or RPC found | Authorized user tagging, notification rules, removal/edit behavior and privacy filtering |
+| Check-ins / locations | No post location/check-in table or RPC found | Explicit location permission, safe place lookup, location visibility controls and deletion |
+| Scheduled posts | No `scheduled_posts` table or schedule/publish worker RPC found | Schedule state/timezone, edit/cancel RPCs, idempotent worker and privacy validation at publish time |
+| Nested comments/replies | `post_comments` has body/status/time but no parent-comment relationship | Parent ID, thread/pagination RPCs, depth/ordering rules and cycle/abuse protections |
+| Comment reactions | No dedicated comment-reaction table or RPC found | Unique per-user reaction rows, visibility enforcement, counter reconciliation |
+| Comment photo/video/GIF attachments | Current post-comment rows have no attachment metadata or attachment registration contract | Private bucket rules, attachment metadata, upload-size/MIME validation and cleanup |
+| Story reactions/replies | Story feed/create/delete/mark-viewed RPCs exist, but no story reaction/reply table or function found | Story audience-aware response model, notification policy, delete/expiry cascade and moderation |
+| Story viewer list | `nexo_stories_feed` returns only aggregate `view_count`; no authorized viewer-list RPC found | Owner-only, privacy-reviewed viewer listing with expiry/deletion constraints |
+| Story stickers/text overlays/media editing | Story stores a type, caption, media path and MIME type; no editable overlay/asset schema or media-processing pipeline found | Versioned overlay metadata or rendered asset pipeline, thumbnail/transcode processing and safe upload validation |
+| Group-chat polls | No poll, poll-option or vote table/RPC found | Group membership/role authorization, unique votes, close/edit rules and Realtime updates |
+| Location sharing in chat | No conversation location-pin table/RPC found | Time-limited location payloads, user-controlled precision/expiry and safe map previews |
+| Advanced Reels creator | Existing MP4 post path supports a basic Create Reel flow | Separate draft editing, trim/crop, thumbnail selection/generation, licensed audio catalog, moderation and creator insights are not yet supported |
+
+The table-name audit for `poll`, `story_reaction`, `story_reply`, `comment_reaction`, `scheduled_post`, `checkin`, `location`, `mention`, `hashtag` and `post_tag` returned no matching public tables in the connected project. No production data or message content was read to establish that absence.
+
+## Implementation order after migration tooling is available
+
+1. **Post composition:** schema for activities, mentions, check-ins and scheduled publishing; then write/read RPCs, notifications, scheduling worker and privacy tests.
+2. **Comments:** thread parent relationship, pagination, reactions and authorized comment-media attachment lifecycle; then client nesting, moderation and retry states.
+3. **Stories:** authorized viewer-list RPC, reactions/replies, response notifications, overlays and media processing; apply expiry/deletion cleanup and owner-only viewer access.
+4. **Chat extras:** group polls and location pins with clear expiry, member permissions and Realtime lifecycle.
+5. **Reels:** keep the current MP4-post compatibility path; add editing, thumbnail/audio/media processing and moderation only after their schema/provider dependencies are designed.
+
+## Security and migration guardrails
+
+- Do not create a client-only button that claims to persist a feature that the server cannot store.
+- Do not add broad table privileges or weaken RLS to expose new rows. Define least-privilege RPCs with active-account, active-session/AAL, audience, block/restrict and membership checks.
+- Do not let a scheduled worker publish content without re-checking the author's status, audience and current privacy restrictions at execution time.
+- Story viewer identities and location content are sensitive: keep viewer lists owner-only and location sharing explicit, time-limited and revocable.
+- Use the required Supabase migration-generation workflow before any schema change. The live Supabase project already contains objects that are not reconciled into tracked migration files; resolve that migration-history drift before extending social schema.
+- Test every new contract with owner, friend, non-friend, blocked, restricted, removed group member and expired/deleted-content cases where relevant.
+
+## Current source work that can proceed without schema changes
+
+- Home-feed optimistic reactions/comments with conditional rollback and authoritative server reconciliation.
+- Visible “Why this post?” explanation using the existing recommendation-reason field and preference controls.
+- Retryable story media loading that does not block media when view tracking fails.
+- Searchable local sticker collections using the current text-message transport.
+- Basic Create Reel flow using an MP4 post attachment, selected audience and the existing draft/publish RPCs.
