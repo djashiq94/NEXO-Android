@@ -416,3 +416,11 @@ Checked the latest four runs after Build #771:
 - Extended the two-account social integration suite to create a parent comment as Account A, reply as accepted friend Account B, and assert the threaded read returns the correct parent-child relationship. The test fixture is attached to a temporary post that the suite deletes during cleanup.
 - Applied migrations `20261205140000_nexo_nested_post_comment_replies` and `20261205143000_nexo_comment_reply_visibility_guard`. Verified both new RPCs are executable by authenticated users, not `anon`, and use an empty search path.
 - Android/ Deno integration execution remains pending a working runner and dedicated non-production credentials. Comment reactions, media attachments, full pagination and moderation remain open.
+
+
+### 5 December 2026 — Codespaces Kotlin compile fixes
+
+- Fixed the missing Compose `Modifier.height` import in `ChannelsScreen.kt`, used by the shared publisher-loading state.
+- Added the Compose `sp` unit import to `MainActivity.kt` and changed the fractional NEXO wordmark letter-spacing literal from `Double` to `Float` (`-0.6f`), matching the supported `TextUnit` extension receiver.
+- These are compile-only corrections; UI dimensions and visual intent are unchanged. The exact Codespaces build command must be rerun to verify compilation, JVM tests and APK assembly. No successful build is claimed by this source commit.
+
