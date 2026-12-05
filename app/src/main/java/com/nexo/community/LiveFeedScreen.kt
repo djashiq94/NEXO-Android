@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.compose.SubcomposeAsyncImage
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
@@ -106,6 +107,8 @@ fun LiveFeedScreen(
     val listState = rememberLazyListState()
     val currentUserId = remember { PostsRepository.currentUserId() }
     var posts by remember { mutableStateOf(emptyList<NexoPost>()) }
+    var reactingPostIds by remember { mutableStateOf(emptySet<String>()) }
+    var commentingPostIds by remember { mutableStateOf(emptySet<String>()) }
     var highlightedPostId by remember { mutableStateOf<String?>(null) }
     var draft by remember { mutableStateOf("") }
     var visibility by remember { mutableStateOf("friends") }
@@ -168,6 +171,13 @@ fun LiveFeedScreen(
                 } else {
                     error = result.error ?: "Unable to load the feed."
                 }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (exception: Exception) {
+            if (requestToken == feedRequestToken && requestedScope == feedScope) {
+                error = exception.message?.takeIf { it.isNotBlank() }
+                    ?: "Unable to load the feed. Please try again."
             }
         } finally {
             if (requestToken == feedRequestToken) {
@@ -578,24 +588,127 @@ fun LiveFeedScreen(
                     },
                     onReact = { reaction ->
                         scope.launch {
-                            val result = PostsRepository.toggleReaction(post.postId, reaction)
-                            if (result.isSuccess) {
-                                val updated = result.getOrNull()
+                            val postId = post.postId
+                            if (postId in reactingPostIds) return@launch
+                            val previous = posts.firstOrNull { it.postId == postId }
+                                ?: return@launch
+                            val optimisticReaction =
+                                if (previous.viewerReaction == reaction) null else reaction
+                            val reactionDelta = when {
+                                previous.viewerReaction == null && optimisticReaction != null -> 1L
+                                previous.viewerReaction != null && optimisticReaction == null -> -1L
+                                else -> 0L
+                            }
+                            val optimisticCount =
+                                (previous.reactionCount + reactionDelta).coerceAtLeast(0L)
+
+                            reactingPostIds = reactingPostIds + postId
+                            posts = posts.map { item ->
+                                if (item.postId == postId) item.copy(
+                                    viewerReaction = optimisticReaction,
+                                    reactionCount = optimisticCount
+                                ) else item
+                            }
+
+                            try {
+                                val result = PostsRepository.toggleReaction(postId, reaction)
+                                if (result.isSuccess) {
+                                    val updated = result.getOrNull()
+                                    posts = posts.map { item ->
+                                        if (item.postId == postId) item.copy(
+                                            viewerReaction = if (updated?.reacted == true) reaction else null,
+                                            reactionCount = updated?.reactionCount ?: item.reactionCount
+                                        ) else item
+                                    }
+                                } else {
+                                    posts = posts.map { item ->
+                                        if (
+                                            item.postId == postId &&
+                                            item.viewerReaction == optimisticReaction &&
+                                            item.reactionCount == optimisticCount
+                                        ) item.copy(
+                                            viewerReaction = previous.viewerReaction,
+                                            reactionCount = previous.reactionCount
+                                        ) else item
+                                    }
+                                    error = result.exceptionOrNull()?.message ?: "Reaction failed."
+                                }
+                            } catch (cancelled: CancellationException) {
                                 posts = posts.map { item ->
-                                    if (item.postId == post.postId) item.copy(
-                                        viewerReaction = if (updated?.reacted == true) reaction else null,
-                                        reactionCount = updated?.reactionCount ?: item.reactionCount
+                                    if (
+                                        item.postId == postId &&
+                                        item.viewerReaction == optimisticReaction &&
+                                        item.reactionCount == optimisticCount
+                                    ) item.copy(
+                                        viewerReaction = previous.viewerReaction,
+                                        reactionCount = previous.reactionCount
                                     ) else item
                                 }
-                            } else error = result.exceptionOrNull()?.message ?: "Reaction failed."
+                                throw cancelled
+                            } catch (exception: Exception) {
+                                posts = posts.map { item ->
+                                    if (
+                                        item.postId == postId &&
+                                        item.viewerReaction == optimisticReaction &&
+                                        item.reactionCount == optimisticCount
+                                    ) item.copy(
+                                        viewerReaction = previous.viewerReaction,
+                                        reactionCount = previous.reactionCount
+                                    ) else item
+                                }
+                                error = exception.message?.takeIf { it.isNotBlank() }
+                                    ?: "Reaction failed. Please try again."
+                            } finally {
+                                reactingPostIds = reactingPostIds - postId
+                            }
                         }
                     },
                     onComment = { body ->
-                        val result = PostsRepository.addComment(post.postId, body)
-                        if (result.isSuccess) {
-                            posts = posts.map { if (it.postId == post.postId) it.copy(commentCount = it.commentCount + 1) else it }
+                        val postId = post.postId
+                        if (postId in commentingPostIds) {
+                            Result.failure(IllegalStateException("A comment is already being sent."))
+                        } else {
+                            val previousCount = posts.firstOrNull { it.postId == postId }?.commentCount ?: 0L
+                            commentingPostIds = commentingPostIds + postId
+                            posts = posts.map { item ->
+                                if (item.postId == postId) item.copy(commentCount = item.commentCount + 1L)
+                                else item
+                            }
+
+                            try {
+                                val result = PostsRepository.addComment(postId, body)
+                                if (result.isFailure) {
+                                    posts = posts.map { item ->
+                                        if (
+                                            item.postId == postId &&
+                                            item.commentCount == previousCount + 1L
+                                        ) item.copy(commentCount = previousCount) else item
+                                    }
+                                    error = result.exceptionOrNull()?.message ?: "Comment could not be sent."
+                                }
+                                result
+                            } catch (cancelled: CancellationException) {
+                                posts = posts.map { item ->
+                                    if (
+                                        item.postId == postId &&
+                                        item.commentCount == previousCount + 1L
+                                    ) item.copy(commentCount = previousCount) else item
+                                }
+                                throw cancelled
+                            } catch (exception: Exception) {
+                                posts = posts.map { item ->
+                                    if (
+                                        item.postId == postId &&
+                                        item.commentCount == previousCount + 1L
+                                    ) item.copy(commentCount = previousCount) else item
+                                }
+                                error = exception.message?.takeIf { it.isNotBlank() }
+                                    ?: "Comment could not be sent."
+                                Result.failure(exception)
+                            } finally {
+                                commentingPostIds = commentingPostIds - postId
+                            }
                         }
-                        result
                     },
                     onEditComment = { commentId, body ->
                         PostsRepository.updateComment(commentId, body)
