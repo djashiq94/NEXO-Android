@@ -7,8 +7,8 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source implementation commit: d8cd11c1d78ebb55dddf90832a776eaf72f6bc56
-- Latest README-only update: fd84359f5fb7643335c7a50dfe0b756427823c5a
+- Latest source implementation commit: 844699ccca659ff9a59d5d5b237f3ac9881cd223
+- Latest README-only update: see the latest dated implementation log below.
 - Latest verified Android build: GitHub Actions Build #771, run 47285720034, conclusion success, 4 December 2026, for source commit b9baeaca8482800b5a2a871ebbf671c07fc45833. APK compilation, ABI packaging and in-app update publication all passed. README-only commits are excluded from the Android workflow by paths-ignore.
 - App version produced by Build #771: 0.2.3+771.
 
@@ -631,3 +631,15 @@ Codespaces has a separate, limited monthly free allowance; it is not unlimited. 
 - Migrated Friends action controls and pagination, Discover pagination, Notifications text actions and the NEXO section-header action to shared controls. Added Compose UI coverage for compact/loading outlined actions, full-slot text actions and text-action loading semantics.
 - Source commits in this pass include `5ceab311f3c9a8a1d55f64cd32d94da5ebfd5c92`, `360a860d6e6034c80d2a77e13864946ae1474295`, `d8cd11c1d78ebb55dddf90832a776eaf72f6bc56`, `4d35781f5525ae21fb21fe7f2c107db91a5300ac` and the per-screen migration commits on `main`.
 - **Verification:** source changes are committed. The new/updated Compose UI tests have not yet been run against an emulator, and the latest source has not yet been rebuilt in Codespaces. Do not describe these new UI changes as build-verified until the Codespaces build passes.
+
+
+### 5 December 2026 — Continued shared UI migration
+
+- Converted channel discovery cards, create/search/follow/leave/publisher controls to shared NEXO surfaces and actions; pagination and loading controls preserve existing operation state.
+- Converted profile timeline refresh, loading, empty/error surfaces and pagination controls to shared NEXO components.
+- Converted story composer media-picker and audience controls, feed pagination and audience selectors, Chat shared-post previews and album/call actions, and Privacy Settings cards/save action to shared components.
+- Converted Chat's visual separators to the shared divider. Fixed one intermediate component-name replacement artifact in the profile timeline before finalizing the source.
+- Compose UI coverage now includes the shared filled, outlined, text-action and full-slot text-button loading/disabled semantics and content rendering.
+- Source commits in this continuation include `4773e524ca62ee732f3b94e15e449d0902490f92`, `912a81df7073d863be1743299646fbb5c3d464a4`, `c583aaa71dd3f476693ec2e4b44b1a701cfb3f93`, `ad4ed446b450d9bf897512e94fac0dbbf74f9445`, `2156a50674dcbc4672b5cea98d09846fb2c0004a`, `c0188a16fb7894ccd6f5c4fe19fb31291e1f7c3a`, `cafe907e2c7227d1c34df54520861eae33a32990` and `844699ccca659ff9a59d5d5b237f3ac9881cd223`.
+- **Verification:** source-level audit found no remaining raw Card/Button/OutlinedButton/TextButton/HorizontalDivider controls in the migrated Chat, Friends, Discover, Groups, Channels, Feed, Notifications, Settings, member-profile, story-composer and privacy-settings modules (the component implementation itself still uses Material 3 primitives by design). Profile timeline uses shared surfaces and actions after the final correction. The Codespaces build and emulator Compose suite have **not** yet been run against these new commits.
+- Owner confirmed that the previous Codespaces release completed its in-app update successfully. That confirms the earlier release pipeline end-to-end, not these newly committed UI changes.
