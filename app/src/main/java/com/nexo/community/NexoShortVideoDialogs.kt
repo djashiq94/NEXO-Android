@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
@@ -46,14 +47,22 @@ internal fun NexoShortVideoCommentsDialog(
 
     suspend fun refreshComments() {
         isLoading = true
-        val result = PostsRepository.loadComments(postId, limit = 50, offset = 0)
-        if (result.isSuccess) {
-            comments = result.getOrDefault(emptyList())
-            errorMessage = null
-        } else {
-            errorMessage = "Comments couldn't be loaded. Please try again."
+        try {
+            val result = PostsRepository.loadComments(postId, limit = 50, offset = 0)
+            if (result.isSuccess) {
+                comments = result.getOrDefault(emptyList())
+                errorMessage = null
+            } else {
+                errorMessage = "Comments couldn't be loaded. Please try again."
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (exception: Exception) {
+            errorMessage = exception.message?.takeIf { it.isNotBlank() }
+                ?: "Comments couldn't be loaded. Please try again."
+        } finally {
+            isLoading = false
         }
-        isLoading = false
     }
 
     LaunchedEffect(postId) { refreshComments() }
@@ -99,15 +108,25 @@ internal fun NexoShortVideoCommentsDialog(
                 onClick = {
                     scope.launch {
                         isSending = true
-                        val result = PostsRepository.addComment(postId, commentText)
-                        if (result.isSuccess) {
-                            commentText = ""
-                            onCommentAdded()
-                            refreshComments()
-                        } else {
-                            errorMessage = "Your comment couldn't be sent. Please try again."
+                        errorMessage = null
+                        try {
+                            val result = PostsRepository.addComment(postId, commentText)
+                            if (result.isSuccess) {
+                                commentText = ""
+                                onCommentAdded()
+                                refreshComments()
+                            } else {
+                                errorMessage = result.exceptionOrNull()?.message
+                                    ?: "Your comment couldn't be sent. Please try again."
+                            }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (exception: Exception) {
+                            errorMessage = exception.message?.takeIf { it.isNotBlank() }
+                                ?: "Your comment couldn't be sent. Please try again."
+                        } finally {
+                            isSending = false
                         }
-                        isSending = false
                     }
                 }
             ) {
@@ -140,20 +159,33 @@ internal fun NexoShortVideoShareDialog(
 
     LaunchedEffect(item.videoAttachmentId) {
         isLoading = true
-        val friendsResult = FriendsRepository.loadMyFriends(limit = 100, offset = 0)
-        if (friendsResult.success) {
-            val inbox = MessagingRepository.loadMyConversations(
-                friends = friendsResult.friends,
-                limit = 100,
-                offset = 0,
-                includeArchived = false
-            )
-            if (inbox.success) conversations = inbox.data.orEmpty().filter { it.conversationType == "direct" || it.conversationType == "group" }
-            else errorMessage = inbox.error ?: "Conversations couldn't be loaded."
-        } else {
-            errorMessage = friendsResult.error ?: "Friends couldn't be loaded."
+        try {
+            val friendsResult = FriendsRepository.loadMyFriends(limit = 100, offset = 0)
+            if (friendsResult.success) {
+                val inbox = MessagingRepository.loadMyConversations(
+                    friends = friendsResult.friends,
+                    limit = 100,
+                    offset = 0,
+                    includeArchived = false
+                )
+                if (inbox.success) {
+                    conversations = inbox.data.orEmpty()
+                        .filter { it.conversationType == "direct" || it.conversationType == "group" }
+                    errorMessage = null
+                } else {
+                    errorMessage = inbox.error ?: "Conversations couldn't be loaded."
+                }
+            } else {
+                errorMessage = friendsResult.error ?: "Friends couldn't be loaded."
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (exception: Exception) {
+            errorMessage = exception.message?.takeIf { it.isNotBlank() }
+                ?: "Conversations couldn't be loaded."
+        } finally {
+            isLoading = false
         }
-        isLoading = false
     }
 
     val sourcePostId = item.sharedPostId ?: item.postId
@@ -247,21 +279,35 @@ internal fun NexoShortVideoShareDialog(
                 onClick = {
                     scope.launch {
                         isSending = true
-                        if (mode == "chat") {
-                            val conversationId = selectedConversationId
-                            if (conversationId != null) {
-                                val result = MessagingRepository.sendPostShare(conversationId, sourcePostId)
-                                if (result.success) {
-                                    statusMessage = "Video shared successfully. You can close this dialog."
-                                } else errorMessage = result.error ?: "Video couldn't be shared."
+                        errorMessage = null
+                        try {
+                            if (mode == "chat") {
+                                val conversationId = selectedConversationId
+                                if (conversationId != null) {
+                                    val result = MessagingRepository.sendPostShare(conversationId, sourcePostId)
+                                    if (result.success) {
+                                        statusMessage = "Video shared successfully. You can close this dialog."
+                                    } else {
+                                        errorMessage = result.error ?: "Video couldn't be shared."
+                                    }
+                                }
+                            } else {
+                                val result = PostsRepository.createRepost(sourcePostId, commentary, visibility)
+                                if (result.isSuccess) {
+                                    statusMessage = "Video reposted to your feed successfully. You can close this dialog."
+                                } else {
+                                    errorMessage = result.exceptionOrNull()?.message
+                                        ?: "Video couldn't be reposted. Check the original post's audience."
+                                }
                             }
-                        } else {
-                            val result = PostsRepository.createRepost(sourcePostId, commentary, visibility)
-                            if (result.isSuccess) {
-                                statusMessage = "Video reposted to your feed successfully. You can close this dialog."
-                            } else errorMessage = "Video couldn't be reposted. Check the original post's audience."
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (exception: Exception) {
+                            errorMessage = exception.message?.takeIf { it.isNotBlank() }
+                                ?: "Video couldn't be shared. Please try again."
+                        } finally {
+                            isSending = false
                         }
-                        isSending = false
                     }
                 }
             ) {
@@ -280,7 +326,6 @@ internal fun NexoShortVideoReportDialog(
     item: NexoShortVideoItem,
     onDismiss: () -> Unit
 ) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var reason by remember(item.videoAttachmentId) { mutableStateOf("spam") }
     var details by remember(item.videoAttachmentId) { mutableStateOf("") }
@@ -336,22 +381,32 @@ internal fun NexoShortVideoReportDialog(
                 onClick = {
                     scope.launch {
                         isSending = true
-                        val result = ShortVideoRepository.submitReport(
-                            postId = item.videoPostId,
-                            attachmentId = item.videoAttachmentId,
-                            reason = reason,
-                            details = details
-                        )
-                        if (result.isSuccess) {
-                            statusMessage = "Report submitted. Thank you. You can close this dialog."
-                        } else {
-                            errorMessage = if (result.exceptionOrNull()?.message.orEmpty().contains("already reported", true)) {
-                                "You've already reported this video."
+                        errorMessage = null
+                        try {
+                            val result = ShortVideoRepository.submitReport(
+                                postId = item.videoPostId,
+                                attachmentId = item.videoAttachmentId,
+                                reason = reason,
+                                details = details
+                            )
+                            if (result.isSuccess) {
+                                statusMessage = "Report submitted. Thank you. You can close this dialog."
                             } else {
-                                "Your report couldn't be submitted. Please try again."
+                                errorMessage = if (result.exceptionOrNull()?.message.orEmpty().contains("already reported", true)) {
+                                    "You've already reported this video."
+                                } else {
+                                    result.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
+                                        ?: "Your report couldn't be submitted. Please try again."
+                                }
                             }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (exception: Exception) {
+                            errorMessage = exception.message?.takeIf { it.isNotBlank() }
+                                ?: "Your report couldn't be submitted. Please try again."
+                        } finally {
+                            isSending = false
                         }
-                        isSending = false
                     }
                 }
             ) {
