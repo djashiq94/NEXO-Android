@@ -1028,26 +1028,16 @@ fun OtherUserProfileScreen(
                             horizontalArrangement = Arrangement.spacedBy(9.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Button(
+                            NexoPrimaryButton(
+                                text = "Message",
                                 onClick = { openMessageConversation() },
                                 modifier = Modifier.weight(1f),
-                                enabled = !isBlockedByMe && !isMessagingLoading && !isActionLoading,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFF16A6A1)
-                                )
-                            ) {
-                                if (isMessagingLoading) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(18.dp),
-                                        color = Color.White,
-                                        strokeWidth = 2.dp
-                                    )
-                                } else {
-                                    Icon(Icons.Default.Chat, contentDescription = null)
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Message")
-                                }
-                            }
+                                enabled = !isBlockedByMe && !isActionLoading,
+                                loading = isMessagingLoading,
+                                leadingIcon = { Icon(Icons.Default.Chat, contentDescription = null) },
+                                containerColor = Color(0xFF16A6A1),
+                                contentColor = Color.White
+                            )
 
                             NexoOutlinedActionButton(
                                 text = if (member.isFollowing) "Following" else "Follow",
