@@ -236,7 +236,7 @@ fun NexoProfileAlbumsScreen(
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
     ) {
         if (selectedAlbum == null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -265,7 +265,7 @@ fun NexoProfileAlbumsScreen(
             }
 
             if (isLoading && albums.isEmpty()) {
-                Row(Modifier.fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.Center) {
+                Row(Modifier.fillMaxWidth().padding(NexoSpacing.lg), horizontalArrangement = Arrangement.Center) {
                     CircularProgressIndicator()
                 }
             }
@@ -325,8 +325,8 @@ fun NexoProfileAlbumsScreen(
                             }
                         }
                         Column(
-                            Modifier.weight(1f).padding(start = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            Modifier.weight(1f).padding(start = NexoSpacing.sm),
+                            verticalArrangement = Arrangement.spacedBy(NexoSpacing.xxs)
                         ) {
                             Text(album.title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
                             if (album.description.isNotBlank()) {
@@ -383,7 +383,7 @@ fun NexoProfileAlbumsScreen(
             statusMessage?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
             errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             if (itemsLoading && albumItems.isEmpty()) {
-                Row(Modifier.fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.Center) {
+                Row(Modifier.fillMaxWidth().padding(NexoSpacing.lg), horizontalArrangement = Arrangement.Center) {
                     CircularProgressIndicator()
                 }
             } else if (!itemsLoading && albumItems.isEmpty() && errorMessage == null) {
@@ -391,7 +391,7 @@ fun NexoProfileAlbumsScreen(
                     Text(
                         if (isOwnProfile) "This album is empty. Add photos to get started."
                         else "This album has no photos yet.",
-                        Modifier.padding(20.dp),
+                        Modifier.padding(NexoSpacing.lg),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
