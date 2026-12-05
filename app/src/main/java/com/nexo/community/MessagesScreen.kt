@@ -199,7 +199,7 @@ fun MessagesScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 12.dp),
+                .padding(horizontal = 18.dp, vertical = NexoSpacing.sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -224,8 +224,8 @@ fun MessagesScreen(
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.fillMaxWidth().padding(horizontal = NexoSpacing.md),
+            horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
         ) {
             FilterChip(
                 selected = !showArchived,
@@ -242,7 +242,7 @@ fun MessagesScreen(
         OutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = NexoSpacing.md, vertical = NexoSpacing.xs),
             singleLine = true,
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             placeholder = { Text("Search conversations or recent messages") },
@@ -260,8 +260,8 @@ fun MessagesScreen(
 
         if (!showArchived && (incomingRequests.isNotEmpty() || outgoingRequests.isNotEmpty())) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.fillMaxWidth().padding(horizontal = NexoSpacing.md, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
             ) {
                 if (incomingRequests.isNotEmpty()) {
                     Text("Message requests (${incomingRequests.size})", fontWeight = FontWeight.Bold)
@@ -372,7 +372,7 @@ fun MessagesScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onOpenConversation(conversation) }
-                            .padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                            .padding(start = NexoSpacing.md, end = NexoSpacing.xxs, top = 10.dp, bottom = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Surface(
@@ -407,7 +407,7 @@ fun MessagesScreen(
                             Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
                                 Text(
                                     conversation.unreadCount.coerceAtMost(99).toString(),
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    modifier = Modifier.padding(horizontal = NexoSpacing.xs, vertical = NexoSpacing.xxs),
                                     color = MaterialTheme.colorScheme.onPrimary,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold
@@ -466,7 +466,7 @@ fun MessagesScreen(
                 }
                 if (hasMore && searchQuery.isBlank()) {
                     item(key = "load_more") {
-                        Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxWidth().padding(NexoSpacing.md), contentAlignment = Alignment.Center) {
                             NexoOutlinedActionButton(
                                 text = if (isLoadingMore) "Loading…" else "Load more",
                                 onClick = { scope.launch { loadInboxPage(reset = false) } },
