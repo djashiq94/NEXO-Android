@@ -78,6 +78,28 @@ class NexoDesignSystemUiTest {
     }
 
     @Test
+    fun outlinedButtonPreservesCustomContentAndDisabledState() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoOutlinedButton(
+                    onClick = {},
+                    enabled = false
+                ) {
+                    androidx.compose.foundation.layout.Column {
+                        androidx.compose.material3.Text("Saved account")
+                        androidx.compose.material3.Text("member@example.test")
+                    }
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Saved account")
+            .assertIsDisplayed()
+            .assertIsNotEnabled()
+        composeRule.onNodeWithText("member@example.test").assertIsDisplayed()
+    }
+
+    @Test
     fun sharedTextButtonPreservesItsFullContentSlotAndDisabledState() {
         composeRule.setContent {
             NexoTheme(darkMode = false) {
