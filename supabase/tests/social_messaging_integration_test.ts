@@ -419,6 +419,7 @@ Deno.test({
         next_cursor_score: number | null;
         next_cursor_favorite_priority: number | null;
         next_cursor_feedback_priority: number | null;
+        next_cursor_ranked_at: string | null;
         next_cursor_created_at: string | null;
         next_cursor_post_id: string | null;
       };
@@ -464,6 +465,7 @@ Deno.test({
           firstRecommendedFeedPage[0].next_cursor_score !== null &&
           firstRecommendedFeedPage[0].next_cursor_favorite_priority !== null &&
           firstRecommendedFeedPage[0].next_cursor_feedback_priority !== null &&
+          firstRecommendedFeedPage[0].next_cursor_ranked_at !== null &&
           firstRecommendedFeedPage[0].next_cursor_created_at !== null &&
           firstRecommendedFeedPage[0].next_cursor_post_id !== null,
         "The Recommended feed did not return its complete ranking cursor tuple.",
@@ -477,6 +479,7 @@ Deno.test({
           p_after_score: firstRecommendedFeedPage[0].next_cursor_score,
           p_after_favorite_priority: firstRecommendedFeedPage[0].next_cursor_favorite_priority,
           p_after_feedback_priority: firstRecommendedFeedPage[0].next_cursor_feedback_priority,
+          p_ranking_as_of: firstRecommendedFeedPage[0].next_cursor_ranked_at,
           p_after_created_at: firstRecommendedFeedPage[0].next_cursor_created_at,
           p_after_post_id: firstRecommendedFeedPage[0].next_cursor_post_id,
         },
@@ -495,6 +498,8 @@ Deno.test({
           p_after_created_at: firstRecommendedFeedPage[0].next_cursor_created_at,
           p_after_post_id: firstRecommendedFeedPage[0].next_cursor_post_id,
           p_after_score: firstRecommendedFeedPage[0].next_cursor_score,
+          p_after_favorite_priority: firstRecommendedFeedPage[0].next_cursor_favorite_priority,
+          p_after_feedback_priority: firstRecommendedFeedPage[0].next_cursor_feedback_priority,
         },
       );
       assert(
