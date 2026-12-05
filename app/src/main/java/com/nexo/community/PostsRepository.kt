@@ -124,6 +124,23 @@ data class NexoPostCommentPage(
     val nextCursorCommentId: String?
 )
 
+@Serializable
+data class NexoCommentModerationReport(
+    @SerialName("report_id") val reportId: String,
+    @SerialName("reporter_id") val reporterId: String,
+    @SerialName("reported_user_id") val reportedUserId: String,
+    @SerialName("post_id") val postId: String?,
+    @SerialName("comment_id") val commentId: String,
+    val reason: String,
+    val details: String? = null,
+    @SerialName("content_snapshot") val contentSnapshot: String,
+    val status: String,
+    @SerialName("created_at") val createdAt: String,
+    @SerialName("reviewed_by") val reviewedBy: String? = null,
+    @SerialName("reviewed_at") val reviewedAt: String? = null,
+    @SerialName("resolution_note") val resolutionNote: String? = null
+)
+
 
 @Serializable
 data class NexoPostAttachment(
@@ -717,6 +734,54 @@ object PostsRepository {
         NexoSupabase.client.postgrest.rpc(
             function = "nexo_content_withdraw_own_comment_report",
             parameters = buildJsonObject { put("p_report_id", reportId) }
+        ).decodeAs<Boolean>()
+    }
+
+    suspend fun isCurrentUserPlatformAdmin(): Result<Boolean> = runCatching {
+        requireUserId()
+        NexoSupabase.client.postgrest.rpc(
+            function = "nexo_moderation_is_platform_admin"
+        ).decodeAs<Boolean>()
+    }
+
+    suspend fun loadCommentModerationReports(
+        status: String? = null,
+        limit: Int = 50,
+        offset: Int = 0
+    ): Result<List<NexoCommentModerationReport>> = runCatching {
+        requireUserId()
+        require(status == null || status in setOf("pending", "reviewing", "resolved", "dismissed")) {
+            "Invalid moderation status."
+        }
+        NexoSupabase.client.postgrest.rpc(
+            function = "nexo_moderation_get_comment_reports",
+            parameters = buildJsonObject {
+                if (status != null) put("p_status", status)
+                put("p_limit", limit.coerceIn(1, 100))
+                put("p_offset", offset.coerceAtLeast(0))
+            }
+        ).decodeList<NexoCommentModerationReport>()
+    }
+
+    suspend fun reviewCommentModerationReport(
+        reportId: String,
+        newStatus: String,
+        resolutionNote: String
+    ): Result<Boolean> = runCatching {
+        requireUserId()
+        require(newStatus in setOf("reviewing", "resolved", "dismissed")) {
+            "Choose a valid moderation action."
+        }
+        require(resolutionNote.length <= 1000) {
+            "Resolution note can contain up to 1,000 characters."
+        }
+        NexoSupabase.client.postgrest.rpc(
+            function = "nexo_moderation_review_content_report",
+            parameters = buildJsonObject {
+                put("p_report_id", reportId)
+                put("p_new_status", newStatus)
+                put("p_resolution_note", resolutionNote)
+            }
         ).decodeAs<Boolean>()
     }
 
