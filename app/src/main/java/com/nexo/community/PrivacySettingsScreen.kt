@@ -166,6 +166,7 @@ fun PrivacySettingsScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
+            .nexoResponsiveWidth(maxWidth = 960.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
