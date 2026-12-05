@@ -44,7 +44,7 @@ fun LegalDocumentScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp)
+                .padding(horizontal = NexoSpacing.lg, vertical = NexoSpacing.md)
         ) {
             Text(
                 text = "NEXO",
@@ -59,7 +59,7 @@ fun LegalDocumentScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(NexoSpacing.md))
 
             Text(
                 "Effective Date: $EFFECTIVE_DATE",
@@ -89,7 +89,7 @@ fun LegalDocumentScreen(
                 color = MaterialTheme.colorScheme.primary
             )
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(NexoSpacing.lg))
         }
     }
 }
