@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,7 +53,8 @@ internal fun resolveNexoFoldPosture(
 fun NexoFoldableProvider(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
-    val layoutFlow = remember(activity) {
+    val density = LocalDensity.current
+    val layoutFlow = remember(activity, density) {
         if (activity == null) {
             flowOf(NexoFoldLayoutInfo())
         } else {
@@ -72,8 +74,8 @@ fun NexoFoldableProvider(content: @Composable () -> Unit) {
                                 isVertical = feature.orientation == FoldingFeature.Orientation.VERTICAL
                             ),
                             isSeparating = feature.isSeparating,
-                            hingeWidth = feature.bounds.width().toDpValue(),
-                            hingeHeight = feature.bounds.height().toDpValue()
+                            hingeWidth = with(density) { feature.bounds.width().toDp() },
+                            hingeHeight = with(density) { feature.bounds.height().toDp() }
                         )
                     }
                 }
@@ -87,12 +89,6 @@ fun NexoFoldableProvider(content: @Composable () -> Unit) {
         LocalNexoFoldLayoutInfo provides foldLayoutInfo,
         content = content
     )
-}
-
-private fun Int.toDpValue(): Dp {
-    // FoldingFeature bounds are in pixels. Use the current display density in
-    // the provider's Flow mapping below instead of treating pixels as dp.
-    return this.dp
 }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
