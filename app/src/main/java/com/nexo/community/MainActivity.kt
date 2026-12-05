@@ -76,7 +76,8 @@ class MainActivity : AppCompatActivity() {
         notificationTabRequested.value = shouldOpenNotificationTab(intent)
 
         setContent {
-            NexoApp(
+            NexoFoldableProvider {
+                NexoApp(
                 verificationCompleted = verificationCompleted.value,
                 verificationError = verificationError.value,
                 passwordRecoveryRequested = passwordRecoveryRequested.value,
@@ -127,7 +128,8 @@ class MainActivity : AppCompatActivity() {
                             }
                     }
                 }
-            )
+                )
+            }
         }
     }
 
