@@ -94,7 +94,7 @@ fun NexoProfileFeaturedSection(
             title = { Text("Featured post") },
             text = { Text(post.summary.orEmpty().ifBlank { "This post has no text." }) },
             confirmButton = {
-                TextButton(onClick = { selectedPost = null }) { Text("Close") }
+                NexoTextButton(onClick = { selectedPost = null }) { Text("Close") }
             }
         )
     }
@@ -116,7 +116,7 @@ fun NexoProfileFeaturedSection(
                 )
             }
             if (isOwnProfile) {
-                TextButton(onClick = {
+                NexoTextButton(onClick = {
                     isManaging = true
                     errorMessage = null
                     scope.launch { refreshCandidates() }
@@ -240,7 +240,7 @@ fun NexoProfileFeaturedSection(
                                     maxLines = 1
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    TextButton(
+                                    NexoTextButton(
                                         enabled = index > 0,
                                         onClick = {
                                             scope.launch {
@@ -255,7 +255,7 @@ fun NexoProfileFeaturedSection(
                                             }
                                         }
                                     ) { Text("Move up") }
-                                    TextButton(
+                                    NexoTextButton(
                                         enabled = index < featuredItems.lastIndex,
                                         onClick = {
                                             scope.launch {
@@ -270,7 +270,7 @@ fun NexoProfileFeaturedSection(
                                             }
                                         }
                                     ) { Text("Move down") }
-                                    TextButton(onClick = {
+                                    NexoTextButton(onClick = {
                                         scope.launch {
                                             val id = item.featuredId
                                             if (id != null) {
@@ -327,7 +327,7 @@ fun NexoProfileFeaturedSection(
                                         maxLines = 2
                                     )
                                 }
-                                TextButton(
+                                NexoTextButton(
                                     enabled = featuredItems.size < 6,
                                     onClick = {
                                         scope.launch {
@@ -349,7 +349,7 @@ fun NexoProfileFeaturedSection(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { isManaging = false }) { Text("Done") }
+                NexoTextButton(onClick = { isManaging = false }) { Text("Done") }
             }
         )
     }
