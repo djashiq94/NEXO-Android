@@ -265,6 +265,7 @@ fun FriendsScreen(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 14.dp)
+            .nexoResponsiveWidth(maxWidth = 1080.dp)
     ) {
 
         Row(
