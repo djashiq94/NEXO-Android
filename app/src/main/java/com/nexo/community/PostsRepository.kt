@@ -46,14 +46,14 @@ data class NexoPostReactionResult(
 @Serializable
 data class NexoPostComment(
     @SerialName("comment_id") val commentId: String,
-    @SerialName("parent_comment_id") val parentCommentId: String? = null,
     @SerialName("author_id") val authorId: String,
     @SerialName("author_name") val authorName: String = "",
     val username: String? = null,
     @SerialName("profile_photo_url") val profilePhotoUrl: String? = null,
     val body: String,
     @SerialName("created_at") val createdAt: String,
-    @SerialName("is_own_comment") val isOwnComment: Boolean = false
+    @SerialName("is_own_comment") val isOwnComment: Boolean = false,
+    @SerialName("parent_comment_id") val parentCommentId: String? = null
 )
 
 
