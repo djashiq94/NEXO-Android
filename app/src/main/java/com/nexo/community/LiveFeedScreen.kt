@@ -110,6 +110,7 @@ fun LiveFeedScreen(
     var commentingPostIds by remember { mutableStateOf(emptySet<String>()) }
     var highlightedPostId by remember { mutableStateOf<String?>(null) }
     var draft by remember { mutableStateOf("") }
+    var backgroundStyle by remember { mutableStateOf<String?>(null) }
     var visibility by remember { mutableStateOf("friends") }
     var visibilityMenu by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
@@ -135,7 +136,10 @@ fun LiveFeedScreen(
     val context = LocalContext.current
     val mediaPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 10)
-    ) { uris -> selectedMediaUris = uris.take(10) }
+    ) { uris ->
+        selectedMediaUris = uris.take(10)
+        if (uris.isNotEmpty()) backgroundStyle = null
+    }
 
     suspend fun loadFeedPage(refresh: Boolean) {
         if (!refresh && (loading || loadingMore || !hasMorePosts)) return
@@ -298,13 +302,45 @@ fun LiveFeedScreen(
                     Spacer(Modifier.height(NexoSpacing.xs))
                     OutlinedTextField(
                         value = draft,
-                        onValueChange = { draft = it.take(5000) },
+                        onValueChange = {
+                            draft = it.take(5000)
+                            if (it.length > 280) backgroundStyle = null
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         placeholder = { Text("What's on your mind?") },
                         minLines = 1,
                         maxLines = 4,
                         shape = MaterialTheme.shapes.medium
                     )
+                    if (selectedMediaUris.isEmpty() && draft.length <= 280) {
+                        Text(
+                            "Text background",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs),
+                            contentPadding = PaddingValues(vertical = 4.dp)
+                        ) {
+                            items(NexoPostBackgroundStyles.presets, key = { it.id }) { preset ->
+                                FilterChip(
+                                    selected = backgroundStyle == preset.id,
+                                    onClick = {
+                                        backgroundStyle = if (backgroundStyle == preset.id) null else preset.id
+                                    },
+                                    label = { Text(preset.label) }
+                                )
+                            }
+                        }
+                        backgroundStyle?.let { style ->
+                            NexoPostBackgroundSurface(
+                                styleId = style,
+                                content = draft.ifBlank { "What's on your mind?" },
+                                modifier = Modifier.fillMaxWidth(),
+                                minHeight = 132.dp
+                            )
+                        }
+                    }
                     if (selectedMediaUris.isNotEmpty()) {
                         LazyRow(
                             modifier = Modifier.fillMaxWidth(),
@@ -402,12 +438,21 @@ fun LiveFeedScreen(
                             onClick = {
                                 val mediaToUpload = selectedMediaUris.toList()
                                 val caption = draft
+                                val selectedBackground = backgroundStyle
                                 scope.launch {
                                     posting = true
                                     error = null
                                     try {
                                         if (mediaToUpload.isEmpty()) {
-                                            PostsRepository.createPost(caption, visibility).getOrThrow()
+                                            if (selectedBackground != null) {
+                                                PostsRepository.createPostWithBackground(
+                                                    content = caption,
+                                                    visibility = visibility,
+                                                    backgroundStyle = selectedBackground
+                                                ).getOrThrow()
+                                            } else {
+                                                PostsRepository.createPost(caption, visibility).getOrThrow()
+                                            }
                                         } else {
                                             val postId = PostsRepository.createPostDraft(caption, visibility).getOrThrow()
                                             try {
@@ -431,6 +476,7 @@ fun LiveFeedScreen(
                                             }
                                         }
                                         draft = ""
+                                        backgroundStyle = null
                                         selectedMediaUris = emptyList()
                                         refresh()
                                     } catch (e: Exception) {
@@ -1064,7 +1110,15 @@ fun LivePostCard(
             }
             Spacer(Modifier.height(NexoSpacing.sm))
             if (post.content.isNotBlank()) {
-                Text(post.content, style = MaterialTheme.typography.bodyMedium)
+                if (post.backgroundStyle != null && post.sharedPostId == null) {
+                    NexoPostBackgroundSurface(
+                        styleId = post.backgroundStyle,
+                        content = post.content,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    Text(post.content, style = MaterialTheme.typography.bodyMedium)
+                }
                 if (postMedia.isNotEmpty()) Spacer(Modifier.height(10.dp))
             }
             if (post.sharedPostId != null) {
