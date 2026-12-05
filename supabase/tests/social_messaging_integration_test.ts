@@ -831,6 +831,18 @@ Deno.test({
         !sharerFeedAfterPrivacyChange.some((story) => story.story_id === sharedStoryId),
         "The story owner continued seeing a shared story after losing access to the original post.",
       );
+      const deniedNewShare = await b.client.rpc(
+        "nexo_stories_create_post_share",
+        {
+          p_post_id: friendProfilePostId,
+          p_caption: runTag + " forbidden share",
+          p_visibility: "public",
+        },
+      );
+      assert(
+        Boolean(deniedNewShare.error),
+        "A member without access to the original Only me post could create a new story share.",
+      );
       const authorizedSourceOwnerStillSeesStory = await rpc<Array<{ story_id: string }>>(
         a.client,
         "nexo_stories_feed",
