@@ -322,11 +322,9 @@ fun ProfileScreen(
                         }
                     }
 
-                    NexoProfileFeaturedSection(
-                        memberUserId = member.id,
-                        isOwnProfile = true
-                    )
-                    Spacer(Modifier.height(14.dp))
+                    NexoAdaptiveTwoPane(
+                        modifier = Modifier.fillMaxWidth(),
+                        primary = {
                     val profileSections = listOf(
                         "posts" to "Posts",
                         "photos" to "Photos",
@@ -445,6 +443,15 @@ fun ProfileScreen(
                         }
                     }
                 }
+                        },
+                        secondary = {
+                    NexoProfileFeaturedSection(
+                        memberUserId = member.id,
+                        isOwnProfile = true
+                    )
+                    Spacer(Modifier.height(14.dp))
+                        }
+                    )
                 Spacer(Modifier.height(24.dp))
             }
         }
