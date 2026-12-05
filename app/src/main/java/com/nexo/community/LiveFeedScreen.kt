@@ -702,7 +702,7 @@ fun LiveFeedScreen(
                             }
                         }
                     },
-                    onComment = { body ->
+                    onComment = { body, parentCommentId ->
                         val postId = post.postId
                         if (postId in commentingPostIds) {
                             Result.failure(IllegalStateException("A comment is already being sent."))
@@ -733,7 +733,11 @@ fun LiveFeedScreen(
                             }
 
                             try {
-                                val result = PostsRepository.addComment(postId, body)
+                                val result = if (parentCommentId == null) {
+                                    PostsRepository.addComment(postId, body)
+                                } else {
+                                    PostsRepository.addCommentReply(postId, parentCommentId, body)
+                                }
                                 if (result.isFailure) {
                                     rollbackCommentCount()
                                     error = result.exceptionOrNull()?.message
@@ -867,7 +871,7 @@ fun LivePostCard(
     onPreference: (String) -> Unit = {},
     onSnoozeMember: () -> Unit = {},
     onReact: (String) -> Unit,
-    onComment: suspend (String) -> Result<Unit>,
+    onComment: suspend (String, String?) -> Result<Unit>,
     onEditComment: suspend (String, String) -> Result<Boolean>,
     onDeleteComment: suspend (String) -> Result<Boolean>,
     onEdit: suspend (String, String) -> Result<Boolean>,
@@ -899,6 +903,8 @@ fun LivePostCard(
     var commentToDelete by remember(post.postId) { mutableStateOf<NexoPostComment?>(null) }
     var deletingComment by remember(post.postId) { mutableStateOf(false) }
     var commentActionMenuId by remember(post.postId) { mutableStateOf<String?>(null) }
+    var commentReactionMenuId by remember(post.postId) { mutableStateOf<String?>(null) }
+    var reactingCommentIds by remember(post.postId) { mutableStateOf(emptySet<String>()) }
     var shareDialog by remember(post.postId) { mutableStateOf(false) }
     var shareDestinations by remember(post.postId) { mutableStateOf(emptyList<NexoConversationSummary>()) }
     var shareLoading by remember(post.postId) { mutableStateOf(false) }
@@ -961,6 +967,32 @@ fun LivePostCard(
             return
         }
         selectedViewerMedia = media
+    }
+
+    fun updateCommentReaction(commentId: String, reaction: String) {
+        if (commentId in reactingCommentIds) return
+        reactingCommentIds = reactingCommentIds + commentId
+        scope.launch {
+            try {
+                val result = PostsRepository.toggleCommentReaction(commentId, reaction)
+                if (result.isSuccess) {
+                    val reactionState = result.getOrThrow()
+                    comments = comments.map { comment ->
+                        if (comment.commentId == commentId) {
+                            comment.copy(
+                                reactionCount = reactionState.reactionCount,
+                                viewerReaction = reactionState.viewerReaction
+                            )
+                        } else comment
+                    }
+                } else {
+                    commentsError = result.exceptionOrNull()?.message
+                        ?: "The comment reaction could not be saved."
+                }
+            } finally {
+                reactingCommentIds = reactingCommentIds - commentId
+            }
+        }
     }
 
     LaunchedEffect(commentDialog) {
@@ -1694,12 +1726,57 @@ fun LivePostCard(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    if (comment.parentCommentId == null) {
-                                        NexoTextButton(
-                                            onClick = { replyingToComment = comment },
-                                            enabled = !submittingComment
-                                        ) {
-                                            Text("Reply", style = MaterialTheme.typography.labelMedium)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
+                                    ) {
+                                        Box {
+                                            val selectedReaction = NexoCommentReactions.find(comment.viewerReaction)
+                                            NexoTextButton(
+                                                onClick = { commentReactionMenuId = comment.commentId },
+                                                enabled = comment.commentId !in reactingCommentIds
+                                            ) {
+                                                Text(
+                                                    selectedReaction?.let { "${it.emoji} ${it.label}" } ?: "React",
+                                                    color = if (selectedReaction != null) {
+                                                        MaterialTheme.colorScheme.primary
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                                    },
+                                                    style = MaterialTheme.typography.labelMedium
+                                                )
+                                            }
+                                            DropdownMenu(
+                                                expanded = commentReactionMenuId == comment.commentId,
+                                                onDismissRequest = { commentReactionMenuId = null }
+                                            ) {
+                                                NexoCommentReactions.options.forEach { option ->
+                                                    DropdownMenuItem(
+                                                        text = { Text("${option.emoji} ${option.label}") },
+                                                        onClick = {
+                                                            commentReactionMenuId = null
+                                                            updateCommentReaction(comment.commentId, option.id)
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        if (comment.reactionCount > 0) {
+                                            Text(
+                                                comment.reactionCount.toString(),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Spacer(Modifier.weight(1f))
+                                        if (comment.parentCommentId == null) {
+                                            NexoTextButton(
+                                                onClick = { replyingToComment = comment },
+                                                enabled = !submittingComment
+                                            ) {
+                                                Text("Reply", style = MaterialTheme.typography.labelMedium)
+                                            }
                                         }
                                     }
                                 }
@@ -1740,15 +1817,7 @@ fun LivePostCard(
                             submittingComment = true
                             commentsError = null
                             val replyTarget = replyingToComment
-                            val result = if (replyTarget != null) {
-                                PostsRepository.addCommentReply(
-                                    postId = post.postId,
-                                    parentCommentId = replyTarget.commentId,
-                                    body = body
-                                )
-                            } else {
-                                onComment(body)
-                            }
+                            val result = onComment(body, replyTarget?.commentId)
                             if (result.isSuccess) {
                                 commentDraft = ""
                                 replyingToComment = null
