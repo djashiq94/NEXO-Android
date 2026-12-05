@@ -222,7 +222,7 @@ fun ContactQrActions(
         Toast.makeText(context, "NEXO contact code copied", Toast.LENGTH_SHORT).show()
     }
 
-    Card(
+    NexoSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp)
     ) {
@@ -244,19 +244,18 @@ fun ContactQrActions(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedButton(
+                NexoOutlinedActionButton(
+                    text = "My QR code",
                     onClick = { loadMyCode() },
                     modifier = Modifier.weight(1f)
-                ) {
-                    Text("My QR code")
-                }
-                Button(
+                )
+                NexoPrimaryButton(
+                    text = if (resolvingCode) "Opening…" else "Scan QR",
                     onClick = { startScanner() },
                     modifier = Modifier.weight(1f),
-                    enabled = !resolvingCode
-                ) {
-                    Text(if (resolvingCode) "Opening…" else "Scan QR")
-                }
+                    enabled = !resolvingCode,
+                    loading = resolvingCode
+                )
             }
 
             OutlinedTextField(
@@ -268,13 +267,13 @@ fun ContactQrActions(
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp)
             )
-            OutlinedButton(
+            NexoOutlinedActionButton(
+                text = if (resolvingCode) "Finding member…" else "Find by contact code",
                 onClick = { resolveAndOpen(manualCode) },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = manualCode.isNotBlank() && !resolvingCode
-            ) {
-                Text(if (resolvingCode) "Finding member…" else "Find by contact code")
-            }
+                enabled = manualCode.isNotBlank() && !resolvingCode,
+                loading = resolvingCode
+            )
 
             actionError?.let {
                 Text(
