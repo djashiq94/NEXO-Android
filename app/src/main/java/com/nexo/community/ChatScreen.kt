@@ -46,6 +46,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -3155,6 +3157,9 @@ fun ChatScreen(
                             ) {
                                 stickerRow.forEach { sticker ->
                                     NexoTextButton(
+                                        modifier = Modifier.semantics {
+                                            contentDescription = "Send ${sticker.name} sticker"
+                                        },
                                         onClick = {
                                             showStickerPicker = false
                                             stickerSearchQuery = ""
