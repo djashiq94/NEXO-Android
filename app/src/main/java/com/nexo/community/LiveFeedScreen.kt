@@ -344,7 +344,7 @@ fun LiveFeedScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        TextButton(
+                        NexoTextButton(
                             onClick = {
                                 mediaPicker.launch(
                                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
@@ -358,7 +358,7 @@ fun LiveFeedScreen(
                             Text(if (selectedMediaUris.isEmpty()) "Photo/video" else "Media ${selectedMediaUris.size}/10")
                         }
                         Box(modifier = Modifier.weight(1f)) {
-                            TextButton(
+                            NexoTextButton(
                                 onClick = { visibilityMenu = true },
                                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
                             ) {
@@ -470,8 +470,8 @@ fun LiveFeedScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Your feed", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { showResetFeedDialog = true }, enabled = !loading && !loadingMore) { Text("Reset") }
-                    TextButton(onClick = { refresh() }, enabled = !loading && !loadingMore) { Text("Refresh") }
+                    NexoTextButton(onClick = { showResetFeedDialog = true }, enabled = !loading && !loadingMore) { Text("Reset") }
+                    NexoTextButton(onClick = { refresh() }, enabled = !loading && !loadingMore) { Text("Refresh") }
                 }
                 val feedTabs = listOf(
                     "all" to "For you",
@@ -648,7 +648,7 @@ fun LiveFeedScreen(
             title = { Text("Reset feed preferences?") },
             text = { Text("This clears Favorites, hidden-post choices, Show more/less feedback and active snoozes for your account. Your posts, friends and follows are unchanged.") },
             confirmButton = {
-                TextButton(onClick = {
+                NexoTextButton(onClick = {
                     showResetFeedDialog = false
                     scope.launch {
                         val result = PostsRepository.resetFeedPreferences()
@@ -659,7 +659,7 @@ fun LiveFeedScreen(
                     }
                 }) { Text("Reset preferences") }
             },
-            dismissButton = { TextButton(onClick = { showResetFeedDialog = false }) { Text("Cancel") } }
+            dismissButton = { NexoTextButton(onClick = { showResetFeedDialog = false }) { Text("Cancel") } }
         )
     }
 
@@ -1046,7 +1046,7 @@ fun LivePostCard(
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Box(modifier = Modifier.weight(1f)) {
-                    TextButton(
+                    NexoTextButton(
                         onClick = { reactionMenu = true },
                         modifier = Modifier.fillMaxWidth(),
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
@@ -1079,7 +1079,7 @@ fun LivePostCard(
                         }
                     }
                 }
-                TextButton(
+                NexoTextButton(
                     onClick = { commentDialog = true },
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
@@ -1092,7 +1092,7 @@ fun LivePostCard(
                         Text(post.commentCount.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                TextButton(
+                NexoTextButton(
                     onClick = {
                         shareDialog = true
                         shareError = null
@@ -1199,7 +1199,7 @@ fun LivePostCard(
                 }
             },
             confirmButton = {
-                TextButton(
+                NexoTextButton(
                     enabled = !reposting,
                     onClick = {
                         scope.launch {
@@ -1226,7 +1226,7 @@ fun LivePostCard(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { repostDialog = false }, enabled = !reposting) { Text("Cancel") }
+                NexoTextButton(onClick = { repostDialog = false }, enabled = !reposting) { Text("Cancel") }
             }
         )
     }
@@ -1252,7 +1252,7 @@ fun LivePostCard(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         items(shareDestinations, key = { it.conversationId }) { destination ->
-                            TextButton(
+                            NexoTextButton(
                                 enabled = sharingToConversation == null,
                                 onClick = {
                                     scope.launch {
@@ -1290,7 +1290,7 @@ fun LivePostCard(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { shareDialog = false }, enabled = sharingToConversation == null) {
+                NexoTextButton(onClick = { shareDialog = false }, enabled = sharingToConversation == null) {
                     Text("Close")
                 }
             }
@@ -1356,7 +1356,7 @@ fun LivePostCard(
                 }
             },
             confirmButton = {
-                TextButton(
+                NexoTextButton(
                     enabled = !savingEdit && (editDraft.trim() != post.content || editVisibility != post.visibility),
                     onClick = {
                         scope.launch {
@@ -1378,7 +1378,7 @@ fun LivePostCard(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { editDialog = false }, enabled = !savingEdit) { Text("Cancel") }
+                NexoTextButton(onClick = { editDialog = false }, enabled = !savingEdit) { Text("Cancel") }
             }
         )
     }
@@ -1457,11 +1457,11 @@ fun LivePostCard(
                                             enabled = !savingCommentEdit
                                         )
                                         Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                                            TextButton(
+                                            NexoTextButton(
                                                 onClick = { editingCommentId = null },
                                                 enabled = !savingCommentEdit
                                             ) { Text("Cancel") }
-                                            TextButton(
+                                            NexoTextButton(
                                                 onClick = {
                                                     scope.launch {
                                                         savingCommentEdit = true
@@ -1510,7 +1510,7 @@ fun LivePostCard(
                 }
             },
             confirmButton = {
-                TextButton(
+                NexoTextButton(
                     enabled = commentDraft.isNotBlank() && !submittingComment,
                     onClick = {
                         val body = commentDraft
@@ -1535,7 +1535,7 @@ fun LivePostCard(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { commentDialog = false }, enabled = !submittingComment) { Text("Close") }
+                NexoTextButton(onClick = { commentDialog = false }, enabled = !submittingComment) { Text("Close") }
             }
         )
     }
@@ -1546,10 +1546,10 @@ fun LivePostCard(
             title = { Text("Delete comment?") },
             text = { Text("This comment will be removed from the post.") },
             confirmButton = {
-                TextButton(
+                NexoTextButton(
                     enabled = !deletingComment,
                     onClick = {
-                        val selected = commentToDelete ?: return@TextButton
+                        val selected = commentToDelete ?: return@NexoTextButton
                         scope.launch {
                             deletingComment = true
                             commentsError = null
@@ -1571,7 +1571,7 @@ fun LivePostCard(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { commentToDelete = null }, enabled = !deletingComment) { Text("Cancel") }
+                NexoTextButton(onClick = { commentToDelete = null }, enabled = !deletingComment) { Text("Cancel") }
             }
         )
     }
