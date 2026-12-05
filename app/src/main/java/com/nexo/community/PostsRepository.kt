@@ -1060,6 +1060,8 @@ object PostsRepository {
                 }
                 throw registerError
             }
+        }.onFailure { error ->
+            if (error is CancellationException) throw error
         }
     }
 
