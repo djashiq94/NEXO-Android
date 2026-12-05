@@ -418,6 +418,7 @@ internal fun NexoShortVideoShareDialog(
                                 }
                             }
                         }
+                        }
                     }
                 } else {
                     Text("Add a message (optional)")
