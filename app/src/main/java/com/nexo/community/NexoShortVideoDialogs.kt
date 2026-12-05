@@ -483,7 +483,7 @@ internal fun NexoCommentReportDialog(
         },
         confirmButton = {
             NexoTextButton(
-                enabled = !isSending && (statusMessage != null || errorMessage == null),
+                enabled = !isSending,
                 onClick = {
                     if (statusMessage != null) {
                         onDismiss()
