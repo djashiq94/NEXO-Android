@@ -396,9 +396,22 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Add optimistic reaction/comment count updates, per-post in-flight guards, server reconciliation and rollback that does not overwrite newer refreshed state.
   - [x] Make feed and video-feed refresh/pagination loaders cancellation-safe and retryable after thrown exceptions; keep post ID deduplication during feed refresh.
   - [ ] Replace current offset pagination with stable keyset/cursor pagination after adding and verifying a backward-compatible server RPC/index contract.
-- [ ] Add story reactions/replies, stickers, text overlays, media editing, viewer list, and secure response notifications.
+- [ ] Add remaining Story creator/viewer features: stickers, text overlays, media editing and owner-only viewer list.
   - [x] Make story photo/video media loading retryable, share the accessible media placeholder, and prevent view-tracking failures from blocking story display; keep deletion cancellation-safe.
-  - [ ] Add owner-authorized viewer-list RPC plus story reaction/reply persistence and response notifications; current feed RPC only exposes aggregate view_count.
+  - [x] Add one-per-member story reactions (Like/Love/Haha/Wow/Sad/Angry), aggregate counts and the viewer's current selection through audience-checked authenticated RPCs.
+  - [x] Add private text replies with 1,000-character validation. Replies can be retrieved only by the story owner and each reply's sender; other story viewers cannot read the private thread.
+  - [x] Send grouped social notifications to story owners for new reactions and private replies using the existing notification-record RPC; self-interactions do not notify.
+  - [ ] Add owner-authorized viewer-list RPC; the feed still exposes only aggregate view_count.
+### Story reactions, private replies and notifications — implemented 5 December 2026
+
+- [x] Add a private `story_reactions` table with one reaction per member/story and an allowlist of Like, Love, Haha, Wow, Sad and Angry.
+- [x] Add audience-aware authenticated RPCs to set/remove a reaction and return grouped counts plus the current viewer's selection. The same live story-visibility check is required for every interaction.
+- [x] Add private `story_replies` with a 1,000-character limit. The owner may read all replies; each sender may read only their own replies. Replies are not exposed to other story viewers.
+- [x] Send social notifications to the story owner for new/replaced reactions and replies through the existing notification-record RPC; self-interactions are suppressed and repeated reaction notifications are grouped.
+- [x] Add repository models/RPC methods and Story viewer controls for reactions, private reply composition and owner reply preview. The viewer content scrolls to keep the controls usable on smaller screens.
+- [x] Add two-account integration-test source for empty/reaction summaries, owner aggregate view, and reply access for sender and owner.
+- [ ] Run the two-account Story interaction integration tests, verify notification delivery and privacy on live accounts, and run current-main JVM/Compose tests plus APK build. Owner-only viewer list remains separate and unchecked.
+
 - [ ] Add permanent profile Story Highlights with cover selection, ordering and audience controls.
 - [ ] Add automated post/story media validation, upload retry/resume, thumbnail generation and retention cleanup.
 - [ ] Add feed/story integration tests for audience visibility, blocked users, deleted media, expired stories and pagination.
@@ -499,7 +512,7 @@ These instructions are mandatory for every chat and every development session.
 - Live Supabase public table inventory includes profiles/member_private/profile_privacy, friend graph, conversations/messages/attachments/receipts/reactions, calls, posts/comments/attachments, stories/views, notifications/push devices, channels, albums, feed preferences, content reports and admin/audit infrastructure.
 - A 5 December 2026 Supabase Security Advisor snapshot reported 40 RLS-enabled/no-policy tables (INFO), 195 authenticated-callable SECURITY DEFINER RPCs (WARN) and leaked-password protection disabled (WARN). The E2EE tables were separately confirmed default-denied for direct client table privileges; function/table findings require per-object review rather than blanket grants or blanket revocation.
 - No dedicated Android source modules or first-class public tables for Pages, Marketplace or Events were found in this scan.
-- The live post/story/chat schema still lacks dedicated contracts for scheduled posts, tags/mentions/check-ins, nested comments, comment reactions/media, story reactions/replies/viewer lists, group polls and expiring location pins. See [FEATURE_SCHEMA_GAPS.md](docs/FEATURE_SCHEMA_GAPS.md); do not implement these as client-only placeholders.
+- The live post/story/chat schema still lacks dedicated contracts for scheduled posts, tags/mentions/check-ins, story viewer lists, Story Highlights, stickers/text overlays/media editing, group polls and expiring location pins. See [FEATURE_SCHEMA_GAPS.md](docs/FEATURE_SCHEMA_GAPS.md); do not implement these as client-only placeholders.
 - Tracked Android test source contains 65 methods across 11 classes: 28 Compose UI tests (20 design-system, 6 profile, 2 stories) and 37 JVM tests (3 accessibility contrast, 3 call-finish gate, 4 expected-event timeout, 6 optimistic-feed state, 6 Reels lifecycle, 5 Reels validation, 4 security policy and 6 sticker-catalog tests). These are source-present, not claimed as passing; the latest local JVM build stopped at Kotlin compilation before tests ran.
 
 ### Latest verified build
@@ -526,7 +539,7 @@ These instructions are mandatory for every chat and every development session.
 
 - Mobile OTP registration and mobile password recovery are explicitly unavailable in AuthScreen.kt; email verification/recovery is the implemented path.
 - TOTP MFA enrollment/challenge, an AAL2 authenticated-entry gate, server-side AAL2 and active-session enforcement, session inventory/revocation, registered-device management, security alerts and encrypted AES-GCM per-account local sessions/account switching are implemented in source. The signed-out saved-account picker is also implemented. Live two-account/device acceptance and dedicated non-production CI credentials remain pending; do not confuse these controls with E2EE.
-- Stories support text/photo/video, expiry, audience visibility and view tracking. Story Highlights, reactions/replies, text overlays, media editing and owner-only viewer lists still lack a complete end-to-end backend/client contract. Chat's local searchable emoji stickers do not imply story-sticker support. The viewer UI now retries media loads and remains open when view recording fails.
+- Stories support text/photo/video, expiry, audience visibility, view tracking, attributed post shares, one-per-member reactions, private replies and response notifications. Story Highlights, stickers/text overlays, media editing and owner-only viewer lists remain open. Chat's local searchable emoji stickers do not imply story-sticker support. The viewer UI now retries media loads and remains open when view recording fails.
 - Reels support viewing and a basic Create Reel flow using MP4 post attachments, captions and audience selection. Trimming/editing, custom thumbnails, licensed audio tracks and creator moderation/insights remain outstanding.
 - Pages, Marketplace and Events are absent as complete product modules.
 - Search is member discovery, not unified cross-content search.
@@ -552,7 +565,7 @@ Keep these unchecked until the owner or a designated tester actually exercises t
 - [ ] Create/edit/delete text, multi-photo and video posts; verify each audience from a second account.
 - [ ] Comment add/edit/delete and nested replies/media after implemented.
 - [ ] Share to feed/story/chat and repost attribution; verify original privacy remains enforced.
-- [ ] Story creation, viewer list, 24-hour expiry, replies/reactions/highlights after implemented.
+- [ ] Story creation, owner-only viewer list, 24-hour expiry, replies/reactions/highlights after implemented.
 - [ ] Short-video playback, upload/edit/audio tools after implemented, report flow and media cleanup.
 - [ ] Group creation, invite/accept/decline/revoke, roles, removal/leave, group feed/rules/announcements after implemented.
 - [ ] Direct/group/channel messaging, realtime delivery, typing, receipts, reactions, reply, forward, edit, delete, pin/star and search.
