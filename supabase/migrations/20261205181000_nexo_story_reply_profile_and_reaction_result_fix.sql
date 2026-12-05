@@ -61,7 +61,9 @@ begin
 end;
 $function$;
 
-create or replace function public.nexo_stories_get_replies(p_story_id uuid)
+drop function if exists public.nexo_stories_get_replies(uuid);
+
+create function public.nexo_stories_get_replies(p_story_id uuid)
 returns table(
     reply_id uuid,
     story_id uuid,
