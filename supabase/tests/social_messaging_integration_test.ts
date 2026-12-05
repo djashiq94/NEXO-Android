@@ -496,6 +496,15 @@ Deno.test({
           !secondCommentPage[0].page_has_more,
         "The second cursor page duplicated or skipped the next root thread.",
       );
+      const incompleteCommentCursor = await a.client.rpc(
+        "nexo_posts_get_comments_threaded_cursor",
+        {
+          p_post_id: friendProfilePostId,
+          p_after_created_at: firstCommentPage[0].next_cursor_created_at,
+          p_limit: 1,
+        },
+      );
+      assert(Boolean(incompleteCommentCursor.error), "The comment cursor accepted a timestamp without its comment ID.");
 
       const commentReportId = await rpc<string>(
         b.client,
@@ -525,6 +534,15 @@ Deno.test({
         },
       );
       assert(Boolean(selfCommentReport.error), "A member could report their own comment.");
+      const directCommentReportRead = await b.client
+        .from("content_reports")
+        .select("id")
+        .eq("id", commentReportId)
+        .maybeSingle();
+      assert(
+        Boolean(directCommentReportRead.error),
+        "A member could directly inspect private moderation report records.",
+      );
       const withdrawnCommentReport = await rpc<boolean>(
         b.client,
         "nexo_content_withdraw_own_comment_report",
