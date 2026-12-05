@@ -7,7 +7,7 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source/test implementation commit: `7419ddf4beed037991e9791ce567e3f7cbdbee1e` (cursor pagination, comment reporting in feed/Reels, admin-only report queue API and integration-test source; Android/Deno execution still pending).
+- Latest source/test implementation commit: `8210d7acceefa967fe21c8f88dbef9d631d1c994` (cursor pagination, comment reports, Settings moderation panel and regression-test source; Android/Deno execution still pending).
 - Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates the comment-reaction, media, cursor-pagination and reporting changes; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
 - Latest feature schema audit/documentation commit: 296f18f6cd038695f6f106bcb857f0e417e1978e
@@ -384,7 +384,8 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Add private comment reporting to Home/profile feed and Reels. The authenticated report RPC checks active account, active comment/parent/post, current post visibility and non-self authorship; a unique reporter/comment index prevents duplicate reports. A member can withdraw only their own still-pending comment report.
   - [x] Add a platform-admin-only comment-report listing RPC that uses the existing content-report status/review lifecycle. The report table has RLS enabled with no direct client read/insert privileges; all report access goes through scoped RPCs.
   - [x] Extend the two-account test source for root/reply cursor grouping, next-page continuation, incomplete-cursor rejection, report duplicate/self rejection, direct report-table denial and pending-report withdrawal. Live execution still requires dedicated non-production accounts.
-  - [ ] Complete admin moderation UI, full pagination/reporting acceptance on two devices, and re-run JVM/Compose tests plus APK build on current `main`.
+  - [x] Add a Settings moderation panel visible only after the authenticated platform-admin check; admins can filter reports, load more and move comment reports to Under review, Resolved or Dismissed using the existing audited review RPC.
+  - [ ] Complete live pagination/reporting acceptance on two devices, and re-run JVM/Compose tests plus APK build on current `main`.
 - [ ] Complete share destinations: feed repost, story share and direct/group message share with original-content privacy preserved.
   - [x] Keep attributed feed repost and direct/group conversation sharing on the existing authenticated post/message RPCs.
   - [ ] Add a story-share reference contract and visibility re-check so shared story previews cannot bypass the original post's audience.
