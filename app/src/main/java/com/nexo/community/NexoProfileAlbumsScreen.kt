@@ -288,7 +288,10 @@ fun NexoProfileAlbumsScreen(
 
             albums.forEach { album ->
                 NexoSurfaceCard(
-                    modifier = Modifier.fillMaxWidth().clickable {
+                    modifier = Modifier.fillMaxWidth().clickable(
+                        onClickLabel = "Open album ${album.title}",
+                        role = Role.Button
+                    ) {
                         selectedAlbumId = album.albumId
                         statusMessage = null
                         errorMessage = null
