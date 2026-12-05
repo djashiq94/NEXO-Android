@@ -169,7 +169,16 @@ data class NexoFeedCursor(
     val feedbackPriority: Int? = null,
     val createdAt: String,
     val postId: String
-)
+) {
+    fun isValidFor(scope: String): Boolean {
+        if (createdAt.isBlank() || postId.isBlank()) return false
+        return if (scope == "all") {
+            score != null && favoritePriority in 0..1 && feedbackPriority in 0..2
+        } else {
+            score == null && favoritePriority == null && feedbackPriority == null
+        }
+    }
+}
 
 data class NexoFeedCursorPage(
     val posts: List<NexoPost>,
@@ -333,21 +342,12 @@ object PostsRepository {
         }
         require(limit in 1..50) { "Choose a valid feed page size." }
         if (cursor != null) {
-            require(cursor.createdAt.isNotBlank() && cursor.postId.isNotBlank()) {
-                "The feed continuation cursor is incomplete."
-            }
-            if (scope == "all") {
-                require(
-                    cursor.score != null &&
-                        cursor.favoritePriority in 0..1 &&
-                        cursor.feedbackPriority in 0..2
-                ) { "The recommended feed cursor is incomplete." }
-            } else {
-                require(
-                    cursor.score == null &&
-                        cursor.favoritePriority == null &&
-                        cursor.feedbackPriority == null
-                ) { "This feed scope expects a timestamp and post ID cursor only." }
+            require(cursor.isValidFor(scope)) {
+                if (scope == "all") {
+                    "The recommended feed cursor is incomplete or invalid."
+                } else {
+                    "This feed scope expects a timestamp and post ID cursor only."
+                }
             }
         }
 
