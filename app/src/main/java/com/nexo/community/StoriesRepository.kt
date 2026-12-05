@@ -155,6 +155,15 @@ object StoriesRepository {
                 }
             } ?: throw IllegalArgumentException("The selected media file could not be read.")
 
+            val mediaHeader = ByteArray(12)
+            val headerBytes = temp.inputStream().use { input ->
+                val count = input.read(mediaHeader)
+                if (count > 0) mediaHeader.copyOf(count) else byteArrayOf()
+            }
+            require(NexoMediaFileRules.hasValidSignature(mimeType, headerBytes)) {
+                "The selected Story media does not match its file type."
+            }
+
             val safeName = originalName.substringAfterLast('/').substringAfterLast('\\')
                 .replace(Regex("[^A-Za-z0-9._-]"), "_")
                 .take(100)
