@@ -198,7 +198,7 @@ fun NexoMediaViewer(
             IconButton(
                 onClick = onDismiss,
                 modifier = Modifier.align(Alignment.TopEnd)
-                    .padding(12.dp)
+                    .padding(NexoSpacing.sm)
                     .background(Color.Black.copy(alpha = 0.6f), MaterialTheme.shapes.extraLarge)
             ) {
                 Icon(
@@ -219,9 +219,9 @@ private fun ViewerMessage(
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = modifier.padding(24.dp),
+        modifier = modifier.padding(NexoSpacing.xl),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
     ) {
         Text(message, color = Color.White)
         if (actionLabel != null && onAction != null) {
