@@ -190,76 +190,38 @@ fun DiscoverScreen(
             member.username?.let { "@$it" } ?: "this member"
         }
 
-        AlertDialog(
-            onDismissRequest = {
-                if (member.userId !in busyUsers) {
-                    memberToUnfriend = null
-                }
+        NexoConfirmationDialog(
+            visible = true,
+            onDismiss = {
+                if (member.userId !in busyUsers) memberToUnfriend = null
             },
-            title = {
-                Text("Unfriend member?")
-            },
-            text = {
-                Text(
-                    "Are you sure you want to remove $displayName " +
-                        "from your friends? This will not change your " +
-                        "following status."
-                )
-            },
-            confirmButton = {
-                NexoTextButton(
-                    enabled = member.userId !in busyUsers,
-                    onClick = {
-                        scope.launch {
-                            if (member.userId in busyUsers) {
-                                return@launch
+            title = "Unfriend member?",
+            message = "Are you sure you want to remove $displayName from your friends? This will not change your following status.",
+            confirmLabel = "Unfriend",
+            dismissLabel = "Cancel",
+            destructive = true,
+            loading = member.userId in busyUsers,
+            onConfirm = {
+                scope.launch {
+                    if (member.userId in busyUsers) return@launch
+                    busyUsers.add(member.userId)
+                    try {
+                        val result = ProfileRepository.unfriendUser(member.userId)
+                        if (result.success) {
+                            val index = members.indexOfFirst { it.userId == member.userId }
+                            if (index >= 0) {
+                                members[index] = members[index].copy(isFriend = false)
                             }
-
-                            busyUsers.add(member.userId)
-
-                            try {
-                                val result =
-                                    ProfileRepository.unfriendUser(
-                                        member.userId
-                                    )
-
-                                if (result.success) {
-                                    val index = members.indexOfFirst {
-                                        it.userId == member.userId
-                                    }
-
-                                    if (index >= 0) {
-                                        members[index] =
-                                            members[index].copy(
-                                                isFriend = false
-                                            )
-                                    }
-
-                                    memberToUnfriend = null
-                                    errorMessage = null
-                                } else {
-                                    errorMessage = result.status
-                                }
-                            } catch (e: Exception) {
-                                errorMessage = e.message
-                                    ?: "Unable to unfriend this member."
-                            } finally {
-                                busyUsers.remove(member.userId)
-                            }
+                            memberToUnfriend = null
+                            errorMessage = null
+                        } else {
+                            errorMessage = result.status
                         }
+                    } catch (e: Exception) {
+                        errorMessage = e.message ?: "Unable to unfriend this member."
+                    } finally {
+                        busyUsers.remove(member.userId)
                     }
-                ) {
-                    Text("Unfriend")
-                }
-            },
-            dismissButton = {
-                NexoTextButton(
-                    enabled = member.userId !in busyUsers,
-                    onClick = {
-                        memberToUnfriend = null
-                    }
-                ) {
-                    Text("Cancel")
                 }
             }
         )
