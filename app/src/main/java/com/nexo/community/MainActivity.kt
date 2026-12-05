@@ -1691,6 +1691,9 @@ private fun NexoTopBar(
         modifier = Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface)
+            // The custom toolbar replaces Material's TopAppBar, so it must
+            // explicitly consume the Android status-bar/cutout inset.
+            .statusBarsPadding()
     ) {
         Row(
             modifier = Modifier
