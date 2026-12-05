@@ -78,56 +78,53 @@ class MainActivity : AppCompatActivity() {
         setContent {
             NexoFoldableProvider {
                 NexoApp(
-                verificationCompleted = verificationCompleted.value,
-                verificationError = verificationError.value,
-                passwordRecoveryRequested = passwordRecoveryRequested.value,
-                notificationConversationId = notificationConversationId.value,
-                openNotificationsRequested = notificationTabRequested.value,
-                accountActionError = accountActionError.value,
-                onDismissAccountActionError = { accountActionError.value = null },
-                onNotificationConversationHandled = { notificationConversationId.value = null },
-                onNotificationTabRequestHandled = { notificationTabRequested.value = false },
-
-                onContinueAfterVerification = {
-                    verificationCompleted.value = false
-                },
-
-                onDismissVerificationError = {
-                    verificationError.value = null
-                },
-
-                onPasswordRecoveryCompleted = {
-                    passwordRecoveryRequested.value = false
-                    verificationCompleted.value = false
-                    verificationError.value = null
-                },
-                onAddAccount = {
-                    lifecycleScope.launch {
-                        runCatching { NexoSupabase.addAccountSlot() }
-                            .onSuccess { recreate() }
-                            .onFailure {
-                                accountActionError.value = "Unable to add another account. Please try again."
-                            }
+                    verificationCompleted = verificationCompleted.value,
+                    verificationError = verificationError.value,
+                    passwordRecoveryRequested = passwordRecoveryRequested.value,
+                    notificationConversationId = notificationConversationId.value,
+                    openNotificationsRequested = notificationTabRequested.value,
+                    accountActionError = accountActionError.value,
+                    onDismissAccountActionError = { accountActionError.value = null },
+                    onNotificationConversationHandled = { notificationConversationId.value = null },
+                    onNotificationTabRequestHandled = { notificationTabRequested.value = false },
+                    onContinueAfterVerification = {
+                        verificationCompleted.value = false
+                    },
+                    onDismissVerificationError = {
+                        verificationError.value = null
+                    },
+                    onPasswordRecoveryCompleted = {
+                        passwordRecoveryRequested.value = false
+                        verificationCompleted.value = false
+                        verificationError.value = null
+                    },
+                    onAddAccount = {
+                        lifecycleScope.launch {
+                            runCatching { NexoSupabase.addAccountSlot() }
+                                .onSuccess { recreate() }
+                                .onFailure {
+                                    accountActionError.value = "Unable to add another account. Please try again."
+                                }
+                        }
+                    },
+                    onSwitchAccount = { slotId ->
+                        lifecycleScope.launch {
+                            runCatching { NexoSupabase.switchAccount(slotId) }
+                                .onSuccess { recreate() }
+                                .onFailure {
+                                    accountActionError.value = "Unable to switch accounts. Please try again."
+                                }
+                        }
+                    },
+                    onRemoveAccount = { slotId ->
+                        lifecycleScope.launch {
+                            runCatching { NexoSupabase.removeAccount(slotId) }
+                                .onSuccess { recreate() }
+                                .onFailure {
+                                    accountActionError.value = "Unable to remove this saved account. Please try again."
+                                }
+                        }
                     }
-                },
-                onSwitchAccount = { slotId ->
-                    lifecycleScope.launch {
-                        runCatching { NexoSupabase.switchAccount(slotId) }
-                            .onSuccess { recreate() }
-                            .onFailure {
-                                accountActionError.value = "Unable to switch accounts. Please try again."
-                            }
-                    }
-                },
-                onRemoveAccount = { slotId ->
-                    lifecycleScope.launch {
-                        runCatching { NexoSupabase.removeAccount(slotId) }
-                            .onSuccess { recreate() }
-                            .onFailure {
-                                accountActionError.value = "Unable to remove this saved account. Please try again."
-                            }
-                    }
-                }
                 )
             }
         }
