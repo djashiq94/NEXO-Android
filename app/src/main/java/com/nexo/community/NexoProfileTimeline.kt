@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /**
@@ -49,6 +50,7 @@ fun NexoProfileTimeline(
     var isLoadingMore by remember(memberUserId) { mutableStateOf(false) }
     var hasMore by remember(memberUserId) { mutableStateOf(true) }
     var errorMessage by remember(memberUserId) { mutableStateOf<String?>(null) }
+    var retryRefresh by remember(memberUserId) { mutableStateOf(true) }
 
     suspend fun loadPosts(refresh: Boolean) {
         if (isLoading || isLoadingMore) return
@@ -62,6 +64,7 @@ fun NexoProfileTimeline(
             errorMessage = null
         }
 
+        retryRefresh = refresh
         try {
             val offset = if (refresh) 0 else posts.size
             val result = PostsRepository.loadMemberPosts(
@@ -79,6 +82,11 @@ fun NexoProfileTimeline(
             } else {
                 errorMessage = result.error ?: "Posts could not be loaded."
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            errorMessage = error.message?.takeIf { it.isNotBlank() }
+                ?: "Posts could not be loaded. Please try again."
         } finally {
             isLoading = false
             isLoadingMore = false
@@ -167,7 +175,7 @@ fun NexoProfileTimeline(
                     )
                     NexoOutlinedActionButton(
                         text = "Try again",
-                        onClick = { scope.launch { loadPosts(refresh = posts.isEmpty()) } },
+                        onClick = { scope.launch { loadPosts(refresh = retryRefresh) } },
                         enabled = !isLoading && !isLoadingMore
                     )
                 }
