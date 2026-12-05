@@ -52,6 +52,28 @@ data class NexoPostCommentReactionResult(
 )
 
 @Serializable
+data class NexoPostCommentAttachment(
+    @SerialName("attachment_id") val attachmentId: String,
+    @SerialName("comment_id") val commentId: String,
+    @SerialName("post_id") val postId: String,
+    @SerialName("media_type") val mediaType: String,
+    @SerialName("mime_type") val mimeType: String,
+    @SerialName("storage_bucket") val storageBucket: String,
+    @SerialName("storage_path") val storagePath: String,
+    @SerialName("file_name") val fileName: String,
+    @SerialName("file_size_bytes") val fileSizeBytes: Long,
+    @SerialName("sort_order") val sortOrder: Int,
+    @SerialName("created_at") val createdAt: String,
+    @kotlinx.serialization.Transient val signedUrl: String? = null
+)
+
+data class NexoCommentMediaUpload(
+    val fileName: String,
+    val mimeType: String,
+    val bytes: ByteArray
+)
+
+@Serializable
 data class NexoPostComment(
     @SerialName("comment_id") val commentId: String,
     @SerialName("author_id") val authorId: String,
@@ -63,7 +85,8 @@ data class NexoPostComment(
     @SerialName("is_own_comment") val isOwnComment: Boolean = false,
     @SerialName("parent_comment_id") val parentCommentId: String? = null,
     @SerialName("reaction_count") val reactionCount: Long = 0,
-    @SerialName("viewer_reaction") val viewerReaction: String? = null
+    @SerialName("viewer_reaction") val viewerReaction: String? = null,
+    @kotlinx.serialization.Transient val attachments: List<NexoPostCommentAttachment> = emptyList()
 )
 
 
@@ -381,6 +404,97 @@ object PostsRepository {
         }
     }
 
+    suspend fun addCommentWithMedia(
+        postId: String,
+        body: String,
+        parentCommentId: String?,
+        media: NexoCommentMediaUpload
+    ): Result<Unit> {
+        var commentId: String? = null
+        var storagePath: String? = null
+        return try {
+            val userId = requireUserId()
+            val cleanBody = body.trim()
+            require(cleanBody.isNotEmpty()) { "Write a comment before attaching media." }
+            require(cleanBody.length <= 2000) { "Comments can contain up to 2,000 characters." }
+            require(media.mimeType in setOf("image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4")) {
+                "Choose a JPG, PNG, WebP, GIF or MP4 file."
+            }
+            require(media.bytes.isNotEmpty() && media.bytes.size <= 25 * 1024 * 1024) {
+                "Comment media must be 25 MB or smaller."
+            }
+
+            commentId = if (parentCommentId == null) {
+                NexoSupabase.client.postgrest.rpc(
+                    function = "nexo_posts_add_comment",
+                    parameters = buildJsonObject {
+                        put("p_post_id", postId)
+                        put("p_body", cleanBody)
+                    }
+                ).decodeAs<String>()
+            } else {
+                NexoSupabase.client.postgrest.rpc(
+                    function = "nexo_posts_add_comment_reply",
+                    parameters = buildJsonObject {
+                        put("p_post_id", postId)
+                        put("p_parent_comment_id", parentCommentId)
+                        put("p_body", cleanBody)
+                    }
+                ).decodeAs<String>()
+            }
+
+            val safeName = media.fileName
+                .substringAfterLast('/')
+                .substringAfterLast('\\\\')
+                .replace(Regex("[^A-Za-z0-9._-]"), "_")
+                .take(120)
+                .ifBlank { "comment-media" }
+            storagePath = "$userId/$postId/$commentId/${UUID.randomUUID()}_$safeName"
+
+            try {
+                NexoSupabase.client.storage.from("nexo-comment-media").upload(
+                    path = storagePath!!,
+                    data = media.bytes
+                ) {
+                    contentType = ContentType.parse(media.mimeType)
+                }
+                NexoSupabase.client.postgrest.rpc(
+                    function = "nexo_posts_register_comment_attachment",
+                    parameters = buildJsonObject {
+                        put("p_comment_id", commentId!!)
+                        put("p_storage_path", storagePath!!)
+                        put("p_file_name", safeName)
+                        put("p_mime_type", media.mimeType)
+                        put("p_file_size_bytes", media.bytes.size.toLong())
+                        put("p_sort_order", 0)
+                    }
+                ).decodeAs<String>()
+            } catch (uploadOrRegisterError: Exception) {
+                try {
+                    storagePath?.let { NexoSupabase.client.storage.from("nexo-comment-media").delete(it) }
+                } catch (_: Exception) {
+                    // Cleanup is retried only for successfully registered media; keep the original error.
+                }
+                try {
+                    commentId?.let { id ->
+                        NexoSupabase.client.postgrest.rpc(
+                            function = "nexo_posts_delete_comment",
+                            parameters = buildJsonObject { put("p_comment_id", id) }
+                        ).decodeAs<Boolean>()
+                    }
+                } catch (_: Exception) {
+                    // Preserve the upload/registration failure if comment rollback is temporarily unavailable.
+                }
+                throw uploadOrRegisterError
+            }
+            Result.success(Unit)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (exception: Exception) {
+            Result.failure(exception)
+        }
+    }
+
     suspend fun updateComment(commentId: String, body: String): Result<Boolean> {
         return runCatching {
             requireUserId()
@@ -455,13 +569,44 @@ object PostsRepository {
                 emptyList()
             }
             val byCommentId = summaries.associateBy(NexoPostCommentReactionResult::commentId)
-            comments.map { comment ->
+            val hydratedComments = comments.map { comment ->
                 byCommentId[comment.commentId]?.let { summary ->
                     comment.copy(
                         reactionCount = summary.reactionCount,
                         viewerReaction = summary.viewerReaction
                     )
                 } ?: comment
+            }
+
+            val attachments = try {
+                NexoSupabase.client.postgrest.rpc(
+                    function = "nexo_posts_get_comment_attachments",
+                    parameters = buildJsonObject {
+                        put("p_comment_ids", JsonArray(comments.map { JsonPrimitive(it.commentId) }))
+                    }
+                ).decodeList<NexoPostCommentAttachment>()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                emptyList()
+            }
+            val byCommentAttachments = attachments.groupBy(NexoPostCommentAttachment::commentId)
+            hydratedComments.map { comment ->
+                val signedAttachments = byCommentAttachments[comment.commentId].orEmpty().map { attachment ->
+                    if (attachment.storageBucket != "nexo-comment-media") {
+                        attachment.copy(signedUrl = null)
+                    } else {
+                        val signed = try {
+                            NexoSupabase.client.storage
+                                .from(attachment.storageBucket)
+                                .createSignedUrl(attachment.storagePath, expiresIn = 60.minutes)
+                        } catch (_: Exception) {
+                            null
+                        }
+                        attachment.copy(signedUrl = signed)
+                    }
+                }
+                comment.copy(attachments = signedAttachments)
             }
         }
     }
