@@ -246,6 +246,67 @@ Deno.test({
       assert(!restoredPrivacy.error && restoredPrivacy.data, "Could not restore Account A's original profile privacy.");
       profilePrivacySnapshot = null;
 
+      // A block must override public profile visibility even when profile lock is off.
+      const privacyBeforeBlock = await a.client
+        .from("profile_privacy")
+        .select("profile_visibility,profile_locked")
+        .eq("user_id", a.userId)
+        .single();
+      assert(!privacyBeforeBlock.error && privacyBeforeBlock.data, "Could not snapshot profile privacy before block acceptance.");
+      profilePrivacySnapshot = {
+        profile_visibility: privacyBeforeBlock.data.profile_visibility,
+        profile_locked: privacyBeforeBlock.data.profile_locked,
+      };
+      const publicUnlocked = await a.client
+        .from("profile_privacy")
+        .update({ profile_visibility: "public", profile_locked: false })
+        .eq("user_id", a.userId)
+        .select("user_id")
+        .single();
+      assert(!publicUnlocked.error && publicUnlocked.data, "Could not prepare the public profile for block acceptance.");
+
+      const blockedProfilePostId = await rpc<string>(
+        a.client,
+        "nexo_posts_create",
+        {
+          p_content: runTag + " temporary blocked-profile post",
+          p_visibility: "public",
+        },
+      );
+      ownedPosts.push({ client: a.client, id: blockedProfilePostId });
+      await rpc(a.client, "nexo_block_user", { p_blocked_user_id: b.userId });
+
+      const blockedMemberProfile = await rpc<Array<{ can_view_profile_details: boolean }>>(
+        b.client,
+        "nexo_get_member_profile",
+        { p_member_user_id: a.userId },
+      );
+      assert(
+        blockedMemberProfile.length === 1 && blockedMemberProfile[0].can_view_profile_details === false,
+        "A blocked account unexpectedly received public profile details.",
+      );
+      const blockedTimeline = await rpc<Array<{ post_id: string }>>(
+        b.client,
+        "nexo_posts_get_member_profile",
+        { p_member_user_id: a.userId, p_limit: 20, p_offset: 0 },
+      );
+      assert(
+        !blockedTimeline.some((post) => post.post_id === blockedProfilePostId),
+        "A blocked account could read a public profile timeline post.",
+      );
+
+      await rpc(a.client, "nexo_unblock_user", { p_blocked_user_id: b.userId });
+      await rpc(a.client, "nexo_posts_delete", { p_post_id: blockedProfilePostId });
+      ownedPosts.pop();
+      const restoredAfterBlock = await a.client
+        .from("profile_privacy")
+        .update(profilePrivacySnapshot)
+        .eq("user_id", a.userId)
+        .select("user_id")
+        .single();
+      assert(!restoredAfterBlock.error && restoredAfterBlock.data, "Could not restore profile privacy after block acceptance.");
+      profilePrivacySnapshot = null;
+
       const sentRequest = await rpc<RelationshipAction>(
         a.client,
         "nexo_send_friend_request",
@@ -279,6 +340,88 @@ Deno.test({
         { p_other_user_id: a.userId },
       );
       assert(aFriendState.is_friend && bFriendState.is_friend, "The accepted friendship did not appear for both accounts.");
+
+      // Friends retain access to a locked profile, its timeline and pinned post.
+      const privacyBeforeFriendLock = await a.client
+        .from("profile_privacy")
+        .select("profile_visibility,profile_locked")
+        .eq("user_id", a.userId)
+        .single();
+      assert(!privacyBeforeFriendLock.error && privacyBeforeFriendLock.data, "Could not snapshot profile privacy before friend acceptance.");
+      profilePrivacySnapshot = {
+        profile_visibility: privacyBeforeFriendLock.data.profile_visibility,
+        profile_locked: privacyBeforeFriendLock.data.profile_locked,
+      };
+      const friendLockEnabled = await a.client
+        .from("profile_privacy")
+        .update({ profile_visibility: "public", profile_locked: true })
+        .eq("user_id", a.userId)
+        .select("user_id")
+        .single();
+      assert(!friendLockEnabled.error && friendLockEnabled.data, "Could not enable profile lock for friend acceptance.");
+
+      const friendProfilePostId = await rpc<string>(
+        a.client,
+        "nexo_posts_create",
+        {
+          p_content: runTag + " temporary friend profile-lock post",
+          p_visibility: "public",
+        },
+      );
+      ownedPosts.push({ client: a.client, id: friendProfilePostId });
+      const pinnedBeforeFriend = await rpc<Array<{ pinned_post_id: string }>>(
+        a.client,
+        "nexo_profile_pinned_post_get",
+        { p_member_user_id: a.userId },
+      );
+      pinnedPostSnapshot = pinnedBeforeFriend[0]?.pinned_post_id ?? null;
+      pinnedPostSnapshotCaptured = true;
+      await rpc(a.client, "nexo_profile_pin_post", { p_post_id: friendProfilePostId });
+
+      const friendMemberProfile = await rpc<Array<{ can_view_profile_details: boolean }>>(
+        b.client,
+        "nexo_get_member_profile",
+        { p_member_user_id: a.userId },
+      );
+      assert(
+        friendMemberProfile.length === 1 && friendMemberProfile[0].can_view_profile_details === true,
+        "An accepted friend could not view a locked profile.",
+      );
+      const friendTimeline = await rpc<Array<{ post_id: string }>>(
+        b.client,
+        "nexo_posts_get_member_profile",
+        { p_member_user_id: a.userId, p_limit: 20, p_offset: 0 },
+      );
+      assert(
+        friendTimeline.some((post) => post.post_id === friendProfilePostId),
+        "An accepted friend could not view a locked profile timeline.",
+      );
+      const friendPinned = await rpc<Array<{ pinned_post_id: string }>>(
+        b.client,
+        "nexo_profile_pinned_post_get",
+        { p_member_user_id: a.userId },
+      );
+      assert(
+        friendPinned.some((row) => row.pinned_post_id === friendProfilePostId),
+        "An accepted friend could not view the pinned post on a locked profile.",
+      );
+
+      if (pinnedPostSnapshot) {
+        await rpc(a.client, "nexo_profile_pin_post", { p_post_id: pinnedPostSnapshot });
+      } else {
+        await rpc(a.client, "nexo_profile_unpin_post");
+      }
+      pinnedPostSnapshotCaptured = false;
+      await rpc(a.client, "nexo_posts_delete", { p_post_id: friendProfilePostId });
+      ownedPosts.pop();
+      const restoredFriendPrivacy = await a.client
+        .from("profile_privacy")
+        .update(profilePrivacySnapshot)
+        .eq("user_id", a.userId)
+        .select("user_id")
+        .single();
+      assert(!restoredFriendPrivacy.error && restoredFriendPrivacy.data, "Could not restore profile privacy after friend acceptance.");
+      profilePrivacySnapshot = null;
 
       await rpc(a.client, "nexo_follow_user", { p_following_id: b.userId });
       const followingState = await rpc<RelationshipStatus>(
