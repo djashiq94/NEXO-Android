@@ -76,7 +76,7 @@ private fun readSelectedCommentMedia(context: android.content.Context, uri: Uri)
     val resolver = context.contentResolver
     val mimeType = resolver.getType(uri)?.lowercase()
         ?: throw IllegalArgumentException("The selected file type could not be identified.")
-    require(mimeType in setOf("image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4")) {
+    require(NexoCommentMediaRules.isSupportedMimeType(mimeType)) {
         "Choose a JPG, PNG, WebP, GIF or MP4 file."
     }
     val fileName = resolver.query(
@@ -94,7 +94,7 @@ private fun readSelectedCommentMedia(context: android.content.Context, uri: Uri)
             val count = input.read(buffer)
             if (count < 0) break
             total += count
-            require(total <= 25 * 1024 * 1024) { "Comment media must be 25 MB or smaller." }
+            require(total <= NexoCommentMediaRules.MAX_FILE_SIZE_BYTES) { "Comment media must be 25 MB or smaller." }
             output.write(buffer, 0, count)
         }
         output.toByteArray()
