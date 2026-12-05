@@ -605,3 +605,12 @@ Checked the latest four runs after Build #771:
 - README records this as another completed shared-state screen migration.
 - Source commit: `01a2150f93952b3dc23bb6de2159402e495a51ef`; README update: `1cb3503d362978c47dceb6b2e76831e5a087986c`.
 - **Verification status:** no Gradle or Compose test execution is available for this source change yet.
+
+
+### 5 December 2026 — Album detail loading recovery
+
+- Extended shared loading, retryable error and empty states to the selected profile album's photo grid, not just the album list.
+- Retry reloads the currently selected album's authorized photo items; when no album is selected it reloads the album list. Existing repository visibility checks and signed-URL handling remain unchanged.
+- README now includes album-photo detail in the shared-state implementation record.
+- Source commits: `86f66a13e2f9f09313d708163e1381a2376bc5aa`, `2bdf13d70821fd3ceeeed9fb4ee53f1554e45872`; README update: `ba676837670e9a85deb6ad0ddb786c7217edb8ce`.
+- **Verification status:** build and UI test execution remain pending.
