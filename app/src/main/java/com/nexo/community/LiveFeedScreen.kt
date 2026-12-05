@@ -623,17 +623,13 @@ fun LiveFeedScreen(
 
         if (hasMorePosts && posts.isNotEmpty()) {
             item {
-                OutlinedButton(
+                NexoOutlinedActionButton(
+                    text = if (loadingMore) "Loading more posts…" else "Load more posts",
                     onClick = { loadMorePosts() },
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !loading && !loadingMore
-                ) {
-                    if (loadingMore) {
-                        CircularProgressIndicator(modifier = Modifier.size(17.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    Text(if (loadingMore) "Loading more posts…" else "Load more posts")
-                }
+                    enabled = !loading && !loadingMore,
+                    loading = loadingMore
+                )
             }
         }
 
@@ -1157,17 +1153,16 @@ fun LivePostCard(
                         supportingText = { Text("${repostComment.length}/5000") }
                     )
                     Box {
-                        OutlinedButton(
-                            onClick = { repostVisibilityMenu = true },
-                            enabled = !reposting
-                        ) {
-                            Text("Audience: " + when (repostVisibility) {
+                        NexoOutlinedActionButton(
+                            text = "Audience: " + when (repostVisibility) {
                                 "public" -> "Public"
                                 "followers" -> "Followers"
                                 "only_me" -> "Only me"
                                 else -> "Friends"
-                            })
-                        }
+                            },
+                            onClick = { repostVisibilityMenu = true },
+                            enabled = !reposting
+                        )
                         DropdownMenu(
                             expanded = repostVisibilityMenu,
                             onDismissRequest = { repostVisibilityMenu = false }
@@ -1314,17 +1309,16 @@ fun LivePostCard(
                         supportingText = { Text("${editDraft.length}/5000") }
                     )
                     Box {
-                        OutlinedButton(
-                            onClick = { editVisibilityMenu = true },
-                            enabled = !savingEdit
-                        ) {
-                            Text("Audience: " + when (editVisibility) {
+                        NexoOutlinedActionButton(
+                            text = "Audience: " + when (editVisibility) {
                                 "public" -> "Public"
                                 "followers" -> "Followers"
                                 "only_me" -> "Only me"
                                 else -> "Friends"
-                            })
-                        }
+                            },
+                            onClick = { editVisibilityMenu = true },
+                            enabled = !savingEdit
+                        )
                         DropdownMenu(
                             expanded = editVisibilityMenu,
                             onDismissRequest = { editVisibilityMenu = false }
