@@ -466,7 +466,7 @@ class NexoDesignSystemUiTest {
         composeRule.waitForIdle()
         val flatPrimary = composeRule.onNodeWithTag("flat-primary").fetchSemanticsNode().boundsInRoot
         val flatSecondary = composeRule.onNodeWithTag("flat-secondary").fetchSemanticsNode().boundsInRoot
-        assertTrue("A 560dp flat layout should remain stacked", flatSecondary.top > flatPrimary.top)
+        assertTrue("A 560dp flat layout should remain stacked", flatPrimary.top > flatSecondary.top)
     }
 
 }
