@@ -185,3 +185,18 @@ Checked the latest four runs after Build #771:
 
 **Verification:** Source only. No Gradle/Android/Deno tests ran; latest GitHub runner failure remains #1024 / `47495443710`, job `145597391426` with `runner_id=0` and zero steps. Installed APK remains owner-reported `0.2.3+cs865f505d` (code `20261205503`); last GitHub Actions-verified APK remains Build #771.
 
+
+## 5 December 2026 — Expected-event diagnostics race and message notification RPC contract
+
+- Fixed `NexoDiagnostics.expect()`: its delayed callback previously logged `expected_event_missing` unconditionally after it ran, even if the expected event had already been received and removed before the callback acquired the registry lock. The callback now records timeout only when the exact registered Runnable is still the pending value.
+- Unified expected-event registry synchronization for expect/received/cancelExpected/clear operations to use the pending map lock. This also prevents an older timeout callback from removing a replacement expectation for the same action/event key.
+- Added `NexoExpectedEventTimeoutTest.kt` with four JVM tests covering pending timeout, receive-before-timeout, replacement expectation and idempotence. This resolves the false-positive diagnostic that could show `typing_channel_subscribed` received and still later report it missing. Realtime subscription behavior itself was not modified.
+- Investigated the prior `nexo_notifications_record(... integer ...)` function-resolution failure. The tracked migration `20261203055617_nexo_notification_integer_priority_compatibility.sql` is applied in the live migration ledger. Live SQL read-only verification confirms integer and smallint overloads exist, neither is executable by `anon` or `authenticated`, and the message-insert notification trigger calls the helper. No production DDL change was necessary.
+- Added rollback-only checks to `supabase/tests/security_invariants.sql` to prevent removal of either notification helper overload, prevent direct client-role execution and ensure the message trigger continues to call the helper.
+- Verified short-video dialogs no longer contain Toast calls or LocalContext references; share/repost/report feedback is displayed within the dialog. Comment load/send, conversation discovery, share/repost and report operations now reset pending flags in finally and rethrow cancellation.
+- Android test source now contains 62 methods across 10 classes; none of the new tests has a CI pass result due the existing GitHub-hosted runner allocation failure.
+
+**Commits:** `cbe1574380bd77f6215ad8bb492674f040efb9a8`, `1c1687ecb93473b7b189630d257613a8927a5b4b`, `6af8afc0b0d56d856a8f7d164db0cdc98eb538fb`, `e1b969381dacf6457258b3d37fa27ba435f751a2`.
+
+**Verification:** Source and live read-only database contract checks only. No new APK build, Deno/Gradle/Compose test run or device acceptance. Owner-reported installed APK remains `0.2.3+cs865f505d` (version code `20261205503`); last GitHub Actions-verified APK remains Build #771.
+
