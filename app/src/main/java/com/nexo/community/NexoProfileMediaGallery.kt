@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayCircleOutline
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -161,15 +160,7 @@ fun NexoProfileMediaGallery(
 
         if (isLoading && media.isEmpty()) {
             NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(22.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.size(12.dp))
-                    Text("Loading media…")
-                }
+                NexoLoadingState(message = "Loading media…")
             }
         } else if (visibleMedia.isEmpty() && errorMessage == null) {
             NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
@@ -201,17 +192,11 @@ fun NexoProfileMediaGallery(
 
         errorMessage?.let { message ->
             NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(NexoSpacing.md),
-                    verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
-                ) {
-                    Text(message, color = MaterialTheme.colorScheme.error)
-                    NexoOutlinedActionButton(
-                        text = "Try again",
-                        onClick = { scope.launch { loadMedia(refresh = retryRefresh) } },
-                        enabled = !isLoading && !isLoadingMore
-                    )
-                }
+                NexoErrorState(
+                    message = message,
+                    onRetry = { scope.launch { loadMedia(refresh = retryRefresh) } },
+                    modifier = Modifier.padding(NexoSpacing.sm)
+                )
             }
         }
 
