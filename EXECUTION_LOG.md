@@ -81,3 +81,27 @@ Checked the latest four runs after Build #771:
 **New commits:** workflow path-ignore fix `2fd6cf9ffc3a3a9c927642c73233b6b0b3d8a133`; runner diagnostics guide `555f2bedb365ffefa23a0a49918d1695f3cc40e4`; README link/inventory refresh `4f01eaf36035adab4598f9cc238870a885dfcb6d`.
 
 **Phase 1 remains blocked** on a usable build environment and owner-controlled device/test accounts. The first outstanding manual diagnostic is to inspect the failed run summary annotation and private-repository Actions usage/policy; do not enable paid usage as a workaround.
+
+## 5 December 2026 — Phase 1 two-account integration coverage (source only)
+
+### Implemented
+
+- Added `supabase/tests/social_messaging_integration_test.ts`, an opt-in Deno integration test using two separate Supabase Auth users and publishable-key clients. The test exercises friend request/acceptance and relationship visibility from both accounts, follow/follower state, direct-message creation/delivery, a persisted message reaction, reply-to-message linkage, sender edit synchronization, delete-for-everyone visibility, disappearing-message expiry scheduling after recipient read, block enforcement and restriction enforcement.
+- The suite uses a unique run tag for test message bodies and performs best-effort cleanup in `finally`: it clears the disappearing timer, deletes created messages for everyone, resets friendship/follow/block/restriction relationships between the two accounts, and signs out both test clients. This is intentionally destructive to the pair's relationship state; configure only two dedicated disposable, non-production test users.
+- The suite uses authenticated clients with the existing Supabase publishable key. It does not use a service-role or secret key. The deleted-message assertion was aligned with the existing `nexo_messaging_can_view_message()` RLS/privacy helper: delete-for-everyone rows are hidden from message readers, so the recipient must no longer be able to select the row.
+- Wired the suite into `.github/workflows/android-debug.yml` after Deno setup. It is skipped automatically unless all six project/account variables are present. The existing `NEXO_SECURITY_TEST_SUPABASE_URL` and `NEXO_SECURITY_TEST_PUBLISHABLE_KEY` repository secrets are reused for the social suite's project/key; add four separate test-account secrets: `NEXO_SOCIAL_TEST_ACCOUNT_A_EMAIL`, `NEXO_SOCIAL_TEST_ACCOUNT_A_PASSWORD`, `NEXO_SOCIAL_TEST_ACCOUNT_B_EMAIL`, `NEXO_SOCIAL_TEST_ACCOUNT_B_PASSWORD`.
+- Updated `docs/TWO_ACCOUNT_ACCEPTANCE.md` to document the automation boundary, required secrets and the exact relationship-state reset behavior. The manual test plan remains necessary for push notifications, group chat and real Android UI/device behavior.
+- Updated README Phase 1 plan and repository inventory to record the new source test and the owner-only secret setup still outstanding.
+
+### Commits
+
+- Integration test source and RLS-compatible delete assertion: `e36ad1ec19430600f67a50bd4c452db00315052f`, then `f5722ca9e5eb5e6454971d0c0169f0235c0f4abc`.
+- CI workflow integration: `d7db9c9b4a9dd6066585fbc55a91f8f8eb4383dd`.
+- Manual acceptance instructions: `c3e7251b2b92f42aee4162fc16866d9a835b8ca5`.
+- README integration plan, inventory and links: `56e4aae697d377dcb4020561e7e4b1880e6069f6`.
+
+### Verification / remaining Phase 1 gates
+
+- Source is committed. The Deno test has **not** run locally or in Actions; no dedicated Account A/B credentials have been supplied/configured. The Actions runner allocation blocker remains unresolved, and no Gradle or Android emulator run has occurred.
+- Do not mark the two-account suite as passed until the four dedicated Account A/B secrets are configured and the live Supabase test is observed passing in a real CI run. Use email-confirmed, active, distinct non-production accounts without enrolled TOTP factors for this suite; the existing separate TOTP test remains responsible for MFA/AAL2 verification.
+- Preserve the original installed debug signing certificate. No new APK was built or published; the last verified APK remains Build #771 (`0.2.3+771`).
