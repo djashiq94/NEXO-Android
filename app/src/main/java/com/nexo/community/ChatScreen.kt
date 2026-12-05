@@ -327,7 +327,7 @@ private fun VoiceMessageAttachment(
                 style = MaterialTheme.typography.labelSmall
             )
         }
-        TextButton(
+        NexoTextButton(
             onClick = {
                 val nextSpeed = when (playbackSpeed) {
                     1f -> 1.5f
@@ -415,7 +415,7 @@ private fun MessageImageAttachment(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            TextButton(onClick = { retryCount++ }) {
+            NexoTextButton(onClick = { retryCount++ }) {
                 Text("Retry")
             }
         }
@@ -490,7 +490,7 @@ private fun MessageGalleryItem(
             if (failed) Text("Preview unavailable", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
             else if (signedUrl == null) Text("Loading…", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        TextButton(onClick = onOpen, enabled = signedUrl != null) { Text("Open") }
+        NexoTextButton(onClick = onOpen, enabled = signedUrl != null) { Text("Open") }
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
@@ -2033,7 +2033,7 @@ fun ChatScreen(
                 )
             }
 
-            TextButton(
+            NexoTextButton(
                 onClick = {
                     showMediaGallery = true
                     mediaGalleryFilter = "All"
@@ -2266,7 +2266,7 @@ fun ChatScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.Center
                             ) {
-                                TextButton(
+                                NexoTextButton(
                                     onClick = { scope.launch { loadOlderMessages() } },
                                     enabled = !isLoadingOlderMessages
                                 ) {
@@ -2529,7 +2529,7 @@ fun ChatScreen(
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                             if (!isBroadcastChannel || canPublishChannel) {
-                                                TextButton(
+                                                NexoTextButton(
                                                     onClick = {
                                                         selectedActionMessage = null
                                                         replyingToMessage = message
@@ -2539,7 +2539,7 @@ fun ChatScreen(
                                                 ) { Text("Reply", style = MaterialTheme.typography.labelSmall) }
                                             }
 
-                                            TextButton(
+                                            NexoTextButton(
                                                 onClick = {
                                                     selectedActionMessage = null
                                                     selectedReactionMessage = message
@@ -2548,7 +2548,7 @@ fun ChatScreen(
                                             ) { Text("React", style = MaterialTheme.typography.labelSmall) }
 
                                             if (!isMine && message.senderId != null) {
-                                                TextButton(
+                                                NexoTextButton(
                                                     onClick = {
                                                         selectedActionMessage = null
                                                         reportingMessage = message
@@ -2562,7 +2562,7 @@ fun ChatScreen(
                                             }
 
                                             if (message.messageType == "text") {
-                                                TextButton(
+                                                NexoTextButton(
                                                     onClick = {
                                                         selectedActionMessage = null
                                                         forwardingMessage = message
@@ -2609,7 +2609,7 @@ fun ChatScreen(
                                             }
 
                                             if (isMine && message.messageType == "text") {
-                                                TextButton(
+                                                NexoTextButton(
                                                     onClick = {
                                                         selectedActionMessage = null
                                                         editingMessage = message
@@ -2620,7 +2620,7 @@ fun ChatScreen(
                                                 ) { Text("Edit", style = MaterialTheme.typography.labelSmall) }
                                             }
 
-                                            TextButton(
+                                            NexoTextButton(
                                                 onClick = {
                                                     selectedActionMessage = null
                                                     deletingMessage = message
@@ -2630,7 +2630,7 @@ fun ChatScreen(
 
                                             if (!isGroupConversation || canPinGroupMessages) {
                                                 val isPinned = pinnedMessageIds.contains(message.id)
-                                                TextButton(
+                                                NexoTextButton(
                                                     onClick = {
                                                         selectedActionMessage = null
                                                         scope.launch {
@@ -2660,7 +2660,7 @@ fun ChatScreen(
                                             }
 
                                             val isStarred = starredMessageIds.contains(message.id)
-                                            TextButton(
+                                            NexoTextButton(
                                                 onClick = {
                                                     selectedActionMessage = null
                                                     scope.launch {
@@ -2713,7 +2713,7 @@ fun ChatScreen(
                                                         color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                                         style = MaterialTheme.typography.bodySmall
                                                     )
-                                                    TextButton(
+                                                    NexoTextButton(
                                                         onClick = {
                                                             scope.launch {
                                                                 val signed = MessagingRepository.getAttachmentSignedUrl(attachment)
@@ -2754,7 +2754,7 @@ fun ChatScreen(
                                             reactionsForMessage
                                                 .groupBy { it.reaction }
                                                 .forEach { (reaction, reactionRows) ->
-                                                    TextButton(
+                                                    NexoTextButton(
                                                         onClick = {
                                                             scope.launch {
                                                                 val alreadyReacted = reactionRows.any {
@@ -2854,7 +2854,7 @@ fun ChatScreen(
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
-                TextButton(onClick = {
+                NexoTextButton(onClick = {
                     replyingToMessage = null
                     editingMessage = null
                     messageDraft = ""
@@ -3110,7 +3110,7 @@ fun ChatScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             stickerRow.forEach { sticker ->
-                                TextButton(
+                                NexoTextButton(
                                     onClick = {
                                         showStickerPicker = false
                                         scope.launch {
@@ -3148,7 +3148,7 @@ fun ChatScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showStickerPicker = false }) { Text("Close") }
+                NexoTextButton(onClick = { showStickerPicker = false }) { Text("Close") }
             }
         )
     }
@@ -3206,7 +3206,7 @@ fun ChatScreen(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showAlbumsDialog = false }) { Text("Done") } }
+            confirmButton = { NexoTextButton(onClick = { showAlbumsDialog = false }) { Text("Done") } }
         )
     }
 
@@ -3234,7 +3234,7 @@ fun ChatScreen(
                                     headlineContent = { Text(item.fileName, maxLines = 1) },
                                     supportingContent = { Text("${item.mimeType} · ${android.text.format.Formatter.formatShortFileSize(context, item.fileSizeBytes)}") },
                                     trailingContent = {
-                                        TextButton(onClick = {
+                                        NexoTextButton(onClick = {
                                             scope.launch {
                                                 val signed = MessagingRepository.getConversationAlbumItemSignedUrl(item)
                                                 if (signed.success && !signed.data.isNullOrBlank()) {
@@ -3261,7 +3261,7 @@ fun ChatScreen(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showAlbumItemsDialog = false }) { Text("Close") } }
+            confirmButton = { NexoTextButton(onClick = { showAlbumItemsDialog = false }) { Text("Close") } }
         )
     }
 
@@ -3331,7 +3331,7 @@ fun ChatScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showMediaGallery = false }) { Text("Close") }
+                NexoTextButton(onClick = { showMediaGallery = false }) { Text("Close") }
             }
         )
     }
@@ -3388,7 +3388,7 @@ fun ChatScreen(
                 }
             },
             confirmButton = {
-                TextButton(
+                NexoTextButton(
                     onClick = {
                         if (reportReason.isNotBlank() && !isSubmittingReport) {
                             scope.launch {
@@ -3423,7 +3423,7 @@ fun ChatScreen(
                 }
             },
             dismissButton = {
-                TextButton(
+                NexoTextButton(
                     onClick = { reportingMessage = null },
                     enabled = !isSubmittingReport
                 ) { Text("Cancel") }
@@ -3468,7 +3468,7 @@ fun ChatScreen(
                                     .verticalScroll(rememberScrollState())
                             ) {
                                 forwardDestinations.forEach { destination ->
-                                    TextButton(
+                                    NexoTextButton(
                                         onClick = {
                                             if (!isForwarding) {
                                                 scope.launch {
@@ -3513,7 +3513,7 @@ fun ChatScreen(
                 }
             },
             confirmButton = {
-                TextButton(
+                NexoTextButton(
                     onClick = { forwardingMessage = null },
                     enabled = !isForwarding
                 ) { Text("Close") }
@@ -3557,7 +3557,7 @@ fun ChatScreen(
                 }
             },
             confirmButton = {
-                TextButton(
+                NexoTextButton(
                     enabled = !isUpdatingDisappearingTimer,
                     onClick = {
                         scope.launch {
@@ -3596,7 +3596,7 @@ fun ChatScreen(
                 }
             },
             dismissButton = {
-                TextButton(
+                NexoTextButton(
                     enabled = !isUpdatingDisappearingTimer,
                     onClick = { showDisappearingTimerDialog = false }
                 ) { Text("Cancel") }
@@ -3611,7 +3611,7 @@ fun ChatScreen(
             text = { Text("Choose whether to remove this message only from your view or for everyone.") },
             confirmButton = {
                 Column(horizontalAlignment = Alignment.End) {
-                    TextButton(onClick = {
+                    NexoTextButton(onClick = {
                         deletingMessage = null
                         scope.launch {
                             val result = MessagingRepository.deleteMessage(target.id, "me")
@@ -3620,7 +3620,7 @@ fun ChatScreen(
                         }
                     }) { Text("Delete for me") }
                     if (target.senderId == currentUserId) {
-                        TextButton(onClick = {
+                        NexoTextButton(onClick = {
                             deletingMessage = null
                             scope.launch {
                                 val result = MessagingRepository.deleteMessage(target.id, "everyone")
@@ -3629,7 +3629,7 @@ fun ChatScreen(
                             }
                         }) { Text("Delete for everyone") }
                     }
-                    TextButton(onClick = { deletingMessage = null }) { Text("Cancel") }
+                    NexoTextButton(onClick = { deletingMessage = null }) { Text("Cancel") }
                 }
             }
         )
@@ -3667,7 +3667,7 @@ fun ChatScreen(
                 }
             },
             confirmButton = {
-                TextButton(enabled = !isUpdatingChatTheme, onClick = {
+                NexoTextButton(enabled = !isUpdatingChatTheme, onClick = {
                     scope.launch {
                         isUpdatingChatTheme = true
                         val result = MessagingRepository.setConversationChatTheme(conversationId, selectedChatTheme)
@@ -3682,7 +3682,7 @@ fun ChatScreen(
                     if (isUpdatingChatTheme) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Text("Apply")
                 }
             },
-            dismissButton = { TextButton(enabled = !isUpdatingChatTheme, onClick = { showChatThemeDialog = false }) { Text("Cancel") } }
+            dismissButton = { NexoTextButton(enabled = !isUpdatingChatTheme, onClick = { showChatThemeDialog = false }) { Text("Cancel") } }
         )
     }
 
@@ -3699,7 +3699,7 @@ fun ChatScreen(
                             horizontalArrangement = Arrangement.SpaceEvenly
                         ) {
                             rowOptions.forEach { reaction ->
-                                TextButton(
+                                NexoTextButton(
                                     onClick = {
                                         selectedReactionMessage = null
                                         scope.launch {
@@ -3723,7 +3723,7 @@ fun ChatScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { selectedReactionMessage = null }) {
+                NexoTextButton(onClick = { selectedReactionMessage = null }) {
                     Text("Close")
                 }
             }
@@ -3752,7 +3752,7 @@ fun ChatScreen(
                 ) { Text("Accept") }
             },
             dismissButton = {
-                TextButton(
+                NexoTextButton(
                     onClick = {
                         incomingCall = null
                         scope.launch { CallRepository.declineCall(call.id) }
