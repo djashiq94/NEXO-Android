@@ -144,7 +144,11 @@ fun GroupsScreen(
         }
 
         if (loading) {
-            NexoLoadingState(modifier = Modifier.weight(1f))
+            Column(modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = NexoSpacing.xs)) {
+                repeat(4) { index ->
+                    NexoListRowSkeleton(description = "Loading group row ${index + 1}")
+                }
+            }
         } else {
             error?.let { message ->
                 NexoErrorState(message = message, onRetry = { scope.launch { refresh() } })
