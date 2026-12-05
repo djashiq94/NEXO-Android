@@ -99,3 +99,27 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     }
     else -> null
 }
+
+/** Keeps profile panes usable on book-fold devices without changing flat layouts. */
+internal fun resolveNexoTwoPaneBreakpoint(
+    defaultBreakpoint: Dp,
+    foldLayout: NexoFoldLayoutInfo
+): Dp = if (foldLayout.posture == NexoFoldPosture.BOOK && foldLayout.isSeparating) {
+    minOf(defaultBreakpoint, 600.dp)
+} else {
+    defaultBreakpoint
+}
+
+/** Reserves the reported physical hinge width between book-posture panes. */
+internal fun resolveNexoTwoPaneGap(
+    defaultGap: Dp,
+    foldLayout: NexoFoldLayoutInfo
+): Dp = if (
+    foldLayout.posture == NexoFoldPosture.BOOK &&
+    foldLayout.isSeparating &&
+    foldLayout.hingeWidth > 0.dp
+) {
+    maxOf(defaultGap, foldLayout.hingeWidth)
+} else {
+    defaultGap
+}
