@@ -16,6 +16,20 @@
 
 **Evidence handling:** Record pass/fail, observed behavior and sanitized screenshots. Never record passwords, TOTP setup keys/codes, access/refresh tokens, private message contents, service credentials or personal device identifiers.
 
+### Optional live Supabase two-account CI suite
+
+A live integration test is now available at `supabase/tests/social_messaging_integration_test.ts`. The Android workflow invokes it after the Deno setup step. It runs only when all dedicated Account A/Account B test credentials are present; otherwise Deno marks the test as ignored.
+
+Configure these GitHub Actions repository secrets to enable it:
+
+- `NEXO_SECURITY_TEST_SUPABASE_URL` and `NEXO_SECURITY_TEST_PUBLISHABLE_KEY` — the same non-production Supabase project/key used by the existing security integration test.
+- `NEXO_SOCIAL_TEST_ACCOUNT_A_EMAIL` and `NEXO_SOCIAL_TEST_ACCOUNT_A_PASSWORD`.
+- `NEXO_SOCIAL_TEST_ACCOUNT_B_EMAIL` and `NEXO_SOCIAL_TEST_ACCOUNT_B_PASSWORD`.
+
+**Important:** These must be two separate, verified, active, non-production test users dedicated to this suite—not personal or production accounts. The suite deliberately resets the friendship, follow, block and restriction relationship between the two users, creates a direct conversation if one does not exist, and deletes test messages for both participants during cleanup. Do not configure ordinary users as test accounts.
+
+The automated suite checks friend request/acceptance from both account views, follow state, direct-message delivery, a message reaction, reply linkage, edit synchronization, delete-for-everyone visibility, disappearing-message expiry scheduling, block enforcement and restricted-message enforcement. It does not verify push-notification delivery, group-chat behavior or Android UI/device behavior; retain the corresponding manual checks below.
+
 ## 2. Build and app-shell sanity
 
 - [ ] Confirm the installed package is `com.nexo.community` and record the exact version name/code.
