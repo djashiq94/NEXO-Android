@@ -912,3 +912,10 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 - Applied the shared `NexoSpacing` scale to standard padding, spacer gaps and arrangement spacing in Friends, Discover, Groups, Channels, Messages, Notifications, Settings and Privacy Settings.
 - The migration only replaces common layout-spacing values (4/8/12/16/20/24/32dp) in padding, Spacer height and Arrangement spacing. It leaves component dimensions, avatar/icon sizes, media aspect/layout constraints and custom non-standard values intact.
 - No data access, auth, privacy rules, navigation destinations or backend behavior changed. Build/Compose verification remains pending due the Actions runner allocation failure; these items are not marked complete until tests run.
+
+
+### 5 December 2026 — Profile and Messenger spacing-token pass
+
+- Applied `NexoSpacing` to standard padding, spacer-height and arrangement gaps in own/member profiles, profile editing, profile albums, media gallery, featured items, profile timeline and Chat.
+- This is a layout-token-only refactor. It preserves profile privacy checks, pin/Reels ordering, message state, realtime subscriptions, media sizing and repository/backend behavior.
+- No Gradle or Compose test has run for this batch. The profile/Messenger UI migration remains pending compilation and UI acceptance; no test pass is implied.
