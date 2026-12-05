@@ -520,6 +520,14 @@ fun EditProfileScreen(
         mutableStateOf(true)
     }
 
+    var profileLoadAttempt by remember {
+        mutableIntStateOf(0)
+    }
+
+    var profileLoadError by remember {
+        mutableStateOf<String?>(null)
+    }
+
     var isSaving by remember {
         mutableStateOf(false)
     }
@@ -637,7 +645,10 @@ fun EditProfileScreen(
 
     // LOAD EXISTING PROFILE AND PHOTOS
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(profileLoadAttempt) {
+
+        isLoading = true
+        profileLoadError = null
 
         try {
 
@@ -665,7 +676,7 @@ fun EditProfileScreen(
 
         } catch (e: Exception) {
 
-            errorMessage = e.message
+            profileLoadError = e.message
                 ?: "Unable to load profile."
 
         } finally {
@@ -817,16 +828,20 @@ fun EditProfileScreen(
 
         if (isLoading) {
 
-            CircularProgressIndicator()
+            NexoLoadingState(message = "Loading your profile…")
 
         } else if (profile == null) {
 
-            Text(
-                errorMessage ?: "Profile could not be loaded.",
-                color = MaterialTheme.colorScheme.error
+            NexoErrorState(
+                message = profileLoadError ?: "Profile could not be loaded.",
+                onRetry = {
+                    if (!isLoading) profileLoadAttempt += 1
+                }
             )
 
-            NexoPrimaryButton(text = "Back", onClick = onBack)
+            NexoTextButton(onClick = onBack) {
+                Text("Back")
+            }
 
         } else {
 
