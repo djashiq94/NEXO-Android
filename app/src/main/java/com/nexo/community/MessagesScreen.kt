@@ -334,7 +334,10 @@ fun MessagesScreen(
             ) {
                 Text(errorMessage.orEmpty(), color = MaterialTheme.colorScheme.error)
                 Spacer(Modifier.height(12.dp))
-                Button(onClick = { scope.launch { refreshInbox() } }) { Text("Try again") }
+                NexoPrimaryButton(
+                    text = "Try again",
+                    onClick = { scope.launch { refreshInbox() } }
+                )
             }
         } else if (isLoading && conversations.isEmpty()) {
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
