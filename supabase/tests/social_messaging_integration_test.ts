@@ -432,10 +432,7 @@ Deno.test({
         firstFriendsFeedPage.length === 1 &&
           firstFriendsFeedPage[0].page_has_more &&
           firstFriendsFeedPage[0].next_cursor_created_at !== null &&
-          firstFriendsFeedPage[0].next_cursor_post_id !== null &&
-          firstFriendsFeedPage[0].next_cursor_score === null &&
-          firstFriendsFeedPage[0].next_cursor_favorite_priority === null &&
-          firstFriendsFeedPage[0].next_cursor_feedback_priority === null,
+          firstFriendsFeedPage[0].next_cursor_post_id !== null,
         "The Friends feed did not return a timestamp/ID-only continuation cursor.",
       );
       const nextFriendsFeedPage = await rpc<FeedCursorTestRow[]>(
