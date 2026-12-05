@@ -155,6 +155,7 @@ fun LiveFeedScreen(
     var loading by remember { mutableStateOf(true) }
     var loadingMore by remember { mutableStateOf(false) }
     var hasMorePosts by remember { mutableStateOf(true) }
+    var feedCursor by remember { mutableStateOf<NexoFeedCursor?>(null) }
     var feedScope by remember { mutableStateOf("all") }
     var favoriteMemberIds by remember { mutableStateOf(emptySet<String>()) }
     var showResetFeedDialog by remember { mutableStateOf(false) }
@@ -196,22 +197,25 @@ fun LiveFeedScreen(
         val requestToken = feedRequestToken
         val requestedScope = feedScope
         try {
-            val result = PostsRepository.loadFeed(
+            if (refresh) feedCursor = null
+            val result = PostsRepository.loadFeedCursor(
                 scope = requestedScope,
                 limit = 30,
-                offset = if (refresh) 0 else posts.size
+                cursor = if (refresh) null else feedCursor
             )
             if (requestToken == feedRequestToken && requestedScope == feedScope) {
-                if (result.success) {
+                if (result.isSuccess) {
+                    val page = result.getOrThrow()
                     posts = if (refresh) {
-                        result.posts
+                        page.posts
                     } else {
-                        (posts + result.posts).distinctBy { it.postId }
+                        (posts + page.posts).distinctBy { it.postId }
                     }
-                    hasMorePosts = result.posts.size == 30
+                    feedCursor = page.nextCursor
+                    hasMorePosts = page.hasMore && page.nextCursor != null
                     error = null
                 } else {
-                    error = result.error ?: "Unable to load the feed."
+                    error = result.exceptionOrNull()?.message ?: "Unable to load the feed."
                 }
             }
         } catch (cancelled: CancellationException) {
