@@ -378,7 +378,11 @@ fun NexoProfileAlbumsScreen(
                     onRetry = {
                         scope.launch {
                             val albumId = selectedAlbumId
-                            if (albumId != null) refreshItems(albumId) else refreshAlbums()
+                            if (albumId != null) {
+                                if (!itemsLoading) refreshItems(albumId)
+                            } else if (!isLoading) {
+                                refreshAlbums()
+                            }
                         }
                     }
                 )
