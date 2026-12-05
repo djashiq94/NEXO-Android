@@ -574,3 +574,14 @@ Checked the latest four runs after Build #771:
 - Updated README and `docs/FEATURE_SCHEMA_GAPS.md` to record the implemented client validation and resumable upload path, while leaving server-side inspection, thumbnails, persistent retry and acceptance open.
 - Source commits: `c20a34021da0c36b462eb58ba6e36a1310097955`, `e034698f4a333f5fedf903ad47d28a3ce17a3922`, `e69f6c13fbca983a39bc59829ee036bf21e98e93`, `bc4b2ebf3c54c1ea65dbd1fb84fa68b645c8ce25`, `3c776bc0c5f1c3a851f8236d6fd9eafa8d43ddfe`.
 - **Verification status:** Actions Build #1220 / run `47525440098` again failed before runner allocation (`runner_id: 0`, no steps/logs). The new JVM tests and Android source have not compiled or executed in CI. No build or device acceptance is claimed.
+
+
+### 5 December 2026 — Shared profile and moderation states
+
+- Extended the shared NEXO loading and retryable error primitives to profile timeline posts, profile Photos/Videos gallery, photo-album listing and Featured profile content.
+- Replaced the admin comment-moderation queue's bespoke spinner/error/empty rendering with shared loading, retry and empty states. Errors remain distinct from an empty queue; retry reloads the currently selected status filter.
+- Preserved the existing in-flight retry guards for timeline, gallery and Featured content.
+- Updated README's shared-state workstream to record these screen migrations. The broader all-screen audit remains open; inline action spinners and dark full-screen video loading treatments were intentionally left contextual.
+- Source commits: `13b4e7147e5e49ddf9c56e112c1999c98c31e348`, `abd18e2e61c52375af5dc1d671a49bda91a5aac5`, `a08c5740d6530c71b4e8ff34cd16ea8a4d135662`, `ec67624c0522dedba97971716157dea53acbccbd`, `33d1a7efe819ce7d544f3a3fcd55927ca840425c`, `1fda47d39846b62fa3c4dfcbc82720dcf0c7cbdd`.
+- README update: `6a42b553afd3a5675aab538e635aa1c5e51a8d44`.
+- **Verification status:** no current-main Gradle build, JVM test, Compose UI test or device acceptance was run. Keep the shared-control verification checkboxes open until a real Codespaces/CI result is available.
