@@ -373,6 +373,8 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Implement six short-text background presets (Sunset, Ocean, Violet, Mint, Rose, Midnight), a live composer preview, a 280-character text-only limit and styled feed/profile cards. Store presentation metadata separately from post content; hydrate it through a visibility-filtered RPC. Add two-account integration assertions for owner access, public-viewer access and blocked-viewer denial.
   - [ ] Implement only after adding versioned post metadata, mention/check-in tables, schedule state and a verified scheduled-publish worker; see [FEATURE_SCHEMA_GAPS.md](docs/FEATURE_SCHEMA_GAPS.md).
 - [ ] Add nested comment threads/replies, comment reactions, photo/video/GIF comments, pagination and moderation.
+  - [x] Implement one-level threaded replies: comments have a self-referencing parent ID, reply creation accepts only active top-level comments on a post the viewer can access, and the threaded read RPC filters through the same post-visibility policy. Android renders replies indented with a reply target/cancel state.
+  - [ ] Add comment reactions and media attachments, then complete pagination/moderation and live two-account acceptance.
   - [ ] Requires parent-comment relationship, comment-reaction storage, comment-attachment lifecycle and thread/pagination RPCs; no matching live contract exists yet.
 - [ ] Complete share destinations: feed repost, story share and direct/group message share with original-content privacy preserved.
   - [x] Keep attributed feed repost and direct/group conversation sharing on the existing authenticated post/message RPCs.
