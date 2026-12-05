@@ -355,6 +355,7 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Add a Compose regression test that verifies shared NEXO body typography grows when system font scale increases from 100% to 200%; test execution remains pending the current-main emulator suite.
   - [x] Static source audit of 20 high-traffic screens found no icon actions with a null content description in the inspected IconButton/clickable contexts.
   - [x] Add explicit TalkBack click labels and button roles to the clickable Story tiles and profile-album photo tiles; decorative nested icons remain hidden from the accessibility tree.
+  - [x] Add a Compose UI test proving Create Story and member Story tiles expose clickable accessibility actions and invoke the expected callbacks.
   - [ ] Audit focus traversal, TalkBack workflows, large font/window scaling and the remaining screens on devices/emulators.
 - [x] Remove obsolete demo-only feed, post-card, avatar and placeholder screen composables from MainActivity.kt after confirming they had no active route references.
 - [x] Remove the unreachable Tab.More route that duplicated the Home feed, leaving the actual navigation destinations explicit.
