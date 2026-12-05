@@ -189,6 +189,26 @@ Deno.serve(async (request: Request) => {
       clearedCommentMediaQueueRows = clearedQueueRows?.length || 0;
     }
 
+    // Uploads are registered immediately after Storage completes. Sweep
+    // unregistered objects older than one hour to recover from app termination
+    // or cancellation between upload and metadata registration.
+    const orphanCutoff = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const { data: orphanRows, error: orphanLookupError } = await supabase.rpc(
+      "nexo_comments_get_orphan_media_paths",
+      { p_older_than: orphanCutoff, p_limit: 100 },
+    );
+    if (orphanLookupError) throw orphanLookupError;
+    const orphanCommentMediaPaths = (orphanRows || []).map(
+      (row: { storage_path: string }) => row.storage_path,
+    );
+    let deletedOrphanCommentMediaFiles = 0;
+    for (let offset = 0; offset < orphanCommentMediaPaths.length; offset += 100) {
+      const chunk = orphanCommentMediaPaths.slice(offset, offset + 100);
+      const { error } = await supabase.storage.from("nexo-comment-media").remove(chunk);
+      if (error) throw new Error("Abandoned comment media cleanup failed");
+      deletedOrphanCommentMediaFiles += chunk.length;
+    }
+
     return Response.json({
       success: true,
       deleted_messages: deletedMessages,
@@ -200,6 +220,7 @@ Deno.serve(async (request: Request) => {
       deleted_comment_media_files: deletedCommentMediaFiles,
       deleted_comment_attachments: deletedCommentAttachments,
       cleared_comment_media_queue_rows: clearedCommentMediaQueueRows,
+      deleted_orphan_comment_media_files: deletedOrphanCommentMediaFiles,
     });
   } catch {
     return Response.json({ success: false, error: "Message expiry cleanup failed" }, { status: 500 });
