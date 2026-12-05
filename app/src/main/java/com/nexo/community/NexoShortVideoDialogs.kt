@@ -1,6 +1,5 @@
 package com.nexo.community
 
-import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,15 +12,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,7 +27,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -131,7 +126,6 @@ internal fun NexoShortVideoShareDialog(
     item: NexoShortVideoItem,
     onDismiss: () -> Unit
 ) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var mode by remember(item.videoAttachmentId) { mutableStateOf("chat") }
     var conversations by remember(item.videoAttachmentId) { mutableStateOf(emptyList<NexoConversationSummary>()) }
@@ -139,6 +133,7 @@ internal fun NexoShortVideoShareDialog(
     var isLoading by remember(item.videoAttachmentId) { mutableStateOf(false) }
     var isSending by remember(item.videoAttachmentId) { mutableStateOf(false) }
     var errorMessage by remember(item.videoAttachmentId) { mutableStateOf<String?>(null) }
+    var statusMessage by remember(item.videoAttachmentId) { mutableStateOf<String?>(null) }
     var commentary by remember(item.videoAttachmentId) { mutableStateOf("") }
     var visibility by remember(item.videoAttachmentId) { mutableStateOf("friends") }
     var visibilityMenu by remember(item.videoAttachmentId) { mutableStateOf(false) }
@@ -172,8 +167,8 @@ internal fun NexoShortVideoShareDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NexoOutlinedActionButton(text = "Send to chat", onClick = { mode = "chat"; errorMessage = null })
-                    NexoOutlinedActionButton(text = "Repost to feed", onClick = { mode = "repost"; errorMessage = null })
+                    NexoOutlinedActionButton(text = "Send to chat", onClick = { mode = "chat"; errorMessage = null; statusMessage = null })
+                    NexoOutlinedActionButton(text = "Repost to feed", onClick = { mode = "repost"; errorMessage = null; statusMessage = null })
                 }
 
                 if (mode == "chat") {
@@ -243,11 +238,12 @@ internal fun NexoShortVideoShareDialog(
                     )
                 }
                 errorMessage?.let { Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
+                statusMessage?.let { Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.primary) }
             }
         },
         confirmButton = {
             NexoTextButton(
-                enabled = !isSending && (if (mode == "chat") selectedConversationId != null else true),
+                enabled = !isSending && statusMessage == null && (if (mode == "chat") selectedConversationId != null else true),
                 onClick = {
                     scope.launch {
                         isSending = true
@@ -256,15 +252,13 @@ internal fun NexoShortVideoShareDialog(
                             if (conversationId != null) {
                                 val result = MessagingRepository.sendPostShare(conversationId, sourcePostId)
                                 if (result.success) {
-                                    Toast.makeText(context, "Video shared.", Toast.LENGTH_SHORT).show()
-                                    onDismiss()
+                                    statusMessage = "Video shared successfully. You can close this dialog."
                                 } else errorMessage = result.error ?: "Video couldn't be shared."
                             }
                         } else {
                             val result = PostsRepository.createRepost(sourcePostId, commentary, visibility)
                             if (result.isSuccess) {
-                                Toast.makeText(context, "Video reposted to your feed.", Toast.LENGTH_SHORT).show()
-                                onDismiss()
+                                statusMessage = "Video reposted to your feed successfully. You can close this dialog."
                             } else errorMessage = "Video couldn't be reposted. Check the original post's audience."
                         }
                         isSending = false
@@ -293,6 +287,7 @@ internal fun NexoShortVideoReportDialog(
     var reasonMenu by remember(item.videoAttachmentId) { mutableStateOf(false) }
     var isSending by remember(item.videoAttachmentId) { mutableStateOf(false) }
     var errorMessage by remember(item.videoAttachmentId) { mutableStateOf<String?>(null) }
+    var statusMessage by remember(item.videoAttachmentId) { mutableStateOf<String?>(null) }
 
     val reasons = listOf(
         "spam" to "Spam or misleading",
@@ -332,11 +327,12 @@ internal fun NexoShortVideoReportDialog(
                     maxLines = 4
                 )
                 errorMessage?.let { Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
+                statusMessage?.let { Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.primary) }
             }
         },
         confirmButton = {
             NexoTextButton(
-                enabled = !isSending,
+                enabled = !isSending && statusMessage == null,
                 onClick = {
                     scope.launch {
                         isSending = true
@@ -347,8 +343,7 @@ internal fun NexoShortVideoReportDialog(
                             details = details
                         )
                         if (result.isSuccess) {
-                            Toast.makeText(context, "Report submitted. Thank you.", Toast.LENGTH_SHORT).show()
-                            onDismiss()
+                            statusMessage = "Report submitted. Thank you. You can close this dialog."
                         } else {
                             errorMessage = if (result.exceptionOrNull()?.message.orEmpty().contains("already reported", true)) {
                                 "You've already reported this video."
