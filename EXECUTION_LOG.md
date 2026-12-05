@@ -710,3 +710,11 @@ Checked the latest four runs after Build #771:
 
 - Build #1248 / run `47542355831` for source commit `30c67e8a4362d86f132d5905ffb97fed720bb381` and Build #1250 / run `47542443679` for source commit `30f5e21ef05baad7f9035c39a8ca20039d0bb187` both failed before runner allocation.
 - Both job records report `runner_id=0`, no runner name and zero steps. No Gradle build or Compose instrumentation test ran; neither failure provides a source compilation result.
+
+
+### 5 December 2026 — Reels loading-state accessibility
+
+- Replaced the profile Reels section's raw spinner with the shared NEXO loading state.
+- Added a visible high-contrast "Loading videos…" label alongside the spinner on the full-screen Videos surface, preserving its dark immersive background while making the loading state understandable without relying on animation alone.
+- Source commit: `d786f8cfd9499e75f9c493757494a2e123a5c0da`; README update: `083ac758a19ab3cda328d5f14bd3eaea3fb9439a`.
+- **Verification status:** source only; emulator, TalkBack and full-screen video playback tests remain pending.
