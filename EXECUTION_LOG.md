@@ -629,3 +629,12 @@ Checked the latest four runs after Build #771:
 - Updated README's design-system suite count from 20 to 21 UI test methods and recorded the new accessibility test source.
 - Source commits: `d7e09853e20a2618dfcbb61fedffc4bab935e684`, `17997a16ab55b783691a95dccfebad2bb21a56bf`; README update: `12a85bd888ab0ff6470b18f71844b1ea2c2d713c`.
 - **Verification status:** the Compose UI test has not been run. TalkBack/focus-order and device font/window-scale acceptance remain open.
+
+
+### 5 December 2026 — TalkBack labels for story and album tiles
+
+- Added explicit click labels and Button roles to the Create Story tile and each member Story tile, so TalkBack announces the action rather than relying only on decorative artwork or nested preview content.
+- Added a descriptive click label and Button role to profile-album photo tiles while preserving the separate labeled photo-options IconButton for owners.
+- Updated README accessibility coverage; this is a focused source-level improvement, not a claim that full TalkBack/focus traversal has been tested on a device.
+- Source commits: `ba62481cdb6b52f99d0d3363df3839c8bc6a1438`, `aa1d3618abc9947e41abe28a994cd76ba6019f88`; README update: `be3968c32e24614527f7d96d7ff2159b4ad95e29`.
+- **Verification status:** no Compose accessibility scanner or physical TalkBack session was run.
