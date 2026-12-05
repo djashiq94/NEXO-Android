@@ -1515,6 +1515,7 @@ fun OtherUserProfileScreen(
             }
         )
     }
+    }
 }
 
 private fun formatNexoLastSeen(timestamp: String?): String {
