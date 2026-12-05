@@ -290,13 +290,13 @@ fun LiveFeedScreen(
         state = listState,
         modifier = Modifier.fillMaxSize().nexoResponsiveWidth(maxWidth = 1120.dp),
         contentPadding = PaddingValues(start = NexoSpacing.xs, end = NexoSpacing.xs, top = NexoSpacing.xs, bottom = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
     ) {
         item {
             NexoSurfaceCard {
                 Column(Modifier.padding(NexoSpacing.md)) {
                     Text("Create post", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(NexoSpacing.xs))
                     OutlinedTextField(
                         value = draft,
                         onValueChange = { draft = it.take(5000) },
@@ -309,7 +309,7 @@ fun LiveFeedScreen(
                     if (selectedMediaUris.isNotEmpty()) {
                         LazyRow(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs),
                             contentPadding = PaddingValues(vertical = 8.dp)
                         ) {
                             items(selectedMediaUris.size) { index ->
@@ -346,13 +346,13 @@ fun LiveFeedScreen(
                             }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(NexoSpacing.xs))
                     NexoDivider()
                     Spacer(Modifier.height(6.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xxs)
                     ) {
                         NexoTextButton(
                             onClick = {
@@ -477,7 +477,7 @@ fun LiveFeedScreen(
         }
 
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Your feed", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     NexoTextButton(onClick = { showResetFeedDialog = true }, enabled = !loading && !loadingMore) { Text("Reset") }
@@ -756,7 +756,7 @@ fun LiveFeedScreen(
         }
 
         if (error != null) {
-            item { Text(error.orEmpty(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp)) }
+            item { Text(error.orEmpty(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(NexoSpacing.xs)) }
         }
     }
 
@@ -1063,7 +1063,7 @@ fun LivePostCard(
                     fontWeight = FontWeight.SemiBold
                 )
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(NexoSpacing.sm))
             if (post.content.isNotBlank()) {
                 Text(post.content, style = MaterialTheme.typography.bodyMedium)
                 if (postMedia.isNotEmpty()) Spacer(Modifier.height(10.dp))
@@ -1075,7 +1075,7 @@ fun LivePostCard(
                     elevation = NexoElevation.flat,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.padding(NexoSpacing.sm), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
                             post.sharedAuthorName?.ifBlank { "NEXO member" } ?: "NEXO member",
                             fontWeight = FontWeight.SemiBold,
@@ -1097,13 +1097,13 @@ fun LivePostCard(
             }
             if (postMediaLoading) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(NexoSpacing.xs))
             }
             if (postMedia.size > 1 && postMedia.all { it.mediaType == "image" }) {
                 postMedia.chunked(2).forEach { rowMedia ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
                     ) {
                         rowMedia.forEach { media ->
                             SubcomposeAsyncImage(
@@ -1129,7 +1129,7 @@ fun LivePostCard(
                         }
                         if (rowMedia.size == 1) Spacer(Modifier.weight(1f))
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(NexoSpacing.xs))
                 }
             } else {
                 postMedia.forEach { media ->
@@ -1160,11 +1160,11 @@ fun LivePostCard(
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant)
                                 .clickable { openPostMedia(media) }
-                                .padding(16.dp),
+                                .padding(NexoSpacing.md),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(Icons.Default.PlayCircleOutline, contentDescription = "Play video", modifier = Modifier.size(42.dp))
-                            Spacer(Modifier.width(12.dp))
+                            Spacer(Modifier.width(NexoSpacing.sm))
                             Column(Modifier.weight(1f)) {
                                 Text("Video", fontWeight = FontWeight.SemiBold)
                                 Text(media.fileName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
@@ -1172,7 +1172,7 @@ fun LivePostCard(
                             }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(NexoSpacing.xs))
                 }
             }
             if (mediaError != null) {
@@ -1182,7 +1182,7 @@ fun LivePostCard(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xxs)
             ) {
                 Box(modifier = Modifier.weight(1f)) {
                     NexoTextButton(
@@ -1199,7 +1199,7 @@ fun LivePostCard(
                         Spacer(Modifier.width(5.dp))
                         Text(selectedReaction?.second?.substringAfter(' ') ?: "Like", maxLines = 1)
                         if (post.reactionCount > 0) {
-                            Spacer(Modifier.width(4.dp))
+                            Spacer(Modifier.width(NexoSpacing.xxs))
                             Text(post.reactionCount.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -1227,7 +1227,7 @@ fun LivePostCard(
                     Spacer(Modifier.width(5.dp))
                     Text("Comment", maxLines = 1)
                     if (post.commentCount > 0) {
-                        Spacer(Modifier.width(4.dp))
+                        Spacer(Modifier.width(NexoSpacing.xxs))
                         Text(post.commentCount.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -1374,7 +1374,7 @@ fun LivePostCard(
             onDismissRequest = { if (sharingToConversation == null) shareDialog = false },
             title = { Text("Share post to conversation") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
                     Text("The original post is shared by reference. Its audience and privacy settings still apply.")
                     if (shareLoading) {
                         CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
@@ -1387,7 +1387,7 @@ fun LivePostCard(
                     }
                     LazyColumn(
                         modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalArrangement = Arrangement.spacedBy(NexoSpacing.xxs)
                     ) {
                         items(shareDestinations, key = { it.conversationId }) { destination ->
                             NexoTextButton(
