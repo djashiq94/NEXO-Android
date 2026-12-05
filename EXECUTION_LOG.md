@@ -385,3 +385,10 @@ Checked the latest four runs after Build #771:
 - Added three JVM tests for unique/allowed preset IDs and unknown-style handling.
 - Applied migration `20261205130000_nexo_post_background_styles` to the connected Supabase project and confirmed it is recorded. Verified both RPCs are executable by authenticated users only, not `anon`, and use an empty search path. Supabase critical security checks report no findings.
 - Android compilation, JVM tests and Compose UI tests remain pending; GitHub Actions runner allocation has continued failing before any build steps. This feature is committed source and backend work, not yet present in a verified APK.
+
+
+### 5 December 2026 — Tabletop short-video layout
+
+- Added a tabletop posture layout to the short-video screen. The snap-scrolling video viewport stays in the upper pane; the lower pane presents the selected creator and caption, while existing mute/like/comment/share controls remain in the video pane.
+- The separator uses at least the physical horizontal hinge height (or a 24dp minimum on crease-style folds), keeping media and text away from the hinge band. Flat/book layouts remain unchanged.
+- This is an initial posture-aware split using balanced panes. Exact window-coordinate alignment against off-center hinge bounds and device/emulator acceptance remain open; no build or UI test has run for this change.
