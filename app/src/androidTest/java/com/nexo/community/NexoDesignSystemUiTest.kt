@@ -1,5 +1,8 @@
 package com.nexo.community
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertTrue
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -253,7 +256,7 @@ class NexoDesignSystemUiTest {
         }
 
         composeRule.onNodeWithText("Delete item").performClick()
-        assert(confirmed)
+        assertTrue(confirmed)
     }
 
     @Test
@@ -288,7 +291,7 @@ class NexoDesignSystemUiTest {
 
         composeRule.onNodeWithText("Unable to load this section.").assertIsDisplayed()
         composeRule.onNodeWithText("Try again").performClick()
-        assert(retried)
+        assertTrue(retried)
     }
 
     @Test
