@@ -1199,6 +1199,7 @@ fun EditProfileScreen(
                 enabled = !isSaving &&
                     !isUploadingProfile &&
                     !isUploadingCover,
+                loading = isSaving,
                 modifier = Modifier.fillMaxWidth()
             )
 
