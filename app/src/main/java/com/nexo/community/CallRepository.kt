@@ -451,29 +451,27 @@ fun launchNexoRealtimeKitMeeting(
         "Local media snapshots will be read after RealtimeKit initialization."
     )
 
-    val endReported = AtomicBoolean(false)
     val initializationFinished = AtomicBoolean(false)
     val initializationHandler = Handler(Looper.getMainLooper())
     val initializationTimeoutRef = java.util.concurrent.atomic.AtomicReference<Runnable?>(null)
-    val finishCall = {
-        if (endReported.compareAndSet(false, true)) {
-            initializationFinished.set(true)
-            initializationTimeoutRef.get()?.let(initializationHandler::removeCallbacks)
-            if (networkCallbackRegistered) {
-                runCatching {
-                    connectivityManager?.unregisterNetworkCallback(networkCallback)
-                }.onFailure { error ->
-                    CallDiagnostics.record("android_network_observer_unregister_failed", "Network callback cleanup failed.", error)
-                }
-            }
-            CallDiagnostics.record("call_local_cleanup_completed")
-            runCatching { onCallEnded() }.onFailure { error ->
-                CallDiagnostics.record("call_end_callback_failed", "Call end callback failed.", error)
+    val finishGate = NexoCallFinishGate {
+        initializationFinished.set(true)
+        initializationTimeoutRef.get()?.let(initializationHandler::removeCallbacks)
+        if (networkCallbackRegistered) {
+            runCatching {
+                connectivityManager?.unregisterNetworkCallback(networkCallback)
+            }.onFailure { error ->
+                CallDiagnostics.record("android_network_observer_unregister_failed", "Network callback cleanup failed.", error)
             }
         }
+        CallDiagnostics.record("call_local_cleanup_completed")
+        runCatching { onCallEnded() }.onFailure { error ->
+            CallDiagnostics.record("call_end_callback_failed", "Call end callback failed.", error)
+        }
     }
+    val finishCall = { finishGate.finish() }
     val initializationTimeout = Runnable {
-        if (!endReported.get() && initializationFinished.compareAndSet(false, true)) {
+        if (!finishGate.isFinished && initializationFinished.compareAndSet(false, true)) {
             CallDiagnostics.record(
                 "sdk_initialization_timeout",
                 "RealtimeKit initialization exceeded 15 seconds; requesting server cleanup."
@@ -493,12 +491,20 @@ fun launchNexoRealtimeKitMeeting(
     uiKit.meeting.addMeetingRoomEventListener(
         object : RtkMeetingRoomEventListener {
             override fun onMeetingInitStarted() {
+                if (finishGate.isFinished) {
+                    CallDiagnostics.record("late_sdk_initialization_started_after_cleanup")
+                    return
+                }
                 initializationFinished.set(false)
                 initializationHandler.postDelayed(initializationTimeout, 15_000L)
                 CallDiagnostics.record("sdk_initialization_started", "call_type=$callType; timeout_ms=15000")
             }
 
             override fun onMeetingInitCompleted(meeting: RealtimeKitClient) {
+                if (finishGate.isFinished) {
+                    CallDiagnostics.record("late_sdk_initialization_completed_after_cleanup")
+                    return
+                }
                 initializationFinished.set(true)
                 initializationHandler.removeCallbacks(initializationTimeout)
                 CallDiagnostics.record("sdk_initialization_completed", "call_type=$callType")
@@ -523,10 +529,18 @@ fun launchNexoRealtimeKitMeeting(
             }
 
             override fun onMeetingRoomJoinStarted() {
+                if (finishGate.isFinished) {
+                    CallDiagnostics.record("late_meeting_join_started_after_cleanup")
+                    return
+                }
                 CallDiagnostics.record("meeting_join_started", "call_type=$callType")
             }
 
             override fun onMeetingRoomJoinCompleted(meeting: RealtimeKitClient) {
+                if (finishGate.isFinished) {
+                    CallDiagnostics.record("late_meeting_join_completed_after_cleanup")
+                    return
+                }
                 initializationFinished.set(true)
                 initializationHandler.removeCallbacks(initializationTimeout)
                 CallDiagnostics.record("meeting_join_completed", "call_type=$callType")
