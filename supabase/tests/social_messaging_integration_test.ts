@@ -1,0 +1,308 @@
+import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
+
+function assert(condition: unknown, message: string): asserts condition {
+  if (!condition) throw new Error(message);
+}
+
+type TestClient = SupabaseClient<any, "public", any, any, any>;
+type TestAccount = { client: TestClient; userId: string };
+
+type RelationshipStatus = {
+  is_friend: boolean;
+  is_following: boolean;
+  is_followed_by: boolean;
+  outgoing_request_pending: boolean;
+  incoming_request_pending: boolean;
+};
+
+type RelationshipAction = {
+  success: boolean;
+  status: string;
+  request_id?: string | null;
+};
+
+async function rpc<T>(
+  client: TestClient,
+  name: string,
+  params: Record<string, unknown> = {},
+): Promise<T> {
+  const { data, error } = await client.rpc(name, params);
+  if (error) throw new Error("RPC " + name + " failed: " + error.message);
+  return data as T;
+}
+
+async function safeRpc(
+  client: TestClient,
+  name: string,
+  params: Record<string, unknown> = {},
+): Promise<void> {
+  try {
+    await client.rpc(name, params);
+  } catch {
+    // Cleanup is best-effort so it does not hide the original test failure.
+  }
+}
+
+async function signIn(email: string, password: string, label: string): Promise<TestAccount> {
+  const client = createClient(supabaseUrl!, publishableKey!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await client.auth.signInWithPassword({ email, password });
+  assert(!error && data.user && data.session, label + " test-account sign-in failed.");
+  return { client, userId: data.user.id };
+}
+
+async function cancelOutgoingRequest(client: TestClient, recipientId: string): Promise<void> {
+  try {
+    const requests = await rpc<Array<{ request_id: string }>>(
+      client,
+      "nexo_get_outgoing_friend_request",
+      { p_receiver_id: recipientId },
+    );
+    for (const request of requests ?? []) {
+      await safeRpc(client, "nexo_cancel_friend_request", {
+        p_request_id: request.request_id,
+      });
+    }
+  } catch {
+    // The pair may have no pending request or the account may lack that relationship.
+  }
+}
+
+async function resetPair(a: TestAccount, b: TestAccount): Promise<void> {
+  await safeRpc(a.client, "nexo_unblock_user", { p_blocked_user_id: b.userId });
+  await safeRpc(b.client, "nexo_unblock_user", { p_blocked_user_id: a.userId });
+  await safeRpc(a.client, "nexo_unrestrict_user", { p_restricted_user_id: b.userId });
+  await safeRpc(b.client, "nexo_unrestrict_user", { p_restricted_user_id: a.userId });
+  await safeRpc(a.client, "nexo_unfriend_user", { p_other_user_id: b.userId });
+  await safeRpc(b.client, "nexo_unfriend_user", { p_other_user_id: a.userId });
+  await safeRpc(a.client, "nexo_unfollow_user", { p_following_id: b.userId });
+  await safeRpc(b.client, "nexo_unfollow_user", { p_following_id: a.userId });
+  await cancelOutgoingRequest(a.client, b.userId);
+  await cancelOutgoingRequest(b.client, a.userId);
+}
+
+async function readMessage(
+  client: TestClient,
+  messageId: string,
+): Promise<Record<string, unknown>> {
+  const { data, error } = await client
+    .from("messages")
+    .select("id,body,reply_to_message_id,edited_at,deleted_at,expires_at")
+    .eq("id", messageId)
+    .maybeSingle();
+  assert(!error, "Could not read a test message through the participant account.");
+  assert(data, "Expected participant-visible message was not returned.");
+  return data as Record<string, unknown>;
+}
+
+const supabaseUrl = Deno.env.get("NEXO_SOCIAL_TEST_SUPABASE_URL");
+const publishableKey = Deno.env.get("NEXO_SOCIAL_TEST_PUBLISHABLE_KEY");
+const accountAEmail = Deno.env.get("NEXO_SOCIAL_TEST_ACCOUNT_A_EMAIL");
+const accountAPassword = Deno.env.get("NEXO_SOCIAL_TEST_ACCOUNT_A_PASSWORD");
+const accountBEmail = Deno.env.get("NEXO_SOCIAL_TEST_ACCOUNT_B_EMAIL");
+const accountBPassword = Deno.env.get("NEXO_SOCIAL_TEST_ACCOUNT_B_PASSWORD");
+const enabled = Boolean(
+  supabaseUrl && publishableKey && accountAEmail && accountAPassword &&
+    accountBEmail && accountBPassword,
+);
+
+Deno.test({
+  name: "live two-account friend, follow, direct-message and privacy integration",
+  ignore: !enabled,
+  fn: async () => {
+    let accountA: TestAccount | null = null;
+    let accountB: TestAccount | null = null;
+    let conversationId: string | null = null;
+    const ownedMessages: Array<{ client: TestClient; id: string }> = [];
+    const runTag = "nexo-social-" + crypto.randomUUID();
+
+    try {
+      const a = await signIn(accountAEmail!, accountAPassword!, "Account A");
+      accountA = a;
+      const b = await signIn(accountBEmail!, accountBPassword!, "Account B");
+      accountB = b;
+
+      assert(a.userId !== b.userId, "The two integration-test credentials must belong to different users.");
+      await resetPair(a, b);
+
+      const sentRequest = await rpc<RelationshipAction>(
+        a.client,
+        "nexo_send_friend_request",
+        { p_receiver_id: b.userId },
+      );
+      assert(sentRequest?.success === true, "Account A could not send a friend request to Account B.");
+
+      const outgoing = await rpc<Array<{ request_id: string }>>(
+        a.client,
+        "nexo_get_outgoing_friend_request",
+        { p_receiver_id: b.userId },
+      );
+      const requestId = sentRequest.request_id ?? outgoing?.[0]?.request_id;
+      assert(typeof requestId === "string" && requestId.length > 0, "The outgoing friend-request ID was not returned.");
+
+      const accepted = await rpc<RelationshipAction>(
+        b.client,
+        "nexo_respond_friend_request",
+        { p_request_id: requestId, p_decision: "accepted" },
+      );
+      assert(accepted?.success === true, "Account B could not accept Account A's friend request.");
+
+      const aFriendState = await rpc<RelationshipStatus>(
+        a.client,
+        "nexo_get_relationship_status",
+        { p_other_user_id: b.userId },
+      );
+      const bFriendState = await rpc<RelationshipStatus>(
+        b.client,
+        "nexo_get_relationship_status",
+        { p_other_user_id: a.userId },
+      );
+      assert(aFriendState.is_friend && bFriendState.is_friend, "The accepted friendship did not appear for both accounts.");
+
+      await rpc(a.client, "nexo_follow_user", { p_following_id: b.userId });
+      const followingState = await rpc<RelationshipStatus>(
+        a.client,
+        "nexo_get_relationship_status",
+        { p_other_user_id: b.userId },
+      );
+      const followedState = await rpc<RelationshipStatus>(
+        b.client,
+        "nexo_get_relationship_status",
+        { p_other_user_id: a.userId },
+      );
+      assert(followingState.is_following, "Account A's follow action was not persisted.");
+      assert(followedState.is_followed_by, "Account B did not see Account A as a follower.");
+      await rpc(a.client, "nexo_unfollow_user", { p_following_id: b.userId });
+
+      conversationId = await rpc<string>(
+        a.client,
+        "nexo_messaging_start_direct_conversation",
+        { p_recipient_id: b.userId },
+      );
+      assert(typeof conversationId === "string" && conversationId.length > 0, "A direct conversation was not created.");
+
+      const originalBody = runTag + " original message";
+      const messageId = await rpc<string>(
+        a.client,
+        "nexo_messaging_send_text",
+        { p_conversation_id: conversationId, p_body: originalBody },
+      );
+      ownedMessages.push({ client: a.client, id: messageId });
+      const received = await readMessage(b.client, messageId);
+      assert(received.body === originalBody, "Account B did not receive the direct message content.");
+
+      await rpc(b.client, "nexo_messaging_add_reaction", {
+        p_message_id: messageId,
+        p_reaction: "👍",
+      });
+      const { data: reaction, error: reactionError } = await b.client
+        .from("message_reactions")
+        .select("message_id,user_id,reaction")
+        .eq("message_id", messageId)
+        .eq("user_id", b.userId)
+        .eq("reaction", "👍")
+        .maybeSingle();
+      assert(!reactionError && reaction, "Account B's message reaction was not persisted.");
+
+      const replyBody = runTag + " reply";
+      const replyId = await rpc<string>(
+        b.client,
+        "nexo_messaging_reply_text",
+        {
+          p_conversation_id: conversationId,
+          p_reply_to_message_id: messageId,
+          p_body: replyBody,
+        },
+      );
+      ownedMessages.push({ client: b.client, id: replyId });
+      const reply = await readMessage(a.client, replyId);
+      assert(reply.body === replyBody && reply.reply_to_message_id === messageId, "The reply did not preserve its parent-message reference.");
+
+      const editedBody = runTag + " edited message";
+      const editResult = await rpc<boolean>(
+        a.client,
+        "nexo_messaging_edit_text",
+        { p_message_id: messageId, p_new_body: editedBody },
+      );
+      assert(editResult === true, "The sender could not edit the test message.");
+      const edited = await readMessage(b.client, messageId);
+      assert(edited.body === editedBody && Boolean(edited.edited_at), "The edited message was not synchronized to Account B.");
+
+      const deleteBody = runTag + " delete-for-everyone";
+      const deleteId = await rpc<string>(
+        a.client,
+        "nexo_messaging_send_text",
+        { p_conversation_id: conversationId, p_body: deleteBody },
+      );
+      ownedMessages.push({ client: a.client, id: deleteId });
+      const deleteResult = await rpc<boolean>(
+        a.client,
+        "nexo_messaging_delete_message",
+        { p_message_id: deleteId, p_delete_for: "everyone" },
+      );
+      assert(deleteResult === true, "Delete-for-everyone did not complete.");
+      const deleted = await readMessage(b.client, deleteId);
+      assert(Boolean(deleted.deleted_at), "Account B did not receive the deleted-message state.");
+
+      await rpc(a.client, "nexo_messaging_set_disappearing_timer", {
+        p_conversation_id: conversationId,
+        p_timer_seconds: 86400,
+      });
+      const expiringBody = runTag + " disappearing message";
+      const expiringId = await rpc<string>(
+        a.client,
+        "nexo_messaging_send_text",
+        { p_conversation_id: conversationId, p_body: expiringBody },
+      );
+      ownedMessages.push({ client: a.client, id: expiringId });
+      await rpc(b.client, "nexo_messaging_mark_read", { p_message_id: expiringId });
+      const expiringMessage = await readMessage(b.client, expiringId);
+      assert(Boolean(expiringMessage.expires_at), "Reading a message with a timer did not schedule its expiry.");
+      await rpc(a.client, "nexo_messaging_set_disappearing_timer", {
+        p_conversation_id: conversationId,
+        p_timer_seconds: 0,
+      });
+
+      await rpc(a.client, "nexo_block_user", { p_blocked_user_id: b.userId });
+      const blockedStart = await b.client.rpc(
+        "nexo_messaging_start_direct_conversation",
+        { p_recipient_id: a.userId },
+      );
+      assert(Boolean(blockedStart.error), "A blocked account unexpectedly started a direct conversation.");
+      await rpc(a.client, "nexo_unblock_user", { p_blocked_user_id: b.userId });
+
+      await rpc(a.client, "nexo_unfriend_user", { p_other_user_id: b.userId });
+      await rpc(a.client, "nexo_restrict_user", { p_restricted_user_id: b.userId });
+      const restrictedSend = await b.client.rpc(
+        "nexo_messaging_send_text",
+        {
+          p_conversation_id: conversationId,
+          p_body: runTag + " restricted send must be rejected",
+        },
+      );
+      assert(Boolean(restrictedSend.error), "A restricted non-friend unexpectedly sent a private message.");
+      await rpc(a.client, "nexo_unrestrict_user", { p_restricted_user_id: b.userId });
+    } finally {
+      if (accountA && accountB) {
+        if (conversationId) {
+          await safeRpc(accountA.client, "nexo_messaging_set_disappearing_timer", {
+            p_conversation_id: conversationId,
+            p_timer_seconds: 0,
+          });
+        }
+        for (const message of ownedMessages) {
+          await safeRpc(message.client, "nexo_messaging_delete_message", {
+            p_message_id: message.id,
+            p_delete_for: "everyone",
+          });
+        }
+        await resetPair(accountA, accountB);
+      }
+      await Promise.all([
+        accountA?.client.auth.signOut().catch(() => undefined),
+        accountB?.client.auth.signOut().catch(() => undefined),
+      ]);
+    }
+  },
+});
