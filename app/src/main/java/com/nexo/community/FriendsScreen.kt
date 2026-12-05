@@ -311,11 +311,10 @@ fun FriendsScreen(
                         color = MaterialTheme.colorScheme.onErrorContainer
                     )
 
-                    TextButton(
+                    NexoTextActionButton(
+                        text = "Dismiss",
                         onClick = { errorMessage = null }
-                    ) {
-                        Text("Dismiss")
-                    }
+                    )
                 }
             }
         }
@@ -336,11 +335,10 @@ fun FriendsScreen(
                         color = MaterialTheme.colorScheme.onSecondaryContainer
                     )
 
-                    TextButton(
+                    NexoTextActionButton(
+                        text = "OK",
                         onClick = { successMessage = null }
-                    ) {
-                        Text("OK")
-                    }
+                    )
                 }
             }
         }
@@ -426,24 +424,14 @@ fun FriendsScreen(
 
                     if (hasMore) {
                         item {
-                            Button(
-                                onClick = {
-                                    loadFriends(refresh = false)
-                                },
+                            NexoPrimaryButton(
+                                text = "Load more friends",
+                                onClick = { loadFriends(refresh = false) },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = 10.dp),
-                                enabled = !isLoadingMore
-                            ) {
-                                if (isLoadingMore) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(18.dp),
-                                        strokeWidth = 2.dp
-                                    )
-                                } else {
-                                    Text("Load more friends")
-                                }
-                            }
+                                loading = isLoadingMore
+                            )
                         }
                     } else if (friends.isNotEmpty()) {
                         item {
@@ -485,25 +473,17 @@ fun FriendsScreen(
                 )
             },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmUnfriend(friend)
-                    }
-                ) {
-                    Text(
-                        "Unfriend",
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
+                NexoTextActionButton(
+                    text = "Unfriend",
+                    onClick = { confirmUnfriend(friend) },
+                    contentColor = MaterialTheme.colorScheme.error
+                )
             },
             dismissButton = {
-                TextButton(
-                    onClick = {
-                        friendToUnfriend = null
-                    }
-                ) {
-                    Text("Cancel")
-                }
+                NexoTextActionButton(
+                    text = "Cancel",
+                    onClick = { friendToUnfriend = null }
+                )
             }
         )
     }
