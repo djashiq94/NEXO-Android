@@ -43,14 +43,23 @@ For normal updates, use **NEXO → Settings → App updates → Check now** afte
 
 The APK currently installed from this Codespace is signed with this Codespace's Android debug keystore. GitHub Actions must use that exact same certificate, or Android will reject an update and may require uninstalling the installed app.
 
-1. Keep the Codespace used to build the currently installed APK. Do not delete or recreate it before exporting its key.
-2. In its terminal, run:
+1. Keep the Codespace used to build the currently installed APK until the key sync succeeds. Do not delete or recreate it beforehand.
+2. First pull the latest scripts, then run the sync helper:
 
+       git pull origin main
        bash ci/sync-debug-signing-key.sh
 
-3. The helper checks that `~/.android/debug.keystore` matches the APK built in this Codespace, then pipes the keystore directly into GitHub's repository Actions secret store as `NEXO_DEBUG_KEYSTORE_BASE64`. It does not print the keystore or commit it to the repository.
-4. If the helper reports a certificate mismatch, stop. Do not install another APK or uninstall NEXO; the key must be reconciled before the next release.
-5. After the secret is uploaded, both Codespaces and GitHub Actions can use the same debug signing identity. The Codespaces publisher additionally verifies the account's repository write permission and that the source commit is the current `main` SHA before it creates upload URLs.
+3. The helper verifies that `~/.android/debug.keystore` matches the universal APK already created by this Codespace. It then uploads that exact key, without printing or committing it, to:
+   - GitHub Actions repository secret `NEXO_DEBUG_KEYSTORE_BASE64`.
+   - GitHub Codespaces user secret `NEXO_DEBUG_KEYSTORE_BASE64`, restricted to `djashiq94/NEXO-Android`.
+4. GitHub may open a browser/device-code sign-in. Complete it in the GitHub account that can administer this private repository, granting the requested `repo` and `codespace` scopes. The default Codespaces token cannot manage these secrets; the helper deliberately uses the separately stored GitHub CLI login.
+5. If the helper reports a certificate mismatch or cannot save either secret, stop. Do not install another APK or uninstall NEXO. The current installed app must keep its original certificate.
+6. Once both secrets are stored, run the release build:
+
+       bash ci/build-apk-codespaces.sh
+
+   It verifies that the local key matches the canonical secret, checks all four APK signatures, publishes the APK variants and manifest through the authenticated Supabase publisher, and reads the manifest back. It fails closed if the keys do not match.
+7. After the script prints `Published and verified NEXO update ... with 4 ABI APKs`, install through **NEXO → Settings → App updates → Check now**. Do not install the universal APK manually; use the in-app updater so the checksum, package, version and signing certificate checks are applied.
 
 The Actions workflow intentionally fails before APK packaging when this secret is missing. It no longer relies on a runner cache that could restore a different debug certificate.
 
@@ -65,7 +74,7 @@ When finished, open https://github.com/codespaces, open the menu for the NEXO co
 - This is a manual build environment, not an always-on CI runner.
 - It does not run Android emulator UI tests.
 - It publishes the NEXO APK variants and update manifest to Supabase only after the server verifies repository write access and the exact current main-branch commit.
-- It does not deploy Supabase migrations or Edge Functions.
+- It does not deploy Supabase migrations. The update publisher Edge Function is deployed separately and is not redeployed by this APK build script.
 - The build script does not require or expose Supabase service-role credentials.
 - The APK is a debug build, not a production-signed release.
 - Codespaces quota and machine availability are controlled by GitHub and can change.
