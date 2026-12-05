@@ -271,7 +271,9 @@ fun NexoProfileAlbumsScreen(
             if (errorMessage != null) {
                 NexoErrorState(
                     message = errorMessage.orEmpty(),
-                    onRetry = { scope.launch { refreshAlbums() } }
+                    onRetry = {
+                        if (!isLoading) scope.launch { refreshAlbums() }
+                    }
                 )
             }
             if (!isLoading && albums.isEmpty() && errorMessage == null) {
