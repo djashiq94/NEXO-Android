@@ -128,7 +128,7 @@ Deno.test({
       assert(a.userId !== b.userId, "The two integration-test credentials must belong to different users.");
       await resetPair(a, b);
 
-      // Profile-lock regression: a public profile and public post must still be
+      // Profile-lock acceptance: a public profile and public post must remain
       // hidden from a non-friend when the owner enables profile lock.
       const privacyBefore = await a.client
         .from("profile_privacy")
