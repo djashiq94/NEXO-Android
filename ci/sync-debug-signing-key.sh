@@ -56,4 +56,9 @@ echo "Uploading the keystore directly to the repository Actions secret store..."
 echo "The keystore bytes will not be printed or committed."
 base64 -w 0 "$KEYSTORE" | gh secret set NEXO_DEBUG_KEYSTORE_BASE64 --repo "$REPO"
 
+# Keep a local, non-secret fingerprint marker so the release script can refuse
+# to publish before this same signing identity has been handed to GitHub Actions.
+printf '%s\n' "$KEY_FINGERPRINT" > "$HOME/.android/nexo-debug-key-github-synced.sha256"
+chmod 600 "$HOME/.android/nexo-debug-key-github-synced.sha256"
+
 echo "Completed. GitHub Actions can now restore the same debug signing certificate."
