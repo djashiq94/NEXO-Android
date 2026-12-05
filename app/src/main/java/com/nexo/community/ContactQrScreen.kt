@@ -303,15 +303,19 @@ fun ContactQrActions(
                     verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
                 ) {
                     when {
-                        loadingCode -> androidx.compose.material3.CircularProgressIndicator()
+                        loadingCode -> NexoLoadingState(
+                            message = "Generating your contact QR code",
+                            modifier = Modifier.height(140.dp)
+                        )
                         qrBitmap != null -> Image(
                             bitmap = qrBitmap.asImageBitmap(),
                             contentDescription = "Your NEXO contact QR code",
                             modifier = Modifier.size(240.dp)
                         )
-                        else -> Text(
-                            actionError ?: "Your QR code is not available.",
-                            color = MaterialTheme.colorScheme.error
+                        else -> NexoErrorState(
+                            message = actionError ?: "Your QR code is not available.",
+                            onRetry = { loadMyCode() },
+                            modifier = Modifier.height(140.dp)
                         )
                     }
                     Text(
