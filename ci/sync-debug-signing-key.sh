@@ -49,16 +49,23 @@ fi
 
 echo "Verified the Codespaces keystore matches the existing APK."
 echo "Signing certificate SHA-256: $KEY_FINGERPRINT"
-echo "Checking GitHub CLI access to $REPO..."
-gh auth status >/dev/null
+echo "Checking the stored GitHub CLI login for $REPO..."
+if ! env -u GH_TOKEN -u GITHUB_TOKEN gh auth status --hostname github.com >/dev/null 2>&1; then
+  echo "One-time GitHub authorization is required. Complete the browser/device-code sign-in when prompted."
+  env -u GH_TOKEN -u GITHUB_TOKEN gh auth login --hostname github.com --web --scopes repo,codespace
+else
+  env -u GH_TOKEN -u GITHUB_TOKEN gh auth refresh --hostname github.com --scopes repo,codespace
+fi
+env -u GH_TOKEN -u GITHUB_TOKEN gh auth status --hostname github.com >/dev/null
 
-echo "Uploading the keystore directly to the repository Actions secret store..."
+echo "Uploading the keystore as an Actions repository secret and a Codespaces user secret restricted to $REPO..."
 echo "The keystore bytes will not be printed or committed."
-base64 -w 0 "$KEYSTORE" | gh secret set NEXO_DEBUG_KEYSTORE_BASE64 --repo "$REPO"
+base64 -w 0 "$KEYSTORE" | env -u GH_TOKEN -u GITHUB_TOKEN gh secret set NEXO_DEBUG_KEYSTORE_BASE64 --app actions --repo "$REPO"
+base64 -w 0 "$KEYSTORE" | env -u GH_TOKEN -u GITHUB_TOKEN gh secret set NEXO_DEBUG_KEYSTORE_BASE64 --app codespaces --user --repos "$REPO"
 
 # Keep a local, non-secret fingerprint marker so the release script can refuse
-# to publish before this same signing identity has been handed to GitHub Actions.
+# to publish before this same signing identity has been handed to both services.
 printf '%s\n' "$KEY_FINGERPRINT" > "$HOME/.android/nexo-debug-key-github-synced.sha256"
 chmod 600 "$HOME/.android/nexo-debug-key-github-synced.sha256"
 
-echo "Completed. GitHub Actions can now restore the same debug signing certificate."
+echo "Completed. GitHub Actions and future NEXO Codespaces can now restore the same debug signing certificate."
