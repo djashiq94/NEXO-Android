@@ -413,7 +413,8 @@ private fun GroupManagementDialog(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Button(
+                    NexoPrimaryButton(
+                        text = "Save group details",
                         onClick = {
                             scope.launch {
                                 working = true
@@ -433,7 +434,7 @@ private fun GroupManagementDialog(
                         },
                         enabled = !working && title.isNotBlank(),
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Save group details") }
+                    )
 
                     Text("Who can invite members?", fontWeight = FontWeight.SemiBold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
