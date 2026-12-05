@@ -282,22 +282,18 @@ fun ProfileScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Button(
+                        NexoPrimaryButton(
+                            text = "Edit profile",
                             onClick = onEditProfile,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Default.Edit, contentDescription = null)
-                            Spacer(Modifier.width(7.dp))
-                            Text("Edit profile")
-                        }
-                        OutlinedButton(
+                            modifier = Modifier.weight(1f),
+                            leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) }
+                        )
+                        NexoOutlinedActionButton(
+                            text = "Create post",
                             onClick = onCreatePost,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = null)
-                            Spacer(Modifier.width(7.dp))
-                            Text("Create post")
-                        }
+                            modifier = Modifier.weight(1f),
+                            leadingIcon = { Icon(Icons.Default.Add, contentDescription = null) }
+                        )
                     }
 
                     Spacer(Modifier.height(14.dp))
