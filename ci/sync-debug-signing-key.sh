@@ -42,18 +42,18 @@ KEY_FINGERPRINT="$(keytool -list -v -keystore "$KEYSTORE" -storepass android -al
 APKSIGNER_OUTPUT=""
 if ! APKSIGNER_OUTPUT="$("$APKSIGNER" verify --print-certs "$APK" 2>&1)"; then
   echo "Android could not verify the existing APK with apksigner:" >&2
-  printf '%s\\n' "$APKSIGNER_OUTPUT" >&2
+  printf '%s\n' "$APKSIGNER_OUTPUT" >&2
   echo "No GitHub secret was changed. Keep the installed app; do not uninstall it." >&2
   exit 1
 fi
-APK_FINGERPRINT="$(printf '%s\\n' "$APKSIGNER_OUTPUT" \
+APK_FINGERPRINT="$(printf '%s\n' "$APKSIGNER_OUTPUT" \
   | awk '/certificate SHA-256 digest:/ {sub(/^.*certificate SHA-256 digest:[[:space:]]*/, ""); print; exit}' \
   | tr -d ':' | tr '[:upper:]' '[:lower:]')"
 
 if [[ -z "$APK_FINGERPRINT" ]]; then
   echo "apksigner verified the APK but did not return a readable SHA-256 certificate fingerprint." >&2
   echo "Diagnostic output (certificate details only):" >&2
-  printf '%s\\n' "$APKSIGNER_OUTPUT" >&2
+  printf '%s\n' "$APKSIGNER_OUTPUT" >&2
   echo "No GitHub secret was changed. Keep the installed app; do not uninstall it." >&2
   exit 1
 fi
@@ -82,7 +82,7 @@ echo "The keystore bytes will not be printed or committed."
 base64 -w 0 "$KEYSTORE" | env -u GH_TOKEN -u GITHUB_TOKEN gh secret set NEXO_DEBUG_KEYSTORE_BASE64 --app actions --repo "$REPO"
 base64 -w 0 "$KEYSTORE" | env -u GH_TOKEN -u GITHUB_TOKEN gh secret set NEXO_DEBUG_KEYSTORE_BASE64 --app codespaces --user --repos "$REPO"
 
-printf '%s\\n' "$KEY_FINGERPRINT" > "$HOME/.android/nexo-debug-key-github-synced.sha256"
+printf '%s\n' "$KEY_FINGERPRINT" > "$HOME/.android/nexo-debug-key-github-synced.sha256"
 chmod 600 "$HOME/.android/nexo-debug-key-github-synced.sha256"
 
 echo "Completed. GitHub Actions and future NEXO Codespaces can now restore the same debug signing certificate."
