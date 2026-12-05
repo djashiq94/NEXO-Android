@@ -42,6 +42,7 @@ internal fun NexoShortVideoCommentsDialog(
     val scope = rememberCoroutineScope()
     var comments by remember(postId) { mutableStateOf(emptyList<NexoPostComment>()) }
     var commentText by remember(postId) { mutableStateOf("") }
+    var commentToReport by remember(postId) { mutableStateOf<NexoPostComment?>(null) }
     var replyingToComment by remember(postId) { mutableStateOf<NexoPostComment?>(null) }
     var reactionMenuCommentId by remember(postId) { mutableStateOf<String?>(null) }
     var reactingCommentIds by remember(postId) { mutableStateOf(emptySet<String>()) }
@@ -189,6 +190,11 @@ internal fun NexoShortVideoCommentsDialog(
                                     Text("Reply")
                                 }
                             }
+                            if (!comment.isOwnComment) {
+                                NexoTextButton(onClick = { commentToReport = comment }, enabled = !isSending) {
+                                    Text("Report")
+                                }
+                            }
                             Box {
                                 val selected = NexoCommentReactions.find(comment.viewerReaction)
                                 NexoTextButton(
@@ -300,6 +306,13 @@ internal fun NexoShortVideoCommentsDialog(
             NexoTextButton(onClick = onDismiss) { Text("Close") }
         }
     )
+
+    commentToReport?.let { selectedComment ->
+        NexoCommentReportDialog(
+            comment = selectedComment,
+            onDismiss = { commentToReport = null }
+        )
+    }
 }
 
 @Composable
