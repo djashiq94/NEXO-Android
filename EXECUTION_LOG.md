@@ -679,3 +679,9 @@ Checked the latest four runs after Build #771:
 - The read remains bounded to 12 bytes and the existing temporary media file is still deleted in the surrounding `finally` block.
 - Source commit: `7e46dfe0be41a0e5e289b5125b1d8d75c0230115`; README pointer update: `71de58a33a8b2178120336ad4da04424f6191118`.
 - **Verification status:** source review only; build and media upload acceptance remain pending.
+
+
+### Actions runner status — Build #1246
+
+- Checked workflow run `47542135167` for source commit `7e46dfe0be41a0e5e289b5125b1d8d75c0230115`.
+- The job again failed before runner allocation: `runner_id=0`, no runner name and zero steps. This run did not compile or test the Story media header-read change.
