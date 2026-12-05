@@ -509,3 +509,12 @@ Checked the latest four runs after Build #771:
 - Applied migrations `20261205180000_nexo_story_reactions_replies`, `20261205181000_nexo_story_reply_profile_and_reaction_result_fix` and `20261205181500_nexo_story_reply_execute_privileges`. The second migration corrected the profile photo return column and empty reaction summary shape; the final migration explicitly removed default PUBLIC/anon execute after changing the reply RPC return signature.
 - Verified all four Story interaction RPCs are authenticated-executable, anon-inexecutable, SECURITY DEFINER with empty search_path. The two tables have RLS enabled and no anon/authenticated table grants. No production story/reply rows were read or created during this schema check.
 - Updated README and `docs/FEATURE_SCHEMA_GAPS.md`. **Verification pending:** live two-account tests and notification delivery; current-main Android JVM/Compose tests and APK build. No build success is claimed for these source changes. Story viewer-list RPC remains open.
+
+
+### 5 December 2026 — Owner-only Story viewer list
+
+- Added authenticated SECURITY DEFINER RPC `nexo_stories_get_viewers(uuid,integer,integer)`, returning viewer ID/name/photo URL/view timestamp in pages of up to 100. It first requires the caller to pass the live story visibility/expiry helper, then independently verifies that the caller owns the requested story. Non-owners are denied even if they are authorized to view the story.
+- Added the Kotlin `NexoStoryViewer` model and `StoriesRepository.loadViewers` pagination method. The Story viewer's owner-only view count is now clickable and opens a scrollable dialog with a Load more action.
+- Extended the two-account integration-test source: Account A marks Account B's story viewed; B can retrieve A's identity, while A's attempt to retrieve the viewer list must fail.
+- Applied migration `20261205182000_nexo_story_owner_viewer_list`. Verified the RPC has an empty search path, is executable by authenticated and not anon, and returns only the intended identity fields.
+- Updated README and `docs/FEATURE_SCHEMA_GAPS.md`. **Verification pending:** live two-account viewer-list acceptance, notification delivery, current-main JVM/Compose tests and APK build. Sticker/overlay/media editing remain open.
