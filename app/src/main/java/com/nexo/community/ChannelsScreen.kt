@@ -18,7 +18,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -111,24 +110,29 @@ fun ChannelsScreen(onOpenChannel: (String, String) -> Unit) {
         }
 
         if (loading) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            NexoLoadingState(
+                message = "Loading channels",
+                modifier = Modifier.weight(1f)
+            )
         } else {
             error?.let {
-                Text(it, color = MaterialTheme.colorScheme.error)
-                NexoOutlinedActionButton(
-                    text = "Try again",
-                    onClick = { scope.launch { refresh() } }
+                NexoErrorState(
+                    message = it,
+                    onRetry = { scope.launch { refresh() } }
                 )
             }
 
             if (visibleChannels.isEmpty() && error == null) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        if (showSubscribed) "You are not following any channels yet."
-                        else "No public channels found. Create the first one.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                NexoEmptyState(
+                    title = if (showSubscribed) "No followed channels" else "No public channels found",
+                    message = if (showSubscribed) {
+                        "Channels you follow will appear here."
+                    } else {
+                        "Create the first public channel to get started."
+                    },
+                    icon = Icons.Default.Groups,
+                    modifier = Modifier.weight(1f)
+                )
             } else {
                 LazyColumn(
                     modifier = Modifier.weight(1f),
@@ -327,9 +331,10 @@ private fun ChannelPublishersDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (loading) {
-                    Box(Modifier.fillMaxWidth().padding(NexoSpacing.md), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
+                    NexoLoadingState(
+                        message = "Loading publishers",
+                        modifier = Modifier.height(120.dp)
+                    )
                 } else {
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
