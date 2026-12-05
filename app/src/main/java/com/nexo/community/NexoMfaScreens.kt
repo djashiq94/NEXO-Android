@@ -248,7 +248,8 @@ fun NexoMfaSettingsSection() {
                     enabled = !busy
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
+                    NexoPrimaryButton(
+                        text = "Verify and enable",
                         onClick = {
                             scope.launch {
                                 busy = true
@@ -270,12 +271,11 @@ fun NexoMfaSettingsSection() {
                                 }
                             }
                         },
-                        enabled = !busy && verificationCode.length == 6
-                    ) {
-                        if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp))
-                        else Text("Verify and enable")
-                    }
-                    OutlinedButton(
+                        enabled = !busy && verificationCode.length == 6,
+                        loading = busy
+                    )
+                    NexoOutlinedActionButton(
+                        text = "Cancel",
                         onClick = {
                             scope.launch {
                                 busy = true
@@ -290,8 +290,9 @@ fun NexoMfaSettingsSection() {
                                 }
                             }
                         },
-                        enabled = !busy
-                    ) { Text("Cancel") }
+                        enabled = !busy,
+                        loading = busy
+                    )
                 }
             }
 
@@ -387,7 +388,8 @@ fun NexoMfaChallengeScreen(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             enabled = !busy
         )
-        Button(
+        NexoPrimaryButton(
+            text = "Verify and continue",
             onClick = {
                 scope.launch {
                     busy = true
@@ -411,11 +413,9 @@ fun NexoMfaChallengeScreen(
                 }
             },
             modifier = Modifier.fillMaxWidth(),
-            enabled = !busy && code.length == 6
-        ) {
-            if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp))
-            else Text("Verify and continue")
-        }
+            enabled = !busy && code.length == 6,
+            loading = busy
+        )
         NexoOutlinedActionButton(text = "Sign out", onClick = onSignOut, enabled = !busy)
         error?.let {
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
