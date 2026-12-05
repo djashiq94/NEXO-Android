@@ -7,7 +7,7 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source implementation commit: b9baeaca8482800b5a2a871ebbf671c07fc45833
+- Latest source implementation commit: d8cd11c1d78ebb55dddf90832a776eaf72f6bc56
 - Latest README-only update: fd84359f5fb7643335c7a50dfe0b756427823c5a
 - Latest verified Android build: GitHub Actions Build #771, run 47285720034, conclusion success, 4 December 2026, for source commit b9baeaca8482800b5a2a871ebbf671c07fc45833. APK compilation, ABI packaging and in-app update publication all passed. README-only commits are excluded from the Android workflow by paths-ignore.
 - App version produced by Build #771: 0.2.3+771.
@@ -245,7 +245,11 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Migrate member avatars in Friends, Discover, Groups and Notifications to the shared privacy-aware avatar component.
   - [x] Migrate standard cards in Friends, Discover, Groups, Notifications, Settings and own/member profile sections to the shared NexoSurfaceCard, including semantic unread/error/success variants.
   - [ ] Migrate the remaining profile, feed cards, groups, messaging, notifications, settings, discovery and legal screens to the shared surface, button, spacing, typography and divider components.
+  - [x] Add full-slot `NexoTextButton` and migrate dialog/inline text actions across authentication, QR, feed, friends, groups, channels, chat, inbox, profile, settings, MFA, privacy, stories and short-video screens.
+  - [x] Extend shared filled/outlined action components with compact padding, custom colors and loading-aware disabled states; migrate Friends/Discover action rows and pagination.
+  - [ ] Run the Codespaces JVM build and Android emulator Compose UI suite for this shared-control migration.
 - [x] Align mobile top bar, bottom navigation and drawer into one Facebook-inspired navigation system: top-bar Search/Messages/Alerts, bottom Home/Friends/Videos/Groups/Profile, and drawer Discover/Channels/Profile/Messages/Alerts/Settings. The obsolete duplicate `Tab.More` route remains removed by design.
+  - [x] Render the root NEXO navigation bar once from the app-shell Scaffold; remove the duplicate centered Material toolbar and keep contextual chat/member/legal/privacy headers separate.
 - [ ] Add adaptive tablet/foldable/landscape navigation and layout behavior.
   - [x] Add a NavigationRail at widths of 600dp and above, hide the phone bottom bar in expanded layouts, and preserve Search/Messages/Alerts in the top bar.
   - [ ] Add responsive content max-width/two-column layouts and foldable hinge/posture-aware behavior.
@@ -617,3 +621,13 @@ Codespaces has a separate, limited monthly free allowance; it is not unlimited. 
 
 
 - Codespaces prerequisite fix (5 December): added `ci/ensure-gh.sh`, which installs GitHub CLI when missing (OS package manager first, then official release archive with SHA-256 verification). Both signing-key synchronization and the Codespaces release builder now invoke this shared bootstrap instead of stopping with `Required command not found: gh`. Commits: `a3cc12d6928e674db393045d17675895f5c02d2b`, `5004cc2787e63a83fb67b38faea4d25203ef7440`, `9e3583f4440eccfec4dc867dbf4a31faed925277`.
+
+
+### 5 December 2026 — Root toolbar correction and shared action migration
+
+- Fixed the duplicate top-bar issue reported during owner review. The root app shell now renders the custom NEXO bar in the `Scaffold` topBar slot and no longer renders a second centered Material top app bar. Search, Messages, Notifications and drawer actions are retained; the global bar is hidden on conversation, member-profile, legal and privacy-settings routes so those surfaces can use their contextual navigation. Source commit: `ed37fe573d8c77fa81cef0e68031a0f62c8c1f39`.
+- Extended `NexoPrimaryButton` and `NexoOutlinedActionButton` with compact content padding, custom content colors and loading states. Added `NexoTextActionButton` and a full-content-slot `NexoTextButton` for inline/dialog controls.
+- Migrated text actions to the shared component across Auth, Contact QR, Discover, Edit Profile, MainActivity, Messages, MFA, profile albums/featured items, short-video dialogs, privacy settings, Friends, Groups, Channels, Chat, Feed, Profiles, Settings, Reels and Stories. Existing action callbacks and custom inner content are retained.
+- Migrated Friends action controls and pagination, Discover pagination, Notifications text actions and the NEXO section-header action to shared controls. Added Compose UI coverage for compact/loading outlined actions, full-slot text actions and text-action loading semantics.
+- Source commits in this pass include `5ceab311f3c9a8a1d55f64cd32d94da5ebfd5c92`, `360a860d6e6034c80d2a77e13864946ae1474295`, `d8cd11c1d78ebb55dddf90832a776eaf72f6bc56`, `4d35781f5525ae21fb21fe7f2c107db91a5300ac` and the per-screen migration commits on `main`.
+- **Verification:** source changes are committed. The new/updated Compose UI tests have not yet been run against an emulator, and the latest source has not yet been rebuilt in Codespaces. Do not describe these new UI changes as build-verified until the Codespaces build passes.
