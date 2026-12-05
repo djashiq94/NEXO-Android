@@ -1,5 +1,13 @@
 package com.nexo.community
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.semantics.ProgressBarRangeInfo
+import androidx.compose.foundation.semantics.progressBarRangeInfo
+import androidx.compose.foundation.semantics.semantics
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -157,7 +165,7 @@ fun NexoErrorState(
     ) {
         Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
         Spacer(Modifier.height(NexoSpacing.xs))
-        OutlinedButton(onClick = onRetry) { Text("Try again") }
+        NexoOutlinedActionButton(text = "Try again", onClick = onRetry)
     }
 }
 
@@ -181,6 +189,155 @@ fun NexoEmptyState(
         Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         Spacer(Modifier.height(NexoSpacing.xs))
         Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+    }
+}
+
+/**
+ * Static skeleton block for content placeholders while authenticated data is loading.
+ * The caller controls size so list, feed and profile layouts can share one treatment.
+ */
+@Composable
+fun NexoSkeletonBlock(
+    modifier: Modifier = Modifier,
+    height: Dp = 14.dp,
+    shape: Shape = RoundedCornerShape(NexoRadii.small),
+    color: Color = MaterialTheme.colorScheme.surfaceVariant
+) {
+    Box(
+        modifier = modifier
+            .height(height)
+            .clip(shape)
+            .background(color)
+    )
+}
+
+/** Accessible row skeleton for a member, inbox or notification list item. */
+@Composable
+fun NexoListRowSkeleton(
+    modifier: Modifier = Modifier,
+    description: String = "Loading list item",
+    avatarSize: Dp = 44.dp
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = NexoSpacing.md, vertical = NexoSpacing.sm)
+            .semantics {
+                contentDescription = description
+                progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+            },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
+    ) {
+        NexoSkeletonBlock(
+            modifier = Modifier.size(avatarSize),
+            height = avatarSize,
+            shape = CircleShape
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
+        ) {
+            NexoSkeletonBlock(
+                modifier = Modifier.fillMaxWidth(.52f),
+                height = 14.dp
+            )
+            NexoSkeletonBlock(
+                modifier = Modifier.fillMaxWidth(.88f),
+                height = 10.dp
+            )
+        }
+    }
+}
+
+/** Accessible placeholder used by image/video surfaces before media is ready. */
+@Composable
+fun NexoMediaLoadingPlaceholder(
+    modifier: Modifier = Modifier,
+    description: String = "Loading media",
+    shape: Shape = MaterialTheme.shapes.medium
+) {
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .semantics {
+                contentDescription = description
+                progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        CircularProgressIndicator(
+            modifier = Modifier.size(22.dp),
+            strokeWidth = 2.dp
+        )
+    }
+}
+
+/** Consistent confirmation dialog for destructive and non-destructive actions. */
+@Composable
+fun NexoConfirmationDialog(
+    visible: Boolean,
+    onDismiss: () -> Unit,
+    title: String,
+    message: String,
+    onConfirm: () -> Unit,
+    confirmLabel: String = "Confirm",
+    dismissLabel: String = "Cancel",
+    destructive: Boolean = false,
+    loading: Boolean = false
+) {
+    if (!visible) return
+    val containerColor = if (destructive) {
+        MaterialTheme.colorScheme.error
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
+    val contentColor = if (destructive) {
+        MaterialTheme.colorScheme.onError
+    } else {
+        MaterialTheme.colorScheme.onPrimary
+    }
+    AlertDialog(
+        onDismissRequest = { if (!loading) onDismiss() },
+        title = { Text(title) },
+        text = { Text(message) },
+        confirmButton = {
+            NexoPrimaryButton(
+                text = confirmLabel,
+                onClick = onConfirm,
+                loading = loading,
+                containerColor = containerColor,
+                contentColor = contentColor
+            )
+        },
+        dismissButton = {
+            NexoTextButton(
+                onClick = onDismiss,
+                enabled = !loading
+            ) {
+                Text(dismissLabel)
+            }
+        }
+    )
+}
+
+/** Shared app-shell Snackbar styling and placement. */
+@Composable
+fun NexoSnackbarHost(
+    hostState: SnackbarHostState,
+    modifier: Modifier = Modifier
+) {
+    SnackbarHost(
+        hostState = hostState,
+        modifier = modifier
+    ) { data ->
+        Snackbar(
+            snackbarData = data,
+            containerColor = MaterialTheme.colorScheme.inverseSurface,
+            contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+            actionColor = MaterialTheme.colorScheme.inversePrimary
+        )
     }
 }
 
