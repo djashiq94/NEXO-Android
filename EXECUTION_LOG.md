@@ -210,3 +210,12 @@ Checked the latest four runs after Build #771:
 - Added a pure sticker-catalogue/filter module and six JVM search/filter tests. The source test inventory contains 65 methods across 11 classes (28 Compose UI and 37 JVM tests); none of this latest batch is claimed as passed.
 - No production Supabase schema or data was changed in this UI batch.
 
+
+
+## 5 December 2026 — CI Gradle wrapper alignment
+
+- Updated `.github/workflows/android-debug.yml` so all seven Gradle invocations (dependency diagnostics, JVM tests, emulator UI tests and APK build) use the committed `./gradlew` wrapper. The wrapper pins Gradle 9.5.0, matching the successful Codespaces build path and avoiding dependence on a separately installed global Gradle executable.
+- Kept the standard `ubuntu-latest` runner, existing Java/Android SDK setup, signing-key restoration, security tests, emulator suite and APK publication flow unchanged.
+- Workflow-only change: the configured `paths-ignore` excludes `.github/workflows/**`, so this commit does not start an unnecessary Android build.
+- Latest observed Actions run #1042 (`47503904198`) still failed before runner assignment (runner ID 0, no steps). This source change improves Gradle reproducibility but does not resolve or explain the GitHub-hosted runner allocation restriction.
+- Owner reports the Codespaces APK built successfully and is installed. No new CI build, emulator suite, or two-account acceptance is claimed here.
