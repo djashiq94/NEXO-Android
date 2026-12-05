@@ -80,17 +80,23 @@ VERSION_NAME="0.2.3+cs.${BUILD_SHA:0:8}"
 RELEASE_NOTES="$(git log -1 --pretty=%s | cut -c1-300)"
 
 if [[ ! -s "$HOME/.android/debug.keystore" ]]; then
-  echo "The persistent Codespaces debug signing key is missing; refusing to generate a new identity." >&2
-  echo "The APK already installed on the device must be updated with its original signing certificate." >&2
-  exit 1
+  if [[ -n "${NEXO_DEBUG_KEYSTORE_BASE64:-}" ]]; then
+    echo "Restoring the shared signing certificate from the repository-scoped Codespaces secret..."
+    mkdir -p "$HOME/.android"
+    printf '%s' "$NEXO_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"
+    chmod 600 "$HOME/.android/debug.keystore"
+  else
+    echo "The shared Codespaces signing secret is not available in this environment." >&2
+    echo "Keep the original Codespace or recreate it after the one-time signing sync completes." >&2
+    exit 1
+  fi
 fi
 KEY_FINGERPRINT="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey 2>/dev/null | awk -F': ' '/SHA256:/{print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
-SYNC_MARKER="$HOME/.android/nexo-debug-key-github-synced.sha256"
-if [[ -z "$KEY_FINGERPRINT" || ! -s "$SYNC_MARKER" || "$(cat "$SYNC_MARKER")" != "$KEY_FINGERPRINT" ]]; then
-  echo "The current Codespaces signing key has not been synchronized to GitHub Actions." >&2
-  echo "Run: bash ci/sync-debug-signing-key.sh" >&2
+if [[ -z "$KEY_FINGERPRINT" ]]; then
+  echo "The shared Android signing keystore could not be opened." >&2
   exit 1
 fi
+SYNC_MARKER="$HOME/.android/nexo-debug-key-github-synced.sha256"
 
 echo "Building NEXO source $BUILD_SHA as $VERSION_NAME (code $VERSION_CODE)."
 echo "Stopping stale Gradle daemons..."
@@ -148,14 +154,29 @@ for abi in abis:
 print(json.dumps(variants, separators=(",", ":")))
 PY
 
-echo "Checking GitHub identity, signing secret and repository access..."
-gh auth status >/dev/null
-if ! gh secret list --repo "$REPO" --json name --jq '.[].name' | grep -Fxq "NEXO_DEBUG_KEYSTORE_BASE64"; then
-  echo "GitHub Actions secret NEXO_DEBUG_KEYSTORE_BASE64 is missing." >&2
+echo "Checking GitHub identity, shared signing secrets and repository access..."
+if ! env -u GH_TOKEN -u GITHUB_TOKEN gh auth status --hostname github.com >/dev/null 2>&1; then
+  echo "A stored GitHub CLI login with repo,codespace scopes is required." >&2
+  echo "Run bash ci/sync-debug-signing-key.sh to complete the one-time setup." >&2
+  exit 1
+fi
+if ! env -u GH_TOKEN -u GITHUB_TOKEN gh secret list --repo "$REPO" --app actions --json name --jq '.[].name' | grep -Fxq "NEXO_DEBUG_KEYSTORE_BASE64"; then
+  echo "GitHub Actions signing secret NEXO_DEBUG_KEYSTORE_BASE64 is missing." >&2
   echo "Run ci/sync-debug-signing-key.sh before publishing this release." >&2
   exit 1
 fi
-GITHUB_TOKEN="$(gh auth token)"
+if ! env -u GH_TOKEN -u GITHUB_TOKEN gh secret list --user --app codespaces --json name --jq '.[].name' | grep -Fxq "NEXO_DEBUG_KEYSTORE_BASE64"; then
+  echo "The restricted Codespaces signing secret NEXO_DEBUG_KEYSTORE_BASE64 is missing." >&2
+  echo "Run ci/sync-debug-signing-key.sh before publishing this release." >&2
+  exit 1
+fi
+if [[ -s "$SYNC_MARKER" && "$(cat "$SYNC_MARKER")" != "$KEY_FINGERPRINT" ]]; then
+  echo "The local signing key differs from the key previously synchronized to GitHub." >&2
+  exit 1
+fi
+printf '%s\n' "$KEY_FINGERPRINT" > "$SYNC_MARKER"
+chmod 600 "$SYNC_MARKER"
+GITHUB_TOKEN="$(env -u GH_TOKEN -u GITHUB_TOKEN gh auth token)"
 if [[ -z "$GITHUB_TOKEN" ]]; then
   echo "GitHub CLI did not return an authenticated token." >&2
   exit 1
