@@ -323,47 +323,23 @@ fun NotificationsScreen(
         }
 
         if (errorMessage != null && notifications.isEmpty() && !isLoading) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(28.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(errorMessage!!, color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = { scope.launch { loadFirstPage() } }) {
-                    Text("Try again")
-                }
-            }
+            NexoErrorState(
+                message = errorMessage.orEmpty(),
+                onRetry = { scope.launch { loadFirstPage() } },
+                modifier = Modifier.fillMaxWidth().padding(NexoSpacing.xl)
+            )
         } else if (isLoading && notifications.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
+            NexoLoadingState(
+                message = "Loading notifications",
+                modifier = Modifier.fillMaxSize()
+            )
         } else if (notifications.isEmpty()) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(40.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Surface(
-                    modifier = Modifier.size(72.dp),
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceVariant
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.Default.NotificationsNone,
-                            contentDescription = null,
-                            modifier = Modifier.size(36.dp),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-                Spacer(Modifier.height(16.dp))
-                Text("You're all caught up", fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(5.dp))
-                Text(
-                    "New friend activity, messages and post updates will appear here.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
+            NexoEmptyState(
+                title = "You're all caught up",
+                message = "New friend activity, messages and post updates will appear here.",
+                icon = Icons.Default.NotificationsNone,
+                modifier = Modifier.fillMaxSize()
+            )
         } else {
             LazyColumn(
                 state = listState,
