@@ -294,7 +294,8 @@ Work chronologically through these phases. Existing implementation is checked on
 - [x] Add active Supabase Auth session inventory, per-session revoke, current-session protection, refresh-token cascade revocation, linked push-device deactivation and security-event audit entries.
 - [x] Add registered notification-device listing/removal, sign-out-of-other-sessions action, and security alerts for new-device registration and revoked sessions.
 - [x] Enforce MFA assurance and active-session checks in the privileged nexo-call-session Edge Function before issuing call credentials.
-- [ ] Add automated integration tests for TOTP enrollment/challenge, AAL2 policy enforcement, individual session revocation and revoked-token rejection across PostgREST, Storage, Realtime and calling.
+- [x] Implement `supabase/tests/security_integration_test.ts` for TOTP enrollment/challenge, AAL2 enforcement, individual session revocation and revoked-token rejection across PostgREST, Storage, Realtime and calling.
+- [ ] Run the live security integration suite in CI using dedicated non-production credentials and verify the complete pass result.
   - [x] Extract and unit-test the Android AAL1/AAL2 challenge decision; CI runs the JVM test suite.
   - [x] Extract and Deno-test the calling Edge Function's fail-closed MFA gate and active-session gate.
   - [x] Deploy the updated `nexo-call-session` Edge Function with its tested security module; deployed version 12 with JWT verification enabled.
