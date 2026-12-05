@@ -119,9 +119,12 @@ fun ProfileScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            IconButton(onClick = { scope.launch { loadProfile() } }, enabled = !isLoading) {
-                Icon(Icons.Default.Refresh, contentDescription = "Refresh profile")
-            }
+            NexoIconActionButton(
+                image = Icons.Default.Refresh,
+                contentDescription = "Refresh profile",
+                onClick = { scope.launch { loadProfile() } },
+                enabled = !isLoading
+            )
         }
 
         when {
