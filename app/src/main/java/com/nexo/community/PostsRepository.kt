@@ -9,6 +9,8 @@ import kotlinx.serialization.Serializable
 import java.util.UUID
 import kotlin.time.Duration.Companion.minutes
 
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -21,6 +23,7 @@ data class NexoPost(
     @SerialName("profile_photo_url") val profilePhotoUrl: String? = null,
     val content: String,
     val visibility: String,
+    @SerialName("background_style") val backgroundStyle: String? = null,
     @SerialName("created_at") val createdAt: String,
     @SerialName("reaction_count") val reactionCount: Long = 0,
     @SerialName("comment_count") val commentCount: Long = 0,
@@ -80,6 +83,25 @@ object PostsRepository {
             ?: throw IllegalStateException("Please sign in to use the feed.")
 
     @Serializable
+    private data class NexoPostBackgroundStyleRow(
+        @SerialName("post_id") val postId: String,
+        @SerialName("background_style") val backgroundStyle: String
+    )
+
+    private suspend fun attachBackgroundStyles(posts: List<NexoPost>): List<NexoPost> {
+        if (posts.isEmpty()) return posts
+        val postIds = posts.map { it.postId }.distinct()
+        val styles = NexoSupabase.client.postgrest.rpc(
+            function = "nexo_posts_get_background_styles",
+            parameters = buildJsonObject {
+                put("p_post_ids", JsonArray(postIds.map(::JsonPrimitive)))
+            }
+        ).decodeList<NexoPostBackgroundStyleRow>()
+            .associate { it.postId to it.backgroundStyle }
+        return posts.map { post -> post.copy(backgroundStyle = styles[post.postId]) }
+    }
+
+    @Serializable
     data class FavoriteMemberRow(@SerialName("member_id") val memberId: String)
 
     suspend fun loadFavoriteMembers(): Result<Set<String>> = runCatching {
@@ -136,7 +158,7 @@ object PostsRepository {
                     put("p_offset", offset.coerceAtLeast(0))
                 }
             ).decodeList<NexoPost>()
-            NexoPostsResult(success = true, posts = posts)
+            NexoPostsResult(success = true, posts = attachBackgroundStyles(posts))
         } catch (e: Exception) {
             NexoPostsResult(
                 success = false,
@@ -211,7 +233,9 @@ object PostsRepository {
             NexoSupabase.client.postgrest.rpc(
                 function = "nexo_posts_get_by_id",
                 parameters = buildJsonObject { put("p_post_id", postId) }
-            ).decodeList<NexoPost>().firstOrNull()
+            ).decodeList<NexoPost>().firstOrNull()?.let { post ->
+                attachBackgroundStyles(listOf(post)).firstOrNull()
+            }
         }
     }
 
@@ -225,6 +249,34 @@ object PostsRepository {
                 parameters = buildJsonObject {
                     put("p_content", content.trim())
                     put("p_visibility", visibility)
+                }
+            ).decodeAs<String>()
+            Unit
+        }
+    }
+
+    suspend fun createPostWithBackground(
+        content: String,
+        visibility: String,
+        backgroundStyle: String
+    ): Result<Unit> {
+        return runCatching {
+            requireUserId()
+            val cleanContent = content.trim()
+            require(cleanContent.isNotEmpty()) { "Write something before posting." }
+            require(cleanContent.length <= 280) { "Background posts can contain up to 280 characters." }
+            require(visibility in setOf("public", "friends", "followers", "only_me")) {
+                "Invalid post visibility."
+            }
+            require(backgroundStyle in NexoPostBackgroundStyles.ids) {
+                "Choose a valid post background."
+            }
+            NexoSupabase.client.postgrest.rpc(
+                function = "nexo_posts_create_with_background",
+                parameters = buildJsonObject {
+                    put("p_content", cleanContent)
+                    put("p_visibility", visibility)
+                    put("p_background_style", backgroundStyle)
                 }
             ).decodeAs<String>()
             Unit
