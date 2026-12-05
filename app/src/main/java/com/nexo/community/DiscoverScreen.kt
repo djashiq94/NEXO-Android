@@ -225,7 +225,7 @@ fun DiscoverScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp)
+            .padding(NexoSpacing.md)
             .nexoResponsiveWidth(maxWidth = 1120.dp)
     ) {
 
@@ -242,13 +242,13 @@ fun DiscoverScreen(
             style = MaterialTheme.typography.bodyMedium
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(NexoSpacing.sm))
 
         ContactQrActions(
             onOpenMemberProfile = onOpenMemberProfile
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(NexoSpacing.md))
 
         // =================================================
         // INCOMING FRIEND REQUESTS
@@ -272,7 +272,7 @@ fun DiscoverScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(NexoSpacing.xs))
 
         if (isLoadingRequests && incomingRequests.isEmpty()) {
             CircularProgressIndicator(
@@ -290,13 +290,13 @@ fun DiscoverScreen(
                 style = MaterialTheme.typography.bodySmall
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(NexoSpacing.xs))
 
             LazyColumn(
                 modifier = Modifier.height(
                     minOf(incomingRequests.size * 150, 450).dp
                 ),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
             ) {
                 items(
                     items = incomingRequests,
@@ -401,7 +401,7 @@ fun DiscoverScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(NexoSpacing.lg))
 
         // =================================================
         // MEMBER SEARCH
@@ -435,7 +435,7 @@ fun DiscoverScreen(
             enabled = searchText.isNotBlank() && !isLoading && !isLoadingMore
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(NexoSpacing.sm))
 
         errorMessage?.let {
             Text(
@@ -444,7 +444,7 @@ fun DiscoverScreen(
                 style = MaterialTheme.typography.bodyMedium
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(NexoSpacing.xs))
         }
 
         if (isLoading) {
@@ -474,7 +474,7 @@ fun DiscoverScreen(
 
         LazyColumn(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
         ) {
 
             items(
@@ -652,7 +652,7 @@ private fun IncomingRequestCard(
                     .fillMaxWidth()
                     .clickable(onClick = onOpenProfile),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
             ) {
                 NexoAvatar(
                     imageUrl = photoUrl,
@@ -687,7 +687,7 @@ private fun IncomingRequestCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs),
                 verticalAlignment = Alignment.CenterVertically
             ) {
 
@@ -739,7 +739,7 @@ private fun MemberCard(
     NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
 
         Column(
-            modifier = Modifier.padding(16.dp)
+            modifier = Modifier.padding(NexoSpacing.md)
         ) {
 
             Row(
@@ -747,7 +747,7 @@ private fun MemberCard(
                     .fillMaxWidth()
                     .clickable(onClick = onOpenProfile),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
             ) {
                 NexoAvatar(
                     imageUrl = photoUrl,
@@ -786,17 +786,17 @@ private fun MemberCard(
             }
 
             member.bio?.takeIf { it.isNotBlank() }?.let {
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(NexoSpacing.xs))
                 Text(it, style = MaterialTheme.typography.bodyMedium)
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(NexoSpacing.sm))
 
             if (member.isFriend) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
                 ) {
                     Text(
                         text = "Friends",
@@ -830,11 +830,11 @@ private fun MemberCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(NexoSpacing.xs))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs),
                 verticalAlignment = Alignment.CenterVertically
             ) {
 
