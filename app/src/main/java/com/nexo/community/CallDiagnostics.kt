@@ -170,7 +170,7 @@ object NexoDiagnostics {
 
     fun cancelExpected(actionId: String, eventName: String, detail: String = "") {
         val key = "$actionId:$eventName"
-        val pending = synchronized(lock) { pendingExpected.remove(key) }
+        val pending = synchronized(pendingExpected) { pendingExpected.remove(key) }
         if (pending != null) mainHandler.removeCallbacks(pending)
         if (pending != null) {
             record(
@@ -241,9 +241,11 @@ object NexoDiagnostics {
     fun clear() {
         synchronized(lock) {
             events.clear()
+            persistLocked()
+        }
+        synchronized(pendingExpected) {
             pendingExpected.values.forEach(mainHandler::removeCallbacks)
             pendingExpected.clear()
-            persistLocked()
         }
         record("diagnostics_cleared", "Local diagnostic history cleared by user.")
     }
