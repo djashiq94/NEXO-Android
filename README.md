@@ -368,6 +368,7 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Add retryable media loading, shared accessible media placeholder and cancellation-safe story deletion; keep story visible when marking a view fails (2 Compose tests are present in source). 
   - [ ] Viewer identities are not available through the current feed contract; add an owner-only viewer-list RPC before claiming a full viewer list.
 - [ ] Build the full Facebook-style composer: background text posts, feelings/activities, tagging, check-ins, audience presets, scheduled publishing and edit/cancel scheduled posts.
+  - [x] Implement six short-text background presets (Sunset, Ocean, Violet, Mint, Rose, Midnight), a live composer preview, a 280-character text-only limit and styled feed/profile cards. Store presentation metadata separately from post content; hydrate it through a visibility-filtered RPC.
   - [ ] Implement only after adding versioned post metadata, mention/check-in tables, schedule state and a verified scheduled-publish worker; see [FEATURE_SCHEMA_GAPS.md](docs/FEATURE_SCHEMA_GAPS.md).
 - [ ] Add nested comment threads/replies, comment reactions, photo/video/GIF comments, pagination and moderation.
   - [ ] Requires parent-comment relationship, comment-reaction storage, comment-attachment lifecycle and thread/pagination RPCs; no matching live contract exists yet.
