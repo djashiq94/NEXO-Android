@@ -275,13 +275,15 @@ fun DiscoverScreen(
         Spacer(modifier = Modifier.height(NexoSpacing.xs))
 
         if (isLoadingRequests && incomingRequests.isEmpty()) {
-            CircularProgressIndicator(
-                modifier = Modifier.align(Alignment.CenterHorizontally)
+            NexoLoadingState(
+                message = "Loading friend requests",
+                modifier = Modifier.height(100.dp)
             )
         } else if (incomingRequests.isEmpty()) {
-            Text(
-                text = "You have no pending friend requests.",
-                style = MaterialTheme.typography.bodyMedium
+            NexoEmptyState(
+                title = "No pending friend requests",
+                message = "New friend requests will appear here.",
+                modifier = Modifier.height(100.dp)
             )
         } else {
             Text(
@@ -448,8 +450,9 @@ fun DiscoverScreen(
         }
 
         if (isLoading) {
-            CircularProgressIndicator(
-                modifier = Modifier.align(Alignment.CenterHorizontally)
+            NexoLoadingState(
+                message = "Searching members",
+                modifier = Modifier.height(100.dp)
             )
         }
 
@@ -459,16 +462,18 @@ fun DiscoverScreen(
             members.isEmpty() &&
             errorMessage == null
         ) {
-            Text(
-                text = "No members found. Try another name or username.",
-                style = MaterialTheme.typography.bodyMedium
+            NexoEmptyState(
+                title = "No members found",
+                message = "Try another name or username.",
+                modifier = Modifier.height(110.dp)
             )
         }
 
         if (!hasSearched) {
-            Text(
-                text = "Search for a member to get started.",
-                style = MaterialTheme.typography.bodyMedium
+            NexoEmptyState(
+                title = "Find members",
+                message = "Search by name or username to discover people on NEXO.",
+                modifier = Modifier.height(110.dp)
             )
         }
 
