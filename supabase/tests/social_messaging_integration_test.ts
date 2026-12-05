@@ -451,6 +451,93 @@ Deno.test({
           p_body: runTag + " threaded reply",
         },
       );
+      const secondRootCommentId = await rpc<string>(
+        a.client,
+        "nexo_posts_add_comment",
+        { p_post_id: friendProfilePostId, p_body: runTag + " second root comment" },
+      );
+
+      type CursorCommentRow = {
+        comment_id: string;
+        parent_comment_id: string | null;
+        body: string;
+        page_has_more: boolean;
+        next_cursor_created_at: string | null;
+        next_cursor_comment_id: string | null;
+      };
+      const firstCommentPage = await rpc<CursorCommentRow[]>(
+        a.client,
+        "nexo_posts_get_comments_threaded_cursor",
+        { p_post_id: friendProfilePostId, p_limit: 1 },
+      );
+      assert(
+        firstCommentPage.length === 2 &&
+          firstCommentPage.some((comment) => comment.comment_id === parentCommentId) &&
+          firstCommentPage.some((comment) => comment.comment_id === replyCommentId) &&
+          firstCommentPage.every((comment) => comment.page_has_more) &&
+          firstCommentPage[0].next_cursor_created_at !== null &&
+          firstCommentPage[0].next_cursor_comment_id !== null,
+        "The first cursor page split a parent/reply thread or failed to provide a continuation cursor.",
+      );
+
+      const secondCommentPage = await rpc<CursorCommentRow[]>(
+        a.client,
+        "nexo_posts_get_comments_threaded_cursor",
+        {
+          p_post_id: friendProfilePostId,
+          p_after_created_at: firstCommentPage[0].next_cursor_created_at,
+          p_after_comment_id: firstCommentPage[0].next_cursor_comment_id,
+          p_limit: 1,
+        },
+      );
+      assert(
+        secondCommentPage.length === 1 &&
+          secondCommentPage[0].comment_id === secondRootCommentId &&
+          !secondCommentPage[0].page_has_more,
+        "The second cursor page duplicated or skipped the next root thread.",
+      );
+
+      const commentReportId = await rpc<string>(
+        b.client,
+        "nexo_content_submit_comment_report",
+        {
+          p_comment_id: parentCommentId,
+          p_reason: "spam",
+          p_details: runTag + " comment report fixture",
+        },
+      );
+      assert(Boolean(commentReportId), "Account B could not submit a report for Account A's comment.");
+      const duplicateCommentReport = await b.client.rpc(
+        "nexo_content_submit_comment_report",
+        {
+          p_comment_id: parentCommentId,
+          p_reason: "spam",
+          p_details: runTag + " duplicate comment report fixture",
+        },
+      );
+      assert(Boolean(duplicateCommentReport.error), "The same member could submit duplicate reports for one comment.");
+      const selfCommentReport = await a.client.rpc(
+        "nexo_content_submit_comment_report",
+        {
+          p_comment_id: parentCommentId,
+          p_reason: "spam",
+          p_details: runTag + " self report fixture",
+        },
+      );
+      assert(Boolean(selfCommentReport.error), "A member could report their own comment.");
+      const withdrawnCommentReport = await rpc<boolean>(
+        b.client,
+        "nexo_content_withdraw_own_comment_report",
+        { p_report_id: commentReportId },
+      );
+      assert(withdrawnCommentReport, "A member could not withdraw their own pending comment report.");
+      const repeatWithdrawnReport = await rpc<boolean>(
+        b.client,
+        "nexo_content_withdraw_own_comment_report",
+        { p_report_id: commentReportId },
+      );
+      assert(!repeatWithdrawnReport, "A withdrawn comment report was not removed.");
+
       const threadedComments = await rpc<Array<{
         comment_id: string;
         parent_comment_id: string | null;
