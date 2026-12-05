@@ -1048,3 +1048,10 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 - Preserved the black immersive viewer surface, loading visuals, retry behavior, signed-URL authorization and video lifecycle; no repository, database or media-access behavior changed.
 - Source commit: `0cd7d0807a0c53aefbc403740412a25576c0a134`.
 - **Verification:** source-only. Current-main JVM/Compose tests and APK compilation have not run; keep accessibility/build acceptance open.
+
+
+### Actions runner status — Build #1252
+
+- Build #1252 / run `47552694213` was triggered by the immersive media accessibility source commit `0cd7d0807a0c53aefbc403740412a25576c0a134`.
+- The build job ended with `runner_id=0`, an empty runner name and zero steps. It did not check out source or run Gradle, Kotlin compilation, JVM tests, Compose UI tests or APK assembly.
+- The source change therefore remains uncompiled and untested. This is the same runner-allocation blocker, not evidence of a Kotlin/build failure.
