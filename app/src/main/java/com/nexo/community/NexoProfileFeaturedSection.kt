@@ -44,6 +44,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
@@ -64,22 +65,44 @@ fun NexoProfileFeaturedSection(
 
     suspend fun refreshFeatured() {
         isLoading = true
-        val result = ProfileFeaturedRepository.loadFeatured(memberUserId)
-        if (result.isSuccess) {
-            featuredItems = result.getOrDefault(emptyList())
-            errorMessage = null
-        } else {
-            errorMessage = result.exceptionOrNull()?.message ?: "Featured items could not be loaded."
+        try {
+            val result = ProfileFeaturedRepository.loadFeatured(memberUserId)
+            if (result.isSuccess) {
+                featuredItems = result.getOrDefault(emptyList())
+                errorMessage = null
+            } else {
+                errorMessage = result.exceptionOrNull()?.message
+                    ?: "Featured items could not be loaded."
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            errorMessage = error.message?.takeIf { it.isNotBlank() }
+                ?: "Featured items could not be loaded."
+        } finally {
+            isLoading = false
         }
-        isLoading = false
     }
 
     suspend fun refreshCandidates() {
         isLoadingCandidates = true
-        val result = ProfileFeaturedRepository.loadCandidates()
-        if (result.isSuccess) candidates = result.getOrDefault(emptyList())
-        else errorMessage = result.exceptionOrNull()?.message ?: "Featured choices could not be loaded."
-        isLoadingCandidates = false
+        try {
+            val result = ProfileFeaturedRepository.loadCandidates()
+            if (result.isSuccess) {
+                candidates = result.getOrDefault(emptyList())
+                errorMessage = null
+            } else {
+                errorMessage = result.exceptionOrNull()?.message
+                    ?: "Featured choices could not be loaded."
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            errorMessage = error.message?.takeIf { it.isNotBlank() }
+                ?: "Featured choices could not be loaded."
+        } finally {
+            isLoadingCandidates = false
+        }
     }
 
     LaunchedEffect(memberUserId) { refreshFeatured() }
@@ -99,7 +122,7 @@ fun NexoProfileFeaturedSection(
         )
     }
 
-    if (!isOwnProfile && featuredItems.isEmpty() && !isLoading) return
+    if (!isOwnProfile && featuredItems.isEmpty() && !isLoading && errorMessage == null) return
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -217,7 +240,21 @@ fun NexoProfileFeaturedSection(
         }
 
         if (errorMessage != null) {
-            Text(errorMessage.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            Text(
+                errorMessage.orEmpty(),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
+            )
+            NexoTextButton(
+                enabled = !isLoading && !isLoadingCandidates,
+                onClick = {
+                    scope.launch {
+                        if (isManaging) refreshCandidates() else refreshFeatured()
+                    }
+                }
+            ) {
+                Text("Try again")
+            }
         }
     }
 
