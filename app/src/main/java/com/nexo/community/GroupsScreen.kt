@@ -286,7 +286,7 @@ fun GroupsScreen(
             title = { Text("Leave group?") },
             text = { Text("You will leave ${group.conversation.title ?: "this group"}. A sole group admin must promote another admin before leaving.") },
             confirmButton = {
-                TextButton(enabled = !working, onClick = { scope.launch {
+                NexoTextButton(enabled = !working, onClick = { scope.launch {
                     working = true
                     error = null
                     try {
@@ -298,7 +298,7 @@ fun GroupsScreen(
                     } finally { working = false }
                 } }) { Text("Leave group") }
             },
-            dismissButton = { TextButton(enabled = !working, onClick = { leaveTarget = null }) { Text("Cancel") } }
+            dismissButton = { NexoTextButton(enabled = !working, onClick = { leaveTarget = null }) { Text("Cancel") } }
         )
     }
 }
@@ -500,7 +500,7 @@ private fun GroupManagementDialog(
                                     Text(member.membership.memberRole.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 if (isAdmin && member.membership.userId != MessagingRepository.currentUserId()) {
-                                    TextButton(
+                                    NexoTextButton(
                                         enabled = !working,
                                         onClick = {
                                             scope.launch {
@@ -517,7 +517,7 @@ private fun GroupManagementDialog(
                                             }
                                         }
                                     ) { Text(if (member.membership.memberRole == "admin") "Demote" else "Promote") }
-                                    TextButton(
+                                    NexoTextButton(
                                         enabled = !working,
                                         onClick = {
                                             scope.launch {
@@ -549,7 +549,7 @@ private fun GroupManagementDialog(
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 val name = listOfNotNull(friend.firstName, friend.lastName).joinToString(" ").ifBlank { friend.username ?: "NEXO member" }
                                 Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                                TextButton(
+                                NexoTextButton(
                                     enabled = !working,
                                     onClick = {
                                         scope.launch {
@@ -583,7 +583,7 @@ private fun GroupManagementDialog(
                                     listOfNotNull(it.firstName, it.lastName).joinToString(" ").ifBlank { it.username ?: "NEXO member" }
                                 } ?: "Invited member"
                                 Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                                TextButton(
+                                NexoTextButton(
                                     enabled = !working,
                                     onClick = {
                                         scope.launch {
@@ -611,7 +611,7 @@ private fun GroupManagementDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss, enabled = !working) { Text("Done") }
+            NexoTextButton(onClick = onDismiss, enabled = !working) { Text("Done") }
         }
     )
 }
@@ -638,11 +638,11 @@ private fun CreateNexoGroupDialog(
             }
         },
         confirmButton = {
-            TextButton(enabled = enabled, onClick = {
+            NexoTextButton(enabled = enabled, onClick = {
                 if (title.isBlank()) error = "Enter a group name."
                 else onCreate(title.trim(), description.trim().takeIf { it.isNotEmpty() })
             }) { Text("Create") }
         },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = enabled) { Text("Cancel") } }
+        dismissButton = { NexoTextButton(onClick = onDismiss, enabled = enabled) { Text("Cancel") } }
     )
 }
