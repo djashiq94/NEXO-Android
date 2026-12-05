@@ -724,3 +724,11 @@ Checked the latest four runs after Build #771:
 
 - Checked workflow run `47542535705` for source commit `d786f8cfd9499e75f9c493757494a2e123a5c0da`.
 - The job failed before runner allocation (`runner_id=0`, empty runner name, zero steps). The latest Reels loading/accessibility change was not compiled or tested.
+
+
+### 6 December 2026 — Immersive media loading accessibility
+
+- Added explicit TalkBack descriptions and indeterminate progress semantics to the full-screen image and video loading indicators in `NexoMediaViewer.kt`.
+- Preserved the black immersive viewer surface, loading visuals, retry behavior, signed-URL authorization and video lifecycle; no repository, database or media-access behavior changed.
+- Source commit: `0cd7d0807a0c53aefbc403740412a25576c0a134`.
+- **Verification:** source-only. Current-main JVM/Compose tests and APK compilation have not run; keep accessibility/build acceptance open.
