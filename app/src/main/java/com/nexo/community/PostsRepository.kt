@@ -4,6 +4,7 @@ import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.storage.storage
 import io.ktor.http.ContentType
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.util.UUID
@@ -44,6 +45,13 @@ data class NexoPostReactionResult(
 )
 
 @Serializable
+data class NexoPostCommentReactionResult(
+    @SerialName("comment_id") val commentId: String,
+    @SerialName("reaction_count") val reactionCount: Long,
+    @SerialName("viewer_reaction") val viewerReaction: String?
+)
+
+@Serializable
 data class NexoPostComment(
     @SerialName("comment_id") val commentId: String,
     @SerialName("author_id") val authorId: String,
@@ -53,7 +61,9 @@ data class NexoPostComment(
     val body: String,
     @SerialName("created_at") val createdAt: String,
     @SerialName("is_own_comment") val isOwnComment: Boolean = false,
-    @SerialName("parent_comment_id") val parentCommentId: String? = null
+    @SerialName("parent_comment_id") val parentCommentId: String? = null,
+    @SerialName("reaction_count") val reactionCount: Long = 0,
+    @SerialName("viewer_reaction") val viewerReaction: String? = null
 )
 
 
@@ -396,10 +406,33 @@ object PostsRepository {
         }
     }
 
+    suspend fun toggleCommentReaction(
+        commentId: String,
+        reaction: String
+    ): Result<NexoPostCommentReactionResult> {
+        return try {
+            requireUserId()
+            require(reaction in NexoCommentReactions.ids) { "Choose a supported comment reaction." }
+            val result = NexoSupabase.client.postgrest.rpc(
+                function = "nexo_posts_toggle_comment_reaction",
+                parameters = buildJsonObject {
+                    put("p_comment_id", commentId)
+                    put("p_reaction", reaction)
+                }
+            ).decodeList<NexoPostCommentReactionResult>().singleOrNull()
+                ?: throw IllegalStateException("The comment reaction could not be confirmed.")
+            Result.success(result)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (exception: Exception) {
+            Result.failure(exception)
+        }
+    }
+
     suspend fun loadComments(postId: String, limit: Int = 50, offset: Int = 0): Result<List<NexoPostComment>> {
         return runCatching {
             requireUserId()
-            NexoSupabase.client.postgrest.rpc(
+            val comments = NexoSupabase.client.postgrest.rpc(
                 function = "nexo_posts_get_comments_threaded",
                 parameters = buildJsonObject {
                     put("p_post_id", postId)
@@ -407,6 +440,29 @@ object PostsRepository {
                     put("p_offset", offset.coerceAtLeast(0))
                 }
             ).decodeList<NexoPostComment>()
+            if (comments.isEmpty()) return@runCatching comments
+
+            val summaries = try {
+                NexoSupabase.client.postgrest.rpc(
+                    function = "nexo_posts_get_comment_reaction_summaries",
+                    parameters = buildJsonObject {
+                        put("p_comment_ids", JsonArray(comments.map { JsonPrimitive(it.commentId) }))
+                    }
+                ).decodeList<NexoPostCommentReactionResult>()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                emptyList()
+            }
+            val byCommentId = summaries.associateBy(NexoPostCommentReactionResult::commentId)
+            comments.map { comment ->
+                byCommentId[comment.commentId]?.let { summary ->
+                    comment.copy(
+                        reactionCount = summary.reactionCount,
+                        viewerReaction = summary.viewerReaction
+                    )
+                } ?: comment
+            }
         }
     }
 
