@@ -263,3 +263,11 @@ Checked the latest four runs after Build #771:
 - Applied `NexoSpacing` to standard padding, spacer-height and arrangement gaps in own/member profiles, profile editing, profile albums, media gallery, featured items, profile timeline and Chat.
 - This is a layout-token-only refactor. It preserves profile privacy checks, pin/Reels ordering, message state, realtime subscriptions, media sizing and repository/backend behavior.
 - No Gradle or Compose test has run for this batch. The profile/Messenger UI migration remains pending compilation and UI acceptance; no test pass is implied.
+
+
+### 5 December 2026 — Remaining social, media and security screen spacing pass
+
+- Continued the shared spacing-token migration through Contact QR, messaging read-receipt privacy, image viewer, short-video viewer/dialogs and MFA screens. Standard padding, Spacer gaps and arrangement spacing now use `NexoSpacing` instead of repeated raw dp values.
+- Together with the preceding batches, the migration now covers the principal Home, Friends, Discover, Groups, Channels, Inbox, Notifications, Settings, Privacy, Profiles, Chat, Stories, Authentication, Legal, QR, MFA, media-viewer and short-video UI modules.
+- Only layout-spacing expressions were changed; media sizing, controls, touch-target dimensions, auth/privacy logic, realtime flows and backend behavior were preserved.
+- This remains uncompiled source work. Keep the shared design-system migration and its Compose acceptance unchecked until the complete JVM/Android UI suites can run successfully.
