@@ -206,8 +206,20 @@ fun NexoProfileTimeline(
                         }
                     }
                 },
-                onComment = { body ->
-                    PostsRepository.addComment(post.postId, body)
+                onComment = { body, parentCommentId ->
+                    val result = if (parentCommentId == null) {
+                        PostsRepository.addComment(post.postId, body)
+                    } else {
+                        PostsRepository.addCommentReply(post.postId, parentCommentId, body)
+                    }
+                    if (result.isSuccess) {
+                        posts = posts.map { item ->
+                            if (item.postId == post.postId) {
+                                item.copy(commentCount = item.commentCount + 1)
+                            } else item
+                        }
+                    }
+                    result
                 },
                 onEditComment = { commentId, body ->
                     PostsRepository.updateComment(commentId, body)
