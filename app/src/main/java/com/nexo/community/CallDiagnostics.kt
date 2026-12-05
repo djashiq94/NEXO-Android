@@ -16,6 +16,19 @@ import java.util.UUID
  * Stores metadata only. Never pass message bodies, passwords, tokens, private
  * profile values, signed URLs, or raw request/response bodies to this object.
  */
+internal fun removeExpectedTimeoutIfCurrent(
+    pending: MutableMap<String, Runnable>,
+    key: String,
+    task: Runnable
+): Boolean = synchronized(pending) {
+    if (pending[key] === task) {
+        pending.remove(key)
+        true
+    } else {
+        false
+    }
+}
+
 object NexoDiagnostics {
     private const val TAG = "NEXO_DIAGNOSTICS"
     private const val PREFS = "nexo_diagnostics"
@@ -132,11 +145,15 @@ object NexoDiagnostics {
 
     fun expect(actionId: String, eventName: String, timeoutMs: Long = 8000L) {
         val key = "$actionId:$eventName"
-        val task = Runnable {
-            synchronized(lock) { pendingExpected.remove(key) }
-            record("expected_event_missing", "action_id=$actionId; expected=$eventName; timeout_ms=$timeoutMs")
+        lateinit var task: Runnable
+        task = Runnable {
+            // A Handler callback may already be queued when received() removes
+            // it. Only report a timeout if this exact expectation is still pending.
+            if (removeExpectedTimeoutIfCurrent(pendingExpected, key, task)) {
+                record("expected_event_missing", "action_id=$actionId; expected=$eventName; timeout_ms=$timeoutMs")
+            }
         }
-        synchronized(lock) {
+        synchronized(pendingExpected) {
             pendingExpected.remove(key)?.let(mainHandler::removeCallbacks)
             pendingExpected[key] = task
         }
@@ -146,7 +163,7 @@ object NexoDiagnostics {
 
     fun received(actionId: String, eventName: String, detail: String = "") {
         val key = "$actionId:$eventName"
-        val pending = synchronized(lock) { pendingExpected.remove(key) }
+        val pending = synchronized(pendingExpected) { pendingExpected.remove(key) }
         if (pending != null) mainHandler.removeCallbacks(pending)
         record("expected_event_received", "action_id=$actionId; event=$eventName; was_expected=${pending != null}; $detail")
     }
