@@ -374,3 +374,14 @@ Checked the latest four runs after Build #771:
 - Extended the shared design-system Compose UI test for `NexoIconActionButton`: it now asserts the action's spoken label is exposed and its semantics bounds are at least 48dp wide and 48dp high.
 - Static source audit across 20 high-traffic app screens found no `contentDescription = null` within the inspected `IconButton`, clickable, combined-clickable or shared icon-action contexts. Decorative icons remain allowed to omit descriptions.
 - The source audit and test additions do not replace device TalkBack, keyboard/focus-order or large-font acceptance. Those remain open, and the new UI assertion has not executed because CI runner allocation is failing.
+
+
+### 5 December 2026 — Facebook-style text background posts
+
+- Added six text-only post backgrounds (Sunset, Ocean, Violet, Mint, Rose and Midnight) with a live preview in the Home composer. Background mode is available only when no media is attached and the draft is at most 280 characters; switching to media or exceeding the limit clears the style selection. Existing 5,000-character text posts and media posts are unchanged.
+- Added a separate `post_background_styles` metadata table rather than embedding style markers into user-authored content. The table has RLS enabled and no direct anon/authenticated table grants.
+- Added `nexo_posts_create_with_background` to validate the short-text limit, audience and preset allowlist, then create the post and metadata in one transaction. Added `nexo_posts_get_background_styles` to return styles only for posts the authenticated viewer is already allowed to see.
+- Android post models now carry optional `backgroundStyle`; feed, member timeline and notification-post loads hydrate styles in one batch. Metadata lookup failure falls back to plain text rather than breaking feed loading. Home feed and profile timeline cards render the selected background.
+- Added three JVM tests for unique/allowed preset IDs and unknown-style handling.
+- Applied migration `20261205130000_nexo_post_background_styles` to the connected Supabase project and confirmed it is recorded. Verified both RPCs are executable by authenticated users only, not `anon`, and use an empty search path. Supabase critical security checks report no findings.
+- Android compilation, JVM tests and Compose UI tests remain pending; GitHub Actions runner allocation has continued failing before any build steps. This feature is committed source and backend work, not yet present in a verified APK.
