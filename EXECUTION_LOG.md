@@ -614,3 +614,10 @@ Checked the latest four runs after Build #771:
 - README now includes album-photo detail in the shared-state implementation record.
 - Source commits: `86f66a13e2f9f09313d708163e1381a2376bc5aa`, `2bdf13d70821fd3ceeeed9fb4ee53f1554e45872`; README update: `ba676837670e9a85deb6ad0ddb786c7217edb8ce`.
 - **Verification status:** build and UI test execution remain pending.
+
+
+### Actions runner status — 5 December 2026
+
+- Checked Build #1229 (run `47541038409`) for source commit `7b0908ec384d7ac5d2e6c08474b0ae74d19e1799` and Build #1232 (run `47541280765`) for source commit `2bdf13d70821fd3ceeeed9fb4ee53f1554e45872`.
+- Both jobs failed before runner allocation: `runner_id=0`, empty runner name, and zero steps. Neither run checked out source or invoked Gradle; these are not source compilation failures.
+- Latest source pointer in README refreshed to `2bdf13d70821fd3ceeeed9fb4ee53f1554e45872`. The README/log-only commits that followed do not trigger the Android build because of workflow path filters.
