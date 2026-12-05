@@ -442,7 +442,6 @@ fun ProfileScreen(
                             }
                         }
                     }
-                }
                         },
                         secondary = {
                     NexoProfileFeaturedSection(
@@ -452,6 +451,7 @@ fun ProfileScreen(
                     Spacer(Modifier.height(14.dp))
                         }
                     )
+                }
                 Spacer(Modifier.height(24.dp))
             }
         }
