@@ -287,19 +287,17 @@ fun NexoStoryCreateDialog(
                     enabled = !saving,
                     supportingText = { Text("${caption.length}/1000") }
                 )
-                OutlinedButton(
+                NexoOutlinedActionButton(
+                    text = if (selectedMedia == null) "Add photo or video" else "Change photo or video",
                     onClick = {
                         picker.launch(
                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
                         )
                     },
                     enabled = !saving,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Default.Image, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (selectedMedia == null) "Add photo or video" else "Change photo or video")
-                }
+                    modifier = Modifier.fillMaxWidth(),
+                    leadingIcon = { Icon(Icons.Default.Image, contentDescription = null) }
+                )
                 selectedMedia?.let {
                     Text(
                         "Media selected · 25 MB maximum",
@@ -308,19 +306,16 @@ fun NexoStoryCreateDialog(
                     )
                 }
                 Box {
-                    OutlinedButton(
+                    NexoOutlinedActionButton(
+                        text = "Audience: " + when (visibility) {
+                            "public" -> "Public"
+                            "followers" -> "Followers"
+                            else -> "Friends"
+                        },
                         onClick = { audienceExpanded = true },
                         enabled = !saving,
                         modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            "Audience: " + when (visibility) {
-                                "public" -> "Public"
-                                "followers" -> "Followers"
-                                else -> "Friends"
-                            }
-                        )
-                    }
+                    )
                     DropdownMenu(
                         expanded = audienceExpanded,
                         onDismissRequest = { audienceExpanded = false }
