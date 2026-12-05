@@ -41,6 +41,20 @@ for command_name in curl python3 keytool base64; do
   }
 done
 
+# Some slim Codespaces images ship /usr/bin/python3 without its standard
+# library package. Fail early and repair the distro package before any JSON
+# parsing is attempted later in this script.
+if ! python3 -c 'import json; print("Python JSON standard library: OK")' >/dev/null 2>&1; then
+  echo "Python's standard-library json module is missing; repairing Python packages..."
+  if ! command -v sudo >/dev/null 2>&1 || ! command -v apt-get >/dev/null 2>&1; then
+    echo "Cannot repair Python automatically: sudo and apt-get are required." >&2
+    exit 1
+  fi
+  sudo apt-get update
+  sudo apt-get install --reinstall -y python3 python3.11 libpython3.11-stdlib
+  python3 -c 'import json; print("Python JSON standard library: OK")'
+fi
+
 if [[ "$(git branch --show-current)" != "main" ]]; then
   echo "Release builds must be created from the main branch." >&2
   exit 1
