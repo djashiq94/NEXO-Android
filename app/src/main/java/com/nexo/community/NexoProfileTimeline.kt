@@ -206,8 +206,10 @@ fun NexoProfileTimeline(
                         }
                     }
                 },
-                onComment = { body, parentCommentId ->
-                    val result = if (parentCommentId == null) {
+                onComment = { body, parentCommentId, media ->
+                    val result = if (media != null) {
+                        PostsRepository.addCommentWithMedia(post.postId, body, parentCommentId, media)
+                    } else if (parentCommentId == null) {
                         PostsRepository.addComment(post.postId, body)
                     } else {
                         PostsRepository.addCommentReply(post.postId, parentCommentId, body)
