@@ -346,11 +346,12 @@ fun FriendsScreen(
         when {
 
             isLoading && friends.isEmpty() -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(vertical = NexoSpacing.xs)
                 ) {
-                    CircularProgressIndicator()
+                    repeat(5) { index ->
+                        NexoListRowSkeleton(description = "Loading friend row ${index + 1}")
+                    }
                 }
             }
 
