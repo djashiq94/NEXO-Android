@@ -125,34 +125,31 @@ fun ProfileScreen(
 
         when {
             isLoading -> {
-                Box(
-                    modifier = Modifier.fillMaxWidth().height(340.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator()
-                }
+                NexoLoadingState(
+                    message = "Loading your profile",
+                    modifier = Modifier.height(340.dp)
+                )
             }
 
             errorMessage != null -> {
-                Card(
+                NexoSurfaceCard(
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer
-                    )
+                    containerColor = MaterialTheme.colorScheme.errorContainer
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(20.dp),
+                        modifier = Modifier.fillMaxWidth().padding(NexoSpacing.lg),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
                     ) {
                         Text(
                             errorMessage.orEmpty(),
                             color = MaterialTheme.colorScheme.onErrorContainer,
                             textAlign = TextAlign.Center
                         )
-                        Button(onClick = { scope.launch { loadProfile() } }) {
-                            Text("Try again")
-                        }
+                        NexoPrimaryButton(
+                            text = "Try again",
+                            onClick = { scope.launch { loadProfile() } }
+                        )
                     }
                 }
             }
@@ -403,12 +400,11 @@ fun ProfileScreen(
                                     ProfileStatistic(profileCounts?.followersCount, "Followers")
                                     ProfileStatistic(profileCounts?.followingCount, "Following")
                                 }
-                                Button(
+                                NexoPrimaryButton(
+                                    text = "Open friends list",
                                     onClick = onOpenFriends,
                                     modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text("Open friends list")
-                                }
+                                )
                             }
                         }
                         else -> NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
@@ -443,12 +439,11 @@ fun ProfileScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     style = MaterialTheme.typography.bodySmall
                                 )
-                                OutlinedButton(
+                                NexoOutlinedActionButton(
+                                    text = "Edit profile information",
                                     onClick = onEditProfile,
                                     modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text("Edit profile information")
-                                }
+                                )
                             }
                         }
                     }
