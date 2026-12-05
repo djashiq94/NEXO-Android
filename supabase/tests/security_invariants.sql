@@ -98,6 +98,45 @@ begin
         raise exception 'Profile pinned-post table is missing the restrictive MFA/session policy';
     end if;
 
+    -- Message insert notifications pass an integer literal priority.
+    -- Keep the compatibility overload present and private so the AFTER INSERT
+    -- trigger cannot roll back a message because of function resolution drift.
+    if to_regprocedure(
+        'public.nexo_notifications_record(uuid,uuid,text,text,integer,text,text,text,uuid,text)'
+    ) is null or to_regprocedure(
+        'public.nexo_notifications_record(uuid,uuid,text,text,smallint,text,text,text,uuid,text)'
+    ) is null then
+        raise exception 'Notification writer priority overloads are missing';
+    end if;
+
+    if has_function_privilege(
+        'anon',
+        'public.nexo_notifications_record(uuid,uuid,text,text,integer,text,text,text,uuid,text)',
+        'EXECUTE'
+    ) or has_function_privilege(
+        'authenticated',
+        'public.nexo_notifications_record(uuid,uuid,text,text,integer,text,text,text,uuid,text)',
+        'EXECUTE'
+    ) or has_function_privilege(
+        'anon',
+        'public.nexo_notifications_record(uuid,uuid,text,text,smallint,text,text,text,uuid,text)',
+        'EXECUTE'
+    ) or has_function_privilege(
+        'authenticated',
+        'public.nexo_notifications_record(uuid,uuid,text,text,smallint,text,text,text,uuid,text)',
+        'EXECUTE'
+    ) then
+        raise exception 'Internal notification writer overloads are exposed to client roles';
+    end if;
+
+    select pg_get_functiondef('public.nexo_notifications_on_message()'::regprocedure)
+      into v_definition;
+    if position('nexo_notifications_record' in v_definition) = 0
+       or position('0,' in v_definition) = 0
+       or position('conversation' in v_definition) = 0 then
+        raise exception 'Message notification trigger contract changed unexpectedly';
+    end if;
+
     -- Internal security hooks and trigger functions must not be exposed as client RPCs.
     if has_function_privilege('anon', 'public.nexo_mfa_pre_request()', 'EXECUTE')
        or not has_function_privilege('authenticated', 'public.nexo_mfa_pre_request()', 'EXECUTE')
