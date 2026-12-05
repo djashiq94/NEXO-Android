@@ -242,3 +242,10 @@ Checked the latest four runs after Build #771:
 - Replaced standard 4/8/12/16/24dp feed/story layout gaps and padding with the shared `NexoSpacing` scale where those values represented layout spacing. Kept custom media sizes, story overlay insets and non-standard 6/9dp values unchanged.
 - No business logic, navigation, repository calls, authorization or backend schema changed.
 - Source changes are committed on `main`; compile and Compose regression checks remain pending because GitHub Actions runner allocation is still unavailable. The phase remains unchecked pending those checks.
+
+
+### 5 December 2026 — Authentication and legal spacing-token pass
+
+- Migrated standard 4/8/12/16/20/24/32dp padding, spacer gaps and arrangement spacing in `AuthScreen.kt` to the shared `NexoSpacing` tokens. This covers the multi-step registration/login/recovery and MFA-adjacent authentication surfaces without changing form validation, auth calls, legal acceptance rules or navigation.
+- Migrated standard spacing in `LegalScreens.kt` to the same shared scale. Custom dimensions and non-spacing component sizes were intentionally left unchanged.
+- These changes are source-only; no auth, legal, Supabase or backend behavior changed. Compilation and Compose tests remain pending a working runner/build verification.
