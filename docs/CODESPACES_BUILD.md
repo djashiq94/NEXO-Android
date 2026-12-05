@@ -52,7 +52,7 @@ The APK currently installed from this Codespace is signed with this Codespace's 
        git pull origin main
        bash ci/sync-debug-signing-key.sh
 
-3. The helper verifies that `~/.android/debug.keystore` matches the universal APK already created by this Codespace. It then uploads that exact key, without printing or committing it, to:
+3. The helper automatically installs GitHub CLI (`gh`) if it is missing, using the OS package manager or the official release archive with SHA-256 verification. It then verifies that `~/.android/debug.keystore` matches the universal APK already created by this Codespace. It then uploads that exact key, without printing or committing it, to:
    - GitHub Actions repository secret `NEXO_DEBUG_KEYSTORE_BASE64`.
    - GitHub Codespaces user secret `NEXO_DEBUG_KEYSTORE_BASE64`, restricted to `djashiq94/NEXO-Android`.
 4. GitHub may open a browser/device-code sign-in. Complete it in the GitHub account that can administer this private repository, granting the requested `repo` and `codespace` scopes. The default Codespaces token cannot manage these secrets; the helper deliberately uses the separately stored GitHub CLI login.
