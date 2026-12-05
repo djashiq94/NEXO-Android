@@ -281,11 +281,17 @@ fun NotificationsScreen(
                 )
             }
             if (unreadCount > 0L) {
-                TextButton(onClick = { markAllRead() }) {
-                    Icon(Icons.Default.TaskAlt, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.size(5.dp))
-                    Text("Mark all read")
-                }
+                NexoTextActionButton(
+                    text = "Mark all read",
+                    onClick = { markAllRead() },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Default.TaskAlt,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                )
             }
             IconButton(onClick = { scope.launch { loadFirstPage() } }) {
                 Icon(Icons.Default.Refresh, contentDescription = "Refresh notifications")
@@ -390,7 +396,10 @@ fun NotificationsScreen(
                             if (isLoadingMore) {
                                 CircularProgressIndicator(modifier = Modifier.size(22.dp))
                             } else {
-                                TextButton(onClick = { loadMore() }) { Text("Load older notifications") }
+                                NexoTextActionButton(
+                                    text = "Load older notifications",
+                                    onClick = { loadMore() }
+                                )
                             }
                         }
                     }
