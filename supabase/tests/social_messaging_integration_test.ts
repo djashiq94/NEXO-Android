@@ -436,6 +436,35 @@ Deno.test({
         "An accepted friend could not view the pinned post on a locked profile.",
       );
 
+      const parentCommentId = await rpc<string>(
+        a.client,
+        "nexo_posts_add_comment",
+        { p_post_id: friendProfilePostId, p_body: runTag + " parent comment" },
+      );
+      const replyCommentId = await rpc<string>(
+        b.client,
+        "nexo_posts_add_comment_reply",
+        {
+          p_post_id: friendProfilePostId,
+          p_parent_comment_id: parentCommentId,
+          p_body: runTag + " threaded reply",
+        },
+      );
+      const threadedComments = await rpc<Array<{
+        comment_id: string;
+        parent_comment_id: string | null;
+        body: string;
+      }>>(
+        a.client,
+        "nexo_posts_get_comments_threaded",
+        { p_post_id: friendProfilePostId, p_limit: 50, p_offset: 0 },
+      );
+      assert(
+        threadedComments.some((comment) => comment.comment_id === parentCommentId && comment.parent_comment_id === null) &&
+          threadedComments.some((comment) => comment.comment_id === replyCommentId && comment.parent_comment_id === parentCommentId),
+        "The threaded comments RPC did not preserve the reply-to-parent relationship.",
+      );
+
       if (pinnedPostSnapshot) {
         await rpc(a.client, "nexo_profile_pin_post", { p_post_id: pinnedPostSnapshot });
       } else {
