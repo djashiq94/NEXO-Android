@@ -891,3 +891,10 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 - Normalized the email-verification success and failure surfaces in `MainActivity.kt` to the shared headline/body type scale. This removes the last direct font-size overrides in the app shell while preserving emphasis and semantic colors.
 - Static source audit of the previously inspected core screens now finds no hard-coded `sp` values in Home/feed, app shell, legal screens, authentication, profiles, messaging, groups, discovery, settings, friends, channels or notifications. Stories retains only its two intentional user-authored text-story display sizes (38sp/25sp); the shared design-system definition owns the remaining type-scale sizes.
 - This is source-level verification only. No Gradle/Compose tests have run for this batch because Actions jobs #1043–#1045 failed before runner allocation. Do not mark the overall typography/design-system phase complete until compilation and UI tests pass.
+
+
+### 5 December 2026 — Feed and Stories spacing-token pass
+
+- Replaced standard 4/8/12/16/24dp feed/story layout gaps and padding with the shared `NexoSpacing` scale where those values represented layout spacing. Kept custom media sizes, story overlay insets and non-standard 6/9dp values unchanged.
+- No business logic, navigation, repository calls, authorization or backend schema changed.
+- Source changes are committed on `main`; compile and Compose regression checks remain pending because GitHub Actions runner allocation is still unavailable. The phase remains unchecked pending those checks.
