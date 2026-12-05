@@ -310,13 +310,13 @@ private fun NexoApp(
                 )
             },
             confirmButton = {
-                NexoTextButton(onClick = {
+                NexoNexoTextButton(onClick = {
                     startupAppUpdate = null
                     selected = Tab.Settings
                 }) { Text("Open updater") }
             },
             dismissButton = {
-                NexoTextButton(onClick = { startupAppUpdate = null }) { Text("Later") }
+                NexoNexoTextButton(onClick = { startupAppUpdate = null }) { Text("Later") }
             }
         )
     }
