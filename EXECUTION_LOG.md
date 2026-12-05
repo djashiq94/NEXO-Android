@@ -219,3 +219,12 @@ Checked the latest four runs after Build #771:
 - Workflow-only change: the configured `paths-ignore` excludes `.github/workflows/**`, so this commit does not start an unnecessary Android build.
 - Latest observed Actions run #1042 (`47503904198`) still failed before runner assignment (runner ID 0, no steps). This source change improves Gradle reproducibility but does not resolve or explain the GitHub-hosted runner allocation restriction.
 - Owner reports the Codespaces APK built successfully and is installed. No new CI build, emulator suite, or two-account acceptance is claimed here.
+
+
+## 5 December 2026 — Feed and Stories typography normalization
+
+- Added explicit NEXO `titleSmall`, `bodySmall` and `labelSmall` typography tokens to the shared theme, with a consistent compact type scale and line heights.
+- Migrated feed headings, post/comment body text, metadata, status/error labels and friend-list text from scattered hard-coded font sizes to shared Material typography styles. The feed screen now has no remaining hard-coded `sp` values.
+- Migrated Stories headings, loading/metadata/help/error labels and compact story text to the shared type scale. Retained the two intentional 38sp and 25sp text-story display sizes because they are user-authored story presentation rather than ordinary interface typography.
+- Static source re-read found no duplicate `style` arguments; the only remaining hard-coded Stories sizes are those two display styles. No backend behavior or data model changed.
+- This is source implementation only. Actions runs #1043–#1045 failed before runner allocation; no Gradle compilation, JVM test or Compose UI test ran. Keep the broader design-system migration acceptance unchecked until a real build/test result is available.
