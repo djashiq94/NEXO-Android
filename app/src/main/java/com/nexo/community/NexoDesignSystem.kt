@@ -346,14 +346,20 @@ fun NexoPrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    loading: Boolean = false
+    loading: Boolean = false,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    containerColor: Color = MaterialTheme.colorScheme.primary,
+    contentColor: Color = MaterialTheme.colorScheme.onPrimary
 ) {
     Button(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled && !loading,
         shape = MaterialTheme.shapes.medium,
-        colors = ButtonDefaults.buttonColors()
+        colors = ButtonDefaults.buttonColors(
+            containerColor = containerColor,
+            contentColor = contentColor
+        )
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -363,8 +369,11 @@ fun NexoPrimaryButton(
                 CircularProgressIndicator(
                     modifier = Modifier.size(16.dp),
                     strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.onPrimary
+                    color = contentColor
                 )
+                Spacer(Modifier.size(NexoSpacing.xs))
+            } else if (leadingIcon != null) {
+                leadingIcon()
                 Spacer(Modifier.size(NexoSpacing.xs))
             }
             Text(text)
@@ -378,7 +387,8 @@ fun NexoOutlinedActionButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    leadingIcon: (@Composable () -> Unit)? = null
 ) {
     OutlinedButton(
         onClick = onClick,
@@ -386,6 +396,10 @@ fun NexoOutlinedActionButton(
         enabled = enabled,
         shape = MaterialTheme.shapes.medium
     ) {
+        if (leadingIcon != null) {
+            leadingIcon()
+            Spacer(Modifier.size(NexoSpacing.xs))
+        }
         Text(text)
     }
 }
