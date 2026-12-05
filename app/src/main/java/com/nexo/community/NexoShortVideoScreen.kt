@@ -9,8 +9,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -137,7 +139,9 @@ fun NexoShortVideoScreen(
             }
     }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    val foldLayout = LocalNexoFoldLayoutInfo.current
+    val tabletopMode = foldLayout.posture == NexoFoldPosture.TABLETOP && foldLayout.isSeparating
+    val videoContent: @Composable BoxScope.() -> Unit = {
         when {
             isLoading && videos.isEmpty() -> {
                 CircularProgressIndicator(
@@ -311,6 +315,25 @@ fun NexoShortVideoScreen(
         }
     }
 
+    if (tabletopMode) {
+        Column(Modifier.fillMaxSize().background(Color.Black)) {
+            Box(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                content = videoContent
+            )
+            Spacer(Modifier.height(maxOf(NexoSpacing.lg, foldLayout.hingeHeight)))
+            NexoTabletopVideoInfo(
+                item = videos.getOrNull(activeIndex),
+                modifier = Modifier.fillMaxWidth().weight(1f)
+            )
+        }
+    } else {
+        Box(
+            modifier = Modifier.fillMaxSize().background(Color.Black),
+            content = videoContent
+        )
+    }
+
     commentsTarget?.let { item ->
         NexoShortVideoCommentsDialog(
             postId = item.postId,
@@ -337,6 +360,63 @@ fun NexoShortVideoScreen(
                 scope.launch { loadPage(reset = true) }
             }
         )
+    }
+}
+
+
+@Composable
+private fun NexoTabletopVideoInfo(
+    item: NexoShortVideoItem?,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .background(Color(0xFF101014))
+            .padding(NexoSpacing.lg),
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            "NOW PLAYING",
+            color = Color(0xFFB8B8C2),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold
+        )
+        Spacer(Modifier.height(NexoSpacing.xs))
+        if (item == null) {
+            Text(
+                "NEXO Videos",
+                color = Color.White,
+                style = MaterialTheme.typography.titleLarge
+            )
+            Text(
+                "Video details will appear here when a video is selected.",
+                color = Color(0xFFB8B8C2),
+                style = MaterialTheme.typography.bodyMedium
+            )
+        } else {
+            Text(
+                item.authorName.ifBlank { "NEXO member" },
+                color = Color.White,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            if (item.content.isNotBlank()) {
+                Spacer(Modifier.height(NexoSpacing.xxs))
+                Text(
+                    item.content,
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(Modifier.height(NexoSpacing.xs))
+            Text(
+                "Swipe up in the video pane to move to the next video.",
+                color = Color(0xFFB8B8C2),
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
     }
 }
 
