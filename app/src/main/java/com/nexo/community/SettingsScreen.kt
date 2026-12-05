@@ -62,10 +62,16 @@ fun SettingsScreen(
     var accountToRemove by remember { mutableStateOf<NexoSavedAccount?>(null) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var showCallDiagnostics by remember { mutableStateOf(false) }
+    var canModerateComments by remember { mutableStateOf(false) }
+    var showCommentModeration by remember { mutableStateOf(false) }
     var diagnosticText by remember { mutableStateOf(CallDiagnostics.exportText()) }
     var databaseAuditEvents by remember { mutableStateOf<List<String>>(emptyList()) }
     val diagnosticsScope = rememberCoroutineScope()
     val clipboardManager = LocalClipboardManager.current
+
+    LaunchedEffect(Unit) {
+        canModerateComments = PostsRepository.isCurrentUserPlatformAdmin().getOrDefault(false)
+    }
 
     fun refreshDiagnosticsReport() {
         diagnosticText = CallDiagnostics.exportText(databaseAuditEvents)
@@ -187,6 +193,17 @@ fun SettingsScreen(
             )
         }
 
+        if (canModerateComments) {
+            SettingsSection(title = "Administration") {
+                SettingsItem(
+                    icon = Icons.Default.Security,
+                    title = "Comment moderation",
+                    description = "Review reports submitted about comments.",
+                    onClick = { showCommentModeration = true }
+                )
+            }
+        }
+
         SettingsSection(title = "Legal & Privacy") {
             SettingsItem(
                 icon = Icons.Default.Description,
@@ -231,6 +248,12 @@ fun SettingsScreen(
                 }
             )
         }
+    }
+
+    if (showCommentModeration) {
+        NexoCommentModerationDialog(
+            onDismiss = { showCommentModeration = false }
+        )
     }
 
     if (showAboutDialog) {
