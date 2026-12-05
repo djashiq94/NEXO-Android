@@ -78,6 +78,47 @@ class NexoDesignSystemUiTest {
     }
 
     @Test
+    fun sharedTextButtonPreservesItsFullContentSlotAndDisabledState() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoTextButton(
+                    onClick = {},
+                    enabled = false,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        horizontal = NexoSpacing.xs,
+                        vertical = NexoSpacing.xxs
+                    )
+                ) {
+                    Icon(Icons.Default.Edit, contentDescription = "Shared text action icon")
+                    androidx.compose.material3.Text("Shared text action")
+                }
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Shared text action icon").assertIsDisplayed()
+        composeRule.onNodeWithText("Shared text action")
+            .assertIsDisplayed()
+            .assertIsNotEnabled()
+    }
+
+    @Test
+    fun textActionButtonCannotBePressedWhileLoading() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoTextActionButton(
+                    text = "Mark all read",
+                    onClick = {},
+                    loading = true
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Mark all read")
+            .assertIsDisplayed()
+            .assertIsNotEnabled()
+    }
+
+    @Test
     fun sharedSurfaceCardRendersItsContent() {
         composeRule.setContent {
             NexoTheme(darkMode = true) {
