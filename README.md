@@ -875,3 +875,12 @@ Codespaces has a separate, limited monthly free allowance; it is not unlimited. 
 ### CI Gradle wrapper alignment — 5 December 2026
 
 All seven Gradle invocations in the Android Actions workflow now use the committed `./gradlew` wrapper (Gradle 9.5.0), including dependency diagnostics, JVM tests, emulator UI tests and APK assembly. The runner remains `ubuntu-latest`; the Java/SDK, signing, security-test, emulator and update-publication stages are unchanged. This improves build-tool reproducibility but does not fix the separate Actions runner-allocation failure. The latest observed run (#1042) had runner ID 0 and no steps. The owner has since reported a successful Codespaces build and installation; CI/emulator/two-account acceptance remain unverified.
+
+
+## 5 December 2026 — Feed and Stories typography normalization
+
+- Added explicit NEXO `titleSmall`, `bodySmall` and `labelSmall` typography tokens to the shared theme, with a consistent compact type scale and line heights.
+- Migrated feed headings, post/comment body text, metadata, status/error labels and friend-list text from scattered hard-coded font sizes to shared Material typography styles. The feed screen now has no remaining hard-coded `sp` values.
+- Migrated Stories headings, loading/metadata/help/error labels and compact story text to the shared type scale. Retained the two intentional 38sp and 25sp text-story display sizes because they are user-authored story presentation rather than ordinary interface typography.
+- Static source re-read found no duplicate `style` arguments; the only remaining hard-coded Stories sizes are those two display styles. No backend behavior or data model changed.
+- This is source implementation only. Actions runs #1043–#1045 failed before runner allocation; no Gradle compilation, JVM test or Compose UI test ran. Keep the broader design-system migration acceptance unchecked until a real build/test result is available.
