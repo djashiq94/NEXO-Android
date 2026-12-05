@@ -118,7 +118,7 @@ fun NexoProfileTimeline(
         }
 
         if (isLoading && posts.isEmpty()) {
-            NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+            NexoSurfaceNexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(22.dp),
                     horizontalArrangement = Arrangement.Center,
@@ -130,7 +130,7 @@ fun NexoProfileTimeline(
                 }
             }
         } else if (posts.isEmpty() && errorMessage == null) {
-            Card(modifier = Modifier.fillMaxWidth()) {
+            NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(22.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -155,7 +155,7 @@ fun NexoProfileTimeline(
         }
 
         errorMessage?.let { message ->
-            Card(modifier = Modifier.fillMaxWidth()) {
+            NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
