@@ -75,6 +75,7 @@ fun NexoShortVideoScreen(
     var commentsTarget by remember { mutableStateOf<NexoShortVideoItem?>(null) }
     var shareTarget by remember { mutableStateOf<NexoShortVideoItem?>(null) }
     var reportTarget by remember { mutableStateOf<NexoShortVideoItem?>(null) }
+    var showReelCreator by remember { mutableStateOf(false) }
 
     suspend fun loadPage(reset: Boolean) {
         if (reset) {
@@ -212,17 +213,30 @@ fun NexoShortVideoScreen(
             modifier = Modifier.align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .background(Color.Black.copy(alpha = 0.38f))
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.Center
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            listOf("all" to "For You", "friends" to "Friends", "following" to "Following").forEach { (value, label) ->
-                FilterChip(
-                    selected = feedScope == value,
-                    onClick = { if (feedScope != value) feedScope = value },
-                    label = { Text(label) },
-                    modifier = Modifier.padding(horizontal = 3.dp)
-                )
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                listOf("all" to "For You", "friends" to "Friends", "following" to "Following").forEach { (value, label) ->
+                    FilterChip(
+                        selected = feedScope == value,
+                        onClick = { if (feedScope != value) feedScope = value },
+                        label = { Text(label) },
+                        modifier = Modifier.padding(horizontal = 2.dp)
+                    )
+                }
             }
+            NexoTextActionButton(
+                text = "Create",
+                onClick = { showReelCreator = true },
+                contentColor = Color.White,
+                leadingIcon = { Text("+", color = Color.White) }
+            )
         }
     }
 
@@ -244,6 +258,14 @@ fun NexoShortVideoScreen(
     }
     reportTarget?.let { item ->
         NexoShortVideoReportDialog(item = item, onDismiss = { reportTarget = null })
+    }
+    if (showReelCreator) {
+        NexoReelCreatorDialog(
+            onDismiss = { showReelCreator = false },
+            onPublished = {
+                scope.launch { loadPage(reset = true) }
+            }
+        )
     }
 }
 
