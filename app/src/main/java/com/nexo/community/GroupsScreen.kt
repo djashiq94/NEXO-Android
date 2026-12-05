@@ -127,8 +127,8 @@ fun GroupsScreen(
     }
 
     Column(
-        Modifier.fillMaxSize().padding(16.dp).nexoResponsiveWidth(maxWidth = 1080.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        Modifier.fillMaxSize().padding(NexoSpacing.md).nexoResponsiveWidth(maxWidth = 1080.dp),
+        verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
     ) {
         NexoSectionHeader(
             title = "Your communities",
@@ -138,7 +138,7 @@ fun GroupsScreen(
             actionEnabled = !working
         )
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
             FilterChip(!showInvitations, { showInvitations = false }, label = { Text("My groups (${groups.size})") }, leadingIcon = { Icon(Icons.Default.Groups, null) })
             FilterChip(showInvitations, { showInvitations = true }, label = { Text("Invitations (${invitations.size})") })
         }
@@ -185,9 +185,9 @@ fun GroupsScreen(
                                         IconButton(onClick = { leaveTarget = group }) { Icon(Icons.Default.ExitToApp, "Leave group") }
                                     }
                                     group.conversation.description?.takeIf { it.isNotBlank() }?.let {
-                                        Text(it, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium)
+                                        Text(it, Modifier.padding(top = NexoSpacing.xs), style = MaterialTheme.typography.bodyMedium)
                                     }
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
                                         NexoOutlinedActionButton(
                                             text = "Manage",
                                             onClick = { manageTarget = group },
@@ -211,10 +211,10 @@ fun GroupsScreen(
                     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(invitations, key = { it.invitationId }) { invitation ->
                             NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
-                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
                                     Text(invitation.groupTitle, fontWeight = FontWeight.SemiBold)
                                     Text("You've been invited to join this group.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
                                         NexoPrimaryButton(
                                             text = "Accept",
                                             modifier = Modifier.weight(1f),
@@ -441,7 +441,7 @@ private fun GroupManagementDialog(
                     )
 
                     Text("Who can invite members?", fontWeight = FontWeight.SemiBold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
                         FilterChip(
                             selected = invitePolicy == "admins_only",
                             onClick = {
