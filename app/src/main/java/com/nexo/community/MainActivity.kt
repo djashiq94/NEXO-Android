@@ -243,6 +243,7 @@ private fun NexoApp(
     onRemoveAccount: (String) -> Unit
 ) {
     val coroutineScope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     val useNavigationRail = LocalConfiguration.current.screenWidthDp >= 600
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -769,7 +770,7 @@ private fun NexoApp(
                             runCatching {
                                 NexoPushManager.unregisterDeviceAndSignOut(context.applicationContext)
                             }.onFailure {
-                                Toast.makeText(context, "Could not safely sign out. Check your connection and retry.", Toast.LENGTH_LONG).show()
+                                snackbarHostState.showSnackbar("Could not safely sign out. Check your connection and retry.")
                             }
                         }
                     }
@@ -794,7 +795,7 @@ private fun NexoApp(
                             runCatching {
                                 NexoPushManager.unregisterDeviceAndSignOut(context.applicationContext)
                             }.onFailure {
-                                Toast.makeText(context, "Could not safely sign out. Check your connection and retry.", Toast.LENGTH_LONG).show()
+                                snackbarHostState.showSnackbar("Could not safely sign out. Check your connection and retry.")
                             }
                         }
                     }
@@ -929,6 +930,7 @@ private fun NexoApp(
                     }
                 ) {
                 Scaffold(
+                    snackbarHost = { NexoSnackbarHost(hostState = snackbarHostState) },
                     containerColor = MaterialTheme.colorScheme.background,
                     topBar = {
                         if (
