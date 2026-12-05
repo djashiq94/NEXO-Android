@@ -935,7 +935,12 @@ fun LivePostCard(
     var replyingToComment by remember(post.postId) { mutableStateOf<NexoPostComment?>(null) }
     var comments by remember(post.postId) { mutableStateOf(emptyList<NexoPostComment>()) }
     var commentsLoading by remember(post.postId) { mutableStateOf(false) }
+    var commentsLoadingMore by remember(post.postId) { mutableStateOf(false) }
+    var commentHasMore by remember(post.postId) { mutableStateOf(false) }
+    var commentNextCursorCreatedAt by remember(post.postId) { mutableStateOf<String?>(null) }
+    var commentNextCursorId by remember(post.postId) { mutableStateOf<String?>(null) }
     var commentsError by remember(post.postId) { mutableStateOf<String?>(null) }
+    var commentToReport by remember(post.postId) { mutableStateOf<NexoPostComment?>(null) }
     var submittingComment by remember(post.postId) { mutableStateOf(false) }
     var editingCommentId by remember(post.postId) { mutableStateOf<String?>(null) }
     var editingCommentDraft by remember(post.postId) { mutableStateOf("") }
@@ -1059,13 +1064,52 @@ fun LivePostCard(
         }
     }
 
+    fun loadMoreComments() {
+        val createdAt = commentNextCursorCreatedAt ?: return
+        val commentId = commentNextCursorId ?: return
+        if (!commentHasMore || commentsLoadingMore || commentsLoading) return
+        scope.launch {
+            commentsLoadingMore = true
+            commentsError = null
+            try {
+                val result = PostsRepository.loadCommentPage(
+                    postId = post.postId,
+                    afterCreatedAt = createdAt,
+                    afterCommentId = commentId,
+                    limit = 20
+                )
+                if (result.isSuccess) {
+                    val page = result.getOrThrow()
+                    comments = (comments + page.comments).distinctBy(NexoPostComment::commentId)
+                    commentHasMore = page.hasMore
+                    commentNextCursorCreatedAt = page.nextCursorCreatedAt
+                    commentNextCursorId = page.nextCursorCommentId
+                } else {
+                    commentsError = result.exceptionOrNull()?.message ?: "Older comments could not be loaded."
+                }
+            } finally {
+                commentsLoadingMore = false
+            }
+        }
+    }
+
     LaunchedEffect(commentDialog) {
         if (commentDialog) {
             commentsLoading = true
             commentsError = null
-            val result = PostsRepository.loadComments(post.postId)
-            if (result.isSuccess) comments = result.getOrDefault(emptyList())
-            else commentsError = result.exceptionOrNull()?.message ?: "Comments could not be loaded."
+            commentNextCursorCreatedAt = null
+            commentNextCursorId = null
+            commentHasMore = false
+            val result = PostsRepository.loadCommentPage(post.postId, limit = 20)
+            if (result.isSuccess) {
+                val page = result.getOrThrow()
+                comments = page.comments
+                commentHasMore = page.hasMore
+                commentNextCursorCreatedAt = page.nextCursorCreatedAt
+                commentNextCursorId = page.nextCursorCommentId
+            } else {
+                commentsError = result.exceptionOrNull()?.message ?: "Comments could not be loaded."
+            }
             commentsLoading = false
         }
     }
@@ -1709,35 +1753,45 @@ fun LivePostCard(
                                             fontWeight = FontWeight.SemiBold,
                                             style = MaterialTheme.typography.bodySmall
                                         )
-                                        if (comment.isOwnComment || isOwnPost) {
-                                            Box {
-                                                IconButton(
-                                                    onClick = { commentActionMenuId = comment.commentId },
-                                                    modifier = Modifier.size(32.dp)
-                                                ) {
-                                                    Icon(Icons.Default.MoreVert, contentDescription = "Comment options")
+                                        Box {
+                                            IconButton(
+                                                onClick = { commentActionMenuId = comment.commentId },
+                                                modifier = Modifier.size(32.dp)
+                                            ) {
+                                                Icon(Icons.Default.MoreVert, contentDescription = "Comment options")
+                                            }
+                                            DropdownMenu(
+                                                expanded = commentActionMenuId == comment.commentId,
+                                                onDismissRequest = { commentActionMenuId = null }
+                                            ) {
+                                                if (comment.isOwnComment) {
+                                                    DropdownMenuItem(
+                                                        text = { Text("Edit comment") },
+                                                        leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                                                        onClick = {
+                                                            editingCommentId = comment.commentId
+                                                            editingCommentDraft = comment.body
+                                                            commentActionMenuId = null
+                                                        }
+                                                    )
                                                 }
-                                                DropdownMenu(
-                                                    expanded = commentActionMenuId == comment.commentId,
-                                                    onDismissRequest = { commentActionMenuId = null }
-                                                ) {
-                                                    if (comment.isOwnComment) {
-                                                        DropdownMenuItem(
-                                                            text = { Text("Edit comment") },
-                                                            leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
-                                                            onClick = {
-                                                                editingCommentId = comment.commentId
-                                                                editingCommentDraft = comment.body
-                                                                commentActionMenuId = null
-                                                            }
-                                                        )
-                                                    }
+                                                if (comment.isOwnComment || isOwnPost) {
                                                     DropdownMenuItem(
                                                         text = { Text("Delete comment") },
                                                         leadingIcon = { Icon(Icons.Default.DeleteOutline, contentDescription = null) },
                                                         onClick = {
                                                             commentToDelete = comment
                                                             commentActionMenuId = null
+                                                        }
+                                                    )
+                                                }
+                                                if (!comment.isOwnComment) {
+                                                    DropdownMenuItem(
+                                                        text = { Text("Report comment") },
+                                                        onClick = {
+                                                            commentToReport = comment
+                                                            commentActionMenuId = null
+                                                            commentDialog = false
                                                         }
                                                     )
                                                 }
@@ -1988,9 +2042,19 @@ fun LivePostCard(
                                 commentDraft = ""
                                 selectedCommentMedia = null
                                 replyingToComment = null
-                                val refreshed = PostsRepository.loadComments(post.postId)
-                                if (refreshed.isSuccess) comments = refreshed.getOrDefault(emptyList())
-                                else commentsError = refreshed.exceptionOrNull()?.message ?: "Comment was added, but the list could not refresh."
+                                commentNextCursorCreatedAt = null
+                                commentNextCursorId = null
+                                val refreshed = PostsRepository.loadCommentPage(post.postId, limit = 20)
+                                if (refreshed.isSuccess) {
+                                    val page = refreshed.getOrThrow()
+                                    comments = page.comments
+                                    commentHasMore = page.hasMore
+                                    commentNextCursorCreatedAt = page.nextCursorCreatedAt
+                                    commentNextCursorId = page.nextCursorCommentId
+                                } else {
+                                    commentsError = refreshed.exceptionOrNull()?.message
+                                        ?: "Comment was added, but the list could not refresh."
+                                }
                             } else {
                                 commentsError = result.exceptionOrNull()?.message ?: "Comment could not be added."
                             }
@@ -2030,7 +2094,9 @@ fun LivePostCard(
                             commentsError = null
                             val result = onDeleteComment(selected.commentId)
                             if (result.getOrDefault(false)) {
-                                comments = comments.filterNot { it.commentId == selected.commentId }
+                                comments = comments.filterNot {
+                                    it.commentId == selected.commentId || it.parentCommentId == selected.commentId
+                                }
                                 if (editingCommentId == selected.commentId) editingCommentId = null
                                 commentToDelete = null
                             } else {
