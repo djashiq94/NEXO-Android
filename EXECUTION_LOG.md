@@ -718,3 +718,9 @@ Checked the latest four runs after Build #771:
 - Added a visible high-contrast "Loading videos…" label alongside the spinner on the full-screen Videos surface, preserving its dark immersive background while making the loading state understandable without relying on animation alone.
 - Source commit: `d786f8cfd9499e75f9c493757494a2e123a5c0da`; README update: `083ac758a19ab3cda328d5f14bd3eaea3fb9439a`.
 - **Verification status:** source only; emulator, TalkBack and full-screen video playback tests remain pending.
+
+
+### Actions runner status — Build #1251
+
+- Checked workflow run `47542535705` for source commit `d786f8cfd9499e75f9c493757494a2e123a5c0da`.
+- The job failed before runner allocation (`runner_id=0`, empty runner name, zero steps). The latest Reels loading/accessibility change was not compiled or tested.
