@@ -1,6 +1,7 @@
 package com.nexo.community
 
 import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -131,4 +132,35 @@ class NexoStoriesUiTest {
         composeRule.onNodeWithText("Play video").assertIsDisplayed()
         composeRule.onNodeWithText("This story view could not be recorded.").assertIsDisplayed()
     }
+
+    @Test
+    fun storyStripCreateAndMemberTilesExposeAccessibleClickActions() {
+        var createRequested = false
+        var openedStory = false
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoStoriesStrip(
+                    stories = listOf(videoStory()),
+                    currentUserId = "viewer-id",
+                    loading = false,
+                    onCreateStory = { createRequested = true },
+                    onOpenStories = { openedStory = true }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Create story")
+            .assertIsDisplayed()
+            .assertHasClickAction()
+            .performClick()
+        assertEquals(true, createRequested)
+
+        composeRule.onNodeWithText("Story Author")
+            .assertIsDisplayed()
+            .assertHasClickAction()
+            .performClick()
+        assertEquals(true, openedStory)
+    }
+
 }
