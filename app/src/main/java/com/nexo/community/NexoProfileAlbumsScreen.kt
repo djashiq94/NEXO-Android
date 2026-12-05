@@ -41,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -400,7 +401,10 @@ fun NexoProfileAlbumsScreen(
                             Modifier.weight(1f).aspectRatio(1f)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .clickable {
+                                .clickable(
+                                    onClickLabel = "Open photo ${item.fileName ?: "from album"}",
+                                    role = Role.Button
+                                ) {
                                     if (!item.signedUrl.isNullOrBlank()) selectedMedia = item.asViewerMedia()
                                 }
                         ) {
