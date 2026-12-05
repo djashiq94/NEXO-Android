@@ -431,6 +431,12 @@ fun NexoStoryViewerDialog(
     var storyReplies by remember(story.storyId) { mutableStateOf<List<NexoStoryReply>>(emptyList()) }
     var replySending by remember(story.storyId) { mutableStateOf(false) }
     var interactionError by remember(story.storyId) { mutableStateOf<String?>(null) }
+    var showViewerList by remember(story.storyId) { mutableStateOf(false) }
+    var storyViewers by remember(story.storyId) { mutableStateOf<List<NexoStoryViewer>>(emptyList()) }
+    var viewerOffset by remember(story.storyId) { mutableIntStateOf(0) }
+    var viewerHasMore by remember(story.storyId) { mutableStateOf(true) }
+    var viewerLoading by remember(story.storyId) { mutableStateOf(false) }
+    var viewerError by remember(story.storyId) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(story.storyId) {
         try {
@@ -495,11 +501,35 @@ fun NexoStoryViewerDialog(
                         )
                     }
                     if (isOwnStory) {
-                        Text(
-                            "${story.viewCount} views",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        TextButton(
+                            onClick = {
+                                showViewerList = true
+                                if (storyViewers.isEmpty() && !viewerLoading) {
+                                    scope.launch {
+                                        viewerLoading = true
+                                        viewerError = null
+                                        try {
+                                            val page = StoriesRepository.loadViewers(story.storyId, limit = 30, offset = 0)
+                                            storyViewers = page
+                                            viewerOffset = page.size
+                                            viewerHasMore = page.size == 30
+                                        } catch (cancelled: CancellationException) {
+                                            throw cancelled
+                                        } catch (exception: Exception) {
+                                            viewerError = exception.message ?: "Viewer list could not be loaded."
+                                        } finally {
+                                            viewerLoading = false
+                                        }
+                                    }
+                                }
+                            },
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                        ) {
+                            Text(
+                                "${story.viewCount} views",
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
                         IconButton(onClick = { confirmDelete = true }) {
                             Icon(Icons.Default.DeleteOutline, contentDescription = "Delete story")
                         }
@@ -763,6 +793,65 @@ fun NexoStoryViewerDialog(
                 }
             }
         }
+    }
+
+    if (showViewerList && isOwnStory) {
+        AlertDialog(
+            onDismissRequest = { if (!viewerLoading) showViewerList = false },
+            title = { Text("Story viewers") },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+                    verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
+                ) {
+                    if (storyViewers.isEmpty() && viewerLoading) {
+                        CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
+                    }
+                    storyViewers.forEach { viewer ->
+                        Text(
+                            viewer.viewerName,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                    viewerError?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (viewerHasMore) {
+                        NexoTextButton(
+                            enabled = !viewerLoading,
+                            onClick = {
+                                scope.launch {
+                                    viewerLoading = true
+                                    viewerError = null
+                                    try {
+                                        val page = StoriesRepository.loadViewers(
+                                            story.storyId,
+                                            limit = 30,
+                                            offset = viewerOffset
+                                        )
+                                        storyViewers = storyViewers + page
+                                        viewerOffset += page.size
+                                        viewerHasMore = page.size == 30
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (exception: Exception) {
+                                        viewerError = exception.message ?: "More viewers could not be loaded."
+                                    } finally {
+                                        viewerLoading = false
+                                    }
+                                }
+                            }
+                        ) {
+                            if (viewerLoading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            else Text("Load more")
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                NexoTextButton(onClick = { showViewerList = false }) { Text("Close") }
+            }
+        )
     }
 
     if (confirmDelete) {
