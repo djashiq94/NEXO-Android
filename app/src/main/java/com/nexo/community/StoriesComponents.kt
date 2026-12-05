@@ -381,6 +381,7 @@ fun NexoStoryViewerDialog(
     onDismiss: () -> Unit,
     onMarkViewed: suspend (String) -> Unit,
     onDelete: suspend (String) -> Unit,
+    onOpenSharedPost: (String) -> Unit = {},
     onLoadMedia: suspend (String) -> String = { path ->
         StoriesRepository.getSignedMediaUrl(path)
     }
@@ -526,6 +527,62 @@ fun NexoStoryViewerDialog(
                                 }
                             } else {
                                 Text(error ?: "Video unavailable", color = Color.White)
+                            }
+                        }
+                        "post_share" -> {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(NexoSpacing.md),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
+                            ) {
+                                Text(
+                                    "Shared a post",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = Color.White
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(NexoSpacing.md),
+                                        verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
+                                    ) {
+                                        Text(
+                                            story.sharedPostAuthorName?.takeIf { it.isNotBlank() } ?: "NEXO member",
+                                            color = Color(0xFF172033),
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(
+                                            story.sharedPostContent?.takeIf { it.isNotBlank() }
+                                                ?: "Photo or video post",
+                                            color = Color(0xFF273449),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            maxLines = 7
+                                        )
+                                        Text(
+                                            "Original audience: ${story.sharedPostVisibility?.replaceFirstChar { it.uppercase() } ?: "restricted"}",
+                                            color = Color(0xFF5A6575),
+                                            style = MaterialTheme.typography.labelSmall
+                                        )
+                                    }
+                                }
+                                NexoTextButton(
+                                    onClick = {
+                                        val originalId = story.sharedPostId
+                                        if (originalId.isNullOrBlank()) {
+                                            error = "The original post is no longer available."
+                                        } else {
+                                            onDismiss()
+                                            onOpenSharedPost(originalId)
+                                        }
+                                    },
+                                    enabled = !story.sharedPostId.isNullOrBlank()
+                                ) {
+                                    Text("Open original post", color = Color.White)
+                                }
                             }
                         }
                         else -> {
