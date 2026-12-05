@@ -171,7 +171,7 @@ fun PrivacySettingsScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = onBack) {
+            NexoTextButton(onClick = onBack) {
                 Text("← Back")
             }
 
@@ -481,7 +481,7 @@ fun PrivacySettingsScreen(
                                     )
                                 }
                             }
-                            TextButton(
+                            NexoTextButton(
                                 onClick = { unrestrictMember(member) },
                                 enabled = member.restrictedUserId !in unrestrictingMemberIds
                             ) {
@@ -552,7 +552,7 @@ fun PrivacySettingsScreen(
                                         )
                                     }
                                 }
-                                TextButton(
+                                NexoTextButton(
                                     onClick = { unblockMember(member) },
                                     enabled = member.blockedUserId !in unblockingMemberIds
                                 ) {
@@ -766,7 +766,7 @@ private fun PrivacyChoice(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showDialog = false }) {
+                NexoTextButton(onClick = { showDialog = false }) {
                     Text("Close")
                 }
             }
