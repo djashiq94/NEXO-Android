@@ -2,6 +2,7 @@ package com.nexo.community
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -349,13 +350,15 @@ fun NexoPrimaryButton(
     loading: Boolean = false,
     leadingIcon: (@Composable () -> Unit)? = null,
     containerColor: Color = MaterialTheme.colorScheme.primary,
-    contentColor: Color = MaterialTheme.colorScheme.onPrimary
+    contentColor: Color = MaterialTheme.colorScheme.onPrimary,
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding
 ) {
     Button(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled && !loading,
         shape = MaterialTheme.shapes.medium,
+        contentPadding = contentPadding,
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = contentColor
@@ -388,15 +391,27 @@ fun NexoOutlinedActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    leadingIcon: (@Composable () -> Unit)? = null
+    loading: Boolean = false,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    contentColor: Color = MaterialTheme.colorScheme.primary,
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding
 ) {
     OutlinedButton(
         onClick = onClick,
         modifier = modifier,
-        enabled = enabled,
-        shape = MaterialTheme.shapes.medium
+        enabled = enabled && !loading,
+        shape = MaterialTheme.shapes.medium,
+        contentPadding = contentPadding,
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = contentColor)
     ) {
-        if (leadingIcon != null) {
+        if (loading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(16.dp),
+                strokeWidth = 2.dp,
+                color = contentColor
+            )
+            Spacer(Modifier.size(NexoSpacing.xs))
+        } else if (leadingIcon != null) {
             leadingIcon()
             Spacer(Modifier.size(NexoSpacing.xs))
         }
