@@ -48,15 +48,39 @@ if [[ ! -x "$GRADLE_HOME/bin/gradle" ]]; then
   rm -rf "$TMP_DIR"
 fi
 
+# Resolve JAVA_HOME from the actual java executable. Some Codespaces images
+# expose a stale SDKMAN "current" path to the VS Code Gradle extension.
+JAVA_BIN="$(command -v java)"
+if [[ -z "$JAVA_BIN" ]]; then
+  echo "Java is not installed or is not on PATH." >&2
+  exit 1
+fi
+JAVA_REAL_BIN="$(readlink -f "$JAVA_BIN")"
+JAVA_HOME_RESOLVED="$(dirname "$(dirname "$JAVA_REAL_BIN")")"
+if [[ ! -x "$JAVA_HOME_RESOLVED/bin/java" ]]; then
+  echo "Could not resolve a valid JAVA_HOME from $JAVA_BIN ($JAVA_REAL_BIN)." >&2
+  exit 1
+fi
+export JAVA_HOME="$JAVA_HOME_RESOLVED"
+
 if ! grep -q 'NEXO_CODESPACES_ANDROID_ENV' "$HOME/.bashrc" 2>/dev/null; then
   {
     echo
     echo '# NEXO_CODESPACES_ANDROID_ENV'
-    echo 'export ANDROID_HOME="$HOME/android-sdk"'
-    echo 'export ANDROID_SDK_ROOT="$ANDROID_HOME"'
-    echo 'export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$HOME/.local/gradle/gradle-9.5.0/bin:$PATH"'
   } >> "$HOME/.bashrc"
 fi
 
+# Refresh the NEXO environment block on every setup, including JAVA_HOME.
+sed -i '/^# NEXO_CODESPACES_ANDROID_ENV$/,$d' "$HOME/.bashrc"
+{
+  echo
+  echo '# NEXO_CODESPACES_ANDROID_ENV'
+  printf 'export JAVA_HOME="%s"\n' "$JAVA_HOME_RESOLVED"
+  echo 'export ANDROID_HOME="$HOME/android-sdk"'
+  echo 'export ANDROID_SDK_ROOT="$ANDROID_HOME"'
+  echo 'export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$HOME/.local/gradle/gradle-9.5.0/bin:$PATH"'
+} >> "$HOME/.bashrc"
+
 echo "Android SDK and Gradle setup completed."
-echo "Restart the terminal or run: source ~/.bashrc"
+echo "Resolved JAVA_HOME: $JAVA_HOME"
+echo "Restart the VS Code window and terminal so the Gradle extension inherits the corrected environment."
