@@ -8,10 +8,11 @@ cd "$ROOT_DIR"
 
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/android-sdk}"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
-export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$HOME/.local/gradle/gradle-9.5.0/bin:$PATH"
-GRADLE="$HOME/.local/gradle/gradle-9.5.0/bin/gradle"
+GRADLE="$ROOT_DIR/gradlew"
+chmod +x "$GRADLE"
+export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
 
-if [[ ! -x "$GRADLE" || ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]]; then
+if [[ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]]; then
   echo "Android build tools are incomplete; running repository setup..."
   test -f ".devcontainer/setup-android.sh"
   bash .devcontainer/setup-android.sh
@@ -19,11 +20,12 @@ if [[ ! -x "$GRADLE" || ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
   source "$HOME/.bashrc"
   export ANDROID_HOME="${ANDROID_HOME:-$HOME/android-sdk}"
   export ANDROID_SDK_ROOT="$ANDROID_HOME"
-  export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$HOME/.local/gradle/gradle-9.5.0/bin:$PATH"
+  chmod +x "$GRADLE"
+  export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
 fi
 
 if [[ ! -x "$GRADLE" ]]; then
-  echo "Gradle setup did not produce $GRADLE." >&2
+  echo "The repository Gradle wrapper is not executable: $GRADLE." >&2
   exit 1
 fi
 if [[ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]]; then
@@ -141,10 +143,10 @@ echo "Stopping stale Gradle daemons..."
 GRADLE_BUILD_ARGS=(--no-daemon --max-workers=2 --stacktrace --console=plain)
 
 echo "Running Android JVM unit tests..."
-"$GRADLE" -p . "${GRADLE_BUILD_ARGS[@]}" testDebugUnitTest
+"$GRADLE" "${GRADLE_BUILD_ARGS[@]}" testDebugUnitTest
 
 echo "Building universal and ABI-specific APKs..."
-"$GRADLE" -p . "${GRADLE_BUILD_ARGS[@]}" \
+"$GRADLE" "${GRADLE_BUILD_ARGS[@]}" \
   -PnexoVersionCode="$VERSION_CODE" \
   -PnexoVersionName="$VERSION_NAME" \
   clean assembleDebug
