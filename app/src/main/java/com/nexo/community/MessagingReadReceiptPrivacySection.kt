@@ -35,7 +35,7 @@ fun MessagingReadReceiptPrivacySection() {
         shape = MaterialTheme.shapes.large,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
             Text(
                 "Messaging Privacy",
                 style = MaterialTheme.typography.titleMedium,
