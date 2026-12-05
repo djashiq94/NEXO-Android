@@ -386,9 +386,10 @@ fun LiveFeedScreen(
                                 }
                             }
                         }
-                        Button(
+                        NexoPrimaryButton(
+                            text = if (posting) "Posting" else "Post",
                             enabled = (draft.isNotBlank() || selectedMediaUris.isNotEmpty()) && !posting,
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            loading = posting,
                             onClick = {
                                 val mediaToUpload = selectedMediaUris.toList()
                                 val caption = draft
@@ -430,13 +431,7 @@ fun LiveFeedScreen(
                                     }
                                 }
                             }
-                        ) {
-                            if (posting) {
-                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                Spacer(Modifier.width(8.dp))
-                            }
-                            Text("Post")
-                        }
+                        )
                     }
                 }
             }
