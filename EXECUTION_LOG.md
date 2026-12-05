@@ -392,3 +392,10 @@ Checked the latest four runs after Build #771:
 - Added a tabletop posture layout to the short-video screen. The snap-scrolling video viewport stays in the upper pane; the lower pane presents the selected creator and caption, while existing mute/like/comment/share controls remain in the video pane.
 - The separator uses at least the physical horizontal hinge height (or a 24dp minimum on crease-style folds), keeping media and text away from the hinge band. Flat/book layouts remain unchanged.
 - This is an initial posture-aware split using balanced panes. Exact window-coordinate alignment against off-center hinge bounds and device/emulator acceptance remain open; no build or UI test has run for this change.
+
+
+### 5 December 2026 — Background metadata privacy integration coverage
+
+- Extended the two-account social integration suite to create a temporary public background post through `nexo_posts_create_with_background`, confirm the owner can retrieve its style metadata, and confirm a non-friend who can view the public post can retrieve the style.
+- The test then blocks that viewer and verifies the metadata RPC no longer returns the background style for the blocked account, even though the underlying post is public. The test post is included in the suite's existing cleanup fallback and is deleted after the block assertions.
+- This validates that background metadata cannot bypass the post visibility/block policy. The live suite remains pending dedicated non-production credentials and a functioning Actions runner.
