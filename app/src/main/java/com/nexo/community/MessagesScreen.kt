@@ -463,16 +463,12 @@ fun MessagesScreen(
                 if (hasMore && searchQuery.isBlank()) {
                     item(key = "load_more") {
                         Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                            OutlinedButton(
+                            NexoOutlinedActionButton(
+                                text = if (isLoadingMore) "Loading…" else "Load more",
                                 onClick = { scope.launch { loadInboxPage(reset = false) } },
-                                enabled = !isLoadingMore
-                            ) {
-                                if (isLoadingMore) {
-                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                    Spacer(Modifier.width(8.dp))
-                                }
-                                Text(if (isLoadingMore) "Loading…" else "Load more")
-                            }
+                                enabled = !isLoadingMore,
+                                loading = isLoadingMore
+                            )
                         }
                     }
                 }
