@@ -77,7 +77,7 @@ Product principles:
 
 - Supabase project currently connected to the app: project ref ruerfdxpbywfyqtgzopi.
 - PostgreSQL public schema contains the core profile, privacy, friend graph, conversation, messaging, call, post, story, notification, feed-preference, channel, album and moderation tables. The audit read the live table inventory with RLS metadata; the complete source of truth for schema changes is the ordered SQL migration directory.
-- SQL migrations: supabase/migrations/. The current repository scan found 90 migration files.
+- SQL migrations: supabase/migrations/. The 5 December 2026 recursive scan found 109 tracked migration files; the connected live project reports 110 migration records. See docs/STORY_HIGHLIGHTS_DESIGN.md for the migration-history reconciliation gate.
 - Supabase Edge Functions currently present: nexo-app-update-publisher, nexo-call-cleanup-worker, nexo-call-session, nexo-message-expiry-worker, nexo-push-worker, nexo-realtimekit-webhook and nexo-stories-expiry-worker.
 - Storage uses private buckets and signed URLs for sensitive media. Existing RLS policies and SECURITY DEFINER RPC authorization must be reviewed before every backend extension.
 - Do not use service-role credentials in Android. Never add secrets to source control.
@@ -415,7 +415,7 @@ Work chronologically through these phases. Existing implementation is checked on
 - [x] Extend the two-account integration-test source to prove the owner sees a viewer while that viewer is denied access to the identity list.
 - [ ] Run the two-account Story interaction integration tests, verify notification delivery and privacy on live accounts, and run current-main JVM/Compose tests plus APK build. Stickers, text overlays and media editing remain open; live acceptance and current-main build remain pending.
 
-- [ ] Add permanent profile Story Highlights with cover selection, ordering and audience controls.
+- [ ] Implement permanent profile Story Highlights with cover selection, ordering and audience controls. Design contract: [STORY_HIGHLIGHTS_DESIGN.md](docs/STORY_HIGHLIGHTS_DESIGN.md). **Blocked before schema/UI implementation:** reconcile Supabase migration history first; the live project has 110 migration records versus 109 tracked files, including two live migration basenames without exact tracked SQL sources. Do not bypass this gate with direct remote DDL or client-only placeholders.
 - [ ] Add automated post/story media validation, upload retry/resume, thumbnail generation and retention cleanup.
 - [ ] Add feed/story integration tests for audience visibility, blocked users, deleted media, expired stories and pagination.
   - [x] Add focused story viewer UI tests for media retry and non-blocking view-tracking failures. Full two-account audience/expiry integration acceptance remains pending.
@@ -515,7 +515,7 @@ These instructions are mandatory for every chat and every development session.
 - Live Supabase public table inventory includes profiles/member_private/profile_privacy, friend graph, conversations/messages/attachments/receipts/reactions, calls, posts/comments/attachments, stories/views, notifications/push devices, channels, albums, feed preferences, content reports and admin/audit infrastructure.
 - A 5 December 2026 Supabase Security Advisor snapshot reported 40 RLS-enabled/no-policy tables (INFO), 195 authenticated-callable SECURITY DEFINER RPCs (WARN) and leaked-password protection disabled (WARN). The E2EE tables were separately confirmed default-denied for direct client table privileges; function/table findings require per-object review rather than blanket grants or blanket revocation.
 - No dedicated Android source modules or first-class public tables for Pages, Marketplace or Events were found in this scan.
-- The live post/story/chat schema still lacks dedicated contracts for scheduled posts, tags/mentions/check-ins, story viewer lists, Story Highlights, stickers/text overlays/media editing, group polls and expiring location pins. See [FEATURE_SCHEMA_GAPS.md](docs/FEATURE_SCHEMA_GAPS.md); do not implement these as client-only placeholders.
+- The live post/story/chat schema still lacks dedicated contracts for scheduled posts, tags/mentions/check-ins, Story Highlights, stickers/text overlays/media editing, group polls and expiring location pins. Story Highlights are designed in docs/STORY_HIGHLIGHTS_DESIGN.md but implementation is gated on migration-history reconciliation. See [FEATURE_SCHEMA_GAPS.md](docs/FEATURE_SCHEMA_GAPS.md); do not implement these as client-only placeholders.
 - Tracked Android test source contains 65 methods across 11 classes: 28 Compose UI tests (20 design-system, 6 profile, 2 stories) and 37 JVM tests (3 accessibility contrast, 3 call-finish gate, 4 expected-event timeout, 6 optimistic-feed state, 6 Reels lifecycle, 5 Reels validation, 4 security policy and 6 sticker-catalog tests). These are source-present, not claimed as passing; the latest local JVM build stopped at Kotlin compilation before tests ran.
 
 ### Latest verified build
@@ -542,7 +542,7 @@ These instructions are mandatory for every chat and every development session.
 
 - Mobile OTP registration and mobile password recovery are explicitly unavailable in AuthScreen.kt; email verification/recovery is the implemented path.
 - TOTP MFA enrollment/challenge, an AAL2 authenticated-entry gate, server-side AAL2 and active-session enforcement, session inventory/revocation, registered-device management, security alerts and encrypted AES-GCM per-account local sessions/account switching are implemented in source. The signed-out saved-account picker is also implemented. Live two-account/device acceptance and dedicated non-production CI credentials remain pending; do not confuse these controls with E2EE.
-- Stories support text/photo/video, expiry, audience visibility, view tracking, attributed post shares, one-per-member reactions, private replies and response notifications. Story Highlights, stickers/text overlays, media editing and owner-only viewer lists remain open. Chat's local searchable emoji stickers do not imply story-sticker support. The viewer UI now retries media loads and remains open when view recording fails.
+- Stories support text/photo/video, expiry, audience visibility, view tracking, attributed post shares, one-per-member reactions, private replies, response notifications and owner-only viewer lists. Story Highlights have a design contract but remain blocked on migration-history reconciliation; stickers/text overlays and media editing remain open. Chat's local searchable emoji stickers do not imply story-sticker support. The viewer UI now retries media loads and remains open when view recording fails.
 - Reels support viewing and a basic Create Reel flow using MP4 post attachments, captions and audience selection. Trimming/editing, custom thumbnails, licensed audio tracks and creator moderation/insights remain outstanding.
 - Pages, Marketplace and Events are absent as complete product modules.
 - Search is member discovery, not unified cross-content search.
