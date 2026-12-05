@@ -115,6 +115,59 @@ async function validateGitHubRun(token: string, runId: number, versionCode: numb
   return run;
 }
 
+async function validateCodespacesBuild(token: string, buildSha: string, versionCode: number) {
+  if (!/^[a-f0-9]{40}$/i.test(buildSha)) {
+    throw new Error("Invalid Codespaces source commit.");
+  }
+  if (!Number.isSafeInteger(versionCode) || versionCode <= 0 || versionCode > 2_100_000_000) {
+    throw new Error("Invalid Android application version code.");
+  }
+
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    Accept: "application/vnd.github+json",
+    "X-GitHub-Api-Version": "2022-11-28",
+    "User-Agent": "NEXO-Codespaces-App-Update-Publisher",
+  };
+
+  const userResponse = await fetch("https://api.github.com/user", { headers });
+  if (!userResponse.ok) {
+    throw new Error("GitHub could not authenticate the Codespaces publisher.");
+  }
+  const user = await userResponse.json();
+
+  const repositoryResponse = await fetch(
+    `https://api.github.com/repos/${REPOSITORY}`,
+    { headers },
+  );
+  if (!repositoryResponse.ok) {
+    throw new Error("The authenticated GitHub account cannot read the private NEXO repository.");
+  }
+  const repository = await repositoryResponse.json();
+
+  if (
+    repository.full_name !== REPOSITORY ||
+    repository.private !== true ||
+    !(repository.permissions?.push === true || repository.permissions?.admin === true)
+  ) {
+    throw new Error("The Codespaces publisher requires write access to the private NEXO repository.");
+  }
+
+  const mainResponse = await fetch(
+    `https://api.github.com/repos/${REPOSITORY}/git/ref/heads/main`,
+    { headers },
+  );
+  if (!mainResponse.ok) {
+    throw new Error("GitHub could not verify the current NEXO main branch.");
+  }
+  const mainRef = await mainResponse.json();
+  if (mainRef.object?.sha?.toLowerCase() !== buildSha.toLowerCase()) {
+    throw new Error("This Codespaces build is not from the current main branch. Pull main and rebuild.");
+  }
+
+  return { login: String(user.login ?? ""), id: Number(user.id ?? 0) };
+}
+
 async function getLatestVersionCode(): Promise<number> {
   const { data: objects, error: listError } = await supabase.storage
     .from(BUCKET)
@@ -177,21 +230,30 @@ Deno.serve(async (request: Request) => {
 
     const body = await request.json();
     const action = String(body.action ?? "");
-    if (action !== "prepare" && action !== "publish") {
+    const allowedActions = ["prepare", "publish", "prepare_codespaces", "publish_codespaces"];
+    if (!allowedActions.includes(action)) {
       return reply({ error: "Unknown publisher action." }, 400);
     }
 
-    const runId = Number(body.run_id);
+    const isCodespacesAction = action === "prepare_codespaces" || action === "publish_codespaces";
     const versionCode = Number(body.version_code);
     const variants = parseVariants(body.variants);
-    const run = await validateGitHubRun(githubToken, runId, versionCode);
+    const buildSha = String(body.build_sha ?? "");
+    const runId = isCodespacesAction ? versionCode : Number(body.run_id);
+    const run = isCodespacesAction
+      ? null
+      : await validateGitHubRun(githubToken, runId, versionCode);
+
+    if (isCodespacesAction) {
+      await validateCodespacesBuild(githubToken, buildSha, versionCode);
+    }
 
     const latestVersion = await getLatestVersionCode();
     if (versionCode <= latestVersion) {
       return reply({ error: "A newer or equal NEXO build is already published." }, 409);
     }
 
-    if (action === "prepare") {
+    if (action === "prepare" || action === "prepare_codespaces") {
       const prepared = [];
       for (const variant of variants) {
         const apkPath = expectedApkPath(versionCode, runId, variant.abi);
@@ -214,7 +276,11 @@ Deno.serve(async (request: Request) => {
 
     const manifest = body.manifest ?? {};
     const manifestVariants = manifest.apk_variants;
-    const expectedVersionName = `${BASE_VERSION_NAME}+${run.run_number}`;
+    const expectedVersionName = isCodespacesAction
+      ? `${BASE_VERSION_NAME}+cs.${buildSha.slice(0, 8)}`
+      : `${BASE_VERSION_NAME}+${run!.run_number}`;
+    const expectedBuildNumber = isCodespacesAction ? 0 : run!.run_number;
+    const expectedBuildSha = isCodespacesAction ? buildSha : run!.head_sha;
 
     if (!Array.isArray(manifestVariants) || manifestVariants.length !== variants.length) {
       return reply({ error: "Update manifest is missing device-specific APK variants." }, 400);
@@ -228,8 +294,8 @@ Deno.serve(async (request: Request) => {
       manifest.package_name !== PACKAGE_NAME ||
       manifest.version_code !== versionCode ||
       manifest.version_name !== expectedVersionName ||
-      manifest.build_number !== run.run_number ||
-      manifest.build_sha !== run.head_sha ||
+      manifest.build_number !== expectedBuildNumber ||
+      manifest.build_sha !== expectedBuildSha ||
       manifest.apk_url !== primaryUrl ||
       manifest.apk_sha256 !== primary.sha256 ||
       manifest.apk_size_bytes !== primary.size_bytes
