@@ -126,7 +126,7 @@ fun NexoMfaSettingsSection() {
         containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(NexoSpacing.md),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -208,7 +208,7 @@ fun NexoMfaSettingsSection() {
             }
 
             setup?.let { enrollment ->
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(NexoSpacing.xxs))
                 Text("1. Scan this QR code", fontWeight = FontWeight.SemiBold)
                 val qrBitmap = remember(enrollment.uri) {
                     val matrix = QRCodeWriter().encode(
@@ -247,7 +247,7 @@ fun NexoMfaSettingsSection() {
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     enabled = !busy
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
                     NexoPrimaryButton(
                         text = "Verify and enable",
                         onClick = {
@@ -353,7 +353,7 @@ fun NexoMfaChallengeScreen(
     var error by remember { mutableStateOf<String?>(null) }
 
     Column(
-        modifier = Modifier.fillMaxWidth().padding(24.dp),
+        modifier = Modifier.fillMaxWidth().padding(NexoSpacing.xl),
         verticalArrangement = Arrangement.spacedBy(14.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -426,9 +426,9 @@ fun NexoMfaChallengeScreen(
 @Composable
 fun NexoMfaCheckFailedScreen(onRetry: () -> Unit, onSignOut: () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(24.dp),
+        modifier = Modifier.fillMaxWidth().padding(NexoSpacing.xl),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
     ) {
         Text("We couldn't verify your security status", style = MaterialTheme.typography.titleLarge)
         Text(
@@ -481,7 +481,7 @@ fun NexoDeviceSecuritySection() {
         containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(NexoSpacing.md),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text("Devices and sessions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -588,7 +588,7 @@ fun NexoDeviceSecuritySection() {
                 Text("No recent security alerts.")
             }
             events.forEach { event ->
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xxs)) {
                     Text(
                         when (event.eventType) {
                             "new_device_registered" -> "New device registered"
