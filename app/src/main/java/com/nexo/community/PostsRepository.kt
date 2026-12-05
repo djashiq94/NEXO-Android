@@ -646,6 +646,12 @@ object PostsRepository {
             require(NexoCommentMediaRules.isValidFileSize(media.bytes.size)) {
                 "Comment media must be 25 MB or smaller."
             }
+            require(NexoMediaFileRules.hasValidSignature(
+                media.mimeType,
+                media.bytes.copyOfRange(0, minOf(media.bytes.size, 12))
+            )) {
+                "The selected comment media does not match its file type."
+            }
 
             commentId = if (parentCommentId == null) {
                 NexoSupabase.client.postgrest.rpc(
@@ -1019,6 +1025,12 @@ object PostsRepository {
             }
             require(bytes.isNotEmpty() && bytes.size <= 25 * 1024 * 1024) {
                 "Each photo or video must be 25 MB or smaller."
+            }
+            require(NexoMediaFileRules.hasValidSignature(
+                mimeType,
+                bytes.copyOfRange(0, minOf(bytes.size, 12))
+            )) {
+                "The selected post media does not match its file type."
             }
             require(sortOrder in 0..9) { "A post can contain up to 10 media files." }
             val safeName = originalFileName
