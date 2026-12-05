@@ -417,10 +417,10 @@ object PostsRepository {
             val cleanBody = body.trim()
             require(cleanBody.isNotEmpty()) { "Write a comment before attaching media." }
             require(cleanBody.length <= 2000) { "Comments can contain up to 2,000 characters." }
-            require(media.mimeType in setOf("image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4")) {
+            require(NexoCommentMediaRules.isSupportedMimeType(media.mimeType)) {
                 "Choose a JPG, PNG, WebP, GIF or MP4 file."
             }
-            require(media.bytes.isNotEmpty() && media.bytes.size <= 25 * 1024 * 1024) {
+            require(NexoCommentMediaRules.isValidFileSize(media.bytes.size)) {
                 "Comment media must be 25 MB or smaller."
             }
 
