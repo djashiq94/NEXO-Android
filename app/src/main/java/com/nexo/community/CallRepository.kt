@@ -454,8 +454,11 @@ fun launchNexoRealtimeKitMeeting(
     val endReported = AtomicBoolean(false)
     val initializationFinished = AtomicBoolean(false)
     val initializationHandler = Handler(Looper.getMainLooper())
+    val initializationTimeoutRef = java.util.concurrent.atomic.AtomicReference<Runnable?>(null)
     val finishCall = {
         if (endReported.compareAndSet(false, true)) {
+            initializationFinished.set(true)
+            initializationTimeoutRef.get()?.let(initializationHandler::removeCallbacks)
             if (networkCallbackRegistered) {
                 runCatching {
                     connectivityManager?.unregisterNetworkCallback(networkCallback)
@@ -464,7 +467,9 @@ fun launchNexoRealtimeKitMeeting(
                 }
             }
             CallDiagnostics.record("call_local_cleanup_completed")
-            onCallEnded()
+            runCatching { onCallEnded() }.onFailure { error ->
+                CallDiagnostics.record("call_end_callback_failed", "Call end callback failed.", error)
+            }
         }
     }
     val initializationTimeout = Runnable {
@@ -483,6 +488,7 @@ fun launchNexoRealtimeKitMeeting(
             }
         }
     }
+    initializationTimeoutRef.set(initializationTimeout)
 
     uiKit.meeting.addMeetingRoomEventListener(
         object : RtkMeetingRoomEventListener {
@@ -533,7 +539,23 @@ fun launchNexoRealtimeKitMeeting(
                     "NEXO_CALL",
                     "RealtimeKit meeting join failed: ${error.message}; error=${error}"
                 )
-                CallDiagnostics.record("meeting_join_failed", "MeetingError message=${error.message}; full_error=${error}", IllegalStateException("RealtimeKit room join failed: ${error}"))
+                initializationFinished.set(true)
+                initializationHandler.removeCallbacks(initializationTimeout)
+                CallDiagnostics.record(
+                    "meeting_join_failed",
+                    "MeetingError message=${error.message}; full_error=${error}",
+                    IllegalStateException("RealtimeKit room join failed: ${error}")
+                )
+                // The backend session already exists; a failed room join must
+                // release it so the other participant is not left ringing.
+                finishCall()
+                activity.runOnUiThread {
+                    Toast.makeText(
+                        activity,
+                        "Could not join the call. Check your connection and try again.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
 
             override fun onSocketConnectionUpdate(newState: SocketConnectionState) {
@@ -566,6 +588,7 @@ fun launchNexoRealtimeKitMeeting(
     } catch (error: Exception) {
         Log.e("NEXO_CALL", "RealtimeKit failed to launch its meeting activity.", error)
         CallDiagnostics.record("meeting_activity_launch_failed", "RealtimeKit startMeeting() threw an exception.", error)
+        finishCall()
         throw error
     }
 }
