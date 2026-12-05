@@ -271,3 +271,11 @@ Checked the latest four runs after Build #771:
 - Together with the preceding batches, the migration now covers the principal Home, Friends, Discover, Groups, Channels, Inbox, Notifications, Settings, Privacy, Profiles, Chat, Stories, Authentication, Legal, QR, MFA, media-viewer and short-video UI modules.
 - Only layout-spacing expressions were changed; media sizing, controls, touch-target dimensions, auth/privacy logic, realtime flows and backend behavior were preserved.
 - This remains uncompiled source work. Keep the shared design-system migration and its Compose acceptance unchecked until the complete JVM/Android UI suites can run successfully.
+
+
+### 5 December 2026 — Toast migration in QR and account-management flows
+
+- Replaced Contact QR copy/disable Toasts with inline success status that shares the existing visible error area and semantic NEXO colors.
+- Replaced the three Activity-level saved-account add/switch/remove failure Toasts with the app shell's existing `SnackbarHostState`/`NexoSnackbarHost`, preserving the same failure messages and account operations.
+- The remaining Toast calls found in `CallRepository.kt` are tied to RealtimeKit initialization/join failure callbacks and are still a separate call-lifecycle feedback path; they were not mechanically moved because the repository currently receives an Activity and has no Snackbar state contract. Call lifecycle/cleanup behavior was left untouched.
+- Source-level change only; build/Compose tests remain pending.
