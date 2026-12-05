@@ -664,3 +664,10 @@ Checked the latest four runs after Build #771:
 - Source commits: `abf222a7ca0bbe0c7df2e6dcb24a8652e09d73b8`, `75d0ccde000ef0491abf9144cc38dbf766c31bee`, `3dd0acb9d8e6a359edef6e02ea0f3ba76538333b`, `a6ac122eabf5af10e4669e178a79a374cc77672e`, `091ddf956bd3ee12e3a69d16d04a040dfee657e6`.
 - README pointer update: `c2ec84095fc21765cdfe6ec2a06dbf50a3f62a0c`.
 - **Verification status:** source-level review only; build and Compose tests remain pending.
+
+
+### Actions runner status — Build #1245
+
+- Checked workflow run `47541998230` for source commit `091ddf956bd3ee12e3a69d16d04a040dfee657e6`.
+- The job failed before runner allocation (`runner_id=0`, no runner name, zero steps). No checkout, Deno, Gradle, Kotlin or Android emulator work ran.
+- The source changes therefore remain uncompiled and all new JVM/Compose test cases remain unexecuted. The Actions runner/account-usage blocker is still external to the source and unresolved.
