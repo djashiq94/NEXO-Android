@@ -108,4 +108,62 @@ class NexoFoldableSupportTest {
         )
     }
 
+
+    @Test
+    fun bookPostureUsesExactInclusiveHingeBreakpoint() {
+        val fold = NexoFoldLayoutInfo(
+            posture = NexoFoldPosture.BOOK,
+            isSeparating = true,
+            hingeWidth = 18.dp
+        )
+        assertEquals(false, shouldUseNexoTwoPane(559.dp, 840.dp, fold))
+        assertEquals(true, shouldUseNexoTwoPane(560.dp, 840.dp, fold))
+        assertEquals(true, shouldUseNexoTwoPane(561.dp, 840.dp, fold))
+    }
+
+    @Test
+    fun flatPostureUsesExactDefaultBreakpoint() {
+        val fold = NexoFoldLayoutInfo()
+        assertEquals(false, shouldUseNexoTwoPane(839.dp, 840.dp, fold))
+        assertEquals(true, shouldUseNexoTwoPane(840.dp, 840.dp, fold))
+        assertEquals(true, shouldUseNexoTwoPane(841.dp, 840.dp, fold))
+    }
+
+    @Test
+    fun hingeGapMatchesExactHingeWidthAndNeverShrinksBelowDefault() {
+        val fold = NexoFoldLayoutInfo(
+            posture = NexoFoldPosture.BOOK,
+            isSeparating = true,
+            hingeWidth = 24.dp
+        )
+        assertEquals(24.dp, resolveNexoTwoPaneGap(24.dp, fold))
+        assertEquals(24.dp, resolveNexoTwoPaneGap(18.dp, fold))
+    }
+
+    @Test
+    fun tabletopAndNonSeparatingLayoutsKeepDefaultPaneGap() {
+        assertEquals(
+            24.dp,
+            resolveNexoTwoPaneGap(
+                24.dp,
+                NexoFoldLayoutInfo(
+                    posture = NexoFoldPosture.TABLETOP,
+                    isSeparating = true,
+                    hingeWidth = 36.dp
+                )
+            )
+        )
+        assertEquals(
+            24.dp,
+            resolveNexoTwoPaneGap(
+                24.dp,
+                NexoFoldLayoutInfo(
+                    posture = NexoFoldPosture.BOOK,
+                    isSeparating = false,
+                    hingeWidth = 36.dp
+                )
+            )
+        )
+    }
+
 }
