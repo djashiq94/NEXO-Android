@@ -1758,13 +1758,11 @@ private fun NexoTopBar(
                 }
             }
 
-            IconButton(onClick = onOpenMenu) {
-                Icon(
-                    Icons.Default.Menu,
-                    contentDescription = "Open navigation menu",
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
-            }
+            NexoIconActionButton(
+                image = Icons.Default.Menu,
+                contentDescription = "Open navigation menu",
+                onClick = onOpenMenu
+            )
         }
         NexoDivider(
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
