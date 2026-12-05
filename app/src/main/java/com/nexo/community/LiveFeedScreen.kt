@@ -278,7 +278,7 @@ fun LiveFeedScreen(
 
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().nexoResponsiveWidth(maxWidth = 1120.dp),
         contentPadding = PaddingValues(start = NexoSpacing.xs, end = NexoSpacing.xs, top = NexoSpacing.xs, bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
