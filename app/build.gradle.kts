@@ -71,6 +71,8 @@ dependencies {
     implementation("io.coil-kt:coil-gif:2.7.0")
     implementation("androidx.navigation:navigation-compose:2.8.5")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+    // Fold/hinge posture information for responsive foldable layouts.
+    implementation("androidx.window:window:1.5.1")
 
     // Phone number support
     implementation("com.googlecode.libphonenumber:libphonenumber:8.13.55")
