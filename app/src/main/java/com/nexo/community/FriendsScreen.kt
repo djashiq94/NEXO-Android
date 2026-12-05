@@ -607,7 +607,7 @@ private fun FriendListCard(
 
             Spacer(Modifier.height(12.dp))
 
-            HorizontalDivider(
+            NexoDivider(
                 color = MaterialTheme.colorScheme.outlineVariant
             )
 
@@ -619,87 +619,52 @@ private fun FriendListCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
 
+                val compactActionPadding = PaddingValues(
+                    horizontal = 6.dp,
+                    vertical = 8.dp
+                )
+
                 if (friend.isFollowing) {
-                    OutlinedButton(
+                    NexoOutlinedActionButton(
+                        text = "Unfollow",
                         onClick = onUnfollow,
-                        enabled = !isBusy && !isMessaging,
+                        enabled = !isMessaging && !isBusy,
+                        loading = isBusy,
                         modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(
-                            horizontal = 6.dp,
-                            vertical = 8.dp
-                        )
-                    ) {
-                        if (isBusy) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp
-                            )
-                        } else {
-                            Text("Unfollow")
-                        }
-                    }
+                        contentPadding = compactActionPadding
+                    )
                 } else {
-                    Button(
+                    NexoPrimaryButton(
+                        text = "Follow",
                         onClick = onFollow,
-                        enabled = !isBusy && !isMessaging,
+                        enabled = !isMessaging && !isBusy,
+                        loading = isBusy,
                         modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(
-                            horizontal = 6.dp,
-                            vertical = 8.dp
-                        )
-                    ) {
-                        if (isBusy) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp
-                            )
-                        } else {
-                            Text("Follow")
-                        }
-                    }
+                        contentPadding = compactActionPadding
+                    )
                 }
 
-                // NEXO teal Message button, matching OtherUserProfileScreen.
-                Button(
+                // Keep the established NEXO teal message action while sharing
+                // the same shape, padding and loading behavior as other actions.
+                NexoPrimaryButton(
+                    text = "Message",
                     onClick = onMessage,
                     enabled = !isMessaging && !isBusy,
+                    loading = isMessaging,
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = NEXO_MESSAGE_TEAL,
-                        contentColor = Color.White,
-                        disabledContainerColor = NEXO_MESSAGE_TEAL.copy(alpha = 0.45f),
-                        disabledContentColor = Color.White.copy(alpha = 0.75f)
-                    ),
-                    contentPadding = PaddingValues(
-                        horizontal = 6.dp,
-                        vertical = 8.dp
-                    )
-                ) {
-                    if (isMessaging) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = Color.White
-                        )
-                    } else {
-                        Text("Message")
-                    }
-                }
+                    containerColor = NEXO_MESSAGE_TEAL,
+                    contentColor = Color.White,
+                    contentPadding = compactActionPadding
+                )
 
-                OutlinedButton(
+                NexoOutlinedActionButton(
+                    text = "Unfriend",
                     onClick = onUnfriend,
                     enabled = !isBusy && !isMessaging,
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error
-                    ),
-                    contentPadding = PaddingValues(
-                        horizontal = 6.dp,
-                        vertical = 8.dp
-                    )
-                ) {
-                    Text("Unfriend")
-                }
+                    contentColor = MaterialTheme.colorScheme.error,
+                    contentPadding = compactActionPadding
+                )
             }
         }
     }
