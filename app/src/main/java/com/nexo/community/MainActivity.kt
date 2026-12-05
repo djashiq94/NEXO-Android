@@ -1728,13 +1728,11 @@ private fun NexoTopBar(
                 onClick = onSearch
             )
 
-            IconButton(onClick = { onNavigate(Tab.Messages) }) {
-                Icon(
-                    Icons.Default.Chat,
-                    contentDescription = "Messages",
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
-            }
+            NexoIconActionButton(
+                image = Icons.Default.Chat,
+                contentDescription = "Messages",
+                onClick = { onNavigate(Tab.Messages) }
+            )
 
             Box {
                 IconButton(onClick = { onNavigate(Tab.Notifications) }) {
