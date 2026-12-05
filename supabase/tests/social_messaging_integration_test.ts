@@ -172,6 +172,16 @@ Deno.test({
         "The non-friend unexpectedly received profile details while the profile was locked.",
       );
 
+      const ownerTimeline = await rpc<Array<{ post_id: string }>>(
+        a.client,
+        "nexo_posts_get_member_profile",
+        { p_member_user_id: a.userId, p_limit: 20, p_offset: 0 },
+      );
+      assert(
+        ownerTimeline.some((post) => post.post_id === profileLockPostId),
+        "The profile owner could not read their own timeline while profile lock was enabled.",
+      );
+
       const lockedTimeline = await rpc<Array<{ post_id: string }>>(
         b.client,
         "nexo_posts_get_member_profile",
@@ -181,6 +191,9 @@ Deno.test({
         !lockedTimeline.some((post) => post.post_id === profileLockPostId),
         "A non-friend could read a public profile timeline post while profile lock was enabled.",
       );
+
+      await rpc(a.client, "nexo_posts_delete", { p_post_id: profileLockPostId });
+      ownedPosts.pop();
 
       const restoredPrivacy = await a.client
         .from("profile_privacy")
