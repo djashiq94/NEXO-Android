@@ -144,10 +144,14 @@ fun NexoShortVideoScreen(
     val videoContent: @Composable BoxScope.() -> Unit = {
         when {
             isLoading && videos.isEmpty() -> {
-                CircularProgressIndicator(
-                    modifier = Modifier.align(Alignment.Center),
-                    color = Color.White
-                )
+                Column(
+                    modifier = Modifier.align(Alignment.Center).padding(NexoSpacing.xl),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
+                ) {
+                    CircularProgressIndicator(color = Color.White)
+                    Text("Loading videos…", color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                }
             }
 
             videos.isEmpty() -> {
@@ -738,10 +742,10 @@ fun NexoProfileReelsSection(
         )
         when {
             isLoading && videos.isEmpty() -> {
-                Box(
-                    Modifier.fillMaxWidth().height(180.dp),
-                    contentAlignment = Alignment.Center
-                ) { CircularProgressIndicator() }
+                NexoLoadingState(
+                    message = "Loading Reels…",
+                    modifier = Modifier.height(180.dp)
+                )
             }
             videos.isEmpty() -> {
                 Column(
