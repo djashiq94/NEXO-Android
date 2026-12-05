@@ -51,4 +51,60 @@ class NexoFoldableSupportTest {
             )
         )
     }
+    @Test
+    fun bookPostureLowersProfileTwoPaneBreakpoint() {
+        assertEquals(
+            600.dp,
+            resolveNexoTwoPaneBreakpoint(
+                defaultBreakpoint = 840.dp,
+                foldLayout = NexoFoldLayoutInfo(
+                    posture = NexoFoldPosture.BOOK,
+                    isSeparating = true,
+                    hingeWidth = 18.dp
+                )
+            )
+        )
+    }
+
+    @Test
+    fun flatLayoutKeepsDefaultTwoPaneBreakpoint() {
+        assertEquals(
+            840.dp,
+            resolveNexoTwoPaneBreakpoint(
+                defaultBreakpoint = 840.dp,
+                foldLayout = NexoFoldLayoutInfo()
+            )
+        )
+    }
+
+    @Test
+    fun bookPostureReservesAtLeastTheHingeWidth() {
+        assertEquals(
+            28.dp,
+            resolveNexoTwoPaneGap(
+                defaultGap = 24.dp,
+                foldLayout = NexoFoldLayoutInfo(
+                    posture = NexoFoldPosture.BOOK,
+                    isSeparating = true,
+                    hingeWidth = 28.dp
+                )
+            )
+        )
+    }
+
+    @Test
+    fun bookPostureKeepsMinimumGapWhenHingeIsNarrow() {
+        assertEquals(
+            24.dp,
+            resolveNexoTwoPaneGap(
+                defaultGap = 24.dp,
+                foldLayout = NexoFoldLayoutInfo(
+                    posture = NexoFoldPosture.BOOK,
+                    isSeparating = true,
+                    hingeWidth = 8.dp
+                )
+            )
+        )
+    }
+
 }
