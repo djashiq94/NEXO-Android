@@ -216,7 +216,6 @@ fun FriendsScreen(
         if (friend.userId in busyUserIds) return
 
         startRelationshipAction(friend.userId)
-        friendToUnfriend = null
 
         scope.launch {
             try {
@@ -226,7 +225,7 @@ fun FriendsScreen(
                     friends = friends.filterNot {
                         it.userId == friend.userId
                     }
-
+                    friendToUnfriend = null
                     successMessage = "Friend removed successfully."
                 } else {
                     errorMessage = result.status
@@ -461,31 +460,16 @@ fun FriendsScreen(
             friend.username ?: "this member"
         }
 
-        AlertDialog(
-            onDismissRequest = {
-                friendToUnfriend = null
-            },
-            title = {
-                Text("Unfriend member?")
-            },
-            text = {
-                Text(
-                    "Are you sure you want to remove $name from your friends? Your following relationship will remain unchanged."
-                )
-            },
-            confirmButton = {
-                NexoTextActionButton(
-                    text = "Unfriend",
-                    onClick = { confirmUnfriend(friend) },
-                    contentColor = MaterialTheme.colorScheme.error
-                )
-            },
-            dismissButton = {
-                NexoTextActionButton(
-                    text = "Cancel",
-                    onClick = { friendToUnfriend = null }
-                )
-            }
+        NexoConfirmationDialog(
+            visible = true,
+            onDismiss = { if (friend.userId !in busyUserIds) friendToUnfriend = null },
+            title = "Unfriend member?",
+            message = "Are you sure you want to remove $name from your friends? Your following relationship will remain unchanged.",
+            confirmLabel = "Unfriend",
+            dismissLabel = "Cancel",
+            destructive = true,
+            loading = friend.userId in busyUserIds,
+            onConfirm = { confirmUnfriend(friend) }
         )
     }
 }
