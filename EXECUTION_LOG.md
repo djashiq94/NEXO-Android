@@ -141,3 +141,23 @@ Checked the latest four runs after Build #771:
 - This was a read-only database audit plus documentation. No E2EE implementation, migration, key creation, table grant or policy change was deployed.
 - The E2EE implementation task remains unchecked. Next required work is a library/protocol qualification spike and migration-history reconciliation after Phase 1 build/device verification is restored.
 - The latest Android UI source remains unbuilt; live two-account social/messaging suite remains unexecuted because runs #948/#949 again failed before runner allocation. The latest verified APK remains Build #771 (`0.2.3+771`).
+
+## Final handoff — 5 December 2026
+
+- Current main head before this log append: `98dc26e02b13244c8cf7536e078206b6533d0ee1`.
+- Current repository inventory: **190 tracked files**, 228 tree entries, 90 ordered SQL migration files.
+- Latest README commit contains the product parity roadmap, two-account test plan, E2EE architecture link, Supabase advisory findings and current CI/build verification boundaries.
+- Latest E2EE architecture document commit: `c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e`.
+- Latest execution-log update will follow this commit; documentation/log changes remain excluded from Android CI push triggers.
+- Latest Actions run remains #949 / `47491333676` (head `f5722ca9...`). Run #948 / `47491236538` and #949 both had `runner_id=0`, empty runner name and zero steps. No Deno, Gradle, Kotlin or emulator check ran.
+- Latest verified APK remains Build #771 / `0.2.3+771`. No new APK was built, signed or published in this session.
+
+### Outstanding owner/environment gates
+
+1. Restore GitHub-hosted runner allocation by checking failed-run annotations, private repository Actions usage/budget and repository/organization Actions policy. The connected GitHub tools cannot access private billing/policy details. Do not increase paid spend to work around it.
+2. In the original signing-key Codespace, run `git pull origin main` and `bash ci/build-apk-codespaces.sh`; require verified four-ABI publication and matching signing fingerprint. Then run the Android emulator Compose UI suite in an environment with a working emulator.
+3. Provision the dedicated non-production Supabase TOTP test account secrets and separate Account A/B social-test email/password secrets. The social test deliberately resets relationships between the two dedicated test accounts; do not use production/personal accounts.
+4. Execute `docs/TWO_ACCOUNT_ACCEPTANCE.md` on devices after installing a freshly verified APK.
+5. Keep E2EE implementation unstarted until the architecture/library qualification, migration reconciliation, protocol tests and independent review are completed.
+
+**First unfinished implementation priority:** Phase 1 build + two-account acceptance. The source-side live social/messaging test and E2EE architecture audit are prepared, but neither has a passing test result. Mobile OTP and mobile-number recovery remain deferred by the owner.
