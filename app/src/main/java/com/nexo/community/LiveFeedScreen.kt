@@ -980,6 +980,7 @@ fun LivePostCard(
         if (uri != null) {
             scope.launch {
                 loadingCommentMedia = true
+                selectedCommentMedia = null
                 try {
                     selectedCommentMedia = withContext(Dispatchers.IO) {
                         readSelectedCommentMedia(context, uri)
@@ -1675,6 +1676,7 @@ fun LivePostCard(
                 if (!submittingComment) {
                     commentDialog = false
                     replyingToComment = null
+                    selectedCommentMedia = null
                 }
             },
             title = { Text("Comments (${post.commentCount})") },
@@ -2002,7 +2004,11 @@ fun LivePostCard(
             },
             dismissButton = {
                 NexoTextButton(
-                    onClick = { commentDialog = false; replyingToComment = null },
+                    onClick = {
+                        commentDialog = false
+                        replyingToComment = null
+                        selectedCommentMedia = null
+                    },
                     enabled = !submittingComment
                 ) { Text("Close") }
             }
