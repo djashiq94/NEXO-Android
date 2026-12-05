@@ -423,6 +423,30 @@ fun NexoOutlinedActionButton(
     }
 }
 
+/** Full-slot outlined action for rows that need custom content rather than a single label. */
+@Composable
+fun NexoOutlinedButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    shape: Shape = MaterialTheme.shapes.medium,
+    colors: androidx.compose.material3.ButtonColors = ButtonDefaults.outlinedButtonColors(),
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+    interactionSource: androidx.compose.foundation.interaction.MutableInteractionSource? = null,
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit
+) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        shape = shape,
+        colors = colors,
+        contentPadding = contentPadding,
+        interactionSource = interactionSource,
+        content = content
+    )
+}
+
 /** Shared text-button treatment with the full Material content slot for dialog and inline actions. */
 @Composable
 fun NexoTextButton(
