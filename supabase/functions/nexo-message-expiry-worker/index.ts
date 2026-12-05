@@ -134,6 +134,61 @@ Deno.serve(async (request: Request) => {
       }
     }
 
+    // Comment media is queued transactionally when a comment or its
+    // parent post becomes unavailable. Process the queue through Storage's
+    // API (never delete storage.objects rows directly) and retain queue rows
+    // until both object removal and metadata cleanup succeed.
+    const { data: pendingCommentMedia, error: commentMediaError } = await supabase
+      .from("post_comment_media_cleanup_queue")
+      .select("id,storage_bucket,storage_path")
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
+      .limit(100);
+    if (commentMediaError) throw commentMediaError;
+
+    const commentCleanupRows = pendingCommentMedia || [];
+    const commentCleanupIds = commentCleanupRows.map((row: { id: string }) => row.id);
+    const commentMediaPaths = commentCleanupRows.map((row: {
+      storage_bucket: string;
+      storage_path: string;
+    }) => {
+      if (row.storage_bucket !== "nexo-comment-media") {
+        throw new Error("Unexpected comment media storage location");
+      }
+      return row.storage_path;
+    });
+
+    let deletedCommentMediaFiles = 0;
+    let deletedCommentAttachments = 0;
+    let clearedCommentMediaQueueRows = 0;
+
+    for (let offset = 0; offset < commentMediaPaths.length; offset += 100) {
+      const chunk = commentMediaPaths.slice(offset, offset + 100);
+      const { error } = await supabase.storage.from("nexo-comment-media").remove(chunk);
+      if (error) throw new Error("Comment media cleanup failed");
+      deletedCommentMediaFiles += chunk.length;
+    }
+
+    if (commentMediaPaths.length) {
+      const { data: removedAttachments, error: attachmentCleanupError } = await supabase
+        .from("post_comment_attachments")
+        .delete()
+        .in("storage_path", commentMediaPaths)
+        .select("id");
+      if (attachmentCleanupError) throw attachmentCleanupError;
+      deletedCommentAttachments = removedAttachments?.length || 0;
+    }
+
+    if (commentCleanupIds.length) {
+      const { data: clearedQueueRows, error: queueCleanupError } = await supabase
+        .from("post_comment_media_cleanup_queue")
+        .delete()
+        .in("id", commentCleanupIds)
+        .select("id");
+      if (queueCleanupError) throw queueCleanupError;
+      clearedCommentMediaQueueRows = clearedQueueRows?.length || 0;
+    }
+
     return Response.json({
       success: true,
       deleted_messages: deletedMessages,
@@ -141,6 +196,10 @@ Deno.serve(async (request: Request) => {
       processed_deleted_posts: postIds.length,
       deleted_post_files: deletedPostFiles,
       deleted_post_attachments: deletedPostAttachments,
+      queued_comment_media: commentCleanupRows.length,
+      deleted_comment_media_files: deletedCommentMediaFiles,
+      deleted_comment_attachments: deletedCommentAttachments,
+      cleared_comment_media_queue_rows: clearedCommentMediaQueueRows,
     });
   } catch {
     return Response.json({ success: false, error: "Message expiry cleanup failed" }, { status: 500 });
