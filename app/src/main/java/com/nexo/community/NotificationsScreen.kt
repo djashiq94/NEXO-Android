@@ -261,6 +261,7 @@ fun NotificationsScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .nexoResponsiveWidth(maxWidth = 1080.dp)
     ) {
         Row(
             modifier = Modifier
