@@ -62,3 +62,9 @@ Checked the latest four runs after Build #771:
 - README parity/security reconciliation: `2df1ff4ea9bd2dd7e5be6ab6cb0df8d8b587ea96`.
 - README repository inventory/runner diagnosis update: `688daa42da410a27c91eab3f74ea0b84c9f7c9de`.
 - The commit creating this execution log is recorded in the GitHub commit history after creation.
+
+### Controlled Actions retry — 5 December 2026
+
+- Retried the failed job for workflow run #945 once through GitHub Actions. GitHub accepted the retry, but run attempt 2 again failed before runner allocation: job ID `145580225679`, `runner_id=0`, empty runner name, zero steps, start `06:38:27Z`, finish `06:38:28Z`.
+- No checkout, setup, dependency resolution, Gradle invocation, Kotlin compilation or test ran. Repeated retries are not useful until the hosted-runner/account-usage issue is cleared. No workflow YAML or application source changes were made to mask this external blocker.
+- Latest documentation-link commit on `main`: `bd00acd710a6110090c3d83b43c1d22b0f88aa66`.
