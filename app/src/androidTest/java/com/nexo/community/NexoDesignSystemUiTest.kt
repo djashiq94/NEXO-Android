@@ -213,6 +213,21 @@ class NexoDesignSystemUiTest {
     }
 
     @Test
+    fun adaptiveTwoPaneRendersPrimaryAndSecondaryContent() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoAdaptiveTwoPane(
+                    primary = { androidx.compose.material3.Text("Profile timeline") },
+                    secondary = { androidx.compose.material3.Text("Featured profile content") }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Profile timeline").assertIsDisplayed()
+        composeRule.onNodeWithText("Featured profile content").assertIsDisplayed()
+    }
+
+    @Test
     fun postSkeletonExposesAccessibleLoadingState() {
         composeRule.setContent {
             NexoTheme(darkMode = false) {
