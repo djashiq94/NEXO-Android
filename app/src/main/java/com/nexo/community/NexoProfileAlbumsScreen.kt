@@ -368,20 +368,27 @@ fun NexoProfileAlbumsScreen(
                 )
             }
             statusMessage?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-            errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            errorMessage?.let { message ->
+                NexoErrorState(
+                    message = message,
+                    onRetry = {
+                        scope.launch {
+                            val albumId = selectedAlbumId
+                            if (albumId != null) refreshItems(albumId) else refreshAlbums()
+                        }
+                    }
+                )
+            }
             if (itemsLoading && albumItems.isEmpty()) {
-                Row(Modifier.fillMaxWidth().padding(NexoSpacing.lg), horizontalArrangement = Arrangement.Center) {
-                    CircularProgressIndicator()
-                }
+                NexoLoadingState(message = "Loading album photos…")
             } else if (!itemsLoading && albumItems.isEmpty() && errorMessage == null) {
-                NexoSurfaceCard(Modifier.fillMaxWidth()) {
-                    Text(
-                        if (isOwnProfile) "This album is empty. Add photos to get started."
+                NexoEmptyState(
+                    title = "No photos in this album",
+                    message = if (isOwnProfile) "Add photos to get started."
                         else "This album has no photos yet.",
-                        Modifier.padding(NexoSpacing.lg),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                    icon = Icons.Default.AddPhotoAlternate,
+                    modifier = Modifier.heightIn(min = 120.dp)
+                )
             }
 
             albumItems.chunked(3).forEachIndexed { rowIndex, rowItems ->
