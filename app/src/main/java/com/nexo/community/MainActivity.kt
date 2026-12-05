@@ -41,7 +41,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
-import android.widget.Toast
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.jan.supabase.auth.auth
@@ -66,6 +65,7 @@ class MainActivity : AppCompatActivity() {
     private val passwordRecoveryRequested = mutableStateOf(false)
     private val notificationConversationId = mutableStateOf<String?>(null)
     private val notificationTabRequested = mutableStateOf(false)
+    private val accountActionError = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -83,6 +83,8 @@ class MainActivity : AppCompatActivity() {
                 passwordRecoveryRequested = passwordRecoveryRequested.value,
                 notificationConversationId = notificationConversationId.value,
                 openNotificationsRequested = notificationTabRequested.value,
+                accountActionError = accountActionError.value,
+                onDismissAccountActionError = { accountActionError.value = null },
                 onNotificationConversationHandled = { notificationConversationId.value = null },
                 onNotificationTabRequestHandled = { notificationTabRequested.value = false },
 
@@ -104,7 +106,7 @@ class MainActivity : AppCompatActivity() {
                         runCatching { NexoSupabase.addAccountSlot() }
                             .onSuccess { recreate() }
                             .onFailure {
-                                Toast.makeText(this@MainActivity, "Unable to add another account. Please try again.", Toast.LENGTH_LONG).show()
+                                accountActionError.value = "Unable to add another account. Please try again."
                             }
                     }
                 },
@@ -113,7 +115,7 @@ class MainActivity : AppCompatActivity() {
                         runCatching { NexoSupabase.switchAccount(slotId) }
                             .onSuccess { recreate() }
                             .onFailure {
-                                Toast.makeText(this@MainActivity, "Unable to switch accounts. Please try again.", Toast.LENGTH_LONG).show()
+                                accountActionError.value = "Unable to switch accounts. Please try again."
                             }
                     }
                 },
@@ -122,7 +124,7 @@ class MainActivity : AppCompatActivity() {
                         runCatching { NexoSupabase.removeAccount(slotId) }
                             .onSuccess { recreate() }
                             .onFailure {
-                                Toast.makeText(this@MainActivity, "Unable to remove this saved account. Please try again.", Toast.LENGTH_LONG).show()
+                                accountActionError.value = "Unable to remove this saved account. Please try again."
                             }
                     }
                 }
@@ -233,6 +235,8 @@ private fun NexoApp(
     passwordRecoveryRequested: Boolean,
     notificationConversationId: String?,
     openNotificationsRequested: Boolean,
+    accountActionError: String?,
+    onDismissAccountActionError: () -> Unit,
     onNotificationConversationHandled: () -> Unit,
     onNotificationTabRequestHandled: () -> Unit,
     onContinueAfterVerification: () -> Unit,
@@ -245,6 +249,13 @@ private fun NexoApp(
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+
+    LaunchedEffect(accountActionError) {
+        accountActionError?.let { message ->
+            snackbarHostState.showSnackbar(message)
+            onDismissAccountActionError()
+        }
+    }
     val useNavigationRail = LocalConfiguration.current.screenWidthDp >= 600
     val lifecycleOwner = LocalLifecycleOwner.current
 
