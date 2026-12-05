@@ -739,3 +739,11 @@ Checked the latest four runs after Build #771:
 - Build #1252 / run `47552694213` was triggered by the immersive media accessibility source commit `0cd7d0807a0c53aefbc403740412a25576c0a134`.
 - The build job ended with `runner_id=0`, an empty runner name and zero steps. It did not check out source or run Gradle, Kotlin compilation, JVM tests, Compose UI tests or APK assembly.
 - The source change therefore remains uncompiled and untested. This is the same runner-allocation blocker, not evidence of a Kotlin/build failure.
+
+
+### 6 December 2026 — Edit Profile retryable loading state
+
+- Replaced the Edit Profile screen's raw initial spinner and one-way load failure with the shared NEXO loading and retryable error components.
+- Added a dedicated load-attempt state so retry re-runs the existing profile, profile-photo and cover-photo loading sequence. Kept upload, crop, save, navigation and privacy behavior unchanged.
+- Source commit: `488523184f986373eeb1377330043ff954ec511a`.
+- **Verification:** source-level review only. Current-main Gradle/JVM/Compose/APK verification remains pending due to the Actions runner-allocation failures recorded below.
