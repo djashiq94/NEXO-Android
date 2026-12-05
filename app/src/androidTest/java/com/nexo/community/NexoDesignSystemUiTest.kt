@@ -57,6 +57,27 @@ class NexoDesignSystemUiTest {
     }
 
     @Test
+    fun outlinedButtonCannotBePressedWhileLoading() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoOutlinedActionButton(
+                    text = "Loading action",
+                    onClick = {},
+                    loading = true,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        horizontal = NexoSpacing.xs,
+                        vertical = NexoSpacing.xxs
+                    )
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Loading action")
+            .assertIsDisplayed()
+            .assertIsNotEnabled()
+    }
+
+    @Test
     fun sharedSurfaceCardRendersItsContent() {
         composeRule.setContent {
             NexoTheme(darkMode = true) {
