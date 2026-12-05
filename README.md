@@ -958,3 +958,10 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 - Replaced the last Chat image-attachment open failure Toast with an inline error message beneath the preview. The preview remains available and the message is reset when the user retries opening it.
 - Follow-up source scan confirms zero `Toast.makeText` calls in `MainActivity.kt`, `ContactQrScreen.kt`, `CallRepository.kt` and `ChatScreen.kt`. Call provider failures now flow through the Chat screen's existing error state; attachment-open failures stay local to the attachment preview.
 - This closes the Toast migration for the inspected account, QR and calling paths. It is still source-only and must be compiled/tested with the rest of the batch.
+
+
+### 5 December 2026 — Codespaces release builder aligned to Gradle wrapper
+
+- Updated `ci/build-apk-codespaces.sh` to use the repository's committed `gradlew` wrapper for JVM tests, clean APK assembly and Gradle daemon shutdown. Removed reliance on `$HOME/.local/gradle/gradle-9.5.0/bin/gradle` from the release script; Android SDK setup remains unchanged.
+- The Android Actions workflow and Codespaces release script now both use the same repository-pinned Gradle 9.5.0 wrapper. This reduces environment drift between local/online builds.
+- This change does not alter signing, ABI packaging, manifest versioning or Supabase APK publication. The script has not yet been executed against the latest source; compilation and publication remain unverified.
