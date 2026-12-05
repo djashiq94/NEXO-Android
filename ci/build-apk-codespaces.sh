@@ -18,7 +18,7 @@ if [[ ! -x "$GRADLE" || ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
   source "$HOME/.bashrc"
   export ANDROID_HOME="${ANDROID_HOME:-$HOME/android-sdk}"
   export ANDROID_SDK_ROOT="$ANDROID_HOME"
-  export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$HOME/.local/gradle/gradle-9.5.0/bin:$JAVA_HOME/bin:$PATH"
+  export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$HOME/.local/gradle/gradle-9.5.0/bin:$PATH"
 fi
 
 if [[ ! -x "$GRADLE" ]]; then
@@ -30,7 +30,7 @@ if [[ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]]; then
   exit 1
 fi
 
-for command_name in curl python3 sha256sum gh; do
+for command_name in curl python3 gh keytool; do
   command -v "$command_name" >/dev/null 2>&1 || {
     echo "Required command not found: $command_name" >&2
     exit 1
@@ -78,6 +78,12 @@ PY
 VERSION_NAME="0.2.3+cs.${BUILD_SHA:0:8}"
 RELEASE_NOTES="$(git log -1 --pretty=%s | cut -c1-300)"
 
+if [[ ! -s "$HOME/.android/debug.keystore" ]]; then
+  echo "The persistent Codespaces debug signing key is missing; refusing to generate a new identity." >&2
+  echo "The APK already installed on the device must be updated with its original signing certificate." >&2
+  exit 1
+fi
+
 echo "Building NEXO source $BUILD_SHA as $VERSION_NAME (code $VERSION_CODE)."
 echo "Stopping stale Gradle daemons..."
 "$GRADLE" --stop || true
@@ -94,6 +100,21 @@ echo "Building universal and ABI-specific APKs..."
   clean assembleDebug
 
 OUTPUT_DIR="app/build/outputs/apk/debug"
+APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -perm -u+x 2>/dev/null | sort -V | tail -n 1)"
+if [[ -z "$APKSIGNER" ]]; then
+  echo "Android apksigner was not found; cannot verify the release signature." >&2
+  exit 1
+fi
+KEY_FINGERPRINT="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey 2>/dev/null | awk -F': ' '/SHA256:/{print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+for APK in "$OUTPUT_DIR/app-universal-debug.apk" "$OUTPUT_DIR"/app-*-debug.apk; do
+  [[ -s "$APK" ]] || continue
+  APK_FINGERPRINT="$("$APKSIGNER" verify --print-certs "$APK" 2>/dev/null | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+  if [[ -z "$KEY_FINGERPRINT" || "$APK_FINGERPRINT" != "$KEY_FINGERPRINT" ]]; then
+    echo "APK signature mismatch for $APK; refusing to publish an update." >&2
+    exit 1
+  fi
+done
+
 RELEASE_DIR="release-apks"
 ARTIFACT_DIR="artifacts"
 mkdir -p "$RELEASE_DIR" "$ARTIFACT_DIR"
@@ -131,8 +152,6 @@ fi
 SUPABASE_URL="https://ruerfdxpbywfyqtgzopi.supabase.co"
 SUPABASE_PUBLISHABLE_KEY="sb_publishable_gJ-hFFeg5VaKAU6dFUn_GQ_JuUFbHvK"
 APK_VARIANTS_JSON="$(cat apk-variants.json)"
-PREPARE_JSON="$(python3 -c 'import json,os; print(json.dumps({"action":"prepare_codespaces","build_sha":os.environ["BUILD_SHA"],"version_code":int(os.environ["VERSION_CODE"]),"variants":json.loads(os.environ["APK_VARIANTS_JSON"])}))')"
-
 export BUILD_SHA VERSION_CODE APK_VARIANTS_JSON
 PREPARE_JSON="$(python3 -c 'import json,os; print(json.dumps({"action":"prepare_codespaces","build_sha":os.environ["BUILD_SHA"],"version_code":int(os.environ["VERSION_CODE"]),"variants":json.loads(os.environ["APK_VARIANTS_JSON"])}))')"
 PREPARE_RESPONSE="$(curl --fail --silent --show-error --retry 2 \
