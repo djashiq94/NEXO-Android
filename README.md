@@ -321,7 +321,8 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Migrate member avatars in Friends, Discover, Groups and Notifications to the shared privacy-aware avatar component.
   - [x] Migrate standard cards in Friends, Discover, Groups, Notifications, Settings and own/member profile sections to the shared NexoSurfaceCard, including semantic unread/error/success variants.
   - [x] Replace direct Material Card/Button/OutlinedButton/TextButton/Divider primitives in active screens with the shared NEXO wrappers; a repository-wide source search finds the underlying Material primitives only inside `NexoDesignSystem.kt`.
-  - [ ] Complete the remaining screen-level spacing and typography-token normalization, then re-audit legal/contextual surfaces.
+  - [x] Migrate common screen-level spacing and remaining direct typography overrides to shared NexoSpacing/NexoTypography tokens across the app shell, feed, stories, authentication, legal, friends, discovery, groups, channels, inbox, notifications, settings, privacy, profiles, Messenger, QR, MFA, media viewer and short-video screens; source-only commits are recorded in EXECUTION_LOG.md.
+  - [ ] Compile the consolidated source, run JVM and Compose UI suites, and complete the visual/accessibility re-audit of legal and contextual surfaces. Do not mark this verification complete until a real build/test result is available.
   - [x] Add full-slot `NexoTextButton` and migrate dialog/inline text actions across authentication, QR, feed, friends, groups, channels, chat, inbox, profile, settings, MFA, privacy, stories and short-video screens.
   - [x] Extend shared filled/outlined action components with compact padding, custom colors and loading-aware disabled states; migrate Friends/Discover action rows and pagination.
   - [ ] Run the Codespaces JVM build and Android emulator Compose UI suite for this shared-control migration.
