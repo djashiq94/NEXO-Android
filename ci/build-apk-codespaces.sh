@@ -157,7 +157,6 @@ PREPARE_JSON="$(python3 -c 'import json,os; print(json.dumps({"action":"prepare_
 PREPARE_RESPONSE="$(curl --fail --silent --show-error --retry 2 \
   -X POST "$SUPABASE_URL/functions/v1/nexo-app-update-publisher" \
   -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
-  -H "Authorization: Bearer $SUPABASE_PUBLISHABLE_KEY" \
   -H "x-github-actions-token: $GITHUB_TOKEN" \
   -H "Content-Type: application/json" \
   --data "$PREPARE_JSON")"
@@ -211,7 +210,6 @@ PUBLISH_JSON="$(python3 -c 'import json,os,sys; print(json.dumps({"action":"publ
 PUBLISH_RESPONSE="$(curl --fail --silent --show-error --retry 2 \
   -X POST "$SUPABASE_URL/functions/v1/nexo-app-update-publisher" \
   -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
-  -H "Authorization: Bearer $SUPABASE_PUBLISHABLE_KEY" \
   -H "x-github-actions-token: $GITHUB_TOKEN" \
   -H "Content-Type: application/json" \
   --data "$PUBLISH_JSON")"
