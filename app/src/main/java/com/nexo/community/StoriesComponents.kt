@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.PlayCircleOutline
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import kotlinx.coroutines.CancellationException
@@ -193,6 +194,25 @@ fun NexoStoriesStrip(
                                 tint = Color.White,
                                 modifier = Modifier.align(Alignment.Center).size(38.dp)
                             )
+                        } else if (latest.storyType == "post_share") {
+                            Column(
+                                modifier = Modifier.align(Alignment.Center),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
+                            ) {
+                                Icon(
+                                    Icons.Default.Share,
+                                    contentDescription = "Shared post story",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(36.dp)
+                                )
+                                Text(
+                                    "Shared post",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            }
                         } else {
                             Text(
                                 initials,
