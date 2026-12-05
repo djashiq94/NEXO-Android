@@ -71,8 +71,8 @@ fun ChannelsScreen(onOpenChannel: (String, String) -> Unit) {
     val visibleChannels = channels.filter { !showSubscribed || it.isSubscribed }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp).nexoResponsiveWidth(maxWidth = 1080.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier.fillMaxSize().padding(NexoSpacing.md).nexoResponsiveWidth(maxWidth = 1080.dp),
+        verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
@@ -96,7 +96,7 @@ fun ChannelsScreen(onOpenChannel: (String, String) -> Unit) {
             shape = RoundedCornerShape(14.dp)
         )
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
             FilterChip(!showSubscribed, { showSubscribed = false }, label = { Text("Discover") })
             FilterChip(
                 showSubscribed,
@@ -138,7 +138,7 @@ fun ChannelsScreen(onOpenChannel: (String, String) -> Unit) {
                         NexoSurfaceCard(shape = RoundedCornerShape(18.dp)) {
                             Column(
                                 modifier = Modifier.padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
@@ -160,7 +160,7 @@ fun ChannelsScreen(onOpenChannel: (String, String) -> Unit) {
                                 }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
                                 ) {
                                     if (channel.isSubscribed) {
                                         NexoPrimaryButton(
@@ -320,19 +320,19 @@ private fun ChannelPublishersDialog(
         onDismissRequest = { if (workingUserId == null) onDismiss() },
         title = { Text("Publishers · " + channelTitle) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
                 Text(
                     "Publishers can post messages and manage other publishers. Names follow each member's discovery privacy settings.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (loading) {
-                    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxWidth().padding(NexoSpacing.md), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator()
                     }
                 } else {
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
                         items(members, key = { it.userId }) { member ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
