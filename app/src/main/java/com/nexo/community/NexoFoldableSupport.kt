@@ -123,3 +123,10 @@ internal fun resolveNexoTwoPaneGap(
 } else {
     defaultGap
 }
+
+/** Uses the same inclusive width boundary as the adaptive two-pane Compose layout. */
+internal fun shouldUseNexoTwoPane(
+    availableWidth: Dp,
+    defaultBreakpoint: Dp,
+    foldLayout: NexoFoldLayoutInfo
+): Boolean = availableWidth >= resolveNexoTwoPaneBreakpoint(defaultBreakpoint, foldLayout)
