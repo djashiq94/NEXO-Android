@@ -1722,13 +1722,11 @@ private fun NexoTopBar(
                 letterSpacing = (-0.6).sp
             )
 
-            IconButton(onClick = onSearch) {
-                Icon(
-                    Icons.Default.Search,
-                    contentDescription = "Search NEXO",
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
-            }
+            NexoIconActionButton(
+                image = Icons.Default.Search,
+                contentDescription = "Search NEXO",
+                onClick = onSearch
+            )
 
             IconButton(onClick = { onNavigate(Tab.Messages) }) {
                 Icon(
