@@ -518,3 +518,5 @@ Checked the latest four runs after Build #771:
 - Extended the two-account integration-test source: Account A marks Account B's story viewed; B can retrieve A's identity, while A's attempt to retrieve the viewer list must fail.
 - Applied migration `20261205182000_nexo_story_owner_viewer_list`. Verified the RPC has an empty search path, is executable by authenticated and not anon, and returns only the intended identity fields.
 - Updated README and `docs/FEATURE_SCHEMA_GAPS.md`. **Verification pending:** live two-account viewer-list acceptance, notification delivery, current-main JVM/Compose tests and APK build. Sticker/overlay/media editing remain open.
+
+- Follow-up UI correction: a member who previously replied can reopen the same story and retrieve only their own private replies; the story owner continues to see the complete private reply list. This uses the existing owner-or-sender RPC authorization and does not broaden visibility to other viewers.
