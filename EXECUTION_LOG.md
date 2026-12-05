@@ -704,3 +704,9 @@ Checked the latest four runs after Build #771:
 - Preserved the existing owner-only actions and privacy-filtered data loading; this changes accessibility semantics only.
 - Source commits: `d9e72f679aa295c600aa3d1c733c6ae40770a289`, `30f5e21ef05baad7f9035c39a8ca20039d0bb187`; README update: `b106b98079a83b91e5bbb2704efc62fc0d54d5cb`.
 - **Verification status:** source-only; TalkBack traversal and Compose UI execution remain pending.
+
+
+### Actions runner status — Builds #1248 and #1250
+
+- Build #1248 / run `47542355831` for source commit `30c67e8a4362d86f132d5905ffb97fed720bb381` and Build #1250 / run `47542443679` for source commit `30f5e21ef05baad7f9035c39a8ca20039d0bb187` both failed before runner allocation.
+- Both job records report `runner_id=0`, no runner name and zero steps. No Gradle build or Compose instrumentation test ran; neither failure provides a source compilation result.
