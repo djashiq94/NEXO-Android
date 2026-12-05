@@ -642,7 +642,7 @@ object PostsRepository {
             NexoSupabase.client.postgrest.rpc(
                 function = "nexo_posts_get_comment_reaction_summaries",
                 parameters = buildJsonObject {
-                    put("p_comment_ids", JsonArray(commentIds.map(::JsonPrimitive)))
+                    put("p_comment_ids", JsonArray(commentIds.map { JsonPrimitive(it) }))
                 }
             ).decodeList<NexoPostCommentReactionResult>()
         } catch (cancelled: CancellationException) {
