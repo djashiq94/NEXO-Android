@@ -33,6 +33,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -119,7 +121,10 @@ fun NexoMediaViewer(
                     }
                     if (imageLoading && !imageError) {
                         CircularProgressIndicator(
-                            modifier = Modifier.align(Alignment.Center),
+                            modifier = Modifier.align(Alignment.Center).semantics {
+                                contentDescription = "Loading image"
+                                progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+                            },
                             color = Color.White
                         )
                     }
@@ -167,7 +172,10 @@ fun NexoMediaViewer(
                     }
                     if (!videoReady && !videoError) {
                         CircularProgressIndicator(
-                            modifier = Modifier.align(Alignment.Center),
+                            modifier = Modifier.align(Alignment.Center).semantics {
+                                contentDescription = "Loading video"
+                                progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+                            },
                             color = Color.White
                         )
                     }
