@@ -196,12 +196,12 @@ if ! env -u GH_TOKEN -u GITHUB_TOKEN gh auth status --hostname github.com >/dev/
   echo "Run bash ci/sync-debug-signing-key.sh to complete the one-time setup." >&2
   exit 1
 fi
-if ! env -u GH_TOKEN -u GITHUB_TOKEN gh secret list --repo "$REPO" --app actions --json name --jq '.[].name' | grep -Fxq "NEXO_DEBUG_KEYSTORE_BASE64"; then
+if ! env -u GH_TOKEN -u GITHUB_TOKEN gh secret list --repo "$REPO" --app actions | awk 'NR > 1 {print $1}' | grep -Fxq "NEXO_DEBUG_KEYSTORE_BASE64"; then
   echo "GitHub Actions signing secret NEXO_DEBUG_KEYSTORE_BASE64 is missing." >&2
   echo "Run ci/sync-debug-signing-key.sh before publishing this release." >&2
   exit 1
 fi
-if ! env -u GH_TOKEN -u GITHUB_TOKEN gh secret list --user --app codespaces --json name --jq '.[].name' | grep -Fxq "NEXO_DEBUG_KEYSTORE_BASE64"; then
+if ! env -u GH_TOKEN -u GITHUB_TOKEN gh secret list --user --app codespaces | awk 'NR > 1 {print $1}' | grep -Fxq "NEXO_DEBUG_KEYSTORE_BASE64"; then
   echo "The restricted Codespaces signing secret NEXO_DEBUG_KEYSTORE_BASE64 is missing." >&2
   echo "Run ci/sync-debug-signing-key.sh before publishing this release." >&2
   exit 1
