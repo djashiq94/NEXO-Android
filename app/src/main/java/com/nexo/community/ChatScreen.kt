@@ -492,7 +492,7 @@ private fun MessageGalleryItem(
         }
         NexoTextButton(onClick = onOpen, enabled = signedUrl != null) { Text("Open") }
     }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    NexoDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 @Composable
@@ -2235,7 +2235,7 @@ fun ChatScreen(
             }
         }
 
-        HorizontalDivider()
+        NexoDivider()
 
         Box(
             modifier = Modifier
@@ -2425,14 +2425,12 @@ fun ChatScreen(
                                             fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
                                         )
                                     } else if (message.messageType == "post_share") {
-                                        Card(
+                                        NexoSurfaceCard(
                                             modifier = Modifier.fillMaxWidth().clickable {
                                                 if (sharedPostPreview != null) sharedPostId?.let(onOpenPost)
                                             },
-                                            colors = CardDefaults.cardColors(
-                                                containerColor = if (isMine) Color.White.copy(alpha = 0.12f)
-                                                else MaterialTheme.colorScheme.surfaceVariant
-                                            )
+                                            containerColor = if (isMine) Color.White.copy(alpha = 0.12f)
+                                            else MaterialTheme.colorScheme.surfaceVariant
                                         ) {
                                             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                                 Text(
@@ -2862,7 +2860,7 @@ fun ChatScreen(
             }
         }
 
-        HorizontalDivider()
+        NexoDivider()
 
         if (typingUsers.isNotEmpty()) {
             val typingCount = typingUsers.size
@@ -3167,7 +3165,8 @@ fun ChatScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(Modifier.height(8.dp))
-                    Button(
+                    NexoPrimaryButton(
+                        text = "Create album",
                         onClick = {
                             scope.launch {
                                 isCreatingAlbum = true
@@ -3180,12 +3179,10 @@ fun ChatScreen(
                                 isCreatingAlbum = false
                             }
                         },
-                        enabled = albumTitleDraft.isNotBlank() && !isCreatingAlbum
-                    ) {
-                        if (isCreatingAlbum) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        else Text("Create album")
-                    }
-                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                        enabled = albumTitleDraft.isNotBlank() && !isCreatingAlbum,
+                        loading = isCreatingAlbum
+                    )
+                    NexoDivider(Modifier.padding(vertical = 8.dp))
                     when {
                         isLoadingAlbums -> Box(Modifier.fillMaxWidth().height(90.dp), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator()
@@ -3251,14 +3248,13 @@ fun ChatScreen(
                             }
                         }
                     }
-                    Button(
+                    NexoPrimaryButton(
+                        text = "Add photos or videos",
                         onClick = { albumMediaPicker.launch(arrayOf("image/*", "video/mp4")) },
                         enabled = !isUploadingAlbumItem,
+                        loading = isUploadingAlbumItem,
                         modifier = Modifier.fillMaxWidth()
-                    ) {
-                        if (isUploadingAlbumItem) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        else Text("Add photos or videos")
-                    }
+                    )
                 }
             },
             confirmButton = { NexoTextButton(onClick = { showAlbumItemsDialog = false }) { Text("Close") } }
@@ -3741,7 +3737,8 @@ fun ChatScreen(
                 )
             },
             confirmButton = {
-                Button(
+                NexoPrimaryButton(
+                    text = "Accept",
                     onClick = {
                         requestCallAccess(
                             action = "join",
@@ -3749,7 +3746,7 @@ fun ChatScreen(
                             callId = call.id
                         )
                     }
-                ) { Text("Accept") }
+                )
             },
             dismissButton = {
                 NexoTextButton(
