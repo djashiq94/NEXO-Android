@@ -11,6 +11,8 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -456,6 +458,44 @@ fun NexoSurfaceCard(
         elevation = CardDefaults.cardElevation(defaultElevation = elevation),
         content = content
     )
+}
+
+/**
+ * Responsive two-pane surface. On compact screens, the secondary content is
+ * stacked first to preserve the existing profile reading order; on wide
+ * screens it becomes a side panel beside the primary content.
+ */
+@Composable
+fun NexoAdaptiveTwoPane(
+    modifier: Modifier = Modifier,
+    breakpoint: Dp = 840.dp,
+    primaryWeight: Float = 1.65f,
+    secondaryWeight: Float = 1f,
+    primary: @Composable () -> Unit,
+    secondary: @Composable () -> Unit
+) {
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        if (maxWidth >= breakpoint) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(NexoSpacing.lg),
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(modifier = Modifier.weight(primaryWeight)) {
+                    primary()
+                }
+                Column(modifier = Modifier.weight(secondaryWeight)) {
+                    secondary()
+                }
+            }
+        } else {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                secondary()
+                Spacer(Modifier.height(NexoSpacing.md))
+                primary()
+            }
+        }
+    }
 }
 
 /** Consistent section heading with an optional contextual action. */
