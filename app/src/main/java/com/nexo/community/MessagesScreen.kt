@@ -252,7 +252,7 @@ fun MessagesScreen(
             }
         )
 
-        HorizontalDivider()
+        NexoDivider()
 
         val incomingRequests = requests.filter { it.direction == "incoming" && it.status == "pending" }
         val outgoingRequests = requests.filter { it.direction == "outgoing" && it.status == "pending" }
@@ -265,8 +265,8 @@ fun MessagesScreen(
                 if (incomingRequests.isNotEmpty()) {
                     Text("Message requests (${incomingRequests.size})", fontWeight = FontWeight.Bold)
                     incomingRequests.forEach { request ->
-                        Card(modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(NexoSpacing.md), verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)) {
                                 Text(
                                     request.requesterName?.takeIf { it.isNotBlank() } ?: "NEXO member",
                                     fontWeight = FontWeight.SemiBold
@@ -276,33 +276,39 @@ fun MessagesScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Button(onClick = {
-                                        scope.launch {
-                                            val response = MessagingRepository.respondToMessageRequest(request.requestId, true)
-                                            if (response.success) {
-                                                refreshInbox()
-                                                onOpenConversation(
-                                                    NexoConversationSummary(
-                                                        conversationId = request.conversationId,
-                                                        conversationType = "direct",
-                                                        otherUserId = request.requesterId,
-                                                        otherUserName = request.requesterName?.takeIf { it.isNotBlank() } ?: "NEXO member",
-                                                        otherUserPhoto = request.requesterPhotoUrl
+                                Row(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
+                                    NexoPrimaryButton(
+                                        text = "Accept",
+                                        onClick = {
+                                            scope.launch {
+                                                val response = MessagingRepository.respondToMessageRequest(request.requestId, true)
+                                                if (response.success) {
+                                                    refreshInbox()
+                                                    onOpenConversation(
+                                                        NexoConversationSummary(
+                                                            conversationId = request.conversationId,
+                                                            conversationType = "direct",
+                                                            otherUserId = request.requesterId,
+                                                            otherUserName = request.requesterName?.takeIf { it.isNotBlank() } ?: "NEXO member",
+                                                            otherUserPhoto = request.requesterPhotoUrl
+                                                        )
                                                     )
-                                                )
-                                            } else {
-                                                errorMessage = response.error ?: "Unable to accept request."
+                                                } else {
+                                                    errorMessage = response.error ?: "Unable to accept request."
+                                                }
                                             }
                                         }
-                                    }) { Text("Accept") }
-                                    OutlinedButton(onClick = {
-                                        scope.launch {
-                                            val response = MessagingRepository.respondToMessageRequest(request.requestId, false)
-                                            if (response.success) refreshInbox()
-                                            else errorMessage = response.error ?: "Unable to decline request."
+                                    )
+                                    NexoOutlinedActionButton(
+                                        text = "Decline",
+                                        onClick = {
+                                            scope.launch {
+                                                val response = MessagingRepository.respondToMessageRequest(request.requestId, false)
+                                                if (response.success) refreshInbox()
+                                                else errorMessage = response.error ?: "Unable to decline request."
+                                            }
                                         }
-                                    }) { Text("Decline") }
+                                    )
                                 }
                             }
                         }
