@@ -61,7 +61,7 @@ fun NexoStoriesStrip(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("Stories", fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            TextButton(onClick = onCreateStory) {
+            NexoTextButton(onClick = onCreateStory) {
                 Icon(Icons.Default.Add, contentDescription = null)
                 Spacer(Modifier.width(3.dp))
                 Text("Add story")
@@ -351,7 +351,7 @@ fun NexoStoryCreateDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            NexoTextButton(
                 enabled = !saving && (selectedMedia != null || caption.isNotBlank()),
                 onClick = {
                     scope.launch {
@@ -373,7 +373,7 @@ fun NexoStoryCreateDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !saving) { Text("Cancel") }
+            NexoTextButton(onClick = onDismiss, enabled = !saving) { Text("Cancel") }
         }
     )
 }
@@ -487,7 +487,7 @@ fun NexoStoryViewerDialog(
                                         tint = Color.White,
                                         modifier = Modifier.size(64.dp)
                                     )
-                                    TextButton(onClick = {
+                                    NexoTextButton(onClick = {
                                         runCatching {
                                             context.startActivity(
                                                 Intent(Intent.ACTION_VIEW).apply {
@@ -554,7 +554,7 @@ fun NexoStoryViewerDialog(
             title = { Text("Delete this story?") },
             text = { Text("This story will disappear for everyone. Its private media will be removed by the cleanup worker.") },
             confirmButton = {
-                TextButton(
+                NexoTextButton(
                     enabled = !deleting,
                     onClick = {
                         scope.launch {
@@ -577,7 +577,7 @@ fun NexoStoryViewerDialog(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = false }, enabled = !deleting) { Text("Cancel") }
+                NexoTextButton(onClick = { confirmDelete = false }, enabled = !deleting) { Text("Cancel") }
             }
         )
     }
