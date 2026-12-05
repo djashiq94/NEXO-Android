@@ -184,7 +184,7 @@ jobs:
         run: |
           set -euo pipefail
           VERSION_DAY="$(date -u +%Y%m%d)"
-          VERSION_CODE="$((10#${VERSION_DAY} * 100 + GITHUB_RUN_NUMBER % 100))"
+          VERSION_CODE="$((10#${VERSION_DAY} * 100 + GITHUB_RUN_NUMBER))"
           if (( VERSION_CODE <= 0 || VERSION_CODE > 2100000000 )); then
             echo "Calculated Android version code is outside the supported range: $VERSION_CODE" >&2
             exit 1
