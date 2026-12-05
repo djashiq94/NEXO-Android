@@ -7,7 +7,7 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source/test implementation commit: 17f89c141df1843c81ccc9cf7530bbf05dbee6f4
+- Latest source/test implementation commit: e1b969381dacf6457258b3d37fa27ba435f751a2
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
 - Latest feature schema audit/documentation commit: 296f18f6cd038695f6f106bcb857f0e417e1978e
 - Latest README-only update: see the latest dated implementation log below.
@@ -468,7 +468,7 @@ These instructions are mandatory for every chat and every development session.
 
 ### Repository scan
 
-- Recursive main-branch tree: 200 tracked files (238 tree entries including directories); the tree response was not truncated.
+- Recursive main-branch tree: 201 tracked files (239 tree entries including directories); the tree response was not truncated.
 - Android Kotlin modules include AuthScreen, MainActivity, LiveFeedScreen, PostsRepository, StoriesComponents/Repository, NexoShortVideoScreen/Repository, Profile/OtherUserProfile screens and repositories, Friends/Discover, Groups, Channels, Messages, Chat, MessagingRepository, CallRepository, PresenceRepository, Notifications, Settings, Privacy and Diagnostics.
 - Backend functions present: nexo-app-update-publisher, nexo-call-cleanup-worker, nexo-call-session, nexo-message-expiry-worker, nexo-push-worker, nexo-realtimekit-webhook and nexo-stories-expiry-worker.
 - SQL migration files in repository: 90.
@@ -476,7 +476,7 @@ These instructions are mandatory for every chat and every development session.
 - A 5 December 2026 Supabase Security Advisor snapshot reported 40 RLS-enabled/no-policy tables (INFO), 195 authenticated-callable SECURITY DEFINER RPCs (WARN) and leaked-password protection disabled (WARN). The E2EE tables were separately confirmed default-denied for direct client table privileges; function/table findings require per-object review rather than blanket grants or blanket revocation.
 - No dedicated Android source modules or first-class public tables for Pages, Marketplace or Events were found in this scan.
 - The live post/story/chat schema still lacks dedicated contracts for scheduled posts, tags/mentions/check-ins, nested comments, comment reactions/media, story reactions/replies/viewer lists, group polls and expiring location pins. See [FEATURE_SCHEMA_GAPS.md](docs/FEATURE_SCHEMA_GAPS.md); do not implement these as client-only placeholders.
-- Tracked Android test source now contains 20 shared design-system Compose tests, 6 profile Compose tests, 2 story Compose tests, 4 MFA JVM tests, 3 accessibility contrast JVM tests, 6 optimistic-feed JVM tests, 5 Reel-validation JVM tests, 6 sticker-catalog JVM tests and 6 Reel publish-lifecycle JVM tests: **58 methods across 9 Android test classes**. Tracked Supabase tests include the security integration test, rollback-only SQL invariants and the opt-in two-account social/messaging suite. These source tests have not run in CI because the GitHub runner fails before workflow steps.
+- Tracked Android test source now contains 20 shared design-system Compose tests, 6 profile Compose tests, 2 story Compose tests, 4 MFA JVM tests, 3 accessibility contrast JVM tests, 6 optimistic-feed JVM tests, 5 Reel-validation JVM tests, 6 sticker-catalog JVM tests, 6 Reel publish-lifecycle JVM tests and 4 expected-event timeout JVM tests: **62 methods across 10 Android test classes**. Tracked Supabase tests include the security integration test, rollback-only SQL invariants and the opt-in two-account social/messaging suite. These source tests have not run in CI because the GitHub runner fails before workflow steps.
 
 ### Latest verified build
 
@@ -566,6 +566,18 @@ Keep these unchecked until the owner or a designated tester actually exercises t
 - Removed stale Android Toast/Material button imports from the short-video dialog file.
 
 **Commits:** Reel lifecycle coordinator `4b16ded07e5fb2473cdebe6c1e5803338d7f599d`; preserve original error during failed cleanup `7f7cee9840bad5158ea7d4f47093d088c29147cd`; six lifecycle tests `90fb9dd56244bef8598b2fc3d75ef1ede061e7a4`; short-video status feedback `abb9539066937591449acf5ca4160bdb91bb56c7`; cancellation-safe comment/share/report flows `17f89c141df1843c81ccc9cf7530bbf05dbee6f4`.
+
+
+### 5 December 2026 — Messaging diagnostics and notification writer regression
+
+- Identified a race in `NexoDiagnostics.expect()`: the delayed timeout callback unconditionally recorded `expected_event_missing`, even when `received()` had already removed that exact expectation and a queued callback was concurrently running.
+- Added `removeExpectedTimeoutIfCurrent`: the timeout records a missing event only when the identical Runnable is still registered. Expected-event registration, receipt, cancellation and clearing now synchronize registry mutations on the same pending-expectation map.
+- Added four JVM tests for active timeout removal, event received before timeout, stale timeout after replacement expectation and idempotent timeout handling. This prevents a false-positive diagnostic in typing/presence/call flows; it does not change realtime channel behavior.
+- Investigated the previously reported `nexo_notifications_record(... integer ...)` message-send error. The checked-in compatibility migration `20261203055617_nexo_notification_integer_priority_compatibility.sql` is present and the live migration ledger reports version `20261203055617` applied. Live SQL inspection confirms both integer- and smallint-priority overloads exist, neither is executable by `anon` or `authenticated`, and the message insert trigger calls the internal notification writer. No production SQL change was required.
+- Added a rollback-only invariant to `supabase/tests/security_invariants.sql` to require both overloads, require them not to be client-callable and require the message trigger to keep invoking the writer.
+- Short-video dialog follow-up from the previous segment is source-verified: all three Toast calls are gone; no `LocalContext` reference remains in that file. Its comment/share/report flows use cancellation-safe `finally` loading resets.
+
+**Commits:** notification signature regression invariant `cbe1574380bd77f6215ad8bb492674f040efb9a8`; timeout registry race fix `1c1687ecb93473b7b189630d257613a8927a5b4b`; timeout JVM tests `6af8afc0b0d56d856a8f7d164db0cdc98eb538fb`; consistent pending-map lock `e1b969381dacf6457258b3d37fa27ba435f751a2`.
 
 ### Verification boundary
 
