@@ -216,35 +216,40 @@ fun NexoReelCreatorDialog(
                             val video = withContext(Dispatchers.IO) {
                                 readSelectedReel(context, videoUri)
                             }
-                            draftId = PostsRepository.createPostDraft(
+                            val createdDraftId = PostsRepository.createPostDraft(
                                 content = reelCaption,
                                 visibility = reelVisibility
                             ).getOrThrow()
+                            draftId = createdDraftId
 
                             PostsRepository.uploadPostAttachment(
-                                postId = draftId,
+                                postId = createdDraftId,
                                 originalFileName = video.fileName,
                                 mimeType = "video/mp4",
                                 bytes = video.bytes,
                                 sortOrder = 0
                             ).getOrThrow()
 
-                            check(PostsRepository.publishPostDraft(draftId).getOrThrow()) {
+                            check(PostsRepository.publishPostDraft(createdDraftId).getOrThrow()) {
                                 "The Reel could not be published. Please try again."
                             }
                             published = true
                             onPublished()
                             onDismiss()
                         } catch (cancelled: CancellationException) {
-                            if (draftId != null && !published) {
-                                withContext(NonCancellable) {
-                                    PostsRepository.discardPostDraft(draftId)
+                            if (!published) {
+                                draftId?.let { createdDraftId ->
+                                    withContext(NonCancellable) {
+                                        PostsRepository.discardPostDraft(createdDraftId)
+                                    }
                                 }
                             }
                             throw cancelled
                         } catch (exception: Exception) {
-                            if (draftId != null && !published) {
-                                PostsRepository.discardPostDraft(draftId)
+                            if (!published) {
+                                draftId?.let { createdDraftId ->
+                                    PostsRepository.discardPostDraft(createdDraftId)
+                                }
                             }
                             errorMessage = exception.message?.takeIf { it.isNotBlank() }
                                 ?: "The Reel could not be published. Please try again."
