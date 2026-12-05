@@ -696,3 +696,11 @@ Checked the latest four runs after Build #771:
 - This complements the JVM boundary tests for 559/560/561dp and 839/840/841dp and verifies the Compose component consumes the tested posture/breakpoint helper.
 - Source commits: `466592d32a8441bfb0ae470ff39a22a4b8d811fe`, `30c67e8a4362d86f132d5905ffb97fed720bb381`; README update: `1029303cdd34a76add2ba87749f035424cf5a7e1`.
 - Updated the design-system instrumentation test count to 22. **Verification status:** test source only; Android emulator execution remains pending.
+
+
+### 5 December 2026 — Profile card TalkBack actions
+
+- Added explicit Button roles and click labels to profile album cards and Featured profile cards. The labels announce the destination/action rather than relying on decorative image content.
+- Preserved the existing owner-only actions and privacy-filtered data loading; this changes accessibility semantics only.
+- Source commits: `d9e72f679aa295c600aa3d1c733c6ae40770a289`, `30f5e21ef05baad7f9035c39a8ca20039d0bb187`; README update: `b106b98079a83b91e5bbb2704efc62fc0d54d5cb`.
+- **Verification status:** source-only; TalkBack traversal and Compose UI execution remain pending.
