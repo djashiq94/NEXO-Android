@@ -419,3 +419,114 @@ internal fun NexoShortVideoReportDialog(
         }
     )
 }
+
+
+@Composable
+internal fun NexoCommentReportDialog(
+    comment: NexoPostComment,
+    onDismiss: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var reason by remember(comment.commentId) { mutableStateOf("spam") }
+    var details by remember(comment.commentId) { mutableStateOf("") }
+    var reasonMenu by remember(comment.commentId) { mutableStateOf(false) }
+    var isSending by remember(comment.commentId) { mutableStateOf(false) }
+    var errorMessage by remember(comment.commentId) { mutableStateOf<String?>(null) }
+    var statusMessage by remember(comment.commentId) { mutableStateOf<String?>(null) }
+
+    val reasons = listOf(
+        "spam" to "Spam or misleading",
+        "harassment" to "Harassment or bullying",
+        "hate" to "Hate or discrimination",
+        "violence" to "Violence or dangerous content",
+        "sexual_content" to "Sexual content",
+        "scam" to "Scam or fraud",
+        "misinformation" to "Misinformation",
+        "other" to "Other"
+    )
+
+    AlertDialog(
+        onDismissRequest = { if (!isSending) onDismiss() },
+        title = { Text("Report comment") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("Reports are private and reviewed by NEXO moderators.")
+                NexoOutlinedActionButton(
+                    text = reasons.first { it.first == reason }.second,
+                    onClick = { reasonMenu = true },
+                    enabled = !isSending && statusMessage == null
+                )
+                DropdownMenu(expanded = reasonMenu, onDismissRequest = { reasonMenu = false }) {
+                    reasons.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option.second) },
+                            onClick = { reason = option.first; reasonMenu = false }
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = details,
+                    onValueChange = { details = it.take(1000) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Additional details (optional)") },
+                    minLines = 2,
+                    maxLines = 4,
+                    enabled = !isSending && statusMessage == null
+                )
+                errorMessage?.let {
+                    Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error)
+                }
+                statusMessage?.let {
+                    Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.primary)
+                }
+            }
+        },
+        confirmButton = {
+            NexoTextButton(
+                enabled = !isSending && (statusMessage != null || errorMessage == null),
+                onClick = {
+                    if (statusMessage != null) {
+                        onDismiss()
+                    } else {
+                        scope.launch {
+                            isSending = true
+                            errorMessage = null
+                            try {
+                                val result = PostsRepository.submitCommentReport(
+                                    commentId = comment.commentId,
+                                    reason = reason,
+                                    details = details
+                                )
+                                if (result.isSuccess) {
+                                    statusMessage = "Report submitted. Thank you. You can close this dialog."
+                                } else {
+                                    errorMessage = if (result.exceptionOrNull()?.message.orEmpty()
+                                            .contains("already reported", true)
+                                    ) {
+                                        "You've already reported this comment."
+                                    } else {
+                                        result.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
+                                            ?: "Your report couldn't be submitted. Please try again."
+                                    }
+                                }
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (exception: Exception) {
+                                errorMessage = exception.message?.takeIf { it.isNotBlank() }
+                                    ?: "Your report couldn't be submitted. Please try again."
+                            } finally {
+                                isSending = false
+                            }
+                        }
+                    }
+                }
+            ) {
+                if (isSending) CircularProgressIndicator(Modifier.height(18.dp), strokeWidth = 2.dp)
+                else Text(if (statusMessage != null) "Close" else "Submit report")
+            }
+        },
+        dismissButton = {
+            NexoTextButton(onClick = onDismiss, enabled = !isSending) { Text("Cancel") }
+        }
+    )
+}
