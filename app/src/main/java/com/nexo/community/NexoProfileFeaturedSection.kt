@@ -94,7 +94,7 @@ fun NexoProfileFeaturedSection(
             title = { Text("Featured post") },
             text = { Text(post.summary.orEmpty().ifBlank { "This post has no text." }) },
             confirmButton = {
-                NexoNexoTextButton(onClick = { selectedPost = null }) { Text("Close") }
+                NexoTextButton(onClick = { selectedPost = null }) { Text("Close") }
             }
         )
     }
@@ -116,7 +116,7 @@ fun NexoProfileFeaturedSection(
                 )
             }
             if (isOwnProfile) {
-                NexoNexoTextButton(onClick = {
+                NexoTextButton(onClick = {
                     isManaging = true
                     errorMessage = null
                     scope.launch { refreshCandidates() }
@@ -129,7 +129,7 @@ fun NexoProfileFeaturedSection(
                 CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
             }
         } else if (featuredItems.isEmpty()) {
-            Card(Modifier.fillMaxWidth()) {
+            NexoSurfaceCard(Modifier.fillMaxWidth()) {
                 Column(
                     Modifier.fillMaxWidth().padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -141,10 +141,13 @@ fun NexoProfileFeaturedSection(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if (isOwnProfile) {
-                        OutlinedButton(onClick = {
-                            isManaging = true
-                            scope.launch { refreshCandidates() }
-                        }) { Text("Add featured items") }
+                        NexoOutlinedActionButton(
+                            text = "Add featured items",
+                            onClick = {
+                                isManaging = true
+                                scope.launch { refreshCandidates() }
+                            }
+                        )
                     }
                 }
             }
@@ -154,7 +157,7 @@ fun NexoProfileFeaturedSection(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 featuredItems.forEach { item ->
-                    Card(
+                    NexoSurfaceCard(
                         modifier = Modifier.width(164.dp).height(198.dp).clickable {
                             when (item.itemType) {
                                 "photo", "album" -> selectedMedia = item.asViewerMedia()
@@ -232,7 +235,7 @@ fun NexoProfileFeaturedSection(
                         Text("Nothing featured yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     featuredItems.forEachIndexed { index, item ->
-                        Card(Modifier.fillMaxWidth()) {
+                        NexoSurfaceCard(Modifier.fillMaxWidth()) {
                             Column(Modifier.fillMaxWidth().padding(9.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(
                                     "${item.itemType.replaceFirstChar { it.uppercase() }} · ${item.title}",
@@ -240,7 +243,7 @@ fun NexoProfileFeaturedSection(
                                     maxLines = 1
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    NexoNexoTextButton(
+                                    NexoTextButton(
                                         enabled = index > 0,
                                         onClick = {
                                             scope.launch {
@@ -255,7 +258,7 @@ fun NexoProfileFeaturedSection(
                                             }
                                         }
                                     ) { Text("Move up") }
-                                    NexoNexoTextButton(
+                                    NexoTextButton(
                                         enabled = index < featuredItems.lastIndex,
                                         onClick = {
                                             scope.launch {
@@ -270,7 +273,7 @@ fun NexoProfileFeaturedSection(
                                             }
                                         }
                                     ) { Text("Move down") }
-                                    NexoNexoTextButton(onClick = {
+                                    NexoTextButton(onClick = {
                                         scope.launch {
                                             val id = item.featuredId
                                             if (id != null) {
@@ -327,7 +330,7 @@ fun NexoProfileFeaturedSection(
                                         maxLines = 2
                                     )
                                 }
-                                NexoNexoTextButton(
+                                NexoTextButton(
                                     enabled = featuredItems.size < 6,
                                     onClick = {
                                         scope.launch {
@@ -349,7 +352,7 @@ fun NexoProfileFeaturedSection(
                 }
             },
             confirmButton = {
-                NexoNexoTextButton(onClick = { isManaging = false }) { Text("Done") }
+                NexoTextButton(onClick = { isManaging = false }) { Text("Done") }
             }
         )
     }
