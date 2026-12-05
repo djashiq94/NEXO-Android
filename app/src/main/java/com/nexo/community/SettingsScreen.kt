@@ -245,7 +245,7 @@ fun SettingsScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showAboutDialog = false }) { Text("Close") }
+                NexoTextButton(onClick = { showAboutDialog = false }) { Text("Close") }
             }
         )
     }
@@ -281,7 +281,7 @@ fun SettingsScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
+                NexoTextButton(onClick = {
                     val actionId = NexoDiagnostics.beginAction("Diagnostics", "Copy report")
                     clipboardManager.setText(AnnotatedString(diagnosticText))
                     NexoDiagnostics.actionResult(actionId, "completed", "clipboard_copy_requested=true")
@@ -289,18 +289,18 @@ fun SettingsScreen(
             },
             dismissButton = {
                 Row {
-                    TextButton(onClick = {
+                    NexoTextButton(onClick = {
                         val actionId = NexoDiagnostics.beginAction("Diagnostics", "Clear report")
                         CallDiagnostics.clear()
                         NexoDiagnostics.actionResult(actionId, "completed")
                         diagnosticText = CallDiagnostics.exportText()
                     }) { Text("Clear") }
-                    TextButton(onClick = {
+                    NexoTextButton(onClick = {
                         val actionId = NexoDiagnostics.beginAction("Diagnostics", "Refresh report")
                         diagnosticText = CallDiagnostics.exportText()
                         NexoDiagnostics.actionResult(actionId, "completed", "event_count=${NexoDiagnostics.snapshot().size}")
                     }) { Text("Refresh") }
-                    TextButton(onClick = {
+                    NexoTextButton(onClick = {
                         showCallDiagnostics = false
                     }) { Text("Close") }
                 }
@@ -332,7 +332,7 @@ fun SettingsScreen(
                                     }
                                 }
                                 if (account.slotId != NexoSupabase.activeAccountSlotId()) {
-                                    TextButton(onClick = { onSwitchAccount(account.slotId) }) { Text("Switch") }
+                                    NexoTextButton(onClick = { onSwitchAccount(account.slotId) }) { Text("Switch") }
                                 }
                                 IconButton(onClick = { accountToRemove = account }) {
                                     Icon(Icons.Default.DeleteOutline, contentDescription = "Remove saved account", tint = MaterialTheme.colorScheme.error)
@@ -348,7 +348,7 @@ fun SettingsScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showAccountSwitcherDialog = false }) { Text("Done") }
+                NexoTextButton(onClick = { showAccountSwitcherDialog = false }) { Text("Done") }
             }
         )
     }
@@ -359,12 +359,12 @@ fun SettingsScreen(
             title = { Text("Remove saved account?") },
             text = { Text("This removes the encrypted sign-in session from this device. The NEXO account and its content will not be deleted.") },
             confirmButton = {
-                TextButton(onClick = {
+                NexoTextButton(onClick = {
                     accountToRemove = null
                     onRemoveAccount(account.slotId)
                 }) { Text("Remove account", color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { accountToRemove = null }) { Text("Cancel") } }
+            dismissButton = { NexoTextButton(onClick = { accountToRemove = null }) { Text("Cancel") } }
         )
     }
 
@@ -391,7 +391,7 @@ fun SettingsScreen(
                 )
             },
             confirmButton = {
-                TextButton(
+                NexoTextButton(
                     onClick = {
                         showLogoutDialog = false
                         onLogout()
@@ -412,7 +412,7 @@ fun SettingsScreen(
                 }
             },
             dismissButton = {
-                TextButton(
+                NexoTextButton(
                     onClick = {
                         showLogoutDialog = false
                     },
@@ -434,7 +434,7 @@ fun SettingsScreen(
                 Text(logoutError)
             },
             confirmButton = {
-                TextButton(onClick = onDismissLogoutError) {
+                NexoTextButton(onClick = onDismissLogoutError) {
                     Text("OK")
                 }
             }
@@ -513,7 +513,7 @@ private fun NotificationPreferencesSection() {
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall
                 )
-                TextButton(onClick = { scope.launch { loadPreferences() } }) {
+                NexoTextButton(onClick = { scope.launch { loadPreferences() } }) {
                     Text("Try again")
                 }
             }
@@ -629,7 +629,7 @@ private fun NotificationPreferencesSection() {
                         modifier = Modifier.fillMaxWidth()
                     )
                     Text("Use 24-hour time and an IANA time zone. Quiet hours pause push alerts; in-app notifications remain in your inbox.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    TextButton(
+                    NexoTextButton(
                         enabled = !isSaving && quietStart.matches(Regex("^([01]?[0-9]|2[0-3]):[0-5][0-9]$")) && quietEnd.matches(Regex("^([01]?[0-9]|2[0-3]):[0-5][0-9]$")),
                         onClick = {
                             scope.launch {
@@ -826,9 +826,9 @@ private fun AppUpdateSection() {
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
+                NexoTextButton(onClick = {
                     confirmInstall = false
-                    val file = apkFile ?: return@TextButton
+                    val file = apkFile ?: return@NexoTextButton
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
                         !context.packageManager.canRequestPackageInstalls()
                     ) {
@@ -846,7 +846,7 @@ private fun AppUpdateSection() {
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmInstall = false }) {
+                NexoTextButton(onClick = { confirmInstall = false }) {
                     Text("Not now")
                 }
             }
