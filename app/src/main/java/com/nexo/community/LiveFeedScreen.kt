@@ -1576,7 +1576,12 @@ fun LivePostCard(
 
     if (commentDialog) {
         AlertDialog(
-            onDismissRequest = { if (!submittingComment) commentDialog = false },
+            onDismissRequest = {
+                if (!submittingComment) {
+                    commentDialog = false
+                    replyingToComment = null
+                }
+            },
             title = { Text("Comments (${post.commentCount})") },
             text = {
                 Column(
@@ -1762,7 +1767,10 @@ fun LivePostCard(
                 }
             },
             dismissButton = {
-                NexoTextButton(onClick = { commentDialog = false }, enabled = !submittingComment) { Text("Close") }
+                NexoTextButton(
+                    onClick = { commentDialog = false; replyingToComment = null },
+                    enabled = !submittingComment
+                ) { Text("Close") }
             }
         )
     }
