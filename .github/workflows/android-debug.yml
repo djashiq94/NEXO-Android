@@ -46,12 +46,6 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | sdkmanager --licenses
 
-      # Keep the Android debug certificate stable across ephemeral GitHub runners.
-      - name: Restore stable debug signing key
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: nexo-android-debug-signing-key-v1
 
       - name: Install Android packages
         run: |
@@ -61,6 +55,22 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '9.5.0'
+
+      - name: Restore the shared NEXO signing key
+        env:
+          NEXO_DEBUG_KEYSTORE_BASE64: ${{ secrets.NEXO_DEBUG_KEYSTORE_BASE64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${NEXO_DEBUG_KEYSTORE_BASE64:-}" ]]; then
+            echo "::error::NEXO_DEBUG_KEYSTORE_BASE64 is not configured. Run ci/sync-debug-signing-key.sh from the Codespace that created the currently installed APK."
+            exit 1
+          fi
+          mkdir -p "$HOME/.android"
+          printf '%s' "$NEXO_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"
+          chmod 600 "$HOME/.android/debug.keystore"
+          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
+          echo "The shared NEXO Android debug signing key is ready."
 
       - name: Set up Deno for Edge Function security tests
         uses: denoland/setup-deno@v2
@@ -168,13 +178,29 @@ jobs:
           print("All Android XML files are valid.")
           PY
 
+      - name: Calculate monotonic Android version code
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION_DAY="$(date -u +%Y%m%d)"
+          VERSION_CODE="$((10#${VERSION_DAY} * 100 + GITHUB_RUN_NUMBER % 100))"
+          if (( VERSION_CODE <= 0 || VERSION_CODE > 2100000000 )); then
+            echo "Calculated Android version code is outside the supported range: $VERSION_CODE" >&2
+            exit 1
+          fi
+          VERSION_NAME="0.2.3+$GITHUB_RUN_NUMBER"
+          echo "NEXO_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "NEXO_VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "NEXO version for this build: $VERSION_NAME (code $VERSION_CODE)"
+
       - name: Build APK with Kotlin diagnostics
         id: build
         continue-on-error: true
         shell: bash
         run: |
           set +e
-          gradle -p . -PnexoVersionCode="$GITHUB_RUN_NUMBER" -PnexoVersionName="0.2.3+$GITHUB_RUN_NUMBER" clean assembleDebug --stacktrace --info --console=plain 2>&1 | tee build-log.txt
+          gradle -p . -PnexoVersionCode="$NEXO_VERSION_CODE" -PnexoVersionName="$NEXO_VERSION_NAME" clean assembleDebug --stacktrace --info --console=plain 2>&1 | tee build-log.txt
           BUILD_STATUS=${PIPESTATUS[0]}
 
           echo "BUILD_STATUS=$BUILD_STATUS"
@@ -220,8 +246,8 @@ jobs:
         run: |
           set -euo pipefail
 
-          export VERSION_CODE="$GITHUB_RUN_NUMBER"
-          export VERSION_NAME="0.2.3+$GITHUB_RUN_NUMBER"
+          export VERSION_CODE="$NEXO_VERSION_CODE"
+          export VERSION_NAME="$NEXO_VERSION_NAME"
           export RELEASE_NOTES="$(git log -1 --pretty=%s | cut -c1-300)"
 
           python3 - <<'PY' > apk-variants.json
