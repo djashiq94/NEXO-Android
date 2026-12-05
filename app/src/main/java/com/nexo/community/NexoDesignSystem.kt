@@ -251,6 +251,68 @@ fun NexoListRowSkeleton(
     }
 }
 
+/** Feed-card skeleton matching the shared post layout without placeholder content. */
+@Composable
+fun NexoPostCardSkeleton(
+    modifier: Modifier = Modifier,
+    description: String = "Loading post",
+    showMedia: Boolean = true
+) {
+    NexoSurfaceCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics {
+                contentDescription = description
+                progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+            }
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(NexoSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
+            ) {
+                NexoSkeletonBlock(
+                    modifier = Modifier.size(44.dp),
+                    height = 44.dp,
+                    shape = CircleShape
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
+                ) {
+                    NexoSkeletonBlock(Modifier.fillMaxWidth(.48f), height = 14.dp)
+                    NexoSkeletonBlock(Modifier.fillMaxWidth(.3f), height = 10.dp)
+                }
+                NexoSkeletonBlock(Modifier.size(20.dp), height = 20.dp, shape = CircleShape)
+            }
+            NexoSkeletonBlock(Modifier.fillMaxWidth(), height = 14.dp)
+            NexoSkeletonBlock(Modifier.fillMaxWidth(.76f), height = 14.dp)
+            if (showMedia) {
+                NexoSkeletonBlock(
+                    modifier = Modifier.fillMaxWidth(),
+                    height = 176.dp,
+                    shape = MaterialTheme.shapes.medium
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
+            ) {
+                repeat(3) {
+                    NexoSkeletonBlock(
+                        modifier = Modifier.weight(1f),
+                        height = 28.dp
+                    )
+                }
+            }
+        }
+    }
+}
+
 /** Accessible placeholder used by image/video surfaces before media is ready. */
 @Composable
 fun NexoMediaLoadingPlaceholder(
