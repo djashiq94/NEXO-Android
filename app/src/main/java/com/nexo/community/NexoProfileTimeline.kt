@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -127,15 +126,7 @@ fun NexoProfileTimeline(
 
         if (isLoading && posts.isEmpty()) {
             NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(22.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.size(12.dp))
-                    Text("Loading posts…")
-                }
+                NexoLoadingState(message = "Loading posts…")
             }
         } else if (posts.isEmpty() && errorMessage == null) {
             NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
@@ -164,21 +155,11 @@ fun NexoProfileTimeline(
 
         errorMessage?.let { message ->
             NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(NexoSpacing.md),
-                    verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
-                ) {
-                    Text(
-                        message,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    NexoOutlinedActionButton(
-                        text = "Try again",
-                        onClick = { scope.launch { loadPosts(refresh = retryRefresh) } },
-                        enabled = !isLoading && !isLoadingMore
-                    )
-                }
+                NexoErrorState(
+                    message = message,
+                    onRetry = { scope.launch { loadPosts(refresh = retryRefresh) } },
+                    modifier = Modifier.padding(NexoSpacing.sm)
+                )
             }
         }
 
