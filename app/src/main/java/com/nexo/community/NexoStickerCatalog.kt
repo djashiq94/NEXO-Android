@@ -9,7 +9,7 @@ internal data class NexoStickerDefinition(
 internal val NEXO_STICKER_DEFINITIONS = listOf(
     NexoStickerDefinition("😀", "grinning smile happy", "Faces"),
     NexoStickerDefinition("😂", "laughing tears funny", "Faces"),
-    NexoStickerDefinition("🥰", "smiling hearts affection", "Faces"),
+    NexoStickerDefinition("🥰", "smiling hearts love affection", "Faces"),
     NexoStickerDefinition("😍", "heart eyes love", "Faces"),
     NexoStickerDefinition("😎", "cool sunglasses", "Faces"),
     NexoStickerDefinition("🤔", "thinking curious", "Faces"),
