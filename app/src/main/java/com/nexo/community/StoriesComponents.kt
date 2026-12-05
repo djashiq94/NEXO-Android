@@ -801,7 +801,7 @@ fun NexoStoryViewerDialog(
             title = { Text("Story viewers") },
             text = {
                 Column(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
                 ) {
                     if (storyViewers.isEmpty() && viewerLoading) {
