@@ -133,7 +133,7 @@ fun NexoProfileMediaGallery(
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -202,8 +202,8 @@ fun NexoProfileMediaGallery(
         errorMessage?.let { message ->
             NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.fillMaxWidth().padding(NexoSpacing.md),
+                    verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
                 ) {
                     Text(message, color = MaterialTheme.colorScheme.error)
                     NexoOutlinedActionButton(
