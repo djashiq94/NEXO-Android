@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -175,7 +176,10 @@ fun NexoProfileFeaturedSection(
             ) {
                 featuredItems.forEach { item ->
                     NexoSurfaceCard(
-                        modifier = Modifier.width(164.dp).height(198.dp).clickable {
+                        modifier = Modifier.width(164.dp).height(198.dp).clickable(
+                            onClickLabel = "Open featured ${item.title}",
+                            role = Role.Button
+                        ) {
                             when (item.itemType) {
                                 "photo", "album" -> selectedMedia = item.asViewerMedia()
                                 "post" -> selectedPost = item
