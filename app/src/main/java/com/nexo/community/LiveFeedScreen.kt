@@ -65,6 +65,44 @@ private data class SelectedPostMediaFile(
     val bytes: ByteArray
 )
 
+private data class SelectedCommentMediaFile(
+    val uri: Uri,
+    val fileName: String,
+    val mimeType: String,
+    val bytes: ByteArray
+)
+
+private fun readSelectedCommentMedia(context: android.content.Context, uri: Uri): SelectedCommentMediaFile {
+    val resolver = context.contentResolver
+    val mimeType = resolver.getType(uri)?.lowercase()
+        ?: throw IllegalArgumentException("The selected file type could not be identified.")
+    require(mimeType in setOf("image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4")) {
+        "Choose a JPG, PNG, WebP, GIF or MP4 file."
+    }
+    val fileName = resolver.query(
+        uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null
+    )?.use { cursor ->
+        if (cursor.moveToFirst()) {
+            cursor.getString(cursor.getColumnIndexOrThrow(android.provider.OpenableColumns.DISPLAY_NAME))
+        } else null
+    } ?: "comment-media"
+    val bytes = resolver.openInputStream(uri)?.use { input ->
+        val output = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        var total = 0
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            require(total <= 25 * 1024 * 1024) { "Comment media must be 25 MB or smaller." }
+            output.write(buffer, 0, count)
+        }
+        output.toByteArray()
+    } ?: throw IllegalArgumentException("The selected file could not be read.")
+    require(bytes.isNotEmpty()) { "The selected file is empty." }
+    return SelectedCommentMediaFile(uri, fileName, mimeType, bytes)
+}
+
 private fun readSelectedPostMedia(context: android.content.Context, uri: android.net.Uri): SelectedPostMediaFile {
     val resolver = context.contentResolver
     val mimeType = resolver.getType(uri)?.lowercase()
@@ -871,7 +909,7 @@ fun LivePostCard(
     onPreference: (String) -> Unit = {},
     onSnoozeMember: () -> Unit = {},
     onReact: (String) -> Unit,
-    onComment: suspend (String, String?) -> Result<Unit>,
+    onComment: suspend (String, String?, NexoCommentMediaUpload?) -> Result<Unit>,
     onEditComment: suspend (String, String) -> Result<Boolean>,
     onDeleteComment: suspend (String) -> Result<Boolean>,
     onEdit: suspend (String, String) -> Result<Boolean>,
@@ -932,6 +970,29 @@ fun LivePostCard(
     var selectedViewerMedia by remember(post.postId) { mutableStateOf<NexoPostAttachment?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    var selectedCommentMedia by remember(post.postId) { mutableStateOf<SelectedCommentMediaFile?>(null) }
+    var loadingCommentMedia by remember(post.postId) { mutableStateOf(false) }
+    val commentMediaPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                loadingCommentMedia = true
+                try {
+                    selectedCommentMedia = withContext(Dispatchers.IO) {
+                        readSelectedCommentMedia(context, uri)
+                    }
+                    commentsError = null
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (exception: Exception) {
+                    commentsError = exception.message ?: "The selected comment media could not be loaded."
+                } finally {
+                    loadingCommentMedia = false
+                }
+            }
+        }
+    }
 
     LaunchedEffect(post.authorId, post.profilePhotoUrl, isOwnPost) {
         authorPhotoUrl = null
@@ -1721,6 +1782,44 @@ fun LivePostCard(
                                     } else {
                                         Text(comment.body, style = MaterialTheme.typography.bodyMedium)
                                     }
+                                    comment.attachments.forEach { attachment ->
+                                        val mediaUrl = attachment.signedUrl
+                                        if (attachment.mediaType == "image" && !mediaUrl.isNullOrBlank()) {
+                                            SubcomposeAsyncImage(
+                                                model = mediaUrl,
+                                                contentDescription = "Comment attachment: ${attachment.fileName}",
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(max = 220.dp)
+                                                    .clip(RoundedCornerShape(12.dp)),
+                                                contentScale = ContentScale.Fit
+                                            )
+                                        } else if (attachment.mediaType == "video" && !mediaUrl.isNullOrBlank()) {
+                                            NexoOutlinedActionButton(
+                                                text = "Open video",
+                                                onClick = {
+                                                    try {
+                                                        context.startActivity(
+                                                            Intent(Intent.ACTION_VIEW, Uri.parse(mediaUrl)).apply {
+                                                                setDataAndType(Uri.parse(mediaUrl), attachment.mimeType)
+                                                            }
+                                                        )
+                                                    } catch (_: Exception) {
+                                                        commentsError = "No app is available to play this video."
+                                                    }
+                                                },
+                                                leadingIcon = {
+                                                    Icon(Icons.Default.PlayCircleOutline, contentDescription = null)
+                                                }
+                                            )
+                                        } else {
+                                            Text(
+                                                "Attachment temporarily unavailable",
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                style = MaterialTheme.typography.labelSmall
+                                            )
+                                        }
+                                    }
                                     Text(
                                         comment.createdAt.replace("T", " ").take(16),
                                         style = MaterialTheme.typography.labelSmall,
@@ -1797,6 +1896,61 @@ fun LivePostCard(
                             ) { Text("Cancel") }
                         }
                     }
+                    selectedCommentMedia?.let { media ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
+                        ) {
+                            if (media.mimeType.startsWith("image/")) {
+                                SubcomposeAsyncImage(
+                                    model = media.uri,
+                                    contentDescription = "Selected comment image preview",
+                                    modifier = Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)),
+                                    contentScale = ContentScale.Crop
+                                )
+                            } else {
+                                Icon(
+                                    Icons.Default.PlayCircleOutline,
+                                    contentDescription = "Selected video",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(36.dp)
+                                )
+                            }
+                            Text(
+                                media.fileName,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 2,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            IconButton(
+                                onClick = { selectedCommentMedia = null },
+                                enabled = !submittingComment,
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Icon(Icons.Default.Close, contentDescription = "Remove selected comment media")
+                            }
+                        }
+                    }
+                    NexoOutlinedActionButton(
+                        text = if (selectedCommentMedia == null) "Attach photo, GIF or video" else "Change attachment",
+                        onClick = {
+                            commentMediaPicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                            )
+                        },
+                        enabled = !submittingComment && !loadingCommentMedia,
+                        leadingIcon = {
+                            Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
+                        }
+                    )
+                    if (loadingCommentMedia) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(NexoSpacing.xs))
+                            Text("Preparing attachment…", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
                     OutlinedTextField(
                         value = commentDraft,
                         onValueChange = { commentDraft = it.take(2000) },
@@ -1804,22 +1958,31 @@ fun LivePostCard(
                         placeholder = { Text(if (replyingToComment == null) "Write a comment…" else "Write a reply…") },
                         minLines = 2,
                         maxLines = 4,
-                        enabled = !submittingComment
+                        enabled = !submittingComment && !loadingCommentMedia
                     )
                 }
             },
             confirmButton = {
                 NexoTextButton(
-                    enabled = commentDraft.isNotBlank() && !submittingComment,
+                    enabled = commentDraft.isNotBlank() && !submittingComment && !loadingCommentMedia,
                     onClick = {
                         val body = commentDraft
                         scope.launch {
                             submittingComment = true
                             commentsError = null
                             val replyTarget = replyingToComment
-                            val result = onComment(body, replyTarget?.commentId)
+                            val selected = selectedCommentMedia
+                            val upload = selected?.let {
+                                NexoCommentMediaUpload(
+                                    fileName = it.fileName,
+                                    mimeType = it.mimeType,
+                                    bytes = it.bytes
+                                )
+                            }
+                            val result = onComment(body, replyTarget?.commentId, upload)
                             if (result.isSuccess) {
                                 commentDraft = ""
+                                selectedCommentMedia = null
                                 replyingToComment = null
                                 val refreshed = PostsRepository.loadComments(post.postId)
                                 if (refreshed.isSuccess) comments = refreshed.getOrDefault(emptyList())
