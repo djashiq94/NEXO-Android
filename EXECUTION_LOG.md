@@ -520,3 +520,19 @@ Checked the latest four runs after Build #771:
 - Updated README and `docs/FEATURE_SCHEMA_GAPS.md`. **Verification pending:** live two-account viewer-list acceptance, notification delivery, current-main JVM/Compose tests and APK build. Sticker/overlay/media editing remain open.
 
 - Follow-up UI correction: a member who previously replied can reopen the same story and retrieve only their own private replies; the story owner continues to see the complete private reply list. This uses the existing owner-or-sender RPC authorization and does not broaden visibility to other viewers.
+
+
+## 5 December 2026 — Story Highlights planning and migration-history reconciliation
+
+### Completed investigation
+
+- Confirmed current Stories use the private nexo-story-media bucket, a 24-hour expires_at lifecycle, deleted_at soft deletion and a scheduled expiry worker that removes media before hard-deleting Story rows. The existing worker selects only expired/deleted Stories; permanent Highlight media must therefore use independent object paths and a separate cleanup queue.
+- Confirmed the current Story viewer supports text/image/video and post_share references. The first Highlight release should accept text/image/video only; post_share references are excluded because their source-post privacy can change independently.
+- Added docs/STORY_HIGHLIGHTS_DESIGN.md with the proposed collections/items schema, authenticated RPC surface, audience-intersection model, copied-media lifecycle, owner controls, profile UI, cleanup retry semantics and acceptance matrix.
+- Compared the connected Supabase migration inventory with the main-branch migration directory: 109 tracked SQL files versus 110 live migration records. 106 basenames match after timestamp normalization; three tracked filenames and four live records do not have exact basename counterparts. At least nexo_messaging_inbox_summaries and nexo_call_lifecycle_reliability have no exact tracked SQL source file. Several other mismatches are timestamp/name aliases and need explicit reconciliation.
+
+### Safety decision / pending
+
+- Did not apply remote DDL or add client UI against an uninstalled RPC contract. The repository README requires migration-history reconciliation before extending the social schema; the installed Supabase tooling in this session cannot run the local CLI workflow (supabase migration new / db pull / local replay) needed to recover and verify the chain.
+- Story Highlights remain unchecked. Next engineering action is to reconcile the missing/aliased migration sources in a linked CLI environment, generate and review the new migration with the Supabase CLI, replay migrations locally, run security advisors, then implement the RPC/Storage contract, cleanup worker and profile UI end-to-end.
+- No Android build, Deno integration run, or two-account acceptance is claimed for this planning batch.
