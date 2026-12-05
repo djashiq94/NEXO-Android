@@ -345,3 +345,10 @@ Checked the latest four runs after Build #771:
 - Migrated Settings notification-preference loading and failure/retry to shared states.
 - Migrated Contact QR generation and failure/retry in the QR dialog to shared loading/error components; the retry action reuses the existing guarded QR-load function.
 - No repository, auth, privacy, navigation or backend logic changed. These source-only UI changes remain pending Compose/JVM verification.
+
+
+### 5 December 2026 — Foldable layout sizing tests
+
+- Extracted the profile two-pane breakpoint and hinge-gutter decisions into pure helpers so they can be tested independently of Compose rendering.
+- Expanded `NexoFoldableSupportTest` to eight JVM tests: posture classification for flat/book/tabletop, a reduced 600dp profile two-pane breakpoint in book posture, preservation of the 840dp default on flat devices, and hinge gap sizing with both wide and narrow hinge bounds.
+- These are source-level tests only; they have not executed because the current Actions run fails before runner allocation.
