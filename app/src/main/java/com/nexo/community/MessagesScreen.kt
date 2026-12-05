@@ -247,7 +247,7 @@ fun MessagesScreen(
             placeholder = { Text("Search conversations or recent messages") },
             trailingIcon = {
                 if (searchQuery.isNotEmpty()) {
-                    NexoTextButton(onClick = { searchQuery = "" }) { Text("Clear") }
+                    NexoNexoTextButton(onClick = { searchQuery = "" }) { Text("Clear") }
                 }
             }
         )
