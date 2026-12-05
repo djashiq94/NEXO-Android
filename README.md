@@ -7,7 +7,7 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source/test implementation commit: e1b969381dacf6457258b3d37fa27ba435f751a2
+- Latest source/test implementation commit: 73163a5d1b9823dae9850db19dc4e803db8a2aa2
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
 - Latest feature schema audit/documentation commit: 296f18f6cd038695f6f106bcb857f0e417e1978e
 - Latest README-only update: see the latest dated implementation log below.
@@ -346,7 +346,7 @@ Work chronologically through these phases. Existing implementation is checked on
 - [ ] Add unit/UI test scaffolding for auth state, routing, shared components and profile privacy behavior.
   - [x] Add JVM coverage for the AAL1/AAL2 authentication gate.
   - [x] Add Compose UI tests for avatar fallback/accessibility, disabled loading buttons, shared surfaces, empty/error states, skeleton/media/dialog/Snackbar/adaptive/icon controls; the design-system suite has 20 UI test methods and the profile suite has 6 methods in source. The newest methods have not yet run because GitHub cannot allocate a runner.
-  - [x] Add JVM contrast regression tests for light/dark semantic text and brand foregrounds (3 methods); tracked app tests now contain 33 methods across four JVM/Compose test classes.
+  - [x] Add JVM regression tests for light/dark text contrast, optimistic feed reaction/comment rollback and searchable sticker-catalog filtering; tracked app tests now contain 65 methods across 11 classes.
   - [ ] Add route-transition and profile privacy/pinning UI tests, including owner/friend/non-friend/blocked-user fixtures.
 
 ### Phase 2 — News Feed, Composer, Reactions, Comments & Stories
@@ -476,7 +476,7 @@ These instructions are mandatory for every chat and every development session.
 - A 5 December 2026 Supabase Security Advisor snapshot reported 40 RLS-enabled/no-policy tables (INFO), 195 authenticated-callable SECURITY DEFINER RPCs (WARN) and leaked-password protection disabled (WARN). The E2EE tables were separately confirmed default-denied for direct client table privileges; function/table findings require per-object review rather than blanket grants or blanket revocation.
 - No dedicated Android source modules or first-class public tables for Pages, Marketplace or Events were found in this scan.
 - The live post/story/chat schema still lacks dedicated contracts for scheduled posts, tags/mentions/check-ins, nested comments, comment reactions/media, story reactions/replies/viewer lists, group polls and expiring location pins. See [FEATURE_SCHEMA_GAPS.md](docs/FEATURE_SCHEMA_GAPS.md); do not implement these as client-only placeholders.
-- Tracked Android test source now contains 20 shared design-system Compose tests, 6 profile Compose tests, 2 story Compose tests, 4 MFA JVM tests, 3 accessibility contrast JVM tests, 6 optimistic-feed JVM tests, 5 Reel-validation JVM tests, 6 sticker-catalog JVM tests, 6 Reel publish-lifecycle JVM tests and 4 expected-event timeout JVM tests: **62 methods across 10 Android test classes**. Tracked Supabase tests include the security integration test, rollback-only SQL invariants and the opt-in two-account social/messaging suite. These source tests have not run in CI because the GitHub runner fails before workflow steps.
+- Tracked Android test source contains 65 methods across 11 classes: 28 Compose UI tests (20 design-system, 6 profile, 2 stories) and 37 JVM tests (3 accessibility contrast, 3 call-finish gate, 4 expected-event timeout, 6 optimistic-feed state, 6 Reels lifecycle, 5 Reels validation, 4 security policy and 6 sticker-catalog tests). These are source-present, not claimed as passing; the latest local JVM build stopped at Kotlin compilation before tests ran.
 
 ### Latest verified build
 
