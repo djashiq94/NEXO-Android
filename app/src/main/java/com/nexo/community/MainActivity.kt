@@ -1606,7 +1606,7 @@ private fun EmailVerifiedScreen(
 
         Text(
             "Email Verified!",
-            fontSize = 28.sp,
+            style = MaterialTheme.typography.headlineLarge,
             fontWeight = FontWeight.ExtraBold,
             color = MaterialTheme.colorScheme.onBackground
         )
@@ -1615,7 +1615,7 @@ private fun EmailVerifiedScreen(
 
         Text(
             "Your email address has been successfully verified.",
-            fontSize = 15.sp,
+            style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
@@ -1623,7 +1623,7 @@ private fun EmailVerifiedScreen(
 
         Text(
             "Welcome to NEXO. Your account is ready.",
-            fontSize = 14.sp,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
@@ -1661,7 +1661,7 @@ private fun VerificationErrorScreen(
 
         Text(
             "Verification Unsuccessful",
-            fontSize = 24.sp,
+            style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold
         )
 
@@ -1717,7 +1717,7 @@ private fun NexoTopBar(
                 "NEXO",
                 modifier = Modifier.weight(1f),
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = 25.sp,
+                style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.primary,
                 letterSpacing = (-0.6).sp
             )
