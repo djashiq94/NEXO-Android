@@ -647,3 +647,11 @@ Checked the latest four runs after Build #771:
 - The video-share dialog now lets the user retry failed conversation loading without dismissing the composer. Existing send status/error handling and audience privacy copy remain intact.
 - Source commit: `ec9214516704fc88389f296695e45e567d0ce33c`; README update: `3466866ef38b2b977844f5e2d9be7a8b1d271556`.
 - **Verification status:** no Gradle, JVM or Compose UI test was executed for this source change.
+
+
+### 5 December 2026 — Story strip accessibility UI coverage
+
+- Added a Compose UI test for the Story strip that asserts both the Create Story tile and another member's Story tile expose click actions and invoke their respective callbacks.
+- This supplements the explicit click labels and Button roles added to those tiles, giving the Story strip a focused accessibility regression check without relying on live Supabase data.
+- Source commit: `2af865cbe556388bd75b025f9925d24abb388989`; README update: `875184198fc2cd0b7ea717146834aa3904fd1b39`.
+- **Verification status:** test source added but not executed; TalkBack focus traversal and physical-device acceptance remain open.
