@@ -28,6 +28,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import kotlinx.coroutines.CancellationException
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -95,7 +96,11 @@ fun NexoStoriesStrip(
                             .height(164.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(MaterialTheme.colorScheme.surface)
-                            .clickable(onClick = onCreateStory)
+                            .clickable(
+                                onClickLabel = "Create a story",
+                                role = Role.Button,
+                                onClick = onCreateStory
+                            )
                     ) {
                         Box(
                             modifier = Modifier
@@ -170,7 +175,10 @@ fun NexoStoriesStrip(
                                     )
                                 )
                             )
-                            .clickable { onOpenStories(rows) }
+                            .clickable(
+                                onClickLabel = "Open $ownerName's story",
+                                role = Role.Button
+                            ) { onOpenStories(rows) }
                     ) {
                         if (latest.storyType == "image" && !previewUrl.isNullOrBlank()) {
                             AsyncImage(
