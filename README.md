@@ -7,7 +7,7 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source implementation commit: `3c776bc0c5f1c3a851f8236d6fd9eafa8d43ddfe` (resumable post/comment uploads and client-side Story media signature validation; build/test verification pending).
+- Latest source implementation commit: `7b0908ec384d7ac5d2e6c08474b0ae74d19e1799` (shared profile/moderation states and exact adaptive hinge-breakpoint tests; current build/test verification pending).
 - Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates comment reactions, comment media, cursor pagination, moderation and story sharing; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
 - Latest feature schema audit/documentation commit: 0f957975632955f77c80ffd1f3e178668e4da2ba
@@ -338,7 +338,8 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Add an adaptive two-pane profile layout at 840dp: profile tabs/timeline/media remain primary and Featured content moves to a side pane; compact layouts preserve Featured-first stacked order.
   - [x] Add lifecycle-aware Jetpack WindowManager posture observation at the app root; classify book/tabletop/flat postures and expose hinge dimensions through a shared CompositionLocal. Profile two-pane layouts now activate from 560dp in book posture and reserve the hinge width as the pane gutter. Add eight JVM tests for posture classification, book/flat breakpoints and hinge-gap sizing.
   - [x] Add tabletop-specific short-video placement: keep the snap-scrolling video viewport in the upper pane and show the selected creator/caption in the lower pane, separated by at least the reported hinge height.
-  - [ ] Add exact hinge-boundary positioning tests and evaluate two-pane patterns for additional feed/community screens.
+  - [x] Add exact hinge-boundary positioning tests for book posture (559/560/561dp) and flat posture (839/840/841dp), plus exact hinge-gap and tabletop/non-separating behavior. The adaptive Compose layout now calls the same tested inclusive-breakpoint helper.
+  - [ ] Evaluate and implement two-pane patterns for additional feed/community screens where real secondary content is available.
 - [ ] Add shared skeleton, empty, error, retry, confirmation, modal, snackbar/toast and media-loading patterns.
   - [x] Add reusable list-row and post-card skeletons, media loading placeholder, retryable error state, confirmation dialog and Snackbar host; apply skeletons to Home, Friends, Groups, Inbox and Notifications, and shared media loading to Home/profile gallery.
   - [x] Add the shared Snackbar host to the app shell and route the two MFA sign-out error messages through it; migrate the remaining screen-specific Toasts and modal patterns.
