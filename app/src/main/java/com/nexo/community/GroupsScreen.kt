@@ -485,7 +485,10 @@ private fun GroupManagementDialog(
                 NexoDivider()
                 Text("Members (${members.size})", fontWeight = FontWeight.SemiBold)
                 if (loading) {
-                    CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
+                    NexoLoadingState(
+                        message = "Loading members",
+                        modifier = Modifier.height(120.dp)
+                    )
                 } else if (members.isEmpty()) {
                     Text("No member details available.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
