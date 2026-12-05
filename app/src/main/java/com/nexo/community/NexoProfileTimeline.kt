@@ -45,10 +45,11 @@ fun NexoProfileTimeline(
     },
     loadPinnedPost: suspend (String) -> Result<String?> = { userId ->
         ProfilePinRepository.loadPinnedPostId(userId)
-    }
+    },
+    currentUserIdProvider: () -> String? = { PostsRepository.currentUserId() }
 ) {
     val scope = rememberCoroutineScope()
-    val currentUserId = remember { PostsRepository.currentUserId() }
+    val currentUserId = remember { currentUserIdProvider() }
 
     var posts by remember(memberUserId) { mutableStateOf(emptyList<NexoPost>()) }
     var pinnedPostId by remember(memberUserId) { mutableStateOf<String?>(null) }
