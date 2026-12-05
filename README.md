@@ -396,12 +396,13 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Add optimistic reaction/comment count updates, per-post in-flight guards, server reconciliation and rollback that does not overwrite newer refreshed state.
   - [x] Make feed and video-feed refresh/pagination loaders cancellation-safe and retryable after thrown exceptions; keep post ID deduplication during feed refresh.
   - [ ] Replace current offset pagination with stable keyset/cursor pagination after adding and verifying a backward-compatible server RPC/index contract.
-- [ ] Add remaining Story creator/viewer features: stickers, text overlays, media editing and owner-only viewer list.
+- [ ] Add remaining Story creator/viewer features: stickers, text overlays and media editing.
   - [x] Make story photo/video media loading retryable, share the accessible media placeholder, and prevent view-tracking failures from blocking story display; keep deletion cancellation-safe.
   - [x] Add one-per-member story reactions (Like/Love/Haha/Wow/Sad/Angry), aggregate counts and the viewer's current selection through audience-checked authenticated RPCs.
   - [x] Add private text replies with 1,000-character validation. Replies can be retrieved only by the story owner and each reply's sender; other story viewers cannot read the private thread.
   - [x] Send grouped social notifications to story owners for new reactions and private replies using the existing notification-record RPC; self-interactions do not notify.
-  - [ ] Add owner-authorized viewer-list RPC; the feed still exposes only aggregate view_count.
+  - [x] Add owner-only paginated viewer-list RPC; the RPC rechecks active story visibility and refuses all non-owner callers.
+  - [x] Add a clickable view count in the Story viewer, a scrollable owner-only viewer dialog and two-account integration-test source proving a viewer cannot inspect identities.
 ### Story reactions, private replies and notifications — implemented 5 December 2026
 
 - [x] Add a private `story_reactions` table with one reaction per member/story and an allowlist of Like, Love, Haha, Wow, Sad and Angry.
@@ -410,7 +411,9 @@ Work chronologically through these phases. Existing implementation is checked on
 - [x] Send social notifications to the story owner for new/replaced reactions and replies through the existing notification-record RPC; self-interactions are suppressed and repeated reaction notifications are grouped.
 - [x] Add repository models/RPC methods and Story viewer controls for reactions, private reply composition and owner reply preview. The viewer content scrolls to keep the controls usable on smaller screens.
 - [x] Add two-account integration-test source for empty/reaction summaries, owner aggregate view, and reply access for sender and owner.
-- [ ] Run the two-account Story interaction integration tests, verify notification delivery and privacy on live accounts, and run current-main JVM/Compose tests plus APK build. Owner-only viewer list remains separate and unchecked.
+- [x] Add owner-only paginated viewer identities with the same live story/expiry check. Only the story owner can call the viewer-list RPC; the Story viewer opens a scrollable list from its view-count control.
+- [x] Extend the two-account integration-test source to prove the owner sees a viewer while that viewer is denied access to the identity list.
+- [ ] Run the two-account Story interaction integration tests, verify notification delivery and privacy on live accounts, and run current-main JVM/Compose tests plus APK build. Stickers, text overlays and media editing remain open; live acceptance and current-main build remain pending.
 
 - [ ] Add permanent profile Story Highlights with cover selection, ordering and audience controls.
 - [ ] Add automated post/story media validation, upload retry/resume, thumbnail generation and retention cleanup.
