@@ -8,7 +8,7 @@
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
 - Latest source/test implementation commit: f5722ca9e5eb5e6454971d0c0169f0235c0f4abc
-- Latest architecture/audit documentation commit: 02c28bea64f68315fb213678384704609f98247b
+- Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
 - Latest README-only update: see the latest dated implementation log below.
 - Product parity comparison and prioritized roadmap: [README — Product Status, Parity Report & Roadmap](#product-status-parity-report--roadmap-updated-5-december-2026).
 - Running engineering record: [EXECUTION_LOG.md](EXECUTION_LOG.md).
@@ -517,6 +517,7 @@ Keep these unchecked until the owner or a designated tester actually exercises t
 - Found six live `SECURITY DEFINER` key-management RPCs: register/revoke public key, list conversation public keys, fetch own envelopes, set conversation encryption and store a key envelope. The inspected privilege state was `anon_execute=false`, `authenticated_execute=true`; the functions use an empty search path and authenticate/membership-check as applicable. These are server-side groundwork, not a client E2EE protocol.
 - Noted gaps: no key identity/signature verification or transparency status, no client-generated keys/ratchets/MLS epochs, revoking a public key does not itself rotate all affected conversations, setting the encryption flag does not establish cryptographic sessions, no ciphertext message/attachment pipeline, and these live objects were not found in tracked SQL migrations.
 - No schema grants, RLS policies, migrations, key records or message behavior were changed. Direct access remains default-denied. Next E2EE work requires protocol/library qualification and schema/migration reconciliation, not enabling the flag.
+- Supabase Security Advisor snapshot: 40 RLS-enabled/no-policy tables (INFO), 195 authenticated-callable SECURITY DEFINER functions (WARN), and leaked-password protection disabled (WARN). The three E2EE tables were independently confirmed to have no direct client-role table privileges. The leaked-password finding is a separate unchecked authentication-hardening task; no Auth configuration was changed.
 
 
 ### 5 December 2026 — Opt-in two-account social/messaging suite
