@@ -335,7 +335,8 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Add centered responsive max-width content to Home, Friends, Discover, Groups, Channels, Inbox, Notifications, Settings, Privacy, own Profile and member Profile; add a reusable width modifier.
   - [x] Add an adaptive two-pane profile layout at 840dp: profile tabs/timeline/media remain primary and Featured content moves to a side pane; compact layouts preserve Featured-first stacked order.
   - [x] Add lifecycle-aware Jetpack WindowManager posture observation at the app root; classify book/tabletop/flat postures and expose hinge dimensions through a shared CompositionLocal. Profile two-pane layouts now activate from 560dp in book posture and reserve the hinge width as the pane gutter. Add eight JVM tests for posture classification, book/flat breakpoints and hinge-gap sizing.
-  - [ ] Add tabletop-specific media/control placement, hinge-boundary positioning tests, and evaluate two-pane patterns for additional feed/community screens.
+  - [x] Add tabletop-specific short-video placement: keep the snap-scrolling video viewport in the upper pane and show the selected creator/caption in the lower pane, separated by at least the reported hinge height.
+  - [ ] Add exact hinge-boundary positioning tests and evaluate two-pane patterns for additional feed/community screens.
 - [ ] Add shared skeleton, empty, error, retry, confirmation, modal, snackbar/toast and media-loading patterns.
   - [x] Add reusable list-row and post-card skeletons, media loading placeholder, retryable error state, confirmation dialog and Snackbar host; apply skeletons to Home, Friends, Groups, Inbox and Notifications, and shared media loading to Home/profile gallery.
   - [x] Add the shared Snackbar host to the app shell and route the two MFA sign-out error messages through it; migrate the remaining screen-specific Toasts and modal patterns.
