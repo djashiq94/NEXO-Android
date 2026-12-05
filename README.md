@@ -884,3 +884,10 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 - Migrated Stories headings, loading/metadata/help/error labels and compact story text to the shared type scale. Retained the two intentional 38sp and 25sp text-story display sizes because they are user-authored story presentation rather than ordinary interface typography.
 - Static source re-read found no duplicate `style` arguments; the only remaining hard-coded Stories sizes are those two display styles. No backend behavior or data model changed.
 - This is source implementation only. Actions runs #1043–#1045 failed before runner allocation; no Gradle compilation, JVM test or Compose UI test ran. Keep the broader design-system migration acceptance unchecked until a real build/test result is available.
+
+
+### 5 December 2026 — Contextual verification typography pass
+
+- Normalized the email-verification success and failure surfaces in `MainActivity.kt` to the shared headline/body type scale. This removes the last direct font-size overrides in the app shell while preserving emphasis and semantic colors.
+- Static source audit of the previously inspected core screens now finds no hard-coded `sp` values in Home/feed, app shell, legal screens, authentication, profiles, messaging, groups, discovery, settings, friends, channels or notifications. Stories retains only its two intentional user-authored text-story display sizes (38sp/25sp); the shared design-system definition owns the remaining type-scale sizes.
+- This is source-level verification only. No Gradle/Compose tests have run for this batch because Actions jobs #1043–#1045 failed before runner allocation. Do not mark the overall typography/design-system phase complete until compilation and UI tests pass.
