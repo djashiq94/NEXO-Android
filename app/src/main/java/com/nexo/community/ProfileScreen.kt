@@ -472,7 +472,7 @@ private fun ProfileStatistic(
             fontWeight = FontWeight.Bold
         )
         if (onClick != null) {
-            TextButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) {
+            NexoTextButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) {
                 Text(label, style = MaterialTheme.typography.labelMedium)
             }
         } else {
