@@ -23,7 +23,6 @@ data class NexoPost(
     @SerialName("profile_photo_url") val profilePhotoUrl: String? = null,
     val content: String,
     val visibility: String,
-    @SerialName("background_style") val backgroundStyle: String? = null,
     @SerialName("created_at") val createdAt: String,
     @SerialName("reaction_count") val reactionCount: Long = 0,
     @SerialName("comment_count") val commentCount: Long = 0,
@@ -34,7 +33,8 @@ data class NexoPost(
     @SerialName("shared_created_at") val sharedCreatedAt: String? = null,
     @SerialName("recommendation_reason") val recommendationReason: String? = null,
     @SerialName("is_suggested") val isSuggested: Boolean = false,
-    @kotlinx.serialization.Transient val isPinned: Boolean = false
+    @kotlinx.serialization.Transient val isPinned: Boolean = false,
+    @SerialName("background_style") val backgroundStyle: String? = null
 )
 
 @Serializable
@@ -94,7 +94,7 @@ object PostsRepository {
         val styles = NexoSupabase.client.postgrest.rpc(
             function = "nexo_posts_get_background_styles",
             parameters = buildJsonObject {
-                put("p_post_ids", JsonArray(postIds.map(::JsonPrimitive)))
+                put("p_post_ids", JsonArray(postIds.map { JsonPrimitive(it) }))
             }
         ).decodeList<NexoPostBackgroundStyleRow>()
             .associate { it.postId to it.backgroundStyle }
