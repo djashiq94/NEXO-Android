@@ -189,7 +189,7 @@ object PostsRepository {
                         put("p_scope", if (scope == "latest") "all" else scope)
                 }
             ).decodeList<NexoPost>()
-            NexoPostsResult(success = true, posts = posts)
+            NexoPostsResult(success = true, posts = attachBackgroundStyles(posts))
         } catch (e: Exception) {
             NexoPostsResult(success = false, error = e.message ?: "Unable to load the feed.")
         }
