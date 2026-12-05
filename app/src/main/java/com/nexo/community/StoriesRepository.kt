@@ -42,6 +42,24 @@ data class NexoStoryRow(
     @SerialName("shared_post_visibility") val sharedPostVisibility: String? = null
 )
 
+@Serializable
+data class NexoStoryReactionSummary(
+    val reaction: String? = null,
+    @SerialName("reaction_count") val reactionCount: Long = 0L,
+    @SerialName("viewer_reaction") val viewerReaction: String? = null
+)
+
+@Serializable
+data class NexoStoryReply(
+    @SerialName("reply_id") val replyId: String,
+    @SerialName("story_id") val storyId: String,
+    @SerialName("sender_id") val senderId: String,
+    @SerialName("sender_name") val senderName: String,
+    @SerialName("sender_photo_url") val senderPhotoUrl: String? = null,
+    val body: String,
+    @SerialName("created_at") val createdAt: String
+)
+
 object StoriesRepository {
     private const val BUCKET = "nexo-story-media"
     private const val MAX_MEDIA_BYTES = 25L * 1024L * 1024L
@@ -210,6 +228,48 @@ object StoriesRepository {
             "nexo_stories_mark_viewed",
             buildJsonObject { put("p_story_id", storyId) }
         ).decodeAs<Boolean>()
+    }
+
+    suspend fun loadReactionSummary(storyId: String): List<NexoStoryReactionSummary> {
+        require(storyId.isNotBlank()) { "Invalid story." }
+        return NexoSupabase.client.postgrest.rpc(
+            "nexo_stories_get_reactions",
+            buildJsonObject { put("p_story_id", storyId) }
+        ).decodeList<NexoStoryReactionSummary>()
+    }
+
+    suspend fun setReaction(storyId: String, reaction: String?): List<NexoStoryReactionSummary> {
+        require(storyId.isNotBlank()) { "Invalid story." }
+        require(reaction == null || reaction in setOf("like", "love", "haha", "wow", "sad", "angry")) {
+            "Choose a valid reaction."
+        }
+        return NexoSupabase.client.postgrest.rpc(
+            "nexo_stories_set_reaction",
+            buildJsonObject {
+                put("p_story_id", storyId)
+                if (reaction == null) put("p_reaction", JsonNull) else put("p_reaction", reaction)
+            }
+        ).decodeList<NexoStoryReactionSummary>()
+    }
+
+    suspend fun sendReply(storyId: String, body: String): String {
+        require(storyId.isNotBlank()) { "Invalid story." }
+        require(body.trim().length in 1..1000) { "Replies must contain 1–1,000 characters." }
+        return NexoSupabase.client.postgrest.rpc(
+            "nexo_stories_reply",
+            buildJsonObject {
+                put("p_story_id", storyId)
+                put("p_body", body.trim())
+            }
+        ).decodeAs<String>()
+    }
+
+    suspend fun loadReplies(storyId: String): List<NexoStoryReply> {
+        require(storyId.isNotBlank()) { "Invalid story." }
+        return NexoSupabase.client.postgrest.rpc(
+            "nexo_stories_get_replies",
+            buildJsonObject { put("p_story_id", storyId) }
+        ).decodeList<NexoStoryReply>()
     }
 
     suspend fun deleteStory(storyId: String): String {
