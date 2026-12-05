@@ -226,6 +226,7 @@ fun DiscoverScreen(
         modifier = Modifier
             .fillMaxSize()
             .padding(16.dp)
+            .nexoResponsiveWidth(maxWidth = 1120.dp)
     ) {
 
         Text(
