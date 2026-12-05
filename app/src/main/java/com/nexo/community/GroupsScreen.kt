@@ -127,7 +127,7 @@ fun GroupsScreen(
     }
 
     Column(
-        Modifier.fillMaxSize().padding(16.dp),
+        Modifier.fillMaxSize().padding(16.dp).nexoResponsiveWidth(maxWidth = 1080.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         NexoSectionHeader(
