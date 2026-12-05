@@ -90,15 +90,23 @@ object PostsRepository {
 
     private suspend fun attachBackgroundStyles(posts: List<NexoPost>): List<NexoPost> {
         if (posts.isEmpty()) return posts
-        val postIds = posts.map { it.postId }.distinct()
-        val styles = NexoSupabase.client.postgrest.rpc(
-            function = "nexo_posts_get_background_styles",
-            parameters = buildJsonObject {
-                put("p_post_ids", JsonArray(postIds.map { JsonPrimitive(it) }))
-            }
-        ).decodeList<NexoPostBackgroundStyleRow>()
-            .associate { it.postId to it.backgroundStyle }
-        return posts.map { post -> post.copy(backgroundStyle = styles[post.postId]) }
+        return try {
+            val postIds = posts.map { it.postId }.distinct()
+            val styles = NexoSupabase.client.postgrest.rpc(
+                function = "nexo_posts_get_background_styles",
+                parameters = buildJsonObject {
+                    put("p_post_ids", JsonArray(postIds.map { JsonPrimitive(it) }))
+                }
+            ).decodeList<NexoPostBackgroundStyleRow>()
+                .associate { it.postId to it.backgroundStyle }
+            posts.map { post -> post.copy(backgroundStyle = styles[post.postId]) }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Background styling is optional presentation metadata; never fail
+            // a feed/profile request if the metadata lookup is temporarily down.
+            posts
+        }
     }
 
     @Serializable
