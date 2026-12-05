@@ -115,6 +115,8 @@ Deno.test({
     let accountB: TestAccount | null = null;
     let conversationId: string | null = null;
     let profilePrivacySnapshot: { profile_visibility: string; profile_locked: boolean } | null = null;
+    let pinnedPostSnapshot: string | null = null;
+    let pinnedPostSnapshotCaptured = false;
     const ownedMessages: Array<{ client: TestClient; id: string }> = [];
     const ownedPosts: Array<{ client: TestClient; id: string }> = [];
     const runTag = "nexo-social-" + crypto.randomUUID();
@@ -162,6 +164,39 @@ Deno.test({
       );
       ownedPosts.push({ client: a.client, id: profileLockPostId });
 
+      const pinnedBefore = await rpc<Array<{ pinned_post_id: string }>>(
+        a.client,
+        "nexo_profile_pinned_post_get",
+        { p_member_user_id: a.userId },
+      );
+      pinnedPostSnapshot = pinnedBefore[0]?.pinned_post_id ?? null;
+      pinnedPostSnapshotCaptured = true;
+      const pinned = await rpc<boolean>(
+        a.client,
+        "nexo_profile_pin_post",
+        { p_post_id: profileLockPostId },
+      );
+      assert(pinned, "The dedicated profile owner could not pin the test post.");
+
+      const ownerPinned = await rpc<Array<{ pinned_post_id: string }>>(
+        a.client,
+        "nexo_profile_pinned_post_get",
+        { p_member_user_id: a.userId },
+      );
+      assert(
+        ownerPinned.some((row) => row.pinned_post_id === profileLockPostId),
+        "The profile owner could not read their own pinned post.",
+      );
+      const nonFriendPinned = await rpc<Array<{ pinned_post_id: string }>>(
+        b.client,
+        "nexo_profile_pinned_post_get",
+        { p_member_user_id: a.userId },
+      );
+      assert(
+        !nonFriendPinned.some((row) => row.pinned_post_id === profileLockPostId),
+        "A non-friend could read the pinned post from a locked profile.",
+      );
+
       const lockedMemberProfile = await rpc<Array<{ can_view_profile_details: boolean }>>(
         b.client,
         "nexo_get_member_profile",
@@ -191,6 +226,13 @@ Deno.test({
         !lockedTimeline.some((post) => post.post_id === profileLockPostId),
         "A non-friend could read a public profile timeline post while profile lock was enabled.",
       );
+
+      if (pinnedPostSnapshot) {
+        await rpc(a.client, "nexo_profile_pin_post", { p_post_id: pinnedPostSnapshot });
+      } else {
+        await rpc(a.client, "nexo_profile_unpin_post");
+      }
+      pinnedPostSnapshotCaptured = false;
 
       await rpc(a.client, "nexo_posts_delete", { p_post_id: profileLockPostId });
       ownedPosts.pop();
@@ -378,6 +420,15 @@ Deno.test({
       assert(Boolean(restrictedSend.error), "A restricted non-friend unexpectedly sent a private message.");
       await rpc(a.client, "nexo_unrestrict_user", { p_restricted_user_id: b.userId });
     } finally {
+      if (accountA && pinnedPostSnapshotCaptured) {
+        if (pinnedPostSnapshot) {
+          await safeRpc(accountA.client, "nexo_profile_pin_post", {
+            p_post_id: pinnedPostSnapshot,
+          });
+        } else {
+          await safeRpc(accountA.client, "nexo_profile_unpin_post");
+        }
+      }
       if (accountA && profilePrivacySnapshot) {
         await accountA.client
           .from("profile_privacy")
