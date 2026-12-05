@@ -477,20 +477,8 @@ fun NexoAdaptiveTwoPane(
     secondary: @Composable () -> Unit
 ) {
     val foldLayout = LocalNexoFoldLayoutInfo.current
-    val effectiveBreakpoint = if (foldLayout.posture == NexoFoldPosture.BOOK && foldLayout.isSeparating) {
-        minOf(breakpoint, 600.dp)
-    } else {
-        breakpoint
-    }
-    val paneGap = if (
-        foldLayout.posture == NexoFoldPosture.BOOK &&
-        foldLayout.isSeparating &&
-        foldLayout.hingeWidth > 0.dp
-    ) {
-        maxOf(NexoSpacing.lg, foldLayout.hingeWidth)
-    } else {
-        NexoSpacing.lg
-    }
+    val effectiveBreakpoint = resolveNexoTwoPaneBreakpoint(breakpoint, foldLayout)
+    val paneGap = resolveNexoTwoPaneGap(NexoSpacing.lg, foldLayout)
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         if (maxWidth >= effectiveBreakpoint) {
