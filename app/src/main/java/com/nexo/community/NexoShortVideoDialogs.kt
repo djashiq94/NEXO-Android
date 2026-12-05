@@ -196,9 +196,9 @@ internal fun NexoShortVideoShareDialog(
         text = {
             Column(
                 Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
                     NexoOutlinedActionButton(text = "Send to chat", onClick = { mode = "chat"; errorMessage = null; statusMessage = null })
                     NexoOutlinedActionButton(text = "Repost to feed", onClick = { mode = "repost"; errorMessage = null; statusMessage = null })
                 }
