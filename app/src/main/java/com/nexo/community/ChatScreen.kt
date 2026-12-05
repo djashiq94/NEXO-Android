@@ -725,10 +725,18 @@ fun ChatScreen(
         try {
             CallDiagnostics.record("call_ui_launch_begin", "Launching provider UI for call_type=$type.")
             isCallUiActive = true
-            launchNexoRealtimeKitMeeting(context, token, type) {
-                isCallUiActive = false
-                CallRepository.endCallInBackground(callId)
-            }
+            launchNexoRealtimeKitMeeting(
+                context = context,
+                authToken = token,
+                callType = type,
+                onCallEnded = {
+                    isCallUiActive = false
+                    CallRepository.endCallInBackground(callId)
+                },
+                onCallError = { message ->
+                    errorMessage = message
+                }
+            )
         } catch (error: Exception) {
             android.util.Log.e(
                 "NEXO_CALL",
