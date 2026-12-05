@@ -248,7 +248,7 @@ fun ChannelsScreen(onOpenChannel: (String, String) -> Unit) {
                 }
             },
             confirmButton = {
-                TextButton(
+                NexoTextButton(
                     enabled = titleDraft.isNotBlank() && !creating,
                     onClick = {
                         creating = true
@@ -271,7 +271,7 @@ fun ChannelsScreen(onOpenChannel: (String, String) -> Unit) {
                 ) { Text(if (creating) "Creating…" else "Create channel") }
             },
             dismissButton = {
-                TextButton(onClick = { if (!creating) showCreateDialog = false }) { Text("Cancel") }
+                NexoTextButton(onClick = { if (!creating) showCreateDialog = false }) { Text("Cancel") }
             }
         )
     }
@@ -339,7 +339,7 @@ private fun ChannelPublishersDialog(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                TextButton(
+                                NexoTextButton(
                                     enabled = workingUserId == null,
                                     onClick = {
                                         workingUserId = member.userId
@@ -368,6 +368,6 @@ private fun ChannelPublishersDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } }
+        confirmButton = { NexoTextButton(onClick = onDismiss) { Text("Done") } }
     )
 }
