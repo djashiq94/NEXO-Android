@@ -399,21 +399,16 @@ private fun PhotoCropDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
 
-                    OutlinedButton(
+                    NexoOutlinedActionButton(
+                        text = "Cancel",
                         onClick = onCancel,
                         modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Cancel")
-                    }
+                    )
 
-                    Button(
+                    NexoPrimaryButton(
+                        text = "Use Photo",
                         onClick = {
-
-                            if (
-                                viewport.width > 0 &&
-                                viewport.height > 0
-                            ) {
-
+                            if (viewport.width > 0 && viewport.height > 0) {
                                 val cropped = cropBitmap(
                                     source = source,
                                     viewport = viewport,
@@ -421,16 +416,12 @@ private fun PhotoCropDialog(
                                     offsetX = offsetX,
                                     offsetY = offsetY
                                 )
-
                                 onConfirm(cropped)
                             }
                         },
-                        enabled = viewport.width > 0 &&
-                            viewport.height > 0,
+                        enabled = viewport.width > 0 && viewport.height > 0,
                         modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Use Photo")
-                    }
+                    )
                 }
             }
         }
@@ -835,9 +826,7 @@ fun EditProfileScreen(
                 color = MaterialTheme.colorScheme.error
             )
 
-            Button(onClick = onBack) {
-                Text("Back")
-            }
+            NexoPrimaryButton(text = "Back", onClick = onBack)
 
         } else {
 
@@ -886,78 +875,46 @@ fun EditProfileScreen(
                 }
             }
 
-            OutlinedButton(
-                onClick = {
-                    sourceDialogTarget = PhotoTarget.PROFILE
-                },
+            NexoOutlinedActionButton(
+                text = "Change Profile Picture",
+                onClick = { sourceDialogTarget = PhotoTarget.PROFILE },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !isUploadingProfile &&
-                    !isUploadingCover
-            ) {
-                Text("Change Profile Picture")
-            }
+                enabled = !isUploadingProfile && !isUploadingCover
+            )
 
-            Button(
+            NexoPrimaryButton(
+                text = "Upload Profile Photo",
                 onClick = {
-
-                    val bytes =
-                        profilePhotoBytes ?: return@Button
+                    val bytes = profilePhotoBytes ?: return@NexoPrimaryButton
 
                     scope.launch {
-
                         isUploadingProfile = true
                         errorMessage = null
                         successMessage = null
 
                         try {
-
                             ProfileRepository.uploadProfilePhoto(bytes)
-
-                            profile =
-                                ProfileRepository.loadCurrentProfile()
-
+                            profile = ProfileRepository.loadCurrentProfile()
                             savedProfilePhoto = loadSavedPhoto(
                                 profile?.profilePhotoUrl,
                                 context
                             )
-
                             profilePhotoBytes = null
                             profilePreview = null
-
-                            successMessage =
-                                "Profile picture uploaded successfully."
-
+                            successMessage = "Profile picture uploaded successfully."
                         } catch (e: Exception) {
-
-                            errorMessage = e.message
-                                ?: "Unable to upload profile picture."
-
+                            errorMessage = e.message ?: "Unable to upload profile picture."
                         } finally {
-
                             isUploadingProfile = false
                         }
                     }
                 },
-                enabled = profilePhotoBytes != null &&
-                    !isUploadingProfile &&
-                    !isUploadingCover,
+                enabled = profilePhotoBytes != null && !isUploadingProfile && !isUploadingCover,
+                loading = isUploadingProfile,
                 modifier = Modifier.fillMaxWidth()
-            ) {
+            )
 
-                if (isUploadingProfile) {
-
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp
-                    )
-
-                } else {
-
-                    Text("Upload Profile Photo")
-                }
-            }
-
-            HorizontalDivider()
+            NexoDivider()
 
             // COVER PHOTO
 
@@ -1000,78 +957,46 @@ fun EditProfileScreen(
                 }
             }
 
-            OutlinedButton(
-                onClick = {
-                    sourceDialogTarget = PhotoTarget.COVER
-                },
+            NexoOutlinedActionButton(
+                text = "Change Cover Photo",
+                onClick = { sourceDialogTarget = PhotoTarget.COVER },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !isUploadingProfile &&
-                    !isUploadingCover
-            ) {
-                Text("Change Cover Photo")
-            }
+                enabled = !isUploadingProfile && !isUploadingCover
+            )
 
-            Button(
+            NexoPrimaryButton(
+                text = "Upload Cover Photo",
                 onClick = {
-
-                    val bytes =
-                        coverPhotoBytes ?: return@Button
+                    val bytes = coverPhotoBytes ?: return@NexoPrimaryButton
 
                     scope.launch {
-
                         isUploadingCover = true
                         errorMessage = null
                         successMessage = null
 
                         try {
-
                             ProfileRepository.uploadCoverPhoto(bytes)
-
-                            profile =
-                                ProfileRepository.loadCurrentProfile()
-
+                            profile = ProfileRepository.loadCurrentProfile()
                             savedCoverPhoto = loadSavedPhoto(
                                 profile?.coverPhotoUrl,
                                 context
                             )
-
                             coverPhotoBytes = null
                             coverPreview = null
-
-                            successMessage =
-                                "Cover photo uploaded successfully."
-
+                            successMessage = "Cover photo uploaded successfully."
                         } catch (e: Exception) {
-
-                            errorMessage = e.message
-                                ?: "Unable to upload cover photo."
-
+                            errorMessage = e.message ?: "Unable to upload cover photo."
                         } finally {
-
                             isUploadingCover = false
                         }
                     }
                 },
-                enabled = coverPhotoBytes != null &&
-                    !isUploadingProfile &&
-                    !isUploadingCover,
+                enabled = coverPhotoBytes != null && !isUploadingProfile && !isUploadingCover,
+                loading = isUploadingCover,
                 modifier = Modifier.fillMaxWidth()
-            ) {
+            )
 
-                if (isUploadingCover) {
-
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp
-                    )
-
-                } else {
-
-                    Text("Upload Cover Photo")
-                }
-            }
-
-            HorizontalDivider()
+            NexoDivider()
 
             // PERSONAL INFORMATION
 
@@ -1179,7 +1104,8 @@ fun EditProfileScreen(
 
             // SAVE PROFILE DETAILS
 
-            Button(
+            NexoPrimaryButton(
+                text = "Save Changes",
                 onClick = {
 
                     errorMessage = null
@@ -1274,30 +1200,14 @@ fun EditProfileScreen(
                     !isUploadingProfile &&
                     !isUploadingCover,
                 modifier = Modifier.fillMaxWidth()
-            ) {
+            )
 
-                if (isSaving) {
-
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp
-                    )
-
-                } else {
-
-                    Text("Save Changes")
-                }
-            }
-
-            OutlinedButton(
+            NexoOutlinedActionButton(
+                text = "Cancel",
                 onClick = onBack,
-                enabled = !isSaving &&
-                    !isUploadingProfile &&
-                    !isUploadingCover,
+                enabled = !isSaving && !isUploadingProfile && !isUploadingCover,
                 modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Cancel")
-            }
+            )
         }
     }
 }
