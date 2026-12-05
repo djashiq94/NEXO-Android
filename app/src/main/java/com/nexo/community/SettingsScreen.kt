@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import io.github.jan.supabase.auth.auth
 
 @Composable
 fun SettingsScreen(
@@ -69,8 +70,11 @@ fun SettingsScreen(
     val diagnosticsScope = rememberCoroutineScope()
     val clipboardManager = LocalClipboardManager.current
 
-    LaunchedEffect(Unit) {
-        canModerateComments = PostsRepository.isCurrentUserPlatformAdmin().getOrDefault(false)
+    val signedInUserId = NexoSupabase.client.auth.currentUserOrNull()?.id
+    LaunchedEffect(signedInUserId) {
+        showCommentModeration = false
+        canModerateComments = signedInUserId != null &&
+            PostsRepository.isCurrentUserPlatformAdmin().getOrDefault(false)
     }
 
     fun refreshDiagnosticsReport() {
