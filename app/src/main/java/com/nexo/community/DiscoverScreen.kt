@@ -651,19 +651,12 @@ fun DiscoverScreen(
 
             if (hasMore && members.isNotEmpty()) {
                 item {
-                    OutlinedButton(
-                        onClick = {
-                            searchMembers(true)
-                        },
+                    NexoOutlinedActionButton(
+                        text = "Load more",
+                        onClick = { searchMembers(true) },
                         modifier = Modifier.fillMaxWidth(),
-                        enabled = !isLoadingMore
-                    ) {
-                        if (isLoadingMore) {
-                            CircularProgressIndicator()
-                        } else {
-                            Text("Load More")
-                        }
-                    }
+                        loading = isLoadingMore
+                    )
                 }
             }
         }
