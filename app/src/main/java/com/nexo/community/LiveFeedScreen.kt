@@ -1730,15 +1730,24 @@ fun LivePostCard(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     when {
-                        commentsLoading -> Box(Modifier.fillMaxWidth().padding(14.dp), contentAlignment = Alignment.Center) {
+                        commentsLoading && comments.isEmpty() -> Box(Modifier.fillMaxWidth().padding(14.dp), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator()
                         }
-                        commentsError != null -> Text(commentsError.orEmpty(), color = MaterialTheme.colorScheme.error)
+                        commentsError != null && comments.isEmpty() -> Text(commentsError.orEmpty(), color = MaterialTheme.colorScheme.error)
                         comments.isEmpty() -> Text("No comments yet. Start the conversation.")
                         else -> LazyColumn(
                             modifier = Modifier.fillMaxWidth().heightIn(max = 230.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
+                            if (commentsError != null) {
+                                item(key = "comment-page-error") {
+                                    Text(
+                                        commentsError.orEmpty(),
+                                        color = MaterialTheme.colorScheme.error,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                            }
                             items(comments, key = { it.commentId }) { comment ->
                                 Column(
                                     Modifier.fillMaxWidth().padding(
