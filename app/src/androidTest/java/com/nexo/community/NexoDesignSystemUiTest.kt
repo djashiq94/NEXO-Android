@@ -216,6 +216,21 @@ class NexoDesignSystemUiTest {
     }
 
     @Test
+    fun iconActionButtonRequiresAndExposesItsAccessibilityLabel() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoIconActionButton(
+                    image = Icons.Default.Edit,
+                    contentDescription = "Edit profile action",
+                    onClick = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Edit profile action").assertIsDisplayed()
+    }
+
+    @Test
     fun responsiveWidthKeepsOuterSurfaceAndCentersBoundedContent() {
         composeRule.setContent {
             NexoTheme(darkMode = false) {
