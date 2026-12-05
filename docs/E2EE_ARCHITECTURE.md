@@ -31,7 +31,7 @@ Six live `SECURITY DEFINER` RPCs exist. Their current privilege check showed `an
 
 | RPC | Existing check/behavior observed | Outstanding protocol gap |
 |---|---|---|
-| `nexo_encryption_register_public_key` | Requires an active device belonging to `auth.uid()`; validates key ID, public-key string and algorithm lengths; registers a public key | No identity-key signature, proof of possession, protocol key-package/prekey or key-transparency verification |
+| `nexo_encryption_register_public_key` | Requires an active device belonging to `auth.uid()`; validates key ID, public-key string and algorithm lengths; registers a public key | Algorithm is only length-checked (not allow-listed); no identity-key signature, proof of possession, protocol key-package/prekey or key-transparency verification |
 | `nexo_encryption_get_conversation_public_keys` | Requires active conversation membership; returns active members' non-revoked public keys for active devices | No signed identity binding or verified-key status is returned |
 | `nexo_encryption_get_my_key_envelopes` | Requires active conversation membership; returns envelopes for `auth.uid()` in that conversation | No client protocol state, envelope authentication or device recovery semantics |
 | `nexo_encryption_set_conversation` | Requires active membership; only group admins can change a group's encryption setting; increments key version on update | Can set a flag/version but cannot create or validate a protocol session, ensure key coverage or guarantee rekeying |
