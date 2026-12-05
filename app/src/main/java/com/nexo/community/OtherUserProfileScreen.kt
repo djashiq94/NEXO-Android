@@ -1057,7 +1057,7 @@ fun OtherUserProfileScreen(
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            TextButton(
+                            NexoTextButton(
                                 onClick = {
                                     if (isBlockedByMe) updateMemberBlockStatus(false)
                                     else showBlockDialog = true
@@ -1069,7 +1069,7 @@ fun OtherUserProfileScreen(
                                     color = MaterialTheme.colorScheme.error
                                 )
                             }
-                            TextButton(
+                            NexoTextButton(
                                 onClick = { updateMemberRestrictionStatus(!isRestrictedByMe) },
                                 enabled = !isActionLoading && !isMessagingLoading && !isBlockedByMe
                             ) {
@@ -1395,7 +1395,7 @@ fun OtherUserProfileScreen(
 
                                 if (memberFriendsHasMore) {
                                     item {
-                                        TextButton(
+                                        NexoTextButton(
                                             onClick = { loadMemberFriends(refresh = false) },
                                             enabled = !memberFriendsLoadingMore,
                                             modifier = Modifier.fillMaxWidth()
@@ -1425,7 +1425,7 @@ fun OtherUserProfileScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showMemberFriendsDialog = false }) {
+                NexoTextButton(onClick = { showMemberFriendsDialog = false }) {
                     Text("Close")
                 }
             }
@@ -1453,7 +1453,7 @@ fun OtherUserProfileScreen(
                 )
             },
             confirmButton = {
-                TextButton(
+                NexoTextButton(
                     onClick = { unfriendMember() }
                 ) {
                     Text(
@@ -1463,7 +1463,7 @@ fun OtherUserProfileScreen(
                 }
             },
             dismissButton = {
-                TextButton(
+                NexoTextButton(
                     onClick = {
                         showUnfriendDialog = false
                     }
@@ -1494,7 +1494,7 @@ fun OtherUserProfileScreen(
                 )
             },
             confirmButton = {
-                TextButton(
+                NexoTextButton(
                     onClick = { updateMemberBlockStatus(true) },
                     enabled = !isActionLoading
                 ) {
@@ -1502,7 +1502,7 @@ fun OtherUserProfileScreen(
                 }
             },
             dismissButton = {
-                TextButton(
+                NexoTextButton(
                     onClick = { showBlockDialog = false },
                     enabled = !isActionLoading
                 ) {
@@ -1639,7 +1639,7 @@ private fun ProfileMessageCard(
                 style = MaterialTheme.typography.bodySmall
             )
 
-            TextButton(onClick = onDismiss) {
+            NexoTextButton(onClick = onDismiss) {
                 Text("OK", color = contentColor)
             }
         }
