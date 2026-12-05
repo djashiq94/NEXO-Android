@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
@@ -107,17 +108,22 @@ fun PrivacySettingsScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
+    suspend fun refreshPrivacySettings() {
         loading = true
         errorMessage = null
-
         try {
             privacy = ProfileRepository.loadPrivacySettings()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             errorMessage = e.message ?: "Unable to load privacy settings."
         } finally {
             loading = false
         }
+    }
+
+    LaunchedEffect(Unit) {
+        refreshPrivacySettings()
     }
 
     LaunchedEffect(Unit) {
@@ -185,13 +191,11 @@ fun PrivacySettingsScreen(
         Spacer(modifier = Modifier.height(NexoSpacing.md))
 
         if (loading) {
-            CircularProgressIndicator(
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            )
+            NexoLoadingState(message = "Loading privacy settings…")
         } else if (privacy == null) {
-            Text(
-                text = errorMessage ?: "Privacy settings could not be loaded.",
-                color = MaterialTheme.colorScheme.error
+            NexoErrorState(
+                message = errorMessage ?: "Privacy settings could not be loaded.",
+                onRetry = { scope.launch { refreshPrivacySettings() } }
             )
         } else {
             val current = privacy!!
