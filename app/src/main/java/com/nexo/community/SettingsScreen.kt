@@ -500,23 +500,17 @@ private fun NotificationPreferencesSection() {
 
         when {
             isLoading && preferences == null -> {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                }
+                NexoLoadingState(
+                    message = "Loading notification preferences",
+                    modifier = Modifier.height(100.dp)
+                )
             }
 
             preferences == null -> {
-                Text(
-                    errorMessage ?: "Notification preferences are unavailable.",
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall
+                NexoErrorState(
+                    message = errorMessage ?: "Notification preferences are unavailable.",
+                    onRetry = { scope.launch { loadPreferences() } }
                 )
-                NexoTextButton(onClick = { scope.launch { loadPreferences() } }) {
-                    Text("Try again")
-                }
             }
 
             else -> {
