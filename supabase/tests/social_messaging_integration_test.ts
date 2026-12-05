@@ -542,6 +542,67 @@ Deno.test({
         "The original post owner could not see the authorized public share story.",
       );
 
+      const initialStoryReactions = await rpc<Array<{
+        reaction: string | null;
+        reaction_count: number;
+        viewer_reaction: string | null;
+      }>>(a.client, "nexo_stories_get_reactions", { p_story_id: sharedStoryId });
+      assert(
+        initialStoryReactions.length === 1 &&
+          initialStoryReactions[0].reaction_count === 0 &&
+          initialStoryReactions[0].viewer_reaction === null,
+        "A new story did not return an empty reaction summary.",
+      );
+      const reactedStory = await rpc<Array<{
+        reaction: string | null;
+        reaction_count: number;
+        viewer_reaction: string | null;
+      }>>(a.client, "nexo_stories_set_reaction", {
+        p_story_id: sharedStoryId,
+        p_reaction: "love",
+      });
+      assert(
+        reactedStory.some((item) =>
+          item.reaction === "love" &&
+          item.reaction_count === 1 &&
+          item.viewer_reaction === "love"
+        ),
+        "The story owner/friend reaction summary did not include the sender's reaction.",
+      );
+      const ownerReactionView = await rpc<Array<{
+        reaction: string | null;
+        reaction_count: number;
+        viewer_reaction: string | null;
+      }>>(b.client, "nexo_stories_get_reactions", { p_story_id: sharedStoryId });
+      assert(
+        ownerReactionView.some((item) =>
+          item.reaction === "love" &&
+          item.reaction_count === 1 &&
+          item.viewer_reaction === null
+        ),
+        "The story owner could not see the aggregate reaction without impersonating the reactor.",
+      );
+
+      const storyReplyId = await rpc<string>(a.client, "nexo_stories_reply", {
+        p_story_id: sharedStoryId,
+        p_body: runTag + " private story reply",
+      });
+      const senderReplies = await rpc<Array<{ reply_id: string; body: string; sender_id: string }>>(
+        a.client,
+        "nexo_stories_get_replies",
+        { p_story_id: sharedStoryId },
+      );
+      const ownerReplies = await rpc<Array<{ reply_id: string; body: string; sender_id: string }>>(
+        b.client,
+        "nexo_stories_get_replies",
+        { p_story_id: sharedStoryId },
+      );
+      assert(
+        senderReplies.some((reply) => reply.reply_id === storyReplyId && reply.sender_id === a.userId) &&
+          ownerReplies.some((reply) => reply.reply_id === storyReplyId && reply.sender_id === a.userId),
+        "A story reply was not readable to both the sender and story owner.",
+      );
+
       const pinnedBeforeFriend = await rpc<Array<{ pinned_post_id: string }>>(
         a.client,
         "nexo_profile_pinned_post_get",
