@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+set +x
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT_DIR"
@@ -7,17 +8,19 @@ cd "$ROOT_DIR"
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/android-sdk}"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$HOME/.local/gradle/gradle-9.5.0/bin:$PATH"
+GRADLE="$HOME/.local/gradle/gradle-9.5.0/bin/gradle"
 
-# Bootstrap missing cloud-build tools automatically.
-if [[ ! -x "$HOME/.local/gradle/gradle-9.5.0/bin/gradle" || ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]]; then
+if [[ ! -x "$GRADLE" || ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]]; then
   echo "Android build tools are incomplete; running repository setup..."
   test -f ".devcontainer/setup-android.sh"
   bash .devcontainer/setup-android.sh
+  # Re-read the environment after setup has resolved JAVA_HOME and PATH.
+  source "$HOME/.bashrc"
+  export ANDROID_HOME="${ANDROID_HOME:-$HOME/android-sdk}"
+  export ANDROID_SDK_ROOT="$ANDROID_HOME"
+  export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$HOME/.local/gradle/gradle-9.5.0/bin:$JAVA_HOME/bin:$PATH"
 fi
 
-export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$HOME/.local/gradle/gradle-9.5.0/bin:$PATH"
-
-GRADLE="$HOME/.local/gradle/gradle-9.5.0/bin/gradle"
 if [[ ! -x "$GRADLE" ]]; then
   echo "Gradle setup did not produce $GRADLE." >&2
   exit 1
@@ -27,42 +30,186 @@ if [[ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]]; then
   exit 1
 fi
 
-echo "Restoring the approved NEXO launcher icon resources..."
-unzip -o NEXO-Android-Icon-Resources.zip -d .
+for command_name in curl python3 sha256sum gh; do
+  command -v "$command_name" >/dev/null 2>&1 || {
+    echo "Required command not found: $command_name" >&2
+    exit 1
+  }
+done
 
-# Codespaces builds are development artifacts, not release publications.
-# Keep their version codes in the same date-based range used by GitHub Actions.
-VERSION_DAY="$(date -u +%Y%m%d)"
-VERSION_CODE="${NEXO_VERSION_CODE:-$((10#${VERSION_DAY} * 100))}"
-VERSION_NAME="${NEXO_VERSION_NAME:-0.2.3+codespaces}"
-if (( VERSION_CODE <= 0 || VERSION_CODE > 2100000000 )); then
-  echo "Calculated Android version code is outside the supported range: $VERSION_CODE" >&2
+if [[ "$(git branch --show-current)" != "main" ]]; then
+  echo "Release builds must be created from the main branch." >&2
+  exit 1
+fi
+if ! git diff --quiet || ! git diff --cached --quiet; then
+  echo "Tracked source changes are present. Commit/push them to main before publishing." >&2
   exit 1
 fi
 
+echo "Restoring the approved NEXO launcher icon resources..."
+unzip -o NEXO-Android-Icon-Resources.zip -d .
+
+BUILD_SHA="$(git rev-parse HEAD)"
+VERSION_DAY="$(date -u +%Y%m%d)"
+MANIFEST_URL="https://ruerfdxpbywfyqtgzopi.supabase.co/storage/v1/object/public/nexo-app-updates/latest.json"
+LATEST_VERSION_CODE=0
+LATEST_MANIFEST="$(mktemp)"
+trap 'rm -f "$LATEST_MANIFEST"' EXIT
+
+HTTP_STATUS="$(curl --silent --show-error --location --output "$LATEST_MANIFEST" --write-out '%{http_code}' \
+  "$MANIFEST_URL?nocache=$(date +%s)")"
+if [[ "$HTTP_STATUS" == "200" ]]; then
+  LATEST_VERSION_CODE="$(python3 -c 'import json,sys; print(int(json.load(open(sys.argv[1])).get("version_code", 0)) )' "$LATEST_MANIFEST")"
+elif [[ "$HTTP_STATUS" != "404" ]]; then
+  echo "Could not read the current NEXO update manifest (HTTP $HTTP_STATUS)." >&2
+  exit 1
+fi
+
+VERSION_CODE="$(python3 - "$VERSION_DAY" "$LATEST_VERSION_CODE" <<'PY'
+import sys
+day = int(sys.argv[1])
+latest = int(sys.argv[2])
+candidate = max(day * 100, latest + 1)
+if candidate <= 0 or candidate > 2_100_000_000:
+    raise SystemExit(f"Android version code is outside the supported range: {candidate}")
+print(candidate)
+PY
+)"
+VERSION_NAME="0.2.3+cs.${BUILD_SHA:0:8}"
+RELEASE_NOTES="$(git log -1 --pretty=%s | cut -c1-300)"
+
+echo "Building NEXO source $BUILD_SHA as $VERSION_NAME (code $VERSION_CODE)."
 echo "Stopping stale Gradle daemons..."
 "$GRADLE" --stop || true
 
-# Keep Gradle + Kotlin within the memory available to a small Codespace.
 GRADLE_BUILD_ARGS=(--no-daemon --max-workers=2 --stacktrace --console=plain)
 
 echo "Running Android JVM unit tests..."
 "$GRADLE" -p . "${GRADLE_BUILD_ARGS[@]}" testDebugUnitTest
 
-echo "Building NEXO universal debug APK..."
+echo "Building universal and ABI-specific APKs..."
 "$GRADLE" -p . "${GRADLE_BUILD_ARGS[@]}" \
   -PnexoVersionCode="$VERSION_CODE" \
   -PnexoVersionName="$VERSION_NAME" \
   clean assembleDebug
 
 OUTPUT_DIR="app/build/outputs/apk/debug"
-mkdir -p artifacts
+RELEASE_DIR="release-apks"
+ARTIFACT_DIR="artifacts"
+mkdir -p "$RELEASE_DIR" "$ARTIFACT_DIR"
 test -s "$OUTPUT_DIR/app-universal-debug.apk"
-cp "$OUTPUT_DIR/app-universal-debug.apk" "artifacts/nexo-universal-debug.apk"
+cp "$OUTPUT_DIR/app-universal-debug.apk" "$ARTIFACT_DIR/nexo-universal-debug.apk"
+
+python3 - <<'PY' > apk-variants.json
+import hashlib, json, os
+abis = ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"]
+variants = []
+for abi in abis:
+    source = f"app/build/outputs/apk/debug/app-{abi}-debug.apk"
+    if not os.path.isfile(source) or os.path.getsize(source) <= 0:
+        raise SystemExit(f"Missing ABI APK: {source}")
+    size = os.path.getsize(source)
+    if size > 49_000_000:
+        raise SystemExit(f"{abi} APK is {size} bytes and exceeds the 49 MB publication limit.")
+    target = f"release-apks/nexo-{abi}.apk"
+    with open(source, "rb") as src, open(target, "wb") as dst:
+        while chunk := src.read(1024 * 1024):
+            dst.write(chunk)
+    digest = hashlib.sha256(open(target, "rb").read()).hexdigest()
+    variants.append({"abi": abi, "sha256": digest, "size_bytes": size})
+print(json.dumps(variants, separators=(",", ":")))
+PY
+
+echo "Checking GitHub identity and access..."
+gh auth status >/dev/null
+GITHUB_TOKEN="$(gh auth token)"
+if [[ -z "$GITHUB_TOKEN" ]]; then
+  echo "GitHub CLI did not return an authenticated token." >&2
+  exit 1
+fi
+
+SUPABASE_URL="https://ruerfdxpbywfyqtgzopi.supabase.co"
+SUPABASE_PUBLISHABLE_KEY="sb_publishable_gJ-hFFeg5VaKAU6dFUn_GQ_JuUFbHvK"
+APK_VARIANTS_JSON="$(cat apk-variants.json)"
+PREPARE_JSON="$(python3 -c 'import json,os; print(json.dumps({"action":"prepare_codespaces","build_sha":os.environ["BUILD_SHA"],"version_code":int(os.environ["VERSION_CODE"]),"variants":json.loads(os.environ["APK_VARIANTS_JSON"])}))')"
+
+export BUILD_SHA VERSION_CODE APK_VARIANTS_JSON
+PREPARE_JSON="$(python3 -c 'import json,os; print(json.dumps({"action":"prepare_codespaces","build_sha":os.environ["BUILD_SHA"],"version_code":int(os.environ["VERSION_CODE"]),"variants":json.loads(os.environ["APK_VARIANTS_JSON"])}))')"
+PREPARE_RESPONSE="$(curl --fail --silent --show-error --retry 2 \
+  -X POST "$SUPABASE_URL/functions/v1/nexo-app-update-publisher" \
+  -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+  -H "Authorization: Bearer $SUPABASE_PUBLISHABLE_KEY" \
+  -H "x-github-actions-token: $GITHUB_TOKEN" \
+  -H "Content-Type: application/json" \
+  --data "$PREPARE_JSON")"
+
+python3 - "$PREPARE_RESPONSE" <<'PY'
+import json, subprocess, sys
+response = json.loads(sys.argv[1])
+variants = response.get("variants", [])
+if len(variants) != 4:
+    raise SystemExit("Publisher did not return four ABI upload URLs.")
+for variant in variants:
+    abi = variant["abi"]
+    url = variant["apk_upload_url"]
+    path = f"release-apks/nexo-{abi}.apk"
+    subprocess.run([
+        "curl", "--fail", "--silent", "--show-error", "--retry", "2",
+        "-X", "PUT", url,
+        "-H", "Content-Type: application/vnd.android.package-archive",
+        "-H", "Cache-Control: max-age=31536000, immutable",
+        "-H", "x-upsert: true",
+        "--data-binary", f"@{path}"
+    ], check=True)
+    print(f"Uploaded {abi} APK ({variant['size_bytes']} bytes).")
+PY
+
+export PREPARE_RESPONSE RELEASE_NOTES VERSION_NAME
+PUBLISHED_VARIANTS_JSON="$(python3 -c 'import json,os,sys; r=json.loads(os.environ["PREPARE_RESPONSE"]); print(json.dumps([{"abi":v["abi"],"apk_url":v["apk_public_url"],"apk_sha256":v["sha256"],"apk_size_bytes":v["size_bytes"]} for v in r["variants"]],separators=(",",":")))' )"
+PRIMARY_VARIANT_JSON="$(python3 -c 'import json,sys; print(json.dumps(next(v for v in json.loads(sys.argv[1]) if v["abi"]=="arm64-v8a")))' "$PUBLISHED_VARIANTS_JSON")"
+MANIFEST_JSON="$(python3 - "$BUILD_SHA" "$VERSION_CODE" "$VERSION_NAME" "$RELEASE_NOTES" "$PUBLISHED_VARIANTS_JSON" "$PRIMARY_VARIANT_JSON" <<'PY'
+import datetime, json, sys
+build_sha, version_code, version_name, notes, variants_json, primary_json = sys.argv[1:]
+variants = json.loads(variants_json)
+primary = json.loads(primary_json)
+manifest = {
+    "package_name": "com.nexo.community",
+    "version_code": int(version_code),
+    "version_name": version_name,
+    "build_number": 0,
+    "build_sha": build_sha,
+    "apk_url": primary["apk_url"],
+    "apk_sha256": primary["apk_sha256"],
+    "apk_size_bytes": primary["apk_size_bytes"],
+    "apk_variants": variants,
+    "release_notes": notes,
+    "published_at": datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z"),
+}
+print(json.dumps(manifest, separators=(",", ":")))
+PY
+)"
+PUBLISH_JSON="$(python3 -c 'import json,os,sys; print(json.dumps({"action":"publish_codespaces","build_sha":os.environ["BUILD_SHA"],"version_code":int(os.environ["VERSION_CODE"]),"variants":json.loads(os.environ["APK_VARIANTS_JSON"]),"manifest":json.loads(sys.argv[1])}))' "$MANIFEST_JSON")"
+PUBLISH_RESPONSE="$(curl --fail --silent --show-error --retry 2 \
+  -X POST "$SUPABASE_URL/functions/v1/nexo-app-update-publisher" \
+  -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+  -H "Authorization: Bearer $SUPABASE_PUBLISHABLE_KEY" \
+  -H "x-github-actions-token: $GITHUB_TOKEN" \
+  -H "Content-Type: application/json" \
+  --data "$PUBLISH_JSON")"
+MANIFEST_UPLOAD_URL="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["manifest_upload_url"])' <<< "$PUBLISH_RESPONSE")"
+
+printf '%s' "$MANIFEST_JSON" | curl --fail --silent --show-error --retry 2 \
+  -X PUT "$MANIFEST_UPLOAD_URL" \
+  -H "Content-Type: application/json" \
+  -H "Cache-Control: max-age=60" \
+  -H "x-upsert: true" \
+  --data-binary @-
+
+curl --fail --silent --show-error "$MANIFEST_URL?nocache=$(date +%s)" \
+  | python3 -c 'import json,sys,os; m=json.load(sys.stdin); assert m["version_code"] == int(os.environ["VERSION_CODE"]); assert len(m["apk_variants"]) == 4; print("Published and verified NEXO update", m["version_name"], "with", len(m["apk_variants"]), "ABI APKs")'
 
 echo
-echo "Codespaces development build completed."
-echo "Version: $VERSION_NAME (code $VERSION_CODE)"
-echo "APK: $ROOT_DIR/artifacts/nexo-universal-debug.apk"
-echo "This command does not publish an in-app update. Release APKs are published by the verified GitHub Actions workflow."
-ls -lh "$ROOT_DIR/artifacts/nexo-universal-debug.apk"
+echo "NEXO APK build and in-app update publication completed."
+echo "Installed app data is preserved by Android update installation when the signing certificate matches."
+echo "Open NEXO > Settings > App updates > Check now."
+ls -lh "$ARTIFACT_DIR/nexo-universal-debug.apk"
