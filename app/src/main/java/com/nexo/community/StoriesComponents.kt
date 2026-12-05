@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.PlayCircleOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.CancellationException
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -379,7 +380,10 @@ fun NexoStoryViewerDialog(
     currentUserId: String?,
     onDismiss: () -> Unit,
     onMarkViewed: suspend (String) -> Unit,
-    onDelete: suspend (String) -> Unit
+    onDelete: suspend (String) -> Unit,
+    onLoadMedia: suspend (String) -> String = { path ->
+        StoriesRepository.getSignedMediaUrl(path)
+    }
 ) {
     if (stories.isEmpty()) return
 
@@ -387,6 +391,8 @@ fun NexoStoryViewerDialog(
     var mediaUrl by remember { mutableStateOf<String?>(null) }
     var loadingMedia by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var viewTrackingError by remember { mutableStateOf<String?>(null) }
+    var mediaRetryToken by remember(stories) { mutableIntStateOf(0) }
     var confirmDelete by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -398,17 +404,31 @@ fun NexoStoryViewerDialog(
         story.lastName?.takeIf { it.isNotBlank() }
     ).joinToString(" ").ifBlank { story.username ?: "NEXO member" }
 
-    LaunchedEffect(story.storyId) {
+    LaunchedEffect(story.storyId, mediaRetryToken) {
         mediaUrl = null
         error = null
-        onMarkViewed(story.storyId)
+        viewTrackingError = null
+
+        try {
+            onMarkViewed(story.storyId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // View tracking must not block a participant from opening the story.
+            viewTrackingError = "This story view could not be recorded."
+        }
+
         val path = story.mediaPath
         if (!path.isNullOrBlank()) {
             loadingMedia = true
             try {
-                mediaUrl = StoriesRepository.getSignedMediaUrl(path)
-            } catch (e: Exception) {
-                error = e.message ?: "Story media could not be opened."
+                mediaUrl = onLoadMedia(path)
+                error = null
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                error = exception.message?.takeIf { it.isNotBlank() }
+                    ?: "Story media could not be opened."
             } finally {
                 loadingMedia = false
             }
@@ -459,7 +479,11 @@ fun NexoStoryViewerDialog(
                     when (story.storyType) {
                         "image" -> {
                             if (loadingMedia) {
-                                CircularProgressIndicator()
+                                NexoMediaLoadingPlaceholder(
+                                    modifier = Modifier.fillMaxSize(),
+                                    description = "Loading story photo",
+                                    shape = RoundedCornerShape(18.dp)
+                                )
                             } else if (!mediaUrl.isNullOrBlank()) {
                                 AsyncImage(
                                     model = mediaUrl,
@@ -473,7 +497,11 @@ fun NexoStoryViewerDialog(
                         }
                         "video" -> {
                             if (loadingMedia) {
-                                CircularProgressIndicator()
+                                NexoMediaLoadingPlaceholder(
+                                    modifier = Modifier.fillMaxSize(),
+                                    description = "Loading story video",
+                                    shape = RoundedCornerShape(18.dp)
+                                )
                             } else if (!mediaUrl.isNullOrBlank()) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Icon(
@@ -537,7 +565,21 @@ fun NexoStoryViewerDialog(
                     }
                 }
                 error?.takeIf { story.storyType != "text" }?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                        NexoOutlinedActionButton(
+                            text = "Try again",
+                            onClick = { mediaRetryToken++ },
+                            enabled = !loadingMedia
+                        )
+                    }
+                }
+                viewTrackingError?.let {
+                    Text(
+                        it,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 11.sp
+                    )
                 }
             }
         }
@@ -558,8 +600,11 @@ fun NexoStoryViewerDialog(
                                 onDelete(story.storyId)
                                 confirmDelete = false
                                 onDismiss()
-                            } catch (e: Exception) {
-                                error = e.message ?: "Story could not be deleted."
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (exception: Exception) {
+                                error = exception.message?.takeIf { it.isNotBlank() }
+                                    ?: "Story could not be deleted."
                                 confirmDelete = false
                             } finally {
                                 deleting = false
