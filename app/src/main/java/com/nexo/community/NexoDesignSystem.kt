@@ -231,7 +231,11 @@ fun NexoSectionHeader(
             }
         }
         if (!actionLabel.isNullOrBlank() && onAction != null) {
-            TextButton(onClick = onAction, enabled = actionEnabled) { Text(actionLabel) }
+            NexoTextActionButton(
+                text = actionLabel,
+                onClick = onAction,
+                enabled = actionEnabled
+            )
         }
     }
 }
