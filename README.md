@@ -7,7 +7,8 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source/test implementation commit: 73163a5d1b9823dae9850db19dc4e803db8a2aa2
+- Latest source/test implementation commit: `9fde42e7430c4fc0cbc23b41d67f82ad5b0262d9` (comment reaction feature source + two-account regression assertions; Android/Deno execution still pending).
+- Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates the current comment-reaction source commits; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
 - Latest feature schema audit/documentation commit: 296f18f6cd038695f6f106bcb857f0e417e1978e
 - Latest README-only update: see the latest dated implementation log below.
@@ -374,8 +375,10 @@ Work chronologically through these phases. Existing implementation is checked on
   - [ ] Implement only after adding versioned post metadata, mention/check-in tables, schedule state and a verified scheduled-publish worker; see [FEATURE_SCHEMA_GAPS.md](docs/FEATURE_SCHEMA_GAPS.md).
 - [ ] Add nested comment threads/replies, comment reactions, photo/video/GIF comments, pagination and moderation.
   - [x] Implement one-level threaded replies: comments have a self-referencing parent ID, reply creation accepts only active top-level comments on a post the viewer can access, and the threaded read RPC filters through the same post-visibility policy. Android renders replies indented with a reply target/cancel state.
-  - [ ] Add comment reactions and media attachments, then complete pagination/moderation and live two-account acceptance.
-  - [ ] Requires parent-comment relationship, comment-reaction storage, comment-attachment lifecycle and thread/pagination RPCs; no matching live contract exists yet.
+  - [x] Add seven comment reactions (Like, Love, Care, Haha, Wow, Sad, Angry) through an authenticated-only RPC; enforce post/profile/block visibility, one reaction per member/comment, serialized toggles, viewer-only reaction identity, aggregate counts, RLS with no direct table grants and soft-delete cleanup. Add Android reaction picker, repository hydration and JVM allowlist tests.
+  - [x] Extend the two-account integration suite for reaction add/change/remove, invalid-reaction rejection, aggregate identity privacy, direct-table access denial and deleted-comment behavior. Live execution remains pending dedicated non-production test-account secrets.
+  - [ ] Add private comment photo/video/GIF attachment storage, registration/read RPCs, signed URLs, upload validation and deletion/retention cleanup; do not reuse the post-media bucket's post-only authorization rules.
+  - [ ] Complete stable thread pagination, comment moderation/reporting and live two-account/device acceptance.
 - [ ] Complete share destinations: feed repost, story share and direct/group message share with original-content privacy preserved.
   - [x] Keep attributed feed repost and direct/group conversation sharing on the existing authenticated post/message RPCs.
   - [ ] Add a story-share reference contract and visibility re-check so shared story previews cannot bypass the original post's audience.
