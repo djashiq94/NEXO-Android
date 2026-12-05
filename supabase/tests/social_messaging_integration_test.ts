@@ -603,6 +603,26 @@ Deno.test({
         "A story reply was not readable to both the sender and story owner.",
       );
 
+      await rpc(a.client, "nexo_stories_mark_viewed", { p_story_id: sharedStoryId });
+      const ownerStoryViewers = await rpc<Array<{ viewer_id: string; viewer_name: string }>>(
+        b.client,
+        "nexo_stories_get_viewers",
+        { p_story_id: sharedStoryId, p_limit: 30, p_offset: 0 },
+      );
+      assert(
+        ownerStoryViewers.some((viewer) => viewer.viewer_id === a.userId),
+        "The story owner could not see an authorized viewer identity.",
+      );
+      const nonOwnerViewerList = await a.client.rpc("nexo_stories_get_viewers", {
+        p_story_id: sharedStoryId,
+        p_limit: 30,
+        p_offset: 0,
+      });
+      assert(
+        Boolean(nonOwnerViewerList.error),
+        "A story viewer could read the owner's viewer-identity list.",
+      );
+
       const pinnedBeforeFriend = await rpc<Array<{ pinned_post_id: string }>>(
         a.client,
         "nexo_profile_pinned_post_get",
