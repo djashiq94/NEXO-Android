@@ -236,14 +236,17 @@ fun NexoProfileAlbumsScreen(
                     )
                 }
                 if (isOwnProfile) {
-                    Button(onClick = {
-                        editingAlbum = null
-                        albumTitle = ""
-                        albumDescription = ""
-                        albumVisibility = "friends"
-                        errorMessage = null
-                        showAlbumDialog = true
-                    }) { Text("Create album") }
+                    NexoPrimaryButton(
+                        text = "Create album",
+                        onClick = {
+                            editingAlbum = null
+                            albumTitle = ""
+                            albumDescription = ""
+                            albumVisibility = "friends"
+                            errorMessage = null
+                            showAlbumDialog = true
+                        }
+                    )
                 }
             }
 
@@ -254,10 +257,13 @@ fun NexoProfileAlbumsScreen(
             }
             if (errorMessage != null) {
                 Text(errorMessage.orEmpty(), color = MaterialTheme.colorScheme.error)
-                OutlinedButton(onClick = { scope.launch { refreshAlbums() } }) { Text("Try again") }
+                NexoOutlinedActionButton(
+                    text = "Try again",
+                    onClick = { scope.launch { refreshAlbums() } }
+                )
             }
             if (!isLoading && albums.isEmpty() && errorMessage == null) {
-                Card(modifier = Modifier.fillMaxWidth()) {
+                NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         Modifier.fillMaxWidth().padding(22.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -276,7 +282,7 @@ fun NexoProfileAlbumsScreen(
             }
 
             albums.forEach { album ->
-                Card(
+                NexoSurfaceCard(
                     modifier = Modifier.fillMaxWidth().clickable {
                         selectedAlbumId = album.albumId
                         statusMessage = null
@@ -348,19 +354,17 @@ fun NexoProfileAlbumsScreen(
                 Text(selectedAlbum.description, style = MaterialTheme.typography.bodyMedium)
             }
             if (isOwnProfile) {
-                Button(
+                NexoPrimaryButton(
+                    text = if (isUploading) "Uploading photos…" else "Add photos",
                     onClick = {
                         photoPicker.launch(
                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                         )
                     },
-                    enabled = !isUploading
-                ) {
-                    if (isUploading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    else Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
-                    Spacer(Modifier.size(8.dp))
-                    Text(if (isUploading) "Uploading photos…" else "Add photos")
-                }
+                    enabled = !isUploading,
+                    loading = isUploading,
+                    leadingIcon = if (isUploading) null else ({ Icon(Icons.Default.AddPhotoAlternate, contentDescription = null) })
+                )
             }
             statusMessage?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
             errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -369,7 +373,7 @@ fun NexoProfileAlbumsScreen(
                     CircularProgressIndicator()
                 }
             } else if (!itemsLoading && albumItems.isEmpty() && errorMessage == null) {
-                Card(Modifier.fillMaxWidth()) {
+                NexoSurfaceCard(Modifier.fillMaxWidth()) {
                     Text(
                         if (isOwnProfile) "This album is empty. Add photos to get started."
                         else "This album has no photos yet.",
@@ -487,7 +491,8 @@ fun NexoProfileAlbumsScreen(
                 }
             }
             if (isOwnProfile && selectedAlbum.itemCount == 0L && albumItems.isEmpty()) {
-                OutlinedButton(
+                NexoOutlinedActionButton(
+                    text = "Delete empty album",
                     onClick = {
                         scope.launch {
                             val result = ProfileAlbumsRepository.deleteEmptyAlbum(selectedAlbum.albumId)
@@ -496,8 +501,9 @@ fun NexoProfileAlbumsScreen(
                                 refreshAlbums()
                             } else errorMessage = result.exceptionOrNull()?.message ?: "Album could not be deleted."
                         }
-                    }
-                ) { Text("Delete empty album") }
+                    },
+                    contentColor = MaterialTheme.colorScheme.error
+                )
             }
         }
     }
@@ -526,14 +532,16 @@ fun NexoProfileAlbumsScreen(
                         enabled = !savingAlbum
                     )
                     Box {
-                        OutlinedButton(onClick = { visibilityMenu = true }, enabled = !savingAlbum) {
-                            Text("Audience: " + when (albumVisibility) {
+                        NexoOutlinedActionButton(
+                            text = "Audience: " + when (albumVisibility) {
                                 "public" -> "Public"
                                 "followers" -> "Followers"
                                 "only_me" -> "Only me"
                                 else -> "Friends"
-                            })
-                        }
+                            },
+                            onClick = { visibilityMenu = true },
+                            enabled = !savingAlbum
+                        )
                         DropdownMenu(expanded = visibilityMenu, onDismissRequest = { visibilityMenu = false }) {
                             listOf(
                                 "public" to "Public",
