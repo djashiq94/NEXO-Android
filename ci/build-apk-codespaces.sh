@@ -111,6 +111,11 @@ if [[ -n "${NEXO_DEBUG_KEYSTORE_BASE64:-}" ]]; then
   rm -f "$EXPECTED_KEYSTORE"
 fi
 SYNC_MARKER="$HOME/.android/nexo-debug-key-github-synced.sha256"
+if [[ -z "${NEXO_DEBUG_KEYSTORE_BASE64:-}" && ( ! -s "$SYNC_MARKER" || "$(cat "$SYNC_MARKER")" != "$KEY_FINGERPRINT" ) ]]; then
+  echo "This Codespace cannot prove that its signing key is the one synchronized to GitHub." >&2
+  echo "Run ci/sync-debug-signing-key.sh in the original Codespace first." >&2
+  exit 1
+fi
 
 echo "Building NEXO source $BUILD_SHA as $VERSION_NAME (code $VERSION_CODE)."
 echo "Stopping stale Gradle daemons..."
