@@ -249,3 +249,10 @@ Checked the latest four runs after Build #771:
 - Migrated standard 4/8/12/16/20/24/32dp padding, spacer gaps and arrangement spacing in `AuthScreen.kt` to the shared `NexoSpacing` tokens. This covers the multi-step registration/login/recovery and MFA-adjacent authentication surfaces without changing form validation, auth calls, legal acceptance rules or navigation.
 - Migrated standard spacing in `LegalScreens.kt` to the same shared scale. Custom dimensions and non-spacing component sizes were intentionally left unchanged.
 - These changes are source-only; no auth, legal, Supabase or backend behavior changed. Compilation and Compose tests remain pending a working runner/build verification.
+
+
+### 5 December 2026 — Core navigation screens spacing-token pass
+
+- Applied the shared `NexoSpacing` scale to standard padding, spacer gaps and arrangement spacing in Friends, Discover, Groups, Channels, Messages, Notifications, Settings and Privacy Settings.
+- The migration only replaces common layout-spacing values (4/8/12/16/20/24/32dp) in padding, Spacer height and Arrangement spacing. It leaves component dimensions, avatar/icon sizes, media aspect/layout constraints and custom non-standard values intact.
+- No data access, auth, privacy rules, navigation destinations or backend behavior changed. Build/Compose verification remains pending due the Actions runner allocation failure; these items are not marked complete until tests run.
