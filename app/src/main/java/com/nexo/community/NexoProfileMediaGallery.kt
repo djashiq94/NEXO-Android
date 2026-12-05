@@ -40,6 +40,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.SubcomposeAsyncImage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /**
@@ -60,6 +61,7 @@ fun NexoProfileMediaGallery(
     var isLoadingMore by remember(memberUserId) { mutableStateOf(false) }
     var hasMore by remember(memberUserId) { mutableStateOf(true) }
     var errorMessage by remember(memberUserId) { mutableStateOf<String?>(null) }
+    var retryRefresh by remember(memberUserId) { mutableStateOf(true) }
     var selectedMedia by remember(memberUserId) { mutableStateOf<NexoPostAttachment?>(null) }
 
     val visibleMedia = remember(media, mediaTypeFilter) {
@@ -86,6 +88,7 @@ fun NexoProfileMediaGallery(
             errorMessage = null
         }
 
+        retryRefresh = refresh
         try {
             val result = PostsRepository.loadMemberMedia(
                 memberUserId = memberUserId,
@@ -100,6 +103,11 @@ fun NexoProfileMediaGallery(
             } else {
                 errorMessage = result.exceptionOrNull()?.message ?: "Media could not be loaded."
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            errorMessage = error.message?.takeIf { it.isNotBlank() }
+                ?: "Media could not be loaded. Please try again."
         } finally {
             isLoading = false
             isLoadingMore = false
@@ -203,7 +211,7 @@ fun NexoProfileMediaGallery(
                     Text(message, color = MaterialTheme.colorScheme.error)
                     NexoOutlinedActionButton(
                         text = "Try again",
-                        onClick = { scope.launch { loadMedia(refresh = media.isEmpty()) } },
+                        onClick = { scope.launch { loadMedia(refresh = retryRefresh) } },
                         enabled = !isLoading && !isLoadingMore
                     )
                 }
