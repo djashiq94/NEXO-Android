@@ -7,7 +7,7 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source/test implementation commit: `30c67e8a4362d86f132d5905ffb97fed720bb381` (shared retry-state migrations, adaptive hinge unit/Compose tests, font-scaling and Story accessibility tests, and media-validation hardening; current build/test verification pending).
+- Latest source/test implementation commit: `30f5e21ef05baad7f9035c39a8ca20039d0bb187` (shared retry-state migrations, adaptive hinge unit/Compose tests, font-scaling and Story accessibility tests, plus TalkBack labels for album, photo and Featured profile cards; current build/test verification pending).
 - Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates comment reactions, comment media, cursor pagination, moderation and story sharing; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
 - Latest feature schema audit/documentation commit: 0f957975632955f77c80ffd1f3e178668e4da2ba
@@ -355,7 +355,7 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Add a Compose UI assertion that the shared icon-action control exposes its accessibility label and meets the 48dp minimum width and height.
   - [x] Add a Compose regression test that verifies shared NEXO body typography grows when system font scale increases from 100% to 200%; test execution remains pending the current-main emulator suite.
   - [x] Static source audit of 20 high-traffic screens found no icon actions with a null content description in the inspected IconButton/clickable contexts.
-  - [x] Add explicit TalkBack click labels and button roles to the clickable Story tiles and profile-album photo tiles; decorative nested icons remain hidden from the accessibility tree.
+  - [x] Add explicit TalkBack click labels and button roles to clickable Story tiles, profile-album/photo tiles and Featured profile cards; decorative nested icons remain hidden from the accessibility tree.
   - [x] Add a Compose UI test proving Create Story and member Story tiles expose clickable accessibility actions and invoke the expected callbacks.
   - [ ] Audit focus traversal, TalkBack workflows, large font/window scaling and the remaining screens on devices/emulators.
 - [x] Remove obsolete demo-only feed, post-card, avatar and placeholder screen composables from MainActivity.kt after confirming they had no active route references.
