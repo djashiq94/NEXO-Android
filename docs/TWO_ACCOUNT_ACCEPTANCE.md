@@ -7,6 +7,7 @@
 ## 1. Safe test setup
 
 - [ ] Use two dedicated, non-production test accounts: **Account A** and **Account B**. Do not use another person's account or real private content.
+- [ ] For the automated social/messaging Deno suite, use email-confirmed, active accounts that are distinct and have no verified TOTP factor enrolled; MFA enrollment/challenge is tested separately by the security integration suite. These accounts must be disposable and dedicated because the automated suite resets their relationship state.
 - [ ] Use two Android devices when available. Record device model, Android version, app version, build commit and date. The owner's known test devices are Galaxy S24 and Motorola Edge 50; no device run is implied by this document.
 - [ ] Ensure both test accounts have working email inbox access. Mobile OTP registration and mobile-number recovery remain deferred and are not part of this test.
 - [ ] Enable push notifications for NEXO in Android settings on both devices. Confirm network access and background notification permission.
