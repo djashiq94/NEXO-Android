@@ -349,7 +349,10 @@ private fun VoiceMessageAttachment(
             )
         }
         if (isLoading) {
-            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+            NexoMediaLoadingPlaceholder(
+                modifier = Modifier.size(24.dp),
+                description = "Loading voice message"
+            )
         }
     }
 }
@@ -445,8 +448,11 @@ private fun MessageGalleryItem(
     val context = LocalContext.current
     var signedUrl by remember(attachment.id) { mutableStateOf<String?>(null) }
     var failed by remember(attachment.id) { mutableStateOf(false) }
+    var retryCount by remember(attachment.id) { mutableIntStateOf(0) }
 
-    LaunchedEffect(attachment.id) {
+    LaunchedEffect(attachment.id, retryCount) {
+        signedUrl = null
+        failed = false
         val result = MessagingRepository.getAttachmentSignedUrl(attachment)
         if (result.success && !result.data.isNullOrBlank()) signedUrl = result.data
         else failed = true
@@ -489,10 +495,17 @@ private fun MessageGalleryItem(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            if (failed) Text("Preview unavailable", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
-            else if (signedUrl == null) Text("Loading…", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (failed) {
+                Text("Preview unavailable", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+            } else if (signedUrl == null) {
+                Text("Loading…", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
-        NexoTextButton(onClick = onOpen, enabled = signedUrl != null) { Text("Open") }
+        if (failed) {
+            NexoTextButton(onClick = { retryCount++ }) { Text("Retry") }
+        } else {
+            NexoTextButton(onClick = onOpen, enabled = signedUrl != null) { Text("Open") }
+        }
     }
     NexoDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
