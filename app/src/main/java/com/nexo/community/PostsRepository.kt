@@ -46,6 +46,7 @@ data class NexoPostReactionResult(
 @Serializable
 data class NexoPostComment(
     @SerialName("comment_id") val commentId: String,
+    @SerialName("parent_comment_id") val parentCommentId: String? = null,
     @SerialName("author_id") val authorId: String,
     @SerialName("author_name") val authorName: String = "",
     val username: String? = null,
@@ -353,6 +354,23 @@ object PostsRepository {
     }
 
 
+    suspend fun addCommentReply(postId: String, parentCommentId: String, body: String): Result<Unit> {
+        return runCatching {
+            requireUserId()
+            require(body.trim().isNotEmpty()) { "Write a reply first." }
+            require(body.trim().length <= 2000) { "Replies can contain up to 2,000 characters." }
+            NexoSupabase.client.postgrest.rpc(
+                function = "nexo_posts_add_comment_reply",
+                parameters = buildJsonObject {
+                    put("p_post_id", postId)
+                    put("p_parent_comment_id", parentCommentId)
+                    put("p_body", body.trim())
+                }
+            ).decodeAs<String>()
+            Unit
+        }
+    }
+
     suspend fun updateComment(commentId: String, body: String): Result<Boolean> {
         return runCatching {
             requireUserId()
@@ -382,7 +400,7 @@ object PostsRepository {
         return runCatching {
             requireUserId()
             NexoSupabase.client.postgrest.rpc(
-                function = "nexo_posts_get_comments",
+                function = "nexo_posts_get_comments_threaded",
                 parameters = buildJsonObject {
                     put("p_post_id", postId)
                     put("p_limit", limit.coerceIn(1, 100))
