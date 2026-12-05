@@ -9,6 +9,9 @@
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
 - Latest source implementation commit: 8745fe24ddcbf0a663a1f1a5523c0ba89ebd4a3d
 - Latest README-only update: see the latest dated implementation log below.
+- Product parity comparison and prioritized roadmap: [README — Product Status, Parity Report & Roadmap](#product-status-parity-report--roadmap-updated-5-december-2026).
+- Running engineering record: [EXECUTION_LOG.md](EXECUTION_LOG.md).
+- Two-account device acceptance: [docs/TWO_ACCOUNT_ACCEPTANCE.md](docs/TWO_ACCOUNT_ACCEPTANCE.md).
 - Latest verified Android build: GitHub Actions Build #771, run 47285720034, conclusion success, 4 December 2026, for source commit b9baeaca8482800b5a2a871ebbf671c07fc45833. APK compilation, ABI packaging and in-app update publication all passed. README-only commits are excluded from the Android workflow by paths-ignore.
 - App version produced by Build #771: 0.2.3+771.
 
