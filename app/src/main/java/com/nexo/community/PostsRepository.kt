@@ -167,15 +167,18 @@ data class NexoFeedCursor(
     val score: Double? = null,
     val favoritePriority: Int? = null,
     val feedbackPriority: Int? = null,
+    val rankingAsOf: String? = null,
     val createdAt: String,
     val postId: String
 ) {
     fun isValidFor(scope: String): Boolean {
         if (createdAt.isBlank() || postId.isBlank()) return false
         return if (scope == "all") {
-            score != null && favoritePriority in 0..1 && feedbackPriority in 0..2
+            score != null && favoritePriority in 0..1 &&
+                feedbackPriority in 0..2 && !rankingAsOf.isNullOrBlank()
         } else {
-            score == null && favoritePriority == null && feedbackPriority == null
+            score == null && favoritePriority == null &&
+                feedbackPriority == null && rankingAsOf == null
         }
     }
 }
@@ -209,6 +212,7 @@ data class NexoFeedCursorRow(
     @SerialName("next_cursor_score") val nextCursorScore: Double? = null,
     @SerialName("next_cursor_favorite_priority") val nextCursorFavoritePriority: Int? = null,
     @SerialName("next_cursor_feedback_priority") val nextCursorFeedbackPriority: Int? = null,
+    @SerialName("next_cursor_ranked_at") val nextCursorRankedAt: String? = null,
     @SerialName("next_cursor_created_at") val nextCursorCreatedAt: String? = null,
     @SerialName("next_cursor_post_id") val nextCursorPostId: String? = null
 ) {
@@ -359,6 +363,7 @@ object PostsRepository {
                 if (cursor != null) {
                     put("p_after_created_at", cursor.createdAt)
                     put("p_after_post_id", cursor.postId)
+                    cursor.rankingAsOf?.let { put("p_ranking_as_of", it) }
                     cursor.score?.let { put("p_after_score", it) }
                     cursor.favoritePriority?.let { put("p_after_favorite_priority", it) }
                     cursor.feedbackPriority?.let { put("p_after_feedback_priority", it) }
@@ -373,6 +378,7 @@ object PostsRepository {
                         score = row.nextCursorScore.takeIf { scope == "all" },
                         favoritePriority = row.nextCursorFavoritePriority.takeIf { scope == "all" },
                         feedbackPriority = row.nextCursorFeedbackPriority.takeIf { scope == "all" },
+                        rankingAsOf = row.nextCursorRankedAt.takeIf { scope == "all" },
                         createdAt = createdAt,
                         postId = postId
                     )
