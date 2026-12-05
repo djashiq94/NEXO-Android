@@ -1,6 +1,7 @@
 package com.nexo.community
 
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredWidth
@@ -420,6 +421,52 @@ class NexoDesignSystemUiTest {
             .fetchSemanticsNode().size.height
 
         assertTrue("Text height should increase at 200% font scale", enlargedHeight > defaultHeight)
+    }
+
+
+    @Test
+    fun adaptiveTwoPaneUsesBookHingeBoundaryAndKeepsFlatLayoutStacked() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                CompositionLocalProvider(
+                    LocalNexoFoldLayoutInfo provides NexoFoldLayoutInfo(
+                        posture = NexoFoldPosture.BOOK,
+                        isSeparating = true,
+                        hingeWidth = 24.dp
+                    )
+                ) {
+                    Box(Modifier.requiredWidth(560.dp)) {
+                        NexoAdaptiveTwoPane(
+                            modifier = Modifier.requiredWidth(560.dp),
+                            primary = { Box(Modifier.size(20.dp).testTag("book-primary")) },
+                            secondary = { Box(Modifier.size(20.dp).testTag("book-secondary")) }
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        val bookPrimary = composeRule.onNodeWithTag("book-primary").fetchSemanticsNode().boundsInRoot
+        val bookSecondary = composeRule.onNodeWithTag("book-secondary").fetchSemanticsNode().boundsInRoot
+        assertTrue("At the 560dp book breakpoint, the secondary pane should be to the right", bookSecondary.left > bookPrimary.left)
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                CompositionLocalProvider(LocalNexoFoldLayoutInfo provides NexoFoldLayoutInfo()) {
+                    Box(Modifier.requiredWidth(560.dp)) {
+                        NexoAdaptiveTwoPane(
+                            modifier = Modifier.requiredWidth(560.dp),
+                            primary = { Box(Modifier.size(20.dp).testTag("flat-primary")) },
+                            secondary = { Box(Modifier.size(20.dp).testTag("flat-secondary")) }
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        val flatPrimary = composeRule.onNodeWithTag("flat-primary").fetchSemanticsNode().boundsInRoot
+        val flatSecondary = composeRule.onNodeWithTag("flat-secondary").fetchSemanticsNode().boundsInRoot
+        assertTrue("A 560dp flat layout should remain stacked", flatSecondary.top > flatPrimary.top)
     }
 
 }
