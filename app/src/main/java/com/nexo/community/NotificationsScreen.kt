@@ -335,10 +335,11 @@ fun NotificationsScreen(
                 modifier = Modifier.fillMaxWidth().padding(NexoSpacing.xl)
             )
         } else if (isLoading && notifications.isEmpty()) {
-            NexoLoadingState(
-                message = "Loading notifications",
-                modifier = Modifier.fillMaxSize()
-            )
+            Column(modifier = Modifier.fillMaxSize().padding(vertical = NexoSpacing.xs)) {
+                repeat(6) { index ->
+                    NexoListRowSkeleton(description = "Loading notification row ${index + 1}")
+                }
+            }
         } else if (notifications.isEmpty()) {
             NexoEmptyState(
                 title = "You're all caught up",
