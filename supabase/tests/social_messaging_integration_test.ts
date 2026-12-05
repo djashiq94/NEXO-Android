@@ -119,6 +119,7 @@ Deno.test({
     let pinnedPostSnapshotCaptured = false;
     const ownedMessages: Array<{ client: TestClient; id: string }> = [];
     const ownedPosts: Array<{ client: TestClient; id: string }> = [];
+    const ownedStories: Array<{ client: TestClient; id: string }> = [];
     const ownedCommentMedia: Array<{ client: TestClient; path: string }> = [];
     const ownedCommentReports: Array<{ client: TestClient; id: string }> = [];
     const runTag = "nexo-social-" + crypto.randomUUID();
@@ -401,6 +402,45 @@ Deno.test({
         },
       );
       ownedPosts.push({ client: a.client, id: friendProfilePostId });
+
+      const sharedStoryId = await rpc<string>(
+        b.client,
+        "nexo_stories_create_post_share",
+        {
+          p_post_id: friendProfilePostId,
+          p_caption: runTag + " shared story",
+          p_visibility: "public",
+        },
+      );
+      ownedStories.push({ client: b.client, id: sharedStoryId });
+      const sharerStoryFeed = await rpc<Array<{
+        story_id: string;
+        story_type: string;
+        shared_post_id: string | null;
+        shared_post_author_name: string | null;
+        shared_post_content: string | null;
+      }>>(
+        b.client,
+        "nexo_stories_feed",
+        { p_limit: 50, p_offset: 0 },
+      );
+      const ownSharedStory = sharerStoryFeed.find((story) => story.story_id === sharedStoryId);
+      assert(
+        ownSharedStory?.story_type === "post_share" &&
+          ownSharedStory.shared_post_id === friendProfilePostId &&
+          ownSharedStory.shared_post_content?.includes("temporary friend profile-lock post"),
+        "The story feed did not expose the original post reference to its authorized sharer.",
+      );
+      const sourceAuthorStoryFeed = await rpc<Array<{ story_id: string; shared_post_id: string | null }>>(
+        a.client,
+        "nexo_stories_feed",
+        { p_limit: 50, p_offset: 0 },
+      );
+      assert(
+        sourceAuthorStoryFeed.some((story) => story.story_id === sharedStoryId && story.shared_post_id === friendProfilePostId),
+        "The original post owner could not see the authorized public share story.",
+      );
+
       const pinnedBeforeFriend = await rpc<Array<{ pinned_post_id: string }>>(
         a.client,
         "nexo_profile_pinned_post_get",
@@ -772,12 +812,43 @@ Deno.test({
         "A reaction could be added after the comment was deleted.",
       );
 
+      const madeOriginalPrivate = await rpc<boolean>(
+        a.client,
+        "nexo_posts_update",
+        {
+          p_post_id: friendProfilePostId,
+          p_content: runTag + " temporary friend profile-lock post",
+          p_visibility: "only_me",
+        },
+      );
+      assert(madeOriginalPrivate, "Could not change the original post audience for the story privacy regression.");
+      const sharerFeedAfterPrivacyChange = await rpc<Array<{ story_id: string }>>(
+        b.client,
+        "nexo_stories_feed",
+        { p_limit: 50, p_offset: 0 },
+      );
+      assert(
+        !sharerFeedAfterPrivacyChange.some((story) => story.story_id === sharedStoryId),
+        "The story owner continued seeing a shared story after losing access to the original post.",
+      );
+      const authorizedSourceOwnerStillSeesStory = await rpc<Array<{ story_id: string }>>(
+        a.client,
+        "nexo_stories_feed",
+        { p_limit: 50, p_offset: 0 },
+      );
+      assert(
+        authorizedSourceOwnerStillSeesStory.some((story) => story.story_id === sharedStoryId),
+        "The original post owner lost access to their own source while the sharing member remains unblocked.",
+      );
+
       if (pinnedPostSnapshot) {
         await rpc(a.client, "nexo_profile_pin_post", { p_post_id: pinnedPostSnapshot });
       } else {
         await rpc(a.client, "nexo_profile_unpin_post");
       }
       pinnedPostSnapshotCaptured = false;
+      await rpc(b.client, "nexo_stories_delete", { p_story_id: sharedStoryId });
+      ownedStories.pop();
       await rpc(a.client, "nexo_posts_delete", { p_post_id: friendProfilePostId });
       ownedPosts.pop();
       const restoredFriendPrivacy = await a.client
@@ -964,6 +1035,9 @@ Deno.test({
           await safeRpc(report.client, "nexo_content_withdraw_own_comment_report", {
             p_report_id: report.id,
           });
+        }
+        for (const story of ownedStories) {
+          await safeRpc(story.client, "nexo_stories_delete", { p_story_id: story.id });
         }
         for (const media of ownedCommentMedia) {
           await media.client.storage.from("nexo-comment-media").remove([media.path]).catch(() => undefined);
