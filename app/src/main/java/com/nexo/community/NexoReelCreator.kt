@@ -11,6 +11,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -18,11 +19,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Slider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -266,13 +270,19 @@ internal suspend fun exportNexoReelClip(
     }
 }
 
-private suspend fun readTrimmedNexoReel(
+private suspend fun readEditedNexoReel(
     context: Context,
     sourceUri: Uri,
     sourceInfo: NexoReelSourceInfo,
-    range: NexoReelTrimRange
+    range: NexoReelTrimRange,
+    crop: NexoStoryVideoCrop?,
+    filter: String,
+    brightness: Float,
+    contrast: Float
 ): NexoSelectedReel {
-    val trimmedFile = exportNexoReelClip(context, sourceUri, range)
+    val trimmedFile = exportNexoReelClip(
+        context, sourceUri, range, crop, filter, brightness, contrast
+    )
     try {
         val bytes = withContext(Dispatchers.IO) {
             require(trimmedFile.isFile && trimmedFile.length() in 1..NEXO_REEL_MAX_BYTES.toLong()) {
@@ -292,7 +302,7 @@ private suspend fun readTrimmedNexoReel(
             .ifBlank { "nexo_reel" }
         return NexoSelectedReel(
             bytes = bytes,
-            fileName = "${safeBaseName}_trimmed.mp4"
+            fileName = "${safeBaseName}_edited.mp4"
         )
     } finally {
         withContext(NonCancellable + Dispatchers.IO) {
@@ -397,6 +407,10 @@ fun NexoReelCreatorDialog(
     var selectedVideoInfo by remember { mutableStateOf<NexoReelSourceInfo?>(null) }
     var trimStartMs by remember { mutableStateOf(0L) }
     var trimEndMs by remember { mutableStateOf(0L) }
+    var cropMode by remember { mutableStateOf("original") }
+    var videoFilter by remember { mutableStateOf("original") }
+    var videoBrightness by remember { mutableFloatStateOf(0f) }
+    var videoContrast by remember { mutableFloatStateOf(0f) }
     var isLoadingMediaInfo by remember { mutableStateOf(false) }
     var isTrimming by remember { mutableStateOf(false) }
     var caption by remember { mutableStateOf("") }
@@ -413,6 +427,10 @@ fun NexoReelCreatorDialog(
             selectedVideoInfo = null
             trimStartMs = 0L
             trimEndMs = 0L
+            cropMode = "original"
+            videoFilter = "original"
+            videoBrightness = 0f
+            videoContrast = 0f
             isLoadingMediaInfo = true
             errorMessage = null
             scope.launch {
@@ -420,15 +438,19 @@ fun NexoReelCreatorDialog(
                     val info = withContext(Dispatchers.IO) {
                         inspectNexoReelSource(context, uri)
                     }
-                    selectedVideoInfo = info
-                    trimEndMs = info.durationMs
+                    if (selectedVideo == uri) {
+                        selectedVideoInfo = info
+                        trimEndMs = info.durationMs
+                    }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
-                    errorMessage = error.message?.takeIf { it.isNotBlank() }
-                        ?: "The selected video could not be inspected."
+                    if (selectedVideo == uri) {
+                        errorMessage = error.message?.takeIf { it.isNotBlank() }
+                            ?: "The selected video could not be inspected."
+                    }
                 } finally {
-                    isLoadingMediaInfo = false
+                    if (selectedVideo == uri) isLoadingMediaInfo = false
                 }
             }
         }
@@ -479,6 +501,61 @@ fun NexoReelCreatorDialog(
                                     trimStartMs = range.startMs
                                     trimEndMs = range.endMs
                                 }
+                            )
+                            Text("Crop", style = MaterialTheme.typography.labelMedium)
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
+                                listOf(
+                                    "original" to "Original",
+                                    "square" to "Square",
+                                    "portrait" to "Portrait 9:16",
+                                    "landscape" to "Landscape 16:9"
+                                ).forEach { (value, label) ->
+                                    item {
+                                        FilterChip(
+                                            selected = cropMode == value,
+                                            onClick = { cropMode = value },
+                                            enabled = !isPublishing,
+                                            label = { Text(label) }
+                                        )
+                                    }
+                                }
+                            }
+                            Text("Video effects", style = MaterialTheme.typography.labelMedium)
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
+                                listOf(
+                                    "original" to "Original",
+                                    "monochrome" to "Monochrome",
+                                    "invert" to "Invert"
+                                ).forEach { (value, label) ->
+                                    item {
+                                        FilterChip(
+                                            selected = videoFilter == value,
+                                            onClick = { videoFilter = value },
+                                            enabled = !isPublishing,
+                                            label = { Text(label) }
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                "Brightness · ${(videoBrightness * 100).toInt()}%",
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                            Slider(
+                                value = videoBrightness,
+                                onValueChange = { videoBrightness = it },
+                                valueRange = -0.5f..0.5f,
+                                enabled = !isPublishing
+                            )
+                            Text(
+                                "Contrast · ${(videoContrast * 100).toInt()}%",
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                            Slider(
+                                value = videoContrast,
+                                onValueChange = { videoContrast = it },
+                                valueRange = -0.5f..0.5f,
+                                enabled = !isPublishing
                             )
                         }
                     }
@@ -535,7 +612,7 @@ fun NexoReelCreatorDialog(
                     Text(it, color = MaterialTheme.colorScheme.error)
                 }
                 Text(
-                    "MP4 only · maximum 25 MB after trimming. Unselected video sections are excluded from the uploaded file. Music tracks and custom thumbnails remain unavailable.",
+                    "MP4 only · maximum 25 MB after editing. Crop and color adjustments are baked into the uploaded copy. Music tracks and custom thumbnails remain unavailable.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelSmall
                 )
@@ -561,10 +638,28 @@ fun NexoReelCreatorDialog(
                                 startMs = trimStartMs,
                                 endMs = trimEndMs
                             )
-                            val video = if (isNexoReelTrimRequired(sourceInfo.durationMs, range)) {
+                            val crop = buildNexoStoryVideoCrop(
+                                sourceInfo.width,
+                                sourceInfo.height,
+                                sourceInfo.rotationDegrees,
+                                cropMode
+                            )
+                            val needsEdits = isNexoReelTrimRequired(sourceInfo.durationMs, range) ||
+                                crop != null || videoFilter != "original" ||
+                                videoBrightness != 0f || videoContrast != 0f
+                            val video = if (needsEdits) {
                                 isTrimming = true
                                 try {
-                                    readTrimmedNexoReel(context, videoUri, sourceInfo, range)
+                                    readEditedNexoReel(
+                                        context,
+                                        videoUri,
+                                        sourceInfo,
+                                        range,
+                                        crop,
+                                        videoFilter,
+                                        videoBrightness,
+                                        videoContrast
+                                    )
                                 } finally {
                                     isTrimming = false
                                 }
