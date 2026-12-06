@@ -3,6 +3,8 @@ package com.nexo.community
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -64,6 +66,15 @@ fun MessagesScreen(
     },
     loadRequestsPage: suspend () -> NexoMessagingResult<List<NexoMessageRequestRow>> = {
         MessagingRepository.loadMyMessageRequests()
+    },
+    submitUserReport: suspend (String, String?, String?, String?) -> NexoMessagingResult<String> = {
+            reason, details, messageId, reportedUserId ->
+        MessagingRepository.submitMessageReport(
+            reason = reason,
+            details = details,
+            messageId = messageId,
+            reportedUserId = reportedUserId
+        )
     }
 ) {
     val conversations = remember { mutableStateListOf<NexoConversationSummary>() }
@@ -73,6 +84,11 @@ fun MessagesScreen(
     var hasMore by remember { mutableStateOf(false) }
     var nextOffset by remember { mutableIntStateOf(0) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var reportingRequest by remember { mutableStateOf<NexoMessageRequestRow?>(null) }
+    var reportReason by remember { mutableStateOf("") }
+    var reportDetails by remember { mutableStateOf("") }
+    var isSubmittingRequestReport by remember { mutableStateOf(false) }
+    var requestReportConfirmation by remember { mutableStateOf<String?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var showArchived by remember { mutableStateOf(false) }
     var showCallHistory by remember { mutableStateOf(false) }
@@ -367,6 +383,16 @@ fun MessagesScreen(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = NexoSpacing.md, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
             ) {
+                requestReportConfirmation?.let { confirmation ->
+                    NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            confirmation,
+                            modifier = Modifier.padding(NexoSpacing.md),
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
                 if (incomingRequests.isNotEmpty()) {
                     Text("Message requests (${incomingRequests.size})", fontWeight = FontWeight.Bold)
                     incomingRequests.forEach { request ->
@@ -413,6 +439,19 @@ fun MessagesScreen(
                                                 else errorMessage = response.error ?: "Unable to decline request."
                                             }
                                         }
+                                    )
+                                }
+                                NexoTextButton(
+                                    enabled = !isSubmittingRequestReport,
+                                    onClick = {
+                                        reportingRequest = request
+                                        reportReason = ""
+                                        reportDetails = ""
+                                    }
+                                ) {
+                                    Text(
+                                        "Report",
+                                        color = MaterialTheme.colorScheme.error
                                     )
                                 }
                             }
@@ -582,6 +621,115 @@ fun MessagesScreen(
                 }
             }
         }
+    }
+
+    reportingRequest?.let { request ->
+        val reasons = listOf(
+            "harassment_bullying" to "Harassment or bullying",
+            "hate_discrimination" to "Hate or discrimination",
+            "threats_intimidation" to "Threats or intimidation",
+            "spam_scam" to "Spam or scam",
+            "impersonation" to "Impersonation",
+            "privacy_violation" to "Privacy violation",
+            "inappropriate_content" to "Inappropriate content",
+            "other" to "Other"
+        )
+        AlertDialog(
+            onDismissRequest = {
+                if (!isSubmittingRequestReport) reportingRequest = null
+            },
+            title = { Text("Report message request") },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 520.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text(
+                        "Choose the reason that best describes the issue with this member.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Spacer(Modifier.height(NexoSpacing.xs))
+                    reasons.forEach { (value, label) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = !isSubmittingRequestReport) {
+                                    reportReason = value
+                                }
+                                .padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = reportReason == value,
+                                onClick = { reportReason = value },
+                                enabled = !isSubmittingRequestReport
+                            )
+                            Text(label, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                    Spacer(Modifier.height(NexoSpacing.xs))
+                    OutlinedTextField(
+                        value = reportDetails,
+                        onValueChange = { if (it.length <= 2000) reportDetails = it },
+                        label = { Text("Additional details (optional)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2,
+                        maxLines = 4,
+                        enabled = !isSubmittingRequestReport,
+                        supportingText = { Text("${reportDetails.length}/2000") }
+                    )
+                }
+            },
+            confirmButton = {
+                NexoTextButton(
+                    onClick = {
+                        if (reportReason.isNotBlank() && !isSubmittingRequestReport) {
+                            scope.launch {
+                                isSubmittingRequestReport = true
+                                errorMessage = null
+                                requestReportConfirmation = null
+                                try {
+                                    val result = submitUserReport(
+                                        reportReason,
+                                        reportDetails.trim().takeIf { it.isNotEmpty() },
+                                        null,
+                                        request.requesterId
+                                    )
+                                    if (result.success) {
+                                        reportingRequest = null
+                                        requestReportConfirmation =
+                                            "Report submitted. Thank you for helping keep NEXO safe."
+                                    } else {
+                                        errorMessage = result.error
+                                            ?: "Report could not be submitted. Please try again."
+                                    }
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    errorMessage = "Report could not be submitted. Please try again."
+                                } finally {
+                                    isSubmittingRequestReport = false
+                                }
+                            }
+                        }
+                    },
+                    enabled = reportReason.isNotBlank() && !isSubmittingRequestReport
+                ) {
+                    if (isSubmittingRequestReport) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                    } else {
+                        Text("Submit report")
+                    }
+                }
+            },
+            dismissButton = {
+                NexoTextButton(
+                    onClick = { reportingRequest = null },
+                    enabled = !isSubmittingRequestReport
+                ) { Text("Cancel") }
+            }
+        )
     }
 
     if (showCallHistory) {
