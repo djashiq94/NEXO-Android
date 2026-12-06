@@ -52,17 +52,29 @@ import kotlinx.coroutines.withContext
 data class NexoStoryVideoEdits(
     val durationMs: Long,
     val startMs: Long,
-    val endMs: Long
+    val endMs: Long,
+    val cropMode: String = "original",
+    val sourceWidth: Int = 0,
+    val sourceHeight: Int = 0,
+    val rotationDegrees: Int = 0
 )
 
 internal fun buildNexoStoryVideoEdits(
     durationMs: Long,
     startMs: Long,
-    endMs: Long
+    endMs: Long,
+    cropMode: String = "original",
+    sourceWidth: Int = 0,
+    sourceHeight: Int = 0,
+    rotationDegrees: Int = 0
 ): NexoStoryVideoEdits? {
     val range = validateNexoReelTrimRange(durationMs, startMs, endMs)
-    return if (isNexoReelTrimRequired(durationMs, range)) {
-        NexoStoryVideoEdits(durationMs, range.startMs, range.endMs)
+    val crop = buildNexoStoryVideoCrop(sourceWidth, sourceHeight, rotationDegrees, cropMode)
+    return if (isNexoReelTrimRequired(durationMs, range) || crop != null) {
+        NexoStoryVideoEdits(
+            durationMs, range.startMs, range.endMs,
+            cropMode, sourceWidth, sourceHeight, rotationDegrees
+        )
     } else {
         null
     }
@@ -443,6 +455,7 @@ fun NexoStoryCreateDialog(
     var inspectingVideo by remember { mutableStateOf(false) }
     var videoTrimStartMs by remember { mutableLongStateOf(0L) }
     var videoTrimEndMs by remember { mutableLongStateOf(0L) }
+    var videoCropMode by remember { mutableStateOf("original") }
     val scope = rememberCoroutineScope()
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
@@ -451,6 +464,7 @@ fun NexoStoryCreateDialog(
         videoInfo = null
         videoTrimStartMs = 0L
         videoTrimEndMs = 0L
+        videoCropMode = "original"
         val mimeType = uri?.let { runCatching { context.contentResolver.getType(it)?.lowercase() }.getOrNull() }
         val isImage = mimeType?.startsWith("image/") == true
         if (!isImage) {
@@ -554,6 +568,33 @@ fun NexoStoryCreateDialog(
                                         videoTrimEndMs = range.endMs
                                     }
                                 )
+                                Text(
+                                    "Video crop",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
+                                    listOf(
+                                        "original" to "Original",
+                                        "square" to "Square",
+                                        "portrait" to "Portrait 9:16",
+                                        "landscape" to "Landscape 16:9"
+                                    ).forEach { (value, label) ->
+                                        item {
+                                            FilterChip(
+                                                selected = videoCropMode == value,
+                                                onClick = { videoCropMode = value },
+                                                enabled = !saving,
+                                                label = { Text(label) }
+                                            )
+                                        }
+                                    }
+                                }
+                                Text(
+                                    "Crop is applied to the exported video; the original file stays unchanged.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                             else -> Text(
                                 "The selected video could not be inspected. Choose it again to retry.",
@@ -634,7 +675,11 @@ fun NexoStoryCreateDialog(
                                             buildNexoStoryVideoEdits(
                                                 info.durationMs,
                                                 videoTrimStartMs,
-                                                videoTrimEndMs
+                                                videoTrimEndMs,
+                                                videoCropMode,
+                                                info.width,
+                                                info.height,
+                                                info.rotationDegrees
                                             )
                                         }
                                     }
