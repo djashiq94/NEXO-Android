@@ -5,6 +5,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -473,6 +474,62 @@ class NexoProfileUiTest {
         composeRule.onNodeWithText("No posts to show").assertIsDisplayed()
         composeRule.onNodeWithText("Temporary timeline service error").assertDoesNotExist()
         assertEquals(2, attempts)
+    }
+
+    @Test
+    fun profileMediaPaginationFailureKeepsExistingItemsAndRetriesSameOffset() {
+        val firstPage = (1..2).map { index ->
+            NexoPostAttachment(
+                attachmentId = "media-$index",
+                postId = "media-post-$index",
+                mediaType = "video",
+                mimeType = "video/mp4",
+                storageBucket = "nexo-post-media",
+                storagePath = "member/media-$index.mp4",
+                fileName = "media-$index.mp4",
+                fileSizeBytes = 1024L,
+                sortOrder = index - 1,
+                createdAt = "2026-12-01T10:00:00Z"
+            )
+        }
+        val requestedOffsets = mutableListOf<Int>()
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoProfileMediaGallery(
+                    memberUserId = "member-id",
+                    isOwnProfile = false,
+                    pageSize = 2,
+                    loadMediaPage = { _, _, offset ->
+                        requestedOffsets += offset
+                        when (offset) {
+                            0 -> Result.success(firstPage)
+                            2 -> if (requestedOffsets.count { it == 2 } == 1) {
+                                Result.failure(IllegalStateException("Temporary older media page error"))
+                            } else {
+                                Result.success(emptyList())
+                            }
+                            else -> Result.success(emptyList())
+                        }
+                    }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Load more media").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Temporary older media page error").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Play video").assertExists()
+        composeRule.onNodeWithText("Load more media").assertDoesNotExist()
+
+        composeRule.onNodeWithText("Try again").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Temporary older media page error").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Play video").assertExists()
+        assertEquals(listOf(0, 2, 2), requestedOffsets)
     }
 
     @Test
