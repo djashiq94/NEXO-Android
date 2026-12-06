@@ -61,6 +61,8 @@ fun ChannelsScreen(onOpenChannel: (String, String) -> Unit) {
         error = null
         try {
             channels = ChannelRepository.discover(search)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             error = e.message ?: "Channels could not be loaded."
         } finally {
@@ -191,6 +193,8 @@ fun ChannelsScreen(onOpenChannel: (String, String) -> Unit) {
                                                         try {
                                                             ChannelRepository.leave(channel.conversationId)
                                                             refresh()
+                                                        } catch (cancelled: CancellationException) {
+                                                            throw cancelled
                                                         } catch (e: Exception) {
                                                             error = e.message ?: "Could not leave channel."
                                                         } finally {
@@ -212,6 +216,8 @@ fun ChannelsScreen(onOpenChannel: (String, String) -> Unit) {
                                                     try {
                                                         ChannelRepository.join(channel.conversationId)
                                                         refresh()
+                                                    } catch (cancelled: CancellationException) {
+                                                        throw cancelled
                                                     } catch (e: Exception) {
                                                         error = e.message ?: "Could not follow channel."
                                                     } finally {
@@ -275,6 +281,8 @@ fun ChannelsScreen(onOpenChannel: (String, String) -> Unit) {
                                 descriptionDraft = ""
                                 refresh()
                                 onOpenChannel(id, cleanTitle)
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
                             } catch (e: Exception) {
                                 error = e.message ?: "Channel could not be created."
                             } finally {
