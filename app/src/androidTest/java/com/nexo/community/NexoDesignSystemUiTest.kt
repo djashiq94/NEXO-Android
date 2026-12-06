@@ -113,6 +113,8 @@ class NexoDesignSystemUiTest {
 
         composeRule.onNodeWithText("Restoring your NEXO session...")
             .assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Restoring your NEXO session...")
+            .assertIsDisplayed()
     }
 
     @Test

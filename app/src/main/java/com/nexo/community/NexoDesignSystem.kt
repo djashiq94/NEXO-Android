@@ -186,7 +186,12 @@ fun NexoLoadingState(
 ) {
     Box(modifier = modifier.fillMaxWidth().padding(NexoSpacing.xl), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            CircularProgressIndicator()
+            CircularProgressIndicator(
+                modifier = Modifier.semantics {
+                    contentDescription = message
+                    progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+                }
+            )
             Spacer(Modifier.height(NexoSpacing.sm))
             Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

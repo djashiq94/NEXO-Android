@@ -1535,3 +1535,9 @@ Checked the latest four runs after Build #771:
 
 - Extended the shared confirmation loading test to assert that both the destructive confirm and cancel actions expose the Button role in the accessibility tree, and that the confirm action announces its Loading state while the dialog is busy.
 - **Verification:** the test is committed but not executed. The most recent prior Android Actions Build #1475 (run `47626623494`) failed with `steps=null` and no compiler/test log.
+
+### 6 December 2026 — Shared loading progress description
+
+- Added the caller-provided loading message as the shared `NexoLoadingState` progress indicator's accessible description and indeterminate progress semantics. The visible message remains unchanged.
+- Extended the Compose regression test to assert both the visible session-restoration message and the accessible progress description.
+- **Verification:** source/test committed but not executed. The latest prior Actions Build #1476 (`47626690593`) failed with `steps=null`; no compiler/test log is available.
