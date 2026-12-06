@@ -1530,3 +1530,11 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 - Root cause: the test chained a second transition but retained the returned `Transition` wrapper, so Kotlin correctly rejected direct access to `hasSubscribed` and `reconnectPending`.
 - Source/test commit: `5fcb5d55a5500289d0b8c708ad8f3ab8b4cd9dc9`.
 - **Verification:** source-level type flow now matches the `Transition(state, shouldReconcile)` API. The Codespaces JVM test and APK build must be rerun; this change is not yet build-verified.
+
+
+### 6 December 2026 — JVM test failures after reconnect test fix
+
+- Fixed JVM-only initialization failure in `DiagnosticsRepositoryCancellationTest`: `NexoDiagnostics` no longer constructs an Android `Handler` eagerly during object initialization. The main-thread handler is now lazy and is created only when timeout scheduling/cancellation is actually used. Runtime app behavior retains the main looper handler.
+- Corrected two sticker idempotency test expectations. A first send with no previous body must rotate from the draft placeholder key to the supplied generated key; an unchanged retry reuses that generated key; choosing a different sticker/body rotates to the next generated key. Production idempotency logic was not weakened or changed.
+- Commits: diagnostics `34347af515af682b78b2879d5142616c48355df6`; sticker tests `c3f94c8880dbc0c9a5fc9b592da25fbaa7e417e6`.
+- **Verification pending:** rerun `bash ci/build-apk-codespaces.sh` to execute the 134+ JVM tests and APK build. Do not mark the build successful until that run completes.
