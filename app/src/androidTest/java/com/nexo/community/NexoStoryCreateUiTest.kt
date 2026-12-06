@@ -30,7 +30,7 @@ class NexoStoryCreateUiTest {
             NexoTheme(darkMode = false) {
                 NexoStoryCreateDialog(
                     onDismiss = {},
-                    onSubmit = { _, _, _, _ -> submissionGate.await() }
+                    onSubmit = { _, _, _, _, _ -> submissionGate.await() }
                 )
             }
         }
@@ -55,7 +55,7 @@ class NexoStoryCreateUiTest {
             NexoTheme(darkMode = false) {
                 NexoStoryCreateDialog(
                     onDismiss = { dismissCount++ },
-                    onSubmit = { _, _, _, _ ->
+                    onSubmit = { _, _, _, _, _ ->
                         submitAttempts++
                         if (submitAttempts == 1) {
                             throw CancellationException("Test cancellation")
