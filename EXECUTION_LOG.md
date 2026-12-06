@@ -1295,3 +1295,11 @@ Checked the latest four runs after Build #771:
 - Changed both temp-file deletion operations in `finally` to `withContext(NonCancellable + Dispatchers.IO)`, ensuring the cache copy is deleted even when the upload coroutine has already been cancelled.
 - Source commits: `9da9b30a8e884fbaa3d2f24e3c77671335553091` (cooperative read/preflight checks) and `f3edb6dffe0c87bb26681b32b51a657117588489` (non-cancellable cache cleanup).
 - **Verification:** post-commit source review confirmed two independent read loops each check coroutine activity around every 8 KiB read, both upload calls have a final cancellation preflight, and both temp files are deleted in a non-cancellable `finally` block. No Gradle/JVM/Compose tests or APK build have run for this change.
+
+### 6 December 2026 — Chat media cancellation and Reels creator accessibility
+
+- Chat attachment and shared-album document preparation now polls coroutine cancellation before and after every 8 KiB stream read, checks cancellation again before starting each resumable transfer, and removes temporary cache copies in `withContext(NonCancellable + Dispatchers.IO)` so cancellation cannot prevent cleanup.
+- Extracted the Reels creator-name action into `NexoShortVideoAuthorAction` and added an explicit `Open [creator] profile` click label plus `Role.Button` semantics. The original `onOpenMemberProfile(item.authorId)` navigation callback and white/bold overlay styling are preserved; blank names expose the accessible fallback `NEXO member`.
+- Added two Compose tests in `NexoShortVideoAccessibilityUiTest` that assert the Button role, click action and callback for a named creator, and repeat the semantics check for the blank-name fallback.
+- Source commits: `9da9b30a8e884fbaa3d2f24e3c77671335553091` and `f3edb6dffe0c87bb26681b32b51a657117588489` (Chat media cancellation), `69a3b5c8dab4907469bc1962f38ed7faa4d57288` (Reels author action semantics). Compose test commits: `241d177d9caa7376e1fb9f92bc65d117a5dfd9e9` and `8af7305bd5a0ce9806968e65ea53bda1cc486ea4`.
+- **Verification:** post-commit static checks passed for both media-copy cancellation loops, both non-cancellable temp-file cleanups, both upload prechecks, the Reels creator action label/role/navigation callback, and the two Compose test methods. Tests have not been run; no Gradle/APK or TalkBack device verification is claimed.
