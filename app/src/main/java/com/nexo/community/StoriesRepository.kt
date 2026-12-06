@@ -167,8 +167,10 @@ object StoriesRepository {
         }
         if (videoEdits != null) {
             nexoStoryCropAspectRatio(videoEdits.cropMode)
-            require(videoEdits.sourceWidth > 0 && videoEdits.sourceHeight > 0) {
-                "The selected Story video dimensions are invalid."
+            if (videoEdits.cropMode != "original") {
+                require(videoEdits.sourceWidth > 0 && videoEdits.sourceHeight > 0) {
+                    "The selected Story video dimensions are invalid."
+                }
             }
             require(videoEdits.rotationDegrees in setOf(0, 90, 180, 270)) {
                 "The selected Story video orientation is invalid."
