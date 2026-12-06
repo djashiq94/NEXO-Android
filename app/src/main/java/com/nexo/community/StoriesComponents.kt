@@ -155,9 +155,13 @@ fun NexoStoriesStrip(
                         previewUrl = null
                         val path = latest.mediaPath?.takeIf { it.isNotBlank() }
                         if (path != null && latest.storyType == "image") {
-                            previewUrl = runCatching {
+                            previewUrl = try {
                                 StoriesRepository.getSignedMediaUrl(path)
-                            }.getOrNull()
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                null
+                            }
                         }
                     }
 
