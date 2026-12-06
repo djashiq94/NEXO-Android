@@ -45,6 +45,16 @@ internal fun validateNexoReelMedia(mimeType: String?, byteCount: Long) {
     }
 }
 
+internal fun validateNexoReelMediaContent(mimeType: String?, bytes: ByteArray) {
+    validateNexoReelMediaContent(mimeType, bytes)
+    val normalizedMimeType = mimeType?.lowercase()
+        ?: throw IllegalArgumentException("Choose an MP4 video to create a Reel.")
+    val header = bytes.copyOfRange(0, minOf(bytes.size, 12))
+    require(NexoMediaFileRules.hasValidSignature(normalizedMimeType, header)) {
+        "The selected file does not contain a valid MP4 video header."
+    }
+}
+
 internal data class NexoSelectedReel(
     val bytes: ByteArray,
     val fileName: String

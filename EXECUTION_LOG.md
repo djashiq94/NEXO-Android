@@ -1621,3 +1621,11 @@ Checked the latest four runs after Build #771:
 - Added a shared destructive confirmation before removing a photo from an album. The wording accurately warns that the private album photo file is permanently deleted; the existing storage-delete/metadata-removal sequence and post-success refresh are preserved.
 - Added a separate confirmation before deleting an empty album. The dialog states that it contains no photos; the empty-album-only RPC and refresh behavior remain unchanged.
 - **Verification:** source committed but not executed. Latest prior Actions Build #1486 (run `47628384419`) failed with `steps=null`; no compiler/test logs are available.
+
+### 6 December 2026 — Reel MP4 byte-signature validation
+
+- Closed a gap in the dedicated Reel creator: it previously trusted the picker MIME type and file size but did not inspect the actual video container bytes before creating/uploading a draft.
+- Added `validateNexoReelMediaContent`, which preserves the existing MIME/25 MiB checks and verifies the first 12 bytes contain the ISO Base Media File Format `ftyp` marker using the shared `NexoMediaFileRules`.
+- The creator now rejects MIME/header mismatches and truncated headers before draft creation and resumable upload; no database, Storage policy or publishing RPC changes were needed.
+- Added JVM tests for a valid MP4 header, GIF content mislabelled as MP4, a truncated MP4 header and over-limit content.
+- **Verification:** source and tests are committed but have not executed. Latest observed Android Actions Build #1487 (run `47628772009`, source `7ccde9f9ee4d09a0bf5cc33be4033b38f54449d1`) failed with no usable build/test step logs. New validation remains uncompiled pending a runnable workflow.

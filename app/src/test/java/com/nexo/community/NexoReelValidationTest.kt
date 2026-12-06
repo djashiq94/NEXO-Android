@@ -33,6 +33,38 @@ class NexoReelValidationTest {
     }
 
     @Test
+    fun acceptsMp4WithAValidIsoBaseMediaFileTypeHeader() {
+        validateNexoReelMediaContent(
+            "video/mp4",
+            "0000ftypisom".encodeToByteArray()
+        )
+    }
+
+    @Test
+    fun rejectsAnMp4MimeTypeWhenTheFileHeaderIsNotMp4() {
+        assertThrows(IllegalArgumentException::class.java) {
+            validateNexoReelMediaContent("video/mp4", "GIF89a".encodeToByteArray())
+        }
+    }
+
+    @Test
+    fun rejectsATruncatedMp4ContainerHeader() {
+        assertThrows(IllegalArgumentException::class.java) {
+            validateNexoReelMediaContent("video/mp4", "ftyp".encodeToByteArray())
+        }
+    }
+
+    @Test
+    fun contentValidationStillEnforcesTheExistingSizeLimit() {
+        assertThrows(IllegalArgumentException::class.java) {
+            validateNexoReelMediaContent(
+                "video/mp4",
+                ByteArray(25 * 1024 * 1024 + 1)
+            )
+        }
+    }
+
+    @Test
     fun rejectsVideosLargerThanTwentyFiveMegabytes() {
         assertThrows(IllegalArgumentException::class.java) {
             validateNexoReelMedia("video/mp4", 25L * 1024L * 1024L + 1L)
