@@ -1855,3 +1855,9 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - No live database changes were made. Added rollback-only invariants to supabase/tests/security_invariants.sql requiring both enabled triggers and requiring each trigger function to retain the internal writer + push enqueue call contract. Source/test commit: 88e71ed56a0a2eaae15c72b041adfcbbf417f890.
 - Follow-up remains open: reproduce with two non-production accounts while recording device registration/active state and inspect the resulting queue row/status. Do not force-send pushes or weaken the block/preference/active-device checks to mask the issue.
 - Actions run #1536 (47645702211) and its one retry both failed with steps=null and no logs; this is not compiler evidence. Current-main Codespaces build remains pending.
+
+
+### Actions follow-up — run #1537
+
+- Run 47645989670 for source 88e71ed56a0a2eaae15c72b041adfcbbf417f890 completed with job build failed, steps=null and no job log URL. Earlier no-step failures were each retried once without producing diagnostics; further blind retries are paused rather than repeating an uninformative action.
+- The latest Codespaces build success still predates the Story/Reel editing and accessibility batches. Current-main Gradle/JVM/Compose/APK verification remains pending a new Codespaces result.
