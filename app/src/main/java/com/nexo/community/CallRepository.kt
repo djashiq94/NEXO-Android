@@ -491,6 +491,7 @@ fun launchNexoRealtimeKitMeeting(
                 "phase=$phase; room_joined=${localUser.roomJoined}; room_state=${localUser.roomState}; " +
                     "audio_enabled=${localUser.audioEnabled}; audio_track_present=${localUser.audioTrack != null}; " +
                     "video_enabled=${localUser.videoEnabled}; video_track_present=${localUser.videoTrack != null}; " +
+                    "screen_share_enabled=${localUser.screenShareEnabled}; " +
                     "microphone_permission=${localUser.isMicrophonePermissionGranted}; " +
                     "camera_permission=${localUser.isCameraPermissionGranted}"
             )
@@ -535,6 +536,19 @@ fun launchNexoRealtimeKitMeeting(
             override fun onVideoUpdate(isEnabled: Boolean) {
                 CallDiagnostics.record("local_video_update", "enabled=$isEnabled")
                 recordLocalMediaSnapshot(uiKit.meeting, "video_update")
+            }
+
+            override fun onScreenShareUpdate(isEnabled: Boolean) {
+                CallDiagnostics.record("local_screen_share_update", "enabled=$isEnabled")
+                recordLocalMediaSnapshot(uiKit.meeting, "screen_share_update")
+            }
+
+            override fun onScreenShareStartFailed(reason: String) {
+                CallDiagnostics.record(
+                    "local_screen_share_start_failed",
+                    "reason_present=${reason.isNotBlank()}"
+                )
+                recordLocalMediaSnapshot(uiKit.meeting, "screen_share_start_failed")
             }
         }
     )
