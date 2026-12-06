@@ -1,7 +1,10 @@
 package com.nexo.community
 
 import android.content.Context
+import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -32,10 +35,21 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import java.io.File
+import kotlin.coroutines.resumeWith
+
+import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.transformer.Composition
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.ExportException
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.Transformer
 
 private const val NEXO_REEL_MAX_BYTES = 25 * 1024 * 1024
 
@@ -82,6 +96,180 @@ internal suspend fun readNexoReelBytes(
 
     context.ensureActive()
     return output.toByteArray()
+}
+
+internal data class NexoReelSourceInfo(
+    val durationMs: Long,
+    val fileName: String
+)
+
+internal fun validateNexoReelTrimRange(
+    durationMs: Long,
+    startMs: Long,
+    endMs: Long
+): NexoReelTrimRange {
+    require(durationMs >= NEXO_REEL_MIN_TRIM_DURATION_MS) {
+        "The selected video is too short to trim."
+    }
+    require(startMs >= 0L && endMs <= durationMs && endMs - startMs >= NEXO_REEL_MIN_TRIM_DURATION_MS) {
+        "Choose a video segment that is at least one second long."
+    }
+    return NexoReelTrimRange(startMs, endMs)
+}
+
+internal fun isNexoReelTrimRequired(durationMs: Long, range: NexoReelTrimRange): Boolean =
+    range.startMs > 0L || range.endMs < durationMs
+
+internal fun formatNexoReelTimestamp(timeMs: Long): String {
+    val totalSeconds = (timeMs.coerceAtLeast(0L) / 1000L)
+    val minutes = totalSeconds / 60L
+    val seconds = totalSeconds % 60L
+    return "%02d:%02d".format(java.util.Locale.ROOT, minutes, seconds)
+}
+
+internal fun inspectNexoReelSource(context: Context, uri: Uri): NexoReelSourceInfo {
+    val resolver = context.contentResolver
+    val mimeType = resolver.getType(uri)?.lowercase()
+    validateNexoReelMedia(mimeType, 1L)
+
+    val header = ByteArray(12)
+    val input = resolver.openInputStream(uri)
+        ?: throw IllegalArgumentException("The selected video could not be opened.")
+    input.use { stream ->
+        var offset = 0
+        while (offset < header.size) {
+            val read = stream.read(header, offset, header.size - offset)
+            if (read < 0) break
+            if (read > 0) offset += read
+        }
+        require(offset == header.size) {
+            "The selected file does not contain a complete MP4 header."
+        }
+    }
+    require(NexoMediaFileRules.hasValidSignature("video/mp4", header)) {
+        "The selected file does not contain a valid MP4 video header."
+    }
+
+    val retriever = MediaMetadataRetriever()
+    val durationMs = try {
+        retriever.setDataSource(context, uri)
+        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+            ?.toLongOrNull()
+            ?: throw IllegalArgumentException("The selected video duration could not be read.")
+    } finally {
+        retriever.release()
+    }
+    require(durationMs >= NEXO_REEL_MIN_TRIM_DURATION_MS) {
+        "The selected video must be at least one second long."
+    }
+
+    val name = resolver.query(
+        uri,
+        arrayOf(OpenableColumns.DISPLAY_NAME),
+        null,
+        null,
+        null
+    )?.use { cursor ->
+        if (cursor.moveToFirst()) {
+            cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME))
+        } else null
+    } ?: "nexo_reel.mp4"
+
+    return NexoReelSourceInfo(durationMs = durationMs, fileName = name)
+}
+
+@OptIn(UnstableApi::class)
+private suspend fun exportNexoReelClip(
+    context: Context,
+    sourceUri: Uri,
+    range: NexoReelTrimRange
+): File = suspendCancellableCoroutine { continuation ->
+    val clipping = MediaItem.ClippingConfiguration.Builder()
+        .setStartPositionMs(range.startMs)
+        .setEndPositionMs(range.endMs)
+        .setStartsAtKeyFrame(false)
+        .build()
+    val mediaItem = MediaItem.Builder()
+        .setUri(sourceUri)
+        .setClippingConfiguration(clipping)
+        .build()
+    val editedMediaItem = EditedMediaItem.Builder(mediaItem).build()
+    val outputFile = File.createTempFile("nexo_reel_trim_", ".mp4", context.cacheDir)
+    val mainHandler = Handler(Looper.getMainLooper())
+
+    val transformer = Transformer.Builder(context)
+        .addListener(object : Transformer.Listener {
+            override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                if (continuation.isActive) {
+                    continuation.resumeWith(Result.success(outputFile))
+                } else {
+                    outputFile.delete()
+                }
+            }
+
+            override fun onError(
+                composition: Composition,
+                exportResult: ExportResult,
+                exportException: ExportException
+            ) {
+                outputFile.delete()
+                if (continuation.isActive) {
+                    continuation.resumeWith(Result.failure(exportException))
+                }
+            }
+        })
+        .build()
+
+    continuation.invokeOnCancellation {
+        mainHandler.post {
+            runCatching { transformer.cancel() }
+            outputFile.delete()
+        }
+    }
+
+    try {
+        transformer.start(editedMediaItem, outputFile.absolutePath)
+    } catch (error: Exception) {
+        outputFile.delete()
+        if (continuation.isActive) {
+            continuation.resumeWith(Result.failure(error))
+        }
+    }
+}
+
+private suspend fun readTrimmedNexoReel(
+    context: Context,
+    sourceUri: Uri,
+    sourceInfo: NexoReelSourceInfo,
+    range: NexoReelTrimRange
+): NexoSelectedReel {
+    val trimmedFile = exportNexoReelClip(context, sourceUri, range)
+    try {
+        val bytes = withContext(Dispatchers.IO) {
+            require(trimmedFile.isFile && trimmedFile.length() in 1..NEXO_REEL_MAX_BYTES.toLong()) {
+                "The trimmed video must be 25 MB or smaller."
+            }
+            trimmedFile.inputStream().use { input ->
+                readNexoReelBytes(input)
+            }
+        }
+        validateNexoReelMediaContent("video/mp4", bytes)
+        val safeBaseName = sourceInfo.fileName
+            .substringAfterLast('/')
+            .substringAfterLast('\\')
+            .substringBeforeLast('.', "nexo_reel")
+            .replace(Regex("[^A-Za-z0-9._-]"), "_")
+            .take(80)
+            .ifBlank { "nexo_reel" }
+        return NexoSelectedReel(
+            bytes = bytes,
+            fileName = "${safeBaseName}_trimmed.mp4"
+        )
+    } finally {
+        withContext(NonCancellable + Dispatchers.IO) {
+            trimmedFile.delete()
+        }
+    }
 }
 
 internal data class NexoSelectedReel(
@@ -177,6 +365,11 @@ fun NexoReelCreatorDialog(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var selectedVideo by remember { mutableStateOf<Uri?>(null) }
+    var selectedVideoInfo by remember { mutableStateOf<NexoReelSourceInfo?>(null) }
+    var trimStartMs by remember { mutableStateOf(0L) }
+    var trimEndMs by remember { mutableStateOf(0L) }
+    var isLoadingMediaInfo by remember { mutableStateOf(false) }
+    var isTrimming by remember { mutableStateOf(false) }
     var caption by remember { mutableStateOf("") }
     var visibility by remember { mutableStateOf("friends") }
     var audienceMenuExpanded by remember { mutableStateOf(false) }
@@ -188,7 +381,27 @@ fun NexoReelCreatorDialog(
     ) { uri ->
         if (uri != null) {
             selectedVideo = uri
+            selectedVideoInfo = null
+            trimStartMs = 0L
+            trimEndMs = 0L
+            isLoadingMediaInfo = true
             errorMessage = null
+            scope.launch {
+                try {
+                    val info = withContext(Dispatchers.IO) {
+                        inspectNexoReelSource(context, uri)
+                    }
+                    selectedVideoInfo = info
+                    trimEndMs = info.durationMs
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    errorMessage = error.message?.takeIf { it.isNotBlank() }
+                        ?: "The selected video could not be inspected."
+                } finally {
+                    isLoadingMediaInfo = false
+                }
+            }
         }
     }
 
@@ -218,9 +431,33 @@ fun NexoReelCreatorDialog(
                 )
                 selectedVideo?.let { uri ->
                     Text(
-                        uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+                        selectedVideoInfo?.fileName ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
                             ?: "Video selected",
                         style = MaterialTheme.typography.bodySmall
+                    )
+                    when {
+                        isLoadingMediaInfo -> NexoLoadingState(
+                            message = "Inspecting video…",
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        selectedVideoInfo != null -> {
+                            NexoReelTrimEditor(
+                                durationMs = selectedVideoInfo!!.durationMs,
+                                startMs = trimStartMs,
+                                endMs = trimEndMs,
+                                enabled = !isPublishing,
+                                onRangeChange = { range ->
+                                    trimStartMs = range.startMs
+                                    trimEndMs = range.endMs
+                                }
+                            )
+                        }
+                    }
+                }
+                if (isTrimming) {
+                    NexoLoadingState(
+                        message = "Trimming the selected video segment…",
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
                 OutlinedTextField(
@@ -269,7 +506,7 @@ fun NexoReelCreatorDialog(
                     Text(it, color = MaterialTheme.colorScheme.error)
                 }
                 Text(
-                    "MP4 only · maximum 25 MB. Music tracks, custom thumbnails and advanced editing are not part of this creator yet.",
+                    "MP4 only · maximum 25 MB after trimming. Unselected video sections are excluded from the uploaded file. Music tracks and custom thumbnails remain unavailable.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelSmall
                 )
@@ -277,9 +514,9 @@ fun NexoReelCreatorDialog(
         },
         confirmButton = {
             NexoPrimaryButton(
-                text = if (isPublishing) "Publishing" else "Publish Reel",
+                text = when { isTrimming -> "Trimming…"; isPublishing -> "Publishing"; else -> "Publish Reel" },
                 loading = isPublishing,
-                enabled = selectedVideo != null && !isPublishing,
+                enabled = selectedVideo != null && selectedVideoInfo != null && !isLoadingMediaInfo && !isPublishing,
                 onClick = {
                     val videoUri = selectedVideo ?: return@NexoPrimaryButton
                     val reelCaption = caption.trim()
@@ -288,8 +525,24 @@ fun NexoReelCreatorDialog(
                         isPublishing = true
                         errorMessage = null
                         try {
-                            val video = withContext(Dispatchers.IO) {
-                                readSelectedReel(context, videoUri)
+                            val sourceInfo = selectedVideoInfo
+                                ?: throw IllegalStateException("Inspect the selected video again before publishing.")
+                            val range = validateNexoReelTrimRange(
+                                durationMs = sourceInfo.durationMs,
+                                startMs = trimStartMs,
+                                endMs = trimEndMs
+                            )
+                            val video = if (isNexoReelTrimRequired(sourceInfo.durationMs, range)) {
+                                isTrimming = true
+                                try {
+                                    readTrimmedNexoReel(context, videoUri, sourceInfo, range)
+                                } finally {
+                                    isTrimming = false
+                                }
+                            } else {
+                                withContext(Dispatchers.IO) {
+                                    readSelectedReel(context, videoUri)
+                                }
                             }
                             publishNexoReelDraft(
                                 video = video,

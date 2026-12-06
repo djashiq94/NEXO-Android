@@ -69,6 +69,8 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("androidx.exifinterface:exifinterface:1.4.2")
+    // Re-encode only the selected Reel segment before the existing MP4 upload flow.
+    implementation("androidx.media3:media3-transformer:1.11.1")
     implementation("io.coil-kt:coil-gif:2.7.0")
     implementation("androidx.navigation:navigation-compose:2.8.5")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")

@@ -1715,3 +1715,12 @@ Checked the latest four runs after Build #771:
 - Updated README's latest source pointer to `ae23af2aaf57996ca0a4ab5540d0d901edc0037b`, the platform-admin reported-content moderation implementation.
 - Android Actions Build #1496 (run `47634984904`) completed as failure; its only job, `build`, returned `steps=null`. No checkout, Gradle, compiler or test step ran. The new moderation Compose tests remain unexecuted.
 - The exact CI runner failure cause remains unresolved; do not treat these runs as evidence of a source compile failure.
+
+### 6 December 2026 — Reels video trim editor and Media3 export
+
+- Added Media3 Transformer `1.11.1` (current stable release) to the app module. The Reels creator reads duration metadata, validates the original MP4 MIME/container header and presents a two-handle trim range with start/end timestamps.
+- Selecting a partial range builds a Media3 `MediaItem.ClippingConfiguration` and exports a new MP4 into app-private cache. The creator then checks the output file size, reads it through the existing cancellation-aware 8 KiB reader, revalidates the MP4 byte signature and sends only the exported segment through the existing authenticated draft/attachment/publish flow.
+- Full-duration selection bypasses transformation and retains the original upload path. Transformer work is cancellable; temporary output files are removed in a non-cancellable cleanup block. No edit-list-only trim flag is enabled, so the source segment is exported rather than merely relying on viewer-side playback bounds.
+- Added seven JVM tests for trim range bounds, minimum length, no-op/full-range behavior and timestamp formatting, plus two Compose tests for visible trim state and disabled controls during export.
+- **Scope still open:** custom thumbnail selection/generation and a licensed audio catalog/track-mixing workflow; no existing backend fields or storage contract were identified for these, so no client-only placeholders were added.
+- **Verification:** source/tests are committed but not executed. The latest Android Actions job at the beginning of this batch was failing before returning steps; current-main Gradle/APK/device validation remains pending.
