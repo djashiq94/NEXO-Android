@@ -15,6 +15,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -517,7 +518,11 @@ private fun FriendListCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(onClick = onOpenProfile),
+                    .clickable(
+                        onClickLabel = "Open $fullName profile",
+                        role = Role.Button,
+                        onClick = onOpenProfile
+                    ),
                 verticalAlignment = Alignment.CenterVertically
             ) {
 
