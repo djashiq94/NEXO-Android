@@ -1190,6 +1190,8 @@ private fun NexoApp(
                                 Tab.Messages -> {
                                     MessagesScreen(
                                         openConversationId = conversationToOpenFromNotification,
+                                        openCallHistoryRequested = openCallHistoryRequested,
+                                        onCallHistoryRequestHandled = onCallHistoryRequestHandled,
                                         onNotificationConversationHandled = {
                                             conversationToOpenFromNotification = null
                                             onNotificationConversationHandled()
@@ -1265,7 +1267,10 @@ private fun NexoApp(
                                 Tab.Notifications -> {
                                     NotificationsScreen(
                                         onOpenNotification = { notification ->
-                                            when (notification.targetType) {
+                                            if (notification.notificationType == "missed_call") {
+                                                openCallHistoryRequested = true
+                                                selected = Tab.Messages
+                                            } else when (notification.targetType) {
                                                 "profile" -> {
                                                     notification.targetId?.let { selectedMemberUserId = it }
                                                 }
