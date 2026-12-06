@@ -1629,3 +1629,8 @@ Checked the latest four runs after Build #771:
 - The creator now rejects MIME/header mismatches and truncated headers before draft creation and resumable upload; no database, Storage policy or publishing RPC changes were needed.
 - Added JVM tests for a valid MP4 header, GIF content mislabelled as MP4, a truncated MP4 header and over-limit content.
 - **Verification:** source and tests are committed but have not executed. Latest observed Android Actions Build #1487 (run `47628772009`, source `7ccde9f9ee4d09a0bf5cc33be4033b38f54449d1`) failed with no usable build/test step logs. New validation remains uncompiled pending a runnable workflow.
+
+### 6 December 2026 — Reel validation and CI status reconciliation
+
+- Recorded the new source commit `ff9d333affc8cc42a340a6b5ae9197aa55bc8636` and extended the media-signature checklist to include the dedicated Reel upload path.
+- Android Actions Build #1488 (run `47632956683`) completed with failure; its `build` job returned `steps=null`. This is a runner/job-start failure without compiler/test evidence, not proof of a Kotlin compilation error.
