@@ -7,8 +7,8 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source/test implementation commit: `cc11b420b244943b8a5823b7123910eab5ab586f` (Story viewer-list initial-load/pagination recovery and Compose retry regression test; current build/test verification pending).
-- Latest attempted Android Actions build: Build #1271, run `47600941961`, for `cc11b420b244943b8a5823b7123910eab5ab586f`; failed before runner allocation (`runner_id=0`, no runner name, zero steps), so no compilation or tests ran. Build #1270 for the Story viewer retry state failed at the same stage.
+- Latest source/test implementation commit: `999da2874ecac45c3a18646cf45a4e503a314b65` (Story viewer owner-only UI guard and pagination-failure recovery Compose tests; current build/test verification pending).
+- Latest attempted Android Actions build: Build #1272, run `47601063112`, for `999da2874ecac45c3a18646cf45a4e503a314b65`; failed before runner allocation (`runner_id=0`, no runner name, zero steps), so no compilation or tests ran.
 - Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates comment reactions, comment media, cursor pagination, moderation and story sharing; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
 - Latest feature schema audit/documentation commit: 0f957975632955f77c80ffd1f3e178668e4da2ba
@@ -389,8 +389,8 @@ Work chronologically through these phases. Existing implementation is checked on
 - [x] Implement comment creation, editing/deletion and post editing/deletion.
 - [x] Implement attributed reposts and sharing posts into conversations.
 - [x] Implement text/photo/video stories with 24-hour expiry, audience visibility and viewer tracking.
-  - [x] Add retryable media loading, shared accessible media placeholder and cancellation-safe story deletion; keep story visible when marking a view fails.
-  - [x] Add initial/pagination retry and shared loading/empty/error states to the owner-only viewer list; add a Compose regression test for failed initial viewer fetch and retry. Test execution remains pending CI/emulator availability. 
+  - [x] Add retryable media loading, shared accessible media placeholder and cancellation-safe story deletion; keep story visible when marking a view fails. Seven Story Compose UI test methods are now present in source; execution remains pending CI/emulator availability.
+  - [x] Add initial/pagination retry and shared loading/empty/error states to the owner-only viewer list; add Compose regression coverage for initial-fetch retry, retaining loaded rows after pagination failure/retry, and hiding the viewer-count action from non-owners. Test execution remains pending CI/emulator availability. 
   - [x] Add the owner-only, paginated `nexo_stories_get_viewers` RPC and owner-only viewer dialog; the two-account Deno suite verifies owner access and rejects viewer/non-owner access. Current-main UI/build and live two-account execution remain pending.
 - [ ] Build the full Facebook-style composer: background text posts, feelings/activities, tagging, check-ins, audience presets, scheduled publishing and edit/cancel scheduled posts.
   - [x] Implement six short-text background presets (Sunset, Ocean, Violet, Mint, Rose, Midnight), a live composer preview, a 280-character text-only limit and styled feed/profile cards. Store presentation metadata separately from post content; hydrate it through a visibility-filtered RPC. Add two-account integration assertions for owner access, public-viewer access and blocked-viewer denial.
@@ -592,7 +592,7 @@ Keep these unchecked until the owner or a designated tester actually exercises t
 - [ ] Create/edit/delete text, multi-photo and video posts; verify each audience from a second account.
 - [ ] Comment add/edit/delete and nested replies/media after implemented.
 - [ ] Share to feed/story/chat and repost attribution; verify original privacy remains enforced.
-- [ ] Story creation, owner-only viewer list, 24-hour expiry, replies/reactions/highlights after implemented.
+- [ ] Story creation, owner-only viewer-access boundary, 24-hour expiry, replies/reactions; Highlights remain excluded from acceptance until implemented.
 - [ ] Short-video playback, upload/edit/audio tools after implemented, report flow and media cleanup.
 - [ ] Group creation, invite/accept/decline/revoke, roles, removal/leave, group feed/rules/announcements after implemented.
 - [ ] Direct/group/channel messaging, realtime delivery, typing, receipts, reactions, reply, forward, edit, delete, pin/star and search.
