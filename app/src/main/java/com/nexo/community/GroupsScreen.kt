@@ -517,6 +517,8 @@ private fun GroupManagementDialog(
                     )
                     avatarPath = uploadedPath
                     onChanged()
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     actionError = e.message ?: "Group photo could not be uploaded."
                 } finally {
@@ -570,7 +572,7 @@ private fun GroupManagementDialog(
                         label = { Text("Group name") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
-                        enabled = !working
+                        enabled = !working && !loading
                     )
                     OutlinedTextField(
                         value = description,
@@ -578,7 +580,7 @@ private fun GroupManagementDialog(
                         label = { Text("Description") },
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 2,
-                        enabled = !working
+                        enabled = !working && !loading
                     )
                     NexoOutlinedActionButton(
                         text = if (avatarPath == null) "Add group photo" else "Change group photo",
@@ -605,6 +607,8 @@ private fun GroupManagementDialog(
                                         avatarPath
                                     )
                                     onChanged()
+                                } catch (e: CancellationException) {
+                                    throw e
                                 } catch (e: Exception) {
                                     actionError = e.message ?: "Group details could not be saved."
                                 } finally { working = false }
@@ -625,6 +629,8 @@ private fun GroupManagementDialog(
                                         GroupRepository.setInvitePolicy(group.conversation.id, "admins_only")
                                         invitePolicy = "admins_only"
                                         onChanged()
+                                    } catch (e: CancellationException) {
+                                        throw e
                                     } catch (e: Exception) {
                                         actionError = e.message ?: "Invite settings could not be changed."
                                     } finally { working = false }
@@ -642,6 +648,8 @@ private fun GroupManagementDialog(
                                         GroupRepository.setInvitePolicy(group.conversation.id, "all_members")
                                         invitePolicy = "all_members"
                                         onChanged()
+                                    } catch (e: CancellationException) {
+                                        throw e
                                     } catch (e: Exception) {
                                         actionError = e.message ?: "Invite settings could not be changed."
                                     } finally { working = false }
@@ -710,6 +718,8 @@ private fun GroupManagementDialog(
                                                         )
                                                         reload()
                                                         onChanged()
+                                                    } catch (e: CancellationException) {
+                                                        throw e
                                                     } catch (e: Exception) {
                                                         actionError = e.message ?: "Member role could not be changed."
                                                     } finally {
@@ -733,6 +743,8 @@ private fun GroupManagementDialog(
                                                         )
                                                         reload()
                                                         onChanged()
+                                                    } catch (e: CancellationException) {
+                                                        throw e
                                                     } catch (e: Exception) {
                                                         actionError = e.message ?: "Member could not be removed."
                                                     } finally {
@@ -775,6 +787,8 @@ private fun GroupManagementDialog(
                                                     GroupRepository.inviteMember(group.conversation.id, friend.userId)
                                                     reload()
                                                     onChanged()
+                                                } catch (e: CancellationException) {
+                                                    throw e
                                                 } catch (e: Exception) {
                                                     actionError = e.message ?: "Invitation could not be sent."
                                                 } finally {
@@ -817,6 +831,8 @@ private fun GroupManagementDialog(
                                                     GroupRepository.revokeInvitation(invitation.invitationId)
                                                     reload()
                                                     onChanged()
+                                                } catch (e: CancellationException) {
+                                                    throw e
                                                 } catch (e: Exception) {
                                                     actionError = e.message ?: "Invitation could not be revoked."
                                                 } finally {
