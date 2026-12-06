@@ -788,3 +788,12 @@ Checked the latest four runs after Build #771:
 - Preserved direct-conversation filtering, exclusion of the current conversation, message-forward authorization and existing send/error behavior.
 - Source commit: `d1bd1f729f30ec662a2fd799ae437114a8e56918`.
 - **Verification:** source review only. A push workflow run was not yet returned for this commit at the time of this entry; no build/test result is claimed. The earlier Build #1255 runner-allocation failure remains the latest observed CI attempt.
+
+
+### 6 December 2026 — Privacy Settings audience and member-list recovery
+
+- Added a retryable loader for the custom friend-list audience. A failed fetch now has its own visible error state and retry action; it no longer appears as an empty friend list, and the selected IDs are only replaced after a successful fetch.
+- Added separate cancellation-safe load/retry functions and shared loading/error states for restricted and blocked member lists. Failed requests are not represented as "no restricted members" or "no blocked members".
+- Kept privacy settings, custom audience selection limits, block/restriction actions, repository calls and save behavior unchanged. These changes only improve read-state recovery and cancellation handling.
+- Source commit: `e99ec9cd29ba2c3c85d96905e9b5aa8eda193e90`.
+- **Verification:** source review only. No push workflow run was returned for this source commit during inspection; the latest observed Actions attempt remains Build #1255, which failed before runner allocation. No Gradle/JVM/Compose/APK result is claimed.
