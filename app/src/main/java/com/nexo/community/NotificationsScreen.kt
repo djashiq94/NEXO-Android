@@ -90,10 +90,34 @@ private val notificationFilters = listOf(
 
 @Composable
 fun NotificationsScreen(
-    onOpenNotification: (NexoNotificationItem) -> Unit
+    onOpenNotification: (NexoNotificationItem) -> Unit,
+    currentUserId: String? = MessagingRepository.currentUserId(),
+    enableRealtime: Boolean = true,
+    loadNotificationsPage: suspend (String?, Int, Int, Boolean) -> NexoNotificationResult<List<NexoNotificationItem>> = {
+            category, limit, offset, unreadOnly ->
+        NotificationsRepository.load(category, limit, offset, unreadOnly)
+    },
+    loadUnreadCountPage: suspend () -> NexoNotificationResult<Long> = {
+        NotificationsRepository.unreadCount()
+    },
+    markAllReadPage: suspend () -> NexoNotificationResult<Int> = {
+        NotificationsRepository.markAllRead()
+    },
+    markReadPage: suspend (String) -> NexoNotificationResult<Boolean> = {
+        NotificationsRepository.markRead(it)
+    },
+    markUnreadPage: suspend (String) -> NexoNotificationResult<Boolean> = {
+        NotificationsRepository.markUnread(it)
+    },
+    deleteNotificationPage: suspend (String) -> NexoNotificationResult<Boolean> = {
+        NotificationsRepository.delete(it)
+    },
+    loadActorPhotoPage: suspend (String, String) -> String? = { actorId, path ->
+        ProfileRepository.getOtherMemberPhotoSignedUrl(actorId, path)
+    }
 ) {
     val scope = rememberCoroutineScope()
-    val userId = MessagingRepository.currentUserId()
+    val userId = currentUserId
     val listState = rememberLazyListState()
 
     var selectedCategory by remember { mutableStateOf<String?>(null) }
@@ -112,7 +136,7 @@ fun NotificationsScreen(
     val pageSize = 30
 
     suspend fun refreshUnreadCount() {
-        val result = NotificationsRepository.unreadCount()
+        val result = loadUnreadCountPage()
         if (result.success) unreadCount = result.data ?: 0L
     }
 
@@ -122,11 +146,11 @@ fun NotificationsScreen(
         loadMoreError = null
         pageOffset = 0
         try {
-            val result = NotificationsRepository.load(
-                category = selectedCategory,
-                limit = pageSize,
-                offset = 0,
-                unreadOnly = unreadOnly
+            val result = loadNotificationsPage(
+                selectedCategory,
+                pageSize,
+                0,
+                unreadOnly
             )
             if (result.success) {
                 notifications = result.data.orEmpty()
@@ -160,7 +184,7 @@ fun NotificationsScreen(
             val key = "$actorId|$path"
             if (!signed.containsKey(key)) {
                 try {
-                    signed[key] = ProfileRepository.getOtherMemberPhotoSignedUrl(actorId, path)
+                    signed[key] = loadActorPhotoPage(actorId, path).orEmpty()
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
@@ -173,8 +197,8 @@ fun NotificationsScreen(
 
     // Realtime inserts/updates keep the inbox and unread counter current.
     // A 45-second reconciliation also recovers from missed WebSocket events.
-    LaunchedEffect(userId, selectedCategory) {
-        if (userId.isNullOrBlank()) return@LaunchedEffect
+    LaunchedEffect(userId, selectedCategory, enableRealtime) {
+        if (!enableRealtime || userId.isNullOrBlank()) return@LaunchedEffect
         val realtimeTraceId = NexoDiagnostics.beginAction("Notifications", "Subscribe inbox realtime")
         NexoDiagnostics.expect(realtimeTraceId, "notification_realtime_subscribed", 15000L)
         val channel = NexoSupabase.client.channel("nexo:notifications:$userId")
@@ -227,7 +251,7 @@ fun NotificationsScreen(
         scope.launch {
             actionErrorMessage = null
             try {
-                val result = NotificationsRepository.markAllRead()
+                val result = markAllReadPage()
                 if (result.success) {
                     val now = Instant.now().toString()
                     notifications = notifications.map { item ->
@@ -249,8 +273,8 @@ fun NotificationsScreen(
         scope.launch {
             actionErrorMessage = null
             try {
-                val result = if (item.readAt == null) NotificationsRepository.markRead(item.id)
-                    else NotificationsRepository.markUnread(item.id)
+                val result = if (item.readAt == null) markReadPage(item.id)
+                    else markUnreadPage(item.id)
                 if (result.success) {
                     val newReadAt = if (item.readAt == null) Instant.now().toString() else null
                     notifications = notifications.map { current ->
@@ -274,11 +298,11 @@ fun NotificationsScreen(
             isLoadingMore = true
             loadMoreError = null
             try {
-                val result = NotificationsRepository.load(
-                    category = selectedCategory,
-                    limit = pageSize,
-                    offset = pageOffset,
-                    unreadOnly = unreadOnly
+                val result = loadNotificationsPage(
+                    selectedCategory,
+                    pageSize,
+                    pageOffset,
+                    unreadOnly
                 )
                 if (result.success) {
                     val page = result.data.orEmpty()
@@ -420,7 +444,7 @@ fun NotificationsScreen(
                                 scope.launch {
                                     actionErrorMessage = null
                                     try {
-                                        val result = NotificationsRepository.markRead(item.id)
+                                        val result = markReadPage(item.id)
                                         if (result.success) {
                                             notifications = notifications.map {
                                                 if (it.id == item.id) it.copy(readAt = Instant.now().toString()) else it
@@ -444,7 +468,7 @@ fun NotificationsScreen(
                             scope.launch {
                                 actionErrorMessage = null
                                 try {
-                                    val result = NotificationsRepository.delete(item.id)
+                                    val result = deleteNotificationPage(item.id)
                                     if (result.success) {
                                         notifications = notifications.filterNot { it.id == item.id }
                                         refreshUnreadCount()
