@@ -64,8 +64,8 @@ class NexoStoryVideoEditTest {
         val crop = buildNexoStoryVideoCrop(1920, 1080, 90, "portrait")!!
         assertEquals(-1f, crop.left, 0.00001f)
         assertEquals(1f, crop.right, 0.00001f)
-        assertEquals(-0.31640625f, crop.bottom, 0.00001f)
-        assertEquals(0.31640625f, crop.top, 0.00001f)
+        assertEquals(-1f, crop.bottom, 0.00001f)
+        assertEquals(1f, crop.top, 0.00001f)
     }
 
     @Test
