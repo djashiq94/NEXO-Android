@@ -2,6 +2,8 @@ package com.nexo.community
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -426,7 +428,10 @@ fun MessagesScreen(
                     }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
+                ) {
                     FilterChip(
                         selected = requestFilter == "all",
                         onClick = { requestFilter = "all" },
