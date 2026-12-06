@@ -912,7 +912,10 @@ fun MessagesScreen(
                     enabled = reportReason.isNotBlank() && !isSubmittingRequestReport
                 ) {
                     if (isSubmittingRequestReport) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                        NexoInlineProgressIndicator(
+                            description = "Submitting conversation report",
+                            size = 18.dp
+                        )
                     } else {
                         Text("Submit report")
                     }
@@ -1065,9 +1068,9 @@ fun MessagesScreen(
                                                 enabled = !callHistoryLoadingMore
                                             ) {
                                                 if (callHistoryLoadingMore) {
-                                                    CircularProgressIndicator(
-                                                        modifier = Modifier.size(16.dp),
-                                                        strokeWidth = 2.dp
+                                                    NexoInlineProgressIndicator(
+                                                        description = "Loading more call history",
+                                                        size = 16.dp
                                                     )
                                                 } else {
                                                     Text("Load more calls")

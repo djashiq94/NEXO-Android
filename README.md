@@ -396,6 +396,7 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Make the shared media-loading placeholder accept surface/indicator colors and optional visible status text; use it for immersive post image/video loading and the Reels feed/player, with accessible progress descriptions and a UI regression assertion.
   - [x] Replace the Stories strip's custom loading row with the shared loading state; use shared loading and accessible list-row skeletons for MFA factor, active-session and registered-device reads.
   - [x] Add a compact shared `NexoInlineProgressIndicator` with a spoken progress description for in-place actions; use it for Discover friend-request and relationship updates and add a Compose accessibility regression test.
+- [x] Replace raw in-place spinners in Chat (search/send/attachment/report/timer/theme), Messages (report/call-history pagination) and Settings (logout/app update) with accessible shared progress indicators; retain full-screen/list loading patterns where appropriate.
 - [ ] Extend the shared loading/empty/error/retry/confirmation/Snackbar patterns to every remaining screen and verify cancel/loading states.
 - [ ] Add accessibility semantics, touch target, focus order, dynamic text scaling and contrast checks to the shared component system.
   - [x] Add accessible progress semantics/descriptions to list/post skeletons and media loading placeholders; add a shared icon-only action requiring a description and enforcing a 48dp minimum target.

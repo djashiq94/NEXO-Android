@@ -1455,3 +1455,10 @@ Checked the latest four runs after Build #771:
 - Migrated the Discover incoming-request and member follow/unfollow/request busy states from raw Material spinners to the shared component. Existing action disabling, callback and rollback behavior remain unchanged.
 - Added a Compose regression test for the shared indicator's visible and spoken progress state.
 - **Verification:** source/test files committed; test execution remains pending. The latest Android Actions build at this update is #1462 (run `47624463929`), which failed without compiler/test evidence.
+
+### 6 December 2026 — Shared progress rollout across Chat, Messages and Settings
+
+- Migrated Chat's message search, post-availability check, voice-message send, attachment upload, message send, report submission, disappearing-message timer save and chat-theme update to `NexoInlineProgressIndicator` with task-specific spoken descriptions.
+- Migrated Messages conversation-report submission and call-history pagination, plus Settings logout and APK update-check/download progress, to the shared indicator.
+- Existing request disabling, dialog state, callbacks and upload flows remain unchanged. Full list/feed loading states are intentionally kept as list-level patterns rather than compact action indicators.
+- **Verification:** source committed; existing shared-indicator Compose test is present but neither it nor the current-main build has run. Actions #1462 (run `47624463929`) still failed without usable step output.

@@ -2367,9 +2367,9 @@ fun ChatScreen(
                     enabled = searchQuery.trim().length >= 2 && !isSearching
                 ) {
                     if (isSearching) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp
+                        NexoInlineProgressIndicator(
+                            description = "Searching messages",
+                            size = 20.dp
                         )
                     } else {
                         Icon(Icons.Default.Search, contentDescription = "Run message search")
@@ -2668,7 +2668,10 @@ fun ChatScreen(
                                                         color = if (isMine) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
                                                     )
                                                     else -> Row(verticalAlignment = Alignment.CenterVertically) {
-                                                        CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                                                        NexoInlineProgressIndicator(
+                                                            description = "Checking post availability",
+                                                            size = 14.dp
+                                                        )
                                                         Spacer(Modifier.width(8.dp))
                                                         Text(
                                                             "Checking post availability…",
@@ -3066,7 +3069,10 @@ fun ChatScreen(
                 }
                 IconButton(onClick = { sendVoiceRecording() }, enabled = !isSendingVoice && !isUploadingAttachment) {
                     if (isSendingVoice) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        NexoInlineProgressIndicator(
+                            description = "Sending voice message",
+                            size = 20.dp
+                        )
                     } else {
                         Icon(Icons.Default.Send, contentDescription = "Send voice message", tint = MaterialTheme.colorScheme.primary)
                     }
@@ -3293,7 +3299,10 @@ fun ChatScreen(
                 enabled = !isUploadingAttachment && !isSending
             ) {
                 if (isUploadingAttachment) {
-                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    NexoInlineProgressIndicator(
+                        description = "Uploading attachment",
+                        size = 20.dp
+                    )
                 } else {
                     Icon(Icons.Default.AttachFile, contentDescription = "Attach file")
                 }
@@ -3374,9 +3383,9 @@ fun ChatScreen(
                 enabled = messageDraft.isNotBlank() && !isSending && !isUploadingAttachment
             ) {
                 if (isSending) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(22.dp),
-                        strokeWidth = 2.dp
+                    NexoInlineProgressIndicator(
+                        description = "Sending message",
+                        size = 22.dp
                     )
                 } else {
                     Icon(
@@ -3801,7 +3810,10 @@ fun ChatScreen(
                     },
                     enabled = reportReason.isNotBlank() && !isSubmittingReport
                 ) {
-                    if (isSubmittingReport) CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                    if (isSubmittingReport) NexoInlineProgressIndicator(
+                        description = "Submitting message report",
+                        size = 18.dp
+                    )
                     else Text("Submit report")
                 }
             },
@@ -3977,9 +3989,9 @@ fun ChatScreen(
                     }
                 ) {
                     if (isUpdatingDisappearingTimer) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp
+                        NexoInlineProgressIndicator(
+                            description = "Saving disappearing-message timer",
+                            size = 16.dp
                         )
                     } else {
                         Text("Save")
@@ -4082,7 +4094,10 @@ fun ChatScreen(
                         isUpdatingChatTheme = false
                     }
                 }) {
-                    if (isUpdatingChatTheme) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Text("Apply")
+                    if (isUpdatingChatTheme) NexoInlineProgressIndicator(
+                        description = "Updating chat theme",
+                        size = 16.dp
+                    ) else Text("Apply")
                 }
             },
             dismissButton = { NexoTextButton(enabled = !isUpdatingChatTheme, onClick = { showChatThemeDialog = false }) { Text("Cancel") } }

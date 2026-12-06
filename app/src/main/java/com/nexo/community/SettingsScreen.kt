@@ -428,9 +428,9 @@ fun SettingsScreen(
                     enabled = !isLoggingOut
                 ) {
                     if (isLoggingOut) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp
+                        NexoInlineProgressIndicator(
+                            description = "Signing out",
+                            size = 18.dp
                         )
                     } else {
                         Text(
@@ -794,7 +794,10 @@ private fun AppUpdateSection() {
 
         if (checking || downloading) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                NexoInlineProgressIndicator(
+                    description = if (checking) "Checking for app updates" else "Downloading and verifying app update",
+                    size = 18.dp
+                )
                 Spacer(Modifier.width(10.dp))
                 Text(if (checking) "Checking for updates…" else "Downloading and verifying APK…")
             }
