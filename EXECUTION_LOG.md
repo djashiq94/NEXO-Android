@@ -1323,3 +1323,12 @@ Checked the latest four runs after Build #771:
 - Added two Compose tests: a 50-row first page followed by a failed page at offset 50 and successful retry at offset 50, asserting the earlier row remains visible; and a failed review action that remains an action error, can be retried, and only refreshes the queue after the successful transition.
 - Source commit: `a6571817c154f6463f2b5a197ac44bdad143a12b`. Test commits: `df063199223141e8fd6199c4b72178984983bf01` and `07d3315adedc164b07a3cda306943a53e4f30519`.
 - **Verification:** post-commit source review confirmed separate error variables, first-page and same-offset page retry targets, suppression of the duplicate Load more button while an error is displayed, review-action isolation, cancellation propagation and `finally` cleanup. Both Compose test methods are committed but unexecuted; no Gradle/APK or live moderation acceptance is claimed.
+
+### 6 December 2026 — Reels Comments read, pagination and action retry
+
+- Made `NexoShortVideoCommentsDialog` page loading, comment-reaction mutation and comment/reply submission injectable while retaining the existing `PostsRepository` defaults and RPC contracts.
+- Split `commentsLoadError`, `olderCommentsLoadError` and `commentActionError`. First-page Retry calls `refreshComments`; older-page Retry calls `loadMoreComments` using the retained `nextCursorCreatedAt` / `nextCursorCommentId`; reaction/send errors remain action errors and do not show a misleading list-refresh Retry.
+- Failed older-page reads preserve previously rendered comment rows and replace the ordinary Load older button with the dedicated Retry action. A successful cursor page appends and de-duplicates rows, then advances the cursor as before.
+- Added two Compose tests in `NexoShortVideoCommentsUiTest`: fail older page after a first page and verify same-cursor retry plus retention of the first comment; fail comment send and verify the error remains an action error, no Try again read retry appears, and Send can be submitted again.
+- Source commit: `ad7ac97e6bc6d09392e81af44537e35b8ed43c3e`. Test commit: `8a93badfc9448ef8621234da3a43507217669749`.
+- **Verification:** post-commit source review confirmed injected defaults, distinct first/page/action errors, same-cursor retry, suppression of duplicate Load older action during page error, preserved initial-load empty-state guard, and two committed test methods. Compose tests remain unexecuted; no Gradle/APK or device verification is claimed.
