@@ -663,6 +663,7 @@ fun ChatScreen(
 
     var isLoadingOlderMessages by remember(conversationId) { mutableStateOf(false) }
     var hasOlderMessages by remember(conversationId) { mutableStateOf(false) }
+    var olderMessagesLoadError by remember(conversationId) { mutableStateOf<String?>(null) }
     var pendingPrependCount by remember(conversationId) { mutableIntStateOf(0) }
     var preservedFirstVisibleIndex by remember(conversationId) { mutableIntStateOf(0) }
     var preservedFirstVisibleOffset by remember(conversationId) { mutableIntStateOf(0) }
@@ -1143,6 +1144,7 @@ fun ChatScreen(
             )
 
             if (result.success) {
+                olderMessagesLoadError = null
                 val loadedMessages = result.data.orEmpty()
                 hasOlderMessages = loadedMessages.size == 100
                 pendingPrependCount = 0
@@ -1234,7 +1236,7 @@ fun ChatScreen(
         if (isLoadingOlderMessages || !hasOlderMessages || messages.isEmpty()) return
 
         isLoadingOlderMessages = true
-        errorMessage = null
+        olderMessagesLoadError = null
         try {
             preservedFirstVisibleIndex = listState.firstVisibleItemIndex
             preservedFirstVisibleOffset = listState.firstVisibleItemScrollOffset
@@ -1248,7 +1250,10 @@ fun ChatScreen(
                 offset = messages.size
             )
             if (!result.success) {
-                errorMessage = safeError(result.error, "Older messages could not be loaded. Please try again.")
+                olderMessagesLoadError = safeError(
+                    result.error,
+                    "Older messages could not be loaded. Please try again."
+                )
                 return
             }
 
@@ -1293,7 +1298,7 @@ fun ChatScreen(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (exception: Exception) {
-            errorMessage = exception.message?.takeIf { it.isNotBlank() }
+            olderMessagesLoadError = exception.message?.takeIf { it.isNotBlank() }
                 ?: "Older messages could not be loaded. Please try again."
         } finally {
             isLoadingOlderMessages = false
@@ -2429,23 +2434,36 @@ fun ChatScreen(
 
                 else -> {
                     Column(modifier = Modifier.fillMaxSize()) {
-                        if (hasOlderMessages) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                NexoTextButton(
-                                    onClick = { scope.launch { loadOlderMessages() } },
-                                    enabled = !isLoadingOlderMessages
+                        when {
+                            olderMessagesLoadError != null -> {
+                                NexoErrorState(
+                                    message = olderMessagesLoadError.orEmpty(),
+                                    onRetry = {
+                                        if (!isLoadingOlderMessages) {
+                                            scope.launch { loadOlderMessages() }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = NexoSpacing.md)
+                                )
+                            }
+                            hasOlderMessages -> {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.Center
                                 ) {
-                                    if (isLoadingOlderMessages) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(16.dp),
-                                            strokeWidth = 2.dp
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
+                                    NexoTextButton(
+                                        onClick = { scope.launch { loadOlderMessages() } },
+                                        enabled = !isLoadingOlderMessages
+                                    ) {
+                                        if (isLoadingOlderMessages) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(16.dp),
+                                                strokeWidth = 2.dp
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                        }
+                                        Text(if (isLoadingOlderMessages) "Loading older messages…" else "Load older messages")
                                     }
-                                    Text(if (isLoadingOlderMessages) "Loading older messages…" else "Load older messages")
                                 }
                             }
                         }
