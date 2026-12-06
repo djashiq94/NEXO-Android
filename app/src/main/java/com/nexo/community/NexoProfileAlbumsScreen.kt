@@ -103,6 +103,9 @@ private suspend fun copyProfileAlbumPhotoToCache(
         }
         require(file.length() > 0L) { "The selected photo is empty." }
         PreparedProfileAlbumPhoto(file, displayName, mimeType)
+    } catch (cancelled: CancellationException) {
+        file.delete()
+        throw cancelled
     } catch (e: Exception) {
         file.delete()
         throw e
@@ -213,15 +216,13 @@ fun NexoProfileAlbumsScreen(
                             )
                             if (result.isSuccess) uploaded++
                             else if (uploadFailure == null) {
-                                uploadFailure = result.exceptionOrNull()?.message
-                                    ?: "A photo could not be uploaded."
+                                uploadFailure = result.exceptionOrNull()?.message ?: "A photo could not be uploaded."
                             }
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (error: Exception) {
                             if (uploadFailure == null) {
-                                uploadFailure = error.message
-                                    ?: "A selected photo could not be uploaded."
+                                uploadFailure = error.message ?: "A selected photo could not be uploaded."
                             }
                         } finally {
                             prepared?.file?.delete()
@@ -229,9 +230,7 @@ fun NexoProfileAlbumsScreen(
                     }
                     refreshItems(albumId)
                     refreshAlbums()
-                    if (uploaded > 0) {
-                        statusMessage = "$uploaded photo${if (uploaded == 1) "" else "s"} added."
-                    }
+                    if (uploaded > 0) statusMessage = "$uploaded photo${if (uploaded == 1) "" else "s"} added."
                     if (uploadFailure != null) errorMessage = uploadFailure
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -395,6 +394,217 @@ fun NexoProfileAlbumsScreen(
                 NexoErrorState(
                     message = message,
                     onRetry = {
+                        scope.launch {
+                            val albumId = selectedAlbumId
+                            if (albumId != null) {
+                                if (!itemsLoading) refreshItems(albumId)
+                            } else if (!isLoading) {
+                                refreshAlbums()
+                            }
+                        }
+                    }
+                )
+            }
+            if (itemsLoading && albumItems.isEmpty()) {
+                NexoLoadingState(message = "Loading album photos…")
+            } else if (!itemsLoading && albumItems.isEmpty() && errorMessage == null) {
+                NexoEmptyState(
+                    title = "No photos in this album",
+                    message = if (isOwnProfile) "Add photos to get started."
+                        else "This album has no photos yet.",
+                    icon = Icons.Default.AddPhotoAlternate,
+                    modifier = Modifier.heightIn(min = 120.dp)
+                )
+            }
+
+            albumItems.chunked(3).forEachIndexed { rowIndex, rowItems ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    rowItems.forEach { item ->
+                        var menuExpanded by remember(item.itemId) { mutableStateOf(false) }
+                        Box(
+                            Modifier.weight(1f).aspectRatio(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .clickable(
+                                    onClickLabel = "Open photo ${item.fileName ?: "from album"}",
+                                    role = Role.Button
+                                ) {
+                                    if (!item.signedUrl.isNullOrBlank()) selectedMedia = item.asViewerMedia()
+                                }
+                        ) {
+                            if (!item.signedUrl.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = item.signedUrl,
+                                    contentDescription = item.fileName,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop
+                                )
+                            } else {
+                                Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.align(Alignment.Center))
+                            }
+                            if (isOwnProfile) {
+                                Box(Modifier.align(Alignment.TopEnd)) {
+                                    IconButton(onClick = { menuExpanded = true }) {
+                                        Icon(Icons.Default.MoreVert, contentDescription = "Photo options")
+                                    }
+                                    DropdownMenu(
+                                        expanded = menuExpanded,
+                                        onDismissRequest = { menuExpanded = false }
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text("Set as album cover") },
+                                            onClick = {
+                                                menuExpanded = false
+                                                scope.launch {
+                                                    val result = ProfileAlbumsRepository.updateAlbum(
+                                                        selectedAlbum.albumId, selectedAlbum.title,
+                                                        selectedAlbum.description, selectedAlbum.visibility, item.itemId
+                                                    )
+                                                    if (result.isSuccess) {
+                                                        statusMessage = "Album cover updated."
+                                                        refreshAlbums()
+                                                    } else errorMessage = result.exceptionOrNull()?.message ?: "Cover photo could not be updated."
+                                                }
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Move up") },
+                                            enabled = albumItems.indexOfFirst { it.itemId == item.itemId } > 0,
+                                            onClick = {
+                                                menuExpanded = false
+                                                scope.launch {
+                                                    val list = albumItems.toMutableList()
+                                                    val index = list.indexOfFirst { it.itemId == item.itemId }
+                                                    if (index > 0) {
+                                                        val moved = list.removeAt(index)
+                                                        list.add(index - 1, moved)
+                                                        val result = ProfileAlbumsRepository.reorderItems(selectedAlbum.albumId, list.map { it.itemId })
+                                                        if (result.isSuccess) {
+                                                            albumItems = list.mapIndexed { i, value -> value.copy(sortOrder = i) }
+                                                        } else errorMessage = result.exceptionOrNull()?.message ?: "Photo order could not be changed."
+                                                    }
+                                                }
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Move down") },
+                                            enabled = albumItems.indexOfFirst { it.itemId == item.itemId } < albumItems.lastIndex,
+                                            onClick = {
+                                                menuExpanded = false
+                                                scope.launch {
+                                                    val list = albumItems.toMutableList()
+                                                    val index = list.indexOfFirst { it.itemId == item.itemId }
+                                                    if (index in 0 until list.lastIndex) {
+                                                        val moved = list.removeAt(index)
+                                                        list.add(index + 1, moved)
+                                                        val result = ProfileAlbumsRepository.reorderItems(selectedAlbum.albumId, list.map { it.itemId })
+                                                        if (result.isSuccess) {
+                                                            albumItems = list.mapIndexed { i, value -> value.copy(sortOrder = i) }
+                                                        } else errorMessage = result.exceptionOrNull()?.message ?: "Photo order could not be changed."
+                                                    }
+                                                }
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Remove photo") },
+                                            onClick = {
+                                                menuExpanded = false
+                                                scope.launch {
+                                                    val result = ProfileAlbumsRepository.removeAlbumItem(item)
+                                                    if (result.isSuccess) {
+                                                        statusMessage = "Photo removed."
+                                                        refreshItems(selectedAlbum.albumId)
+                                                        refreshAlbums()
+                                                    } else errorMessage = result.exceptionOrNull()?.message ?: "Photo could not be removed."
+                                                }
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f).aspectRatio(1f)) }
+                }
+            }
+            if (isOwnProfile && selectedAlbum.itemCount == 0L && albumItems.isEmpty()) {
+                NexoOutlinedActionButton(
+                    text = "Delete empty album",
+                    onClick = {
+                        scope.launch {
+                            val result = ProfileAlbumsRepository.deleteEmptyAlbum(selectedAlbum.albumId)
+                            if (result.getOrDefault(false)) {
+                                selectedAlbumId = null
+                                refreshAlbums()
+                            } else errorMessage = result.exceptionOrNull()?.message ?: "Album could not be deleted."
+                        }
+                    },
+                    contentColor = MaterialTheme.colorScheme.error
+                )
+            }
+        }
+    }
+
+    if (showAlbumDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!savingAlbum) showAlbumDialog = false },
+            title = { Text(if (editingAlbum == null) "Create photo album" else "Edit photo album") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    OutlinedTextField(
+                        value = albumTitle,
+                        onValueChange = { albumTitle = it.take(80) },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Album title") },
+                        singleLine = true,
+                        enabled = !savingAlbum
+                    )
+                    OutlinedTextField(
+                        value = albumDescription,
+                        onValueChange = { albumDescription = it.take(500) },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Description (optional)") },
+                        minLines = 2,
+                        maxLines = 4,
+                        enabled = !savingAlbum
+                    )
+                    Box {
+                        NexoOutlinedActionButton(
+                            text = "Audience: " + when (albumVisibility) {
+                                "public" -> "Public"
+                                "followers" -> "Followers"
+                                "only_me" -> "Only me"
+                                else -> "Friends"
+                            },
+                            onClick = { visibilityMenu = true },
+                            enabled = !savingAlbum
+                        )
+                        DropdownMenu(expanded = visibilityMenu, onDismissRequest = { visibilityMenu = false }) {
+                            listOf(
+                                "public" to "Public",
+                                "friends" to "Friends",
+                                "followers" to "Followers",
+                                "only_me" to "Only me"
+                            ).forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option.second) },
+                                    onClick = { albumVisibility = option.first; visibilityMenu = false }
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        "Album visibility is limited by your overall profile privacy. A public album cannot override a friends-only or only-me profile.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (errorMessage != null) Text(errorMessage.orEmpty(), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            confirmButton = {
+                NexoTextButton(
+                    enabled = !savingAlbum && albumTitle.trim().isNotEmpty(),
+                    onClick = {
                         scope.launch {
                             if (savingAlbum) return@launch
                             savingAlbum = true
