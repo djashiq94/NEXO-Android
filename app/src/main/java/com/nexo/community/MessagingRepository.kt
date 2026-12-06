@@ -104,7 +104,8 @@ data class NexoMessageRow(
     @SerialName("reply_to_message_id")
     val replyToMessageId: String? = null,
     @SerialName("shared_post_id")
-    val sharedPostId: String? = null
+    val sharedPostId: String? = null,
+    @SerialName("client_message_id") val clientMessageId: String? = null
 )
 
 @Serializable
