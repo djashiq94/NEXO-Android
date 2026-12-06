@@ -56,7 +56,9 @@ data class NexoCallParticipantRow(
     @SerialName("call_id") val callId: String,
     @SerialName("user_id") val userId: String,
     val status: String,
-    @SerialName("invited_at") val invitedAt: String? = null
+    @SerialName("invited_at") val invitedAt: String? = null,
+    @SerialName("joined_at") val joinedAt: String? = null,
+    @SerialName("left_at") val leftAt: String? = null
 )
 
 @Serializable
@@ -65,7 +67,23 @@ data class NexoCallSessionRow(
     @SerialName("conversation_id") val conversationId: String,
     @SerialName("call_type") val callType: String,
     val status: String,
-    @SerialName("created_at") val createdAt: String
+    @SerialName("created_at") val createdAt: String,
+    @SerialName("initiated_by") val initiatedBy: String = "",
+    @SerialName("started_at") val startedAt: String? = null,
+    @SerialName("ended_at") val endedAt: String? = null,
+    @SerialName("ended_by") val endedBy: String? = null
+)
+
+data class NexoCallHistoryItem(
+    val call: NexoCallSessionRow,
+    val participant: NexoCallParticipantRow
+)
+
+data class NexoCallHistoryPage(
+    val success: Boolean,
+    val items: List<NexoCallHistoryItem> = emptyList(),
+    val hasMore: Boolean = false,
+    val error: String? = null
 )
 
 data class NexoCallResult(
@@ -178,6 +196,76 @@ object CallRepository {
 
     suspend fun endCall(callId: String): NexoCallResult =
         invoke(action = "end", callId = callId)
+
+    suspend fun loadCallHistory(
+        limit: Int = 30,
+        offset: Int = 0
+    ): NexoCallHistoryPage {
+        val userId = MessagingRepository.currentUserId()
+            ?: return NexoCallHistoryPage(
+                success = false,
+                error = "Please sign in again."
+            )
+        return try {
+            val pageLimit = limit.coerceIn(1, 100)
+            val pageOffset = offset.coerceAtLeast(0)
+            // RLS limits this first query to the current user's own participant rows.
+            // The second query is also covered by call_sessions' participant-only policy.
+            val participantRows = NexoSupabase.client.postgrest
+                .from("call_participants")
+                .select {
+                    filter { eq("user_id", userId) }
+                    order("invited_at", Order.DESCENDING)
+                    range(
+                        pageOffset.toLong(),
+                        (pageOffset + pageLimit).toLong()
+                    )
+                }
+                .decodeList<NexoCallParticipantRow>()
+
+            val hasMore = participantRows.size > pageLimit
+            val pageParticipants = participantRows.take(pageLimit)
+            val callIds = pageParticipants.map { it.callId }.distinct()
+            if (callIds.isEmpty()) {
+                return NexoCallHistoryPage(
+                    success = true,
+                    items = emptyList(),
+                    hasMore = false
+                )
+            }
+
+            val sessionsById = NexoSupabase.client.postgrest
+                .from("call_sessions")
+                .select {
+                    filter { isIn("id", callIds) }
+                }
+                .decodeList<NexoCallSessionRow>()
+                .associateBy { it.id }
+
+            val items = pageParticipants.mapNotNull { participant ->
+                sessionsById[participant.callId]?.let { call ->
+                    NexoCallHistoryItem(call = call, participant = participant)
+                }
+            }
+            NexoCallHistoryPage(
+                success = true,
+                items = items,
+                hasMore = hasMore
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (exception: Exception) {
+            NexoDiagnostics.record(
+                "call_history_load_failed",
+                "Unable to load participant-scoped call history.",
+                exception
+            )
+            NexoCallHistoryPage(
+                success = false,
+                error = "Call history could not be loaded. Please try again."
+            )
+        }
+    }
 
     suspend fun loadIncomingCall(conversationId: String): NexoCallSessionRow? {
         val diagnosticActionId = NexoDiagnostics.beginAction("CallRepository", "Load incoming call")
