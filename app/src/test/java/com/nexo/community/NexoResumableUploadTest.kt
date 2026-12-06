@@ -5,7 +5,7 @@ import java.util.concurrent.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
-import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NexoResumableUploadTest {
@@ -27,13 +27,14 @@ class NexoResumableUploadTest {
         var attempts = 0
         val failure = IllegalArgumentException("invalid media")
 
-        val thrown = assertThrows(IllegalArgumentException::class.java) {
-            runBlocking {
-                retryNexoResumableUpload(initialDelayMillis = 0L) {
-                    attempts += 1
-                    throw failure
-                }
+        val thrown = try {
+            retryNexoResumableUpload(initialDelayMillis = 0L) {
+                attempts += 1
+                throw failure
             }
+            null
+        } catch (error: IllegalArgumentException) {
+            error
         }
 
         assertSame(failure, thrown)
@@ -45,13 +46,14 @@ class NexoResumableUploadTest {
         var attempts = 0
         val failure = IOException("network unavailable")
 
-        val thrown = assertThrows(IOException::class.java) {
-            runBlocking {
-                retryNexoResumableUpload(maxAttempts = 2, initialDelayMillis = 0L) {
-                    attempts += 1
-                    throw failure
-                }
+        val thrown = try {
+            retryNexoResumableUpload(maxAttempts = 2, initialDelayMillis = 0L) {
+                attempts += 1
+                throw failure
             }
+            null
+        } catch (error: IOException) {
+            error
         }
 
         assertSame(failure, thrown)
@@ -63,13 +65,14 @@ class NexoResumableUploadTest {
         var attempts = 0
         val cancellation = CancellationException("upload cancelled")
 
-        val thrown = assertThrows(CancellationException::class.java) {
-            runBlocking {
-                retryNexoResumableUpload(initialDelayMillis = 0L) {
-                    attempts += 1
-                    throw cancellation
-                }
+        val thrown = try {
+            retryNexoResumableUpload(initialDelayMillis = 0L) {
+                attempts += 1
+                throw cancellation
             }
+            null
+        } catch (error: CancellationException) {
+            error
         }
 
         assertSame(cancellation, thrown)
@@ -77,11 +80,13 @@ class NexoResumableUploadTest {
     }
 
     @Test
-    fun rejectsUnboundedRetryConfiguration() {
-        assertThrows(IllegalArgumentException::class.java) {
-            runBlocking {
-                retryNexoResumableUpload(maxAttempts = 6, initialDelayMillis = 0L) { "unused" }
-            }
+    fun rejectsUnboundedRetryConfiguration() = runBlocking {
+        val thrown = try {
+            retryNexoResumableUpload(maxAttempts = 6, initialDelayMillis = 0L) { "unused" }
+            null
+        } catch (error: IllegalArgumentException) {
+            error
         }
+        assertTrue(thrown != null)
     }
 }
