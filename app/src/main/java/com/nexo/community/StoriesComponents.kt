@@ -334,7 +334,9 @@ internal fun NexoStoryOverlayEditor(
     rotationDegrees: Int,
     onRotate: () -> Unit,
     cropMode: String,
-    onCropModeChange: (String) -> Unit
+    onCropModeChange: (String) -> Unit,
+    photoFilter: String,
+    onPhotoFilterChange: (String) -> Unit
 ) {
     val overlayContent = buildNexoStoryOverlayContent(overlayText, selectedSticker)
     Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
@@ -387,6 +389,22 @@ internal fun NexoStoryOverlayEditor(
                     FilterChip(
                         selected = cropMode == value,
                         onClick = { onCropModeChange(value) },
+                        label = { Text(label) }
+                    )
+                }
+            }
+        }
+        Text("Photo effects", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
+            listOf(
+                "original" to "Original",
+                "monochrome" to "Monochrome",
+                "invert" to "Invert"
+            ).forEach { (value, label) ->
+                item {
+                    FilterChip(
+                        selected = photoFilter == value,
+                        onClick = { onPhotoFilterChange(value) },
                         label = { Text(label) }
                     )
                 }
@@ -452,6 +470,7 @@ fun NexoStoryCreateDialog(
     var selectedSticker by remember { mutableStateOf<String?>(null) }
     var rotationDegrees by remember { mutableIntStateOf(0) }
     var cropMode by remember { mutableStateOf("original") }
+    var photoFilter by remember { mutableStateOf("original") }
     var visibility by remember { mutableStateOf("friends") }
     var audienceExpanded by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
@@ -479,6 +498,7 @@ fun NexoStoryCreateDialog(
             selectedSticker = null
             rotationDegrees = 0
             cropMode = "original"
+            photoFilter = "original"
         }
         error = null
         if (uri != null && mimeType == "video/mp4") {
@@ -550,7 +570,9 @@ fun NexoStoryCreateDialog(
                             rotationDegrees = rotationDegrees,
                             onRotate = { rotationDegrees = (rotationDegrees + 90) % 360 },
                             cropMode = cropMode,
-                            onCropModeChange = { cropMode = it }
+                            onCropModeChange = { cropMode = it },
+                            photoFilter = photoFilter,
+                            onPhotoFilterChange = { photoFilter = it }
                         )
                     } else if (selectedMimeType == "video/mp4") {
                         when {
@@ -692,7 +714,7 @@ fun NexoStoryCreateDialog(
                                 caption.trim(),
                                 visibility,
                                 if (selectedMedia != null) buildNexoStoryPhotoEdits(
-                                    overlayText, selectedSticker, rotationDegrees, cropMode
+                                    overlayText, selectedSticker, rotationDegrees, cropMode, photoFilter
                                 ) else null,
                                 selectedMedia
                                     ?.takeIf { selectedUri ->
