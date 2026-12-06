@@ -641,11 +641,9 @@ fun ChatScreen(
         mutableStateOf(false)
     }
 
-    var messageDraft by remember {
-    val draftClientMessageId = remember(conversationId, messageDraft) {
-        UUID.randomUUID().toString()
-    }
-        mutableStateOf("")
+    var messageDraft by remember(conversationId) { mutableStateOf("") }
+    var draftClientMessageId by remember(conversationId) {
+        mutableStateOf(UUID.randomUUID().toString())
     }
     var showStickerPicker by remember(conversationId) { mutableStateOf(false) }
     var stickerSearchQuery by remember(conversationId) { mutableStateOf("") }
@@ -3175,6 +3173,7 @@ fun ChatScreen(
                                 if (result.success) {
                                     publishTyping(false)
                                     messageDraft = ""
+                                    draftClientMessageId = UUID.randomUUID().toString()
                                     editingMessage = null
                                     replyingToMessage = null
                                     loadConversation()
