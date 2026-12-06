@@ -1695,3 +1695,8 @@ Checked the latest four runs after Build #771:
 - Extended the same owner-only Reel edit/delete actions to the Reels tab on the owner's own profile. The profile component only resolves the current user ID for an own-profile view, then applies the same original-post/attachment match and non-shared-post policy.
 - Caption/audience edits use the existing post-update RPC; deletes require the same explicit confirmation and use the existing post-delete RPC. Other-member profile Reels remain read-only, and shared/reposted rows do not expose management actions.
 - **Verification:** source committed; JVM/Compose suites remain unexecuted while GitHub Actions jobs fail before returning steps.
+
+### 6 December 2026 — Profile Reels management and runner status
+
+- Recorded the profile Reels management extension at `69479b601be7f664438d85bf001d0cee1dae489a`: the owner can now edit caption/audience and delete the original Reel from their own profile Reels tab, using the same ownership predicate and existing authenticated post RPCs as the main Reels feed.
+- Android Actions Build #1495 (run `47634602603`) failed within three seconds; its `build` job returned `steps=null`. No Gradle or test steps ran, so the newest Reel management code remains uncompiled and untested.

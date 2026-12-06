@@ -7,8 +7,8 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source implementation commit: `e3d87cafecd6dedef2295212ce240e4f098a5518` (adds owner-only Reel caption/audience editing and confirmed deletion through the existing post RPCs, with JVM and Compose regression tests).
-- Latest attempted Android Actions build: Build #1493, run `47634443995`, for `e3d87cafecd6dedef2295212ce240e4f098a5518`; job `build` completed with failure and returned `steps=null`. Builds #1447–#1493 continue to provide no compiler/test logs; exact platform failure cause remains unresolved.
+- Latest source implementation commit: `69479b601be7f664438d85bf001d0cee1dae489a` (extends owner-only Reel caption/audience editing and confirmed deletion to the owner's profile Reels tab; other-member Reels remain read-only).
+- Latest attempted Android Actions build: Build #1495, run `47634602603`, for `69479b601be7f664438d85bf001d0cee1dae489a`; job `build` completed with failure and returned `steps=null`. Builds #1447–#1495 continue to provide no compiler/test logs; exact platform failure cause remains unresolved.
 - Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates comment reactions, comment media, cursor pagination, moderation and story sharing; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
 - Latest feature schema audit/documentation commit: 0f957975632955f77c80ffd1f3e178668e4da2ba
