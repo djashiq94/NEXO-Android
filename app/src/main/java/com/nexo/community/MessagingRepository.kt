@@ -1026,11 +1026,13 @@ object MessagingRepository {
                 .ifBlank { "attachment" }
             val storagePath = "$userId/$conversationId/${UUID.randomUUID()}_$safeName"
             val messageBucket = NexoSupabase.client.storage.from("nexo-message-media")
-            val upload = messageBucket.resumable.createOrContinueUpload(storagePath, file) {
-                contentType = ContentType.parse(mimeType)
+            retryNexoResumableUpload {
+                val upload = messageBucket.resumable.createOrContinueUpload(storagePath, file) {
+                    contentType = ContentType.parse(mimeType)
+                }
+                upload.startOrResumeUploading()
+                upload.stateFlow.first { it.isDone }
             }
-            upload.startOrResumeUploading()
-            upload.stateFlow.first { it.isDone }
 
             try {
                 val messageId = callRpc<String>(
@@ -1358,11 +1360,13 @@ object MessagingRepository {
                 .replace(Regex("[^A-Za-z0-9._-]"), "_").take(120).ifBlank { "album_media" }
             val path = "$userId/$conversationId/albums/$albumId/${UUID.randomUUID()}_$safeName"
             val bucket = NexoSupabase.client.storage.from("nexo-message-media")
-            val upload = bucket.resumable.createOrContinueUpload(path, file) {
-                contentType = ContentType.parse(mimeType)
+            retryNexoResumableUpload {
+                val upload = bucket.resumable.createOrContinueUpload(path, file) {
+                    contentType = ContentType.parse(mimeType)
+                }
+                upload.startOrResumeUploading()
+                upload.stateFlow.first { it.isDone }
             }
-            upload.startOrResumeUploading()
-            upload.stateFlow.first { it.isDone }
             try {
                 val itemId = callRpc<String>("nexo_albums_add_item", buildJsonObject {
                     put("p_album_id", albumId)
