@@ -1,6 +1,7 @@
 
 package com.nexo.community
 
+import kotlinx.coroutines.CancellationException
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
@@ -191,6 +192,8 @@ private suspend fun loadSavedPhoto(
             BitmapFactory.decodeStream(stream)
         }
 
+    } catch (cancelled: CancellationException) {
+        throw cancelled
     } catch (_: Exception) {
         null
     }
@@ -565,6 +568,8 @@ fun EditProfileScreen(
             cropSource = bitmap
             cropTarget = target
 
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
 
             errorMessage = e.message
@@ -636,6 +641,8 @@ fun EditProfileScreen(
 
             cameraLauncher.launch(uri)
 
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
 
             errorMessage = e.message
@@ -674,6 +681,8 @@ fun EditProfileScreen(
                 context
             )
 
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
 
             profileLoadError = e.message
@@ -795,6 +804,8 @@ fun EditProfileScreen(
 
                         errorMessage = null
 
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
                     } catch (e: Exception) {
 
                         errorMessage = e.message
@@ -917,6 +928,8 @@ fun EditProfileScreen(
                             profilePhotoBytes = null
                             profilePreview = null
                             successMessage = "Profile picture uploaded successfully."
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
                         } catch (e: Exception) {
                             errorMessage = e.message ?: "Unable to upload profile picture."
                         } finally {
@@ -999,6 +1012,8 @@ fun EditProfileScreen(
                             coverPhotoBytes = null
                             coverPreview = null
                             successMessage = "Cover photo uploaded successfully."
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
                         } catch (e: Exception) {
                             errorMessage = e.message ?: "Unable to upload cover photo."
                         } finally {
@@ -1198,6 +1213,8 @@ fun EditProfileScreen(
 
                                     onSaved()
 
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
                                 } catch (e: Exception) {
 
                                     errorMessage = e.message
