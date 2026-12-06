@@ -597,6 +597,27 @@ internal fun NexoStoryReactionButton(
 }
 
 @Composable
+internal fun NexoStoryReplySendButton(
+    isSending: Boolean,
+    canSend: Boolean,
+    onSend: () -> Unit
+) {
+    NexoTextButton(
+        enabled = !isSending && canSend,
+        onClick = onSend
+    ) {
+        if (isSending) {
+            NexoInlineProgressIndicator(
+                description = "Sending private story reply",
+                size = 16.dp
+            )
+        } else {
+            Text("Send")
+        }
+    }
+}
+
+@Composable
 fun NexoStoryViewerDialog(
     stories: List<NexoStoryRow>,
     currentUserId: String?,
@@ -941,9 +962,10 @@ fun NexoStoryViewerDialog(
                             maxLines = 2,
                             enabled = !replySending
                         )
-                        NexoTextButton(
-                            enabled = !replySending && replyDraft.isNotBlank(),
-                            onClick = {
+                        NexoStoryReplySendButton(
+                            isSending = replySending,
+                            canSend = replyDraft.isNotBlank(),
+                            onSend = {
                                 scope.launch {
                                     replySending = true
                                     interactionError = null
@@ -960,10 +982,7 @@ fun NexoStoryViewerDialog(
                                     }
                                 }
                             }
-                        ) {
-                            NexoInlineProgressIndicator(description = "Sending private story reply", size = 16.dp)
-                            else Text("Send")
-                        }
+                        )
                     }
                 }
                 if (storyReplies.isNotEmpty()) {

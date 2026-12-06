@@ -42,6 +42,51 @@ class NexoStoriesUiTest {
     )
 
     @Test
+    fun storyReplySendButtonShowsDisabledAccessibleProgressWhileSending() {
+        var sendCount = 0
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoStoryReplySendButton(
+                    isSending = true,
+                    canSend = true,
+                    onSend = { sendCount++ }
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Sending private story reply")
+            .assertIsDisplayed()
+            .assertIsNotEnabled()
+        composeRule.onNodeWithText("Send").assertDoesNotExist()
+        composeRule.runOnIdle {
+            assertEquals(0, sendCount)
+        }
+    }
+
+    @Test
+    fun storyReplySendButtonInvokesCallbackWhenDraftIsReady() {
+        var sendCount = 0
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoStoryReplySendButton(
+                    isSending = false,
+                    canSend = true,
+                    onSend = { sendCount++ }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Send")
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.runOnIdle {
+            assertEquals(1, sendCount)
+        }
+    }
+
+    @Test
     fun storyReactionExposesNameCountSelectionAndCallback() {
         var selected = true
         var taps = 0

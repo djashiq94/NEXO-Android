@@ -1554,3 +1554,10 @@ Checked the latest four runs after Build #771:
 - Replaced the owner Story-delete `AlertDialog` with `NexoConfirmationDialog`, preserving the cleanup-worker warning, delete callback, cancellation propagation, failure text and in-flight lock.
 - Added a Compose regression test that suspends Story submission and verifies the publish action becomes disabled while the accessible publishing progress indicator is displayed.
 - **Verification:** source/test committed but not executed; prior Actions Build #1478 returned `steps=null` without compiler/test logs.
+
+### 6 December 2026 — Private Story reply progress control
+
+- Repaired the private Story reply action's missing `if (replySending)` condition by extracting `NexoStoryReplySendButton`. The shared inline progress is now displayed only while sending; otherwise the Send label is shown.
+- The button is disabled while sending or when the reply draft is blank. The existing send/readback callback, cancellation propagation and `finally` reset remain unchanged.
+- Added Compose regression coverage for disabled accessible progress while sending and for the normal enabled Send callback.
+- **Verification:** source/test committed but not executed. The prior Actions Build #1479 (run `47627163276`) failed with `steps=null`; no compiler/test log is available.
