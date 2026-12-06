@@ -1640,3 +1640,10 @@ Checked the latest four runs after Build #771:
 - Corrected the MP4 validator's internal call to use the existing MIME/size guard (the first pass accidentally created self-recursion).
 - Wired the completed byte-signature validator into the final `readSelectedReel` path so the actual byte array is checked after the bounded read and before draft creation/upload.
 - The earlier commit was not verified by CI because Build #1488 failed before returning steps; this correction is committed separately and still requires JVM/build execution.
+
+### 6 December 2026 — Cancellation-safe Reel source reads
+
+- Extracted `readNexoReelBytes` and moved the dedicated Reel picker stream copy into a cancellable suspending helper. It checks the current coroutine before and after every blocking 8 KiB read, and before returning the final byte array.
+- Enforced the existing 25 MiB bound during streaming rather than only after the complete file had been copied into memory. InputStream ownership remains with the caller's `use` block, so it closes on success, size rejection and cancellation.
+- Added JVM tests for ordered byte preservation, early limit rejection and cancellation during a read without attempting another chunk.
+- **Verification:** source and tests are committed but have not executed; current Actions runs still fail before returning compiler/test steps.

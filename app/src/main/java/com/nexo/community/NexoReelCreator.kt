@@ -32,7 +32,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import java.io.ByteArrayOutputStream
+import java.io.InputStream
 
 private const val NEXO_REEL_MAX_BYTES = 25 * 1024 * 1024
 
@@ -53,6 +56,32 @@ internal fun validateNexoReelMediaContent(mimeType: String?, bytes: ByteArray) {
     require(NexoMediaFileRules.hasValidSignature(normalizedMimeType, header)) {
         "The selected file does not contain a valid MP4 video header."
     }
+}
+
+internal suspend fun readNexoReelBytes(
+    input: InputStream,
+    maxBytes: Int = NEXO_REEL_MAX_BYTES
+): ByteArray {
+    require(maxBytes > 0) { "The Reel upload limit must be positive." }
+    val context = currentCoroutineContext()
+    val output = ByteArrayOutputStream()
+    val buffer = ByteArray(8192)
+
+    while (true) {
+        context.ensureActive()
+        val read = input.read(buffer)
+        context.ensureActive()
+        if (read < 0) break
+        if (read == 0) continue
+
+        require(output.size() <= maxBytes - read) {
+            "Reel videos must be 25 MB or smaller."
+        }
+        output.write(buffer, 0, read)
+    }
+
+    context.ensureActive()
+    return output.toByteArray()
 }
 
 internal data class NexoSelectedReel(
@@ -109,7 +138,7 @@ internal suspend fun publishNexoReelDraft(
     }
 }
 
-private fun readSelectedReel(context: Context, uri: Uri): NexoSelectedReel {
+private suspend fun readSelectedReel(context: Context, uri: Uri): NexoSelectedReel {
     val resolver = context.contentResolver
     val mimeType = resolver.getType(uri)?.lowercase()
     validateNexoReelMedia(mimeType, 1L)
@@ -126,22 +155,11 @@ private fun readSelectedReel(context: Context, uri: Uri): NexoSelectedReel {
         } else null
     } ?: "nexo_reel.mp4"
 
-    val output = ByteArrayOutputStream()
-    resolver.openInputStream(uri)?.use { input ->
-        val buffer = ByteArray(8192)
-        var totalBytes = 0
-        while (true) {
-            val read = input.read(buffer)
-            if (read < 0) break
-            totalBytes += read
-            require(totalBytes <= NEXO_REEL_MAX_BYTES) {
-                "Reel videos must be 25 MB or smaller."
-            }
-            output.write(buffer, 0, read)
-        }
-    } ?: throw IllegalArgumentException("The selected video could not be opened.")
-
-    val bytes = output.toByteArray()
+    val input = resolver.openInputStream(uri)
+        ?: throw IllegalArgumentException("The selected video could not be opened.")
+    val bytes = input.use { stream ->
+        readNexoReelBytes(stream)
+    }
     validateNexoReelMediaContent(mimeType, bytes)
     return NexoSelectedReel(bytes = bytes, fileName = name)
 }
