@@ -154,7 +154,7 @@ internal fun inspectNexoReelSource(context: Context, uri: Uri): NexoReelSourceIn
 }
 
 @OptIn(UnstableApi::class)
-private suspend fun exportNexoReelClip(
+internal suspend fun exportNexoReelClip(
     context: Context,
     sourceUri: Uri,
     range: NexoReelTrimRange
