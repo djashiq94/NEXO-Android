@@ -463,6 +463,33 @@ class NexoDesignSystemUiTest {
     }
 
     @Test
+    fun confirmationDialogLocksConfirmAndCancelWhileLoading() {
+        var confirmed = false
+        var dismissed = false
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoConfirmationDialog(
+                    visible = true,
+                    onDismiss = { dismissed = true },
+                    title = "Leave group?",
+                    message = "Your membership will end.",
+                    confirmLabel = "Leave group",
+                    dismissLabel = "Cancel",
+                    destructive = true,
+                    loading = true,
+                    onConfirm = { confirmed = true }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Leave group").assertIsNotEnabled()
+        composeRule.onNodeWithText("Cancel").assertIsNotEnabled()
+        assertTrue(!confirmed)
+        assertTrue(!dismissed)
+    }
+
+    @Test
     fun confirmationDialogIsAbsentWhenNotVisible() {
         composeRule.setContent {
             NexoTheme(darkMode = false) {

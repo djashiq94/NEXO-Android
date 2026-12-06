@@ -332,26 +332,34 @@ fun GroupsScreen(
     }
 
     leaveTarget?.let { group ->
-        AlertDialog(
-            onDismissRequest = { if (!working) leaveTarget = null },
-            title = { Text("Leave group?") },
-            text = { Text("You will leave ${group.conversation.title ?: "this group"}. A sole group admin must promote another admin before leaving.") },
-            confirmButton = {
-                NexoTextButton(enabled = !working, onClick = { scope.launch {
-                    working = true
-                    error = null
-                    try {
-                        GroupRepository.leaveGroup(group.conversation.id)
-                        leaveTarget = null
-                        refresh()
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (e: Exception) {
-                        error = e.message ?: "Could not leave group."
-                    } finally { working = false }
-                } }) { Text("Leave group") }
-            },
-            dismissButton = { NexoTextButton(enabled = !working, onClick = { leaveTarget = null }) { Text("Cancel") } }
+        NexoConfirmationDialog(
+            visible = true,
+            onDismiss = { if (!working) leaveTarget = null },
+            title = "Leave group?",
+            message = "You will leave ${group.conversation.title ?: "this group"}. A sole group admin must promote another admin before leaving.",
+            confirmLabel = "Leave group",
+            dismissLabel = "Cancel",
+            destructive = true,
+            loading = working,
+            onConfirm = {
+                if (!working) {
+                    scope.launch {
+                        working = true
+                        error = null
+                        try {
+                            GroupRepository.leaveGroup(group.conversation.id)
+                            leaveTarget = null
+                            refresh()
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (e: Exception) {
+                            error = e.message ?: "Could not leave group."
+                        } finally {
+                            working = false
+                        }
+                    }
+                }
+            }
         )
     }
 }

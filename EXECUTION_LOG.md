@@ -1506,3 +1506,9 @@ Checked the latest four runs after Build #771:
 - Migrated Settings quiet-hours saving, Home post-media loading and the messaging privacy/read-receipt section's save/refresh progress bars to the shared component. Existing save guards and media-load behavior are unchanged.
 - Added a Compose regression test for the progress bar's visible state and accessible task description.
 - **Verification:** source and test committed but not run; current Actions workflow has continued failing before returning steps/logs.
+
+### 6 December 2026 — Shared Group leave confirmation
+
+- Replaced the Group screen's bespoke `AlertDialog` for leaving a group with `NexoConfirmationDialog`. The warning text, destructive action color, confirmation label, sole-admin notice, in-flight request lock, cancellation propagation and refresh behavior are preserved.
+- Added a Compose regression test asserting the confirm and cancel actions are both disabled while a destructive confirmation is loading.
+- **Verification:** source/test committed but not executed. The latest prior Actions run was #1471 (run `47626214964`) and failed with no step records; current-main build/test remains pending.
