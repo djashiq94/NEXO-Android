@@ -4,6 +4,7 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.storage.storage
 import io.github.jan.supabase.storage.createOrContinueUpload
 import io.github.jan.supabase.auth.auth
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -69,6 +70,32 @@ data class NexoProfileAlbumItem(
 
 object ProfileAlbumsRepository {
 
+    /**
+     * Preserve the Result-based API without converting cancellation into failure.
+     */
+    private suspend fun <T> profileAlbumResult(
+        block: suspend () -> T
+    ): Result<T> = try {
+        Result.success(block())
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        Result.failure(error)
+    }
+
+    /**
+     * Signed-URL enrichment is best-effort but still must respect cancellation.
+     */
+    private suspend fun <T> profileAlbumValueOrNull(
+        block: suspend () -> T
+    ): T? = try {
+        block()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
+
     private fun currentUserId(): String? =
         NexoSupabase.client.auth.currentUserOrNull()?.id
 
@@ -76,7 +103,7 @@ object ProfileAlbumsRepository {
         title: String,
         description: String,
         visibility: String
-    ): Result<String> = runCatching {
+    ): Result<String> = profileAlbumResult {
         require(currentUserId() != null) { "Please sign in again." }
         require(title.trim().length in 1..80) { "Album title must be 1–80 characters." }
         require(description.length <= 500) { "Description can contain up to 500 characters." }
@@ -99,7 +126,7 @@ object ProfileAlbumsRepository {
         description: String,
         visibility: String,
         coverItemId: String?
-    ): Result<Boolean> = runCatching {
+    ): Result<Boolean> = profileAlbumResult {
         require(currentUserId() != null) { "Please sign in again." }
         require(title.trim().length in 1..80) { "Album title must be 1–80 characters." }
         require(description.length <= 500) { "Description can contain up to 500 characters." }
@@ -119,7 +146,7 @@ object ProfileAlbumsRepository {
         ).decodeAs<Boolean>()
     }
 
-    suspend fun deleteEmptyAlbum(albumId: String): Result<Boolean> = runCatching {
+    suspend fun deleteEmptyAlbum(albumId: String): Result<Boolean> = profileAlbumResult {
         require(currentUserId() != null) { "Please sign in again." }
         NexoSupabase.client.postgrest.rpc(
             "nexo_profile_albums_delete_empty",
@@ -127,17 +154,17 @@ object ProfileAlbumsRepository {
         ).decodeAs<Boolean>()
     }
 
-    suspend fun loadAlbums(memberUserId: String): Result<List<NexoProfileAlbum>> = runCatching {
+    suspend fun loadAlbums(memberUserId: String): Result<List<NexoProfileAlbum>> = profileAlbumResult {
         val rows = NexoSupabase.client.postgrest.rpc(
             "nexo_profile_albums_list",
             buildJsonObject { put("p_member_user_id", memberUserId) }
         ).decodeList<NexoProfileAlbum>()
         rows.map { album ->
             val coverUrl = album.coverStoragePath?.takeIf { it.isNotBlank() }?.let { path ->
-                runCatching {
+                profileAlbumValueOrNull {
                     NexoSupabase.client.storage.from(PROFILE_ALBUM_BUCKET)
                         .createSignedUrl(path, expiresIn = 60.minutes)
-                }.getOrNull()
+                }
             }
             album.copy(coverSignedUrl = coverUrl)
         }
@@ -147,7 +174,7 @@ object ProfileAlbumsRepository {
         albumId: String,
         limit: Int = 200,
         offset: Int = 0
-    ): Result<List<NexoProfileAlbumItem>> = runCatching {
+    ): Result<List<NexoProfileAlbumItem>> = profileAlbumResult {
         val rows = NexoSupabase.client.postgrest.rpc(
             "nexo_profile_albums_items",
             buildJsonObject {
@@ -157,11 +184,11 @@ object ProfileAlbumsRepository {
             }
         ).decodeList<NexoProfileAlbumItem>()
         rows.map { item ->
-            val signed = runCatching {
+            val signed = profileAlbumValueOrNull {
                 require(item.storageBucket == PROFILE_ALBUM_BUCKET)
                 NexoSupabase.client.storage.from(PROFILE_ALBUM_BUCKET)
                     .createSignedUrl(item.storagePath, expiresIn = 60.minutes)
-            }.getOrNull()
+            }
             item.copy(signedUrl = signed)
         }
     }
@@ -172,7 +199,7 @@ object ProfileAlbumsRepository {
         mimeType: String,
         file: File,
         sortOrder: Int
-    ): Result<String> = runCatching {
+    ): Result<String> = profileAlbumResult {
         val userId = currentUserId() ?: error("Please sign in again.")
         require(mimeType in PROFILE_ALBUM_MIME_TYPES) {
             "Albums support JPEG, PNG, WebP and GIF photos."
@@ -207,13 +234,21 @@ object ProfileAlbumsRepository {
                     put("p_sort_order", sortOrder)
                 }
             ).decodeAs<String>()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (registerError: Exception) {
-            try { bucket.delete(storagePath) } catch (_: Exception) { }
+            try {
+                bucket.delete(storagePath)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Preserve the registration failure when cleanup also fails.
+            }
             throw registerError
         }
     }
 
-    suspend fun removeAlbumItem(item: NexoProfileAlbumItem): Result<Boolean> = runCatching {
+    suspend fun removeAlbumItem(item: NexoProfileAlbumItem): Result<Boolean> = profileAlbumResult {
         require(currentUserId() != null) { "Please sign in again." }
         require(item.storageBucket == PROFILE_ALBUM_BUCKET)
         // Storage policy authorizes the album owner by path, so this may run
@@ -226,7 +261,7 @@ object ProfileAlbumsRepository {
         true
     }
 
-    suspend fun reorderItems(albumId: String, itemIds: List<String>): Result<Boolean> = runCatching {
+    suspend fun reorderItems(albumId: String, itemIds: List<String>): Result<Boolean> = profileAlbumResult {
         require(currentUserId() != null) { "Please sign in again." }
         require(itemIds.size <= 200 && itemIds.distinct().size == itemIds.size)
         NexoSupabase.client.postgrest.rpc(
