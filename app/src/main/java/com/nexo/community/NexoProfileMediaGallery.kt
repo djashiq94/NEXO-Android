@@ -48,7 +48,11 @@ fun NexoProfileMediaGallery(
     memberUserId: String,
     isOwnProfile: Boolean,
     mediaTypeFilter: String = "all",
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    pageSize: Int = 60,
+    loadMediaPage: suspend (String, Int, Int) -> Result<List<NexoPostAttachment>> = { userId, limit, offset ->
+        PostsRepository.loadMemberMedia(userId, limit, offset)
+    }
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -88,15 +92,15 @@ fun NexoProfileMediaGallery(
         }
 
         try {
-            val result = PostsRepository.loadMemberMedia(
-                memberUserId = memberUserId,
-                limit = 60,
-                offset = if (refresh) 0 else media.size
+            val result = loadMediaPage(
+                memberUserId,
+                pageSize,
+                if (refresh) 0 else media.size
             )
             if (result.isSuccess) {
                 val page = result.getOrDefault(emptyList())
                 media = if (refresh) page else (media + page).distinctBy { it.attachmentId }
-                hasMore = page.size == 60
+                hasMore = page.size == pageSize
                 if (refresh) loadErrorMessage = null else loadMoreError = null
             } else {
                 val message = result.exceptionOrNull()?.message ?: "Media could not be loaded."
