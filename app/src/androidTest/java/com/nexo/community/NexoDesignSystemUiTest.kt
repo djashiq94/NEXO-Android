@@ -541,6 +541,26 @@ class NexoDesignSystemUiTest {
     }
 
     @Test
+    fun sharedErrorStateAnnouncesMessageAsPoliteLiveRegion() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoErrorState(
+                    message = "Unable to load the profile. Try again.",
+                    onRetry = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Unable to load the profile. Try again.")
+            .assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.LiveRegion,
+                    LiveRegionMode.Polite
+                )
+            )
+    }
+
+    @Test
     fun snackbarHostDisplaysSharedAppMessage() {
         composeRule.setContent {
             NexoTheme(darkMode = false) {
