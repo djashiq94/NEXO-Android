@@ -848,3 +848,18 @@ Checked the latest four runs after Build #771:
 
 - Job `145927395243` started at `2026-12-06T02:53:41Z` and completed at `02:53:43Z` with failure. GitHub reports `ubuntu-latest`, `runner_id=0`, an empty runner name and zero steps.
 - No source checkout, dependency setup, Deno/Gradle, Kotlin compilation, JVM/Compose tests or APK packaging occurred.
+
+
+### 6 December 2026 — Featured profile picker regression test
+
+- Added optional injectable read functions to `NexoProfileFeaturedSection`, with production defaults wired to the existing `ProfileFeaturedRepository.loadFeatured` and `loadCandidates` methods. No production caller needs to change.
+- Added a Compose UI regression test that supplies an empty featured list, fails the first candidate read, verifies the error is shown inside Manage Featured, retries, and verifies the eligible-content empty state appears after the second successful read.
+- This tests the user-facing retry state without a live Supabase account and leaves all production repository defaults intact.
+- Source/testability commit: `28f286577516e909f97e609a98622e4ef2592f1d`; UI test commit: `7f5b345514415b722be2f04784d845e86a10e787`.
+- **Verification:** test source reviewed only; no Android emulator test executed.
+
+### Actions runner status — Builds #1263 and #1264
+
+- Build #1263 / run `47600575331` was triggered by the Featured read-injection seam; job `145927602063` ran from `2026-12-06T02:54:31Z` to `02:54:32Z`.
+- Build #1264 / run `47600593496` was triggered by the Compose retry test; job `145927659674` ran from `2026-12-06T02:54:45Z` to `02:54:46Z`.
+- Both jobs failed before runner allocation with `runner_id=0`, no runner name and zero steps. Neither performed checkout, Gradle, Kotlin compilation or Compose test execution; the new test remains unexecuted.
