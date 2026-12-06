@@ -293,9 +293,6 @@ private suspend fun uploadNexoMediaResumable(
             output.flush()
         }
         val bucket = NexoSupabase.client.storage.from(bucketName)
-        val upload = bucket.resumable.createOrContinueUpload(storagePath, tempFile) {
-            contentType = ContentType.parse(mimeType)
-        }
         retryNexoResumableUpload {
             val resumableUpload = bucket.resumable.createOrContinueUpload(storagePath, tempFile) {
                 contentType = ContentType.parse(mimeType)
