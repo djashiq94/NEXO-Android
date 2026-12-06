@@ -1779,3 +1779,15 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 
 
 - Follow-up race hardening: asynchronous video metadata inspection now checks that the picker URI is still the selected Story media before publishing success/error/loading state. The submit payload only includes video edits when the currently selected URI is actually an MP4, preventing a slow inspection from an earlier selection from leaking stale trim state into a later image/text Story. Commit: `f88bba5d1b7cefc210336abe4c342f346ffa624e`.
+
+
+## 6 December 2026 — Story video crop presets
+
+- Added Media3's media3-effect module and extended the shared Transformer export helper with an optional crop effect. Existing Reel trim callers retain the default no-crop behavior.
+- Story source inspection now records video width, height and rotation metadata. The Story composer exposes Original, Square, Portrait 9:16 and Landscape 16:9 crop presets alongside the existing trim range.
+- Crop bounds are centered and normalized from the source display aspect ratio, including 90°/270° orientation swaps. A crop-only edit is valid without requiring a shorter trim range; combined trim + crop uses one export. The original picker file remains unchanged.
+- The repository still checks the source MP4 signature, selected range, dimensions/orientation and exported file size/signature before uploading the edited derivative through the existing private resumable Storage flow. Temporary exports are cleaned up by the existing finally path; no backend schema, RPC, audience, expiry or Storage policy changed.
+- Added seven JVM cases for square/portrait/landscape crop geometry, rotated source dimensions, original/no-op mode, unsupported presets and invalid dimensions. Together with the five trim tests, the Story video-edit test class now contains 12 cases.
+- Source commits: 270db95487f4ed1f97b782519802c48a723cc5ea (Media3 crop export and video metadata), f2994a0bcc74abd1e25fc114a64882da856928c6 (crop geometry helper), b5452feced10fe409cd3eca9309915ec769fc195 (Story crop controls and edit model), 74260a4ed1985ed4b2948a517a9a7ff7e241b93a (repository validation/export), f9e1fd9a2d62f4d0812aef1df0cb79e838ad186a (JVM tests), and a4e6ca5d1be49fdfc23cdc1e5e0e1b6863548a4c (rotated-crop test expectation correction).
+- Documentation commits: README roadmap/status 8bc363794b01856d2c1fc8ad1020a241fac9d936; feature schema gap register 75a53bf88694fba0dac1fcdafef7b07146dd8761.
+- Verification pending: source-level reads confirmed the dependency, Media3 Crop/Effects wiring, video metadata extraction, composer controls, repository validation/export and 12 JVM test methods. No Gradle compilation, JVM execution, APK assembly, Compose test or device test has run against this batch. Actions run #1518 (47644975761) failed with job build returning steps=null; this supplies no compiler/test diagnostics and does not establish a source failure. The next build check remains bash ci/build-apk-codespaces.sh in the owner's Codespace.
