@@ -1522,3 +1522,11 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 - Preserved the existing enablement guard (`audienceLoaded && !audienceSaving && !audienceLoading`), repository update action, optimistic selection rollback and save-error display.
 - Source commit: `0f16f9cf81600afc5c35a82f25915ba4aba5d2d3`. Compose test update: `0b69a973c6671a81e5339456bf4c78e3e27b4c08`, adding an assertion for the RadioButton role/click action to the existing message privacy test.
 - **Verification:** post-commit source review confirmed the parent selectable role, non-clickable child RadioButton, unchanged save callback and loading guard. The existing Compose test file now asserts the semantics but has not been executed. No TalkBack device acceptance or APK build is claimed.
+
+
+### 6 December 2026 — Realtime reconnect JVM test compile fix
+
+- Fixed `failedInitialJoinNeverSchedulesReconnectReconciliation` by extracting `.state` from the second `onChannelSubscriptionChanged(false)` transition before asserting state fields. The production reconnect state machine is unchanged.
+- Root cause: the test chained a second transition but retained the returned `Transition` wrapper, so Kotlin correctly rejected direct access to `hasSubscribed` and `reconnectPending`.
+- Source/test commit: `5fcb5d55a5500289d0b8c708ad8f3ab8b4cd9dc9`.
+- **Verification:** source-level type flow now matches the `Transition(state, shouldReconcile)` API. The Codespaces JVM test and APK build must be rerun; this change is not yet build-verified.
