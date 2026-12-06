@@ -494,6 +494,19 @@ private fun GroupInvitationListContent(
 }
 
 @Composable
+internal fun NexoGroupMemberRemoveActionButton(
+    enabled: Boolean,
+    onRequestConfirmation: () -> Unit
+) {
+    NexoTextButton(
+        enabled = enabled,
+        onClick = onRequestConfirmation
+    ) {
+        Text("Remove", color = MaterialTheme.colorScheme.error)
+    }
+}
+
+@Composable
 private fun GroupManagementDialog(
     group: NexoGroupSummary,
     onDismiss: () -> Unit,
@@ -512,6 +525,9 @@ private fun GroupManagementDialog(
     var loadError by remember(group.conversation.id) { mutableStateOf<String?>(null) }
     var actionError by remember(group.conversation.id) { mutableStateOf<String?>(null) }
     var avatarPath by remember(group.conversation.id) { mutableStateOf(group.conversation.avatarPath) }
+    var memberToRemove by remember(group.conversation.id) {
+        mutableStateOf<NexoGroupMemberDetails?>(null)
+    }
     val context = LocalContext.current
 
     val avatarPicker = rememberLauncherForActivityResult(
@@ -565,6 +581,30 @@ private fun GroupManagementDialog(
             loadError = e.message ?: "Group details could not be loaded."
         } finally {
             loading = false
+        }
+    }
+
+    fun removeGroupMember(member: NexoGroupMemberDetails) {
+        if (working) return
+        working = true
+        actionError = null
+        scope.launch {
+            try {
+                GroupRepository.removeMember(
+                    group.conversation.id,
+                    member.membership.userId
+                )
+                memberToRemove = null
+                reload()
+                onChanged()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                actionError = exception.message ?: "Member could not be removed."
+                memberToRemove = null
+            } finally {
+                working = false
+            }
         }
     }
 
@@ -748,31 +788,10 @@ private fun GroupManagementDialog(
                                         ) {
                                             Text(if (member.membership.memberRole == "admin") "Demote" else "Promote")
                                         }
-                                        NexoTextButton(
+                                        NexoGroupMemberRemoveActionButton(
                                             enabled = !working && !loading,
-                                            onClick = {
-                                                scope.launch {
-                                                    working = true
-                                                    actionError = null
-                                                    try {
-                                                        GroupRepository.removeMember(
-                                                            group.conversation.id,
-                                                            member.membership.userId
-                                                        )
-                                                        reload()
-                                                        onChanged()
-                                                    } catch (e: CancellationException) {
-                                                        throw e
-                                                    } catch (e: Exception) {
-                                                        actionError = e.message ?: "Member could not be removed."
-                                                    } finally {
-                                                        working = false
-                                                    }
-                                                }
-                                            }
-                                        ) {
-                                            Text("Remove", color = MaterialTheme.colorScheme.error)
-                                        }
+                                            onRequestConfirmation = { memberToRemove = member }
+                                        )
                                     }
                                 }
                                 NexoDivider()
@@ -872,6 +891,26 @@ private fun GroupManagementDialog(
             NexoTextButton(onClick = onDismiss, enabled = !working) { Text("Done") }
         }
     )
+
+    memberToRemove?.let { member ->
+        val displayName = listOfNotNull(
+            member.profile?.firstName?.takeIf { it.isNotBlank() },
+            member.profile?.lastName?.takeIf { it.isNotBlank() }
+        ).joinToString(" ").ifBlank {
+            member.profile?.username ?: "NEXO member"
+        }
+        NexoConfirmationDialog(
+            visible = true,
+            onDismiss = { if (!working) memberToRemove = null },
+            title = "Remove group member?",
+            message = "Remove $displayName from ${group.conversation.title ?: "this group"}? They will lose access to the group's messages and media.",
+            confirmLabel = "Remove member",
+            dismissLabel = "Cancel",
+            destructive = true,
+            loading = working,
+            onConfirm = { removeGroupMember(member) }
+        )
+    }
 }
 
 

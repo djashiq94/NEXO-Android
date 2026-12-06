@@ -1596,3 +1596,10 @@ Checked the latest four runs after Build #771:
 - Extracted `NexoChannelPublisherActionButton` so channel-role actions have a single, testable route: existing publishers request removal confirmation; subscribers are promoted directly.
 - Added three Compose tests covering confirmation-request callback routing, direct promotion, and both actions disabled during an in-flight role update.
 - **Verification:** source and test committed but not run. The prior Actions Build #1483 (run `47627942243`) failed with `steps=null`; no compiler/test output is available.
+
+### 6 December 2026 — Group member removal confirmation
+
+- Replaced immediate group-member removal with a request to open `NexoConfirmationDialog`. The dialog names the member and group and warns that access to group messages/media will end.
+- Extracted `NexoGroupMemberRemoveActionButton`; promotion/demotion remain separate. The request path locks the management dialog, propagates cancellation, refreshes members and parent state after success, and returns ordinary errors to the management surface.
+- Added Compose tests for confirmation-request routing and disabled state while another group action is active.
+- **Verification:** source/test committed but not executed. The prior Actions Build #1484 (run `47628085656`) failed with `steps=null` and no compiler/test logs.

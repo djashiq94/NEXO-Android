@@ -7,8 +7,8 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source implementation commit: `aacdaebadedd46bd560efbfe7a7c75ccc937108f` (adds a shared destructive confirmation before removing channel publisher access while preserving direct Promote actions).
-- Latest attempted Android Actions build: Build #1483, run `47627942243`, for `aacdaebadedd46bd560efbfe7a7c75ccc937108f`; job `build` completed with failure and returned `steps=null`. Builds #1447–#1483 continue to provide no compiler/test logs; exact platform failure cause remains unresolved.
+- Latest source implementation commit: `a5c0b55c6fdbdab78316f936f799c249e5354763` (extracts and tests the channel publisher action routing: Remove requests confirmation, Promote remains direct, and both lock while busy).
+- Latest attempted Android Actions build: Build #1484, run `47628085656`, for `a5c0b55c6fdbdab78316f936f799c249e5354763`; job `build` completed with failure and returned `steps=null`. Builds #1447–#1484 continue to provide no compiler/test logs; exact platform failure cause remains unresolved.
 - Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates comment reactions, comment media, cursor pagination, moderation and story sharing; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
 - Latest feature schema audit/documentation commit: 0f957975632955f77c80ffd1f3e178668e4da2ba
@@ -400,6 +400,7 @@ Work chronologically through these phases. Existing implementation is checked on
 - [x] Migrate MFA factor removal, session revocation, notification-device removal and sign-out-other-sessions prompts to the shared destructive confirmation component; preserve all warnings/RPC behavior and use its shared in-flight lock.
 - [x] Migrate Settings local saved-account removal and logout prompts to the shared destructive confirmation; keep logout confirmation open/locked while sign-out runs and dismiss it on completion/error.
 - [x] Extract and test the channel publisher role action: removing a publisher now requests confirmation, while promoting a subscriber remains direct; disable both actions during a role update.
+- [x] Add shared destructive confirmation before removing a group member; retain promotion/demotion as separate actions, and test that the Remove button only requests confirmation and is disabled while the group manager is busy.
 - [x] Require shared destructive confirmation before removing a channel publisher's posting access; retain direct Promote actions and refresh publisher membership after role changes.
 - [x] Route feed-preference reset and comment deletion through `NexoConfirmationDialog`; retain original warnings/callbacks and lock comment deletion while saving, with cancellation-safe `finally` cleanup.
 - [x] Migrate other-member profile Unfriend and Block prompts to `NexoConfirmationDialog`; keep prompts visible and locked during requests, then close on completion while preserving direct Unblock behavior.
