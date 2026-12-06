@@ -1207,3 +1207,9 @@ Checked the latest four runs after Build #771:
 - Extended `NexoProfileUiTest` with three more isolated cases: incoming friend requests expose Accept/Reject callbacks; outgoing pending requests expose Cancel Request; restricted friends retain messaging and follow/friend status while exposing Remove restriction.
 - The profile UI suite now contains sixteen Compose test methods. These tests exercise the extracted production `NexoOtherMemberProfileActions`, not a separate mock rendering of relationship logic.
 - **Verification:** static source inspection counted sixteen `@Test` methods and confirmed the new incoming, outgoing and restricted fixtures assert their callbacks and visible state. The Android Compose suite remains unexecuted.
+
+### 6 December 2026 — Comment Moderation cancellation handling
+
+- Added explicit `CancellationException` rethrows before generic exception handling in the asynchronous Comment Moderation boundaries. Cancelled screen jobs are no longer transformed into ordinary moderation/load failures; existing user-facing failure messages and cleanup blocks remain intact.
+- Source audit: 2 cancellation handlers remain in the screen and 2 generic ordinary-exception handlers remain for the normal failure branch. Source commit: `94b3337f4fd9ee1c9b3557eb3bc8a31af57e0ada`.
+- **Verification:** current `main` file was re-fetched after the update; the cancellation import and handlers are present. No Compose tests or Gradle/APK build were run for this screen.
