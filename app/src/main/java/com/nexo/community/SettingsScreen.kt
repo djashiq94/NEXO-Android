@@ -66,6 +66,7 @@ fun SettingsScreen(
     var showCallDiagnostics by remember { mutableStateOf(false) }
     var canModerateComments by remember { mutableStateOf(false) }
     var showCommentModeration by remember { mutableStateOf(false) }
+    var showContentModeration by remember { mutableStateOf(false) }
     var diagnosticText by remember { mutableStateOf(CallDiagnostics.exportText()) }
     var databaseAuditEvents by remember { mutableStateOf<List<String>>(emptyList()) }
     val diagnosticsScope = rememberCoroutineScope()
@@ -74,6 +75,7 @@ fun SettingsScreen(
     val signedInUserId = NexoSupabase.client.auth.currentUserOrNull()?.id
     LaunchedEffect(signedInUserId) {
         showCommentModeration = false
+        showContentModeration = false
         canModerateComments = signedInUserId != null &&
             PostsRepository.isCurrentUserPlatformAdmin().getOrDefault(false)
     }
@@ -212,6 +214,12 @@ fun SettingsScreen(
                     description = "Review reports submitted about comments.",
                     onClick = { showCommentModeration = true }
                 )
+                SettingsItem(
+                    icon = Icons.Default.Report,
+                    title = "Content moderation",
+                    description = "Review reports about posts and attached media, including videos and Reels.",
+                    onClick = { showContentModeration = true }
+                )
             }
         }
 
@@ -264,6 +272,12 @@ fun SettingsScreen(
     if (showCommentModeration) {
         NexoCommentModerationDialog(
             onDismiss = { showCommentModeration = false }
+        )
+    }
+
+    if (showContentModeration) {
+        NexoContentModerationDialog(
+            onDismiss = { showContentModeration = false }
         )
     }
 

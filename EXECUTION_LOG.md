@@ -1700,3 +1700,12 @@ Checked the latest four runs after Build #771:
 
 - Recorded the profile Reels management extension at `69479b601be7f664438d85bf001d0cee1dae489a`: the owner can now edit caption/audience and delete the original Reel from their own profile Reels tab, using the same ownership predicate and existing authenticated post RPCs as the main Reels feed.
 - Android Actions Build #1495 (run `47634602603`) failed within three seconds; its `build` job returned `steps=null`. No Gradle or test steps ran, so the newest Reel management code remains uncompiled and untested.
+
+### 6 December 2026 — Platform-admin content and Reel report moderation
+
+- Added a serializable model and repository wrappers for the live `nexo_moderation_get_content_reports` and `nexo_moderation_review_content_report` RPCs, including status-filtered paging and the server's 2,000-character moderator-note limit.
+- Added a dedicated Settings > Administration > Content moderation dialog for reviewing reported content, attached media and MP4 video reports. It supports status filters, pagination, load retry, moderator notes, Review/Resolve/Dismiss actions and retryable action errors.
+- Reused the existing platform-admin check for visibility in Settings. The live content-report read and review functions independently call `nexo_moderation_is_platform_admin()`, so the UI gate is not the security boundary.
+- The queue presents the report snapshot plus attachment filename/MIME metadata; it does not stream or sign reported media. The existing comment-specific queue remains available. The live RPC currently returns the general `content_reports` rows and does not expose `comment_id` in this response shape, so this dialog labels items generically as content/video attachment reports rather than claiming a precise post-versus-comment classification.
+- No schema, Storage-policy or new moderation RPC changes were added.
+- **Verification:** source and Compose tests are committed but not yet executed; current-main CI still fails before returning Gradle steps.
