@@ -25,6 +25,9 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.onNodeWithTag
@@ -90,6 +93,29 @@ class NexoDesignSystemUiTest {
         composeRule.onNodeWithContentDescription("Updating member relationship")
             .assertIsDisplayed()
         composeRule.onNodeWithTag("inline-progress").assertIsDisplayed()
+    }
+
+    @Test
+    fun sharedActionButtonsAnnounceLoadingStateToAccessibilityServices() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                androidx.compose.foundation.layout.Column {
+                    NexoPrimaryButton(text = "Continue", onClick = {}, loading = true)
+                    NexoOutlinedActionButton(text = "Save", onClick = {}, loading = true)
+                    NexoTextActionButton(text = "Mark all read", onClick = {}, loading = true)
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Continue")
+            .assertIsNotEnabled()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Loading"))
+        composeRule.onNodeWithText("Save")
+            .assertIsNotEnabled()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Loading"))
+        composeRule.onNodeWithText("Mark all read")
+            .assertIsNotEnabled()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Loading"))
     }
 
     @Test

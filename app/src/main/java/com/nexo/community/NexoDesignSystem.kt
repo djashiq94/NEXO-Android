@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
@@ -743,7 +744,9 @@ fun NexoPrimaryButton(
 ) {
     Button(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.semantics {
+            if (loading) stateDescription = "Loading"
+        },
         enabled = enabled && !loading,
         shape = MaterialTheme.shapes.medium,
         contentPadding = contentPadding,
@@ -786,7 +789,9 @@ fun NexoOutlinedActionButton(
 ) {
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.semantics {
+            if (loading) stateDescription = "Loading"
+        },
         enabled = enabled && !loading,
         shape = MaterialTheme.shapes.medium,
         contentPadding = contentPadding,
@@ -871,7 +876,9 @@ fun NexoTextActionButton(
 ) {
     TextButton(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.semantics {
+            if (loading) stateDescription = "Loading"
+        },
         enabled = enabled && !loading,
         colors = ButtonDefaults.textButtonColors(contentColor = contentColor)
     ) {

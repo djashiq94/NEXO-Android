@@ -1475,3 +1475,9 @@ Checked the latest four runs after Build #771:
 - Migrated older-message pagination and notification pagination to the shared accessible in-place progress indicator.
 - Migrated other-member profile relationship actions and friend-list pagination to the same shared component. Removed the unused raw spinner import from AuthScreen after confirming it had no call sites.
 - **CI status:** Android Actions Build #1465 (run `47624780958`, source `2a4c9992008f7c86e6cca18fb880c80438d3ef42`) failed with `steps=null`; no compiler or test output is available. Current-main validation remains pending.
+
+### 6 December 2026 — Shared action-button loading semantics
+
+- Added a `Loading` state description to NEXO primary, outlined-action and text-action buttons whenever their existing loading flag is active. Their click-disable behavior, visual spinner and callbacks remain unchanged.
+- Added Compose coverage asserting that all three shared button variants are disabled and expose the `Loading` state to accessibility services.
+- **CI status:** latest observed Build #1466 (run `47624900461`) failed with `steps=null`; no compiler/test output was available. The new semantics test has not executed.
