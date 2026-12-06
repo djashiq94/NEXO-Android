@@ -467,14 +467,18 @@ fun NexoStoryCreateDialog(
                     val info = withContext(Dispatchers.IO) {
                         inspectNexoReelSource(context, uri)
                     }
-                    videoInfo = info
-                    videoTrimEndMs = info.durationMs
+                    if (selectedMedia == uri) {
+                        videoInfo = info
+                        videoTrimEndMs = info.durationMs
+                    }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (exception: Exception) {
-                    error = exception.message ?: "The selected video could not be inspected."
+                    if (selectedMedia == uri) {
+                        error = exception.message ?: "The selected video could not be inspected."
+                    }
                 } finally {
-                    inspectingVideo = false
+                    if (selectedMedia == uri) inspectingVideo = false
                 }
             }
         } else {
@@ -621,13 +625,19 @@ fun NexoStoryCreateDialog(
                                 if (selectedMedia != null) buildNexoStoryPhotoEdits(
                                     overlayText, selectedSticker, rotationDegrees, cropMode
                                 ) else null,
-                                videoInfo?.let { info ->
-                                    buildNexoStoryVideoEdits(
-                                        info.durationMs,
-                                        videoTrimStartMs,
-                                        videoTrimEndMs
-                                    )
-                                }
+                                selectedMedia
+                                    ?.takeIf { selectedUri ->
+                                        context.contentResolver.getType(selectedUri)?.lowercase() == "video/mp4"
+                                    }
+                                    ?.let {
+                                        videoInfo?.let { info ->
+                                            buildNexoStoryVideoEdits(
+                                                info.durationMs,
+                                                videoTrimStartMs,
+                                                videoTrimEndMs
+                                            )
+                                        }
+                                    }
                             )
                             onDismiss()
                         } catch (cancelled: CancellationException) {
