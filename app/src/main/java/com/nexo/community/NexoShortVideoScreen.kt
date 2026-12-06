@@ -93,7 +93,7 @@ fun NexoShortVideoScreen(
         } else {
             if (isLoading || isLoadingMore || !hasMore) return
             isLoadingMore = true
-            errorMessage = null
+            loadMoreError = null
         }
 
         try {
@@ -175,12 +175,8 @@ fun NexoShortVideoScreen(
             }
             videos.isEmpty() -> {
                 NexoEmptyState(
-                    title = if (isOwnProfile) "Your Reels will appear here" else "No Reels to show",
-                    message = if (isOwnProfile) {
-                        "Share a short video post and it will appear on your profile."
-                    } else {
-                        "This member has no videos available to you."
-                    },
+                    title = "No videos to show",
+                    message = "Short videos from your community will appear here.",
                     icon = Icons.Default.PlayArrow,
                     modifier = Modifier.fillMaxWidth().height(180.dp)
                 )
@@ -281,17 +277,15 @@ fun NexoShortVideoScreen(
                         )
                     }
                 }
-                if (isLoadingMore) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.BottomCenter).padding(18.dp),
-                        color = Color.White
-                    )
-                }
-                if (errorMessage != null && videos.isNotEmpty()) {
-                    Text(
-                        "More videos couldn't be loaded.",
-                        color = Color.White,
-                        modifier = Modifier.align(Alignment.BottomCenter).padding(10.dp)
+                if (loadMoreError != null || isLoadingMore) {
+                    NexoShortVideoPaginationStatus(
+                        loadMoreError = loadMoreError,
+                        isLoadingMore = isLoadingMore,
+                        onRetry = {
+                            loadMoreError = null
+                            scope.launch { loadPage(reset = false) }
+                        },
+                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                     )
                 }
             }
@@ -703,6 +697,7 @@ fun NexoProfileReelsSection(
     var activeIndex by remember(memberUserId) { mutableStateOf(0) }
     var isMuted by remember(memberUserId) { mutableStateOf(true) }
     var errorMessage by remember(memberUserId) { mutableStateOf<String?>(null) }
+    var loadMoreError by remember(memberUserId) { mutableStateOf<String?>(null) }
     var commentsTarget by remember(memberUserId) { mutableStateOf<NexoShortVideoItem?>(null) }
     var shareTarget by remember(memberUserId) { mutableStateOf<NexoShortVideoItem?>(null) }
     var reportTarget by remember(memberUserId) { mutableStateOf<NexoShortVideoItem?>(null) }
@@ -713,6 +708,7 @@ fun NexoProfileReelsSection(
             isLoadingMore = false
             hasMore = true
             errorMessage = null
+            loadMoreError = null
             videos = emptyList()
             activeIndex = 0
         } else {
@@ -731,17 +727,27 @@ fun NexoProfileReelsSection(
                 hasMore = page.size == 20
                 errorMessage = null
             } else {
-                errorMessage = result.exceptionOrNull()?.message
+                val message = result.exceptionOrNull()?.message
                     ?.takeIf { it.isNotBlank() }
                     ?: "This member's Reels couldn't be loaded."
-                if (reset) hasMore = false
+                if (reset) {
+                    errorMessage = message
+                    hasMore = false
+                } else {
+                    loadMoreError = message
+                }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            errorMessage = error.message?.takeIf { it.isNotBlank() }
+            val message = error.message?.takeIf { it.isNotBlank() }
                 ?: "This member's Reels couldn't be loaded."
-            if (reset) hasMore = false
+            if (reset) {
+                errorMessage = message
+                hasMore = false
+            } else {
+                loadMoreError = message
+            }
         } finally {
             isLoading = false
             isLoadingMore = false
@@ -756,7 +762,7 @@ fun NexoProfileReelsSection(
         snapshotFlow { Triple(listState.firstVisibleItemIndex, videos.size, hasMore) }
             .collect { (index, count, more) ->
                 activeIndex = index
-                if (count > 0 && more && index >= count - 3 && !isLoading && !isLoadingMore) {
+                if (count > 0 && more && index >= count - 3 && !isLoading && !isLoadingMore && loadMoreError == null) {
                     loadPage(reset = false)
                 }
             }
@@ -778,31 +784,24 @@ fun NexoProfileReelsSection(
                     modifier = Modifier.height(180.dp)
                 )
             }
+            videos.isEmpty() && errorMessage != null -> {
+                NexoErrorState(
+                    message = errorMessage.orEmpty(),
+                    onRetry = { scope.launch { loadPage(reset = true) } },
+                    modifier = Modifier.fillMaxWidth().height(180.dp)
+                )
+            }
             videos.isEmpty() -> {
-                Column(
-                    Modifier.fillMaxWidth().padding(22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
-                ) {
-                    Text(
-                        if (isOwnProfile) "Your Reels will appear here" else "No Reels to show",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        errorMessage ?: if (isOwnProfile) {
-                            "Share a short video post and it will appear on your profile."
-                        } else {
-                            "This member has no videos available to you."
-                        },
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    NexoTextButton(onClick = { scope.launch { loadPage(reset = true) } }) {
-                        Icon(Icons.Default.Refresh, contentDescription = null)
-                        Text(" Retry")
-                    }
-                }
+                NexoEmptyState(
+                    title = if (isOwnProfile) "Your Reels will appear here" else "No Reels to show",
+                    message = if (isOwnProfile) {
+                        "Share a short video post and it will appear on your profile."
+                    } else {
+                        "This member has no videos available to you."
+                    },
+                    icon = Icons.Default.PlayArrow,
+                    modifier = Modifier.fillMaxWidth().height(180.dp)
+                )
             }
             else -> {
                 Box(
