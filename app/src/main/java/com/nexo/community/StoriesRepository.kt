@@ -148,7 +148,7 @@ object StoriesRepository {
         val rotationDegrees = photoEdits?.rotationDegrees ?: 0
         val cropMode = photoEdits?.cropMode ?: "original"
         require(videoEdits == null || storyType == "video") {
-            "Video trimming can only be applied to MP4 Story media."
+            "Video edits can only be applied to MP4 Story media."
         }
         require(normalizedOverlay == null || storyType == "image") {
             "Photo overlays can only be added to image stories."
@@ -160,6 +160,15 @@ object StoriesRepository {
         nexoStoryCropAspectRatio(cropMode)
         require(storyType == "image" || (rotationDegrees == 0 && cropMode == "original")) {
             "Photo crop and rotation are only available for image stories."
+        }
+        if (videoEdits != null) {
+            nexoStoryCropAspectRatio(videoEdits.cropMode)
+            require(videoEdits.sourceWidth > 0 && videoEdits.sourceHeight > 0) {
+                "The selected Story video dimensions are invalid."
+            }
+            require(videoEdits.rotationDegrees in setOf(0, 90, 180, 270)) {
+                "The selected Story video orientation is invalid."
+            }
         }
         val needsImageEdit = storyType == "image" &&
             (normalizedOverlay != null || rotationDegrees != 0 || cropMode != "original")
@@ -208,10 +217,16 @@ object StoriesRepository {
                     videoEdits.startMs,
                     videoEdits.endMs
                 )
-                require(isNexoReelTrimRequired(videoEdits.durationMs, range)) {
-                    "Choose a shorter video segment or clear the trim selection."
+                val crop = buildNexoStoryVideoCrop(
+                    videoEdits.sourceWidth,
+                    videoEdits.sourceHeight,
+                    videoEdits.rotationDegrees,
+                    videoEdits.cropMode
+                )
+                require(isNexoReelTrimRequired(videoEdits.durationMs, range) || crop != null) {
+                    "Choose a shorter video segment or select a crop."
                 }
-                videoTemp = exportNexoReelClip(context, Uri.fromFile(temp), range)
+                videoTemp = exportNexoReelClip(context, Uri.fromFile(temp), range, crop)
                 require(videoTemp!!.isFile && videoTemp!!.length() in 1..MAX_MEDIA_BYTES.toLong()) {
                     "The trimmed Story video must be between 1 byte and 25 MB."
                 }
@@ -254,7 +269,7 @@ object StoriesRepository {
                 overlayTemp != null ->
                     originalSafeName.substringBeforeLast('.', originalSafeName).take(90) + ".jpg"
                 videoTemp != null ->
-                    originalSafeName.substringBeforeLast('.', originalSafeName).take(84) + "_trimmed.mp4"
+                    originalSafeName.substringBeforeLast('.', originalSafeName).take(82) + "_edited.mp4"
                 else -> originalSafeName.take(100)
             }
             val path = "$userId/${UUID.randomUUID()}/$safeName"
