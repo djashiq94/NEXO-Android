@@ -1823,3 +1823,12 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - Replaced the attachment preview's plain Loading… label with the shared NexoInlineProgressIndicator and a descriptive task announcement. The preview's existing retry/open behavior and signed-URL lifecycle are unchanged.
 - Source commit: ad2f02b651dcbf50f546c0e67fc3df6f26900cde. Static source review confirms the indicator appears only while a preview URL is pending and is replaced by the existing error/retry or Open state once resolved.
 - Actions run #1528 (47645369972), associated with the preceding source baseline, failed with steps=null. Its single failed-job retry is currently queued; no compiler/test output is available yet. The Chat loading change is newer than that run and remains unverified.
+
+
+## 6 December 2026 — Story video brightness and contrast
+
+- Added adjustable brightness and contrast controls to the Story video editor. The composer exposes bounded -50% to +50% sliders, resets both values when a new media item is selected, and passes the values with the existing trim/crop/color-filter selection.
+- Media3 Transformer applies Brightness and Contrast effects during the same export pass as crop and Monochrome/Invert. Filter-only, crop-only, brightness-only and contrast-only edits can all create an edited MP4; the original file remains untouched.
+- The builder, repository and export helper validate finite values within Media3's supported -1..1 range before processing. The UI uses the narrower -0.5..0.5 range. Four JVM cases cover brightness-only, contrast-only, out-of-range brightness and non-finite contrast; Story video edit test class now has 18 cases.
+- Source commits: 938ecd5f89094347dd328d89f88280adcb7f11aa (Media3 effect pipeline), be02396934ac2a6d2254c1acb53066c64daa785c (composer sliders/model), 4acc4c762ab7efa2e080d67a3cd84b21fc98b82e (repository validation/export) and e0e3db80a9342b62f3803a97e7414a56eff017a3 (JVM tests).
+- Static source inspection confirms the new Media3 effect imports, slider state and values, repository pass-through and 18 test methods. No Gradle/JVM/Compose test or APK build has run against this batch. The Media3 Brightness/Contrast APIs accept values in -1..1 and expose effects for Transformer processing; see the official API references.
