@@ -1837,3 +1837,12 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 ### Actions retry follow-up — run #1533
 
 - Run 47645553586 for source  e0e3db80a9342b62f3803a97e7414a56eff017a3 failed with job build returning steps=null and no log URL. Retried the failed job once; the retry is currently queued. There is still no compiler/test output, so no source-level failure is established.
+
+
+## 6 December 2026 — Reels crop and color editing parity
+
+- Extended the Create Reel composer beyond trimming with Original/Square/Portrait 9:16/Landscape 16:9 crop presets, Monochrome/Invert filters and brightness/contrast sliders. All edits use the same Media3 Transformer export pipeline and are baked into a temporary MP4 before the existing MP4 signature/25 MiB validation and post-draft attachment upload.
+- Filter/crop/brightness/contrast-only edits are supported without forcing a shorter trim range. The original picker file is unchanged; temporary exports are removed in NonCancellable cleanup. Reels retain their existing authenticated draft creation, attachment upload, publish and rollback behavior.
+- Hardened metadata inspection so a video with unreadable dimension metadata can still be trimmed or published unedited; a non-original crop requires valid dimensions and fails clearly if unavailable. Added stale-picker inspection protection and renamed progress feedback to reflect editing rather than trimming only.
+- Source commits: 82922cec5cbde66e5d790918c1cdd567e8f47004 (Reel crop/effects controls and export wiring), 3cc729b95f6e09e1dd07424945635517b912c2e4 (metadata fallback and editing progress), and 1d7f13b0ae52610c5a8f26c78d03d320fb4feb22 (Story crop dimension validation only when crop is selected).
+- **Verification pending:** static source review confirms the crop/effect controls connect to the existing Transformer export, and the draft/upload/publish path remains unchanged. No new Reel Compose test, Gradle/JVM test, APK build or device test has run against this batch. The current Actions retry for run #1533 relates to the previous Story-effects source and does not verify these newer Reel commits.
