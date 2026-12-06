@@ -1808,3 +1808,11 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 
 - Retried the failed build job for run 47645186326 once. The retry also completed with failure and returned steps=null; no job log URL or compiler/test output was available. No speculative Kotlin or Gradle changes were made from this metadata-only failure.
 - The current-main Codespaces JVM build and APK assembly remain pending; the owner has not supplied a new Codespaces log for the Story crop/photo/video-effects source.
+
+
+## 6 December 2026 — Shared error-state accessibility
+
+- Updated the shared NexoErrorState message to use a polite live region. Retryable failures that appear after a request now announce the error to screen readers instead of relying on visual color/text changes alone.
+- Added a Compose UI semantics regression test asserting that the shared error message exposes LiveRegionMode.Polite. Existing retry action behavior and visual layout are unchanged.
+- Source commit: 3c7ca1b2b77c9a75c0fc638cacb551e3ac47b938; test commit: 5ec9b895b73f0266a347e549f9792c853c20ee28.
+- Static source review confirms the live-region modifier is on the changing error message and the test checks the exact semantics value. Compose execution remains pending a runnable emulator/CI environment.
