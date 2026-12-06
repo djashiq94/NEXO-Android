@@ -163,4 +163,44 @@ class NexoStoriesUiTest {
         assertEquals(true, openedStory)
     }
 
+
+    @Test
+    fun ownerViewerListInitialLoadErrorCanBeRetried() {
+        var attempts = 0
+        val story = videoStory().copy(userId = "author-id", viewCount = 3L)
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoStoryViewerDialog(
+                    stories = listOf(story),
+                    currentUserId = "author-id",
+                    onDismiss = {},
+                    onMarkViewed = {},
+                    onDelete = {},
+                    onLoadMedia = { "https://example.com/video.mp4" },
+                    onLoadViewers = { _, _, _ ->
+                        attempts += 1
+                        if (attempts == 1) {
+                            throw IllegalStateException("Temporary story viewer error")
+                        }
+                        emptyList()
+                    }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("3 views").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Temporary story viewer error").assertIsDisplayed()
+        composeRule.onNodeWithText("No views yet").assertDoesNotExist()
+
+        composeRule.onNodeWithText("Try again").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("No views yet").assertIsDisplayed()
+        composeRule.onNodeWithText("Temporary story viewer error").assertDoesNotExist()
+        assertEquals(2, attempts)
+    }
 }
