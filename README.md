@@ -8,7 +8,7 @@
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
 - Latest source/test implementation commit: `e99ec9cd29ba2c3c85d96905e9b5aa8eda193e90` (Privacy Settings custom-audience, blocked-member and restricted-member loading/retry recovery; current build/test verification pending).
-- Latest attempted Android Actions build: Build #1255, run `47600089177`, for `fb822089027519fb84c7ebe9a273241c67b0f209`; failed before runner allocation (`runner_id=0`, no runner name, zero steps), so no compilation or tests ran.
+- Latest attempted Android Actions build: Build #1257, run `47600231929`, for `e99ec9cd29ba2c3c85d96905e9b5aa8eda193e90`; failed before runner allocation (`runner_id=0`, no runner name, zero steps), so no compilation or tests ran. Build #1256 for the preceding Chat source commit failed at the same stage.
 - Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates comment reactions, comment media, cursor pagination, moderation and story sharing; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
 - Latest feature schema audit/documentation commit: 0f957975632955f77c80ffd1f3e178668e4da2ba
