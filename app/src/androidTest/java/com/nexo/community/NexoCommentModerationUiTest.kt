@@ -117,12 +117,13 @@ class NexoCommentModerationUiTest {
         composeRule.onNodeWithText("Temporary moderation save error").assertIsDisplayed()
         composeRule.onNodeWithText("Moderation report snapshot 1").assertIsDisplayed()
         composeRule.onNodeWithText("Try again").assertDoesNotExist()
+        assertEquals(1, pageLoads)
 
         composeRule.onNodeWithText("Resolve").performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("Temporary moderation save error").assertDoesNotExist()
         assertEquals(2, reviewAttempts)
-        assertEquals(1, pageLoads)
+        assertEquals(2, pageLoads)
     }
 }
