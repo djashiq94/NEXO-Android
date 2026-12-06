@@ -140,6 +140,8 @@ fun PrivacySettingsScreen(
                 } else {
                     errorMessage = "Unable to unblock this member."
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 errorMessage = e.message ?: "Unable to unblock this member."
             } finally {
@@ -163,6 +165,8 @@ fun PrivacySettingsScreen(
                 } else {
                     errorMessage = "Unable to remove this restriction."
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 errorMessage = e.message ?: "Unable to remove this restriction."
             } finally {
@@ -678,6 +682,8 @@ fun PrivacySettingsScreen(
                                 settings.friendListVisibility == "custom" -> "Privacy settings and custom friend-list audience saved successfully."
                                 else -> "Privacy settings saved successfully."
                             }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
                         } catch (e: Exception) {
                             errorMessage = e.message ?: "Unable to save privacy settings."
                         } finally {
