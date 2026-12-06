@@ -52,6 +52,34 @@ internal fun nexoStoryCropAspectRatio(cropMode: String): Float? = when (cropMode
     else -> throw IllegalArgumentException("Choose a supported photo crop.")
 }
 
+data class NexoStoryVideoCrop(
+    val left: Float,
+    val right: Float,
+    val bottom: Float,
+    val top: Float
+)
+
+internal fun buildNexoStoryVideoCrop(
+    sourceWidth: Int,
+    sourceHeight: Int,
+    rotationDegrees: Int,
+    cropMode: String
+): NexoStoryVideoCrop? {
+    val targetRatio = nexoStoryCropAspectRatio(cropMode) ?: return null
+    require(sourceWidth > 0 && sourceHeight > 0) { "Video dimensions must be positive." }
+    require(rotationDegrees in setOf(0, 90, 180, 270)) { "Choose a supported video orientation." }
+    val displayWidth = if (rotationDegrees == 90 || rotationDegrees == 270) sourceHeight else sourceWidth
+    val displayHeight = if (rotationDegrees == 90 || rotationDegrees == 270) sourceWidth else sourceHeight
+    val sourceRatio = displayWidth.toFloat() / displayHeight.toFloat()
+    return if (sourceRatio > targetRatio) {
+        val halfWidth = (targetRatio / sourceRatio).coerceIn(0.01f, 1f)
+        NexoStoryVideoCrop(-halfWidth, halfWidth, -1f, 1f)
+    } else {
+        val halfHeight = (sourceRatio / targetRatio).coerceIn(0.01f, 1f)
+        NexoStoryVideoCrop(-1f, 1f, -halfHeight, halfHeight)
+    }
+}
+
 internal fun renderNexoStoryImageOverlay(
     sourceFile: File,
     outputFile: File,
