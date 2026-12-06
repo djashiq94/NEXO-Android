@@ -473,7 +473,10 @@ fun NexoProfileAlbumsScreen(
                             }
                             if (isOwnProfile) {
                                 Box(Modifier.align(Alignment.TopEnd)) {
-                                    IconButton(onClick = { menuExpanded = true }) {
+                                    IconButton(
+                                        onClick = { menuExpanded = true },
+                                        enabled = !isWorking && !isUploading
+                                    ) {
                                         Icon(Icons.Default.MoreVert, contentDescription = "Photo options")
                                     }
                                     DropdownMenu(
@@ -507,7 +510,6 @@ fun NexoProfileAlbumsScreen(
                                         )
                                         DropdownMenuItem(
                                             text = { Text("Move up") },
-                                            enabled = albumItems.indexOfFirst { it.itemId == item.itemId } > 0,
                                             enabled = !isWorking && !isUploading &&
                                                 albumItems.indexOfFirst { it.itemId == item.itemId } > 0,
                                             onClick = {
@@ -538,7 +540,6 @@ fun NexoProfileAlbumsScreen(
                                         )
                                         DropdownMenuItem(
                                             text = { Text("Move down") },
-                                            enabled = albumItems.indexOfFirst { it.itemId == item.itemId } < albumItems.lastIndex,
                                             enabled = !isWorking && !isUploading &&
                                                 albumItems.indexOfFirst { it.itemId == item.itemId } < albumItems.lastIndex,
                                             onClick = {
