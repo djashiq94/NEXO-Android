@@ -6,6 +6,8 @@ import io.github.jan.supabase.storage.storage
 import io.github.jan.supabase.storage.createOrContinueUpload
 import io.ktor.http.ContentType
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import java.io.File
 import java.io.FileOutputStream
@@ -639,31 +641,58 @@ object PostsRepository {
         }
     }
 
+    private suspend fun rollbackCommentMediaUpload(
+        commentId: String?,
+        storagePaths: List<String>
+    ) {
+        withContext(NonCancellable) {
+            storagePaths.forEach { path ->
+                try {
+                    NexoSupabase.client.storage.from("nexo-comment-media").delete(path)
+                } catch (_: Exception) {
+                    // Retain the original upload/registration error; the cleanup worker handles registered leftovers.
+                }
+            }
+            commentId?.let { id ->
+                try {
+                    NexoSupabase.client.postgrest.rpc(
+                        function = "nexo_posts_delete_comment",
+                        parameters = buildJsonObject { put("p_comment_id", id) }
+                    ).decodeAs<Boolean>()
+                } catch (_: Exception) {
+                    // Preserve the original failure if comment rollback is temporarily unavailable.
+                }
+            }
+        }
+    }
+
     suspend fun addCommentWithMedia(
         context: android.content.Context,
         postId: String,
         body: String,
         parentCommentId: String?,
-        media: NexoCommentMediaUpload
+        media: List<NexoCommentMediaUpload>
     ): Result<Unit> {
         var commentId: String? = null
-        var storagePath: String? = null
+        val uploadedPaths = mutableListOf<String>()
         return try {
             val userId = requireUserId()
             val cleanBody = body.trim()
             require(cleanBody.isNotEmpty()) { "Write a comment before attaching media." }
             require(cleanBody.length <= 2000) { "Comments can contain up to 2,000 characters." }
-            require(NexoCommentMediaRules.isSupportedMimeType(media.mimeType)) {
-                "Choose a JPG, PNG, WebP, GIF or MP4 file."
+            require(NexoCommentMediaRules.isValidSelection(media.map { it.bytes.size })) {
+                "Choose up to four files with a combined size of 25 MB or less."
             }
-            require(NexoCommentMediaRules.isValidFileSize(media.bytes.size)) {
-                "Comment media must be 25 MB or smaller."
-            }
-            require(NexoMediaFileRules.hasValidSignature(
-                media.mimeType,
-                media.bytes.copyOfRange(0, minOf(media.bytes.size, 12))
-            )) {
-                "The selected comment media does not match its file type."
+            media.forEach { item ->
+                require(NexoCommentMediaRules.isSupportedMimeType(item.mimeType)) {
+                    "Choose a JPG, PNG, WebP, GIF or MP4 file."
+                }
+                require(NexoCommentMediaRules.hasValidFileSignature(
+                    item.mimeType,
+                    item.bytes.copyOfRange(0, minOf(item.bytes.size, 12))
+                )) {
+                    "The selected comment media does not match its file type."
+                }
             }
 
             commentId = if (parentCommentId == null) {
@@ -685,56 +714,42 @@ object PostsRepository {
                 ).decodeAs<String>()
             }
 
-            val safeName = media.fileName
-                .substringAfterLast('/')
-                .substringAfterLast('\\')
-                .replace(Regex("[^A-Za-z0-9._-]"), "_")
-                .take(120)
-                .ifBlank { "comment-media" }
-            storagePath = "$userId/$postId/$commentId/${UUID.randomUUID()}_$safeName"
+            media.forEachIndexed { index, item ->
+                val safeName = item.fileName
+                    .substringAfterLast('/')
+                    .substringAfterLast('\\')
+                    .replace(Regex("[^A-Za-z0-9._-]"), "_")
+                    .take(120)
+                    .ifBlank { "comment-media" }
+                val storagePath = "$userId/$postId/$commentId/${UUID.randomUUID()}_$safeName"
+                uploadedPaths += storagePath
 
-            try {
                 uploadNexoMediaResumable(
                     context = context,
                     bucketName = "nexo-comment-media",
-                    storagePath = storagePath!!,
-                    mimeType = media.mimeType,
-                    bytes = media.bytes,
+                    storagePath = storagePath,
+                    mimeType = item.mimeType,
+                    bytes = item.bytes,
                     tempPrefix = "nexo_comment_"
                 )
                 NexoSupabase.client.postgrest.rpc(
                     function = "nexo_posts_register_comment_attachment",
                     parameters = buildJsonObject {
                         put("p_comment_id", commentId!!)
-                        put("p_storage_path", storagePath!!)
+                        put("p_storage_path", storagePath)
                         put("p_file_name", safeName)
-                        put("p_mime_type", media.mimeType)
-                        put("p_file_size_bytes", media.bytes.size.toLong())
-                        put("p_sort_order", 0)
+                        put("p_mime_type", item.mimeType)
+                        put("p_file_size_bytes", item.bytes.size.toLong())
+                        put("p_sort_order", index)
                     }
                 ).decodeAs<String>()
-            } catch (uploadOrRegisterError: Exception) {
-                try {
-                    storagePath?.let { NexoSupabase.client.storage.from("nexo-comment-media").delete(it) }
-                } catch (_: Exception) {
-                    // Cleanup is retried only for successfully registered media; keep the original error.
-                }
-                try {
-                    commentId?.let { id ->
-                        NexoSupabase.client.postgrest.rpc(
-                            function = "nexo_posts_delete_comment",
-                            parameters = buildJsonObject { put("p_comment_id", id) }
-                        ).decodeAs<Boolean>()
-                    }
-                } catch (_: Exception) {
-                    // Preserve the upload/registration failure if comment rollback is temporarily unavailable.
-                }
-                throw uploadOrRegisterError
             }
             Result.success(Unit)
         } catch (cancelled: CancellationException) {
+            rollbackCommentMediaUpload(commentId, uploadedPaths)
             throw cancelled
         } catch (exception: Exception) {
+            rollbackCommentMediaUpload(commentId, uploadedPaths)
             Result.failure(exception)
         }
     }
