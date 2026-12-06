@@ -931,7 +931,7 @@ fun LivePostCard(
     onPreference: (String) -> Unit = {},
     onSnoozeMember: () -> Unit = {},
     onReact: (String) -> Unit,
-    onComment: suspend (String, String?, NexoCommentMediaUpload?) -> Result<Unit>,
+    onComment: suspend (String, String?, List<NexoCommentMediaUpload>) -> Result<Unit>,
     onEditComment: suspend (String, String) -> Result<Boolean>,
     onDeleteComment: suspend (String) -> Result<Boolean>,
     onEdit: suspend (String, String) -> Result<Boolean>,
@@ -1004,26 +1004,46 @@ fun LivePostCard(
     var selectedViewerMedia by remember(post.postId) { mutableStateOf<NexoPostAttachment?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    var selectedCommentMedia by remember(post.postId) { mutableStateOf<SelectedCommentMediaFile?>(null) }
+    var selectedCommentMedia by remember(post.postId) {
+        mutableStateOf<List<SelectedCommentMediaFile>>(emptyList())
+    }
     var loadingCommentMedia by remember(post.postId) { mutableStateOf(false) }
     val commentMediaPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                loadingCommentMedia = true
-                selectedCommentMedia = null
-                try {
-                    selectedCommentMedia = withContext(Dispatchers.IO) {
-                        readSelectedCommentMedia(context, uri)
+        contract = ActivityResultContracts.PickMultipleVisualMedia(
+            maxItems = NexoCommentMediaRules.MAX_ATTACHMENTS
+        )
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            val existingUris = selectedCommentMedia.map { it.uri.toString() }.toSet()
+            val newUris = uris.distinctBy { it.toString() }
+                .filterNot { it.toString() in existingUris }
+            if (selectedCommentMedia.size + newUris.size > NexoCommentMediaRules.MAX_ATTACHMENTS) {
+                commentsError = "A comment can contain up to four media files."
+            } else if (newUris.isNotEmpty()) {
+                scope.launch {
+                    loadingCommentMedia = true
+                    try {
+                        val prepared = withContext(Dispatchers.IO) {
+                            newUris.map { uri -> readSelectedCommentMedia(context, uri) }
+                        }
+                        val combined = selectedCommentMedia + prepared
+                        require(
+                            NexoCommentMediaRules.isValidSelection(
+                                combined.map { it.bytes.size }
+                            )
+                        ) {
+                            "Choose up to four files with a combined size of 25 MB or less."
+                        }
+                        selectedCommentMedia = combined
+                        commentsError = null
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (exception: Exception) {
+                        commentsError = exception.message
+                            ?: "The selected comment media could not be loaded."
+                    } finally {
+                        loadingCommentMedia = false
                     }
-                    commentsError = null
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (exception: Exception) {
-                    commentsError = exception.message ?: "The selected comment media could not be loaded."
-                } finally {
-                    loadingCommentMedia = false
                 }
             }
         }
@@ -1867,7 +1887,7 @@ fun LivePostCard(
                 if (!submittingComment) {
                     commentDialog = false
                     replyingToComment = null
-                    selectedCommentMedia = null
+                    selectedCommentMedia = emptyList()
                 }
             },
             title = { Text("Comments (${post.commentCount})") },
@@ -2125,7 +2145,7 @@ fun LivePostCard(
                             ) { Text("Cancel") }
                         }
                     }
-                    selectedCommentMedia?.let { media ->
+                    selectedCommentMedia.forEachIndexed { index, media ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -2134,14 +2154,14 @@ fun LivePostCard(
                             if (media.mimeType.startsWith("image/")) {
                                 SubcomposeAsyncImage(
                                     model = media.uri,
-                                    contentDescription = "Selected comment image preview",
-                                    modifier = Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)),
+                                    contentDescription = "Selected comment image preview ${index + 1}",
+                                    modifier = Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)),
                                     contentScale = ContentScale.Crop
                                 )
                             } else {
                                 Icon(
                                     Icons.Default.PlayCircleOutline,
-                                    contentDescription = "Selected video",
+                                    contentDescription = "Selected video ${index + 1}",
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(36.dp)
                                 )
@@ -2153,25 +2173,41 @@ fun LivePostCard(
                                 style = MaterialTheme.typography.bodySmall
                             )
                             IconButton(
-                                onClick = { selectedCommentMedia = null },
-                                enabled = !submittingComment,
+                                onClick = {
+                                    selectedCommentMedia = selectedCommentMedia.filterIndexed { itemIndex, _ ->
+                                        itemIndex != index
+                                    }
+                                },
+                                enabled = !submittingComment && !loadingCommentMedia,
                                 modifier = Modifier.size(40.dp)
                             ) {
-                                Icon(Icons.Default.Close, contentDescription = "Remove selected comment media")
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = "Remove selected comment media ${index + 1}"
+                                )
                             }
                         }
                     }
                     NexoOutlinedActionButton(
-                        text = if (selectedCommentMedia == null) "Attach photo, GIF or video" else "Change attachment",
+                        text = "Attach media (${selectedCommentMedia.size}/${NexoCommentMediaRules.MAX_ATTACHMENTS})",
                         onClick = {
                             commentMediaPicker.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                                PickVisualMediaRequest(
+                                    ActivityResultContracts.PickVisualMedia.ImageAndVideo
+                                )
                             )
                         },
-                        enabled = !submittingComment && !loadingCommentMedia,
+                        enabled = !submittingComment &&
+                            !loadingCommentMedia &&
+                            selectedCommentMedia.size < NexoCommentMediaRules.MAX_ATTACHMENTS,
                         leadingIcon = {
                             Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
                         }
+                    )
+                    Text(
+                        "Up to four photos, GIFs or videos · 25 MB combined",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if (loadingCommentMedia) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2200,15 +2236,14 @@ fun LivePostCard(
                             submittingComment = true
                             commentsError = null
                             val replyTarget = replyingToComment
-                            val selected = selectedCommentMedia
-                            val upload = selected?.let {
+                            val uploads = selectedCommentMedia.map { media ->
                                 NexoCommentMediaUpload(
-                                    fileName = it.fileName,
-                                    mimeType = it.mimeType,
-                                    bytes = it.bytes
+                                    fileName = media.fileName,
+                                    mimeType = media.mimeType,
+                                    bytes = media.bytes
                                 )
                             }
-                            val result = onComment(body, replyTarget?.commentId, upload)
+                            val result = onComment(body, replyTarget?.commentId, uploads)
                             if (result.isSuccess) {
                                 commentDraft = ""
                                 selectedCommentMedia = null
