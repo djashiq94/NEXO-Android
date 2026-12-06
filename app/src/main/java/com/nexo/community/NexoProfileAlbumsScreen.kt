@@ -124,7 +124,8 @@ fun NexoProfileAlbumsScreen(
     var isLoading by remember(memberUserId) { mutableStateOf(false) }
     var isUploading by remember(memberUserId) { mutableStateOf(false) }
     var isWorking by remember(memberUserId) { mutableStateOf(false) }
-    var errorMessage by remember(memberUserId) { mutableStateOf<String?>(null) }
+    var loadErrorMessage by remember(memberUserId) { mutableStateOf<String?>(null) }
+    var actionErrorMessage by remember(memberUserId) { mutableStateOf<String?>(null) }
     var statusMessage by remember(memberUserId) { mutableStateOf<String?>(null) }
     var selectedAlbumId by remember(memberUserId) { mutableStateOf<String?>(null) }
     var albumItems by remember(memberUserId) { mutableStateOf(emptyList<NexoProfileAlbumItem>()) }
@@ -140,20 +141,20 @@ fun NexoProfileAlbumsScreen(
 
     suspend fun refreshAlbums() {
         isLoading = true
-        errorMessage = null
+        loadErrorMessage = null
         try {
             val result = ProfileAlbumsRepository.loadAlbums(memberUserId)
             if (result.isSuccess) {
                 albums = result.getOrDefault(emptyList())
-                errorMessage = null
+                loadErrorMessage = null
             } else {
-                errorMessage = result.exceptionOrNull()?.message
+                loadErrorMessage = result.exceptionOrNull()?.message
                     ?: "Albums could not be loaded."
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            errorMessage = error.message?.takeIf { it.isNotBlank() }
+            loadErrorMessage = error.message?.takeIf { it.isNotBlank() }
                 ?: "Albums could not be loaded. Please try again."
         } finally {
             isLoading = false
@@ -166,15 +167,15 @@ fun NexoProfileAlbumsScreen(
             val result = ProfileAlbumsRepository.loadItems(albumId)
             if (result.isSuccess) {
                 albumItems = result.getOrDefault(emptyList())
-                errorMessage = null
+                loadErrorMessage = null
             } else {
-                errorMessage = result.exceptionOrNull()?.message
+                loadErrorMessage = result.exceptionOrNull()?.message
                     ?: "Album photos could not be loaded."
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            errorMessage = error.message?.takeIf { it.isNotBlank() }
+            loadErrorMessage = error.message?.takeIf { it.isNotBlank() }
                 ?: "Album photos could not be loaded. Please try again."
         } finally {
             itemsLoading = false
@@ -188,18 +189,18 @@ fun NexoProfileAlbumsScreen(
     ) {
         if (isWorking || isUploading || savingAlbum) return
         isWorking = true
-        errorMessage = null
+        actionErrorMessage = null
         try {
             val result = action()
             if (result.isSuccess && result.getOrDefault(false)) {
                 onSuccess()
             } else {
-                errorMessage = result.exceptionOrNull()?.message ?: fallbackMessage
+                actionErrorMessage = result.exceptionOrNull()?.message ?: fallbackMessage
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            errorMessage = error.message?.takeIf { it.isNotBlank() } ?: fallbackMessage
+            actionErrorMessage = error.message?.takeIf { it.isNotBlank() } ?: fallbackMessage
         } finally {
             isWorking = false
         }
@@ -218,11 +219,11 @@ fun NexoProfileAlbumsScreen(
         if (albumId != null && uris.isNotEmpty()) {
             scope.launch {
                 isUploading = true
-                errorMessage = null
+                actionErrorMessage = null
                 statusMessage = null
                 try {
                     if (albumItems.size + uris.size > 200) {
-                        errorMessage = "An album can contain up to 200 photos. Select fewer photos."
+                        actionErrorMessage = "An album can contain up to 200 photos. Select fewer photos."
                         return@launch
                     }
                     var uploaded = 0
@@ -256,11 +257,11 @@ fun NexoProfileAlbumsScreen(
                     refreshItems(albumId)
                     refreshAlbums()
                     if (uploaded > 0) statusMessage = "$uploaded photo${if (uploaded == 1) "" else "s"} added."
-                    if (uploadFailure != null) errorMessage = uploadFailure
+                    if (uploadFailure != null) actionErrorMessage = uploadFailure
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
-                    errorMessage = error.message?.takeIf { it.isNotBlank() }
+                    actionErrorMessage = error.message?.takeIf { it.isNotBlank() }
                         ?: "Selected photos could not be uploaded. Please try again."
                 } finally {
                     isUploading = false
@@ -298,7 +299,8 @@ fun NexoProfileAlbumsScreen(
                             albumTitle = ""
                             albumDescription = ""
                             albumVisibility = "friends"
-                            errorMessage = null
+                            loadErrorMessage = null
+                            actionErrorMessage = null
                             showAlbumDialog = true
                         }
                     )
@@ -308,15 +310,15 @@ fun NexoProfileAlbumsScreen(
             if (isLoading && albums.isEmpty()) {
                 NexoLoadingState(message = "Loading photo albums…")
             }
-            if (errorMessage != null) {
+            if (loadErrorMessage != null) {
                 NexoErrorState(
-                    message = errorMessage.orEmpty(),
+                    message = loadErrorMessage.orEmpty(),
                     onRetry = {
                         if (!isLoading) scope.launch { refreshAlbums() }
                     }
                 )
             }
-            if (!isLoading && albums.isEmpty() && errorMessage == null) {
+            if (!isLoading && albums.isEmpty() && loadErrorMessage == null) {
                 NexoEmptyState(
                     title = "No photo albums yet",
                     message = if (isOwnProfile) "Create an album to organize your photos."
@@ -334,7 +336,8 @@ fun NexoProfileAlbumsScreen(
                     ) {
                         selectedAlbumId = album.albumId
                         statusMessage = null
-                        errorMessage = null
+                        loadErrorMessage = null
+                        actionErrorMessage = null
                     },
                     shape = RoundedCornerShape(16.dp)
                 ) {
@@ -377,7 +380,12 @@ fun NexoProfileAlbumsScreen(
             }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { selectedAlbumId = null; statusMessage = null; errorMessage = null }) {
+                IconButton(onClick = {
+                    selectedAlbumId = null
+                    statusMessage = null
+                    loadErrorMessage = null
+                    actionErrorMessage = null
+                }) {
                     Icon(Icons.Default.ArrowBack, contentDescription = "Back to albums")
                 }
                 Column(Modifier.weight(1f)) {
@@ -396,7 +404,8 @@ fun NexoProfileAlbumsScreen(
                             albumTitle = selectedAlbum.title
                             albumDescription = selectedAlbum.description
                             albumVisibility = selectedAlbum.visibility
-                            errorMessage = null
+                            loadErrorMessage = null
+                            actionErrorMessage = null
                             showAlbumDialog = true
                         }
                     ) { Text("Edit") }
@@ -419,7 +428,14 @@ fun NexoProfileAlbumsScreen(
                 )
             }
             statusMessage?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-            errorMessage?.let { message ->
+            actionErrorMessage?.let { message ->
+                Text(
+                    message,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            loadErrorMessage?.let { message ->
                 NexoErrorState(
                     message = message,
                     onRetry = {
@@ -436,7 +452,7 @@ fun NexoProfileAlbumsScreen(
             }
             if (itemsLoading && albumItems.isEmpty()) {
                 NexoLoadingState(message = "Loading album photos…")
-            } else if (!itemsLoading && albumItems.isEmpty() && errorMessage == null) {
+            } else if (!itemsLoading && albumItems.isEmpty() && loadErrorMessage == null) {
                 NexoEmptyState(
                     title = "No photos in this album",
                     message = if (isOwnProfile) "Add photos to get started."
@@ -670,7 +686,7 @@ fun NexoProfileAlbumsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    if (errorMessage != null) Text(errorMessage.orEmpty(), color = MaterialTheme.colorScheme.error)
+                    actionErrorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             },
             confirmButton = {
@@ -696,12 +712,12 @@ fun NexoProfileAlbumsScreen(
                                     if (old == null && id != null) selectedAlbumId = id
                                     statusMessage = if (old == null) "Album created." else "Album updated."
                                 } else {
-                                    errorMessage = result.exceptionOrNull()?.message ?: "Album could not be saved."
+                                    actionErrorMessage = result.exceptionOrNull()?.message ?: "Album could not be saved."
                                 }
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (error: Exception) {
-                                errorMessage = error.message?.takeIf { it.isNotBlank() }
+                                actionErrorMessage = error.message?.takeIf { it.isNotBlank() }
                                     ?: "Album could not be saved. Please try again."
                             } finally {
                                 savingAlbum = false
