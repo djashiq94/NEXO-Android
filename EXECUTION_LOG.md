@@ -1486,3 +1486,9 @@ Checked the latest four runs after Build #771:
 
 - Migrated Story publish, private reply send and Story delete buttons to the shared accessible in-place progress indicator with action-specific labels. Removed the final raw `CircularProgressIndicator` use from the audited screen/dialog/component files.
 - **CI status:** Build #1467 (run `47625093093`, source `c0dc9175cb1626414f89acbedd56e954f20890a2`) failed with `steps=null`; tests remain unexecuted.
+
+### 6 December 2026 — Large-font shared action regression coverage
+
+- Added Compose coverage with `LocalDensity.fontScale = 2f` for the shared primary action button. The test checks visibility, click semantics and callback execution at 200% font scaling.
+- This supplements the existing loading-state semantics coverage for primary, outlined and text action button variants. The large-font test is committed but has not executed because current GitHub Actions jobs still fail without step records.
+- **CI status:** latest observed Build #1468 (run `47625218586`, source `75dc801bd24e0e163ce0e64a5e2e9858b7280dbd`) returned `steps=null`; no compiler/test evidence is available.

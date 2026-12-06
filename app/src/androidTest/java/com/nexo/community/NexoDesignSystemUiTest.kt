@@ -18,6 +18,9 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.material.icons.Icons
@@ -116,6 +119,36 @@ class NexoDesignSystemUiTest {
         composeRule.onNodeWithText("Mark all read")
             .assertIsNotEnabled()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Loading"))
+    }
+
+    @Test
+    fun sharedPrimaryActionRemainsReachableAtTwoHundredPercentFontScale() {
+        var clicked = false
+
+        composeRule.setContent {
+            val currentDensity = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(
+                    density = currentDensity.density,
+                    fontScale = 2f
+                )
+            ) {
+                NexoTheme(darkMode = false) {
+                    NexoPrimaryButton(
+                        text = "Publish story",
+                        onClick = { clicked = true }
+                    )
+                }
+            }
+        }
+
+        val action = composeRule.onNodeWithText("Publish story")
+        action.assertIsDisplayed()
+        action.assertHasClickAction()
+        action.performClick()
+        composeRule.runOnIdle {
+            assertTrue(clicked)
+        }
     }
 
     @Test
