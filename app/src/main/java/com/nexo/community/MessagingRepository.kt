@@ -7,6 +7,7 @@ import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.storage.storage
 import io.github.jan.supabase.storage.createOrContinueUpload
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import java.io.File
 import io.ktor.http.ContentType
@@ -273,6 +274,8 @@ object MessagingRepository {
                 .rpc("nexo_messaging_get_my_message_requests")
                 .decodeList<NexoMessageRequestRow>()
             NexoMessagingResult(success = true, data = requests)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(success = false, error = nexoSafeMessagingError(e.message, "Unable to load message requests."))
         }
@@ -296,6 +299,8 @@ object MessagingRepository {
                 )
                 .decodeAs<Boolean>()
             NexoMessagingResult(success = true, data = updated)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(success = false, error = nexoSafeMessagingError(e.message, "Unable to update message request."))
         }
@@ -335,6 +340,8 @@ object MessagingRepository {
                 success = true,
                 data = conversationId
             )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(
                 success = false,
@@ -363,6 +370,8 @@ object MessagingRepository {
                 }
             )
             NexoMessagingResult(success = true, data = messageId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(
                 success = false,
@@ -425,6 +434,10 @@ object MessagingRepository {
                 success = true,
                 data = messageId
             )
+        } catch (cancelled: CancellationException) {
+            NexoDiagnostics.received(diagnosticActionId, "message_send_result", "success=false; reason=cancelled")
+            NexoDiagnostics.actionResult(diagnosticActionId, "cancelled")
+            throw cancelled
         } catch (e: Exception) {
             NexoDiagnostics.received(diagnosticActionId, "message_send_result", "success=false; duration_ms=${android.os.SystemClock.elapsedRealtime() - operationStartedAt}")
             NexoDiagnostics.databaseResult(diagnosticActionId, "messages", "RPC_INSERT", false, null, android.os.SystemClock.elapsedRealtime() - operationStartedAt, error = e)
@@ -491,6 +504,8 @@ object MessagingRepository {
                 success = true,
                 data = messages
             )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(
                 success = false,
@@ -531,6 +546,8 @@ object MessagingRepository {
                 success = true,
                 data = receipts
             )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(
                 success = false,
@@ -558,6 +575,8 @@ object MessagingRepository {
                 success = true,
                 data = counts
             )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(
                 success = false,
@@ -591,6 +610,8 @@ object MessagingRepository {
                 success = true,
                 data = result
             )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(
                 success = false,
@@ -644,6 +665,8 @@ object MessagingRepository {
                 success = true,
                 data = result
             )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(
                 success = false,
@@ -677,6 +700,8 @@ object MessagingRepository {
                 success = true,
                 data = result
             )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(
                 success = false,
@@ -750,6 +775,8 @@ object MessagingRepository {
                 success = true,
                 data = summaries
             )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(
                 success = false,
@@ -805,6 +832,8 @@ object MessagingRepository {
                 put("p_body", body.trim())
             })
             NexoMessagingResult(true, data = result)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Reply could not be sent."))
         }
@@ -820,6 +849,8 @@ object MessagingRepository {
                 put("p_destination_conversation_id", destinationConversationId)
             })
             NexoMessagingResult(true, data = result)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Message could not be forwarded."))
         }
@@ -854,6 +885,8 @@ object MessagingRepository {
                 return NexoMessagingResult(false, error = "Please sign in again.")
             }
             NexoMessagingResult(true, data = callRpc<Boolean>(function, parameters))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Message action failed."))
         }
@@ -877,6 +910,8 @@ object MessagingRepository {
                 }
             )
             NexoMessagingResult(true, data = rows)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Message search failed."))
         }
@@ -897,6 +932,8 @@ object MessagingRepository {
                 }
             )
             NexoMessagingResult(true, data = rows)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Pinned messages could not be loaded."))
         }
@@ -915,6 +952,8 @@ object MessagingRepository {
                 }
             )
             NexoMessagingResult(true, data = rows)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Starred messages could not be loaded."))
         }
@@ -931,6 +970,8 @@ object MessagingRepository {
                 }
                 .decodeList<NexoMessageReactionRow>()
             NexoMessagingResult(true, data = rows)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Reactions could not be loaded."))
         }
@@ -947,6 +988,8 @@ object MessagingRepository {
                 }
                 .decodeList<NexoMessageAttachmentRow>()
             NexoMessagingResult(true, data = rows)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Attachments could not be loaded."))
         }
@@ -1003,6 +1046,8 @@ object MessagingRepository {
                 }
                 throw sendError
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Attachment could not be sent."))
         }
@@ -1019,6 +1064,8 @@ object MessagingRepository {
                 .from(attachment.storageBucket)
                 .createSignedUrl(attachment.storagePath, expiresIn = 60.minutes)
             NexoMessagingResult(true, data = url)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Attachment could not be opened."))
         }
@@ -1041,6 +1088,8 @@ object MessagingRepository {
                 }
             )
             NexoMessagingResult(true, data = reportId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Report could not be submitted."))
         }
@@ -1061,6 +1110,8 @@ object MessagingRepository {
                 .select { filter { eq("user_id", currentUserId()!!) } }
                 .decodeList<NexoReadReceiptPreferenceRow>()
             NexoMessagingResult(true, data = rows.firstOrNull()?.showReadReceipts ?: true)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Read receipt preference could not be loaded."))
         }
@@ -1082,6 +1133,8 @@ object MessagingRepository {
                 "nexo_notifications_get_my_muted_conversations"
             )
             NexoMessagingResult(success = true, data = rows)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(
                 success = false,
@@ -1110,6 +1163,8 @@ object MessagingRepository {
                 }
             )
             NexoMessagingResult(success = true, data = result)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(
                 success = false,
@@ -1129,6 +1184,8 @@ object MessagingRepository {
                 buildJsonObject { put("p_conversation_id", conversationId) }
             )
             NexoMessagingResult(true, data = theme)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Chat theme could not be loaded."))
         }
@@ -1151,6 +1208,8 @@ object MessagingRepository {
                 }
             )
             NexoMessagingResult(true, data = updated)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Chat theme could not be updated."))
         }
@@ -1172,6 +1231,8 @@ object MessagingRepository {
             val row = rows.firstOrNull()
                 ?: return NexoMessagingResult(false, error = "Conversation unavailable.")
             NexoMessagingResult(true, data = row.disappearingTimerSeconds)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Timer setting could not be loaded."))
         }
@@ -1193,6 +1254,8 @@ object MessagingRepository {
                 }
             )
             NexoMessagingResult(true, data = result)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Timer setting could not be updated."))
         }
@@ -1207,6 +1270,8 @@ object MessagingRepository {
                 put("p_title", title.trim())
             })
             NexoMessagingResult(true, data = id)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Album could not be created."))
         }
@@ -1218,6 +1283,8 @@ object MessagingRepository {
                 "nexo_albums_list", buildJsonObject { put("p_conversation_id", conversationId) }
             ).decodeList<NexoConversationAlbumRow>()
             NexoMessagingResult(true, data = rows)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Albums could not be loaded."))
         }
@@ -1229,6 +1296,8 @@ object MessagingRepository {
                 "nexo_albums_items", buildJsonObject { put("p_album_id", albumId) }
             ).decodeList<NexoConversationAlbumItemRow>()
             NexoMessagingResult(true, data = rows)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Album items could not be loaded."))
         }
@@ -1268,10 +1337,14 @@ object MessagingRepository {
                     put("p_file_size_bytes", file.length())
                 })
                 NexoMessagingResult(true, data = itemId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 try { bucket.delete(path) } catch (_: Exception) { }
                 throw e
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Media could not be added to the album."))
         }
@@ -1283,6 +1356,8 @@ object MessagingRepository {
             val url = NexoSupabase.client.storage.from(item.storageBucket)
                 .createSignedUrl(item.storagePath, expiresIn = 60.minutes)
             NexoMessagingResult(true, data = url)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Album media could not be opened."))
         }
@@ -1294,6 +1369,8 @@ object MessagingRepository {
             if (path.isBlank()) return NexoMessagingResult(false, error = "You can remove only media you added.")
             NexoSupabase.client.storage.from("nexo-message-media").delete(path)
             NexoMessagingResult(true, data = true)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Album media could not be removed."))
         }
