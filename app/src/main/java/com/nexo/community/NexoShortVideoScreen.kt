@@ -72,6 +72,7 @@ fun NexoShortVideoScreen(
     var isLoadingMore by remember { mutableStateOf(false) }
     var hasMore by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var loadMoreError by remember { mutableStateOf<String?>(null) }
     var activeIndex by remember { mutableStateOf(0) }
     var isMuted by remember { mutableStateOf(true) }
     var commentsTarget by remember { mutableStateOf<NexoShortVideoItem?>(null) }
@@ -86,6 +87,7 @@ fun NexoShortVideoScreen(
             isLoadingMore = false
             hasMore = true
             errorMessage = null
+            loadMoreError = null
             videos = emptyList()
             activeIndex = 0
         } else {
@@ -108,17 +110,27 @@ fun NexoShortVideoScreen(
                 hasMore = page.size == 20
                 errorMessage = null
             } else {
-                errorMessage = result.exceptionOrNull()?.message
+                val message = result.exceptionOrNull()?.message
                     ?.takeIf { it.isNotBlank() }
                     ?: "Videos couldn't be loaded. Check your connection and try again."
-                if (reset) hasMore = false
+                if (reset) {
+                    errorMessage = message
+                    hasMore = false
+                } else {
+                    loadMoreError = message
+                }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (exception: Exception) {
-            errorMessage = exception.message?.takeIf { it.isNotBlank() }
+            val message = exception.message?.takeIf { it.isNotBlank() }
                 ?: "Videos couldn't be loaded. Check your connection and try again."
-            if (reset) hasMore = false
+            if (reset) {
+                errorMessage = message
+                hasMore = false
+            } else {
+                loadMoreError = message
+            }
         } finally {
             isLoading = false
             isLoadingMore = false
@@ -133,7 +145,7 @@ fun NexoShortVideoScreen(
         snapshotFlow { Triple(listState.firstVisibleItemIndex, videos.size, hasMore) }
             .collect { (index, count, more) ->
                 activeIndex = index
-                if (count > 0 && more && index >= count - 3 && !isLoading && !isLoadingMore) {
+                if (count > 0 && more && index >= count - 3 && !isLoading && !isLoadingMore && loadMoreError == null) {
                     loadPage(reset = false)
                 }
             }
@@ -154,28 +166,25 @@ fun NexoShortVideoScreen(
                 }
             }
 
-            videos.isEmpty() -> {
-                Column(
-                    modifier = Modifier.align(Alignment.Center).padding(NexoSpacing.xl),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text("No videos to show yet", color = Color.White, style = MaterialTheme.typography.titleLarge)
-                    Text(
-                        "Videos from posts you can view will appear here.",
-                        color = Color.White.copy(alpha = 0.75f),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    if (errorMessage != null) {
-                        Text(errorMessage.orEmpty(), color = Color.White)
-                    }
-                    NexoTextButton(onClick = { scope.launch { loadPage(reset = true) } }) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, tint = Color.White)
-                        Text(" Refresh", color = Color.White)
-                    }
-                }
+            videos.isEmpty() && errorMessage != null -> {
+                NexoErrorState(
+                    message = errorMessage.orEmpty(),
+                    onRetry = { scope.launch { loadPage(reset = true) } },
+                    modifier = Modifier.fillMaxWidth().height(180.dp)
+                )
             }
-
+            videos.isEmpty() -> {
+                NexoEmptyState(
+                    title = if (isOwnProfile) "Your Reels will appear here" else "No Reels to show",
+                    message = if (isOwnProfile) {
+                        "Share a short video post and it will appear on your profile."
+                    } else {
+                        "This member has no videos available to you."
+                    },
+                    icon = Icons.Default.PlayArrow,
+                    modifier = Modifier.fillMaxWidth().height(180.dp)
+                )
+            }
             else -> {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -421,6 +430,27 @@ private fun NexoTabletopVideoInfo(
                 style = MaterialTheme.typography.bodySmall
             )
         }
+    }
+}
+
+
+@Composable
+internal fun NexoShortVideoPaginationStatus(
+    loadMoreError: String?,
+    isLoadingMore: Boolean,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    when {
+        loadMoreError != null -> NexoErrorState(
+            message = loadMoreError,
+            onRetry = onRetry,
+            modifier = modifier.padding(NexoSpacing.sm)
+        )
+        isLoadingMore -> NexoLoadingState(
+            message = "Loading more videos…",
+            modifier = modifier.padding(NexoSpacing.sm)
+        )
     }
 }
 
@@ -688,6 +718,7 @@ fun NexoProfileReelsSection(
         } else {
             if (isLoading || isLoadingMore || !hasMore) return
             isLoadingMore = true
+            loadMoreError = null
         }
 
         try {
@@ -816,12 +847,19 @@ fun NexoProfileReelsSection(
                                 modifier = Modifier.fillParentMaxSize()
                             )
                         }
-                    }
-                    if (isLoadingMore) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.align(Alignment.BottomCenter).padding(NexoSpacing.md),
-                            color = Color.White
-                        )
+                        if (loadMoreError != null || isLoadingMore) {
+                            item(key = "short_video_pagination_state") {
+                                NexoShortVideoPaginationStatus(
+                                    loadMoreError = loadMoreError,
+                                    isLoadingMore = isLoadingMore,
+                                    onRetry = {
+                                        loadMoreError = null
+                                        scope.launch { loadPage(reset = false) }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
                     }
                 }
             }
