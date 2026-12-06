@@ -149,6 +149,8 @@ fun NotificationsScreen(
             if (!signed.containsKey(key)) {
                 try {
                     signed[key] = ProfileRepository.getOtherMemberPhotoSignedUrl(actorId, path)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (_: Exception) {
                     // Keep the initials/icon fallback when a private photo is unavailable.
                 }
