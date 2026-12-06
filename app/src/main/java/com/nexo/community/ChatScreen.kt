@@ -508,7 +508,20 @@ private fun MessageGalleryItem(
             if (failed) {
                 Text("Preview unavailable", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
             } else if (signedUrl == null) {
-                Text("Loading…", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
+                ) {
+                    NexoInlineProgressIndicator(
+                        description = "Loading attachment preview",
+                        size = 12.dp
+                    )
+                    Text(
+                        "Loading preview",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
         if (failed) {
