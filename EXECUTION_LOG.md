@@ -804,3 +804,19 @@ Checked the latest four runs after Build #771:
 - Build #1256 / run `47600160515` was triggered by Chat forwarding recovery commit `d1bd1f729f30ec662a2fd799ae437114a8e56918`. Job `145926291169` ran from `2026-12-06T02:49:22Z` to `02:49:24Z`.
 - Build #1257 / run `47600231929` was triggered by Privacy Settings recovery commit `e99ec9cd29ba2c3c85d96905e9b5aa8eda193e90`. Job `145926515033` ran from `2026-12-06T02:50:14Z` to `02:50:15Z`.
 - Both jobs used the `ubuntu-latest` label and reported `runner_id=0`, empty runner name and zero steps. Neither checked out code nor invoked Deno, Gradle, Kotlin, JVM tests, Compose UI tests or APK packaging. These remain external runner-allocation failures, not source build results.
+
+
+### 6 December 2026 — Other-member profile and relationship list recovery
+
+- Replaced the member-profile initial spinner and dead-end error UI with the shared NEXO loading and retryable error states.
+- Migrated the member Friends/Followers/Following dialog's initial list loading to the shared components. Failed initial reads offer an in-dialog retry; failed pagination retains already loaded rows and exposes a retry for the same next page.
+- Propagated coroutine cancellation through the profile's nested relationship/request/photo fetches and relationship-list loader instead of absorbing cancellation as a normal fetch error. Profile visibility, blocked/restricted checks, signed-media URL authorization and repository behavior remain unchanged.
+- Cleared the previous pagination error as soon as a retry starts, so stale error content does not remain visible while the next page is loading.
+- Source commits: `c09dd5fbbf4ef487b01f3ef7443ed7ba8c5ed5f2`, `d5f172d84f58ca36be61582ca059cebbb910367d`.
+- **Verification:** source-level review only. Builds #1258 and #1259 both failed before runner allocation; no Gradle, Kotlin compile, JVM, Compose, APK or device result is claimed.
+
+### Actions runner status — Builds #1258 and #1259
+
+- Build #1258 / run `47600336059` was triggered by member profile and relationship-list recovery commit `c09dd5fbbf4ef487b01f3ef7443ed7ba8c5ed5f2`. Job `145926837754` started at `2026-12-06T02:51:28Z` and completed at `02:51:29Z`.
+- Build #1259 / run `47600388796` was triggered by pagination retry consistency commit `d5f172d84f58ca36be61582ca059cebbb910367d`. Job `145927004238` started at `2026-12-06T02:52:08Z` and completed at `02:52:10Z`.
+- Both jobs used the `ubuntu-latest` label and reported `runner_id=0`, an empty runner name and zero steps. Neither job checked out source or invoked Deno, Gradle, Kotlin compilation, JVM/Compose tests or APK assembly. The repeated failure remains external to source validation.
