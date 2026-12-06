@@ -16,6 +16,44 @@ class NexoGroupsUiTest {
     val composeRule = createComposeRule()
 
     @Test
+    fun revokeInvitationActionRequestsConfirmationInsteadOfRevokingImmediately() {
+        var confirmationRequests = 0
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoGroupInvitationRevokeActionButton(
+                    enabled = true,
+                    onRequestConfirmation = { confirmationRequests++ }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Revoke").performClick()
+        composeRule.runOnIdle {
+            assertEquals(1, confirmationRequests)
+        }
+    }
+
+    @Test
+    fun revokeInvitationActionIsDisabledWhileAnotherGroupActionRuns() {
+        var confirmationRequests = 0
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoGroupInvitationRevokeActionButton(
+                    enabled = false,
+                    onRequestConfirmation = { confirmationRequests++ }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Revoke").assertIsNotEnabled()
+        composeRule.runOnIdle {
+            assertEquals(0, confirmationRequests)
+        }
+    }
+
+    @Test
     fun removeMemberActionRequestsConfirmation() {
         var confirmationRequests = 0
 

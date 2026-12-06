@@ -507,6 +507,19 @@ internal fun NexoGroupMemberRemoveActionButton(
 }
 
 @Composable
+internal fun NexoGroupInvitationRevokeActionButton(
+    enabled: Boolean,
+    onRequestConfirmation: () -> Unit
+) {
+    NexoTextButton(
+        enabled = enabled,
+        onClick = onRequestConfirmation
+    ) {
+        Text("Revoke")
+    }
+}
+
+@Composable
 private fun GroupManagementDialog(
     group: NexoGroupSummary,
     onDismiss: () -> Unit,
@@ -527,6 +540,9 @@ private fun GroupManagementDialog(
     var avatarPath by remember(group.conversation.id) { mutableStateOf(group.conversation.avatarPath) }
     var memberToRemove by remember(group.conversation.id) {
         mutableStateOf<NexoGroupMemberDetails?>(null)
+    }
+    var invitationToRevoke by remember(group.conversation.id) {
+        mutableStateOf<NexoPendingGroupInvitation?>(null)
     }
     val context = LocalContext.current
 
@@ -602,6 +618,27 @@ private fun GroupManagementDialog(
             } catch (exception: Exception) {
                 actionError = exception.message ?: "Member could not be removed."
                 memberToRemove = null
+            } finally {
+                working = false
+            }
+        }
+    }
+
+    fun revokeGroupInvitation(invitation: NexoPendingGroupInvitation) {
+        if (working) return
+        working = true
+        actionError = null
+        scope.launch {
+            try {
+                GroupRepository.revokeInvitation(invitation.invitationId)
+                invitationToRevoke = null
+                reload()
+                onChanged()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                actionError = exception.message ?: "Invitation could not be revoked."
+                invitationToRevoke = null
             } finally {
                 working = false
             }
@@ -858,26 +895,10 @@ private fun GroupManagementDialog(
                                             .ifBlank { it.username ?: "NEXO member" }
                                     } ?: "Invited member"
                                     Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                                    NexoTextButton(
+                                    NexoGroupInvitationRevokeActionButton(
                                         enabled = !working && !loading,
-                                        onClick = {
-                                            scope.launch {
-                                                working = true
-                                                actionError = null
-                                                try {
-                                                    GroupRepository.revokeInvitation(invitation.invitationId)
-                                                    reload()
-                                                    onChanged()
-                                                } catch (e: CancellationException) {
-                                                    throw e
-                                                } catch (e: Exception) {
-                                                    actionError = e.message ?: "Invitation could not be revoked."
-                                                } finally {
-                                                    working = false
-                                                }
-                                            }
-                                        }
-                                    ) { Text("Revoke") }
+                                        onRequestConfirmation = { invitationToRevoke = invitation }
+                                    )
                                 }
                             }
                         }
@@ -909,6 +930,25 @@ private fun GroupManagementDialog(
             destructive = true,
             loading = working,
             onConfirm = { removeGroupMember(member) }
+        )
+    }
+
+    invitationToRevoke?.let { invitation ->
+        val invitedName = friends.firstOrNull { it.userId == invitation.invitedUserId }?.let { friend ->
+            listOfNotNull(friend.firstName?.takeIf { it.isNotBlank() }, friend.lastName?.takeIf { it.isNotBlank() })
+                .joinToString(" ")
+                .ifBlank { friend.username ?: "this member" }
+        } ?: "this member"
+        NexoConfirmationDialog(
+            visible = true,
+            onDismiss = { if (!working) invitationToRevoke = null },
+            title = "Revoke group invitation?",
+            message = "Cancel the pending invitation for $invitedName to join ${group.conversation.title ?: "this group"}?",
+            confirmLabel = "Revoke invitation",
+            dismissLabel = "Keep invitation",
+            destructive = true,
+            loading = working,
+            onConfirm = { revokeGroupInvitation(invitation) }
         )
     }
 }

@@ -1603,3 +1603,10 @@ Checked the latest four runs after Build #771:
 - Extracted `NexoGroupMemberRemoveActionButton`; promotion/demotion remain separate. The request path locks the management dialog, propagates cancellation, refreshes members and parent state after success, and returns ordinary errors to the management surface.
 - Added Compose tests for confirmation-request routing and disabled state while another group action is active.
 - **Verification:** source/test committed but not executed. The prior Actions Build #1484 (run `47628085656`) failed with `steps=null` and no compiler/test logs.
+
+### 6 December 2026 — Confirm pending group invitation revocation
+
+- Migrated the pending-invitation Revoke action to a confirmation request. The shared destructive dialog names the invitee/group and asks whether to cancel the pending invitation; the RPC now runs only after confirmation.
+- Added a guarded `revokeGroupInvitation` request path with cancellation propagation, `finally` busy reset, member/invitation-list refresh and a safe visible failure message.
+- Extracted and tested the Revoke action routing; Compose coverage verifies confirmation request and disabled state during another group-management operation.
+- **Verification:** source/test committed but not executed. The previous Actions Build #1485 (run `47628253666`) failed with `steps=null` and no compiler/test logs.
