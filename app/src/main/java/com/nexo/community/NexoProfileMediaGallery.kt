@@ -56,8 +56,9 @@ fun NexoProfileMediaGallery(
     var isLoading by remember(memberUserId) { mutableStateOf(false) }
     var isLoadingMore by remember(memberUserId) { mutableStateOf(false) }
     var hasMore by remember(memberUserId) { mutableStateOf(true) }
-    var errorMessage by remember(memberUserId) { mutableStateOf<String?>(null) }
-    var retryRefresh by remember(memberUserId) { mutableStateOf(true) }
+    var loadErrorMessage by remember(memberUserId) { mutableStateOf<String?>(null) }
+    var loadMoreError by remember(memberUserId) { mutableStateOf<String?>(null) }
+    var mediaOpenError by remember(memberUserId) { mutableStateOf<String?>(null) }
     var selectedMedia by remember(memberUserId) { mutableStateOf<NexoPostAttachment?>(null) }
 
     val visibleMedia = remember(media, mediaTypeFilter) {
@@ -78,13 +79,14 @@ fun NexoProfileMediaGallery(
         if (refresh) {
             isLoading = true
             isLoadingMore = false
-            errorMessage = null
+            loadErrorMessage = null
+            loadMoreError = null
+            mediaOpenError = null
         } else {
             isLoadingMore = true
-            errorMessage = null
+            loadMoreError = null
         }
 
-        retryRefresh = refresh
         try {
             val result = PostsRepository.loadMemberMedia(
                 memberUserId = memberUserId,
@@ -95,15 +97,17 @@ fun NexoProfileMediaGallery(
                 val page = result.getOrDefault(emptyList())
                 media = if (refresh) page else (media + page).distinctBy { it.attachmentId }
                 hasMore = page.size == 60
-                errorMessage = null
+                if (refresh) loadErrorMessage = null else loadMoreError = null
             } else {
-                errorMessage = result.exceptionOrNull()?.message ?: "Media could not be loaded."
+                val message = result.exceptionOrNull()?.message ?: "Media could not be loaded."
+                if (refresh) loadErrorMessage = message else loadMoreError = message
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            errorMessage = error.message?.takeIf { it.isNotBlank() }
+            val message = error.message?.takeIf { it.isNotBlank() }
                 ?: "Media could not be loaded. Please try again."
+            if (refresh) loadErrorMessage = message else loadMoreError = message
         } finally {
             isLoading = false
             isLoadingMore = false
@@ -116,13 +120,14 @@ fun NexoProfileMediaGallery(
 
     fun openMedia(item: NexoPostAttachment) {
         if (item.signedUrl.isNullOrBlank()) {
-            errorMessage = "This media is temporarily unavailable."
+            mediaOpenError = "This media is temporarily unavailable."
             return
         }
         if (item.mediaType !in setOf("image", "video")) {
-            errorMessage = "This media type is not supported."
+            mediaOpenError = "This media type is not supported."
             return
         }
+        mediaOpenError = null
         selectedMedia = item
     }
 
@@ -162,7 +167,7 @@ fun NexoProfileMediaGallery(
             NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                 NexoLoadingState(message = "Loading media…")
             }
-        } else if (visibleMedia.isEmpty() && errorMessage == null) {
+        } else if (visibleMedia.isEmpty() && loadErrorMessage == null) {
             NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(22.dp),
@@ -190,13 +195,28 @@ fun NexoProfileMediaGallery(
             }
         }
 
-        errorMessage?.let { message ->
+        loadErrorMessage?.let { message ->
             NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                 NexoErrorState(
                     message = message,
                     onRetry = {
                         if (!isLoading && !isLoadingMore) {
-                            scope.launch { loadMedia(refresh = retryRefresh) }
+                            scope.launch { loadMedia(refresh = true) }
+                        }
+                    },
+                    modifier = Modifier.padding(NexoSpacing.sm)
+                )
+            }
+        }
+
+        mediaOpenError?.let { message ->
+            NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                NexoErrorState(
+                    message = message,
+                    onRetry = {
+                        mediaOpenError = null
+                        if (!isLoading && !isLoadingMore) {
+                            scope.launch { loadMedia(refresh = true) }
                         }
                     },
                     modifier = Modifier.padding(NexoSpacing.sm)
@@ -265,7 +285,19 @@ fun NexoProfileMediaGallery(
             }
         }
 
-        if (hasMore && media.isNotEmpty()) {
+        if (loadMoreError != null && media.isNotEmpty()) {
+            NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                NexoErrorState(
+                    message = loadMoreError.orEmpty(),
+                    onRetry = {
+                        if (!isLoading && !isLoadingMore) {
+                            scope.launch { loadMedia(refresh = false) }
+                        }
+                    },
+                    modifier = Modifier.padding(NexoSpacing.sm)
+                )
+            }
+        } else if (hasMore && media.isNotEmpty()) {
             NexoPrimaryButton(
                 text = if (isLoadingMore) "Loading…" else "Load more media",
                 onClick = { scope.launch { loadMedia(refresh = false) } },
