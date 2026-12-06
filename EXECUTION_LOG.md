@@ -1201,3 +1201,9 @@ Checked the latest four runs after Build #771:
 - The profile-scoped Reels section now declares its own `loadMoreError`, clears it on profile reset, retains its loaded videos after a failed older-page request, guards automatic near-end loading while an error is present, and exposes the shared footer retry for the same page.
 - Source correction/dual-feed completion commit: `dd7ae423cb3f350157c258a5ec119cc7058125c8`. Existing two Compose tests continue to exercise the shared pagination status component.
 - **Verification:** fresh source re-read checked each composable separately: the general feed has its own page error state and no profile-only identifiers; the profile feed has its own state, retry callback and auto-retry guard; both use the shared pagination status component; the profile feed uses shared error and true-empty states. Tests remain unexecuted and no build is claimed.
+
+### 6 December 2026 — Expanded member relationship-state fixtures
+
+- Extended `NexoProfileUiTest` with three more isolated cases: incoming friend requests expose Accept/Reject callbacks; outgoing pending requests expose Cancel Request; restricted friends retain messaging and follow/friend status while exposing Remove restriction.
+- The profile UI suite now contains sixteen Compose test methods. These tests exercise the extracted production `NexoOtherMemberProfileActions`, not a separate mock rendering of relationship logic.
+- **Verification:** static source inspection counted sixteen `@Test` methods and confirmed the new incoming, outgoing and restricted fixtures assert their callbacks and visible state. The Android Compose suite remains unexecuted.
