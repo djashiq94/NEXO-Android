@@ -62,7 +62,9 @@ fun NexoProfileFeaturedSection(
     var isManaging by remember(memberUserId) { mutableStateOf(false) }
     var isLoadingCandidates by remember(memberUserId) { mutableStateOf(false) }
     var candidateLoadError by remember(memberUserId) { mutableStateOf<String?>(null) }
-    var errorMessage by remember(memberUserId) { mutableStateOf<String?>(null) }
+    var featuredLoadError by remember(memberUserId) { mutableStateOf<String?>(null) }
+    var actionErrorMessage by remember(memberUserId) { mutableStateOf<String?>(null) }
+    var isActionWorking by remember(memberUserId) { mutableStateOf(false) }
     var selectedMedia by remember(memberUserId) { mutableStateOf<NexoPostAttachment?>(null) }
     var selectedPost by remember(memberUserId) { mutableStateOf<NexoFeaturedContent?>(null) }
 
@@ -72,15 +74,15 @@ fun NexoProfileFeaturedSection(
             val result = loadFeaturedItems(memberUserId)
             if (result.isSuccess) {
                 featuredItems = result.getOrDefault(emptyList())
-                errorMessage = null
+                featuredLoadError = null
             } else {
-                errorMessage = result.exceptionOrNull()?.message
+                featuredLoadError = result.exceptionOrNull()?.message
                     ?: "Featured items could not be loaded."
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            errorMessage = error.message?.takeIf { it.isNotBlank() }
+            featuredLoadError = error.message?.takeIf { it.isNotBlank() }
                 ?: "Featured items could not be loaded."
         } finally {
             isLoading = false
@@ -110,6 +112,30 @@ fun NexoProfileFeaturedSection(
         }
     }
 
+    suspend fun performFeaturedMutation(
+        fallbackMessage: String,
+        action: suspend () -> Result<Boolean>,
+        onSuccess: suspend () -> Unit
+    ) {
+        if (isActionWorking) return
+        isActionWorking = true
+        actionErrorMessage = null
+        try {
+            val result = action()
+            if (result.isSuccess && result.getOrDefault(false)) {
+                onSuccess()
+            } else {
+                actionErrorMessage = result.exceptionOrNull()?.message ?: fallbackMessage
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            actionErrorMessage = error.message?.takeIf { it.isNotBlank() } ?: fallbackMessage
+        } finally {
+            isActionWorking = false
+        }
+    }
+
     LaunchedEffect(memberUserId) { refreshFeatured() }
 
     selectedMedia?.let { media ->
@@ -127,7 +153,7 @@ fun NexoProfileFeaturedSection(
         )
     }
 
-    if (!isOwnProfile && featuredItems.isEmpty() && !isLoading && errorMessage == null) return
+    if (!isOwnProfile && featuredItems.isEmpty() && !isLoading && featuredLoadError == null) return
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -144,17 +170,20 @@ fun NexoProfileFeaturedSection(
                 )
             }
             if (isOwnProfile) {
-                NexoTextButton(onClick = {
-                    isManaging = true
-                    errorMessage = null
-                    scope.launch { refreshCandidates() }
-                }) { Text("Edit") }
+                NexoTextButton(
+                    enabled = !isLoading && !isActionWorking && !isLoadingCandidates,
+                    onClick = {
+                        isManaging = true
+                        actionErrorMessage = null
+                        scope.launch { refreshCandidates() }
+                    }
+                ) { Text("Edit") }
             }
         }
 
         if (isLoading && featuredItems.isEmpty()) {
             NexoLoadingState(message = "Loading featured items…")
-        } else if (featuredItems.isEmpty()) {
+        } else if (featuredItems.isEmpty() && !isLoading && featuredLoadError == null) {
             NexoSurfaceCard(Modifier.fillMaxWidth()) {
                 Column(
                     Modifier.fillMaxWidth().padding(NexoSpacing.md),
@@ -169,8 +198,10 @@ fun NexoProfileFeaturedSection(
                     if (isOwnProfile) {
                         NexoOutlinedActionButton(
                             text = "Add featured items",
+                            enabled = !isLoading && !isActionWorking && !isLoadingCandidates,
                             onClick = {
                                 isManaging = true
+                                actionErrorMessage = null
                                 scope.launch { refreshCandidates() }
                             }
                         )
@@ -245,23 +276,28 @@ fun NexoProfileFeaturedSection(
             }
         }
 
-        if (errorMessage != null) {
+        featuredLoadError?.let { message ->
             NexoErrorState(
-                message = errorMessage.orEmpty(),
+                message = message,
                 onRetry = {
-                    if (!isLoading && !isLoadingCandidates) {
-                        scope.launch {
-                            if (isManaging) refreshCandidates() else refreshFeatured()
-                        }
+                    if (!isLoading && !isActionWorking) {
+                        scope.launch { refreshFeatured() }
                     }
                 }
+            )
+        }
+        actionErrorMessage?.let { message ->
+            Text(
+                message,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
             )
         }
     }
 
     if (isManaging) {
         AlertDialog(
-            onDismissRequest = { isManaging = false },
+            onDismissRequest = { if (!isActionWorking) isManaging = false },
             title = { Text("Manage Featured") },
             text = {
                 Column(
@@ -282,44 +318,57 @@ fun NexoProfileFeaturedSection(
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xxs)) {
                                     NexoTextButton(
-                                        enabled = index > 0,
+                                        enabled = index > 0 && !isActionWorking,
                                         onClick = {
                                             scope.launch {
                                                 val ordered = featuredItems.toMutableList()
                                                 val moved = ordered.removeAt(index)
                                                 ordered.add(index - 1, moved)
                                                 val ids = ordered.mapNotNull { it.featuredId }
-                                                val result = ProfileFeaturedRepository.reorder(ids)
-                                                if (result.isSuccess) {
-                                                    featuredItems = ordered.mapIndexed { i, value -> value.copy(sortOrder = i) }
-                                                } else errorMessage = result.exceptionOrNull()?.message ?: "Featured order could not be changed."
+                                                performFeaturedMutation(
+                                                    fallbackMessage = "Featured order could not be changed.",
+                                                    action = { ProfileFeaturedRepository.reorder(ids) },
+                                                    onSuccess = {
+                                                        featuredItems = ordered.mapIndexed { i, value ->
+                                                            value.copy(sortOrder = i)
+                                                        }
+                                                    }
+                                                )
                                             }
                                         }
                                     ) { Text("Move up") }
                                     NexoTextButton(
-                                        enabled = index < featuredItems.lastIndex,
+                                        enabled = index < featuredItems.lastIndex && !isActionWorking,
                                         onClick = {
                                             scope.launch {
                                                 val ordered = featuredItems.toMutableList()
                                                 val moved = ordered.removeAt(index)
                                                 ordered.add(index + 1, moved)
                                                 val ids = ordered.mapNotNull { it.featuredId }
-                                                val result = ProfileFeaturedRepository.reorder(ids)
-                                                if (result.isSuccess) {
-                                                    featuredItems = ordered.mapIndexed { i, value -> value.copy(sortOrder = i) }
-                                                } else errorMessage = result.exceptionOrNull()?.message ?: "Featured order could not be changed."
+                                                performFeaturedMutation(
+                                                    fallbackMessage = "Featured order could not be changed.",
+                                                    action = { ProfileFeaturedRepository.reorder(ids) },
+                                                    onSuccess = {
+                                                        featuredItems = ordered.mapIndexed { i, value ->
+                                                            value.copy(sortOrder = i)
+                                                        }
+                                                    }
+                                                )
                                             }
                                         }
                                     ) { Text("Move down") }
-                                    NexoTextButton(onClick = {
+                                    NexoTextButton(enabled = !isActionWorking, onClick = {
                                         scope.launch {
                                             val id = item.featuredId
                                             if (id != null) {
-                                                val result = ProfileFeaturedRepository.remove(id)
-                                                if (result.isSuccess) {
-                                                    refreshFeatured()
-                                                    refreshCandidates()
-                                                } else errorMessage = result.exceptionOrNull()?.message ?: "Featured item could not be removed."
+                                                performFeaturedMutation(
+                                                    fallbackMessage = "Featured item could not be removed.",
+                                                    action = { ProfileFeaturedRepository.remove(id) },
+                                                    onSuccess = {
+                                                        refreshFeatured()
+                                                        refreshCandidates()
+                                                    }
+                                                )
                                             }
                                         }
                                     }) { Text("Remove") }
@@ -378,14 +427,19 @@ fun NexoProfileFeaturedSection(
                                     )
                                 }
                                 NexoTextButton(
-                                    enabled = featuredItems.size < 6,
+                                    enabled = featuredItems.size < 6 && !isActionWorking,
                                     onClick = {
                                         scope.launch {
-                                            val result = ProfileFeaturedRepository.add(candidate.itemType, candidate.sourceId)
-                                            if (result.isSuccess) {
-                                                refreshFeatured()
-                                                refreshCandidates()
-                                            } else errorMessage = result.exceptionOrNull()?.message ?: "This item could not be featured."
+                                            performFeaturedMutation(
+                                                fallbackMessage = "This item could not be featured.",
+                                                action = {
+                                                    ProfileFeaturedRepository.add(candidate.itemType, candidate.sourceId)
+                                                },
+                                                onSuccess = {
+                                                    refreshFeatured()
+                                                    refreshCandidates()
+                                                }
+                                            )
                                         }
                                     }
                                 ) { Text("Add") }
@@ -396,11 +450,11 @@ fun NexoProfileFeaturedSection(
                     if (featuredItems.size >= 6) {
                         Text("You have reached the six-item limit.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    actionErrorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             },
             confirmButton = {
-                NexoTextButton(onClick = { isManaging = false }) { Text("Done") }
+                NexoTextButton(onClick = { isManaging = false }, enabled = !isActionWorking) { Text("Done") }
             }
         )
     }
