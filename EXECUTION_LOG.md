@@ -1753,3 +1753,9 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - Static source assertions for all six repair points passed before the commit was written.
 - Actions Build #1498 (run `47639445529`) failed before returning steps (`steps=null`); it provides no compiler evidence for the repaired commit.
 - **Not yet verified:** the JVM unit-test suite, Compose UI suite, debug APK assembly, release/signing flow and device acceptance. The next authoritative check is `bash ci/build-apk-codespaces.sh` on current `main`; inspect any newly reported compiler diagnostics before further feature work.
+
+### 6 December 2026 — Story/Reels roadmap reconciliation
+
+- Updated the README and `docs/FEATURE_SCHEMA_GAPS.md` to reflect the implemented photo Story editor: text/sticker overlays, four crop presets, 90° rotation, EXIF normalization and a validated JPEG derivative that preserves the original picker image.
+- Updated Reels status to record the already-implemented Media3 trim/export pipeline and leave custom thumbnails, licensed audio, richer drafts and creator moderation as remaining work.
+- No backend schema or remote Supabase state was changed for this documentation reconciliation.
