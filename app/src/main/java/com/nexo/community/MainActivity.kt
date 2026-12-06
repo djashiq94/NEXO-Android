@@ -1198,6 +1198,13 @@ private fun NexoApp(
                                                 conversation.conversationType == "channel"
                                             selectedConversationOtherUserId =
                                                 if (conversation.conversationType == "direct") conversation.otherUserId else null
+                                        },
+                                        onOpenConversationById = { conversationId ->
+                                            // Reuse the existing privacy-filtered, paginated inbox
+                                            // resolver so older call-history entries are not opened
+                                            // by guessing their membership or conversation type.
+                                            conversationToOpenFromNotification = conversationId
+                                            selected = Tab.Messages
                                         }
                                     )
                                 }
