@@ -5,6 +5,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -71,6 +73,153 @@ class NexoProfileUiTest {
 
         composeRule.onNodeWithText("Pin to profile").assertDoesNotExist()
         composeRule.onNodeWithText("Unpin from profile").assertDoesNotExist()
+    }
+
+    @Test
+    fun friendProfileShowsFriendsActionAndInvokesUnfriendPromptCallback() {
+        var friendsButtonTapped = false
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoOtherMemberProfileActions(
+                    member = NexoOtherMemberProfile(
+                        userId = "friend-id",
+                        memberId = 101,
+                        isFriend = true,
+                        isFollowing = true
+                    ),
+                    isBlockedByMe = false,
+                    isRestrictedByMe = false,
+                    isActionLoading = false,
+                    isMessagingLoading = false,
+                    hasIncomingRequestId = false,
+                    hasOutgoingRequestId = false,
+                    onFriendButton = { friendsButtonTapped = true },
+                    onRespondToRequest = {},
+                    onCancelRequest = {},
+                    onSendFriendRequest = {},
+                    onMessage = {},
+                    onToggleFollow = {},
+                    onToggleBlock = {},
+                    onToggleRestriction = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Friends").assertIsDisplayed().performClick()
+        assertTrue(friendsButtonTapped)
+        composeRule.onNodeWithText("Following").assertIsDisplayed()
+    }
+
+    @Test
+    fun nonFriendProfileShowsAddFriendAndFollowActions() {
+        var addFriendTapped = false
+        var followTapped = false
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoOtherMemberProfileActions(
+                    member = NexoOtherMemberProfile(
+                        userId = "non-friend-id",
+                        memberId = 102
+                    ),
+                    isBlockedByMe = false,
+                    isRestrictedByMe = false,
+                    isActionLoading = false,
+                    isMessagingLoading = false,
+                    hasIncomingRequestId = false,
+                    hasOutgoingRequestId = false,
+                    onFriendButton = {},
+                    onRespondToRequest = {},
+                    onCancelRequest = {},
+                    onSendFriendRequest = { addFriendTapped = true },
+                    onMessage = {},
+                    onToggleFollow = { followTapped = true },
+                    onToggleBlock = {},
+                    onToggleRestriction = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Add Friend").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Follow").assertIsDisplayed().performClick()
+        assertTrue(addFriendTapped)
+        assertTrue(followTapped)
+    }
+
+    @Test
+    fun blockedMemberProfileDisablesRelationshipActionsButKeepsUnblock() {
+        var unblockTapped = false
+        var forbiddenActionTapped = false
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoOtherMemberProfileActions(
+                    member = NexoOtherMemberProfile(
+                        userId = "blocked-id",
+                        memberId = 103,
+                        isFriend = true,
+                        isFollowing = true
+                    ),
+                    isBlockedByMe = true,
+                    isRestrictedByMe = false,
+                    isActionLoading = false,
+                    isMessagingLoading = false,
+                    hasIncomingRequestId = false,
+                    hasOutgoingRequestId = false,
+                    onFriendButton = { forbiddenActionTapped = true },
+                    onRespondToRequest = { forbiddenActionTapped = true },
+                    onCancelRequest = { forbiddenActionTapped = true },
+                    onSendFriendRequest = { forbiddenActionTapped = true },
+                    onMessage = { forbiddenActionTapped = true },
+                    onToggleFollow = { forbiddenActionTapped = true },
+                    onToggleBlock = { unblockTapped = true },
+                    onToggleRestriction = { forbiddenActionTapped = true }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Friends").assertIsNotEnabled()
+        composeRule.onNodeWithText("Message").assertIsNotEnabled()
+        composeRule.onNodeWithText("Following").assertIsNotEnabled()
+        composeRule.onNodeWithText("Unblock").assertIsEnabled().performClick()
+        composeRule.onNodeWithText("Restrict").assertIsNotEnabled()
+        assertTrue(unblockTapped)
+        assertEquals(false, forbiddenActionTapped)
+        composeRule.onNodeWithText(
+            "You have blocked this member. Direct messages and relationship actions are disabled."
+        ).assertIsDisplayed()
+    }
+
+    @Test
+    fun privateProfileGateHidesProfileContentFromUnapprovedViewer() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoMemberProfilePrivacyGate(canViewProfileDetails = false) {
+                    Text("Private profile timeline fixture")
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("This profile is locked or private").assertIsDisplayed()
+        composeRule.onNodeWithText(
+            "Only approved viewers can see this member’s full profile information, posts and media. Send a friend request to connect if you know them."
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText("Private profile timeline fixture").assertDoesNotExist()
+    }
+
+    @Test
+    fun approvedProfileViewerCanSeePrivacyGatedContent() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoMemberProfilePrivacyGate(canViewProfileDetails = true) {
+                    Text("Approved profile timeline fixture")
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Approved profile timeline fixture").assertIsDisplayed()
+        composeRule.onNodeWithText("This profile is locked or private").assertDoesNotExist()
     }
 
     @Test
