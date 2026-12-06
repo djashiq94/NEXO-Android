@@ -380,6 +380,92 @@ class NexoMessagesInboxUiTest {
     }
 
     @Test
+    fun requestFiltersSeparateIncomingSentAndHistory() {
+        val requests = listOf(
+            NexoMessageRequestRow(
+                requestId = "incoming-pending",
+                conversationId = "conversation-incoming-pending",
+                requesterId = "incoming-sender",
+                recipientId = "current-user",
+                status = "pending",
+                direction = "incoming",
+                requesterName = "Incoming sender"
+            ),
+            NexoMessageRequestRow(
+                requestId = "outgoing-pending",
+                conversationId = "conversation-outgoing-pending",
+                requesterId = "current-user",
+                recipientId = "outgoing-recipient",
+                status = "pending",
+                direction = "outgoing"
+            ),
+            NexoMessageRequestRow(
+                requestId = "incoming-declined",
+                conversationId = "conversation-incoming-declined",
+                requesterId = "old-sender",
+                recipientId = "current-user",
+                status = "declined",
+                direction = "incoming",
+                requesterName = "Old sender"
+            ),
+            NexoMessageRequestRow(
+                requestId = "outgoing-accepted",
+                conversationId = "conversation-outgoing-accepted",
+                requesterId = "current-user",
+                recipientId = "former-recipient",
+                status = "accepted",
+                direction = "outgoing"
+            )
+        )
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                MessagesScreen(
+                    onOpenConversation = {},
+                    loadFriendsPage = {
+                        NexoFriendsResult(success = true, friends = emptyList())
+                    },
+                    loadUnreadCountsPage = {
+                        NexoMessagingResult(success = true, data = emptyList())
+                    },
+                    loadConversationsPage = { _, _, _, _, _ ->
+                        NexoMessagingResult(success = true, data = emptyList())
+                    },
+                    loadRequestsPage = {
+                        NexoMessagingResult(success = true, data = requests)
+                    }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Pending (2)").assertIsDisplayed()
+        composeRule.onNodeWithText("Incoming (1)").assertIsDisplayed()
+        composeRule.onNodeWithText("Sent (1)").assertIsDisplayed()
+        composeRule.onNodeWithText("History (2)").assertIsDisplayed()
+        composeRule.onNodeWithText("Incoming sender").assertIsDisplayed()
+        composeRule.onNodeWithText("Your message request is waiting for the recipient to accept.")
+            .assertIsDisplayed()
+
+        composeRule.onNodeWithText("Sent (1)").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Your message request is waiting for the recipient to accept.")
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("Incoming sender").assertDoesNotExist()
+
+        composeRule.onNodeWithText("History (2)").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Request history").assertIsDisplayed()
+        composeRule.onNodeWithText(
+            "Declined · You declined Old sender's message request."
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText(
+            "Accepted · Your message request was accepted."
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText("Block & decline").assertDoesNotExist()
+    }
+
+    @Test
     fun missedCallRequestOpensHistoryDialog() {
         var handled = 0
         composeRule.setContent {
