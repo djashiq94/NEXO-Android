@@ -126,6 +126,29 @@ fun GroupsScreen(
         }
     }
 
+    fun respondToInvitation(invitation: NexoGroupInvitation, accept: Boolean) {
+        scope.launch {
+            working = true
+            error = null
+            try {
+                if (accept) {
+                    GroupRepository.acceptInvitation(invitation.invitationId)
+                } else {
+                    GroupRepository.declineInvitation(invitation.invitationId)
+                }
+                refresh()
+            } catch (e: Exception) {
+                error = e.message ?: if (accept) {
+                    "Could not accept invitation."
+                } else {
+                    "Could not decline invitation."
+                }
+            } finally {
+                working = false
+            }
+        }
+    }
+
     Column(
         Modifier.fillMaxSize().padding(NexoSpacing.md).nexoResponsiveWidth(maxWidth = 1080.dp),
         verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
@@ -138,116 +161,131 @@ fun GroupsScreen(
             actionEnabled = !working
         )
 
-        Row(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
-            FilterChip(!showInvitations, { showInvitations = false }, label = { Text("My groups (${groups.size})") }, leadingIcon = { Icon(Icons.Default.Groups, null) })
-            FilterChip(showInvitations, { showInvitations = true }, label = { Text("Invitations (${invitations.size})") })
-        }
+        BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            val foldLayout = LocalNexoFoldLayoutInfo.current
+            val useTwoPane = shouldUseNexoTwoPane(maxWidth, 840.dp, foldLayout)
+            val paneGap = resolveNexoTwoPaneGap(NexoSpacing.lg, foldLayout)
 
-        if (loading) {
-            Column(modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = NexoSpacing.xs)) {
-                repeat(4) { index ->
-                    NexoListRowSkeleton(description = "Loading group row ${index + 1}")
-                }
-            }
-        } else {
-            error?.let { message ->
-                NexoErrorState(message = message, onRetry = { scope.launch { refresh() } })
-            }
-
-            if (error == null && !showInvitations) {
-                if (groups.isEmpty()) {
-                    NexoEmptyState("No groups yet", "Create a group or accept an invitation to get started.", Icons.Default.Groups)
-                } else {
-                    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(groups, key = { it.conversation.id }) { group ->
-                            NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
-                                Column(Modifier.padding(14.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        NexoAvatar(
-                                            imageUrl = groupPhotoUrls[group.conversation.id],
-                                            displayName = group.conversation.title ?: "Group",
-                                            size = 54.dp,
-                                            fallbackIcon = Icons.Default.Groups
-                                        )
-                                        Spacer(Modifier.width(12.dp))
-                                        Column(Modifier.weight(1f)) {
-                                            Text(
-                                                group.conversation.title ?: "Untitled group",
-                                                fontWeight = FontWeight.SemiBold,
-                                                maxLines = 1
-                                            )
-                                            Text(
-                                                "${group.memberCount} members · ${group.myRole.replaceFirstChar { it.uppercase() }}",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                        IconButton(onClick = { leaveTarget = group }) { Icon(Icons.Default.ExitToApp, "Leave group") }
-                                    }
-                                    group.conversation.description?.takeIf { it.isNotBlank() }?.let {
-                                        Text(it, Modifier.padding(top = NexoSpacing.xs), style = MaterialTheme.typography.bodyMedium)
-                                    }
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
-                                        NexoOutlinedActionButton(
-                                            text = "Manage",
-                                            onClick = { manageTarget = group },
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        NexoPrimaryButton(
-                                            text = "Open chat",
-                                            onClick = { onOpenGroup(group.conversation.id, group.conversation.title ?: "NEXO Group") },
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
-                                }
-                            }
+            when {
+                loading -> {
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(vertical = NexoSpacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
+                    ) {
+                        repeat(4) { index ->
+                            NexoListRowSkeleton(description = "Loading group row ${index + 1}")
                         }
                     }
                 }
-            } else if (error == null) {
-                if (invitations.isEmpty()) {
-                    NexoEmptyState("No pending invitations", "New group invitations will appear here.", Icons.Default.Groups)
-                } else {
-                    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(invitations, key = { it.invitationId }) { invitation ->
-                            NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
-                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
-                                    Text(invitation.groupTitle, fontWeight = FontWeight.SemiBold)
-                                    Text("You've been invited to join this group.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Row(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
-                                        NexoPrimaryButton(
-                                            text = "Accept",
-                                            modifier = Modifier.weight(1f),
-                                            enabled = !working,
-                                            onClick = { scope.launch {
-                                                working = true
-                                                error = null
-                                                try {
-                                                    GroupRepository.acceptInvitation(invitation.invitationId)
-                                                    refresh()
-                                                } catch (e: Exception) {
-                                                    error = e.message ?: "Could not accept invitation."
-                                                } finally { working = false }
-                                            } }
-                                        )
-                                        NexoOutlinedActionButton(
-                                            text = "Decline",
-                                            modifier = Modifier.weight(1f),
-                                            enabled = !working,
-                                            onClick = { scope.launch {
-                                                working = true
-                                                error = null
-                                                try {
-                                                    GroupRepository.declineInvitation(invitation.invitationId)
-                                                    refresh()
-                                                } catch (e: Exception) {
-                                                    error = e.message ?: "Could not decline invitation."
-                                                } finally { working = false }
-                                            } }
-                                        )
-                                    }
-                                }
+
+                error != null -> {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        NexoErrorState(
+                            message = error.orEmpty(),
+                            onRetry = { scope.launch { refresh() } }
+                        )
+                    }
+                }
+
+                useTwoPane -> {
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.spacedBy(paneGap),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1.65f).fillMaxHeight(),
+                            verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("My groups", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    groups.size.toString(),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
+                            GroupListContent(
+                                modifier = Modifier.weight(1f),
+                                groups = groups,
+                                groupPhotoUrls = groupPhotoUrls,
+                                onLeave = { leaveTarget = it },
+                                onManage = { manageTarget = it },
+                                onOpen = { group ->
+                                    onOpenGroup(group.conversation.id, group.conversation.title ?: "NEXO Group")
+                                }
+                            )
+                        }
+
+                        Column(
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Invitations", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "${invitations.size} pending",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            GroupInvitationListContent(
+                                modifier = Modifier.weight(1f),
+                                invitations = invitations,
+                                working = working,
+                                onAccept = { respondToInvitation(it, true) },
+                                onDecline = { respondToInvitation(it, false) }
+                            )
+                        }
+                    }
+                }
+
+                else -> {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
+                            FilterChip(
+                                selected = !showInvitations,
+                                onClick = { showInvitations = false },
+                                label = { Text("My groups (${groups.size})") },
+                                leadingIcon = { Icon(Icons.Default.Groups, null) }
+                            )
+                            FilterChip(
+                                selected = showInvitations,
+                                onClick = { showInvitations = true },
+                                label = { Text("Invitations (${invitations.size})") }
+                            )
+                        }
+
+                        if (showInvitations) {
+                            GroupInvitationListContent(
+                                modifier = Modifier.weight(1f),
+                                invitations = invitations,
+                                working = working,
+                                onAccept = { respondToInvitation(it, true) },
+                                onDecline = { respondToInvitation(it, false) }
+                            )
+                        } else {
+                            GroupListContent(
+                                modifier = Modifier.weight(1f),
+                                groups = groups,
+                                groupPhotoUrls = groupPhotoUrls,
+                                onLeave = { leaveTarget = it },
+                                onManage = { manageTarget = it },
+                                onOpen = { group ->
+                                    onOpenGroup(group.conversation.id, group.conversation.title ?: "NEXO Group")
+                                }
+                            )
                         }
                     }
                 }
@@ -304,6 +342,135 @@ fun GroupsScreen(
             },
             dismissButton = { NexoTextButton(enabled = !working, onClick = { leaveTarget = null }) { Text("Cancel") } }
         )
+    }
+}
+
+
+@Composable
+private fun GroupListContent(
+    modifier: Modifier = Modifier,
+    groups: List<NexoGroupSummary>,
+    groupPhotoUrls: Map<String, String>,
+    onLeave: (NexoGroupSummary) -> Unit,
+    onManage: (NexoGroupSummary) -> Unit,
+    onOpen: (NexoGroupSummary) -> Unit
+) {
+    if (groups.isEmpty()) {
+        NexoEmptyState(
+            "No groups yet",
+            "Create a group or accept an invitation to get started.",
+            Icons.Default.Groups
+        )
+    } else {
+        LazyColumn(
+            modifier = modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
+        ) {
+            items(groups, key = { it.conversation.id }) { group ->
+                NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(NexoSpacing.md)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            NexoAvatar(
+                                imageUrl = groupPhotoUrls[group.conversation.id],
+                                displayName = group.conversation.title ?: "Group",
+                                size = 54.dp,
+                                fallbackIcon = Icons.Default.Groups
+                            )
+                            Spacer(Modifier.width(NexoSpacing.sm))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    group.conversation.title ?: "Untitled group",
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    "${group.memberCount} members · ${group.myRole.replaceFirstChar { it.uppercase() }}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            IconButton(onClick = { onLeave(group) }) {
+                                Icon(Icons.Default.ExitToApp, "Leave group")
+                            }
+                        }
+                        group.conversation.description?.takeIf { it.isNotBlank() }?.let {
+                            Text(
+                                it,
+                                Modifier.padding(top = NexoSpacing.xs),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
+                        ) {
+                            NexoOutlinedActionButton(
+                                text = "Manage",
+                                onClick = { onManage(group) },
+                                modifier = Modifier.weight(1f)
+                            )
+                            NexoPrimaryButton(
+                                text = "Open chat",
+                                onClick = { onOpen(group) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GroupInvitationListContent(
+    modifier: Modifier = Modifier,
+    invitations: List<NexoGroupInvitation>,
+    working: Boolean,
+    onAccept: (NexoGroupInvitation) -> Unit,
+    onDecline: (NexoGroupInvitation) -> Unit
+) {
+    if (invitations.isEmpty()) {
+        NexoEmptyState(
+            "No pending invitations",
+            "New group invitations will appear here.",
+            Icons.Default.Groups
+        )
+    } else {
+        LazyColumn(
+            modifier = modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
+        ) {
+            items(invitations, key = { it.invitationId }) { invitation ->
+                NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        Modifier.padding(NexoSpacing.md),
+                        verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
+                    ) {
+                        Text(invitation.groupTitle, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "You've been invited to join this group.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
+                            NexoPrimaryButton(
+                                text = "Accept",
+                                modifier = Modifier.weight(1f),
+                                enabled = !working,
+                                onClick = { onAccept(invitation) }
+                            )
+                            NexoOutlinedActionButton(
+                                text = "Decline",
+                                modifier = Modifier.weight(1f),
+                                enabled = !working,
+                                onClick = { onDecline(invitation) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
