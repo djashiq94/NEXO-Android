@@ -91,9 +91,7 @@ fun DiscoverScreen(
             incomingRequests.addAll(requests)
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (cancelled: CancellationException) {
-     throw cancelled
- } catch (e: Exception) {
+        } catch (e: Exception) {
             incomingRequestsError = e.message
                 ?: "Unable to load incoming friend requests."
         } finally {
@@ -140,9 +138,7 @@ fun DiscoverScreen(
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (cancelled: CancellationException) {
-     throw cancelled
- } catch (e: Exception) {
+            } catch (e: Exception) {
                 searchError = e.message
                     ?: "Unable to search members."
             } finally {
@@ -233,8 +229,8 @@ fun DiscoverScreen(
                             errorMessage = result.status
                         }
                     } catch (cancelled: CancellationException) {
-     throw cancelled
- } catch (e: Exception) {
+                        throw cancelled
+                    } catch (e: Exception) {
                         errorMessage = e.message ?: "Unable to unfriend this member."
                     } finally {
                         busyUsers.remove(member.userId)
@@ -383,8 +379,8 @@ fun DiscoverScreen(
                                         errorMessage = result.status
                                     }
                                 } catch (cancelled: CancellationException) {
-     throw cancelled
- } catch (e: Exception) {
+                                    throw cancelled
+                                } catch (e: Exception) {
                                     errorMessage = e.message
                                         ?: "Unable to accept friend request."
                                 } finally {
@@ -427,8 +423,8 @@ fun DiscoverScreen(
                                         errorMessage = result.status
                                     }
                                 } catch (cancelled: CancellationException) {
-     throw cancelled
- } catch (e: Exception) {
+                                    throw cancelled
+                                } catch (e: Exception) {
                                     errorMessage = e.message
                                         ?: "Unable to reject friend request."
                                 } finally {
@@ -504,6 +500,7 @@ fun DiscoverScreen(
             hasSearched &&
             !isLoading &&
             members.isEmpty() &&
+            searchError == null &&
             errorMessage == null
         ) {
             NexoEmptyState(
@@ -568,8 +565,8 @@ fun DiscoverScreen(
                                     errorMessage = result.status
                                 }
                             } catch (cancelled: CancellationException) {
-     throw cancelled
- } catch (e: Exception) {
+                                throw cancelled
+                            } catch (e: Exception) {
                                 errorMessage = e.message
                                     ?: "Unable to send request."
                             } finally {
@@ -611,8 +608,8 @@ fun DiscoverScreen(
                                     errorMessage = result.status
                                 }
                             } catch (cancelled: CancellationException) {
-     throw cancelled
- } catch (e: Exception) {
+                                throw cancelled
+                            } catch (e: Exception) {
                                 errorMessage = e.message
                                     ?: "Unable to follow member."
                             } finally {
@@ -650,8 +647,8 @@ fun DiscoverScreen(
                                     errorMessage = result.status
                                 }
                             } catch (cancelled: CancellationException) {
-     throw cancelled
- } catch (e: Exception) {
+                                throw cancelled
+                            } catch (e: Exception) {
                                 errorMessage = e.message
                                     ?: "Unable to unfollow member."
                             } finally {
@@ -662,7 +659,7 @@ fun DiscoverScreen(
                 )
             }
 
-            if (hasMore && members.isNotEmpty()) {
+            if (hasMore && members.isNotEmpty() && searchError == null) {
                 item {
                     NexoOutlinedActionButton(
                         text = "Load more",
