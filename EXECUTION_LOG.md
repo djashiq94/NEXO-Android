@@ -934,3 +934,17 @@ Checked the latest four runs after Build #771:
 
 - Build #1273 / run `47601136574` was triggered by the integration-test source commit. Job `145929367851` started at `2026-12-06T03:01:36Z` and completed at `03:01:38Z`.
 - GitHub reports `ubuntu-latest`, `runner_id=0`, empty runner name and zero steps. No checkout, Gradle, Deno test, Kotlin compilation, JVM/Compose test or APK assembly ran.
+
+
+### 6 December 2026 — Messenger repository cancellation safety
+
+- Audited `MessagingRepository.kt` and found 37 ordinary `catch (e: Exception)` boundaries that converted coroutine cancellation into normal `NexoMessagingResult(success=false)` values. Added a preceding `CancellationException` catch to all 37 boundaries so message and inbox reads/writes, send/reply/forward, search, reactions, receipts, attachments, signed URLs, album operations, chat themes, disappearing timers, mute/settings and reports propagate cancellation to their caller.
+- In `sendTextMessage`, cancellation now also closes the `message_send_result` expected event and records action state `cancelled`, rather than recording a normal send failure and leaving a false missing-event diagnostic.
+- Reviewed the previously reported `nexo_notifications_record` overload mismatch during this pass. The compatibility migration `20261203055617_nexo_notification_integer_priority_compatibility.sql` and rollback-only security invariants are already present; the repository log records the live migration as applied and both private overloads verified. No duplicate/unsafe DDL was added.
+- Source commit: `2fbd3972e40f8226480889d94c07765a98fcfeb6`; README update: `b68dab02f4b2f94ba2c925151816270835f1ab3a`.
+- **Verification:** source-level review only. Cancellation behavior has not been executed in the current Android/JVM test suite.
+
+### Actions runner status — Build #1274
+
+- Build #1274 / run `47601238262` was triggered by the Messenger cancellation-safety commit. Job `145929695206` started at `2026-12-06T03:02:51Z` and completed at `03:02:53Z`.
+- GitHub reports `ubuntu-latest`, `runner_id=0`, empty runner name and zero steps. No checkout, Gradle/Kotlin compilation, JVM/Compose tests or APK assembly occurred.
