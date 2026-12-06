@@ -47,7 +47,13 @@ import kotlinx.coroutines.launch
 fun NexoProfileFeaturedSection(
     memberUserId: String,
     isOwnProfile: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    loadFeaturedItems: suspend (String) -> Result<List<NexoFeaturedContent>> = { id ->
+        ProfileFeaturedRepository.loadFeatured(id)
+    },
+    loadCandidateItems: suspend () -> Result<List<NexoFeaturedContent>> = {
+        ProfileFeaturedRepository.loadCandidates()
+    }
 ) {
     val scope = rememberCoroutineScope()
     var featuredItems by remember(memberUserId) { mutableStateOf(emptyList<NexoFeaturedContent>()) }
@@ -63,7 +69,7 @@ fun NexoProfileFeaturedSection(
     suspend fun refreshFeatured() {
         isLoading = true
         try {
-            val result = ProfileFeaturedRepository.loadFeatured(memberUserId)
+            val result = loadFeaturedItems(memberUserId)
             if (result.isSuccess) {
                 featuredItems = result.getOrDefault(emptyList())
                 errorMessage = null
@@ -86,7 +92,7 @@ fun NexoProfileFeaturedSection(
         isLoadingCandidates = true
         candidateLoadError = null
         try {
-            val result = ProfileFeaturedRepository.loadCandidates()
+            val result = loadCandidateItems()
             if (result.isSuccess) {
                 candidates = result.getOrDefault(emptyList())
             } else {
