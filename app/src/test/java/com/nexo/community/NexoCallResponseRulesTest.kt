@@ -85,6 +85,17 @@ class NexoCallResponseRulesTest {
     }
 
     @Test
+    fun unknownCallActionIsNeverAccepted() {
+        assertFalse(
+            isNexoCallActionAccepted(
+                action = "unexpected",
+                serverSuccess = true,
+                tokenPresent = true
+            )
+        )
+    }
+
+    @Test
     fun missingSuccessDoesNotAcceptNonTokenCallActions() {
         assertFalse(
             isNexoCallActionAccepted(
