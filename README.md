@@ -7,7 +7,7 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source implementation commit: `9cab69e3e85050842b6923b31ce22c7a29265b15` (added per-user messaging-audience privacy controls alongside read receipts; Compose tests committed in `b95ec2553c6a6f558342383cc8386d2223aec42e`; current-main build/test verification pending).
+- Latest source implementation commit: `e0bcb89df307cf9e20be209ba4beb6d75591622b` (added four message-request filters and history; regression test committed in `3b88054318707a5af2fc17a109950c85bfee638f`; current-main build/test verification pending).
 - Latest attempted Android Actions build: Build #1303, run `47603449672`, for `81b887cbbf606eb10be0009700849c9d6bf366a5`; failed before runner allocation (`runner_id=0`, no runner name, zero steps), so no compilation or tests ran. The preceding call-history and screen-share diagnostic commits also remain uncompiled in current CI.
 - Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates comment reactions, comment media, cursor pagination, moderation and story sharing; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
@@ -465,10 +465,11 @@ Work chronologically through these phases. Existing implementation is checked on
   - [ ] Requires poll, option and vote persistence plus group-role RPCs; no matching live tables or functions were found.
 - [ ] Add permission-aware location pins/sharing and safe previews.
   - [ ] Requires explicit, expiring location payload storage and member-authorized RPCs; no matching live location schema exists.
-- [ ] Complete message request spam controls, reporting, filtering and per-user privacy preferences.
+- [x] Complete message request spam controls, reporting, filtering and per-user privacy preferences.
   - [x] Add a Report action to incoming message requests using the existing authenticated user-only messaging report RPC; include the server-allowlisted reasons, optional 2,000-character details, request-sender attribution and an in-dialog retryable failure state. Two Compose regression tests cover user-only submission and retry.
   - [x] Add a confirmation-gated Block & decline action for incoming requests, using the existing recipient-only request-response and block RPCs. Decline runs first; the UI reports partial completion if the subsequent block fails. Three Compose tests cover reporting and block-flow success/partial failure.
   - [x] Add per-user direct-message audience controls in Settings (`Everyone`, `Friends only`, `Nobody`) alongside the existing read-receipts toggle. Load only the signed-in user's row through the existing RLS-protected table read; update through the authenticated privacy RPC with rollback on failure and retryable loading errors. Three Compose tests cover load, save and retry.
+  - [x] Add request filters for Pending, Incoming, Sent and History; retain accepted/declined items for history and keep the filter controls usable on compact screens. A Compose test covers all four result groups.
 - [ ] Audit and complete true end-to-end encryption if the product requires it; prove client cryptography/key verification/rotation/recovery before making security claims.
 - [ ] Review and enable Supabase Auth leaked-password protection after a separate signup/password-update regression plan; it is currently reported disabled by Supabase Security Advisor. Do not change Auth configuration without verifying the impact and required recovery path.
   - [x] Complete read-only Android/live-Supabase encryption audit and scaffold `docs/E2EE_ARCHITECTURE.md`; identify existing schema/RPC groundwork, default-deny access, missing client protocol, key verification/rotation/recovery and encrypted attachment pipeline.
@@ -1201,3 +1202,12 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 - Added three Compose tests for loading/saving a choice, failed-save rollback/retry, and failed-load retry.
 - Source commits: `f598338a77c82d3dbe579f5ab0273444eb490151`, `368757ae347aab590be1fcd243af633a1f41f27d`, `9cab69e3e85050842b6923b31ce22c7a29265b15`; Compose test file commit: `b95ec2553c6a6f558342383cc8386d2223aec42e`.
 - **Verification:** post-commit source inspection confirmed the three choices, RLS-scoped owner read, RPC update, default behavior, rollback, retry states and test source. The three Compose tests are not yet executed; no Gradle/APK verification is claimed.
+
+### 6 December 2026 — Message request filtering and history
+
+- Added Pending, Incoming, Sent and History filters with live counts. Pending keeps the previous all-pending behavior as the default; Incoming and Sent narrow the respective direction, and History shows accepted/declined requests.
+- Historical entries use the direction and status from the existing request RPC; no schema or RPC changes. Accept, Decline, Report and Block & decline actions remain available only on incoming pending requests.
+- Arranged filter chips in two rows so all four choices fit compact phone widths without horizontal scrolling.
+- Added a Compose UI test with incoming/outgoing pending plus incoming/outgoing accepted/declined fixtures and assertions for filter-specific results. `NexoMessagesInboxUiTest` now contains eight test methods.
+- Source commits: `6c6b225e12024aad0929f90a19a9088baf871ce4`, `b13c743313586014280beab5e4baa58ff4e8b53b`, `e0bcb89df307cf9e20be209ba4beb6d75591622b`; Compose test commit: `3b88054318707a5af2fc17a109950c85bfee638f`.
+- **Verification:** post-commit source inspection confirmed all four filters, counts, direction/status display, and that destructive/report actions remain restricted to incoming pending requests. The Compose test source is committed but not executed; no Gradle/APK verification is claimed.
