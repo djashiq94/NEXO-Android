@@ -305,11 +305,13 @@ object StoriesRepository {
 
             coroutineContext.ensureActive()
             val bucket = NexoSupabase.client.storage.from(BUCKET)
-            val upload = bucket.resumable.createOrContinueUpload(path, uploadFile) {
-                contentType = ContentType.parse(uploadMimeType)
+            retryNexoResumableUpload {
+                val upload = bucket.resumable.createOrContinueUpload(path, uploadFile) {
+                    contentType = ContentType.parse(uploadMimeType)
+                }
+                upload.startOrResumeUploading()
+                upload.stateFlow.first { it.isDone }
             }
-            upload.startOrResumeUploading()
-            upload.stateFlow.first { it.isDone }
             coroutineContext.ensureActive()
 
             try {
