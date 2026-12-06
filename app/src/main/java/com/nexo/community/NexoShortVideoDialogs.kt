@@ -1,6 +1,7 @@
 package com.nexo.community
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
@@ -363,6 +365,43 @@ internal fun NexoShortVideoCommentsDialog(
     }
 }
 
+
+@Composable
+internal fun NexoShortVideoShareConversationOption(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onSelect: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .selectable(
+                selected = selected,
+                enabled = enabled,
+                role = Role.RadioButton,
+                onClick = onSelect
+            )
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(
+            selected = selected,
+            onClick = null,
+            enabled = enabled
+        )
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.SemiBold)
+            Text(
+                subtitle,
+                style = androidx.compose.material3.MaterialTheme.typography.labelSmall
+            )
+        }
+    }
+}
+
 @Composable
 internal fun NexoShortVideoShareDialog(
     item: NexoShortVideoItem,
@@ -447,24 +486,15 @@ internal fun NexoShortVideoShareDialog(
                         )
                         else -> {
                         conversations.forEach { conversation ->
-                            Row(
-                                Modifier.fillMaxWidth().clickable { selectedConversationId = conversation.conversationId },
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(
-                                    selected = selectedConversationId == conversation.conversationId,
-                                    onClick = { selectedConversationId = conversation.conversationId }
-                                )
-                                Column(Modifier.weight(1f)) {
-                                    Text(conversation.otherUserName, fontWeight = FontWeight.SemiBold)
-                                    Text(
-                                        if (conversation.conversationType == "direct") "Direct conversation"
-                                        else if (conversation.conversationType == "channel") "Channel"
-                                        else "Group conversation",
-                                        style = androidx.compose.material3.MaterialTheme.typography.labelSmall
-                                    )
-                                }
-                            }
+                            NexoShortVideoShareConversationOption(
+                                title = conversation.otherUserName,
+                                subtitle = if (conversation.conversationType == "direct") "Direct conversation"
+                                else if (conversation.conversationType == "channel") "Channel"
+                                else "Group conversation",
+                                selected = selectedConversationId == conversation.conversationId,
+                                enabled = !isSending && statusMessage == null,
+                                onSelect = { selectedConversationId = conversation.conversationId }
+                            )
                         }
                         }
                     }
