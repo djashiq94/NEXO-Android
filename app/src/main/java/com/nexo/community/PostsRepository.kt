@@ -268,6 +268,19 @@ private suspend fun uploadNexoMediaResumable(
 }
 
 object PostsRepository {
+
+    /**
+     * Preserve the existing Result return contracts without swallowing coroutine cancellation.
+     */
+    private suspend fun <T> postsResult(
+        block: suspend () -> T
+    ): Result<T> = try {
+        Result.success(block())
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        Result.failure(error)
+    }
     private fun requireUserId(): String =
         NexoSupabase.client.auth.currentUserOrNull()?.id
             ?: throw IllegalStateException("Please sign in to use the feed.")
@@ -302,18 +315,18 @@ object PostsRepository {
     @Serializable
     data class FavoriteMemberRow(@SerialName("member_id") val memberId: String)
 
-    suspend fun loadFavoriteMembers(): Result<Set<String>> = runCatching {
+    suspend fun loadFavoriteMembers(): Result<Set<String>> = postsResult {
         requireUserId()
         NexoSupabase.client.postgrest.rpc("nexo_feed_get_favorites")
             .decodeList<FavoriteMemberRow>().map { it.memberId }.toSet()
     }
 
-    suspend fun resetFeedPreferences(): Result<Boolean> = runCatching {
+    suspend fun resetFeedPreferences(): Result<Boolean> = postsResult {
         requireUserId()
         NexoSupabase.client.postgrest.rpc("nexo_feed_reset_preferences").decodeAs<Boolean>()
     }
 
-    suspend fun toggleFavoriteMember(memberId: String): Result<Boolean> = runCatching {
+    suspend fun toggleFavoriteMember(memberId: String): Result<Boolean> = postsResult {
         requireUserId()
         require(memberId.isNotBlank())
         NexoSupabase.client.postgrest.rpc(
@@ -322,7 +335,7 @@ object PostsRepository {
         ).decodeAs<Boolean>()
     }
 
-    suspend fun setFeedPostFeedback(postId: String, action: String): Result<Boolean> = runCatching {
+    suspend fun setFeedPostFeedback(postId: String, action: String): Result<Boolean> = postsResult {
         requireUserId()
         require(action in setOf("hide", "show_more", "show_less"))
         NexoSupabase.client.postgrest.rpc(
@@ -331,7 +344,7 @@ object PostsRepository {
         ).decodeAs<Boolean>()
     }
 
-    suspend fun snoozeFeedMember(memberId: String, days: Int = 30): Result<Boolean> = runCatching {
+    suspend fun snoozeFeedMember(memberId: String, days: Int = 30): Result<Boolean> = postsResult {
         requireUserId()
         require(days in 1..30)
         NexoSupabase.client.postgrest.rpc(
@@ -468,7 +481,7 @@ object PostsRepository {
         limit: Int = 60,
         offset: Int = 0
     ): Result<List<NexoPostAttachment>> {
-        return runCatching {
+        return postsResult {
             requireUserId()
             require(memberUserId.isNotBlank()) { "Member ID is required." }
             val attachments = NexoSupabase.client.postgrest.rpc(
@@ -492,7 +505,7 @@ object PostsRepository {
     }
 
     suspend fun loadNotificationPost(postId: String): Result<NexoPost?> {
-        return runCatching {
+        return postsResult {
             requireUserId()
             NexoSupabase.client.postgrest.rpc(
                 function = "nexo_posts_get_by_id",
@@ -504,7 +517,7 @@ object PostsRepository {
     }
 
     suspend fun createPost(content: String, visibility: String): Result<Unit> {
-        return runCatching {
+        return postsResult {
             requireUserId()
             require(content.trim().isNotEmpty()) { "Write something before posting." }
             require(content.trim().length <= 5000) { "Posts can contain up to 5,000 characters." }
@@ -524,7 +537,7 @@ object PostsRepository {
         visibility: String,
         backgroundStyle: String
     ): Result<Unit> {
-        return runCatching {
+        return postsResult {
             requireUserId()
             val cleanContent = content.trim()
             require(cleanContent.isNotEmpty()) { "Write something before posting." }
@@ -552,7 +565,7 @@ object PostsRepository {
         commentary: String,
         visibility: String
     ): Result<String> {
-        return runCatching {
+        return postsResult {
             requireUserId()
             require(postId.isNotBlank()) { "Choose a post to share." }
             require(commentary.length <= 5000) { "Commentary can contain up to 5,000 characters." }
@@ -574,7 +587,7 @@ object PostsRepository {
         postId: String,
         reaction: String
     ): Result<NexoPostReactionResult> {
-        return runCatching {
+        return postsResult {
             requireUserId()
             require(reaction in setOf("like", "love", "care", "haha", "wow", "sad", "angry")) {
                 "Choose a supported reaction."
@@ -593,7 +606,7 @@ object PostsRepository {
         toggleReaction(postId, "like")
 
     suspend fun addComment(postId: String, body: String): Result<Unit> {
-        return runCatching {
+        return postsResult {
             requireUserId()
             require(body.trim().isNotEmpty()) { "Write a comment first." }
             require(body.trim().length <= 2000) { "Comments can contain up to 2,000 characters." }
@@ -610,7 +623,7 @@ object PostsRepository {
 
 
     suspend fun addCommentReply(postId: String, parentCommentId: String, body: String): Result<Unit> {
-        return runCatching {
+        return postsResult {
             requireUserId()
             require(body.trim().isNotEmpty()) { "Write a reply first." }
             require(body.trim().length <= 2000) { "Replies can contain up to 2,000 characters." }
@@ -727,7 +740,7 @@ object PostsRepository {
     }
 
     suspend fun updateComment(commentId: String, body: String): Result<Boolean> {
-        return runCatching {
+        return postsResult {
             requireUserId()
             require(body.trim().isNotEmpty()) { "Write a comment first." }
             require(body.trim().length <= 2000) { "Comments can contain up to 2,000 characters." }
@@ -742,7 +755,7 @@ object PostsRepository {
     }
 
     suspend fun deleteComment(commentId: String): Result<Boolean> {
-        return runCatching {
+        return postsResult {
             requireUserId()
             NexoSupabase.client.postgrest.rpc(
                 function = "nexo_posts_delete_comment",
@@ -775,7 +788,7 @@ object PostsRepository {
     }
 
     suspend fun loadComments(postId: String, limit: Int = 50, offset: Int = 0): Result<List<NexoPostComment>> {
-        return runCatching {
+        return postsResult {
             requireUserId()
             val comments = NexoSupabase.client.postgrest.rpc(
                 function = "nexo_posts_get_comments_threaded",
@@ -795,7 +808,7 @@ object PostsRepository {
         afterCommentId: String? = null,
         limit: Int = 20
     ): Result<NexoPostCommentPage> {
-        return runCatching {
+        return postsResult {
             requireUserId()
             require((afterCreatedAt == null) == (afterCommentId == null)) {
                 "Both comment cursor values must be supplied together."
@@ -812,7 +825,7 @@ object PostsRepository {
                 }
             ).decodeList<NexoPostCommentCursorRow>()
             if (rows.isEmpty()) {
-                return@runCatching NexoPostCommentPage(
+                return@postsResult NexoPostCommentPage(
                     comments = emptyList(),
                     hasMore = false,
                     nextCursorCreatedAt = null,
@@ -892,7 +905,7 @@ object PostsRepository {
         commentId: String,
         reason: String,
         details: String
-    ): Result<String> = runCatching {
+    ): Result<String> = postsResult {
         requireUserId()
         require(reason in setOf("spam", "harassment", "hate", "violence", "sexual_content", "scam", "misinformation", "other")) {
             "Choose a valid report reason."
@@ -908,7 +921,7 @@ object PostsRepository {
         ).decodeAs<String>()
     }
 
-    suspend fun withdrawCommentReport(reportId: String): Result<Boolean> = runCatching {
+    suspend fun withdrawCommentReport(reportId: String): Result<Boolean> = postsResult {
         requireUserId()
         NexoSupabase.client.postgrest.rpc(
             function = "nexo_content_withdraw_own_comment_report",
@@ -916,7 +929,7 @@ object PostsRepository {
         ).decodeAs<Boolean>()
     }
 
-    suspend fun isCurrentUserPlatformAdmin(): Result<Boolean> = runCatching {
+    suspend fun isCurrentUserPlatformAdmin(): Result<Boolean> = postsResult {
         requireUserId()
         NexoSupabase.client.postgrest.rpc(
             function = "nexo_moderation_is_platform_admin"
@@ -927,7 +940,7 @@ object PostsRepository {
         status: String? = null,
         limit: Int = 50,
         offset: Int = 0
-    ): Result<List<NexoCommentModerationReport>> = runCatching {
+    ): Result<List<NexoCommentModerationReport>> = postsResult {
         requireUserId()
         require(status == null || status in setOf("pending", "reviewing", "resolved", "dismissed")) {
             "Invalid moderation status."
@@ -946,7 +959,7 @@ object PostsRepository {
         reportId: String,
         newStatus: String,
         resolutionNote: String
-    ): Result<Boolean> = runCatching {
+    ): Result<Boolean> = postsResult {
         requireUserId()
         require(newStatus in setOf("reviewing", "resolved", "dismissed")) {
             "Choose a valid moderation action."
@@ -965,7 +978,7 @@ object PostsRepository {
     }
 
     suspend fun updatePost(postId: String, content: String, visibility: String): Result<Boolean> {
-        return runCatching {
+        return postsResult {
             requireUserId()
             require(content.trim().length <= 5000) { "Posts can contain up to 5,000 characters." }
             require(visibility in setOf("public", "friends", "followers", "only_me")) {
@@ -983,7 +996,7 @@ object PostsRepository {
     }
 
     suspend fun deletePost(postId: String): Result<Boolean> {
-        return runCatching {
+        return postsResult {
             requireUserId()
             NexoSupabase.client.postgrest.rpc(
                 function = "nexo_posts_delete",
@@ -994,7 +1007,7 @@ object PostsRepository {
 
 
     suspend fun createPostDraft(content: String, visibility: String): Result<String> {
-        return runCatching {
+        return postsResult {
             requireUserId()
             require(content.trim().length <= 5000) { "Posts can contain up to 5,000 characters." }
             require(visibility in setOf("public", "friends", "followers", "only_me")) {
@@ -1018,7 +1031,7 @@ object PostsRepository {
         bytes: ByteArray,
         sortOrder: Int
     ): Result<String> {
-        return runCatching {
+        return postsResult {
             val userId = requireUserId()
             require(mimeType in setOf("image/jpeg", "image/png", "image/webp", "video/mp4")) {
                 "Only JPG, PNG, WebP images and MP4 videos are supported."
@@ -1078,7 +1091,7 @@ object PostsRepository {
     }
 
     suspend fun publishPostDraft(postId: String): Result<Boolean> {
-        return runCatching {
+        return postsResult {
             requireUserId()
             NexoSupabase.client.postgrest.rpc(
                 function = "nexo_posts_publish_draft",
@@ -1088,7 +1101,7 @@ object PostsRepository {
     }
 
     suspend fun discardPostDraft(postId: String): Result<Boolean> {
-        return runCatching {
+        return postsResult {
             requireUserId()
             NexoSupabase.client.postgrest.rpc(
                 function = "nexo_posts_discard_draft",
@@ -1098,7 +1111,7 @@ object PostsRepository {
     }
 
     suspend fun loadPostAttachments(postId: String): Result<List<NexoPostAttachment>> {
-        return runCatching {
+        return postsResult {
             requireUserId()
             val attachments = NexoSupabase.client.postgrest.rpc(
                 function = "nexo_posts_get_attachments",
