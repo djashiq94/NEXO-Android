@@ -2558,6 +2558,9 @@ fun ChatScreen(
                                             )
                                         }
                                         .combinedClickable(
+                                            onClickLabel = "Dismiss message actions",
+                                            onLongClickLabel = "Open message actions",
+                                            onDoubleClickLabel = "React to message",
                                             onClick = { selectedActionMessage = null },
                                             onDoubleClick = {
                                                 selectedActionMessage = null
