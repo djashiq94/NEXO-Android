@@ -697,6 +697,13 @@ Keep these unchecked until the owner or a designated tester actually exercises t
 - Supabase Security Advisor snapshot: 40 RLS-enabled/no-policy tables (INFO), 195 authenticated-callable SECURITY DEFINER functions (WARN), and leaked-password protection disabled (WARN). The three E2EE tables were independently confirmed to have no direct client-role table privileges. The leaked-password finding is a separate unchecked authentication-hardening task; no Auth configuration was changed.
 
 
+### 6 December 2026 — Follow-up Kotlin semantics import repair
+
+- Reviewed the Codespaces build log for source `cc216868c4cc5167042389da393bed643248bcf0`. Kotlin compilation reported two unresolved references to `progressBarRangeInfo` in `NexoImageViewer.kt` (lines 127 and 178).
+- Added the missing Compose semantics extension-property import `androidx.compose.ui.semantics.progressBarRangeInfo`. Existing `ProgressBarRangeInfo.Indeterminate` values and both loading indicators remain unchanged.
+- Fix commit: `311d7eb5e13ab9ae97c0d60879851cee5d9ebcc3`.
+- Re-run `bash ci/build-apk-codespaces.sh` against this commit. Compilation, JVM tests, and APK assembly remain unverified until a new build log confirms them.
+
 ### 6 December 2026 — Kotlin compilation repair batch
 
 - Investigated the owner-provided Codespaces build log for source commit `4a9d313d35f1028537e69ee4feac5b7011ac7060`. The build reached `:app:compileDebugKotlin` and failed on RealtimeKit participant properties, a malformed ChatScreen draft-state declaration, missing Compose imports, and an incorrect profile comment-media call.
