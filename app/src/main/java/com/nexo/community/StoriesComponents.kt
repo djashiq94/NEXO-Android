@@ -556,7 +556,7 @@ fun NexoStoryCreateDialog(
                     }
                 }
             ) {
-                if (saving) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                NexoInlineProgressIndicator(description = "Publishing story", size = 16.dp)
                 else Text("Share story")
             }
         },
@@ -955,7 +955,7 @@ fun NexoStoryViewerDialog(
                                 }
                             }
                         ) {
-                            if (replySending) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            NexoInlineProgressIndicator(description = "Sending private story reply", size = 16.dp)
                             else Text("Send")
                         }
                     }
@@ -1106,7 +1106,7 @@ fun NexoStoryViewerDialog(
                         }
                     }
                 ) {
-                    if (deleting) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    NexoInlineProgressIndicator(description = "Deleting story", size = 16.dp)
                     else Text("Delete")
                 }
             },

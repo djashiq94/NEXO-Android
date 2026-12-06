@@ -1481,3 +1481,8 @@ Checked the latest four runs after Build #771:
 - Added a `Loading` state description to NEXO primary, outlined-action and text-action buttons whenever their existing loading flag is active. Their click-disable behavior, visual spinner and callbacks remain unchanged.
 - Added Compose coverage asserting that all three shared button variants are disabled and expose the `Loading` state to accessibility services.
 - **CI status:** latest observed Build #1466 (run `47624900461`) failed with `steps=null`; no compiler/test output was available. The new semantics test has not executed.
+
+### 6 December 2026 — Final Story action progress migration
+
+- Migrated Story publish, private reply send and Story delete buttons to the shared accessible in-place progress indicator with action-specific labels. Removed the final raw `CircularProgressIndicator` use from the audited screen/dialog/component files.
+- **CI status:** Build #1467 (run `47625093093`, source `c0dc9175cb1626414f89acbedd56e954f20890a2`) failed with `steps=null`; tests remain unexecuted.
