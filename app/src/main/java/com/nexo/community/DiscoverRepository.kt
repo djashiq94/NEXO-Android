@@ -80,6 +80,8 @@ object DiscoverRepository {
                 members = members
             )
 
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoDiscoverResult(
                 success = false,
