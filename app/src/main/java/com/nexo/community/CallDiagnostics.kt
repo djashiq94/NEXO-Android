@@ -89,7 +89,9 @@ object NexoDiagnostics {
             while (events.size > MAX_EVENTS) events.removeFirst()
             persistLocked()
         }
-        Log.i(TAG, line)
+        // Android's Log implementation is unavailable in plain JVM unit tests;
+        // diagnostics must remain best-effort and never replace the original result.
+        runCatching { Log.i(TAG, line) }
         runCatching {
             FirebaseCrashlytics.getInstance().log(line)
             if (error != null || event.endsWith("_failed") || event.endsWith("_error")) {
