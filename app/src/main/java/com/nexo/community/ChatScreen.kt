@@ -735,6 +735,14 @@ fun ChatScreen(
     var pendingCallAction by remember(conversationId) { mutableStateOf<PendingCallAction?>(null) }
 
     fun openCallUi(result: NexoCallResult) {
+        if (!result.success) {
+            CallDiagnostics.record(
+                "call_ui_launch_blocked",
+                "The call repository did not accept the session; provider UI was not launched."
+            )
+            errorMessage = result.error ?: "The call session was not accepted. Please try again."
+            return
+        }
         val token = result.authToken
         val callId = result.callId
         val type = result.callType
