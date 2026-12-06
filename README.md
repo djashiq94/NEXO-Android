@@ -7,7 +7,7 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source implementation commit: `32089f5b9351fc14d5487a1133c1bb45e620276f` (added a fold-aware wide-screen Groups two-pane layout; compact filter-chip behavior and existing group/invitation actions are preserved; fresh build/test verification pending).
+- Latest source implementation commit: `0232fae5daea1aa2baa92a70f899041a4bef9e7e` (added retryable, cancellation-safe Channel Publishers member loading; fresh build/test verification pending).
 - Latest attempted Android Actions build: Build #1303, run `47603449672`, for `81b887cbbf606eb10be0009700849c9d6bf366a5`; failed before runner allocation (`runner_id=0`, no runner name, zero steps), so no compilation or tests ran. The preceding call-history and screen-share diagnostic commits also remain uncompiled in current CI.
 - Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates comment reactions, comment media, cursor pagination, moderation and story sharing; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
@@ -359,6 +359,7 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Apply the shared media-loading placeholder to voice messages and add retry to failed message-gallery signed-URL loads; preserve existing attachment authorization and playback behavior.
   - [x] Extend shared retryable loading/error states to Chat conversation albums, album items and shared-media gallery. Keep failures scoped to each dialog, propagate cancellation, preserve partial gallery results with an in-place retry, and use the accessible media placeholder for message-image loading.
   - [x] Apply shared loading/error/retry states to Chat's message-forward destination picker and initial message loading; a failed contacts/conversations query is no longer presented as an empty result and can be retried in the open dialog.
+  - [x] Give the Channel Publishers dialog a cancellation-safe member reload and retry state; keep member-fetch failures separate from promote/remove action failures and prevent a failed fetch from appearing as an empty member list.
   - [ ] Extend the shared loading/empty/error/retry/confirmation/Snackbar patterns to every remaining screen and verify cancel/loading states.
 - [ ] Add accessibility semantics, touch target, focus order, dynamic text scaling and contrast checks to the shared component system.
   - [x] Add accessible progress semantics/descriptions to list/post skeletons and media loading placeholders; add a shared icon-only action requiring a description and enforcing a 48dp minimum target.
@@ -1139,3 +1140,12 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 - No database, RLS, storage policy, repository contract, navigation destination or call/messaging behavior changed.
 - Source commit: `32089f5b9351fc14d5487a1133c1bb45e620276f`.
 - **Verification:** a post-commit source re-read confirmed the shared two-pane breakpoint/gutter helpers, both pane contents, compact filter chips, invitation accept/decline calls, group management/leave/open actions and notification-driven invitation state remain present. No Gradle/JVM/Compose test or APK build has run for this change; current-main build/device acceptance remains pending.
+
+### 6 December 2026 — Channel Publishers dialog retry and error separation
+
+- Added one reload function for publisher/member reads and reused it for initial loading and manual retry. A failed member query now renders the shared NEXO error/retry state rather than leaving an error label above a misleading empty list.
+- Separated read errors from promote/remove action errors so a failed member mutation remains visible without incorrectly presenting it as a list-fetch failure.
+- Propagated coroutine cancellation from both the reload and publisher mutation paths. The action's working state is still reset in finally; the Done action is disabled while loading or while a mutation is in progress.
+- Bounded the publisher LazyColumn inside the dialog so longer member lists remain scrollable without forcing an unbounded AlertDialog content measurement.
+- Source commits: `b9e2073a8ab97381f7108af30599a34a8cf6223b` and `0232fae5daea1aa2baa92a70f899041a4bef9e7e` (the latter adds the required Compose `heightIn` import for the bounded list).
+- **Verification:** post-commit source review confirms the retry action calls the same member loader, fetch errors are distinct from mutation errors, cancellation is rethrown, and the dialog list is height-bounded. No Gradle/JVM/Compose test or APK build has run for this change.
