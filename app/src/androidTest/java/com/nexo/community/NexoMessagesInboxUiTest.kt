@@ -139,4 +139,38 @@ class NexoMessagesInboxUiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Missed call · Audio").assertIsDisplayed()
     }
+
+    @Test
+    fun missedCallRequestOpensHistoryDialog() {
+        var handled = 0
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                MessagesScreen(
+                    openCallHistoryRequested = true,
+                    onCallHistoryRequestHandled = { handled += 1 },
+                    onOpenConversation = {},
+                    loadCallHistoryPage = { _, _ ->
+                        NexoCallHistoryPage(success = true, items = emptyList())
+                    },
+                    loadFriendsPage = {
+                        NexoFriendsResult(success = true, friends = emptyList())
+                    },
+                    loadUnreadCountsPage = {
+                        NexoMessagingResult(success = true, data = emptyList())
+                    },
+                    loadConversationsPage = { _, _, _, _, _ ->
+                        NexoMessagingResult(success = true, data = emptyList())
+                    },
+                    loadRequestsPage = {
+                        NexoMessagingResult(success = true, data = emptyList())
+                    }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Call history").assertIsDisplayed()
+        composeRule.onNodeWithText("Your recent calls will appear here.").assertIsDisplayed()
+        assertEquals(1, handled)
+    }
 }
