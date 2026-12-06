@@ -7,7 +7,7 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source/test implementation commit: `81b887cbbf606eb10be0009700849c9d6bf366a5` (RealtimeKit local screen-share update/failure diagnostics; includes preceding participant-scoped Call History and missed-call routing work; current build/test verification pending).
+- Latest source implementation commit: `6bf5470e095cde27937f84a0e763d66f7afc232a` (seven sequential Kotlin compile-fix commits for RealtimeKit diagnostics, chat draft idempotency, missing Compose imports and profile comment-media context; fresh build/test verification pending).
 - Latest attempted Android Actions build: Build #1303, run `47603449672`, for `81b887cbbf606eb10be0009700849c9d6bf366a5`; failed before runner allocation (`runner_id=0`, no runner name, zero steps), so no compilation or tests ran. The preceding call-history and screen-share diagnostic commits also remain uncompiled in current CI.
 - Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates comment reactions, comment media, cursor pagination, moderation and story sharing; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
@@ -696,6 +696,14 @@ Keep these unchecked until the owner or a designated tester actually exercises t
 - No schema grants, RLS policies, migrations, key records or message behavior were changed. Direct access remains default-denied. Next E2EE work requires protocol/library qualification and schema/migration reconciliation, not enabling the flag.
 - Supabase Security Advisor snapshot: 40 RLS-enabled/no-policy tables (INFO), 195 authenticated-callable SECURITY DEFINER functions (WARN), and leaked-password protection disabled (WARN). The three E2EE tables were independently confirmed to have no direct client-role table privileges. The leaked-password finding is a separate unchecked authentication-hardening task; no Auth configuration was changed.
 
+
+### 6 December 2026 — Kotlin compilation repair batch
+
+- Investigated the owner-provided Codespaces build log for source commit `4a9d313d35f1028537e69ee4feac5b7011ac7060`. The build reached `:app:compileDebugKotlin` and failed on RealtimeKit participant properties, a malformed ChatScreen draft-state declaration, missing Compose imports, and an incorrect profile comment-media call.
+- Committed seven sequential fixes directly to the single `main` branch. RealtimeKit diagnostics now use the SDK-exposed participant state properties and no longer assume unavailable track/room-state properties. Chat draft state is correctly scoped to the conversation and the idempotency key is renewed after a successful send. Added missing Compose imports and passed the current Android context into the profile comment-media upload API.
+- Final source commit: `6bf5470e095cde27937f84a0e763d66f7afc232a`.
+- The fixes are source-committed only. No Codespaces terminal or Android emulator is available in this connected session, and no workflow run was returned for the final commit. Keep JVM/Compose tests, APK build and device acceptance unchecked until real results are available.
+- Next unblocked engineering work remains the shared design-system verification/migration and the broader feed/comment/story acceptance items. Live security/profile/two-account acceptance requires dedicated non-production test credentials; never use personal or production accounts or commit credentials to source.
 
 ### 5 December 2026 — Opt-in two-account social/messaging suite
 
