@@ -207,7 +207,7 @@ fun MessagesScreen(
 
     LaunchedEffect(openCallHistoryRequested) {
         if (openCallHistoryRequested) {
-            showMissedCallsOnly = false
+            showMissedCallsOnly = true
             showCallHistory = true
             onCallHistoryRequestHandled()
         }
