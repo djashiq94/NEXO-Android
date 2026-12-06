@@ -1,5 +1,6 @@
 package com.nexo.community
 
+import java.util.UUID
 import android.content.Intent
 import android.net.Uri
 import android.Manifest
@@ -641,6 +642,9 @@ fun ChatScreen(
     }
 
     var messageDraft by remember {
+    val draftClientMessageId = remember(conversationId, messageDraft) {
+        UUID.randomUUID().toString()
+    }
         mutableStateOf("")
     }
     var showStickerPicker by remember(conversationId) { mutableStateOf(false) }
@@ -3165,8 +3169,7 @@ fun ChatScreen(
                                     )
                                     else -> MessagingRepository.sendTextMessage(
                                         conversationId = conversationId,
-                                        message = textToSend
-                                    )
+                                        message = textToSend, clientMessageId = draftClientMessageId)
                                 }
 
                                 if (result.success) {
