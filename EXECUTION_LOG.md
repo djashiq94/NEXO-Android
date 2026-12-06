@@ -1340,3 +1340,13 @@ Checked the latest four runs after Build #771:
 - Added two Compose tests in `NexoShortVideoShareAccessibilityUiTest` for radio-button role/selection/callback and for selected-but-disabled semantics.
 - Source commit: `2547b725b9bd8e62a15f2d978c51846aca170e85`. Test commit: `a5c5ae1bb0ca1725a74c7b551c2da85a47e9e730`.
 - **Verification:** static source review confirmed the production Share video dialog uses the extracted single-selectable option, preserves selected conversation state, and exposes the correct role/selected/disabled semantics; two tests are committed but not executed. No TalkBack or Android build verification is claimed.
+
+### 6 December 2026 — Threaded comment cursor validation
+
+- Added pure `NexoCommentCursorRules` with a typed `(createdAt, commentId)` cursor. Request cursors require both tuple members or neither, and non-null members cannot be blank.
+- Added response-page validation: if the SQL page reports `has_more=true`, it must also return both next-cursor values. A final page may return no cursor or the last-row cursor; an incomplete optional tuple is still rejected.
+- Wired `PostsRepository.loadCommentPage` through these helpers for both request parameters and returned page cursor fields. The RPC name, authenticated authorization, pagination size clamp, model contract and server-owned result order are unchanged.
+- Re-read the checked-in SQL migration: roots are filtered by the lexicographic tuple `(created_at, id) > (after_created_at, after_comment_id)`, ordered `created_at ASC, id ASC`, selected with `limit + 1`, and the next cursor is the last root on the returned page. No client-side sorting was added.
+- Added nine JVM tests for first-page null cursor, exact tuple preservation, either partial request pair, blank tuple values, missing next cursor when `has_more=true`, exact next-cursor return, final-page optional cursor and incomplete final-page tuple.
+- Source commits: `41e6ef6d7296a591fabd9d22fc540aafce47637e` (pure cursor rules) and `0e0ec7b45dd2f71ec3b29d04e43fff292b405b22` (repository integration). Test commit: `e5153f28cee9f79854a080dc3b654910233d491b`.
+- **Verification:** post-commit static source checks confirmed both request and response validation helpers are used, server ordering remains authoritative, the SQL cursor is the last root tuple, and all nine JVM test methods are present. The JVM tests and live two-account cursor integration test have not been run; no Gradle/APK verification is claimed.
