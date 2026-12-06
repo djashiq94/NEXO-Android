@@ -3,6 +3,7 @@ package com.nexo.community
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -220,6 +221,38 @@ class NexoProfileUiTest {
 
         composeRule.onNodeWithText("Approved profile timeline fixture").assertIsDisplayed()
         composeRule.onNodeWithText("This profile is locked or private").assertDoesNotExist()
+    }
+
+    @Test
+    fun memberProfileRouteOpensAndReturnsToPreviousContent() {
+        composeRule.setContent {
+            var selectedMemberId by remember { mutableStateOf<String?>(null) }
+            NexoTheme(darkMode = false) {
+                androidx.compose.foundation.layout.Column {
+                    NexoPrimaryButton(
+                        text = "Open member profile",
+                        onClick = { selectedMemberId = "route-member-id" }
+                    )
+                    NexoMemberProfileRoute(
+                        userId = selectedMemberId,
+                        onBack = { selectedMemberId = null },
+                        onOpenConversation = { _, _ -> },
+                        profileContent = { memberId, onBack, _ ->
+                            Text("Profile fixture for $memberId")
+                            NexoTextButton(onClick = onBack) {
+                                Text("Back to previous screen")
+                            }
+                        }
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Open member profile").performClick()
+        composeRule.onNodeWithText("Profile fixture for route-member-id").assertIsDisplayed()
+        composeRule.onNodeWithText("Back to previous screen").performClick()
+        composeRule.onNodeWithText("Profile fixture for route-member-id").assertDoesNotExist()
+        composeRule.onNodeWithText("Open member profile").assertIsDisplayed()
     }
 
     @Test
