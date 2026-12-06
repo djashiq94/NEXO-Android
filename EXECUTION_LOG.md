@@ -890,3 +890,19 @@ Checked the latest four runs after Build #771:
 - Re-read the committed `DiscoverScreen.kt`, `DiscoverRepository.kt` and `NexoDiscoverUiTest.kt` after the multi-file implementation. Confirmed that duplicate cancellation catches were removed, first-search failures suppress the false "No members found" state, pagination failures retain existing rows, and the Load more button does not compete with the retry action.
 - Confirmed both Compose tests and the test-tagged search field are present in `main`. Their execution is still pending because Build #1269 did not allocate a runner.
 - No source change in this confirmation entry.
+
+
+### 6 December 2026 — Story viewer list retry and UI test coverage
+
+- Audited the Story viewer-list implementation against the README and Supabase schema register. The owner-only SECURITY DEFINER RPC and two-account privacy assertions already existed; the old README statement that viewer identities were unavailable was stale.
+- Added an injectable viewer-page read with the production default wired to `StoriesRepository.loadViewers`. The owner-only viewer dialog now has a cancellation-safe, in-flight-guarded initial/pagination loader, a distinct no-views state, shared loading and retryable error states, and retains already loaded identities if a later page fails.
+- Added a Compose regression test that makes the initial viewer fetch fail, verifies the error appears instead of a false no-views state, retries, and verifies the genuine empty state after success.
+- Updated README roadmap/limitation text and `docs/FEATURE_SCHEMA_GAPS.md` to reflect the existing owner-only backend contract and new client recovery coverage. Live two-account execution, CI build and emulator test execution remain pending.
+- Source commit: `3f24a23e12495fa957689cbee7192dcdf7da58ae`; Compose test commit: `cc11b420b244943b8a5823b7123910eab5ab586f`; README documentation commit: `e14c25d19d29e5c759ac73f80bad459e18fe93d9`; schema register commit: `b32cc78881ed08d31fc1f47774301bee34f78a23`.
+- **Verification:** source-level review only. The new Story viewer retry test has not executed, and the two-account Deno assertions have not run in CI during this session.
+
+### Actions runner status — Builds #1270 and #1271
+
+- Build #1270 / run `47600923018` was triggered by Story viewer-list UI recovery commit `3f24a23e12495fa957689cbee7192dcdf7da58ae`. Job `145928721535` started at `2026-12-06T02:59:07Z` and completed at `02:59:09Z`.
+- Build #1271 / run `47600941961` was triggered by Story viewer-list Compose test commit `cc11b420b244943b8a5823b7123910eab5ab586f`. Job `145928781734` started at `2026-12-06T02:59:22Z` and completed at `02:59:24Z`.
+- Both jobs used `ubuntu-latest` and reported `runner_id=0`, empty runner name and zero steps. Neither checked out source, invoked Gradle/Kotlin compilation or ran JVM/Compose tests or APK assembly. These are runner-allocation failures, not source build results.
