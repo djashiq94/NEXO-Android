@@ -1423,3 +1423,9 @@ Checked the latest four runs after Build #771:
 - The media upload pipeline validates the generated JPEG header, uploads it as `image/jpeg`, stores the matching MIME type and uses a `.jpg` object name. Existing Story creation RPC, bucket, audience enforcement, object cleanup and expiry lifecycle remain unchanged.
 - Added JVM tests for overlay composition/allowlist/length and Compose + Android bitmap tests for editor interaction, JPEG output integrity and source-file immutability.
 - **Verification:** source and tests are committed but have not executed. Current Android Actions is still failing without usable build steps; no APK or device acceptance is claimed.
+
+### 6 December 2026 — Story photo overlay build-status reconciliation
+
+- Recorded Story photo overlay/sticker implementation commit `c5ccc1d540a081521a094ae45aaf26089d8042fe` in the README as source-complete, with four JVM and two Android UI/bitmap regression tests added across the overlay work.
+- Android Actions Build #1459 (run `47623894797`) completed with failure within three seconds. No compiler/test output was returned; the exact failure cause remains unresolved.
+- The Story two-account privacy/notification integration suite, current-main JVM/Compose execution, APK build and device acceptance remain pending.
