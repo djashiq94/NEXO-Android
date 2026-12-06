@@ -488,9 +488,9 @@ fun launchNexoRealtimeKitMeeting(
             val localUser = meeting.localUser
             CallDiagnostics.record(
                 "local_media_state",
-                "phase=$phase; room_joined=${localUser.roomJoined}; room_state=${localUser.roomState}; " +
-                    "audio_enabled=${localUser.audioEnabled}; audio_track_present=${localUser.audioTrack != null}; " +
-                    "video_enabled=${localUser.videoEnabled}; video_track_present=${localUser.videoTrack != null}; " +
+                "phase=$phase; room_joined=${localUser.roomJoined}; " +
+                    "audio_enabled=${localUser.audioEnabled}; " +
+                    "video_enabled=${localUser.videoEnabled}; " +
                     "screen_share_enabled=${localUser.screenShareEnabled}; " +
                     "microphone_permission=${localUser.isMicrophonePermissionGranted}; " +
                     "camera_permission=${localUser.isCameraPermissionGranted}"
@@ -563,8 +563,8 @@ fun launchNexoRealtimeKitMeeting(
                 "remote_media_state",
                 "phase=$phase; remote_participant_count=${joinedRemoteParticipantIds.size}; " +
                     "preset_name=${participant.presetName}; " +
-                    "audio_enabled=${participant.audioEnabled}; audio_track_present=${participant.audioTrack != null}; " +
-                    "video_enabled=${participant.videoEnabled}; video_track_present=${participant.videoTrack != null}"
+                    "audio_enabled=${participant.audioEnabled}; " +
+                    "video_enabled=${participant.videoEnabled}"
             )
         }.onFailure { error ->
             CallDiagnostics.record(
