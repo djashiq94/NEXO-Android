@@ -1530,3 +1530,8 @@ Checked the latest four runs after Build #771:
 
 - Extended the shared confirmation loading regression test to assert that the disabled destructive confirm action exposes the explicit `Loading` state description, while the Cancel action remains disabled and neither callback can run.
 - Updated the README status to the latest committed source (`7474626ffbf5c74dfba05153dd187d232e220874`) and Actions Build #1474 (`47626532791`). The run failed with `steps=null`; no compiler or test results are available.
+
+### 6 December 2026 — Confirmation accessibility roles
+
+- Extended the shared confirmation loading test to assert that both the destructive confirm and cancel actions expose the Button role in the accessibility tree, and that the confirm action announces its Loading state while the dialog is busy.
+- **Verification:** the test is committed but not executed. The most recent prior Android Actions Build #1475 (run `47626623494`) failed with `steps=null` and no compiler/test log.
