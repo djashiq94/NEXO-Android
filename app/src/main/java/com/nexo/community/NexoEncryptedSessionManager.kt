@@ -7,6 +7,7 @@ import android.util.Base64
 import io.github.jan.supabase.auth.SessionManager
 import io.github.jan.supabase.auth.SettingsSessionManager
 import io.github.jan.supabase.auth.user.UserSession
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
@@ -108,7 +109,13 @@ internal class NexoEncryptedSessionManager(
         } else if (accountSlotId == NexoSupabase.DEFAULT_ACCOUNT_SLOT) {
             // Migrate the existing default SDK session exactly once; never copy it to another account slot.
             val legacyManager = SettingsSessionManager(key = legacySessionKey)
-            val legacySession = runCatching { legacyManager.loadSession() }.getOrNull()
+            val legacySession = try {
+                legacyManager.loadSession()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
             if (legacySession != null) {
                 val serialized = json.encodeToString(legacySession)
                 preferences.edit().putString(
@@ -116,7 +123,13 @@ internal class NexoEncryptedSessionManager(
                     NexoKeystoreCrypto.encrypt(keyAlias, serialized)
                 ).apply()
                 // If cleanup fails, the encrypted copy is still usable and takes precedence next launch.
-                runCatching { legacyManager.deleteSession() }
+                try {
+                    legacyManager.deleteSession()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Retain the encrypted copy; retry cleanup on a later migration check.
+                }
             }
             legacySession
         } else {
