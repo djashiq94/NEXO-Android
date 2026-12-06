@@ -69,6 +69,13 @@ fun NexoShortVideoScreen(
 ) {
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+    val currentUserId = remember { MessagingRepository.currentUserId() }
+    var reelEditTarget by remember { mutableStateOf<NexoShortVideoItem?>(null) }
+    var reelDeleteTarget by remember { mutableStateOf<NexoShortVideoItem?>(null) }
+    var savingReelId by remember { mutableStateOf<String?>(null) }
+    var deletingReelId by remember { mutableStateOf<String?>(null) }
+    var reelEditError by remember { mutableStateOf<String?>(null) }
+    var reelDeleteError by remember { mutableStateOf<String?>(null) }
     var feedScope by remember { mutableStateOf("all") }
     var videos by remember { mutableStateOf(emptyList<NexoShortVideoItem>()) }
     var isLoading by remember { mutableStateOf(false) }
@@ -277,6 +284,21 @@ fun NexoShortVideoScreen(
                             onComments = { commentsTarget = item },
                             onShare = { shareTarget = item },
                             onReport = { reportTarget = item },
+                            canManage = canManageNexoReel(
+                                currentUserId = currentUserId,
+                                authorId = item.authorId,
+                                postId = item.postId,
+                                videoPostId = item.videoPostId,
+                                sharedPostId = item.sharedPostId
+                            ),
+                            onEdit = {
+                                reelEditError = null
+                                reelEditTarget = item
+                            },
+                            onDelete = {
+                                reelDeleteError = null
+                                reelDeleteTarget = item
+                            },
                             modifier = Modifier.fillParentMaxSize()
                         )
                     }
@@ -364,6 +386,88 @@ fun NexoShortVideoScreen(
     reportTarget?.let { item ->
         NexoShortVideoReportDialog(item = item, onDismiss = { reportTarget = null })
     }
+    reelEditTarget?.let { item ->
+        NexoReelEditDialog(
+            postId = item.videoPostId,
+            initialCaption = item.content,
+            initialVisibility = item.visibility,
+            isSaving = savingReelId == item.videoPostId,
+            errorMessage = reelEditError,
+            onDismiss = { if (savingReelId == null) reelEditTarget = null },
+            onSave = { caption, audience ->
+                if (savingReelId == null) {
+                    scope.launch {
+                        savingReelId = item.videoPostId
+                        reelEditError = null
+                        try {
+                            val result = PostsRepository.updatePost(
+                                postId = item.videoPostId,
+                                content = caption,
+                                visibility = audience
+                            )
+                            if (result.getOrNull() == true) {
+                                videos = videos.map { current ->
+                                    if (current.videoPostId == item.videoPostId) {
+                                        current.copy(content = caption, visibility = audience)
+                                    } else current
+                                }
+                                reelEditTarget = null
+                            } else {
+                                reelEditError = result.exceptionOrNull()?.message
+                                    ?: "The Reel could not be updated. Please try again."
+                            }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            reelEditError = error.message?.takeIf { it.isNotBlank() }
+                                ?: "The Reel could not be updated. Please try again."
+                        } finally {
+                            savingReelId = null
+                        }
+                    }
+                }
+            }
+        )
+    }
+
+    reelDeleteTarget?.let { item ->
+        NexoReelDeleteDialog(
+            isDeleting = deletingReelId == item.videoPostId,
+            errorMessage = reelDeleteError,
+            onDismiss = { if (deletingReelId == null) reelDeleteTarget = null },
+            onConfirm = {
+                if (deletingReelId == null) {
+                    scope.launch {
+                        deletingReelId = item.videoPostId
+                        reelDeleteError = null
+                        try {
+                            val result = PostsRepository.deletePost(item.videoPostId)
+                            if (result.getOrNull() == true) {
+                                videos = videos.filterNot { current ->
+                                    current.videoPostId == item.videoPostId
+                                }
+                                activeIndex = activeIndex.coerceAtMost(
+                                    (videos.lastIndex).coerceAtLeast(0)
+                                )
+                                reelDeleteTarget = null
+                            } else {
+                                reelDeleteError = result.exceptionOrNull()?.message
+                                    ?: "The Reel could not be deleted. Please try again."
+                            }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            reelDeleteError = error.message?.takeIf { it.isNotBlank() }
+                                ?: "The Reel could not be deleted. Please try again."
+                        } finally {
+                            deletingReelId = null
+                        }
+                    }
+                }
+            }
+        )
+    }
+
     if (showReelCreator) {
         NexoReelCreatorDialog(
             onDismiss = { showReelCreator = false },
@@ -507,6 +611,9 @@ private fun NexoShortVideoPage(
     onComments: () -> Unit,
     onShare: () -> Unit,
     onReport: () -> Unit,
+    canManage: Boolean = false,
+    onEdit: () -> Unit = {},
+    onDelete: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var isPaused by remember(item.videoAttachmentId) { mutableStateOf(false) }
@@ -630,6 +737,16 @@ private fun NexoShortVideoPage(
             }
             NexoTextButton(onClick = onOpenPost) {
                 Text("Open post", color = Color.White)
+            }
+            if (canManage) {
+                Row(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
+                    NexoTextButton(onClick = onEdit) {
+                        Text("Edit Reel", color = Color.White)
+                    }
+                    NexoTextButton(onClick = onDelete) {
+                        Text("Delete Reel", color = Color.White)
+                    }
+                }
             }
         }
 

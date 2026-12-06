@@ -1674,3 +1674,12 @@ Checked the latest four runs after Build #771:
 
 - Reconciled the README's latest implementation pointer to `c9a6c09236626e9c4cff389c78b8bbfd0a6ea5e2`, including conversation/receipt reconciliation and typing heartbeat pause/replay on Realtime channel rejoin.
 - Android Actions Build #1492 (run `47634047645`) failed within four seconds; its single `build` job returned `steps=null`. No checkout, Gradle, compiler or test output was supplied. Current-main build/test remains unverified.
+
+### 6 December 2026 — Owner-only Reel edit and delete
+
+- Added author-only management controls to the Reels feed. Eligibility requires the signed-in user to match the Reel author, the video attachment's parent post ID to match the feed post ID, and the Reel not to be a shared/reposted post. This prevents edit/delete controls from targeting another member's source video.
+- Added caption and audience editing through the existing authenticated `nexo_posts_update` RPC, preserving the current video attachment. On success, the in-memory Reels feed is updated; ordinary failures remain in the dialog for retry.
+- Added a destructive confirmation before calling the existing authenticated `nexo_posts_delete` RPC. On success, all rows for that post are removed from the local Reels feed and the active index is clamped. Failure remains retryable.
+- Added five JVM owner-policy cases and three Compose dialog tests for edit values/audience, busy/failed-save state and explicit delete confirmation/busy state.
+- **Scope:** trim/crop/transcode, generated or user-selected custom thumbnails, licensed audio catalog, creator moderation and persistent draft management remain open because the existing schema/RPC contract does not expose those capabilities. No placeholder storage fields or client-only Reel records were added.
+- **Verification:** source/test files are committed but have not executed; Actions remains unavailable for Gradle/test output.
