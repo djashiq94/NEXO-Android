@@ -37,7 +37,19 @@ import kotlinx.coroutines.launch
 internal fun NexoShortVideoCommentsDialog(
     postId: String,
     onDismiss: () -> Unit,
-    onCommentAdded: () -> Unit
+    onCommentAdded: () -> Unit,
+    loadCommentPageAction: suspend (String, String?, String?, Int) -> Result<NexoPostCommentPage> = { id, afterCreatedAt, afterCommentId, limit ->
+        PostsRepository.loadCommentPage(id, afterCreatedAt, afterCommentId, limit)
+    },
+    toggleCommentReactionAction: suspend (String, String) -> Result<NexoPostCommentReactionResult> = { commentId, reaction ->
+        PostsRepository.toggleCommentReaction(commentId, reaction)
+    },
+    addCommentAction: suspend (String, String) -> Result<Unit> = { id, body ->
+        PostsRepository.addComment(id, body)
+    },
+    addCommentReplyAction: suspend (String, String, String) -> Result<Unit> = { id, parentId, body ->
+        PostsRepository.addCommentReply(id, parentId, body)
+    }
 ) {
     val scope = rememberCoroutineScope()
     var comments by remember(postId) { mutableStateOf(emptyList<NexoPostComment>()) }
@@ -52,29 +64,32 @@ internal fun NexoShortVideoCommentsDialog(
     var nextCursorCreatedAt by remember(postId) { mutableStateOf<String?>(null) }
     var nextCursorCommentId by remember(postId) { mutableStateOf<String?>(null) }
     var isSending by remember(postId) { mutableStateOf(false) }
-    var errorMessage by remember(postId) { mutableStateOf<String?>(null) }
+    var commentsLoadError by remember(postId) { mutableStateOf<String?>(null) }
+    var olderCommentsLoadError by remember(postId) { mutableStateOf<String?>(null) }
+    var commentActionError by remember(postId) { mutableStateOf<String?>(null) }
 
     suspend fun refreshComments() {
         if (isLoading) return
         isLoading = true
+        commentsLoadError = null
+        olderCommentsLoadError = null
         try {
-            nextCursorCreatedAt = null
-            nextCursorCommentId = null
-            val result = PostsRepository.loadCommentPage(postId, limit = 20)
+            val result = loadCommentPageAction(postId, null, null, 20)
             if (result.isSuccess) {
                 val page = result.getOrThrow()
                 comments = page.comments
                 hasMoreComments = page.hasMore
                 nextCursorCreatedAt = page.nextCursorCreatedAt
                 nextCursorCommentId = page.nextCursorCommentId
-                errorMessage = null
+                commentsLoadError = null
             } else {
-                errorMessage = "Comments couldn't be loaded. Please try again."
+                commentsLoadError = result.exceptionOrNull()?.message
+                    ?: "Comments couldn't be loaded. Please try again."
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (exception: Exception) {
-            errorMessage = exception.message?.takeIf { it.isNotBlank() }
+            commentsLoadError = exception.message?.takeIf { it.isNotBlank() }
                 ?: "Comments couldn't be loaded. Please try again."
         } finally {
             isLoading = false
@@ -87,12 +102,13 @@ internal fun NexoShortVideoCommentsDialog(
         if (!hasMoreComments || isLoadingMore || isLoading) return
         scope.launch {
             isLoadingMore = true
+            olderCommentsLoadError = null
             try {
-                val result = PostsRepository.loadCommentPage(
+                val result = loadCommentPageAction(
                     postId,
-                    afterCreatedAt = cursorCreatedAt,
-                    afterCommentId = cursorCommentId,
-                    limit = 20
+                    cursorCreatedAt,
+                    cursorCommentId,
+                    20
                 )
                 if (result.isSuccess) {
                     val page = result.getOrThrow()
@@ -100,15 +116,15 @@ internal fun NexoShortVideoCommentsDialog(
                     hasMoreComments = page.hasMore
                     nextCursorCreatedAt = page.nextCursorCreatedAt
                     nextCursorCommentId = page.nextCursorCommentId
-                    errorMessage = null
+                    olderCommentsLoadError = null
                 } else {
-                    errorMessage = result.exceptionOrNull()?.message
+                    olderCommentsLoadError = result.exceptionOrNull()?.message
                         ?: "Older comments couldn't be loaded."
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (exception: Exception) {
-                errorMessage = exception.message?.takeIf { it.isNotBlank() }
+                olderCommentsLoadError = exception.message?.takeIf { it.isNotBlank() }
                     ?: "Older comments couldn't be loaded."
             } finally {
                 isLoadingMore = false
@@ -119,9 +135,10 @@ internal fun NexoShortVideoCommentsDialog(
     fun toggleCommentReaction(commentId: String, reaction: String) {
         if (commentId in reactingCommentIds) return
         reactingCommentIds = reactingCommentIds + commentId
+        commentActionError = null
         scope.launch {
             try {
-                val result = PostsRepository.toggleCommentReaction(commentId, reaction)
+                val result = toggleCommentReactionAction(commentId, reaction)
                 if (result.isSuccess) {
                     val state = result.getOrThrow()
                     comments = comments.map { comment ->
@@ -133,16 +150,20 @@ internal fun NexoShortVideoCommentsDialog(
                         } else comment
                     }
                 } else {
-                    errorMessage = result.exceptionOrNull()?.message
+                    commentActionError = result.exceptionOrNull()?.message
                         ?: "The comment reaction couldn't be saved."
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (exception: Exception) {
+                commentActionError = exception.message?.takeIf { it.isNotBlank() }
+                    ?: "The comment reaction couldn't be saved."
             } finally {
                 reactingCommentIds = reactingCommentIds - commentId
             }
         }
     }
+
 
     LaunchedEffect(postId) { refreshComments() }
 
@@ -226,23 +247,46 @@ internal fun NexoShortVideoCommentsDialog(
                         }
                     }
                 }
-                if (hasMoreComments) {
-                    NexoOutlinedActionButton(
-                        text = if (isLoadingMore) "Loading comments…" else "Load older comments",
-                        onClick = { loadMoreComments() },
-                        enabled = !isLoadingMore,
-                        loading = isLoadingMore
+                commentsLoadError?.let { message ->
+                    NexoErrorState(
+                        message = message,
+                        onRetry = {
+                            if (!isLoading && !isLoadingMore) {
+                                scope.launch { refreshComments() }
+                            }
+                        }
+                    )
+                }
+                commentActionError?.let { message ->
+                    Text(
+                        message,
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.error,
+                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall
                     )
                 }
                 when {
-                    !isLoading && comments.isEmpty() && errorMessage == null -> NexoEmptyState(
+                    olderCommentsLoadError != null -> {
+                        NexoErrorState(
+                            message = olderCommentsLoadError.orEmpty(),
+                            onRetry = {
+                                if (!isLoading && !isLoadingMore) loadMoreComments()
+                            }
+                        )
+                    }
+                    hasMoreComments -> {
+                        NexoOutlinedActionButton(
+                            text = if (isLoadingMore) "Loading comments…" else "Load older comments",
+                            onClick = { loadMoreComments() },
+                            enabled = !isLoadingMore,
+                            loading = isLoadingMore
+                        )
+                    }
+                }
+                if (!isLoading && comments.isEmpty() && commentsLoadError == null) {
+                    NexoEmptyState(
                         title = "No comments yet",
                         message = "Start the conversation.",
                         modifier = Modifier.heightIn(min = 96.dp)
-                    )
-                    errorMessage != null -> NexoErrorState(
-                        message = errorMessage.orEmpty(),
-                        onRetry = { scope.launch { refreshComments() } }
                     )
                 }
                 replyingToComment?.let { parent ->
@@ -274,13 +318,13 @@ internal fun NexoShortVideoCommentsDialog(
                 onClick = {
                     scope.launch {
                         isSending = true
-                        errorMessage = null
+                        commentActionError = null
                         try {
                             val replyTarget = replyingToComment
                             val result = if (replyTarget == null) {
-                                PostsRepository.addComment(postId, commentText)
+                                addCommentAction(postId, commentText)
                             } else {
-                                PostsRepository.addCommentReply(postId, replyTarget.commentId, commentText)
+                                addCommentReplyAction(postId, replyTarget.commentId, commentText)
                             }
                             if (result.isSuccess) {
                                 commentText = ""
@@ -288,13 +332,13 @@ internal fun NexoShortVideoCommentsDialog(
                                 onCommentAdded()
                                 refreshComments()
                             } else {
-                                errorMessage = result.exceptionOrNull()?.message
+                                commentActionError = result.exceptionOrNull()?.message
                                     ?: "Your comment couldn't be sent. Please try again."
                             }
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (exception: Exception) {
-                            errorMessage = exception.message?.takeIf { it.isNotBlank() }
+                            commentActionError = exception.message?.takeIf { it.isNotBlank() }
                                 ?: "Your comment couldn't be sent. Please try again."
                         } finally {
                             isSending = false
