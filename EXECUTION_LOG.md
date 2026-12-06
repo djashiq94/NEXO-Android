@@ -979,3 +979,21 @@ Checked the latest four runs after Build #771:
 - Build #1279 / run `47601483032`, job `145930457674`, started `03:05:41Z`; #1280 / run `47601487408`, job `145930471170`, started `03:05:43Z`.
 - Build #1281 / run `47601521430`, job `145930581341`, started `03:06:08Z`; #1282 / run `47601531851`, job `145930616322`, started `03:06:15Z`.
 - All seven jobs used `ubuntu-latest` and reported `runner_id=0`, empty runner name and zero steps (completed 1–2 seconds after start). None performed checkout, Gradle/Kotlin compilation, JVM/Compose tests or APK assembly. All remain runner-allocation failures, not source-build results.
+
+
+### 6 December 2026 — RealtimeKit preset audit and media-track diagnostics
+
+- Used the connected Cloudflare account's read-only RealtimeKit API to inspect the NEXO Community Calls app and its `group_call_host`, `group_call_guest` and `group_call_participant` presets. All three are `GROUP_CALL`; host and guest both have `media.audio.can_produce=ALLOWED` and `media.video.can_produce=ALLOWED`, with mobile and desktop `max_video_streams=9`. Both guest/participant presets cannot disable other participants' audio/video; the host preset can, which is a moderation capability and is not a default-mute value. No Cloudflare preset, account, meeting, token or production resource was modified.
+- This rules out a missing preset or explicit audio/video production denial as the immediate configuration cause, but does not prove a media stream is actually transmitted, subscribed or played on-device.
+- Added local RealtimeKit snapshots for room-joined/room-state, audio/video enabled flags, microphone/camera permission and presence of local audio/video tracks. Added remote participant snapshots on join and audio/video updates with the actual preset name, enabled flags and audio/video track presence; IDs and display names are never written to diagnostics.
+- Added read-only Android audio-route diagnostics at call preparation, SDK initialization, room join, socket reconnection and remote-audio updates: audio mode, system mic-mute state, speakerphone state, current communication-device type (API 31+), voice-call volume and music volume. The app does not force a route, alter volume, toggle media or enable a microphone/camera.
+- Official RealtimeKit Android 3.2.0 release notes list connection/media reliability improvements; the remote/local participant API documents the media flags and track properties used here. The client remains pinned to the already configured SDK; no dependency upgrade was made.
+- Source commits: `264c0ec66a14c90f40b3fb1008247ad928a17c47`, `072d7060f4d9e6e1ce650a0850a7e4de310a99b0`, `17459cdee3e6df05a2f9ef0bd80c2b17973ceb58`; README update: `c2041348b7d24b1ae290d04c6dbf30b1edfe068b`.
+- **Verification:** source/API review only. Android compilation, live two-device call, remote audio playback and camera rendering remain unverified pending a usable build runner and the owner's consolidated device test.
+
+### Actions runner status — Builds #1283 through #1285
+
+- Build #1283 / run `47601945348`, job `145931920112`, was triggered by local/remote track diagnostics; started `2026-12-06T03:11:08Z`, completed `03:11:09Z`.
+- Build #1284 / run `47601993782`, job `145932074193`, was triggered by Android audio-route diagnostics; started `03:11:41Z`, completed `03:11:42Z`.
+- Build #1285 / run `47602020789`, job `145932165118`, was triggered by remote audio update route sampling; started `03:12:01Z`, completed `03:12:02Z`.
+- All three jobs used `ubuntu-latest` and failed before runner allocation with `runner_id=0`, empty runner name and zero steps. No checkout, Gradle, Kotlin compile, JVM/Compose test or APK assembly occurred.
