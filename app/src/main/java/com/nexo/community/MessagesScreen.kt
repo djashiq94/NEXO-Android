@@ -33,6 +33,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun MessagesScreen(
     openConversationId: String? = null,
+    openCallHistoryRequested: Boolean = false,
+    onCallHistoryRequestHandled: () -> Unit = {},
     onNotificationConversationHandled: () -> Unit = {},
     onOpenConversation: (NexoConversationSummary) -> Unit,
     onOpenConversationById: (String) -> Unit = {},
@@ -79,6 +81,7 @@ fun MessagesScreen(
     var callHistoryHasMore by remember { mutableStateOf(false) }
     var callHistoryOffset by remember { mutableIntStateOf(0) }
     var callHistoryError by remember { mutableStateOf<String?>(null) }
+    var callHistoryErrorIsReset by remember { mutableStateOf(true) }
     var showMissedCallsOnly by remember { mutableStateOf(false) }
     val callHistoryItems = remember { mutableStateListOf<NexoCallHistoryItem>() }
     val currentUserId = remember { MessagingRepository.currentUserId() }
@@ -172,7 +175,7 @@ fun MessagesScreen(
         callHistoryError = null
         scope.launch {
             try {
-                val result = loadCallHistoryPage(callHistoryPageSize + 1, requestedOffset)
+                val result = loadCallHistoryPage(callHistoryPageSize, requestedOffset)
                 if (result.success) {
                     if (reset) callHistoryItems.clear()
                     val existingIds = callHistoryItems.map { it.call.id }.toSet()
@@ -182,11 +185,13 @@ fun MessagesScreen(
                     callHistoryOffset = requestedOffset + result.items.size
                     callHistoryHasMore = result.hasMore
                 } else {
+                    callHistoryErrorIsReset = reset
                     callHistoryError = result.error ?: "Call history could not be loaded."
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (exception: Exception) {
+                callHistoryErrorIsReset = reset
                 callHistoryError = exception.message
                     ?: "Call history could not be loaded. Please try again."
             } finally {
@@ -198,6 +203,14 @@ fun MessagesScreen(
 
     LaunchedEffect(showCallHistory) {
         if (showCallHistory) loadCallHistory(reset = true)
+    }
+
+    LaunchedEffect(openCallHistoryRequested) {
+        if (openCallHistoryRequested) {
+            showMissedCallsOnly = false
+            showCallHistory = true
+            onCallHistoryRequestHandled()
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -608,17 +621,37 @@ fun MessagesScreen(
                         )
                         callHistoryError != null && callHistoryItems.isEmpty() -> NexoErrorState(
                             message = callHistoryError ?: "Call history could not be loaded.",
-                            onRetry = { loadCallHistory(reset = true) },
+                            onRetry = { loadCallHistory(reset = callHistoryErrorIsReset) },
                             modifier = Modifier.heightIn(min = 100.dp)
                         )
-                        visibleCallHistory.isEmpty() -> Text(
-                            if (showMissedCallsOnly) "No missed calls yet."
-                            else "Your recent calls will appear here.",
-                            modifier = Modifier.padding(vertical = NexoSpacing.lg),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        visibleCallHistory.isEmpty() && callHistoryError == null -> Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
+                        ) {
+                            Text(
+                                if (showMissedCallsOnly && callHistoryHasMore) "No missed calls in this page."
+                                else if (showMissedCallsOnly) "No missed calls yet."
+                                else "Your recent calls will appear here.",
+                                modifier = Modifier.padding(vertical = NexoSpacing.lg),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (callHistoryHasMore) {
+                                NexoTextButton(
+                                    onClick = { loadCallHistory(reset = false) },
+                                    enabled = !callHistoryLoadingMore
+                                ) { Text("Load more calls") }
+                            }
+                        }
                         else -> {
-                            LazyColumn(modifier = Modifier.heightIn(max = 390.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
+                                if (callHistoryError != null && callHistoryErrorIsReset) {
+                                    NexoErrorState(
+                                        message = callHistoryError ?: "Call history could not be refreshed.",
+                                        onRetry = { loadCallHistory(reset = true) }
+                                    )
+                                }
+                                LazyColumn(modifier = Modifier.heightIn(max = 390.dp)) {
                                 items(visibleCallHistory, key = { it.call.id }) { item ->
                                     val isOutgoing = item.call.initiatedBy == currentUserId
                                     val isMissed = item.call.status == "missed" &&
@@ -679,7 +712,7 @@ fun MessagesScreen(
                                     item(key = "call_history_error") {
                                         NexoErrorState(
                                             message = callHistoryError ?: "More calls could not be loaded.",
-                                            onRetry = { loadCallHistory(reset = false) }
+                                            onRetry = { loadCallHistory(reset = callHistoryErrorIsReset) }
                                         )
                                     }
                                 } else if (callHistoryHasMore) {
@@ -699,6 +732,7 @@ fun MessagesScreen(
                                         }
                                     }
                                 }
+                            }
                             }
                         }
                     }
