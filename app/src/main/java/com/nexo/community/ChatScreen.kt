@@ -1761,6 +1761,43 @@ fun ChatScreen(
                     refreshMessageReceipts(messages.toList())
                 }
             }
+            var reconnectState = NexoRealtimeReconnectState()
+            val channelStatusCollector = launch {
+                updatesChannel.status.collect { channelStatus ->
+                    val transition = reconnectState.onChannelSubscriptionChanged(
+                        isSubscribed = channelStatus == RealtimeChannel.Status.SUBSCRIBED
+                    )
+                    reconnectState = transition.state
+                    if (transition.shouldReconcile) {
+                        NexoDiagnostics.record(
+                            "conversation_realtime_rejoined",
+                            "messages=true; receipts=true"
+                        )
+                        try {
+                            loadConversation()
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            NexoDiagnostics.record(
+                                "conversation_realtime_reconcile_failed",
+                                "resource=messages",
+                                error
+                            )
+                        }
+                        try {
+                            refreshMessageReceipts(messages.toList())
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            NexoDiagnostics.record(
+                                "conversation_realtime_reconcile_failed",
+                                "resource=receipts",
+                                error
+                            )
+                        }
+                    }
+                }
+            }
 
             var shouldRetry = false
             try {
@@ -1803,6 +1840,7 @@ fun ChatScreen(
                 )
                 shouldRetry = true
             } finally {
+                channelStatusCollector.cancel()
                 messageCollector.cancel()
                 receiptCollector.cancel()
                 try {
@@ -1861,6 +1899,22 @@ fun ChatScreen(
                     }
                 }
             }
+            typingChannel = channel
+            val channelStatusCollector = launch {
+                channel.status.collect { channelStatus ->
+                    val channelReady = channelStatus == RealtimeChannel.Status.SUBSCRIBED
+                    if (typingBroadcastState.channelReady != channelReady) {
+                        typingBroadcastState = typingBroadcastState.onChannelReady(channelReady)
+                        if (!channelReady) {
+                            isTypingBroadcastActive = false
+                            typingStopJob?.cancel()
+                            typingStopJob = null
+                            typingHeartbeatJob?.cancel()
+                            typingHeartbeatJob = null
+                        }
+                    }
+                }
+            }
 
             var subscribed = false
             var shouldRetry = false
@@ -1903,6 +1957,7 @@ fun ChatScreen(
                 typingUsers.clear()
                 shouldRetry = true
             } finally {
+                channelStatusCollector.cancel()
                 typingStopJob?.cancel()
                 typingHeartbeatJob?.cancel()
                 typingHeartbeatJob = null
@@ -1960,6 +2015,7 @@ fun ChatScreen(
         typingBroadcastState = typingBroadcastState.onDraftChanged(isTyping)
         val myUserId = currentUserId ?: MessagingRepository.currentUserId() ?: return
         val channel = typingChannel ?: return
+        if (!typingBroadcastState.channelReady) return
         typingStopJob?.cancel()
 
         if (isTyping) {

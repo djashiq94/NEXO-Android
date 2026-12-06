@@ -1661,3 +1661,11 @@ Checked the latest four runs after Build #771:
 - Added `NexoTypingBroadcastState` as a small transport-independent state model and four JVM tests for type-before-subscribe, clear-before-connect, reconnect replay and empty-draft suppression.
 - Kept the existing private topic, member authorization policy, heartbeat cadence, six-second receiver expiry, message send flow and best-effort transport error handling unchanged.
 - **Verification:** source and JVM test committed but not executed. Latest observed Actions Build #1490 (run `47633194132`) failed with `steps=null`; no compiler/test result is available.
+
+### 6 December 2026 — Chat channel reconnect reconciliation
+
+- Added a status collector to the conversation message/receipt channel using the pinned Supabase Realtime 3.0.1 `RealtimeChannel.status` StateFlow. It detects the first subsequent SUBSCRIBED state after an established subscription was interrupted, then refreshes messages and receipts once to recover changes missed while offline.
+- Added a separate status collector to the private typing channel. When it leaves SUBSCRIBED, the app pauses its typing heartbeat and clears transport-active state. When the channel rejoins, the existing `NexoTypingBroadcastState` replays `typing=true` only if the composer still contains text.
+- Added `NexoRealtimeReconnectState` and four JVM tests covering initial join, rejoin reconciliation, repeated disconnected states and failed initial joins.
+- Kept channel names, authorization policies, message RPCs, receipt privacy and the SDK's built-in reconnect behavior unchanged.
+- **Verification:** source and tests are committed but not executed. Android Actions Build #1491 (run `47633466478`, prior source `21e0d1ac0d2d9a9b173a722910fba95a6eb3ec1f`) failed with `steps=null`; current-main compilation and test execution remain pending.
