@@ -3,6 +3,8 @@ package com.nexo.community
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
@@ -17,7 +19,8 @@ private val NEXO_STORY_STICKERS = setOf("✨", "🎉", "❤️", "🌈", "🔥",
 data class NexoStoryPhotoEdits(
     val overlayContent: String?,
     val rotationDegrees: Int,
-    val cropMode: String
+    val cropMode: String,
+    val filter: String = "original"
 )
 
 internal fun buildNexoStoryOverlayContent(text: String, sticker: String?): String? {
@@ -32,15 +35,19 @@ internal fun buildNexoStoryPhotoEdits(
     text: String,
     sticker: String?,
     rotationDegrees: Int,
-    cropMode: String
+    cropMode: String,
+    filter: String = "original"
 ): NexoStoryPhotoEdits? {
     require(rotationDegrees in setOf(0, 90, 180, 270)) { "Choose a valid photo rotation." }
     nexoStoryCropAspectRatio(cropMode)
+    require(filter in setOf("original", "monochrome", "invert")) {
+        "Choose a supported Story photo effect."
+    }
     val overlay = buildNexoStoryOverlayContent(text, sticker)
-    return if (overlay == null && rotationDegrees == 0 && cropMode == "original") {
+    return if (overlay == null && rotationDegrees == 0 && cropMode == "original" && filter == "original") {
         null
     } else {
-        NexoStoryPhotoEdits(overlay, rotationDegrees, cropMode)
+        NexoStoryPhotoEdits(overlay, rotationDegrees, cropMode, filter)
     }
 }
 
@@ -85,9 +92,13 @@ internal fun renderNexoStoryImageOverlay(
     outputFile: File,
     overlayContent: String?,
     rotationDegrees: Int = 0,
-    cropMode: String = "original"
+    cropMode: String = "original",
+    filter: String = "original"
 ) {
     require(rotationDegrees in setOf(0, 90, 180, 270)) { "Choose a valid photo rotation." }
+    require(filter in setOf("original", "monochrome", "invert")) {
+        "Choose a supported Story photo effect."
+    }
     val cropRatio = nexoStoryCropAspectRatio(cropMode)
     require(overlayContent == null || overlayContent.isNotBlank()) {
         "Add overlay text or choose a sticker."
@@ -142,6 +153,36 @@ internal fun renderNexoStoryImageOverlay(
             val cropped = Bitmap.createBitmap(workingBitmap, cropLeft, cropTop, cropWidth, cropHeight)
             if (cropped !== workingBitmap && workingBitmap !== bitmap) workingBitmap.recycle()
             workingBitmap = cropped
+        }
+
+        if (filter != "original") {
+            val filtered = Bitmap.createBitmap(
+                workingBitmap.width,
+                workingBitmap.height,
+                Bitmap.Config.ARGB_8888
+            )
+            val colorMatrix = when (filter) {
+                "monochrome" -> ColorMatrix().apply { setSaturation(0f) }
+                "invert" -> ColorMatrix(
+                    floatArrayOf(
+                        -1f, 0f, 0f, 0f, 255f,
+                        0f, -1f, 0f, 0f, 255f,
+                        0f, 0f, -1f, 0f, 255f,
+                        0f, 0f, 0f, 1f, 0f
+                    )
+                )
+                else -> throw IllegalArgumentException("Choose a supported Story photo effect.")
+            }
+            Canvas(filtered).drawBitmap(
+                workingBitmap,
+                0f,
+                0f,
+                Paint(Paint.FILTER_BITMAP_FLAG).apply {
+                    colorFilter = ColorMatrixColorFilter(colorMatrix)
+                }
+            )
+            if (workingBitmap !== bitmap) workingBitmap.recycle()
+            workingBitmap = filtered
         }
 
         if (overlayContent != null) drawStoryTextOverlay(workingBitmap, overlayContent)
