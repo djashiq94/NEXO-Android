@@ -108,4 +108,54 @@ class NexoStoryVideoEditTest {
             filter = "unknown"
         )
     }
+
+    @Test
+    fun brightnessOnlySelectionCreatesVideoEdit() {
+        val edits = buildNexoStoryVideoEdits(
+            durationMs = 12_000L,
+            startMs = 0L,
+            endMs = 12_000L,
+            sourceWidth = 1920,
+            sourceHeight = 1080,
+            brightness = 0.25f
+        )
+        assertEquals(0.25f, edits?.brightness)
+    }
+
+    @Test
+    fun contrastOnlySelectionCreatesVideoEdit() {
+        val edits = buildNexoStoryVideoEdits(
+            durationMs = 12_000L,
+            startMs = 0L,
+            endMs = 12_000L,
+            sourceWidth = 1920,
+            sourceHeight = 1080,
+            contrast = -0.25f
+        )
+        assertEquals(-0.25f, edits?.contrast)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsBrightnessOutsideMedia3Range() {
+        buildNexoStoryVideoEdits(
+            durationMs = 12_000L,
+            startMs = 0L,
+            endMs = 12_000L,
+            sourceWidth = 1920,
+            sourceHeight = 1080,
+            brightness = 1.1f
+        )
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsNonFiniteContrast() {
+        buildNexoStoryVideoEdits(
+            durationMs = 12_000L,
+            startMs = 0L,
+            endMs = 12_000L,
+            sourceWidth = 1920,
+            sourceHeight = 1080,
+            contrast = Float.NaN
+        )
+    }
 }
