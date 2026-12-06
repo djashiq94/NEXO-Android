@@ -1268,3 +1268,12 @@ Checked the latest four runs after Build #771:
 - The upload method still rethrows `CancellationException`, attempts object rollback where applicable, and always removes its cache temp file in `finally`. No Story table, RPC, visibility, signed-URL, or retention behavior changed.
 - Source commit: `81014094ce8e120a1c26ff45513c60bf7e7cd1f5`.
 - **Verification:** post-commit source read confirmed checks on both sides of every source read, checks around the resumable transfer, preserved signature/size validation, cancellation rollback and temp-file cleanup. No build/test execution is claimed. Thumbnail generation remains gated by the absence of a Story media-processing pipeline/thumbnail schema.
+
+### 6 December 2026 — Idempotent text-message retries
+
+- Added `draftClientMessageBody` alongside the draft's `client_message_id`. A first send assigns a key to the trimmed body; a failed retry of the unchanged body keeps the same key; changing the draft causes the next send to rotate to a fresh key before calling the RPC.
+- Added `textSendErrorMessage` and a visible Retry control for failed direct text sends. Retry calls the same `sendDraftMessage()` path as the send icon, preserving the body and key. A changed draft clears the prior retry error. Successful sends clear the body/key association and generate the next draft key.
+- Kept edit and reply operations on their existing endpoints and their existing general error presentation; the new idempotency behavior applies only to direct text sends through `nexo_messaging_send_text`.
+- Extracted pure `resolveNexoDraftMessageSendKey` rules and added four JVM tests for unchanged-body reuse, changed-body key rotation, first-send assignment and retry after rotation.
+- Source commits: `db00bf5cb51fb12c6b4b857a792b835117614b2a` (key helper) and `ae1a68147bf28482a695060df9abf3a9c85d7736` (ChatScreen composer integration). Test commit: `3ef06e1ab58bfe3325d263c98214c695a0c3587b`.
+- **Verification:** post-commit source review confirmed a single shared send helper, the same captured key used by the RPC and Retry button, key rotation only when the body changes, state reset on success, and four committed JVM tests. Tests have not been executed; no Android build or device message-delivery acceptance is claimed.
