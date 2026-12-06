@@ -7,7 +7,7 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source implementation commit: `7508343f4658827b9e74f65614d2c9b332977c53` (added retryable group-management data loading and cancellation-safe membership/invitation actions; fresh build/test verification pending).
+- Latest source implementation commit: `24460986538edc1076b73c75e0ee1bef844b03dc` (added incoming message-request user reporting via the existing authenticated RPC; Compose tests committed in `51dbb124a4e0efffca15f2e990888fe76d9b575e`; fresh build/test verification pending).
 - Latest attempted Android Actions build: Build #1303, run `47603449672`, for `81b887cbbf606eb10be0009700849c9d6bf366a5`; failed before runner allocation (`runner_id=0`, no runner name, zero steps), so no compilation or tests ran. The preceding call-history and screen-share diagnostic commits also remain uncompiled in current CI.
 - Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates comment reactions, comment media, cursor pagination, moderation and story sharing; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
@@ -466,6 +466,7 @@ Work chronologically through these phases. Existing implementation is checked on
 - [ ] Add permission-aware location pins/sharing and safe previews.
   - [ ] Requires explicit, expiring location payload storage and member-authorized RPCs; no matching live location schema exists.
 - [ ] Complete message request spam controls, reporting, filtering and per-user privacy preferences.
+  - [x] Add a Report action to incoming message requests using the existing authenticated user-only messaging report RPC; include the server-allowlisted reasons, optional 2,000-character details, request-sender attribution and an in-dialog retryable failure state. Two Compose regression tests cover user-only submission and retry.
 - [ ] Audit and complete true end-to-end encryption if the product requires it; prove client cryptography/key verification/rotation/recovery before making security claims.
 - [ ] Review and enable Supabase Auth leaked-password protection after a separate signup/password-update regression plan; it is currently reported disabled by Supabase Security Advisor. Do not change Auth configuration without verifying the impact and required recovery path.
   - [x] Complete read-only Android/live-Supabase encryption audit and scaffold `docs/E2EE_ARCHITECTURE.md`; identify existing schema/RPC groundwork, default-deny access, missing client protocol, key verification/rotation/recovery and encrypted attachment pipeline.
@@ -1169,3 +1170,13 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 - Separated read errors from upload/save/policy/member/invitation action errors. Propagated CancellationException through reload and each group-management action; working flags still reset in finally.
 - Source commits: `519152338714aa8a25b00e432ef6c7631345da34`, `1e114044b45fb731bf507641d3e8a3909078c84`, and `7508343f4658827b9e74f65614d2c9b332977c53`.
 - **Verification:** post-commit static source checks confirmed the retry path, separate error states, friend-fetch error propagation, cancellation handlers and existing create/edit/manage actions. No Gradle/JVM/Compose test or APK build has run for this change.
+
+### 6 December 2026 — Incoming message-request user reporting
+
+- Added a Report action on incoming pending message requests. The dialog uses the same eight server-allowlisted reasons as message reporting, supports optional details up to 2,000 characters, and identifies the request sender as the reported user.
+- Reused the existing `MessagingRepository.submitMessageReport` / `nexo_messaging_submit_report` path. The report is deliberately user-only (`p_message_id = NULL`, `p_reported_user_id = request.requesterId`); it does not fabricate or attach a message ID.
+- Read-only inspection of the live function definition confirmed that it requires an authenticated active reporter, validates the reason allowlist and details length, rejects self-reporting, checks the reported profile exists, inserts only into `message_reports`, uses an empty `search_path`, and grants function execution to `authenticated` (plus database owner/service role). A separate live catalog check confirmed RLS is enabled on `message_reports`; the app continues to submit through the RPC rather than direct table writes.
+- Added a separate in-dialog report error state so a failed submission can be retried without closing the dialog or losing the selected reason. Coroutine cancellation is rethrown, and submit controls remain disabled during the request.
+- Added two Compose UI test methods: user-only report fields are asserted (`message_id` null, reported user equal to the incoming requester), and a simulated first-attempt failure remains visible in the dialog before the second attempt succeeds.
+- Source commits: `f404a5d4d0c122529045fa4187f744404b1663a2`, `24460986538edc1076b73c75e0ee1bef844b03dc`, `dadbce7e37e6f4cab09f1e29ac42290fa901f94e` and `51dbb124a4e0efffca15f2e990888fe76d9b575e`.
+- **Verification:** post-commit source inspection confirmed the user-only RPC parameters, reason allowlist, details cap, cancellation handling and success/error UI. The two Compose tests are committed but not executed. No Gradle/JVM/Compose suite or APK build is claimed.
