@@ -10,6 +10,9 @@ import io.github.jan.supabase.storage.Storage
 import io.github.jan.supabase.realtime.Realtime
 import io.github.jan.supabase.functions.Functions
 import io.ktor.client.engine.cio.CIO
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.decodeFromString
@@ -129,7 +132,17 @@ object NexoSupabase {
         activeSlotId = slotId
         preferences.edit().putString(ACTIVE_SLOT_KEY, slotId).apply()
         activeClient = createClient(slotId)
-        runCatching { oldClient?.close() }
+        if (oldClient != null) {
+            withContext(NonCancellable) {
+                try {
+                    oldClient.close()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // The newly activated client remains authoritative if old-client cleanup fails.
+                }
+            }
+        }
     }
 
     private fun createClient(slotId: String): SupabaseClient {
