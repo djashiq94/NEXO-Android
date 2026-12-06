@@ -73,6 +73,7 @@ import io.github.jan.supabase.realtime.broadcastFlow
 import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.realtime
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
@@ -1382,7 +1383,7 @@ fun ChatScreen(
                         "Attachment could not be sent. Please try again."
                     )
                 } finally {
-                    withContext(Dispatchers.IO) { tempUploadFile?.delete() }
+                    withContext(NonCancellable + Dispatchers.IO) { tempUploadFile?.delete() }
                     isUploadingAttachment = false
                 }
             }
@@ -1451,7 +1452,7 @@ fun ChatScreen(
                 } catch (e: Exception) {
                     errorMessage = safeError(e.message, "Media could not be added.")
                 } finally {
-                    withContext(Dispatchers.IO) { tempAlbumFile?.delete() }
+                    withContext(NonCancellable + Dispatchers.IO) { tempAlbumFile?.delete() }
                     isUploadingAlbumItem = false
                 }
             }
