@@ -147,6 +147,10 @@ object StoriesRepository {
         val normalizedOverlay = photoEdits?.overlayContent?.trim()?.takeIf { it.isNotBlank() }
         val rotationDegrees = photoEdits?.rotationDegrees ?: 0
         val cropMode = photoEdits?.cropMode ?: "original"
+        val photoFilter = photoEdits?.filter ?: "original"
+        require(photoFilter in setOf("original", "monochrome", "invert")) {
+            "Choose a supported Story photo effect."
+        }
         require(videoEdits == null || storyType == "video") {
             "Video edits can only be applied to MP4 Story media."
         }
@@ -171,7 +175,7 @@ object StoriesRepository {
             }
         }
         val needsImageEdit = storyType == "image" &&
-            (normalizedOverlay != null || rotationDegrees != 0 || cropMode != "original")
+            (normalizedOverlay != null || rotationDegrees != 0 || cropMode != "original" || photoFilter != "original")
 
         val temp = File.createTempFile("nexo_story_", ".upload", context.cacheDir)
         var overlayTemp: File? = null
@@ -248,7 +252,8 @@ object StoriesRepository {
                         outputFile = overlayTemp!!,
                         overlayContent = normalizedOverlay,
                         rotationDegrees = rotationDegrees,
-                        cropMode = cropMode
+                        cropMode = cropMode,
+                        filter = photoFilter
                     )
                 }
                 coroutineContext.ensureActive()
