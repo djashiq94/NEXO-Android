@@ -309,6 +309,23 @@ fun ChannelsScreen(onOpenChannel: (String, String) -> Unit) {
 }
 
 @Composable
+internal fun NexoChannelPublisherActionButton(
+    isPublisher: Boolean,
+    enabled: Boolean,
+    onRemovePublisher: () -> Unit,
+    onPromote: () -> Unit
+) {
+    NexoTextButton(
+        enabled = enabled,
+        onClick = {
+            if (isPublisher) onRemovePublisher() else onPromote()
+        }
+    ) {
+        Text(if (isPublisher) "Remove" else "Promote")
+    }
+}
+
+@Composable
 private fun ChannelPublishersDialog(
     channelId: String,
     channelTitle: String,
@@ -407,18 +424,14 @@ private fun ChannelPublishersDialog(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
-                                    NexoTextButton(
+                                    NexoChannelPublisherActionButton(
+                                        isPublisher = member.memberRole == "admin",
                                         enabled = workingUserId == null,
-                                        onClick = {
-                                            if (member.memberRole == "admin") {
-                                                memberToDemote = member
-                                            } else {
-                                                updatePublisherAccess(member, shouldPromote = true)
-                                            }
+                                        onRemovePublisher = { memberToDemote = member },
+                                        onPromote = {
+                                            updatePublisherAccess(member, shouldPromote = true)
                                         }
-                                    ) {
-                                        Text(if (member.memberRole == "admin") "Remove" else "Promote")
-                                    }
+                                    )
                                 }
                             }
                         }

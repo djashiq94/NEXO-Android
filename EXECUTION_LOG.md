@@ -1590,3 +1590,9 @@ Checked the latest four runs after Build #771:
 - Changed the Channels publisher manager so removing an existing publisher first opens `NexoConfirmationDialog`; the warning identifies the member and channel. Promote remains a direct action.
 - Extracted publisher-role updates into a single guarded request path. The manager and confirmation actions lock while the RPC runs; after success the parent channel list and publisher list refresh. Cancellation propagates and ordinary failures are shown in the manager without leaving a stale confirmation open.
 - **Verification:** source is committed; there is no channel-specific Compose suite in the current tree, and current-main Actions continues to fail without steps/log output.
+
+### 6 December 2026 — Test channel publisher action routing
+
+- Extracted `NexoChannelPublisherActionButton` so channel-role actions have a single, testable route: existing publishers request removal confirmation; subscribers are promoted directly.
+- Added three Compose tests covering confirmation-request callback routing, direct promotion, and both actions disabled during an in-flight role update.
+- **Verification:** source and test committed but not run. The prior Actions Build #1483 (run `47627942243`) failed with `steps=null`; no compiler/test output is available.
