@@ -386,6 +386,8 @@ fun NexoStoryCreateDialog(
                         try {
                             onSubmit(selectedMedia, caption.trim(), visibility)
                             onDismiss()
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
                         } catch (e: Exception) {
                             error = e.message ?: "Story could not be shared."
                         } finally {
