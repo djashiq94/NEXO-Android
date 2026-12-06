@@ -1683,3 +1683,9 @@ Checked the latest four runs after Build #771:
 - Added five JVM owner-policy cases and three Compose dialog tests for edit values/audience, busy/failed-save state and explicit delete confirmation/busy state.
 - **Scope:** trim/crop/transcode, generated or user-selected custom thumbnails, licensed audio catalog, creator moderation and persistent draft management remain open because the existing schema/RPC contract does not expose those capabilities. No placeholder storage fields or client-only Reel records were added.
 - **Verification:** source/test files are committed but have not executed; Actions remains unavailable for Gradle/test output.
+
+### 6 December 2026 — Reel management regression assertion correction and CI status
+
+- Updated the edit-dialog busy-state Compose test to assert the actual loading label `Saving…` and that the caption field, audience selector and Cancel action are disabled while saving.
+- Reconciled README's latest source commit to `e3d87cafecd6dedef2295212ce240e4f098a5518` and latest Actions Build #1493 (`47634443995`).
+- Build #1493 failed within two seconds and returned `steps=null`; no Gradle, compiler or test output was produced. Current-main verification remains pending.
