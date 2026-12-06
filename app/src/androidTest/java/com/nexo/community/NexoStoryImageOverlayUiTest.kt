@@ -3,6 +3,7 @@ package com.nexo.community
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import androidx.exifinterface.media.ExifInterface
 import android.net.Uri
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -28,6 +29,8 @@ class NexoStoryImageOverlayUiTest {
     fun imageOverlayEditorUpdatesTextAndEmojiStickerSelection() {
         var text = ""
         var sticker: String? = null
+        var rotation = 0
+        var cropMode = "original"
         composeRule.setContent {
             NexoTheme(darkMode = false) {
                 NexoStoryOverlayEditor(
@@ -36,21 +39,52 @@ class NexoStoryImageOverlayUiTest {
                     onOverlayTextChange = { text = it },
                     selectedSticker = sticker,
                     onStickerChange = { sticker = it },
-                    rotationDegrees = 0,
-                    onRotate = {},
-                    cropMode = "original",
-                    onCropModeChange = {}
+                    rotationDegrees = rotation,
+                    onRotate = { rotation = (rotation + 90) % 360 },
+                    cropMode = cropMode,
+                    onCropModeChange = { cropMode = it }
                 )
             }
         }
         composeRule.onNodeWithText("Overlay text").assertIsDisplayed().performTextInput("A good day")
         composeRule.onNodeWithText("🎉").performClick()
+        composeRule.onNodeWithText("Rotate 90° · 0°").performClick()
+        composeRule.onNodeWithText("Square").performClick()
         composeRule.runOnIdle {
             assertEquals("A good day", text)
             assertEquals("🎉", sticker)
+            assertEquals(90, rotation)
+            assertEquals("square", cropMode)
         }
         composeRule.onNodeWithText("🎉").assertIsSelected()
         composeRule.onNodeWithText("🎉 A good day").assertIsDisplayed()
+        composeRule.onNodeWithText("Rotate 90° · 90°").assertIsDisplayed()
+        composeRule.onNodeWithText("Square").assertIsSelected()
+    }
+
+    @Test
+    fun sourceExifOrientationIsAppliedBeforePhotoCropOrOverlay() {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val source = File(context.cacheDir, "nexo-story-exif-source.jpg")
+        val output = File(context.cacheDir, "nexo-story-exif-output.jpg")
+        val original = Bitmap.createBitmap(320, 480, Bitmap.Config.ARGB_8888)
+        original.eraseColor(Color.rgb(56, 96, 136))
+        FileOutputStream(source).use { stream ->
+            assertTrue(original.compress(Bitmap.CompressFormat.JPEG, 92, stream))
+        }
+        original.recycle()
+        ExifInterface(source.absolutePath).apply {
+            setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_ROTATE_90.toString())
+            saveAttributes()
+        }
+
+        renderNexoStoryImageOverlay(source, output, overlayContent = null)
+        val decoded = BitmapFactory.decodeFile(output.absolutePath)
+        assertEquals(480, decoded.width)
+        assertEquals(320, decoded.height)
+        decoded.recycle()
+        source.delete()
+        output.delete()
     }
 
     @Test

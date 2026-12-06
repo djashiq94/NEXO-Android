@@ -1436,3 +1436,9 @@ Checked the latest four runs after Build #771:
 - The upload derivative applies rotation, center-crop and optional text/sticker overlay in one bitmap pass, then validates and uploads the resulting JPEG. The original source remains unchanged; videos reject photo-only edit parameters.
 - Added JVM tests for crop preset ratios/allowlisting, edit-request validation and an Android bitmap geometry test for rotation plus square crop.
 - **Verification:** implementation and tests are committed as source only; they have not executed. Current-main GitHub Actions has not produced usable compiler/test logs.
+
+### 6 December 2026 — Normalize camera EXIF orientation during Story editing
+
+- Added the stable AndroidX ExifInterface dependency and now applies source EXIF rotation before the user's 90° rotation, crop and overlay. The derivative is written with the visual orientation baked into pixels rather than depending on viewer-side EXIF handling.
+- Extended the editor Compose test to exercise rotation/crop controls and the Android bitmap suite to prove a rotated EXIF source produces correctly oriented output dimensions. Updated float assertions to use explicit tolerances.
+- **Verification:** source/tests committed; GitHub Actions Build #1460 (run `47624217266`) failed within seconds with no step records. Test execution remains pending.

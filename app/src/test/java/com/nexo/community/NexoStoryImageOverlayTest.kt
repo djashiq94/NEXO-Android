@@ -39,9 +39,9 @@ class NexoStoryImageOverlayTest {
     @Test
     fun cropPresetsExposeOnlySupportedAspectRatios() {
         assertEquals(null, nexoStoryCropAspectRatio("original"))
-        assertEquals(1f, nexoStoryCropAspectRatio("square"))
-        assertEquals(9f / 16f, nexoStoryCropAspectRatio("portrait"))
-        assertEquals(16f / 9f, nexoStoryCropAspectRatio("landscape"))
+        assertEquals(1f, nexoStoryCropAspectRatio("square")!!, 0.0001f)
+        assertEquals(9f / 16f, nexoStoryCropAspectRatio("portrait")!!, 0.0001f)
+        assertEquals(16f / 9f, nexoStoryCropAspectRatio("landscape")!!, 0.0001f)
     }
 
     @Test(expected = IllegalArgumentException::class)

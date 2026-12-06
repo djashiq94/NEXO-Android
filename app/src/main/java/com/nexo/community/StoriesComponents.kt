@@ -382,7 +382,7 @@ internal fun NexoStoryOverlayEditor(
             }
         }
         Text(
-            "The overlay is saved into the photo. Your original picker image is not changed.",
+            "Your photo edits are saved into the uploaded copy. The original picker image is not changed.",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

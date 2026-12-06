@@ -7,6 +7,7 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import androidx.exifinterface.media.ExifInterface
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.roundToInt
@@ -83,12 +84,15 @@ internal fun renderNexoStoryImageOverlay(
     }
     if (bitmap !== decoded) decoded.recycle()
 
+    val exifRotation = runCatching { ExifInterface(sourceFile.absolutePath).rotationDegrees }
+        .getOrDefault(0)
+    val totalRotation = (exifRotation + rotationDegrees) % 360
     var workingBitmap = bitmap
     try {
-        if (rotationDegrees != 0) {
+        if (totalRotation != 0) {
             val rotated = Bitmap.createBitmap(
                 workingBitmap, 0, 0, workingBitmap.width, workingBitmap.height,
-                Matrix().apply { postRotate(rotationDegrees.toFloat()) }, true
+                Matrix().apply { postRotate(totalRotation.toFloat()) }, true
             )
             if (rotated !== workingBitmap && workingBitmap !== bitmap) workingBitmap.recycle()
             workingBitmap = rotated
