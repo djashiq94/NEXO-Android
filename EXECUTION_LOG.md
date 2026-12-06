@@ -764,3 +764,18 @@ Checked the latest four runs after Build #771:
 - Build #1254 / run `47553604274` was triggered by chat media loading/retry source commit `194d73520c495a8b3eb18d213ec5d41104e7b93f`.
 - Both build jobs failed before runner allocation. Their job records report `runner_id=0`, an empty runner name and zero steps.
 - Neither change reached checkout, Gradle, Kotlin compilation, JVM/Compose tests or APK assembly. These results indicate the continuing hosted-runner allocation blocker, not a source-code compilation result.
+
+
+### 6 December 2026 — Chat album and shared-media recovery
+
+- Added dialog-scoped loading errors and retry actions for conversation albums, album items and the shared-media gallery. Each retry repeats the existing repository query, prevents overlapping loads, preserves cancellation propagation and no longer relies on the global chat error banner for these fetch failures.
+- Kept any successfully loaded shared media visible when a later page or attachment batch fails, and exposed a retry above the partial results. Initial failures now show a distinct retryable error rather than appearing as an empty gallery.
+- Replaced the message-image signed-URL loading spinner with the shared accessible media placeholder. Existing attachment authorization, signed-URL retrieval, file-opening behavior and upload flows remain unchanged.
+- Source commit: `fb822089027519fb84c7ebe9a273241c67b0f209`.
+- **Verification:** source-level review only. Build #1255 did not reach checkout or Gradle; JVM, Compose, APK and device verification remain pending.
+
+### Actions runner status — Build #1255
+
+- Build #1255 / run `47600089177` was triggered by Chat album/shared-media recovery commit `fb822089027519fb84c7ebe9a273241c67b0f209`.
+- Job `145926065464` started at `2026-12-06T02:48:30Z` and failed at `2026-12-06T02:48:31Z`. GitHub reports `runner_id=0`, empty runner name, label `ubuntu-latest` and zero steps.
+- No checkout, dependency installation, Gradle, Kotlin compilation, JVM tests, Compose UI tests or APK assembly ran. This remains the hosted-runner allocation blocker, not a source compilation result.
