@@ -7,6 +7,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.put
+import kotlinx.coroutines.CancellationException
 
 @Serializable
 data class NexoFriendListMember(
@@ -137,6 +138,8 @@ object FriendsRepository {
                 success = true,
                 friends = friends
             )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoFriendsResult(
                 success = false,
@@ -176,6 +179,8 @@ object FriendsRepository {
                 success = true,
                 friends = members
             )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoFriendsResult(
                 success = false,
@@ -204,6 +209,8 @@ object FriendsRepository {
                 friends = friends
             )
 
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoFriendsResult(
                 success = false,
