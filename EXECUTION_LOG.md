@@ -1041,3 +1041,12 @@ Checked the latest four runs after Build #771:
 - No database, RLS, storage policy, repository contract, navigation destination or call/messaging behavior changed.
 - Source commit: `32089f5b9351fc14d5487a1133c1bb45e620276f`.
 - **Verification:** a post-commit source re-read confirmed the shared two-pane breakpoint/gutter helpers, both pane contents, compact filter chips, invitation accept/decline calls, group management/leave/open actions and notification-driven invitation state remain present. No Gradle/JVM/Compose test or APK build has run for this change; current-main build/device acceptance remains pending.
+
+### 6 December 2026 — Channel Publishers dialog retry and error separation
+
+- Added one reload function for publisher/member reads and reused it for initial loading and manual retry. A failed member query now renders the shared NEXO error/retry state rather than leaving an error label above a misleading empty list.
+- Separated read errors from promote/remove action errors so a failed member mutation remains visible without incorrectly presenting it as a list-fetch failure.
+- Propagated coroutine cancellation from both the reload and publisher mutation paths. The action's working state is still reset in finally; the Done action is disabled while loading or while a mutation is in progress.
+- Bounded the publisher LazyColumn inside the dialog so longer member lists remain scrollable without forcing an unbounded AlertDialog content measurement.
+- Source commits: `b9e2073a8ab97381f7108af30599a34a8cf6223b` and `0232fae5daea1aa2baa92a70f899041a4bef9e7e` (the latter adds the required Compose `heightIn` import for the bounded list).
+- **Verification:** post-commit source review confirms the retry action calls the same member loader, fetch errors are distinct from mutation errors, cancellation is rethrown, and the dialog list is height-bounded. No Gradle/JVM/Compose test or APK build has run for this change.
