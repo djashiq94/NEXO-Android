@@ -53,6 +53,7 @@ internal fun NexoReelTrimEditor(
     startMs: Long,
     endMs: Long,
     enabled: Boolean = true,
+    rangeDescription: String = "Reel trim range",
     onRangeChange: (NexoReelTrimRange) -> Unit
 ) {
     val range = runCatching {
@@ -79,7 +80,7 @@ internal fun NexoReelTrimEditor(
                 }
             },
             modifier = Modifier.fillMaxWidth().semantics {
-                contentDescription = "Reel trim range"
+                contentDescription = rangeDescription
             },
             enabled = enabled,
             valueRange = 0f..durationMs.toFloat()
