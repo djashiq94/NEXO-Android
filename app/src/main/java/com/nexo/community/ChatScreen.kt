@@ -17,6 +17,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -3734,13 +3735,18 @@ fun ChatScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable(enabled = !isSubmittingReport) { reportReason = value }
+                                .selectable(
+                                    selected = reportReason == value,
+                                    enabled = !isSubmittingReport,
+                                    role = Role.RadioButton,
+                                    onClick = { reportReason = value }
+                                )
                                 .padding(vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             RadioButton(
                                 selected = reportReason == value,
-                                onClick = { reportReason = value },
+                                onClick = null,
                                 enabled = !isSubmittingReport
                             )
                             Text(label, style = MaterialTheme.typography.bodyMedium)
@@ -3920,12 +3926,18 @@ fun ChatScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { selectedDisappearingTimerSeconds = option.first },
+                                .selectable(
+                                    selected = selectedDisappearingTimerSeconds == option.first,
+                                    enabled = !isUpdatingDisappearingTimer,
+                                    role = Role.RadioButton,
+                                    onClick = { selectedDisappearingTimerSeconds = option.first }
+                                ),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             RadioButton(
                                 selected = selectedDisappearingTimerSeconds == option.first,
-                                onClick = { selectedDisappearingTimerSeconds = option.first }
+                                onClick = null,
+                                enabled = !isUpdatingDisappearingTimer
                             )
                             Text(option.second)
                         }
@@ -4030,13 +4042,25 @@ fun ChatScreen(
                             color = if (selectedChatTheme == value) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().clickable(enabled = !isUpdatingChatTheme) { selectedChatTheme = value }.padding(horizontal = 10.dp, vertical = NexoSpacing.xs),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .selectable(
+                                        selected = selectedChatTheme == value,
+                                        enabled = !isUpdatingChatTheme,
+                                        role = Role.RadioButton,
+                                        onClick = { selectedChatTheme = value }
+                                    )
+                                    .padding(horizontal = 10.dp, vertical = NexoSpacing.xs),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Surface(modifier = Modifier.size(28.dp), shape = RoundedCornerShape(9.dp), color = if (value == "default") MaterialTheme.colorScheme.primary else preview.first) { }
                                 Spacer(Modifier.width(12.dp))
                                 Text(label, modifier = Modifier.weight(1f))
-                                RadioButton(selected = selectedChatTheme == value, onClick = { selectedChatTheme = value }, enabled = !isUpdatingChatTheme)
+                                RadioButton(
+                                    selected = selectedChatTheme == value,
+                                    onClick = null,
+                                    enabled = !isUpdatingChatTheme
+                                )
                             }
                         }
                     }
