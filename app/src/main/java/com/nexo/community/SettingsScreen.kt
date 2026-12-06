@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -484,18 +485,25 @@ private fun NotificationPreferencesSection() {
     suspend fun loadPreferences() {
         isLoading = true
         errorMessage = null
-        val result = NotificationPreferencesRepository.load()
-        if (result.success) {
-            preferences = result.data
-            result.data?.let {
-                quietStart = it.quietHoursStart?.take(5) ?: "22:00"
-                quietEnd = it.quietHoursEnd?.take(5) ?: "07:00"
-                quietTimezone = it.timezone
+        try {
+            val result = NotificationPreferencesRepository.load()
+            if (result.success && result.data != null) {
+                preferences = result.data
+                result.data.let {
+                    quietStart = it.quietHoursStart?.take(5) ?: "22:00"
+                    quietEnd = it.quietHoursEnd?.take(5) ?: "07:00"
+                    quietTimezone = it.timezone
+                }
+            } else {
+                errorMessage = result.error ?: "Notification preferences could not be loaded."
             }
-        } else {
-            errorMessage = result.error ?: "Notification preferences could not be loaded."
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            errorMessage = "Notification preferences could not be loaded. Please try again."
+        } finally {
+            isLoading = false
         }
-        isLoading = false
     }
 
     LaunchedEffect(Unit) {
@@ -503,15 +511,48 @@ private fun NotificationPreferencesSection() {
     }
 
     fun updatePreference(key: String, enabled: Boolean) {
+        if (isSaving) return
         scope.launch {
             isSaving = true
             errorMessage = null
-            val result = NotificationPreferencesRepository.updateBoolean(key, enabled)
-            if (result.success) {
+            try {
+                val result = NotificationPreferencesRepository.updateBoolean(key, enabled)
+                if (result.success && result.data != null) {
+                    preferences = result.data
+                } else {
+                    errorMessage = result.error ?: "Your change could not be saved."
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                errorMessage = "Your change could not be saved. Please try again."
+            } finally {
+                isSaving = false
+            }
+        }
+    }
+
+    suspend fun updateQuietHours(enabled: Boolean) {
+        if (isSaving) return
+        isSaving = true
+        errorMessage = null
+        try {
+            val result = NotificationPreferencesRepository.updateQuietHours(
+                enabled,
+                quietStart,
+                quietEnd,
+                quietTimezone
+            )
+            if (result.success && result.data != null) {
                 preferences = result.data
             } else {
-                errorMessage = result.error ?: "Your change could not be saved."
+                errorMessage = result.error ?: "Quiet hours could not be saved."
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            errorMessage = "Quiet hours could not be saved. Please try again."
+        } finally {
             isSaving = false
         }
     }
@@ -626,14 +667,7 @@ private fun NotificationPreferencesSection() {
                     checked = current.quietHoursEnabled,
                     enabled = !isSaving,
                     onCheckedChange = { enabled ->
-                        scope.launch {
-                            isSaving = true
-                            errorMessage = null
-                            val result = NotificationPreferencesRepository.updateQuietHours(enabled, quietStart, quietEnd, quietTimezone)
-                            if (result.success) preferences = result.data
-                            else errorMessage = result.error ?: "Quiet hours could not be saved."
-                            isSaving = false
-                        }
+                        scope.launch { updateQuietHours(enabled) }
                     }
                 )
                 if (current.quietHoursEnabled) {
@@ -654,14 +688,7 @@ private fun NotificationPreferencesSection() {
                     NexoTextButton(
                         enabled = !isSaving && quietStart.matches(Regex("^([01]?[0-9]|2[0-3]):[0-5][0-9]$")) && quietEnd.matches(Regex("^([01]?[0-9]|2[0-3]):[0-5][0-9]$")),
                         onClick = {
-                            scope.launch {
-                                isSaving = true
-                                errorMessage = null
-                                val result = NotificationPreferencesRepository.updateQuietHours(true, quietStart, quietEnd, quietTimezone)
-                                if (result.success) preferences = result.data
-                                else errorMessage = result.error ?: "Quiet hours could not be saved."
-                                isSaving = false
-                            }
+                            scope.launch { updateQuietHours(true) }
                         }
                     ) { Text("Save quiet-hours schedule") }
                 }
