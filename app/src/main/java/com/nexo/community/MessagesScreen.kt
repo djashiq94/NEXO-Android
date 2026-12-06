@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
@@ -34,6 +35,10 @@ fun MessagesScreen(
     openConversationId: String? = null,
     onNotificationConversationHandled: () -> Unit = {},
     onOpenConversation: (NexoConversationSummary) -> Unit,
+    onOpenConversationById: (String) -> Unit = {},
+    loadCallHistoryPage: suspend (Int, Int) -> NexoCallHistoryPage = { limit, offset ->
+        CallRepository.loadCallHistory(limit, offset)
+    },
     loadFriendsPage: suspend (Int) -> NexoFriendsResult = { limit ->
         FriendsRepository.loadMyFriends(limit = limit)
     },
@@ -68,8 +73,18 @@ fun MessagesScreen(
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var showArchived by remember { mutableStateOf(false) }
+    var showCallHistory by remember { mutableStateOf(false) }
+    var callHistoryLoading by remember { mutableStateOf(false) }
+    var callHistoryLoadingMore by remember { mutableStateOf(false) }
+    var callHistoryHasMore by remember { mutableStateOf(false) }
+    var callHistoryOffset by remember { mutableIntStateOf(0) }
+    var callHistoryError by remember { mutableStateOf<String?>(null) }
+    var showMissedCallsOnly by remember { mutableStateOf(false) }
+    val callHistoryItems = remember { mutableStateListOf<NexoCallHistoryItem>() }
+    val currentUserId = remember { MessagingRepository.currentUserId() }
     val scope = rememberCoroutineScope()
     val pageSize = 30
+    val callHistoryPageSize = 30
 
     suspend fun loadInboxPage(reset: Boolean) {
         if (reset) {
@@ -143,6 +158,46 @@ fun MessagesScreen(
 
     suspend fun refreshInbox() {
         loadInboxPage(reset = true)
+    }
+
+    fun loadCallHistory(reset: Boolean) {
+        if (reset && callHistoryLoading) return
+        if (!reset && (callHistoryLoadingMore || !callHistoryHasMore)) return
+        val requestedOffset = if (reset) 0 else callHistoryOffset
+        if (reset) {
+            callHistoryLoading = true
+        } else {
+            callHistoryLoadingMore = true
+        }
+        callHistoryError = null
+        scope.launch {
+            try {
+                val result = loadCallHistoryPage(callHistoryPageSize + 1, requestedOffset)
+                if (result.success) {
+                    if (reset) callHistoryItems.clear()
+                    val existingIds = callHistoryItems.map { it.call.id }.toSet()
+                    callHistoryItems.addAll(
+                        result.items.filterNot { it.call.id in existingIds }
+                    )
+                    callHistoryOffset = requestedOffset + result.items.size
+                    callHistoryHasMore = result.hasMore
+                } else {
+                    callHistoryError = result.error ?: "Call history could not be loaded."
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                callHistoryError = exception.message
+                    ?: "Call history could not be loaded. Please try again."
+            } finally {
+                if (reset) callHistoryLoading = false
+                else callHistoryLoadingMore = false
+            }
+        }
+    }
+
+    LaunchedEffect(showCallHistory) {
+        if (showCallHistory) loadCallHistory(reset = true)
     }
 
     LaunchedEffect(Unit) {
@@ -244,6 +299,12 @@ fun MessagesScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+            IconButton(
+                onClick = { showCallHistory = true },
+                enabled = !callHistoryLoading
+            ) {
+                Icon(Icons.Default.Call, contentDescription = "Call history")
             }
             IconButton(
                 onClick = { scope.launch { refreshInbox() } },
@@ -509,4 +570,151 @@ fun MessagesScreen(
             }
         }
     }
+
+    if (showCallHistory) {
+        val visibleCallHistory = callHistoryItems.filter { item ->
+            !showMissedCallsOnly || (
+                item.call.status == "missed" &&
+                    item.participant.status == "missed" &&
+                    item.call.initiatedBy != currentUserId
+                )
+        }
+        AlertDialog(
+            onDismissRequest = { showCallHistory = false },
+            title = { Text("Call history") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
+                        FilterChip(
+                            selected = !showMissedCallsOnly,
+                            onClick = { showMissedCallsOnly = false },
+                            label = { Text("All") }
+                        )
+                        FilterChip(
+                            selected = showMissedCallsOnly,
+                            onClick = { showMissedCallsOnly = true },
+                            label = { Text("Missed") }
+                        )
+                        Spacer(Modifier.weight(1f))
+                        TextButton(
+                            onClick = { loadCallHistory(reset = true) },
+                            enabled = !callHistoryLoading
+                        ) { Text("Refresh") }
+                    }
+                    when {
+                        callHistoryLoading && callHistoryItems.isEmpty() -> NexoLoadingState(
+                            message = "Loading call history…",
+                            modifier = Modifier.height(120.dp)
+                        )
+                        callHistoryError != null && callHistoryItems.isEmpty() -> NexoErrorState(
+                            message = callHistoryError ?: "Call history could not be loaded.",
+                            onRetry = { loadCallHistory(reset = true) },
+                            modifier = Modifier.heightIn(min = 100.dp)
+                        )
+                        visibleCallHistory.isEmpty() -> Text(
+                            if (showMissedCallsOnly) "No missed calls yet."
+                            else "Your recent calls will appear here.",
+                            modifier = Modifier.padding(vertical = NexoSpacing.lg),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        else -> {
+                            LazyColumn(modifier = Modifier.heightIn(max = 390.dp)) {
+                                items(visibleCallHistory, key = { it.call.id }) { item ->
+                                    val isOutgoing = item.call.initiatedBy == currentUserId
+                                    val isMissed = item.call.status == "missed" &&
+                                        item.participant.status == "missed" && !isOutgoing
+                                    val statusLabel = when {
+                                        isMissed -> "Missed call"
+                                        item.participant.status == "declined" -> "Declined"
+                                        item.call.status == "cancelled" -> "Cancelled"
+                                        isOutgoing -> "Outgoing call"
+                                        else -> "Incoming call"
+                                    }
+                                    val conversationName = conversations.firstOrNull {
+                                        it.conversationId == item.call.conversationId
+                                    }?.otherUserName ?: "Conversation"
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                onOpenConversationById(item.call.conversationId)
+                                                showCallHistory = false
+                                            }
+                                            .padding(vertical = NexoSpacing.sm),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Call,
+                                            contentDescription = null,
+                                            tint = if (isMissed) MaterialTheme.colorScheme.error
+                                            else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Spacer(Modifier.width(NexoSpacing.sm))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                conversationName,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1
+                                            )
+                                            Text(
+                                                "$statusLabel · ${if (item.call.callType == "video") "Video" else "Audio"}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = if (isMissed) MaterialTheme.colorScheme.error
+                                                else MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            Text(
+                                                formatCallHistoryTime(item.call.createdAt),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        TextButton(onClick = {
+                                            onOpenConversationById(item.call.conversationId)
+                                            showCallHistory = false
+                                        }) { Text("Chat") }
+                                    }
+                                    NexoDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                }
+                                if (callHistoryError != null) {
+                                    item(key = "call_history_error") {
+                                        NexoErrorState(
+                                            message = callHistoryError ?: "More calls could not be loaded.",
+                                            onRetry = { loadCallHistory(reset = false) }
+                                        )
+                                    }
+                                } else if (callHistoryHasMore) {
+                                    item(key = "call_history_more") {
+                                        NexoTextButton(
+                                            onClick = { loadCallHistory(reset = false) },
+                                            enabled = !callHistoryLoadingMore
+                                        ) {
+                                            if (callHistoryLoadingMore) {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(16.dp),
+                                                    strokeWidth = 2.dp
+                                                )
+                                            } else {
+                                                Text("Load more calls")
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showCallHistory = false }) { Text("Close") }
+            }
+        )
+    }
 }
+
+private fun formatCallHistoryTime(value: String): String =
+    runCatching {
+        java.time.format.DateTimeFormatter
+            .ofPattern("d MMM, h:mm a", java.util.Locale.getDefault())
+            .withZone(java.time.ZoneId.systemDefault())
+            .format(java.time.Instant.parse(value))
+    }.getOrElse { value.take(16).replace('T', ' ') }
