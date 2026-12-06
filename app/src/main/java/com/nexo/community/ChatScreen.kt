@@ -650,6 +650,12 @@ fun ChatScreen(
     var showStickerPicker by remember(conversationId) { mutableStateOf(false) }
     var stickerSearchQuery by remember(conversationId) { mutableStateOf("") }
     var selectedStickerPack by remember(conversationId) { mutableStateOf("All") }
+    var pendingStickerBody by remember(conversationId) { mutableStateOf<String?>(null) }
+    var pendingStickerClientMessageId by remember(conversationId) {
+        mutableStateOf(UUID.randomUUID().toString())
+    }
+    var pendingStickerClientMessageBody by remember(conversationId) { mutableStateOf<String?>(null) }
+    var stickerSendErrorMessage by remember(conversationId) { mutableStateOf<String?>(null) }
 
     var isLoading by remember {
         mutableStateOf(true)
@@ -3123,6 +3129,54 @@ fun ChatScreen(
             }
         }
 
+        fun sendPendingStickerMessage() {
+            val stickerBody = pendingStickerBody ?: return
+            if (isSending || isUploadingAttachment) return
+
+            val key = resolveNexoDraftMessageSendKey(
+                currentClientMessageId = pendingStickerClientMessageId,
+                previousBody = pendingStickerClientMessageBody,
+                nextBody = stickerBody,
+                newClientMessageId = UUID.randomUUID().toString()
+            )
+            pendingStickerClientMessageId = key.clientMessageId
+            pendingStickerClientMessageBody = key.body
+            val clientMessageIdForSend = key.clientMessageId
+
+            scope.launch {
+                isSending = true
+                stickerSendErrorMessage = null
+                errorMessage = null
+                try {
+                    val result = MessagingRepository.sendTextMessage(
+                        conversationId = conversationId,
+                        message = stickerBody,
+                        clientMessageId = clientMessageIdForSend
+                    )
+                    if (result.success) {
+                        publishTyping(false)
+                        pendingStickerBody = null
+                        pendingStickerClientMessageBody = null
+                        pendingStickerClientMessageId = UUID.randomUUID().toString()
+                        stickerSendErrorMessage = null
+                        loadConversation()
+                    } else {
+                        stickerSendErrorMessage = safeError(
+                            result.error,
+                            "Sticker could not be sent. Please try again."
+                        )
+                    }
+                } catch (cancelled: CancellationException) {
+                    stickerSendErrorMessage = "Sticker send was interrupted. Retry to confirm delivery."
+                    throw cancelled
+                } catch (_: Exception) {
+                    stickerSendErrorMessage = "Sticker could not be sent. Please try again."
+                } finally {
+                    isSending = false
+                }
+            }
+        }
+
         if (
             textSendErrorMessage != null &&
             messageDraft.isNotBlank() &&
@@ -3148,6 +3202,33 @@ fun ChatScreen(
                     enabled = !isSending && !isUploadingAttachment
                 ) {
                     Text("Retry")
+                }
+            }
+        }
+
+        if (
+            stickerSendErrorMessage != null &&
+            pendingStickerBody != null &&
+            (!isBroadcastChannel || canPublishChannel)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .padding(horizontal = 14.dp, vertical = NexoSpacing.xs),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stickerSendErrorMessage.orEmpty(),
+                    modifier = Modifier.weight(1f),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+                NexoTextButton(
+                    onClick = { sendPendingStickerMessage() },
+                    enabled = !isSending && !isUploadingAttachment
+                ) {
+                    Text("Retry sticker")
                 }
             }
         }
@@ -3356,33 +3437,14 @@ fun ChatScreen(
                                             showStickerPicker = false
                                             stickerSearchQuery = ""
                                             selectedStickerPack = "All"
-                                            scope.launch {
-                                                isSending = true
-                                                errorMessage = null
-                                                try {
-                                                    val result = MessagingRepository.sendTextMessage(
-                                                        conversationId = conversationId,
-                                                        message = sticker.emoji
-                                                    )
-                                                    if (result.success) {
-                                                        publishTyping(false)
-                                                        loadConversation()
-                                                    } else {
-                                                        errorMessage = safeError(
-                                                            result.error,
-                                                            "Sticker could not be sent. Please try again."
-                                                        )
-                                                    }
-                                                } catch (cancelled: CancellationException) {
-                                                    throw cancelled
-                                                } catch (_: Exception) {
-                                                    errorMessage = "Sticker could not be sent. Please try again."
-                                                } finally {
-                                                    isSending = false
-                                                }
-                                            }
+                                            pendingStickerBody = sticker.emoji
+                                            stickerSendErrorMessage = null
+                                            showStickerPicker = false
+                                            stickerSearchQuery = ""
+                                            selectedStickerPack = "All"
+                                            sendPendingStickerMessage()
                                         },
-                                        enabled = !isSending,
+                                        enabled = !isSending && stickerSendErrorMessage == null,
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
                                     ) {
                                         Text(
