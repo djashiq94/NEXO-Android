@@ -37,6 +37,19 @@ class NexoStoryImageOverlayTest {
     }
 
     @Test
+    fun photoFilterOnlySelectionCreatesAnEdit() {
+        assertEquals(
+            NexoStoryPhotoEdits(null, 0, "original", "monochrome"),
+            buildNexoStoryPhotoEdits("", null, 0, "original", "monochrome")
+        )
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsUnsupportedPhotoFilter() {
+        buildNexoStoryPhotoEdits("", null, 0, "original", "sepia")
+    }
+
+    @Test
     fun cropPresetsExposeOnlySupportedAspectRatios() {
         assertEquals(null, nexoStoryCropAspectRatio("original"))
         assertEquals(1f, nexoStoryCropAspectRatio("square")!!, 0.0001f)
