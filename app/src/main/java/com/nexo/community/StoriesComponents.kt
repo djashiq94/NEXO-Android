@@ -45,7 +45,27 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+internal data class NexoStoryVideoEdits(
+    val durationMs: Long,
+    val range: NexoReelTrimRange
+)
+
+internal fun buildNexoStoryVideoEdits(
+    durationMs: Long,
+    startMs: Long,
+    endMs: Long
+): NexoStoryVideoEdits? {
+    val range = validateNexoReelTrimRange(durationMs, startMs, endMs)
+    return if (isNexoReelTrimRequired(durationMs, range)) {
+        NexoStoryVideoEdits(durationMs, range)
+    } else {
+        null
+    }
+}
 
 @Composable
 fun NexoStoriesStrip(
@@ -405,7 +425,7 @@ internal fun NexoStoryOverlayEditor(
 @Composable
 fun NexoStoryCreateDialog(
     onDismiss: () -> Unit,
-    onSubmit: suspend (Uri?, String, String, NexoStoryPhotoEdits?) -> Unit
+    onSubmit: suspend (Uri?, String, String, NexoStoryPhotoEdits?, NexoStoryVideoEdits?) -> Unit
 ) {
     val context = LocalContext.current
     var caption by remember { mutableStateOf("") }
@@ -418,15 +438,20 @@ fun NexoStoryCreateDialog(
     var audienceExpanded by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var videoInfo by remember { mutableStateOf<NexoReelSourceInfo?>(null) }
+    var inspectingVideo by remember { mutableStateOf(false) }
+    var videoTrimStartMs by remember { mutableLongStateOf(0L) }
+    var videoTrimEndMs by remember { mutableLongStateOf(0L) }
     val scope = rememberCoroutineScope()
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         selectedMedia = uri
-        val isImage = uri?.let {
-            runCatching { context.contentResolver.getType(it)?.lowercase()?.startsWith("image/") == true }
-                .getOrDefault(false)
-        } == true
+        videoInfo = null
+        videoTrimStartMs = 0L
+        videoTrimEndMs = 0L
+        val mimeType = uri?.let { runCatching { context.contentResolver.getType(it)?.lowercase() }.getOrNull() }
+        val isImage = mimeType?.startsWith("image/") == true
         if (!isImage) {
             overlayText = ""
             selectedSticker = null
@@ -434,6 +459,26 @@ fun NexoStoryCreateDialog(
             cropMode = "original"
         }
         error = null
+        if (uri != null && mimeType == "video/mp4") {
+            inspectingVideo = true
+            scope.launch {
+                try {
+                    val info = withContext(Dispatchers.IO) {
+                        inspectNexoReelSource(context, uri)
+                    }
+                    videoInfo = info
+                    videoTrimEndMs = info.durationMs
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (exception: Exception) {
+                    error = exception.message ?: "The selected video could not be inspected."
+                } finally {
+                    inspectingVideo = false
+                }
+            }
+        } else {
+            inspectingVideo = false
+        }
     }
 
     AlertDialog(
@@ -481,11 +526,41 @@ fun NexoStoryCreateDialog(
                             cropMode = cropMode,
                             onCropModeChange = { cropMode = it }
                         )
+                    } else if (selectedMimeType == "video/mp4") {
+                        when {
+                            inspectingVideo -> NexoLoadingState(
+                                message = "Inspecting Story video…",
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            videoInfo != null -> {
+                                Text(
+                                    "Video selected · 25 MB maximum.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                NexoReelTrimEditor(
+                                    durationMs = videoInfo!!.durationMs,
+                                    startMs = videoTrimStartMs,
+                                    endMs = videoTrimEndMs,
+                                    enabled = !saving,
+                                    rangeDescription = "Story video trim range",
+                                    onRangeChange = { range ->
+                                        videoTrimStartMs = range.startMs
+                                        videoTrimEndMs = range.endMs
+                                    }
+                                )
+                            }
+                            else -> Text(
+                                "The selected video could not be inspected. Choose it again to retry.",
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
                     } else {
                         Text(
-                            "Video selected · 25 MB maximum. Photo text overlays and stickers are available for still photos.",
+                            "Choose a supported JPEG, PNG, WebP image or MP4 video.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.error
                         )
                     }
                 }
@@ -531,7 +606,8 @@ fun NexoStoryCreateDialog(
         },
         confirmButton = {
             NexoTextButton(
-                enabled = !saving && (selectedMedia != null || caption.isNotBlank()),
+                enabled = !saving && !inspectingVideo && (selectedMedia != null || caption.isNotBlank()) &&
+                    (selectedMedia == null || context.contentResolver.getType(selectedMedia)?.lowercase()?.let { it.startsWith("image/") || (it == "video/mp4" && videoInfo != null) } == true),
                 onClick = {
                     scope.launch {
                         saving = true
@@ -543,7 +619,14 @@ fun NexoStoryCreateDialog(
                                 visibility,
                                 if (selectedMedia != null) buildNexoStoryPhotoEdits(
                                     overlayText, selectedSticker, rotationDegrees, cropMode
-                                ) else null
+                                ) else null,
+                                videoInfo?.let { info ->
+                                    buildNexoStoryVideoEdits(
+                                        info.durationMs,
+                                        videoTrimStartMs,
+                                        videoTrimEndMs
+                                    )
+                                }
                             )
                             onDismiss()
                         } catch (cancelled: CancellationException) {
