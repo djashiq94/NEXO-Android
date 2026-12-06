@@ -591,6 +591,9 @@ fun ChatScreen(
     var isTypingBroadcastActive by remember(conversationId) {
         mutableStateOf(false)
     }
+    var typingBroadcastState by remember(conversationId) {
+        mutableStateOf(NexoTypingBroadcastState())
+    }
     var typingStopJob by remember(conversationId) {
         mutableStateOf<Job?>(null)
     }
@@ -1872,6 +1875,7 @@ fun ChatScreen(
                 )
                 NexoDiagnostics.actionResult(typingTraceId, "subscribed")
                 typingChannel = channel
+                typingBroadcastState = typingBroadcastState.onChannelReady(true)
                 awaitCancellation()
             } catch (e: CancellationException) {
                 NexoDiagnostics.cancelExpected(
@@ -1915,6 +1919,7 @@ fun ChatScreen(
                 }
                 collector.cancel()
                 typingChannel = null
+                typingBroadcastState = typingBroadcastState.onChannelReady(false)
                 isTypingBroadcastActive = false
                 typingUsers.clear()
                 try {
@@ -1952,7 +1957,8 @@ fun ChatScreen(
 
     fun publishTyping(isTyping: Boolean) {
         if (isBroadcastChannel) return
-        val myUserId = currentUserId ?: return
+        typingBroadcastState = typingBroadcastState.onDraftChanged(isTyping)
+        val myUserId = currentUserId ?: MessagingRepository.currentUserId() ?: return
         val channel = typingChannel ?: return
         typingStopJob?.cancel()
 
@@ -2026,6 +2032,17 @@ fun ChatScreen(
                     // Typing is best-effort and must not interrupt messaging.
                 }
             }
+        }
+    }
+
+    LaunchedEffect(
+        conversationId,
+        isBroadcastChannel,
+        currentUserId,
+        typingBroadcastState.shouldBroadcast
+    ) {
+        if (!isBroadcastChannel && typingBroadcastState.shouldBroadcast && typingChannel != null) {
+            publishTyping(true)
         }
     }
 

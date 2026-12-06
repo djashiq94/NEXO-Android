@@ -521,6 +521,7 @@ Work chronologically through these phases. Existing implementation is checked on
 
 - [x] Implement direct and group conversations, inbox pagination/search, archive/unread and message requests.
 - [x] Implement realtime message and membership updates, typing indicators, online presence and last-seen display.
+  - [x] Preserve local typing intent before private Realtime subscription and replay it on initial channel readiness/reconnect; stop replay after the draft is cleared. Add JVM state-transition coverage for startup race, clear-before-connect and reconnect.
 - [x] Implement sent/delivered/read receipt records and read-receipt privacy settings.
 - [x] Implement message reactions, reply/quote, forwarding, text edit, delete modes, pin and star.
 - [x] Implement photo/video/document attachments, private signed URLs, voice recording/playback and shared conversation albums.

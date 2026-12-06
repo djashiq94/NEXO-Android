@@ -1653,3 +1653,11 @@ Checked the latest four runs after Build #771:
 - Updated the README source baseline to `be7b1542af4092cbfc2855d8ed26c1ce18839a5e`, which includes the corrected Reel MP4 signature validation and cancellation-safe Reel file reader.
 - Latest Android Actions Build #1490 (run `47633194132`) completed as failure; the single `build` job returned `steps=null`. No checkout/build/test step ran, and no Kotlin compiler evidence is available.
 - Current-main JVM/Compose and APK verification remain pending a functioning runner or Codespaces execution.
+
+### 6 December 2026 — Typing indicator startup and reconnect reliability
+
+- Fixed the missed-first-event race in Chat: typing intent is now recorded even before the private typing channel is available, then replayed once the authenticated channel is ready.
+- Preserved a still-nonblank draft's typing intent across channel teardown/reconnect. Emptying the composer clears the intent even while disconnected, so reconnect never announces stale typing.
+- Added `NexoTypingBroadcastState` as a small transport-independent state model and four JVM tests for type-before-subscribe, clear-before-connect, reconnect replay and empty-draft suppression.
+- Kept the existing private topic, member authorization policy, heartbeat cadence, six-second receiver expiry, message send flow and best-effort transport error handling unchanged.
+- **Verification:** source and JVM test committed but not executed. Latest observed Actions Build #1490 (run `47633194132`) failed with `steps=null`; no compiler/test result is available.
