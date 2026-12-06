@@ -74,15 +74,10 @@ fun NexoStoriesStrip(
         }
 
         if (loading && stories.isEmpty()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = NexoSpacing.xs),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                CircularProgressIndicator(modifier = Modifier.size(17.dp), strokeWidth = 2.dp)
-                Spacer(Modifier.width(NexoSpacing.xs))
-                Text("Loading stories…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            NexoLoadingState(
+                message = "Loading stories…",
+                modifier = Modifier.fillMaxWidth()
+            )
         } else {
             LazyRow(
                 modifier = Modifier.fillMaxWidth(),

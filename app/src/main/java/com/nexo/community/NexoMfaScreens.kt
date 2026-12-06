@@ -150,7 +150,10 @@ fun NexoMfaSettingsSection() {
             )
 
             if (loading) {
-                CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                NexoLoadingState(
+                    message = "Loading authenticator settings…",
+                    modifier = Modifier.fillMaxWidth()
+                )
             } else if (verifiedFactors.isNotEmpty()) {
                 Text(
                     "Authenticator protection is enabled",
@@ -508,7 +511,11 @@ fun NexoDeviceSecuritySection() {
 
             Text("Active login sessions", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             if (loading) {
-                CircularProgressIndicator(modifier = Modifier.size(22.dp))
+                NexoListRowSkeleton(description = "Loading active login sessions")
+                NexoListRowSkeleton(
+                    description = "Loading another active session",
+                    avatarSize = 36.dp
+                )
             } else if (sessions.isEmpty()) {
                 Text("No active login sessions were returned.")
             } else {
@@ -547,7 +554,11 @@ fun NexoDeviceSecuritySection() {
 
             Text("Registered notification devices", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             if (loading) {
-                CircularProgressIndicator(modifier = Modifier.size(22.dp))
+                NexoListRowSkeleton(description = "Loading registered notification devices")
+                NexoListRowSkeleton(
+                    description = "Loading another registered device",
+                    avatarSize = 36.dp
+                )
             } else if (devices.isEmpty()) {
                 Text("No registered notification devices.")
             } else {
