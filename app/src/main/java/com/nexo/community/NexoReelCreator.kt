@@ -41,7 +41,6 @@ import kotlinx.coroutines.ensureActive
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.File
-import kotlin.coroutines.resumeWith
 
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
@@ -102,30 +101,6 @@ internal data class NexoReelSourceInfo(
     val durationMs: Long,
     val fileName: String
 )
-
-internal fun validateNexoReelTrimRange(
-    durationMs: Long,
-    startMs: Long,
-    endMs: Long
-): NexoReelTrimRange {
-    require(durationMs >= NEXO_REEL_MIN_TRIM_DURATION_MS) {
-        "The selected video is too short to trim."
-    }
-    require(startMs >= 0L && endMs <= durationMs && endMs - startMs >= NEXO_REEL_MIN_TRIM_DURATION_MS) {
-        "Choose a video segment that is at least one second long."
-    }
-    return NexoReelTrimRange(startMs, endMs)
-}
-
-internal fun isNexoReelTrimRequired(durationMs: Long, range: NexoReelTrimRange): Boolean =
-    range.startMs > 0L || range.endMs < durationMs
-
-internal fun formatNexoReelTimestamp(timeMs: Long): String {
-    val totalSeconds = (timeMs.coerceAtLeast(0L) / 1000L)
-    val minutes = totalSeconds / 60L
-    val seconds = totalSeconds % 60L
-    return "%02d:%02d".format(java.util.Locale.ROOT, minutes, seconds)
-}
 
 internal fun inspectNexoReelSource(context: Context, uri: Uri): NexoReelSourceInfo {
     val resolver = context.contentResolver

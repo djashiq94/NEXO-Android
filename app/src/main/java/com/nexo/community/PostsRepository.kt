@@ -131,7 +131,6 @@ data class NexoPostCommentPage(
 )
 
 @Serializable
-@Serializable
 data class NexoContentModerationReport(
     @SerialName("report_id") val reportId: String,
     @SerialName("reporter_id") val reporterId: String,
@@ -731,7 +730,7 @@ object PostsRepository {
                 require(NexoCommentMediaRules.isSupportedMimeType(item.mimeType)) {
                     "Choose a JPG, PNG, WebP, GIF or MP4 file."
                 }
-                require(NexoCommentMediaRules.hasValidFileSignature(
+                require(NexoMediaFileRules.hasValidSignature(
                     item.mimeType,
                     item.bytes.copyOfRange(0, minOf(item.bytes.size, 12))
                 )) {

@@ -2301,7 +2301,7 @@ fun LivePostCard(
                             val result = onComment(body, replyTarget?.commentId, uploads)
                             if (result.isSuccess) {
                                 commentDraft = ""
-                                selectedCommentMedia = null
+                                selectedCommentMedia = emptyList()
                                 replyingToComment = null
                                 commentNextCursorCreatedAt = null
                                 commentNextCursorId = null
@@ -2332,7 +2332,7 @@ fun LivePostCard(
                     onClick = {
                         commentDialog = false
                         replyingToComment = null
-                        selectedCommentMedia = null
+                        selectedCommentMedia = emptyList()
                     },
                     enabled = !submittingComment
                 ) { Text("Close") }

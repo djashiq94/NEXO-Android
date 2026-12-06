@@ -14,7 +14,7 @@ import kotlin.math.roundToInt
 
 private val NEXO_STORY_STICKERS = setOf("✨", "🎉", "❤️", "🌈", "🔥", "😂")
 
-internal data class NexoStoryPhotoEdits(
+data class NexoStoryPhotoEdits(
     val overlayContent: String?,
     val rotationDegrees: Int,
     val cropMode: String
