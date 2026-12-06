@@ -1669,3 +1669,8 @@ Checked the latest four runs after Build #771:
 - Added `NexoRealtimeReconnectState` and four JVM tests covering initial join, rejoin reconciliation, repeated disconnected states and failed initial joins.
 - Kept channel names, authorization policies, message RPCs, receipt privacy and the SDK's built-in reconnect behavior unchanged.
 - **Verification:** source and tests are committed but not executed. Android Actions Build #1491 (run `47633466478`, prior source `21e0d1ac0d2d9a9b173a722910fba95a6eb3ec1f`) failed with `steps=null`; current-main compilation and test execution remain pending.
+
+### 6 December 2026 — Current source and runner status
+
+- Reconciled the README's latest implementation pointer to `c9a6c09236626e9c4cff389c78b8bbfd0a6ea5e2`, including conversation/receipt reconciliation and typing heartbeat pause/replay on Realtime channel rejoin.
+- Android Actions Build #1492 (run `47634047645`) failed within four seconds; its single `build` job returned `steps=null`. No checkout, Gradle, compiler or test output was supplied. Current-main build/test remains unverified.
