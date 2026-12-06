@@ -82,4 +82,30 @@ class NexoStoryVideoEditTest {
     fun rejectsInvalidSourceDimensions() {
         buildNexoStoryVideoCrop(0, 1080, 0, "square")
     }
+
+    @Test
+    fun filterOnlySelectionCreatesVideoEditWithoutTrimOrCrop() {
+        val edits = buildNexoStoryVideoEdits(
+            durationMs = 12_000L,
+            startMs = 0L,
+            endMs = 12_000L,
+            sourceWidth = 1920,
+            sourceHeight = 1080,
+            filter = "monochrome"
+        )
+        assertEquals("monochrome", edits?.filter)
+        assertEquals("original", edits?.cropMode)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsUnsupportedVideoFilter() {
+        buildNexoStoryVideoEdits(
+            durationMs = 12_000L,
+            startMs = 0L,
+            endMs = 12_000L,
+            sourceWidth = 1920,
+            sourceHeight = 1080,
+            filter = "unknown"
+        )
+    }
 }
