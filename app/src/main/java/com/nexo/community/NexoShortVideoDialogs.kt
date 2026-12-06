@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedTextField
@@ -348,7 +347,7 @@ internal fun NexoShortVideoCommentsDialog(
                     }
                 }
             ) {
-                if (isSending) CircularProgressIndicator(Modifier.height(18.dp), strokeWidth = 2.dp)
+                if (isSending) NexoInlineProgressIndicator(description = "Sending video", size = 18.dp)
                 else Text("Send")
             }
         },
@@ -576,7 +575,7 @@ internal fun NexoShortVideoShareDialog(
                     }
                 }
             ) {
-                if (isSending) CircularProgressIndicator(Modifier.height(18.dp), strokeWidth = 2.dp)
+                if (isSending) NexoInlineProgressIndicator(description = if (mode == "chat") "Sharing video to conversation" else "Reposting video", size = 18.dp)
                 else Text(if (mode == "chat") "Send" else "Repost")
             }
         },
@@ -675,7 +674,7 @@ internal fun NexoShortVideoReportDialog(
                     }
                 }
             ) {
-                if (isSending) CircularProgressIndicator(Modifier.height(18.dp), strokeWidth = 2.dp)
+                if (isSending) NexoInlineProgressIndicator(description = "Submitting video report", size = 18.dp)
                 else Text("Submit report")
             }
         },
@@ -786,7 +785,7 @@ internal fun NexoCommentReportDialog(
                     }
                 }
             ) {
-                if (isSending) CircularProgressIndicator(Modifier.height(18.dp), strokeWidth = 2.dp)
+                if (isSending) NexoInlineProgressIndicator(description = "Submitting report", size = 18.dp)
                 else Text(if (statusMessage != null) "Close" else "Submit report")
             }
         },

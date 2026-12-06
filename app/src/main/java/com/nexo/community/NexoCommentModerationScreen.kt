@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -265,7 +264,7 @@ internal fun NexoCommentModerationDialog(
                                                     enabled = processingReportId == null
                                                 ) {
                                                     if (processingReportId == report.reportId) {
-                                                        CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                                                        NexoInlineProgressIndicator(description = "Opening report review", size = 14.dp)
                                                     } else Text("Review")
                                                 }
                                             }

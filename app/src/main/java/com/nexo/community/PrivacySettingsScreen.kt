@@ -16,7 +16,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
@@ -538,10 +537,7 @@ fun PrivacySettingsScreen(
                                 enabled = member.restrictedUserId !in unrestrictingMemberIds
                             ) {
                                 if (member.restrictedUserId in unrestrictingMemberIds) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.height(18.dp),
-                                        strokeWidth = 2.dp
-                                    )
+                                    NexoInlineProgressIndicator(description = "Removing member restriction", size = 18.dp)
                                 } else Text("Unrestrict")
                             }
                         }
@@ -613,10 +609,7 @@ fun PrivacySettingsScreen(
                                     enabled = member.blockedUserId !in unblockingMemberIds
                                 ) {
                                     if (member.blockedUserId in unblockingMemberIds) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.height(18.dp),
-                                            strokeWidth = 2.dp
-                                        )
+                                        NexoInlineProgressIndicator(description = "Unblocking member", size = 18.dp)
                                     } else {
                                         Text("Unblock")
                                     }

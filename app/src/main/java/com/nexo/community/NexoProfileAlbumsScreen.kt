@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -725,7 +724,7 @@ fun NexoProfileAlbumsScreen(
                         }
                     }
                 ) {
-                    if (savingAlbum) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    if (savingAlbum) NexoInlineProgressIndicator(description = if (editingAlbum == null) "Creating photo album" else "Saving photo album", size = 16.dp)
                     else Text(if (editingAlbum == null) "Create" else "Save")
                 }
             },

@@ -397,6 +397,7 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Replace the Stories strip's custom loading row with the shared loading state; use shared loading and accessible list-row skeletons for MFA factor, active-session and registered-device reads.
   - [x] Add a compact shared `NexoInlineProgressIndicator` with a spoken progress description for in-place actions; use it for Discover friend-request and relationship updates and add a Compose accessibility regression test.
 - [x] Replace raw in-place spinners in Chat (search/send/attachment/report/timer/theme), Messages (report/call-history pagination) and Settings (logout/app update) with accessible shared progress indicators; retain full-screen/list loading patterns where appropriate.
+- [x] Reuse the shared accessible progress component for feed story/repost/share, comment edit/submit/delete and attachment preparation; use shared full-width loading for share destinations/comments; migrate member restrict/unblock, report review, album save and short-video send/share/repost/report actions.
 - [ ] Extend the shared loading/empty/error/retry/confirmation/Snackbar patterns to every remaining screen and verify cancel/loading states.
 - [ ] Add accessibility semantics, touch target, focus order, dynamic text scaling and contrast checks to the shared component system.
   - [x] Add accessible progress semantics/descriptions to list/post skeletons and media loading placeholders; add a shared icon-only action requiring a description and enforcing a 48dp minimum target.

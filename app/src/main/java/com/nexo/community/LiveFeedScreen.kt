@@ -1671,7 +1671,7 @@ fun LivePostCard(
                         }
                     }
                 ) {
-                    if (storySharing) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    if (storySharing) NexoInlineProgressIndicator(description = "Sharing story", size = 16.dp)
                     else Text("Share story")
                 }
             },
@@ -1764,7 +1764,7 @@ fun LivePostCard(
                         }
                     }
                 ) {
-                    if (reposting) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    if (reposting) NexoInlineProgressIndicator(description = "Reposting to feed", size = 16.dp)
                     else Text("Share")
                 }
             },
@@ -1782,7 +1782,7 @@ fun LivePostCard(
                 Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
                     Text("The original post is shared by reference. Its audience and privacy settings still apply.")
                     if (shareLoading) {
-                        CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
+                        NexoLoadingState(message = "Loading conversations…", modifier = Modifier.fillMaxWidth())
                     }
                     if (shareError != null) {
                         Text(shareError.orEmpty(), color = MaterialTheme.colorScheme.error)
@@ -1825,7 +1825,7 @@ fun LivePostCard(
                                     )
                                 }
                                 if (sharingToConversation == destination.conversationId) {
-                                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                    NexoInlineProgressIndicator(description = "Sharing post to conversation", size = 18.dp)
                                 }
                             }
                         }
@@ -1915,7 +1915,7 @@ fun LivePostCard(
                         }
                     }
                 ) {
-                    if (savingEdit) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    if (savingEdit) NexoInlineProgressIndicator(description = "Saving post edit", size = 16.dp)
                     else Text("Save changes")
                 }
             },
@@ -1941,9 +1941,10 @@ fun LivePostCard(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     when {
-                        commentsLoading && comments.isEmpty() -> Box(Modifier.fillMaxWidth().padding(14.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator()
-                        }
+                        commentsLoading && comments.isEmpty() -> NexoLoadingState(
+                            message = "Loading comments…",
+                            modifier = Modifier.fillMaxWidth()
+                        )
                         commentsError != null && comments.isEmpty() -> Text(commentsError.orEmpty(), color = MaterialTheme.colorScheme.error)
                         comments.isEmpty() -> Text("No comments yet. Start the conversation.")
                         else -> LazyColumn(
@@ -2053,7 +2054,7 @@ fun LivePostCard(
                                                 enabled = !savingCommentEdit && editingCommentDraft.isNotBlank() &&
                                                     editingCommentDraft.trim() != comment.body
                                             ) {
-                                                if (savingCommentEdit) CircularProgressIndicator(Modifier.size(15.dp), strokeWidth = 2.dp)
+                                                if (savingCommentEdit) NexoInlineProgressIndicator(description = "Saving comment edit", size = 15.dp)
                                                 else Text("Save")
                                             }
                                         }
@@ -2255,7 +2256,7 @@ fun LivePostCard(
                     )
                     if (loadingCommentMedia) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            NexoInlineProgressIndicator(description = "Preparing comment attachment", size = 16.dp)
                             Spacer(Modifier.width(NexoSpacing.xs))
                             Text("Preparing attachment…", style = MaterialTheme.typography.labelSmall)
                         }
@@ -2312,7 +2313,7 @@ fun LivePostCard(
                         }
                     }
                 ) {
-                    if (submittingComment) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    if (submittingComment) NexoInlineProgressIndicator(description = "Submitting comment", size = 16.dp)
                     else Text(if (replyingToComment == null) "Comment" else "Reply")
                 }
             },
@@ -2364,7 +2365,7 @@ fun LivePostCard(
                         }
                     }
                 ) {
-                    if (deletingComment) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    if (deletingComment) NexoInlineProgressIndicator(description = "Deleting comment", size = 16.dp)
                     else Text("Delete")
                 }
             },
@@ -2439,7 +2440,7 @@ private fun HomeConnectionsStrip(
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    NexoInlineProgressIndicator(description = "Loading friends", size = 18.dp)
                     Spacer(Modifier.width(9.dp))
                     Text("Loading friends…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

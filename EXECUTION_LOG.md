@@ -1462,3 +1462,10 @@ Checked the latest four runs after Build #771:
 - Migrated Messages conversation-report submission and call-history pagination, plus Settings logout and APK update-check/download progress, to the shared indicator.
 - Existing request disabling, dialog state, callbacks and upload flows remain unchanged. Full list/feed loading states are intentionally kept as list-level patterns rather than compact action indicators.
 - **Verification:** source committed; existing shared-indicator Compose test is present but neither it nor the current-main build has run. Actions #1462 (run `47624463929`) still failed without usable step output.
+
+### 6 December 2026 — Shared progress rollout across Feed, Privacy, Moderation and media dialogs
+
+- Migrated Home feed story sharing, reposting, conversation sharing, post edit, comment edit/submit/delete, attachment preparation and friend loading to shared progress/loading states.
+- Migrated Privacy restriction removal/unblock, comment-report review, profile album create/save and all short-video send/share/repost/report actions to `NexoInlineProgressIndicator` with task-specific spoken labels.
+- Share-destination and comment-list reads use `NexoLoadingState` rather than local raw spinners. Existing callbacks, busy guards and permission checks remain unchanged.
+- **Verification:** source committed; current-main UI tests and APK build remain unexecuted because Actions jobs are failing before providing steps/logs.
