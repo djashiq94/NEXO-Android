@@ -361,8 +361,9 @@ fun launchNexoRealtimeKitMeeting(
             val localUser = meeting.localUser
             CallDiagnostics.record(
                 "local_media_state",
-                "phase=$phase; audio_enabled=${localUser.audioEnabled}; " +
-                    "video_enabled=${localUser.videoEnabled}; " +
+                "phase=$phase; room_joined=${localUser.roomJoined}; room_state=${localUser.roomState}; " +
+                    "audio_enabled=${localUser.audioEnabled}; audio_track_present=${localUser.audioTrack != null}; " +
+                    "video_enabled=${localUser.videoEnabled}; video_track_present=${localUser.videoTrack != null}; " +
                     "microphone_permission=${localUser.isMicrophonePermissionGranted}; " +
                     "camera_permission=${localUser.isCameraPermissionGranted}"
             )
@@ -414,6 +415,23 @@ fun launchNexoRealtimeKitMeeting(
     // Keep an opaque in-memory set to count remote participants without
     // exporting participant IDs or other identifying values into diagnostics.
     val joinedRemoteParticipantIds = ConcurrentHashMap.newKeySet<String>()
+    fun recordRemoteParticipantMediaSnapshot(participant: RtkRemoteParticipant, phase: String) {
+        runCatching {
+            CallDiagnostics.record(
+                "remote_media_state",
+                "phase=$phase; remote_participant_count=${joinedRemoteParticipantIds.size}; " +
+                    "preset_name=${participant.presetName}; " +
+                    "audio_enabled=${participant.audioEnabled}; audio_track_present=${participant.audioTrack != null}; " +
+                    "video_enabled=${participant.videoEnabled}; video_track_present=${participant.videoTrack != null}"
+            )
+        }.onFailure { error ->
+            CallDiagnostics.record(
+                "remote_media_state_unavailable",
+                "Could not read a remote participant media snapshot at phase=$phase.",
+                error
+            )
+        }
+    }
     uiKit.meeting.addParticipantsEventListener(
         object : RtkParticipantsEventListener {
             override fun onParticipantJoin(participant: RtkRemoteParticipant) {
@@ -422,6 +440,7 @@ fun launchNexoRealtimeKitMeeting(
                     "remote_participant_joined",
                     "remote_participant_count=${joinedRemoteParticipantIds.size}"
                 )
+                recordRemoteParticipantMediaSnapshot(participant, "participant_joined")
             }
 
             override fun onParticipantLeave(participant: RtkRemoteParticipant) {
@@ -434,10 +453,12 @@ fun launchNexoRealtimeKitMeeting(
 
             override fun onAudioUpdate(participant: RtkRemoteParticipant, isEnabled: Boolean) {
                 CallDiagnostics.record("remote_audio_update", "enabled=$isEnabled")
+                recordRemoteParticipantMediaSnapshot(participant, "audio_update")
             }
 
             override fun onVideoUpdate(participant: RtkRemoteParticipant, isEnabled: Boolean) {
                 CallDiagnostics.record("remote_video_update", "enabled=$isEnabled")
+                recordRemoteParticipantMediaSnapshot(participant, "video_update")
             }
 
             override fun onScreenShareUpdate(participant: RtkRemoteParticipant, isEnabled: Boolean) {
