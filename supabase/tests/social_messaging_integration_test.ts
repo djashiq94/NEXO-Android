@@ -893,45 +893,74 @@ Deno.test({
         atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p6sAAAAASUVORK5CYII="),
         (character) => character.charCodeAt(0),
       );
-      const commentMediaPath = `${b.userId}/${friendProfilePostId}/${replyCommentId}/${crypto.randomUUID()}.png`;
-      const uploadCommentMedia = await b.client.storage
-        .from("nexo-comment-media")
-        .upload(commentMediaPath, pngBytes, {
-          contentType: "image/png",
-          upsert: false,
-        });
-      assert(!uploadCommentMedia.error, "Account B could not upload a private image attachment to its comment reply.");
-      ownedCommentMedia.push({ client: b.client, path: commentMediaPath });
+      const commentMediaPaths: string[] = [];
+      const commentAttachmentIds: string[] = [];
+      for (const [index] of Array.from({ length: 4 }).entries()) {
+        const commentMediaPath = `${b.userId}/${friendProfilePostId}/${replyCommentId}/${crypto.randomUUID()}-${index}.png`;
+        const uploadCommentMedia = await b.client.storage
+          .from("nexo-comment-media")
+          .upload(commentMediaPath, pngBytes, {
+            contentType: "image/png",
+            upsert: false,
+          });
+        assert(!uploadCommentMedia.error, `Account B could not upload comment attachment ${index + 1}.`);
+        commentMediaPaths.push(commentMediaPath);
+        ownedCommentMedia.push({ client: b.client, path: commentMediaPath });
 
-      const commentAttachmentId = await rpc<string>(
-        b.client,
-        "nexo_posts_register_comment_attachment",
-        {
-          p_comment_id: replyCommentId,
-          p_storage_path: commentMediaPath,
-          p_file_name: "reply-image.png",
-          p_mime_type: "image/png",
-          p_file_size_bytes: pngBytes.byteLength,
-          p_sort_order: 0,
-        },
-      );
-      assert(Boolean(commentAttachmentId), "The uploaded comment media metadata was not registered.");
+        const commentAttachmentId = await rpc<string>(
+          b.client,
+          "nexo_posts_register_comment_attachment",
+          {
+            p_comment_id: replyCommentId,
+            p_storage_path: commentMediaPath,
+            p_file_name: `reply-image-${index + 1}.png`,
+            p_mime_type: "image/png",
+            p_file_size_bytes: pngBytes.byteLength,
+            p_sort_order: index,
+          },
+        );
+        assert(Boolean(commentAttachmentId), `Comment attachment ${index + 1} was not registered.`);
+        commentAttachmentIds.push(commentAttachmentId);
+      }
+      const commentMediaPath = commentMediaPaths[0];
 
       const visibleCommentMedia = await rpc<Array<{
         attachment_id: string;
         comment_id: string;
         storage_path: string;
         mime_type: string;
+        sort_order: number;
       }>>(
         a.client,
         "nexo_posts_get_comment_attachments",
         { p_comment_ids: [replyCommentId] },
       );
       assert(
-        visibleCommentMedia.length === 1 &&
-          visibleCommentMedia[0].attachment_id === commentAttachmentId &&
-          visibleCommentMedia[0].storage_path === commentMediaPath,
-        "The accepted friend could not read the authorized comment media metadata.",
+        visibleCommentMedia.length === 4 &&
+          commentAttachmentIds.every((id) =>
+            visibleCommentMedia.some((attachment) => attachment.attachment_id === id)
+          ) &&
+          visibleCommentMedia.map((attachment) => attachment.sort_order).sort().join(",") === "0,1,2,3" &&
+          commentMediaPaths.every((path) =>
+            visibleCommentMedia.some((attachment) => attachment.storage_path === path)
+          ),
+        "The accepted friend could not read all four ordered comment media attachments.",
+      );
+
+      const fifthAttachmentAttempt = await b.client.rpc(
+        "nexo_posts_register_comment_attachment",
+        {
+          p_comment_id: replyCommentId,
+          p_storage_path: commentMediaPaths[0],
+          p_file_name: "reply-image-over-limit.png",
+          p_mime_type: "image/png",
+          p_file_size_bytes: pngBytes.byteLength,
+          p_sort_order: 3,
+        },
+      );
+      assert(
+        Boolean(fifthAttachmentAttempt.error),
+        "A comment accepted more than four registered media attachments.",
       );
 
       const signedCommentMedia = await a.client.storage
