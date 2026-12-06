@@ -1350,3 +1350,10 @@ Checked the latest four runs after Build #771:
 - Added nine JVM tests for first-page null cursor, exact tuple preservation, either partial request pair, blank tuple values, missing next cursor when `has_more=true`, exact next-cursor return, final-page optional cursor and incomplete final-page tuple.
 - Source commits: `41e6ef6d7296a591fabd9d22fc540aafce47637e` (pure cursor rules) and `0e0ec7b45dd2f71ec3b29d04e43fff292b405b22` (repository integration). Test commit: `e5153f28cee9f79854a080dc3b654910233d491b`.
 - **Verification:** post-commit static source checks confirmed both request and response validation helpers are used, server ordering remains authoritative, the SQL cursor is the last root tuple, and all nine JVM test methods are present. The JVM tests and live two-account cursor integration test have not been run; no Gradle/APK verification is claimed.
+
+### 6 December 2026 — Messaging Privacy radio accessibility
+
+- Changed the `Everyone`, `Friends only` and `Nobody` audience rows from a clickable parent plus clickable child RadioButton to one parent `selectable` using `Role.RadioButton`; the visual child uses `onClick = null`. This gives the option one accessibility action and a selected-state semantic.
+- Preserved the existing enablement guard (`audienceLoaded && !audienceSaving && !audienceLoading`), repository update action, optimistic selection rollback and save-error display.
+- Source commit: `0f16f9cf81600afc5c35a82f25915ba4aba5d2d3`. Compose test update: `0b69a973c6671a81e5339456bf4c78e3e27b4c08`, adding an assertion for the RadioButton role/click action to the existing message privacy test.
+- **Verification:** post-commit source review confirmed the parent selectable role, non-clickable child RadioButton, unchanged save callback and loading guard. The existing Compose test file now asserts the semantics but has not been executed. No TalkBack device acceptance or APK build is claimed.
