@@ -65,7 +65,7 @@ fun MessagingReadReceiptPrivacySection(
         try {
             val result = loadMessagingPrivacy()
             val setting = result.data
-            if (result.success && setting in setOf("everyone", "friends_only", "nobody")) {
+            if (result.success && setting != null && setting in setOf("everyone", "friends_only", "nobody")) {
                 messageAudience = setting
                 audienceLoaded = true
             } else {
@@ -77,6 +77,31 @@ fun MessagingReadReceiptPrivacySection(
             audienceError = "Messaging privacy preference could not be loaded. Please try again."
         } finally {
             audienceLoading = false
+        }
+    }
+
+    fun changeMessageAudience(next: String) {
+        if (!audienceLoaded || audienceSaving || audienceLoading || next == messageAudience) return
+        val previous = messageAudience
+        messageAudience = next
+        audienceSaving = true
+        audienceError = null
+        scope.launch {
+            try {
+                val result = updateMessagingPrivacy(next)
+                if (!result.success) {
+                    messageAudience = previous
+                    audienceError = result.error
+                        ?: "Messaging privacy preference could not be saved."
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                messageAudience = previous
+                audienceError = "Messaging privacy preference could not be saved. Please try again."
+            } finally {
+                audienceSaving = false
+            }
         }
     }
 
@@ -141,58 +166,14 @@ fun MessagingReadReceiptPrivacySection(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable(enabled = audienceLoaded && !audienceSaving && !audienceLoading) {
-                                val previous = messageAudience
-                                messageAudience = value
-                                audienceSaving = true
-                                audienceError = null
-                                scope.launch {
-                                    try {
-                                        val result = updateMessagingPrivacy(value)
-                                        if (!result.success) {
-                                            messageAudience = previous
-                                            audienceError = result.error
-                                                ?: "Messaging privacy preference could not be saved."
-                                        }
-                                    } catch (cancelled: CancellationException) {
-                                        throw cancelled
-                                    } catch (_: Exception) {
-                                        messageAudience = previous
-                                        audienceError = "Messaging privacy preference could not be saved. Please try again."
-                                    } finally {
-                                        audienceSaving = false
-                                    }
-                                }
+                                changeMessageAudience(value)
                             }
                             .padding(vertical = 3.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(
                             selected = messageAudience == value,
-                            onClick = {
-                                if (audienceLoaded && !audienceSaving && !audienceLoading) {
-                                    val previous = messageAudience
-                                    messageAudience = value
-                                    audienceSaving = true
-                                    audienceError = null
-                                    scope.launch {
-                                        try {
-                                            val result = updateMessagingPrivacy(value)
-                                            if (!result.success) {
-                                                messageAudience = previous
-                                                audienceError = result.error
-                                                    ?: "Messaging privacy preference could not be saved."
-                                            }
-                                        } catch (cancelled: CancellationException) {
-                                            throw cancelled
-                                        } catch (_: Exception) {
-                                            messageAudience = previous
-                                            audienceError = "Messaging privacy preference could not be saved. Please try again."
-                                        } finally {
-                                            audienceSaving = false
-                                        }
-                                    }
-                                }
-                            },
+                            onClick = { changeMessageAudience(value) },
                             enabled = audienceLoaded && !audienceSaving && !audienceLoading
                         )
                         Spacer(Modifier.width(NexoSpacing.xs))
@@ -214,7 +195,7 @@ fun MessagingReadReceiptPrivacySection(
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
 
-            HorizontalDivider()
+            NexoDivider()
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
