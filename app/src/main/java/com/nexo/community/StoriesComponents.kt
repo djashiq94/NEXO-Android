@@ -414,6 +414,9 @@ fun NexoStoryViewerDialog(
     onOpenSharedPost: (String) -> Unit = {},
     onLoadMedia: suspend (String) -> String = { path ->
         StoriesRepository.getSignedMediaUrl(path)
+    },
+    onLoadViewers: suspend (String, Int, Int) -> List<NexoStoryViewer> = { storyId, limit, offset ->
+        StoriesRepository.loadViewers(storyId, limit, offset)
     }
 ) {
     if (stories.isEmpty()) return
@@ -442,9 +445,32 @@ fun NexoStoryViewerDialog(
     var showViewerList by remember(story.storyId) { mutableStateOf(false) }
     var storyViewers by remember(story.storyId) { mutableStateOf<List<NexoStoryViewer>>(emptyList()) }
     var viewerOffset by remember(story.storyId) { mutableIntStateOf(0) }
-    var viewerHasMore by remember(story.storyId) { mutableStateOf(true) }
+    var viewerHasMore by remember(story.storyId) { mutableStateOf(false) }
     var viewerLoading by remember(story.storyId) { mutableStateOf(false) }
     var viewerError by remember(story.storyId) { mutableStateOf<String?>(null) }
+
+    fun loadStoryViewers(loadMore: Boolean) {
+        if (viewerLoading) return
+        val requestedOffset = if (loadMore) viewerOffset else 0
+        viewerLoading = true
+        viewerError = null
+        scope.launch {
+            try {
+                val page = onLoadViewers(story.storyId, 30, requestedOffset)
+                storyViewers = if (loadMore) storyViewers + page else page
+                viewerOffset = requestedOffset + page.size
+                viewerHasMore = page.size == 30
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                viewerError = exception.message
+                    ?.takeIf { it.isNotBlank() }
+                    ?: if (loadMore) "More viewers could not be loaded." else "Viewer list could not be loaded."
+            } finally {
+                viewerLoading = false
+            }
+        }
+    }
 
     LaunchedEffect(story.storyId) {
         try {
@@ -513,22 +539,7 @@ fun NexoStoryViewerDialog(
                             onClick = {
                                 showViewerList = true
                                 if (storyViewers.isEmpty() && !viewerLoading) {
-                                    scope.launch {
-                                        viewerLoading = true
-                                        viewerError = null
-                                        try {
-                                            val page = StoriesRepository.loadViewers(story.storyId, limit = 30, offset = 0)
-                                            storyViewers = page
-                                            viewerOffset = page.size
-                                            viewerHasMore = page.size == 30
-                                        } catch (cancelled: CancellationException) {
-                                            throw cancelled
-                                        } catch (exception: Exception) {
-                                            viewerError = exception.message ?: "Viewer list could not be loaded."
-                                        } finally {
-                                            viewerLoading = false
-                                        }
-                                    }
+                                    loadStoryViewers(loadMore = false)
                                 }
                             },
                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
@@ -818,46 +829,44 @@ fun NexoStoryViewerDialog(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
                 ) {
-                    if (storyViewers.isEmpty() && viewerLoading) {
-                        CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
-                    }
-                    storyViewers.forEach { viewer ->
-                        Text(
-                            viewer.viewerName,
-                            style = MaterialTheme.typography.bodyMedium
+                    when {
+                        viewerLoading && storyViewers.isEmpty() -> NexoLoadingState(
+                            message = "Loading story viewers…",
+                            modifier = Modifier.height(100.dp)
                         )
-                    }
-                    viewerError?.let {
-                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    }
-                    if (viewerHasMore) {
-                        NexoTextButton(
-                            enabled = !viewerLoading,
-                            onClick = {
-                                scope.launch {
-                                    viewerLoading = true
-                                    viewerError = null
-                                    try {
-                                        val page = StoriesRepository.loadViewers(
-                                            story.storyId,
-                                            limit = 30,
-                                            offset = viewerOffset
-                                        )
-                                        storyViewers = storyViewers + page
-                                        viewerOffset += page.size
-                                        viewerHasMore = page.size == 30
-                                    } catch (cancelled: CancellationException) {
-                                        throw cancelled
-                                    } catch (exception: Exception) {
-                                        viewerError = exception.message ?: "More viewers could not be loaded."
-                                    } finally {
-                                        viewerLoading = false
-                                    }
+                        viewerError != null && storyViewers.isEmpty() -> NexoErrorState(
+                            message = viewerError ?: "Viewer list could not be loaded.",
+                            onRetry = { loadStoryViewers(loadMore = false) }
+                        )
+                        storyViewers.isEmpty() -> NexoEmptyState(
+                            title = "No views yet",
+                            message = "Viewers will appear here after someone watches your story."
+                        )
+                        else -> {
+                            if (viewerError != null) {
+                                NexoErrorState(
+                                    message = viewerError ?: "More viewers could not be loaded.",
+                                    onRetry = { loadStoryViewers(loadMore = true) }
+                                )
+                            }
+                            storyViewers.forEach { viewer ->
+                                Text(
+                                    viewer.viewerName,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
+                            if (viewerLoading) {
+                                NexoLoadingState(
+                                    message = "Loading more viewers…",
+                                    modifier = Modifier.height(64.dp)
+                                )
+                            } else if (viewerHasMore && viewerError == null) {
+                                NexoTextButton(
+                                    onClick = { loadStoryViewers(loadMore = true) }
+                                ) {
+                                    Text("Load more")
                                 }
                             }
-                        ) {
-                            if (viewerLoading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                            else Text("Load more")
                         }
                     }
                 }
