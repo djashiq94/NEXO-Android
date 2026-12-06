@@ -7,7 +7,7 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source implementation commit: `9172882d17139f416ee96b919195d26e8d178b97` (made notification-preference loading, boolean saves and quiet-hours updates cancellation-safe; source review only, current-main build/test verification pending).
+- Latest source implementation commit: `88c00e09cc00ad6096a5a3d347942b2d7b15d839` (completed cancellation-safe album and Story create flows; Story cancellation regression test committed in `d08da4b39f11f55b4d907f5edf7e05e02d76331b`; current-main build/test verification pending).
 - Latest attempted Android Actions build: Build #1303, run `47603449672`, for `81b887cbbf606eb10be0009700849c9d6bf366a5`; failed before runner allocation (`runner_id=0`, no runner name, zero steps), so no compilation or tests ran. The preceding call-history and screen-share diagnostic commits also remain uncompiled in current CI.
 - Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates comment reactions, comment media, cursor pagination, moderation and story sharing; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
@@ -362,6 +362,8 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Give the Channel Publishers dialog a cancellation-safe member reload and retry state; keep member-fetch failures separate from promote/remove action failures and prevent a failed fetch from appearing as an empty member list.
   - [x] Make the Group Management dialog's members, pending invitations and friend candidates load as one retryable state; distinguish read failures from action errors, propagate cancellation, and never present a failed friends fetch as an empty invite list.
   - [x] Make Settings notification-preference loads, boolean saves and quiet-hours updates cancellation-safe; share one quiet-hours save path, surface thrown failures, and always clear loading/saving indicators in finally.
+  - [x] Remove cancellation-swallowing `runCatching` wrappers from all eight ProfileAlbumsRepository suspend operations; signed-URL best-effort work also rethrows cancellation. Ensure multi-photo album upload and album create/update dialogs always clean up cached files and reset in-progress state in `finally`.
+  - [x] Propagate cancellation from Story creation submission instead of showing it as a normal publish error; add a Compose regression test that cancellation clears the saving state and permits retry.
   - [x] Gate all group-management data-dependent lists behind the shared load state and retry failed member/friend/invitation reads; disable edit and invitation-policy actions during reload and propagate cancellation through changes.
   - [ ] Extend the shared loading/empty/error/retry/confirmation/Snackbar patterns to every remaining screen and verify cancel/loading states.
 - [ ] Add accessibility semantics, touch target, focus order, dynamic text scaling and contrast checks to the shared component system.
@@ -1220,3 +1222,14 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 - Consolidated quiet-hours enable/disable and schedule save onto the same `updateQuietHours` operation; existing notification fields, validation and repository contracts are unchanged.
 - **Verification:** post-commit source inspection confirmed the shared quiet-hours path, cancellation propagation and loading/saving cleanup. No new test file was added for this screen; no Gradle/JVM/Compose test or APK build has run for this change.
 - Source commit: `9172882d17139f416ee96b919195d26e8d178b97`.
+
+### 6 December 2026 — Profile album and Story creation cancellation safety
+
+- Replaced the eight `runCatching` suspend-operation wrappers in `ProfileAlbumsRepository` with a repository result helper that rethrows `CancellationException` and wraps only ordinary exceptions. This covers album create/update/delete, album and item reads, upload, item removal and ordering.
+- Replaced best-effort signed-URL `runCatching` wrappers with a nullable helper that still propagates cancellation, so a cancelled album screen load is not silently converted into a successful result with missing media URLs.
+- In the upload rollback path, cancellation during item registration now propagates without being swallowed by the ordinary cleanup catch; cleanup errors cannot hide the original registration error. A cancellation during cleanup is also propagated.
+- Made the multi-photo upload flow rethrow cancellation while retaining per-file cache cleanup, an outer error state and an outer `finally` that always resets `isUploading`. The 200-photo limit early return also runs through that `finally`.
+- Made album create/update propagate cancellation, surface unexpected thrown errors and always reset `savingAlbum` in `finally`.
+- Updated Story creation submission to rethrow cancellation rather than displaying it as an ordinary share failure; the `saving` flag still resets in `finally`. Added `NexoStoryCreateUiTest.cancelledStorySubmitClearsSavingAndAllowsRetry`.
+- Source commits: `c228f5106839b12d94d6ec2f9c815d6fa51a7c4f`, `104dd77dd48003402d924f0cbaec0d0a9f7bf042`, `88c00e09cc00ad6096a5a3d347942b2d7b15d839`; Compose test commit: `d08da4b39f11f55b4d907f5edf7e05e02d76331b`.
+- **Verification:** post-commit static source checks confirmed all eight suspend repository operations use the cancellation-aware helper, both signed-URL paths preserve cancellation, cached upload files are cleaned in `finally`, upload/save flags reset in `finally`, and the Story cancellation test is committed. No Gradle/JVM/Compose test or APK build has run for this change.
