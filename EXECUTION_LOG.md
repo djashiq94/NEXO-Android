@@ -1078,3 +1078,12 @@ Checked the latest four runs after Build #771:
 - Added two Compose UI test methods: user-only report fields are asserted (`message_id` null, reported user equal to the incoming requester), and a simulated first-attempt failure remains visible in the dialog before the second attempt succeeds.
 - Source commits: `f404a5d4d0c122529045fa4187f744404b1663a2`, `24460986538edc1076b73c75e0ee1bef844b03dc`, `dadbce7e37e6f4cab09f1e29ac42290fa901f94e` and `51dbb124a4e0efffca15f2e990888fe76d9b575e`.
 - **Verification:** post-commit source inspection confirmed the user-only RPC parameters, reason allowlist, details cap, cancellation handling and success/error UI. The two Compose tests are committed but not executed. No Gradle/JVM/Compose suite or APK build is claimed.
+
+### 6 December 2026 — Confirmed Block & decline for incoming message requests
+
+- Added a separate destructive confirmation before blocking the sender and declining an incoming message request. The confirmation explains that blocking also removes an existing friend/follow connection, matching the existing `nexo_block_user` behavior.
+- Reused the existing request-response and member-block APIs; no schema changes or new RPCs. The operation declines first, then blocks. This order ensures a failed decline prevents any block call. If decline succeeds but the block fails, the request remains declined and the UI explicitly reports the partial result and directs the member to block from the profile.
+- The live database catalog check confirmed both `nexo_messaging_respond_to_message_request(uuid, boolean)` and `nexo_block_user(uuid)` are SECURITY DEFINER functions with an empty search_path and EXECUTE granted to `authenticated` (plus the database owner and service role), not `anon`.
+- Added injectable request-response/block actions and two additional Compose tests for successful decline-then-block ordering and explicit partial-failure messaging. Combined with the two incoming-request report tests, the Messages inbox UI test class now contains seven test methods.
+- Source commits: `f47e61c260b9e3a393d54703be42169a0ad2a572`, `9ba51e2d7275be94a074b8cfb57b684ab93b2a47`, `7cf5b37f556cc13639390a685e8f9882c73ebc8f` and `e513dc5212302a0ae6d3dff904b37f79815d3d44`.
+- **Verification:** post-commit source audit confirms decline is called before block, a declined request prevents the block call when declining fails, and partial completion is surfaced. Live function privileges were inspected read-only. Compose tests are committed but not executed; no Gradle/APK verification is claimed.
