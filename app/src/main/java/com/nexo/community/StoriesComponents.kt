@@ -29,6 +29,9 @@ import androidx.compose.runtime.*
 import kotlinx.coroutines.CancellationException
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -406,6 +409,30 @@ fun NexoStoryCreateDialog(
 }
 
 @Composable
+internal fun NexoStoryReactionButton(
+    label: String,
+    emoji: String,
+    count: Long,
+    selected: Boolean,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    val reactionDescription = if (count > 0L) "$label reaction, $count total" else "$label reaction"
+    TextButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.semantics {
+            contentDescription = reactionDescription
+            stateDescription = if (selected) "Selected" else "Not selected"
+        },
+        contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
+    ) {
+        Text(if (selected) "$emoji✓" else emoji)
+        if (count > 0L) Text(count.toString(), style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
 fun NexoStoryViewerDialog(
     stories: List<NexoStoryRow>,
     currentUserId: String?,
@@ -439,6 +466,7 @@ fun NexoStoryViewerDialog(
         story.lastName?.takeIf { it.isNotBlank() }
     ).joinToString(" ").ifBlank { story.username ?: "NEXO member" }
     var reactionSummary by remember(story.storyId) { mutableStateOf<List<NexoStoryReactionSummary>>(emptyList()) }
+    var reactionSaving by remember(story.storyId) { mutableStateOf(false) }
     var replyDraft by remember(story.storyId) { mutableStateOf("") }
     var storyReplies by remember(story.storyId) { mutableStateOf<List<NexoStoryReply>>(emptyList()) }
     var replySending by remember(story.storyId) { mutableStateOf(false) }
@@ -696,27 +724,42 @@ fun NexoStoryViewerDialog(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        listOf("like" to "👍", "love" to "❤️", "haha" to "😂", "wow" to "😮", "sad" to "😢", "angry" to "😠").forEach { (value, emoji) ->
+                        listOf(
+                            Triple("like", "Like", "👍"),
+                            Triple("love", "Love", "❤️"),
+                            Triple("haha", "Haha", "😂"),
+                            Triple("wow", "Wow", "😮"),
+                            Triple("sad", "Sad", "😢"),
+                            Triple("angry", "Angry", "😠")
+                        ).forEach { (value, label, emoji) ->
                             val selected = reactionSummary.firstOrNull()?.viewerReaction == value
-                            TextButton(
+                            val count = reactionSummary.firstOrNull { it.reaction == value }?.reactionCount ?: 0L
+                            NexoStoryReactionButton(
+                                label = label,
+                                emoji = emoji,
+                                count = count,
+                                selected = selected,
+                                enabled = !reactionSaving,
                                 onClick = {
                                     scope.launch {
+                                        if (reactionSaving) return@launch
+                                        reactionSaving = true
                                         interactionError = null
                                         try {
-                                            reactionSummary = StoriesRepository.setReaction(story.storyId, if (selected) null else value)
+                                            reactionSummary = StoriesRepository.setReaction(
+                                                story.storyId,
+                                                if (selected) null else value
+                                            )
                                         } catch (cancelled: CancellationException) {
                                             throw cancelled
                                         } catch (exception: Exception) {
                                             interactionError = exception.message ?: "Reaction could not be saved."
+                                        } finally {
+                                            reactionSaving = false
                                         }
                                     }
-                                },
-                                contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
-                            ) {
-                                Text(if (selected) "$emoji✓" else emoji)
-                                val count = reactionSummary.firstOrNull { it.reaction == value }?.reactionCount ?: 0L
-                                if (count > 0) Text(count.toString(), style = MaterialTheme.typography.labelSmall)
-                            }
+                                }
+                            )
                         }
                     }
                 }

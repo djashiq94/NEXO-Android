@@ -1367,3 +1367,10 @@ Checked the latest four runs after Build #771:
 - Extracted the Reels playback tap surface into `NexoShortVideoPlaybackSurface`; TalkBack now receives a Button role, the current Playing/Paused state and the correct Pause video/Play video action label. Added a Compose test for the role, state transition and click action.
 - **Verification:** committed source was re-read after the shared loading changes. The new Reels accessibility test and the media-loading UI test are committed but have not executed. GitHub Actions Build #1451 (run `47622678803`) failed within two seconds with no step list or downloadable job log; no build or test result is claimed. The shared design-system migration, accessibility device audit and consolidated acceptance remain open.
 - Commits: `58dba6168500a1b7f06f82c20e9b730c1cd4f570`, `979bc8e9b5a6f3645514fdae546711ee2a9d2237`, `bc3e3e99f7aa423d991fe48351902c05b9b88bb1`, `e3b9a9783bbe52283bf61b16edef3a179d404240`, `0d5a70d33015c95a3e349e8690d6708c7ca9f5fb`.
+
+### 6 December 2026 — Story reaction accessibility and submission guard
+
+- Extracted `NexoStoryReactionButton` and gave each Story reaction a spoken name, aggregate count and Selected/Not selected state description while preserving its visible emoji/count presentation.
+- Serialized a viewer's Story reaction toggles while a selection is being saved; buttons are disabled during the request, coroutine cancellation continues to propagate, and the in-flight state always resets in `finally`.
+- Added Compose regression tests for the accessible reaction name/count/role, selection-state transition, callback and disabled saving state.
+- **Verification:** source/test changes are committed; the Compose tests have not executed. Current-main Gradle/APK verification remains unavailable because Actions Build #1452 (run `47622759410`) failed within three seconds without a step list or downloadable job log. No build/test success is claimed.

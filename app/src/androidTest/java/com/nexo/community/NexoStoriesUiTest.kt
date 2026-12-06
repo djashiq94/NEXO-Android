@@ -5,6 +5,12 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -34,6 +40,64 @@ class NexoStoriesUiTest {
         viewedByMe = false,
         viewCount = 0L
     )
+
+    @Test
+    fun storyReactionExposesNameCountSelectionAndCallback() {
+        var selected = true
+        var taps = 0
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoStoryReactionButton(
+                    label = "Love",
+                    emoji = "❤️",
+                    count = 4L,
+                    selected = selected,
+                    onClick = {
+                        taps += 1
+                        selected = false
+                    }
+                )
+            }
+        }
+
+        val reaction = composeRule.onNodeWithContentDescription("Love reaction, 4 total")
+        reaction.assertIsDisplayed()
+        reaction.assertHasClickAction()
+        reaction.assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+        )
+        reaction.assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Selected")
+        )
+        reaction.performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(1, taps)
+        reaction.assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Not selected")
+        )
+    }
+
+    @Test
+    fun storyReactionCanBeDisabledWhileSaving() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoStoryReactionButton(
+                    label = "Like",
+                    emoji = "👍",
+                    count = 0L,
+                    selected = false,
+                    enabled = false,
+                    onClick = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Like reaction")
+            .assertIsDisplayed()
+            .assertIsNotEnabled()
+    }
 
     @Test
     fun storyMediaFailureCanBeRetried() {
