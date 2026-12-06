@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -1191,7 +1192,10 @@ fun LivePostCard(
                 )
                 Spacer(Modifier.width(10.dp))
                 Column(
-                    Modifier.weight(1f).clickable {
+                    Modifier.weight(1f).clickable(
+                        onClickLabel = "Open ${post.authorName.ifBlank { "NEXO member" }} profile",
+                        role = Role.Button
+                    ) {
                         if (post.authorId.isNotBlank()) onOpenMemberProfile(post.authorId)
                     }
                 ) {
@@ -1388,7 +1392,10 @@ fun LivePostCard(
                                 modifier = Modifier.weight(1f).aspectRatio(1f)
                                     .clip(RoundedCornerShape(8.dp))
                                     .background(MaterialTheme.colorScheme.surfaceVariant)
-                                    .clickable { openPostMedia(media) },
+                                    .clickable(
+                                        onClickLabel = "Open photo ${media.fileName?.takeIf { it.isNotBlank() } ?: "attachment"}",
+                                        role = Role.Button
+                                    ) { openPostMedia(media) },
                                 contentScale = ContentScale.Crop,
                                 loading = {
                                     NexoMediaLoadingPlaceholder(
@@ -1416,7 +1423,10 @@ fun LivePostCard(
                             modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 360.dp)
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .clickable { openPostMedia(media) },
+                                .clickable(
+                                    onClickLabel = "Open photo ${media.fileName?.takeIf { it.isNotBlank() } ?: "attachment"}",
+                                    role = Role.Button
+                                ) { openPostMedia(media) },
                             contentScale = ContentScale.Crop,
                             loading = {
                                 NexoMediaLoadingPlaceholder(
@@ -1435,7 +1445,10 @@ fun LivePostCard(
                             modifier = Modifier.fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .clickable { openPostMedia(media) }
+                                .clickable(
+                                    onClickLabel = "Play video ${media.fileName}",
+                                    role = Role.Button
+                                ) { openPostMedia(media) }
                                 .padding(NexoSpacing.md),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -2439,7 +2452,10 @@ private fun HomeConnectionsStrip(
                         val isOnline = onlineStatuses[friend.userId] == true
 
                         Column(
-                            modifier = Modifier.width(68.dp).clickable {
+                            modifier = Modifier.width(68.dp).clickable(
+                                onClickLabel = "Open $displayName profile",
+                                role = Role.Button
+                            ) {
                                 onOpenMemberProfile(friend.userId)
                             },
                             horizontalAlignment = Alignment.CenterHorizontally
