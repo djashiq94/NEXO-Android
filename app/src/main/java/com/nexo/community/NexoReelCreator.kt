@@ -46,6 +46,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Effects
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Crop
+import androidx.media3.effect.RgbFilter
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.ExportException
@@ -184,7 +185,8 @@ internal suspend fun exportNexoReelClip(
     context: Context,
     sourceUri: Uri,
     range: NexoReelTrimRange,
-    crop: NexoStoryVideoCrop? = null
+    crop: NexoStoryVideoCrop? = null,
+    filter: String = "original"
 ): File = suspendCancellableCoroutine { continuation ->
     val clipping = MediaItem.ClippingConfiguration.Builder()
         .setStartPositionMs(range.startMs)
@@ -195,14 +197,18 @@ internal suspend fun exportNexoReelClip(
         .setUri(sourceUri)
         .setClippingConfiguration(clipping)
         .build()
+    val videoEffects = buildList {
+        if (crop != null) add(Crop(crop.left, crop.right, crop.bottom, crop.top))
+        when (filter) {
+            "original" -> Unit
+            "monochrome" -> add(RgbFilter.createGrayscaleFilter())
+            "invert" -> add(RgbFilter.createInvertedFilter())
+            else -> throw IllegalArgumentException("Choose a supported Story video effect.")
+        }
+    }
     val editedBuilder = EditedMediaItem.Builder(mediaItem)
-    if (crop != null) {
-        editedBuilder.setEffects(
-            Effects(
-                emptyList(),
-                listOf(Crop(crop.left, crop.right, crop.bottom, crop.top))
-            )
-        )
+    if (videoEffects.isNotEmpty()) {
+        editedBuilder.setEffects(Effects(emptyList(), videoEffects))
     }
     val editedMediaItem = editedBuilder.build()
     val outputFile = File.createTempFile("nexo_reel_edit_", ".mp4", context.cacheDir)
