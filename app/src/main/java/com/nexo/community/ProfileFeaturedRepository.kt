@@ -5,6 +5,7 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.storage.storage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -52,6 +53,26 @@ data class NexoFeaturedContent(
 
 object ProfileFeaturedRepository {
 
+    private suspend fun <T> featuredResult(
+        block: suspend () -> T
+    ): Result<T> = try {
+        Result.success(block())
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        Result.failure(error)
+    }
+
+    private suspend fun <T> featuredValueOrNull(
+        block: suspend () -> T
+    ): T? = try {
+        block()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
+
     private fun currentUserId(): String? =
         NexoSupabase.client.auth.currentUserOrNull()?.id
 
@@ -59,21 +80,21 @@ object ProfileFeaturedRepository {
         val bucket = item.mediaBucket?.takeIf { it.isNotBlank() }
         val path = item.mediaPath?.takeIf { it.isNotBlank() }
         val signed = if (bucket != null && path != null) {
-            runCatching {
+            featuredValueOrNull {
                 NexoSupabase.client.storage.from(bucket).createSignedUrl(path, expiresIn = 60.minutes)
-            }.getOrNull()
+            }
         } else null
         return item.copy(mediaUrl = signed)
     }
 
-    suspend fun loadFeatured(memberUserId: String): Result<List<NexoFeaturedContent>> = runCatching {
+    suspend fun loadFeatured(memberUserId: String): Result<List<NexoFeaturedContent>> = featuredResult {
         NexoSupabase.client.postgrest.rpc(
             "nexo_profile_featured_list",
             buildJsonObject { put("p_member_user_id", memberUserId) }
         ).decodeList<NexoFeaturedContent>().map { signMedia(it) }
     }
 
-    suspend fun loadCandidates(): Result<List<NexoFeaturedContent>> = runCatching {
+    suspend fun loadCandidates(): Result<List<NexoFeaturedContent>> = featuredResult {
         val userId = currentUserId() ?: error("Please sign in again.")
         NexoSupabase.client.postgrest.rpc(
             "nexo_profile_featured_candidates",
@@ -81,7 +102,7 @@ object ProfileFeaturedRepository {
         ).decodeList<NexoFeaturedContent>().map { signMedia(it) }
     }
 
-    suspend fun add(itemType: String, sourceId: String): Result<Boolean> = runCatching {
+    suspend fun add(itemType: String, sourceId: String): Result<Boolean> = featuredResult {
         require(currentUserId() != null) { "Please sign in again." }
         require(itemType in setOf("post", "album", "photo") && sourceId.isNotBlank())
         NexoSupabase.client.postgrest.rpc(
@@ -93,7 +114,7 @@ object ProfileFeaturedRepository {
         ).decodeAs<String>().isNotBlank()
     }
 
-    suspend fun remove(featuredId: String): Result<Boolean> = runCatching {
+    suspend fun remove(featuredId: String): Result<Boolean> = featuredResult {
         require(currentUserId() != null) { "Please sign in again." }
         NexoSupabase.client.postgrest.rpc(
             "nexo_profile_featured_remove",
@@ -101,7 +122,7 @@ object ProfileFeaturedRepository {
         ).decodeAs<Boolean>()
     }
 
-    suspend fun reorder(featuredIds: List<String>): Result<Boolean> = runCatching {
+    suspend fun reorder(featuredIds: List<String>): Result<Boolean> = featuredResult {
         require(currentUserId() != null) { "Please sign in again." }
         require(featuredIds.size <= 6 && featuredIds.distinct().size == featuredIds.size)
         NexoSupabase.client.postgrest.rpc(
