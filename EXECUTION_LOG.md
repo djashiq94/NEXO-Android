@@ -1877,3 +1877,9 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - Applied the same bounded retry wrapper to direct-message attachment uploads and conversation-album media uploads. Both retry paths reuse the same private object path and local file; their existing authenticated send/register RPCs and rollback cleanup are unchanged. Together with the PostsRepository helper, this also covers comment-media attachments.
 - Source commit: 4c2aa4a00ed33601925a48047bc1dcb667ca1541.
 - Actions Build #1543 (run 47650546365) completed with job `build` failed, `steps=null` and no job log URL. This provides no compiler or test diagnostics; no speculative source fix or blind retry was made. Current-main Codespaces verification remains pending.
+
+
+### Upload retry test cleanup
+
+- Simplified the five upload retry JVM tests to use direct suspend execution and explicit exception identity assertions rather than nested `runBlocking` calls inside JUnit exception assertions. Behavior under test is unchanged.
+- Source/test commit: 315d2b702ebd2cebffa1f2f2bbb01aa541c69a26. A push workflow lookup returned no workflow run for this test-only commit; no compilation/test result is available.
