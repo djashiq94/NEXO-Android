@@ -883,3 +883,10 @@ Checked the latest four runs after Build #771:
 - Build #1268 / run `47600776725` (source `fea6b241e8011eadbcbc052e37c0940c791d41bc`), job `145928249627`, ran `02:57:08Z`–`02:57:09Z`.
 - Build #1269 / run `47600795642` (UI tests `98f3042126f2594bb88f3ee71b5147f5def94d44`), job `145928310159`, ran `02:57:23Z`–`02:57:24Z`.
 - Every job used `ubuntu-latest` and reported `runner_id=0`, empty runner name and zero steps. None checked out source, ran Gradle/Kotlin compilation, executed JVM/Compose tests or assembled an APK. No test pass is implied.
+
+
+### Discover source review confirmation — 6 December 2026
+
+- Re-read the committed `DiscoverScreen.kt`, `DiscoverRepository.kt` and `NexoDiscoverUiTest.kt` after the multi-file implementation. Confirmed that duplicate cancellation catches were removed, first-search failures suppress the false "No members found" state, pagination failures retain existing rows, and the Load more button does not compete with the retry action.
+- Confirmed both Compose tests and the test-tagged search field are present in `main`. Their execution is still pending because Build #1269 did not allocate a runner.
+- No source change in this confirmation entry.
