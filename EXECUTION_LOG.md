@@ -1647,3 +1647,9 @@ Checked the latest four runs after Build #771:
 - Enforced the existing 25 MiB bound during streaming rather than only after the complete file had been copied into memory. InputStream ownership remains with the caller's `use` block, so it closes on success, size rejection and cancellation.
 - Added JVM tests for ordered byte preservation, early limit rejection and cancellation during a read without attempting another chunk.
 - **Verification:** source and tests are committed but have not executed; current Actions runs still fail before returning compiler/test steps.
+
+### 6 December 2026 — Current source and CI reconciliation
+
+- Updated the README source baseline to `be7b1542af4092cbfc2855d8ed26c1ce18839a5e`, which includes the corrected Reel MP4 signature validation and cancellation-safe Reel file reader.
+- Latest Android Actions Build #1490 (run `47633194132`) completed as failure; the single `build` job returned `steps=null`. No checkout/build/test step ran, and no Kotlin compiler evidence is available.
+- Current-main JVM/Compose and APK verification remain pending a functioning runner or Codespaces execution.
