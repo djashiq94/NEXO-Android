@@ -134,13 +134,21 @@ object CallRepository {
                 CallDiagnostics.record("backend_${action}_rejected", "Server returned a call error: ${payload.error}")
                 NexoCallResult(success = false, error = payload.error)
             } else {
-                // The start/join Edge Function returns a participant token but
-                // does not include a "success" field. Treat the token as the
-                // authoritative acceptance signal and report the omitted flag
-                // accurately instead of logging a misleading success=false.
                 val tokenPresent = !payload.authToken.isNullOrBlank()
-                val accepted = payload.success == true || tokenPresent
+                val accepted = isNexoCallActionAccepted(
+                    action = action,
+                    serverSuccess = payload.success,
+                    tokenPresent = tokenPresent
+                )
                 val serverSuccessFlag = payload.success?.toString() ?: "omitted"
+                val rejectionReason = when {
+                    payload.success == false ->
+                        "The calling service rejected this action."
+                    action == "start" || action == "join" ->
+                        "The calling service did not return a participant token."
+                    else ->
+                        "The calling service did not confirm this action."
+                }
                 NexoDiagnostics.received(
                     diagnosticActionId,
                     "backend_response",
@@ -148,18 +156,19 @@ object CallRepository {
                 )
                 NexoDiagnostics.actionResult(
                     diagnosticActionId,
-                    if (accepted) "succeeded" else "unexpected_response",
+                    if (accepted) "succeeded" else "rejected",
                     "duration_ms=${android.os.SystemClock.elapsedRealtime() - operationStartedAt}"
                 )
                 CallDiagnostics.record(
-                    "backend_${action}_response",
+                    if (accepted) "backend_${action}_response" else "backend_${action}_rejected",
                     "accepted=$accepted; server_success_flag=$serverSuccessFlag; token_present=$tokenPresent; call_type=${payload.callType.orEmpty()}"
                 )
                 NexoCallResult(
                     success = accepted,
                     callId = payload.callId,
                     callType = payload.callType,
-                    authToken = payload.authToken
+                    authToken = payload.authToken?.takeIf { accepted },
+                    error = rejectionReason.takeUnless { accepted }
                 )
             }
         } catch (error: CancellationException) {
