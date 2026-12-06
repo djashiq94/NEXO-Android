@@ -212,6 +212,7 @@ fun OtherUserProfileScreen(
             if (!memberFriendsHasMore) return
             memberFriendsLoadingMore = true
         }
+        memberFriendsError = null
 
         scope.launch {
             try {
