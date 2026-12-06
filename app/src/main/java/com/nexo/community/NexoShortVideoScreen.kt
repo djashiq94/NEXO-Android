@@ -856,6 +856,15 @@ fun NexoProfileReelsSection(
 ) {
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+    val currentUserId = remember(memberUserId, isOwnProfile) {
+        if (isOwnProfile) MessagingRepository.currentUserId() else null
+    }
+    var reelEditTarget by remember(memberUserId) { mutableStateOf<NexoShortVideoItem?>(null) }
+    var reelDeleteTarget by remember(memberUserId) { mutableStateOf<NexoShortVideoItem?>(null) }
+    var savingReelPostId by remember(memberUserId) { mutableStateOf<String?>(null) }
+    var deletingReelPostId by remember(memberUserId) { mutableStateOf<String?>(null) }
+    var reelEditError by remember(memberUserId) { mutableStateOf<String?>(null) }
+    var reelDeleteError by remember(memberUserId) { mutableStateOf<String?>(null) }
     var videos by remember(memberUserId) { mutableStateOf(emptyList<NexoShortVideoItem>()) }
     var isLoading by remember(memberUserId) { mutableStateOf(false) }
     var isLoadingMore by remember(memberUserId) { mutableStateOf(false) }
@@ -1009,6 +1018,21 @@ fun NexoProfileReelsSection(
                                 onComments = { commentsTarget = item },
                                 onShare = { shareTarget = item },
                                 onReport = { reportTarget = item },
+                                canManage = isOwnProfile && canManageNexoReel(
+                                    currentUserId = currentUserId,
+                                    authorId = item.authorId,
+                                    postId = item.postId,
+                                    videoPostId = item.videoPostId,
+                                    sharedPostId = item.sharedPostId
+                                ),
+                                onEdit = {
+                                    reelEditError = null
+                                    reelEditTarget = item
+                                },
+                                onDelete = {
+                                    reelDeleteError = null
+                                    reelDeleteTarget = item
+                                },
                                 modifier = Modifier.fillParentMaxSize()
                             )
                         }
@@ -1049,5 +1073,87 @@ fun NexoProfileReelsSection(
     }
     reportTarget?.let { item ->
         NexoShortVideoReportDialog(item = item, onDismiss = { reportTarget = null })
+    }
+
+    reelEditTarget?.let { item ->
+        NexoReelEditDialog(
+            postId = item.videoPostId,
+            initialCaption = item.content,
+            initialVisibility = item.visibility,
+            isSaving = savingReelPostId == item.videoPostId,
+            errorMessage = reelEditError,
+            onDismiss = { if (savingReelPostId == null) reelEditTarget = null },
+            onSave = { caption, audience ->
+                if (savingReelPostId == null) {
+                    scope.launch {
+                        savingReelPostId = item.videoPostId
+                        reelEditError = null
+                        try {
+                            val result = PostsRepository.updatePost(
+                                postId = item.videoPostId,
+                                content = caption,
+                                visibility = audience
+                            )
+                            if (result.getOrNull() == true) {
+                                videos = videos.map { current ->
+                                    if (current.videoPostId == item.videoPostId) {
+                                        current.copy(content = caption, visibility = audience)
+                                    } else current
+                                }
+                                reelEditTarget = null
+                            } else {
+                                reelEditError = result.exceptionOrNull()?.message
+                                    ?: "The Reel could not be updated. Please try again."
+                            }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            reelEditError = error.message?.takeIf { it.isNotBlank() }
+                                ?: "The Reel could not be updated. Please try again."
+                        } finally {
+                            savingReelPostId = null
+                        }
+                    }
+                }
+            }
+        )
+    }
+
+    reelDeleteTarget?.let { item ->
+        NexoReelDeleteDialog(
+            isDeleting = deletingReelPostId == item.videoPostId,
+            errorMessage = reelDeleteError,
+            onDismiss = { if (deletingReelPostId == null) reelDeleteTarget = null },
+            onConfirm = {
+                if (deletingReelPostId == null) {
+                    scope.launch {
+                        deletingReelPostId = item.videoPostId
+                        reelDeleteError = null
+                        try {
+                            val result = PostsRepository.deletePost(item.videoPostId)
+                            if (result.getOrNull() == true) {
+                                videos = videos.filterNot { current ->
+                                    current.videoPostId == item.videoPostId
+                                }
+                                activeIndex = activeIndex.coerceAtMost(
+                                    videos.lastIndex.coerceAtLeast(0)
+                                )
+                                reelDeleteTarget = null
+                            } else {
+                                reelDeleteError = result.exceptionOrNull()?.message
+                                    ?: "The Reel could not be deleted. Please try again."
+                            }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            reelDeleteError = error.message?.takeIf { it.isNotBlank() }
+                                ?: "The Reel could not be deleted. Please try again."
+                        } finally {
+                            deletingReelPostId = null
+                        }
+                    }
+                }
+            }
+        )
     }
 }

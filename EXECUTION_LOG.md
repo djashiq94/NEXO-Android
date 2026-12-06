@@ -1689,3 +1689,9 @@ Checked the latest four runs after Build #771:
 - Updated the edit-dialog busy-state Compose test to assert the actual loading label `Saving…` and that the caption field, audience selector and Cancel action are disabled while saving.
 - Reconciled README's latest source commit to `e3d87cafecd6dedef2295212ce240e4f098a5518` and latest Actions Build #1493 (`47634443995`).
 - Build #1493 failed within two seconds and returned `steps=null`; no Gradle, compiler or test output was produced. Current-main verification remains pending.
+
+### 6 December 2026 — Owner profile Reels management
+
+- Extended the same owner-only Reel edit/delete actions to the Reels tab on the owner's own profile. The profile component only resolves the current user ID for an own-profile view, then applies the same original-post/attachment match and non-shared-post policy.
+- Caption/audience edits use the existing post-update RPC; deletes require the same explicit confirmation and use the existing post-delete RPC. Other-member profile Reels remain read-only, and shared/reposted rows do not expose management actions.
+- **Verification:** source committed; JVM/Compose suites remain unexecuted while GitHub Actions jobs fail before returning steps.
