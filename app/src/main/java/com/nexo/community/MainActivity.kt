@@ -94,6 +94,7 @@ class MainActivity : AppCompatActivity() {
                     onDismissAccountActionError = { accountActionError.value = null },
                     onNotificationConversationHandled = { notificationConversationId.value = null },
                     onNotificationTabRequestHandled = { notificationTabRequested.value = false },
+                    onCallHistoryRequested = { openCallHistoryRequested.value = true },
                     onCallHistoryRequestHandled = { openCallHistoryRequested.value = false },
                     onContinueAfterVerification = {
                         verificationCompleted.value = false
@@ -251,6 +252,7 @@ private fun NexoApp(
     onDismissAccountActionError: () -> Unit,
     onNotificationConversationHandled: () -> Unit,
     onNotificationTabRequestHandled: () -> Unit,
+    onCallHistoryRequested: () -> Unit,
     onCallHistoryRequestHandled: () -> Unit,
     onContinueAfterVerification: () -> Unit,
     onDismissVerificationError: () -> Unit,
@@ -1281,7 +1283,7 @@ private fun NexoApp(
                                     NotificationsScreen(
                                         onOpenNotification = { notification ->
                                             if (notification.notificationType == "missed_call") {
-                                                openCallHistoryRequested = true
+                                                onCallHistoryRequested()
                                                 selected = Tab.Messages
                                             } else when (notification.targetType) {
                                                 "profile" -> {
