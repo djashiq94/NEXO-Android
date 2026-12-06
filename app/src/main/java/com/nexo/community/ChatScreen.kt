@@ -904,6 +904,8 @@ fun ChatScreen(
                             if (!isCallUiActive && !isBroadcastChannel) {
                                 incomingCall = CallRepository.loadIncomingCall(conversationId)
                             }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
                         } catch (error: Exception) {
                             NexoDiagnostics.record("call_auth_refresh_failed", "source=foreground_resume", error)
                         }
@@ -1910,6 +1912,8 @@ fun ChatScreen(
                     try {
                         channel.broadcast("typing", typingPayloadJson(myUserId, true))
                         NexoDiagnostics.record("typing_broadcast_sent", "is_typing=true; reason=start")
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
                     } catch (error: Exception) {
                         NexoDiagnostics.record("typing_broadcast_failed", "is_typing=true; reason=start", error)
                         // Typing is best-effort and must not interrupt messaging.
@@ -1928,6 +1932,8 @@ fun ChatScreen(
                                 "typing_broadcast_sent",
                                 "is_typing=true; reason=heartbeat"
                             )
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
                         } catch (error: Exception) {
                             NexoDiagnostics.record(
                                 "typing_broadcast_failed",
@@ -1947,6 +1953,8 @@ fun ChatScreen(
                 try {
                     channel.broadcast("typing", typingPayloadJson(myUserId, false))
                     NexoDiagnostics.record("typing_broadcast_sent", "is_typing=false")
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (error: Exception) {
                     NexoDiagnostics.record("typing_broadcast_failed", "is_typing=false", error)
                     // Typing is best-effort and must not interrupt messaging.
@@ -1960,6 +1968,8 @@ fun ChatScreen(
                 try {
                     channel.broadcast("typing", typingPayloadJson(myUserId, false))
                     NexoDiagnostics.record("typing_broadcast_sent", "is_typing=false")
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (error: Exception) {
                     NexoDiagnostics.record("typing_broadcast_failed", "is_typing=false", error)
                     // Typing is best-effort and must not interrupt messaging.
