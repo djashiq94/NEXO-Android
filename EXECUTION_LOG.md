@@ -962,3 +962,20 @@ Checked the latest four runs after Build #771:
 
 - Build #1275 / run `47601338607` was triggered by Chat lifecycle/typing cancellation commit. Job `145930015108` started at `2026-12-06T03:04:03Z` and completed at `03:04:05Z`.
 - GitHub reports `ubuntu-latest`, `runner_id=0`, empty runner name and zero steps. No checkout, Gradle/Kotlin compilation, JVM/Compose tests or APK assembly occurred.
+
+
+### 6 December 2026 — Inbox and notification cancellation/retry recovery
+
+- Added `CancellationException` propagation to the four error boundaries in `NotificationsRepository` (feed, unread count, mark-all-read and shared boolean RPC helper) and all three caught read boundaries in `FriendsRepository` (member friends, member follow lists and current-user friends).
+- Updated the Notifications screen's privacy-filtered actor-photo signing effect to propagate cancellation while preserving initials/icon fallback on ordinary signed-URL errors.
+- Updated the Messages screen inbox loader to propagate cancellation. A failed required `loadMyFriends` call now stops the page before `loadMyConversations` is called, preventing an empty/failed friend list from being passed into a query that could look like a genuinely empty inbox.
+- Added production-default injectable inbox readers and a Compose test that verifies: initial friends read fails -> error is displayed and no conversation query runs -> retry succeeds -> only then is the conversation query run and the genuine empty-inbox state shown.
+- Source commits: `86b3e3e0d0bc66497ee3764fb914f55460dd7e43`, `786929be6ee62e7cba0769946bd1bccc9a17da58`, `88796584b29cc80f1ad9b04028e6ea845f7c854e`, `8e24e57060bc1659b952365748bcb4c6bf7649e0`, `4872677f6543c317a4a6105b504444df3c4a5dad`, `99f3b41a2fa777026a42c7e7dc4f3f5f7dbdc503`; test commit: `a880a1265759f7b025fdd454d39b457e0451b65b`; README update: `979530a6c1acf8d7d066ee4e74852e1cf11013f5`.
+- **Verification:** source-level review only; Compose test has not executed. No successful current-main Gradle or APK build is available.
+
+### Actions runner status — Builds #1276 through #1282
+
+- Build #1276 / run `47601426799`, job `145930292479`, started `2026-12-06T03:05:05Z`; #1277 / run `47601432157`, job `145930307546`, started `03:05:08Z`; #1278 / run `47601438305`, job `145930324228`, started `03:05:12Z`.
+- Build #1279 / run `47601483032`, job `145930457674`, started `03:05:41Z`; #1280 / run `47601487408`, job `145930471170`, started `03:05:43Z`.
+- Build #1281 / run `47601521430`, job `145930581341`, started `03:06:08Z`; #1282 / run `47601531851`, job `145930616322`, started `03:06:15Z`.
+- All seven jobs used `ubuntu-latest` and reported `runner_id=0`, empty runner name and zero steps (completed 1–2 seconds after start). None performed checkout, Gradle/Kotlin compilation, JVM/Compose tests or APK assembly. All remain runner-allocation failures, not source-build results.
