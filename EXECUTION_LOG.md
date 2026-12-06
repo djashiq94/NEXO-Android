@@ -1561,3 +1561,8 @@ Checked the latest four runs after Build #771:
 - The button is disabled while sending or when the reply draft is blank. The existing send/readback callback, cancellation propagation and `finally` reset remain unchanged.
 - Added Compose regression coverage for disabled accessible progress while sending and for the normal enabled Send callback.
 - **Verification:** source/test committed but not executed. The prior Actions Build #1479 (run `47627163276`) failed with `steps=null`; no compiler/test log is available.
+
+### 6 December 2026 — Reconcile Story reply implementation and current CI
+
+- Recorded current source commit `116724851401a13fc3cd7bd22dabd5b95a4e348f` for the extracted private Story-reply send control and its Compose busy/normal-state tests.
+- Latest Actions Build #1480 (run `47627363606`) completed as failure with `steps=null`; there is no compiler/test output, so no build or test result is inferred.
