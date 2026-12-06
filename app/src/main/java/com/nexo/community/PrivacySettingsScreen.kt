@@ -48,19 +48,82 @@ fun PrivacySettingsScreen(
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var successMessage by remember { mutableStateOf<String?>(null) }
     var blockedMembers by remember { mutableStateOf<List<NexoBlockedMember>>(emptyList()) }
-    var blockedMembersLoading by remember { mutableStateOf(true) }
+    var blockedMembersLoading by remember { mutableStateOf(false) }
+    var blockedMembersError by remember { mutableStateOf<String?>(null) }
     var unblockingMemberIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var restrictedMembers by remember { mutableStateOf<List<NexoRestrictedMember>>(emptyList()) }
-    var restrictedMembersLoading by remember { mutableStateOf(true) }
+    var restrictedMembersLoading by remember { mutableStateOf(false) }
+    var restrictedMembersError by remember { mutableStateOf<String?>(null) }
     var unrestrictingMemberIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var customAudienceMembers by remember {
         mutableStateOf<List<NexoCustomFriendAudienceMember>>(emptyList())
     }
     var customAudienceSelectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var customAudienceLoading by remember { mutableStateOf(false) }
+    var customAudienceError by remember { mutableStateOf<String?>(null) }
     var customAudienceLoaded by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
+
+    fun refreshRestrictedMembers() {
+        if (restrictedMembersLoading) return
+        restrictedMembersLoading = true
+        restrictedMembersError = null
+        scope.launch {
+            try {
+                restrictedMembers = ProfileRepository.loadRestrictedUsers()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                restrictedMembersError = exception.message
+                    ?: "Unable to load restricted members."
+            } finally {
+                restrictedMembersLoading = false
+            }
+        }
+    }
+
+    fun refreshBlockedMembers() {
+        if (blockedMembersLoading) return
+        blockedMembersLoading = true
+        blockedMembersError = null
+        scope.launch {
+            try {
+                blockedMembers = ProfileRepository.loadBlockedUsers()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                blockedMembersError = exception.message
+                    ?: "Unable to load blocked members."
+            } finally {
+                blockedMembersLoading = false
+            }
+        }
+    }
+
+    fun loadCustomAudience() {
+        if (customAudienceLoading || customAudienceLoaded) return
+        customAudienceLoading = true
+        customAudienceError = null
+        scope.launch {
+            try {
+                val members = FriendsRepository.loadAllCustomFriendAudienceMembers()
+                customAudienceMembers = members
+                customAudienceSelectedIds = members
+                    .filter { it.isSelected }
+                    .map { it.userId }
+                    .toSet()
+                customAudienceLoaded = true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                customAudienceError = exception.message
+                    ?: "Unable to load your custom friend-list audience."
+            } finally {
+                customAudienceLoading = false
+            }
+        }
+    }
 
     fun unblockMember(member: NexoBlockedMember) {
         if (member.blockedUserId in unblockingMemberIds) return
@@ -127,43 +190,13 @@ fun PrivacySettingsScreen(
     }
 
     LaunchedEffect(Unit) {
-        restrictedMembersLoading = true
-        try {
-            restrictedMembers = ProfileRepository.loadRestrictedUsers()
-        } catch (e: Exception) {
-            errorMessage = e.message ?: "Unable to load restricted members."
-        } finally {
-            restrictedMembersLoading = false
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        blockedMembersLoading = true
-        try {
-            blockedMembers = ProfileRepository.loadBlockedUsers()
-        } catch (e: Exception) {
-            errorMessage = e.message ?: "Unable to load blocked members."
-        } finally {
-            blockedMembersLoading = false
-        }
+        refreshRestrictedMembers()
+        refreshBlockedMembers()
     }
 
     LaunchedEffect(privacy?.friendListVisibility) {
-        if (privacy?.friendListVisibility == "custom" && !customAudienceLoaded) {
-            customAudienceLoading = true
-            try {
-                val members = FriendsRepository.loadAllCustomFriendAudienceMembers()
-                customAudienceMembers = members
-                customAudienceSelectedIds = members
-                    .filter { it.isSelected }
-                    .map { it.userId }
-                    .toSet()
-                customAudienceLoaded = true
-            } catch (e: Exception) {
-                errorMessage = e.message ?: "Unable to load your custom friend-list audience."
-            } finally {
-                customAudienceLoading = false
-            }
+        if (privacy?.friendListVisibility == "custom") {
+            loadCustomAudience()
         }
     }
 
@@ -316,8 +349,12 @@ fun PrivacySettingsScreen(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 when {
-                    customAudienceLoading -> CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    customAudienceLoading -> NexoLoadingState(
+                        message = "Loading custom audience…"
+                    )
+                    customAudienceError != null -> NexoErrorState(
+                        message = customAudienceError ?: "Unable to load your custom friend-list audience.",
+                        onRetry = { loadCustomAudience() }
                     )
                     customAudienceMembers.isEmpty() -> Text(
                         "You need to have friends before creating a custom audience.",
@@ -457,8 +494,12 @@ fun PrivacySettingsScreen(
             )
             Spacer(modifier = Modifier.height(NexoSpacing.xs))
             when {
-                restrictedMembersLoading -> CircularProgressIndicator(
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                restrictedMembersLoading -> NexoLoadingState(
+                    message = "Loading restricted members…"
+                )
+                restrictedMembersError != null -> NexoErrorState(
+                    message = restrictedMembersError ?: "Unable to load restricted members.",
+                    onRetry = { refreshRestrictedMembers() }
                 )
                 restrictedMembers.isEmpty() -> Text(
                     "You haven't restricted anyone.",
@@ -518,8 +559,12 @@ fun PrivacySettingsScreen(
 
             when {
                 blockedMembersLoading -> {
-                    CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    NexoLoadingState(message = "Loading blocked members…")
+                }
+                blockedMembersError != null -> {
+                    NexoErrorState(
+                        message = blockedMembersError ?: "Unable to load blocked members.",
+                        onRetry = { refreshBlockedMembers() }
                     )
                 }
                 blockedMembers.isEmpty() -> {
