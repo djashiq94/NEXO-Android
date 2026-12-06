@@ -1861,3 +1861,12 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 
 - Run 47645989670 for source 88e71ed56a0a2eaae15c72b041adfcbbf417f890 completed with job build failed, steps=null and no job log URL. Earlier no-step failures were each retried once without producing diagnostics; further blind retries are paused rather than repeating an uninformative action.
 - The latest Codespaces build success still predates the Story/Reel editing and accessibility batches. Current-main Gradle/JVM/Compose/APK verification remains pending a new Codespaces result.
+
+
+## 6 December 2026 — Resumable media upload retry
+
+- Added a shared bounded retry wrapper for Supabase resumable media uploads. It retries only I/O failures and retryable HTTP statuses (408, 429 and 5xx), uses capped exponential backoff, rejects invalid retry configuration and immediately propagates coroutine cancellation and permanent errors.
+- Integrated the wrapper into post-attachment and Story-media upload flows. Each attempt recreates the resumable upload handle using the same private object path and same temporary file, allowing the Storage SDK to continue its resumable session rather than creating a new object. Existing signature/size validation, authenticated Storage policies, metadata registration, rollback and temporary-file cleanup remain unchanged.
+- Added five JVM tests for retry-after-I/O-success, fail-fast permanent errors, attempt exhaustion, cancellation propagation and configuration bounds.
+- Source commits: 03b2666394f0b64d5595b53b6e19b21696f95f6e (retry helper), ce4cbe92522dd8ed04642e285c0eea202526b31b (post attachments), 293788bfcd067cfc2b4136b1e6129b5be57367ff (Stories), baee4bbf5482154427f656ab661d5357818fc9e3 (remove obsolete upload handle) and 47ca0b0a0d20a136c1e696f029c5613154eee345 (JVM tests).
+- Static source inspection confirms both upload paths use the retry wrapper with unchanged path/file across attempts and tests cover retry/cancellation contracts. No Gradle compile, JVM execution, APK build or live Storage upload has run against this batch. The current-main Codespaces build remains pending.
