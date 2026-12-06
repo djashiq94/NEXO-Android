@@ -96,6 +96,7 @@ fun MessagesScreen(
     var isSubmittingRequestReport by remember { mutableStateOf(false) }
     var requestReportConfirmation by remember { mutableStateOf<String?>(null) }
     var requestReportError by remember { mutableStateOf<String?>(null) }
+    var requestFilter by remember { mutableStateOf("all") }
     var blockRequestTarget by remember { mutableStateOf<NexoMessageRequestRow?>(null) }
     var workingRequestId by remember { mutableStateOf<String?>(null) }
     var requestActionMessage by remember { mutableStateOf<String?>(null) }
@@ -388,6 +389,14 @@ fun MessagesScreen(
 
         val incomingRequests = requests.filter { it.direction == "incoming" && it.status == "pending" }
         val outgoingRequests = requests.filter { it.direction == "outgoing" && it.status == "pending" }
+        val historicalRequests = requests.filter { it.status != "pending" }
+        val visibleIncomingRequests = if (requestFilter == "all" || requestFilter == "incoming") {
+            incomingRequests
+        } else emptyList()
+        val visibleOutgoingRequests = if (requestFilter == "all" || requestFilter == "sent") {
+            outgoingRequests
+        } else emptyList()
+        val visibleHistoryRequests = if (requestFilter == "history") historicalRequests else emptyList()
 
         if (!showArchived) {
             requestActionMessage?.let { message ->
@@ -401,7 +410,7 @@ fun MessagesScreen(
             }
         }
 
-        if (!showArchived && (incomingRequests.isNotEmpty() || outgoingRequests.isNotEmpty())) {
+        if (!showArchived && requests.isNotEmpty()) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = NexoSpacing.md, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
@@ -416,92 +425,175 @@ fun MessagesScreen(
                         )
                     }
                 }
-                if (incomingRequests.isNotEmpty()) {
-                    Text("Message requests (${incomingRequests.size})", fontWeight = FontWeight.Bold)
-                    incomingRequests.forEach { request ->
-                        NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(NexoSpacing.md), verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)) {
-                                Text(
-                                    request.requesterName?.takeIf { it.isNotBlank() } ?: "NEXO member",
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    "Wants to start a conversation with you.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
-                                    NexoPrimaryButton(
-                                        text = "Accept",
-                                        onClick = {
-                                            scope.launch {
-                                                val response = respondToMessageRequestAction(request.requestId, true)
-                                                if (response.success) {
-                                                    refreshInbox()
-                                                    onOpenConversation(
-                                                        NexoConversationSummary(
-                                                            conversationId = request.conversationId,
-                                                            conversationType = "direct",
-                                                            otherUserId = request.requesterId,
-                                                            otherUserName = request.requesterName?.takeIf { it.isNotBlank() } ?: "NEXO member",
-                                                            otherUserPhoto = request.requesterPhotoUrl
-                                                        )
-                                                    )
-                                                } else {
-                                                    errorMessage = response.error ?: "Unable to accept request."
-                                                }
-                                            }
-                                        }
-                                    )
-                                    NexoOutlinedActionButton(
-                                        text = "Decline",
-                                        onClick = {
-                                            scope.launch {
-                                                val response = respondToMessageRequestAction(request.requestId, false)
-                                                if (response.success) refreshInbox()
-                                                else errorMessage = response.error ?: "Unable to decline request."
-                                            }
-                                        }
-                                    )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
+                    FilterChip(
+                        selected = requestFilter == "all",
+                        onClick = { requestFilter = "all" },
+                        label = { Text("Pending (${incomingRequests.size + outgoingRequests.size})") }
+                    )
+                    FilterChip(
+                        selected = requestFilter == "incoming",
+                        onClick = { requestFilter = "incoming" },
+                        label = { Text("Incoming (${incomingRequests.size})") }
+                    )
+                    FilterChip(
+                        selected = requestFilter == "sent",
+                        onClick = { requestFilter = "sent" },
+                        label = { Text("Sent (${outgoingRequests.size})") }
+                    )
+                    FilterChip(
+                        selected = requestFilter == "history",
+                        onClick = { requestFilter = "history" },
+                        label = { Text("History (${historicalRequests.size})") }
+                    )
+                }
+
+                when (requestFilter) {
+                    "history" -> {
+                        if (visibleHistoryRequests.isEmpty()) {
+                            Text(
+                                "No message request history yet.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        } else {
+                            Text("Request history", fontWeight = FontWeight.Bold)
+                            visibleHistoryRequests.forEach { request ->
+                                val memberName = request.requesterName
+                                    ?.takeIf { it.isNotBlank() } ?: "NEXO member"
+                                val statusLabel = if (request.status == "accepted") "Accepted" else "Declined"
+                                val description = when {
+                                    request.direction == "incoming" && request.status == "accepted" ->
+                                        "You accepted $memberName's message request."
+                                    request.direction == "incoming" ->
+                                        "You declined $memberName's message request."
+                                    request.status == "accepted" ->
+                                        "Your message request was accepted."
+                                    else -> "Your message request was declined."
                                 }
-                                NexoTextButton(
-                                    enabled = workingRequestId == null && !isSubmittingRequestReport,
-                                    onClick = {
-                                        requestActionMessage = null
-                                        blockRequestTarget = request
+                                NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.padding(NexoSpacing.md)) {
+                                        Text(
+                                            if (request.direction == "incoming") memberName else "Sent request",
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(
+                                            "$statusLabel · $description",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
-                                ) {
-                                    Text(
-                                        "Block & decline",
-                                        color = MaterialTheme.colorScheme.error
-                                    )
-                                }
-                                NexoTextButton(
-                                    enabled = !isSubmittingRequestReport && workingRequestId == null,
-                                    onClick = {
-                                        reportingRequest = request
-                                        reportReason = ""
-                                        reportDetails = ""
-                                        requestReportError = null
-                                    }
-                                ) {
-                                    Text(
-                                        "Report",
-                                        color = MaterialTheme.colorScheme.error
-                                    )
                                 }
                             }
                         }
                     }
-                }
-                if (outgoingRequests.isNotEmpty()) {
-                    Text("Sent requests", fontWeight = FontWeight.SemiBold)
-                    outgoingRequests.forEach {
-                        Text(
-                            "Your message request is waiting for the recipient to accept.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    else -> {
+                        if (visibleIncomingRequests.isEmpty() && visibleOutgoingRequests.isEmpty()) {
+                            Text(
+                                when (requestFilter) {
+                                    "incoming" -> "No incoming message requests."
+                                    "sent" -> "No sent message requests."
+                                    else -> "No pending message requests."
+                                },
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        if (visibleIncomingRequests.isNotEmpty()) {
+                            Text(
+                                "Message requests (${visibleIncomingRequests.size})",
+                                fontWeight = FontWeight.Bold
+                            )
+                            visibleIncomingRequests.forEach { request ->
+                                NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                                    Column(
+                                        Modifier.padding(NexoSpacing.md),
+                                        verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
+                                    ) {
+                                        Text(
+                                            request.requesterName?.takeIf { it.isNotBlank() } ?: "NEXO member",
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(
+                                            "Wants to start a conversation with you.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Row(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
+                                            NexoPrimaryButton(
+                                                text = "Accept",
+                                                onClick = {
+                                                    scope.launch {
+                                                        val response = respondToMessageRequestAction(request.requestId, true)
+                                                        if (response.success) {
+                                                            refreshInbox()
+                                                            onOpenConversation(
+                                                                NexoConversationSummary(
+                                                                    conversationId = request.conversationId,
+                                                                    conversationType = "direct",
+                                                                    otherUserId = request.requesterId,
+                                                                    otherUserName = request.requesterName?.takeIf { it.isNotBlank() } ?: "NEXO member",
+                                                                    otherUserPhoto = request.requesterPhotoUrl
+                                                                )
+                                                            )
+                                                        } else {
+                                                            errorMessage = response.error ?: "Unable to accept request."
+                                                        }
+                                                    }
+                                                }
+                                            )
+                                            NexoOutlinedActionButton(
+                                                text = "Decline",
+                                                onClick = {
+                                                    scope.launch {
+                                                        val response = respondToMessageRequestAction(request.requestId, false)
+                                                        if (response.success) refreshInbox()
+                                                        else errorMessage = response.error ?: "Unable to decline request."
+                                                    }
+                                                }
+                                            )
+                                        }
+                                        NexoTextButton(
+                                            enabled = workingRequestId == null && !isSubmittingRequestReport,
+                                            onClick = {
+                                                requestActionMessage = null
+                                                blockRequestTarget = request
+                                            }
+                                        ) {
+                                            Text(
+                                                "Block & decline",
+                                                color = MaterialTheme.colorScheme.error
+                                            )
+                                        }
+                                        NexoTextButton(
+                                            enabled = !isSubmittingRequestReport && workingRequestId == null,
+                                            onClick = {
+                                                reportingRequest = request
+                                                reportReason = ""
+                                                reportDetails = ""
+                                                requestReportError = null
+                                            }
+                                        ) {
+                                            Text(
+                                                "Report",
+                                                color = MaterialTheme.colorScheme.error
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if (visibleOutgoingRequests.isNotEmpty()) {
+                            Text("Sent requests", fontWeight = FontWeight.SemiBold)
+                            visibleOutgoingRequests.forEach {
+                                Text(
+                                    "Your message request is waiting for the recipient to accept.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                     }
                 }
             }
