@@ -1610,3 +1610,8 @@ Checked the latest four runs after Build #771:
 - Added a guarded `revokeGroupInvitation` request path with cancellation propagation, `finally` busy reset, member/invitation-list refresh and a safe visible failure message.
 - Extracted and tested the Revoke action routing; Compose coverage verifies confirmation request and disabled state during another group-management operation.
 - **Verification:** source/test committed but not executed. The previous Actions Build #1485 (run `47628253666`) failed with `steps=null` and no compiler/test logs.
+
+### 6 December 2026 — Group invitation revocation and current CI
+
+- Recorded the latest source commit `f401c2dede04f06703863c07993c6a43b5c41979`, which now confirmation-gates revocation of pending group invitations and adds Compose action-routing/busy-state tests.
+- Android Actions Build #1486 (run `47628384419`) completed as failure with `steps=null`. No compiler/test output was returned; current-main build and test verification remain pending.
