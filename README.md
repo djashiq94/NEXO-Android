@@ -7,7 +7,7 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source/test implementation commit: `d1bd1f729f30ec662a2fd799ae437114a8e56918` (Chat loading recovery, shared-album/media retry, and message-forward destination retry; current build/test verification pending).
+- Latest source/test implementation commit: `e99ec9cd29ba2c3c85d96905e9b5aa8eda193e90` (Privacy Settings custom-audience, blocked-member and restricted-member loading/retry recovery; current build/test verification pending).
 - Latest attempted Android Actions build: Build #1255, run `47600089177`, for `fb822089027519fb84c7ebe9a273241c67b0f209`; failed before runner allocation (`runner_id=0`, no runner name, zero steps), so no compilation or tests ran.
 - Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates comment reactions, comment media, cursor pagination, moderation and story sharing; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
@@ -346,6 +346,7 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Add reusable list-row and post-card skeletons, media loading placeholder, retryable error state, confirmation dialog and Snackbar host; apply skeletons to Home, Friends, Groups, Inbox and Notifications, and shared media loading to Home/profile gallery.
   - [x] Add the shared Snackbar host to the app shell and route the two MFA sign-out error messages through it; migrate the remaining screen-specific Toasts and modal patterns.
   - [x] Apply shared loading, empty and retryable error states to Channels and publisher loading, Group member loading, Discover friend requests/member search, Settings notification preferences, and the Contact QR generation/retry dialog.
+  - [x] Extend Privacy Settings shared loading/error/retry states to the custom friend-list audience, restricted members and blocked members; propagate cancellation and never display failed fetches as empty lists.
   - [x] Replace the profile Reels spinner with the shared loading state and add a visible, high-contrast loading label to the full-screen Videos surface.
   - [x] Extend shared loading/retry states to profile timeline, Photos/Videos gallery, album listing and album-photo detail, Featured profile content and the admin comment-moderation queue; use shared empty states for album and moderation results. Existing retry in-flight guards are preserved.
   - [x] Migrate the initial Privacy Settings load to shared loading/error/retry UI; retry reuses the same loader and propagates coroutine cancellation rather than swallowing it.
