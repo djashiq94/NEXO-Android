@@ -476,6 +476,84 @@ class NexoProfileUiTest {
     }
 
     @Test
+    fun featuredLoadFailureDoesNotAppearAsAnEmptyProfileAndCanBeRetried() {
+        var attempts = 0
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoProfileFeaturedSection(
+                    memberUserId = "owner-id",
+                    isOwnProfile = true,
+                    loadFeaturedItems = {
+                        attempts++
+                        if (attempts == 1) {
+                            Result.failure(IllegalStateException("Temporary featured load error"))
+                        } else {
+                            Result.success(emptyList())
+                        }
+                    },
+                    loadCandidateItems = { Result.success(emptyList()) }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Temporary featured load error").assertIsDisplayed()
+        composeRule.onNodeWithText("No featured items yet").assertDoesNotExist()
+
+        composeRule.onNodeWithText("Try again").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("No featured items yet").assertIsDisplayed()
+        composeRule.onNodeWithText("Temporary featured load error").assertDoesNotExist()
+        assertEquals(2, attempts)
+    }
+
+    @Test
+    fun featuredMutationFailureStaysAnActionErrorAndCanBeRetried() {
+        var addAttempts = 0
+        val candidate = NexoFeaturedContent(
+            itemType = "post",
+            sourceId = "post-id",
+            title = "Candidate post"
+        )
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoProfileFeaturedSection(
+                    memberUserId = "owner-id",
+                    isOwnProfile = true,
+                    loadFeaturedItems = { Result.success(emptyList()) },
+                    loadCandidateItems = { Result.success(listOf(candidate)) },
+                    addFeaturedItem = { _, _ ->
+                        addAttempts++
+                        if (addAttempts == 1) {
+                            Result.failure(IllegalStateException("Temporary featured save error"))
+                        } else {
+                            Result.success(true)
+                        }
+                    }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Add featured items").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Add").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Temporary featured save error").assertIsDisplayed()
+        composeRule.onNodeWithText("Try again").assertDoesNotExist()
+
+        composeRule.onNodeWithText("Add").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Temporary featured save error").assertDoesNotExist()
+        assertEquals(2, addAttempts)
+    }
+
+    @Test
     fun featuredCandidateLoadErrorCanBeRetriedInsideManageDialog() {
         var attempts = 0
 
