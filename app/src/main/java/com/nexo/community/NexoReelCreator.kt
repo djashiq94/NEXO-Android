@@ -272,6 +272,7 @@ fun NexoReelCreatorDialog(
                                 },
                                 uploadAttachment = { draftId, selected ->
                                     PostsRepository.uploadPostAttachment(
+                                        context = context,
                                         postId = draftId,
                                         originalFileName = selected.fileName,
                                         mimeType = "video/mp4",
