@@ -665,7 +665,7 @@ fun MessagesScreen(
             onDismiss = { if (workingRequestId == null) blockRequestTarget = null },
             title = "Block member and decline request?",
             message = "This declines the pending request and blocks the sender. Blocking also removes any existing friend and follow connection between you.",
-            confirmLabel = "Block & decline",
+            confirmLabel = "Confirm block",
             dismissLabel = "Cancel",
             destructive = true,
             loading = workingRequestId == request.requestId,
