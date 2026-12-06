@@ -796,4 +796,11 @@ Checked the latest four runs after Build #771:
 - Added separate cancellation-safe load/retry functions and shared loading/error states for restricted and blocked member lists. Failed requests are not represented as "no restricted members" or "no blocked members".
 - Kept privacy settings, custom audience selection limits, block/restriction actions, repository calls and save behavior unchanged. These changes only improve read-state recovery and cancellation handling.
 - Source commit: `e99ec9cd29ba2c3c85d96905e9b5aa8eda193e90`.
-- **Verification:** source review only. No push workflow run was returned for this source commit during inspection; the latest observed Actions attempt remains Build #1255, which failed before runner allocation. No Gradle/JVM/Compose/APK result is claimed.
+- **Verification:** source review only. Build #1257 / run `47600231929` failed before runner allocation (`runner_id=0`, no runner name, zero steps). No Gradle/JVM/Compose/APK result is claimed.
+
+
+### Actions runner status — Builds #1256 and #1257
+
+- Build #1256 / run `47600160515` was triggered by Chat forwarding recovery commit `d1bd1f729f30ec662a2fd799ae437114a8e56918`. Job `145926291169` ran from `2026-12-06T02:49:22Z` to `02:49:24Z`.
+- Build #1257 / run `47600231929` was triggered by Privacy Settings recovery commit `e99ec9cd29ba2c3c85d96905e9b5aa8eda193e90`. Job `145926515033` ran from `2026-12-06T02:50:14Z` to `02:50:15Z`.
+- Both jobs used the `ubuntu-latest` label and reported `runner_id=0`, empty runner name and zero steps. Neither checked out code nor invoked Deno, Gradle, Kotlin, JVM tests, Compose UI tests or APK packaging. These remain external runner-allocation failures, not source build results.
