@@ -1615,3 +1615,9 @@ Checked the latest four runs after Build #771:
 
 - Recorded the latest source commit `f401c2dede04f06703863c07993c6a43b5c41979`, which now confirmation-gates revocation of pending group invitations and adds Compose action-routing/busy-state tests.
 - Android Actions Build #1486 (run `47628384419`) completed as failure with `steps=null`. No compiler/test output was returned; current-main build and test verification remain pending.
+
+### 6 December 2026 — Profile Albums destructive confirmations
+
+- Added a shared destructive confirmation before removing a photo from an album. The wording accurately warns that the private album photo file is permanently deleted; the existing storage-delete/metadata-removal sequence and post-success refresh are preserved.
+- Added a separate confirmation before deleting an empty album. The dialog states that it contains no photos; the empty-album-only RPC and refresh behavior remain unchanged.
+- **Verification:** source committed but not executed. Latest prior Actions Build #1486 (run `47628384419`) failed with `steps=null`; no compiler/test logs are available.

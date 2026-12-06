@@ -137,6 +137,8 @@ fun NexoProfileAlbumsScreen(
     var albumVisibility by remember(memberUserId) { mutableStateOf("friends") }
     var visibilityMenu by remember(memberUserId) { mutableStateOf(false) }
     var savingAlbum by remember(memberUserId) { mutableStateOf(false) }
+    var itemToRemove by remember(memberUserId) { mutableStateOf<NexoProfileAlbumItem?>(null) }
+    var confirmDeleteEmptyAlbum by remember(memberUserId) { mutableStateOf(false) }
 
     suspend fun refreshAlbums() {
         isLoading = true
@@ -588,17 +590,7 @@ fun NexoProfileAlbumsScreen(
                                             enabled = !isWorking && !isUploading,
                                             onClick = {
                                                 menuExpanded = false
-                                                scope.launch {
-                                                    performAlbumAction(
-                                                        fallbackMessage = "Photo could not be removed.",
-                                                        action = { ProfileAlbumsRepository.removeAlbumItem(item) },
-                                                        onSuccess = {
-                                                            statusMessage = "Photo removed."
-                                                            refreshItems(selectedAlbum.albumId)
-                                                            refreshAlbums()
-                                                        }
-                                                    )
-                                                }
+                                                itemToRemove = item
                                             }
                                         )
                                     }
@@ -612,18 +604,7 @@ fun NexoProfileAlbumsScreen(
             if (isOwnProfile && selectedAlbum.itemCount == 0L && albumItems.isEmpty()) {
                 NexoOutlinedActionButton(
                     text = "Delete empty album",
-                    onClick = {
-                        scope.launch {
-                            performAlbumAction(
-                                fallbackMessage = "Album could not be deleted.",
-                                action = { ProfileAlbumsRepository.deleteEmptyAlbum(selectedAlbum.albumId) },
-                                onSuccess = {
-                                    selectedAlbumId = null
-                                    refreshAlbums()
-                                }
-                            )
-                        }
-                    },
+                    onClick = { confirmDeleteEmptyAlbum = true },
                     enabled = !isWorking && !isUploading,
                     loading = isWorking,
                     contentColor = MaterialTheme.colorScheme.error
@@ -730,6 +711,68 @@ fun NexoProfileAlbumsScreen(
             },
             dismissButton = {
                 NexoTextButton(onClick = { showAlbumDialog = false }, enabled = !savingAlbum) { Text("Cancel") }
+            }
+        )
+    }
+
+    itemToRemove?.let { item ->
+        NexoConfirmationDialog(
+            visible = true,
+            onDismiss = { if (!isWorking && !isUploading) itemToRemove = null },
+            title = "Delete photo from album?",
+            message = "This permanently deletes the selected private album photo file. This action cannot be undone.",
+            confirmLabel = "Delete photo",
+            dismissLabel = "Cancel",
+            destructive = true,
+            loading = isWorking,
+            onConfirm = {
+                if (!isWorking && !isUploading) {
+                    scope.launch {
+                        performAlbumAction(
+                            fallbackMessage = "Photo could not be removed.",
+                            action = { ProfileAlbumsRepository.removeAlbumItem(item) },
+                            onSuccess = {
+                                statusMessage = "Photo removed."
+                                val albumId = selectedAlbumId
+                                if (albumId != null) {
+                                    refreshItems(albumId)
+                                    refreshAlbums()
+                                }
+                            }
+                        )
+                        itemToRemove = null
+                    }
+                }
+            }
+        )
+    }
+
+    if (confirmDeleteEmptyAlbum) {
+        NexoConfirmationDialog(
+            visible = true,
+            onDismiss = { if (!isWorking && !isUploading) confirmDeleteEmptyAlbum = false },
+            title = "Delete empty album?",
+            message = "This album contains no photos. The album itself will be deleted.",
+            confirmLabel = "Delete album",
+            dismissLabel = "Cancel",
+            destructive = true,
+            loading = isWorking,
+            onConfirm = {
+                val albumId = selectedAlbumId
+                if (!isWorking && !isUploading && albumId != null) {
+                    scope.launch {
+                        performAlbumAction(
+                            fallbackMessage = "Album could not be deleted.",
+                            action = { ProfileAlbumsRepository.deleteEmptyAlbum(albumId) },
+                            onSuccess = {
+                                confirmDeleteEmptyAlbum = false
+                                selectedAlbumId = null
+                                refreshAlbums()
+                            }
+                        )
+                        confirmDeleteEmptyAlbum = false
+                    }
+                }
             }
         )
     }
