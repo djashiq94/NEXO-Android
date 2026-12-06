@@ -37,7 +37,11 @@ object NexoDiagnostics {
     private val lock = Any()
     private val events = ArrayDeque<String>()
     private val pendingExpected = mutableMapOf<String, Runnable>()
-    private val mainHandler = Handler(Looper.getMainLooper())
+    // Defer Android Looper access until a timeout operation is actually used.
+    // This keeps metadata-only diagnostics usable in plain JVM unit tests.
+    private val mainHandler by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        Handler(Looper.getMainLooper())
+    }
     @Volatile private var initialized = false
     @Volatile private var appVersion = "unknown"
 
