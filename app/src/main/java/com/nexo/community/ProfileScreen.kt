@@ -27,6 +27,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -44,6 +45,8 @@ private suspend fun loadNexoPrivatePhoto(path: String?): Bitmap? {
                 BitmapFactory.decodeStream(stream)
             }
         }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
     } catch (_: Exception) {
         null
     }
@@ -77,12 +80,18 @@ fun ProfileScreen(
 
             // Relationship totals are a separate owner-only RPC. A temporary
             // count failure must not prevent the member from opening their profile.
-            profileCounts = runCatching {
+            profileCounts = try {
                 ProfileRepository.loadMyProfileCounts()
-            }.getOrNull()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
 
             profilePhoto = loadNexoPrivatePhoto(loaded.profilePhotoUrl)
             coverPhoto = loadNexoPrivatePhoto(loaded.coverPhotoUrl)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             errorMessage = e.message ?: "Unable to load your profile."
         } finally {
