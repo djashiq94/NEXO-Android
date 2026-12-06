@@ -1015,3 +1015,19 @@ Checked the latest four runs after Build #771:
 - Builds #1287 through #1302 were triggered by the call-history implementation and its incremental review fixes. Each GitHub Actions job completed within approximately 1–2 seconds with `runner_id=0`, an empty runner name and an empty step list.
 - Latest Build #1302 / run `47602925959` / job `145935010764` was triggered by commit `67cba1edf231508d0fb5221937f5a5ef5cd2d248`; it started at `2026-12-06T03:22:34Z` and completed at `03:22:36Z` without runner allocation.
 - No checkout, dependency installation, Gradle/Kotlin compilation, JVM/Compose tests, Deno tests or APK packaging ran for these jobs. The repeated result is a GitHub-hosted runner allocation failure, not evidence of source compilation failure or success.
+
+
+### 6 December 2026 — Native RealtimeKit screen-share state diagnostics
+
+- Verified against the current RealtimeKit Android reference that the default More-options bottom sheet includes Screen Share, and that Android UI Kit's local participant exposes `screenShareEnabled`, `onScreenShareUpdate(isEnabled)` and `onScreenShareStartFailed(reason)`. NEXO starts the meeting through `RealtimeKitUIBuilder.build(uiKitInfo)` and `uiKit.startMeeting()`, so the native SDK UI remains the single source of the user's screen-share consent/start/stop flow.
+- Added local screen-share enabled state to the existing local media snapshot and wired the SDK's local screen-share update/start-failure callbacks into the redacted diagnostics. A failure records only whether an error reason was present, not the raw string; no screen contents, participant identifiers, tokens or names are collected.
+- Confirmed the app-owned Android manifest already includes `FOREGROUND_SERVICE_MEDIA_PROJECTION`. It does **not** declare an app-owned service with `android:foregroundServiceType="mediaProjection"`. Android's current media-projection requirements say a target-34+ app must have both the permission and a foreground service declared with the `mediaProjection` type, and must obtain user consent for each capture session. The SDK may merge the required service from its own manifest, but this cannot be confirmed until `processDebugManifest`/a merged manifest can be inspected. No fake app service was added and screen-share acceptance remains open.
+- Official references reviewed: RealtimeKit Android Local Participant API (https://developers.cloudflare.com/realtime/realtimekit/humans/core/local-participant/), RealtimeKit Android `RtkMeetingOptionBottomSheet` (https://developers.cloudflare.com/realtime/realtimekit/humans/ui-kit/api-reference/android/meeting-option-bottomsheet/), Android Media Projection (https://developer.android.com/media/grow/media-projection), and Android `ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION` (https://developer.android.com/reference/android/content/pm/ServiceInfo#FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION).
+- Source commit: `81b887cbbf606eb10be0009700849c9d6bf366a5`; README acceptance update: `a1c71c24b81156adb32355e101d22408e81789fc`.
+- **Verification:** source/API review only. Build #1303 failed before runner allocation; merged manifest, Android 14+ consent prompt, share stop, background lifecycle and remote rendering still require build/device acceptance.
+
+### Actions runner status — Build #1303
+
+- Build #1303 / run `47603449672` was triggered by local RealtimeKit screen-share state/failure diagnostics, commit `81b887cbbf606eb10be0009700849c9d6bf366a5`.
+- Job `145936670213` used `ubuntu-latest`, started at `2026-12-06T03:28:45Z` and completed at `03:28:46Z` with `runner_id=0`, empty runner name and zero steps.
+- No checkout, Gradle manifest merge, Kotlin compilation, JVM/Compose tests or APK assembly occurred.
