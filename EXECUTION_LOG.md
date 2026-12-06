@@ -1442,3 +1442,9 @@ Checked the latest four runs after Build #771:
 - Added the stable AndroidX ExifInterface dependency and now applies source EXIF rotation before the user's 90° rotation, crop and overlay. The derivative is written with the visual orientation baked into pixels rather than depending on viewer-side EXIF handling.
 - Extended the editor Compose test to exercise rotation/crop controls and the Android bitmap suite to prove a rotated EXIF source produces correctly oriented output dimensions. Updated float assertions to use explicit tolerances.
 - **Verification:** source/tests committed; GitHub Actions Build #1460 (run `47624217266`) failed within seconds with no step records. Test execution remains pending.
+
+### 6 December 2026 — Story editor crop preview and CI reconciliation
+
+- Changed the editor preview from a fixed landscape frame to a crop-aware frame. Square, Portrait 9:16 and Landscape 16:9 now render inside matching aspect-ratio preview windows; Original retains the full-width preview. Rotation and the selected crop mode are included in the preview's accessibility description.
+- Extended the Compose editor regression test to assert the updated accessible preview state after selecting Square and rotating the photo.
+- Reconciled README's latest source commit to `72173c60f63969a7d3b96bf0804b0a04b8e8ebe9` and current Actions Build #1461 (`47624328897`). Its only job completed with failure and `steps=null`; no compiler/test logs were provided. Current source/test execution remains unverified.

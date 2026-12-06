@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -60,6 +61,9 @@ class NexoStoryImageOverlayUiTest {
         composeRule.onNodeWithText("🎉 A good day").assertIsDisplayed()
         composeRule.onNodeWithText("Rotate 90° · 90°").assertIsDisplayed()
         composeRule.onNodeWithText("Square").assertIsSelected()
+        composeRule.onNodeWithContentDescription(
+            "Story photo preview, square crop, rotated 90 degrees"
+        ).assertIsDisplayed()
     }
 
     @Test

@@ -354,31 +354,44 @@ internal fun NexoStoryOverlayEditor(
                 }
             }
         }
-        Box(
-            modifier = Modifier.fillMaxWidth().height(160.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(Color(0xFF182033))
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxWidth().height(160.dp),
+            contentAlignment = Alignment.Center
         ) {
-            AsyncImage(
-                model = mediaUri,
-                contentDescription = "Story photo preview",
-                modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = rotationDegrees.toFloat() },
-                contentScale = ContentScale.Crop
-            )
-            if (overlayContent != null) {
-                Text(
-                    text = overlayContent,
-                    modifier = Modifier.align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .padding(NexoSpacing.sm)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color.Black.copy(alpha = 0.64f))
-                        .padding(horizontal = NexoSpacing.md, vertical = NexoSpacing.sm),
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    maxLines = 3
+            val cropRatio = nexoStoryCropAspectRatio(cropMode)
+            val previewWidth = if (cropRatio == null) maxWidth else minOf(maxWidth, 160.dp * cropRatio)
+            val previewHeight = if (cropRatio == null) 160.dp else previewWidth / cropRatio
+            Box(
+                modifier = Modifier.width(previewWidth).height(previewHeight)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFF182033))
+                    .semantics {
+                        contentDescription = "Story photo preview, $cropMode crop, rotated $rotationDegrees degrees"
+                    }
+            ) {
+                AsyncImage(
+                    model = mediaUri,
+                    contentDescription = "Story photo",
+                    modifier = Modifier.fillMaxSize().graphicsLayer {
+                        rotationZ = rotationDegrees.toFloat()
+                    },
+                    contentScale = ContentScale.Crop
                 )
+                if (overlayContent != null) {
+                    Text(
+                        text = overlayContent,
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(NexoSpacing.sm)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.Black.copy(alpha = 0.64f))
+                            .padding(horizontal = NexoSpacing.md, vertical = NexoSpacing.sm),
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        maxLines = 3
+                    )
+                }
             }
         }
         Text(
