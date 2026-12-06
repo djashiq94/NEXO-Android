@@ -4,6 +4,7 @@ import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -13,9 +14,19 @@ private data class NexoPinnedPostRow(
 )
 
 object ProfilePinRepository {
+
+    private suspend fun <T> profilePinResult(
+        block: suspend () -> T
+    ): Result<T> = try {
+        Result.success(block())
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        Result.failure(error)
+    }
     private fun currentUserId(): String? = NexoSupabase.client.auth.currentUserOrNull()?.id
 
-    suspend fun loadPinnedPostId(memberUserId: String): Result<String?> = runCatching {
+    suspend fun loadPinnedPostId(memberUserId: String): Result<String?> = profilePinResult {
         require(currentUserId() != null) { "Please sign in again." }
         require(memberUserId.isNotBlank()) { "Member profile is unavailable." }
         NexoSupabase.client.postgrest.rpc(
@@ -24,7 +35,7 @@ object ProfilePinRepository {
         ).decodeList<NexoPinnedPostRow>().firstOrNull()?.postId
     }
 
-    suspend fun pinPost(postId: String): Result<Boolean> = runCatching {
+    suspend fun pinPost(postId: String): Result<Boolean> = profilePinResult {
         require(currentUserId() != null) { "Please sign in again." }
         require(postId.isNotBlank()) { "Choose a valid post." }
         NexoSupabase.client.postgrest.rpc(
@@ -33,7 +44,7 @@ object ProfilePinRepository {
         ).decodeAs<Boolean>()
     }
 
-    suspend fun unpinPost(): Result<Boolean> = runCatching {
+    suspend fun unpinPost(): Result<Boolean> = profilePinResult {
         require(currentUserId() != null) { "Please sign in again." }
         NexoSupabase.client.postgrest.rpc("nexo_profile_unpin_post").decodeAs<Boolean>()
     }
