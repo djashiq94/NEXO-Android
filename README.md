@@ -7,7 +7,7 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source implementation commit: `f3edb6dffe0c87bb26681b32b51a657117588489` (added cooperative cancellation checks and guaranteed non-cancellable temp-file cleanup to chat attachment/shared-album preparation; current-main build/test verification pending).
+- Latest source implementation commit: `69a3b5c8dab4907469bc1962f38ed7faa4d57288` (added an explicit accessible action label and Button role to the Reels creator profile link; two Compose tests committed in `8af7305bd5a0ce9806968e65ea53bda1cc486ea4`; static source review passed, current-main test/build verification pending).
 - Latest attempted Android Actions build: Build #1303, run `47603449672`, for `81b887cbbf606eb10be0009700849c9d6bf366a5`; failed before runner allocation (`runner_id=0`, no runner name, zero steps), so no compilation or tests ran. The preceding call-history and screen-share diagnostic commits also remain uncompiled in current CI.
 - Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates comment reactions, comment media, cursor pagination, moderation and story sharing; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
@@ -394,6 +394,7 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Add a Compose regression test that verifies shared NEXO body typography grows when system font scale increases from 100% to 200%; test execution remains pending the current-main emulator suite.
   - [x] Static source audit of 20 high-traffic screens found no icon actions with a null content description in the inspected IconButton/clickable contexts.
   - [x] Add explicit TalkBack click labels and button roles to clickable Story tiles, profile-album/photo tiles and Featured profile cards; decorative nested icons remain hidden from the accessibility tree.
+  - [x] Give the tappable Reels creator name an explicit `Open [creator] profile` click label and Button semantics role; add Compose coverage for role, click action, navigation callback and the generic blank-name fallback.
   - [x] Add a Compose UI test proving Create Story and member Story tiles expose clickable accessibility actions and invoke the expected callbacks.
   - [ ] Audit focus traversal, TalkBack workflows, large font/window scaling and the remaining screens on devices/emulators.
 - [x] Remove obsolete demo-only feed, post-card, avatar and placeholder screen composables from MainActivity.kt after confirming they had no active route references.
@@ -1411,3 +1412,11 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 - Changed both temp-file deletion operations in `finally` to `withContext(NonCancellable + Dispatchers.IO)`, ensuring the cache copy is deleted even when the upload coroutine has already been cancelled.
 - Source commits: `9da9b30a8e884fbaa3d2f24e3c77671335553091` (cooperative read/preflight checks) and `f3edb6dffe0c87bb26681b32b51a657117588489` (non-cancellable cache cleanup).
 - **Verification:** post-commit source review confirmed two independent read loops each check coroutine activity around every 8 KiB read, both upload calls have a final cancellation preflight, and both temp files are deleted in a non-cancellable `finally` block. No Gradle/JVM/Compose tests or APK build have run for this change.
+
+### 6 December 2026 — Chat media cancellation and Reels creator accessibility
+
+- Chat attachment and shared-album document preparation now polls coroutine cancellation before and after every 8 KiB stream read, checks cancellation again before starting each resumable transfer, and removes temporary cache copies in `withContext(NonCancellable + Dispatchers.IO)` so cancellation cannot prevent cleanup.
+- Extracted the Reels creator-name action into `NexoShortVideoAuthorAction` and added an explicit `Open [creator] profile` click label plus `Role.Button` semantics. The original `onOpenMemberProfile(item.authorId)` navigation callback and white/bold overlay styling are preserved; blank names expose the accessible fallback `NEXO member`.
+- Added two Compose tests in `NexoShortVideoAccessibilityUiTest` that assert the Button role, click action and callback for a named creator, and repeat the semantics check for the blank-name fallback.
+- Source commits: `9da9b30a8e884fbaa3d2f24e3c77671335553091` and `f3edb6dffe0c87bb26681b32b51a657117588489` (Chat media cancellation), `69a3b5c8dab4907469bc1962f38ed7faa4d57288` (Reels author action semantics). Compose test commits: `241d177d9caa7376e1fb9f92bc65d117a5dfd9e9` and `8af7305bd5a0ce9806968e65ea53bda1cc486ea4`.
+- **Verification:** post-commit static checks passed for both media-copy cancellation loops, both non-cancellable temp-file cleanups, both upload prechecks, the Reels creator action label/role/navigation callback, and the two Compose test methods. Tests have not been run; no Gradle/APK or TalkBack device verification is claimed.
