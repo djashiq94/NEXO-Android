@@ -1050,3 +1050,12 @@ Checked the latest four runs after Build #771:
 - Bounded the publisher LazyColumn inside the dialog so longer member lists remain scrollable without forcing an unbounded AlertDialog content measurement.
 - Source commits: `b9e2073a8ab97381f7108af30599a34a8cf6223b` and `0232fae5daea1aa2baa92a70f899041a4bef9e7e` (the latter adds the required Compose `heightIn` import for the bounded list).
 - **Verification:** post-commit source review confirms the retry action calls the same member loader, fetch errors are distinct from mutation errors, cancellation is rethrown, and the dialog list is height-bounded. No Gradle/JVM/Compose test or APK build has run for this change.
+
+### 6 December 2026 — Group Management dialog data retry and cancellation
+
+- Consolidated the dialog's member, pending-invitation and friend-candidate reads into a single retryable reload state. The dialog no longer labels failed member/friend reads as genuine empty results; it shows the shared NEXO error state and retries the same loader.
+- Corrected the friend-candidate result handling: FriendsRepository failures now surface their returned error instead of being silently converted into an empty friend list.
+- Kept group-detail editing available as a separate form area, but disabled edit/policy actions while initial or retry loading is active. Member role changes, member removal, inviting friends and revoking invitations remain intact.
+- Separated read errors from upload/save/policy/member/invitation action errors. Propagated CancellationException through reload and each group-management action; working flags still reset in finally.
+- Source commits: `519152338714aa8a25b00e432ef6c7631345da34`, `1e114044b45fb731bf507641d3e8a3909078c84`, and `7508343f4658827b9e74f65614d2c9b332977c53`.
+- **Verification:** post-commit static source checks confirmed the retry path, separate error states, friend-fetch error propagation, cancellation handlers and existing create/edit/manage actions. No Gradle/JVM/Compose test or APK build has run for this change.
