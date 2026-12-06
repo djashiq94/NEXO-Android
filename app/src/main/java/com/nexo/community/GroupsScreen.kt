@@ -583,7 +583,7 @@ private fun GroupManagementDialog(
                     NexoOutlinedActionButton(
                         text = if (avatarPath == null) "Add group photo" else "Change group photo",
                         onClick = { avatarPicker.launch("image/*") },
-                        enabled = !working,
+                        enabled = !working && !loading,
                         modifier = Modifier.fillMaxWidth()
                     )
                     Text(
@@ -610,7 +610,7 @@ private fun GroupManagementDialog(
                                 } finally { working = false }
                             }
                         },
-                        enabled = !working && title.isNotBlank(),
+                        enabled = !working && !loading && title.isNotBlank(),
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -630,7 +630,7 @@ private fun GroupManagementDialog(
                                     } finally { working = false }
                                 }
                             },
-                            enabled = !working,
+                            enabled = !working && !loading,
                             label = { Text("Admins only") }
                         )
                         FilterChip(
@@ -647,7 +647,7 @@ private fun GroupManagementDialog(
                                     } finally { working = false }
                                 }
                             },
-                            enabled = !working,
+                            enabled = !working && !loading,
                             label = { Text("All members") }
                         )
                     }
@@ -696,7 +696,7 @@ private fun GroupManagementDialog(
                                     }
                                     if (isAdmin && member.membership.userId != MessagingRepository.currentUserId()) {
                                         NexoTextButton(
-                                            enabled = !working,
+                                            enabled = !working && !loading,
                                             onClick = {
                                                 scope.launch {
                                                     working = true
@@ -721,7 +721,7 @@ private fun GroupManagementDialog(
                                             Text(if (member.membership.memberRole == "admin") "Demote" else "Promote")
                                         }
                                         NexoTextButton(
-                                            enabled = !working,
+                                            enabled = !working && !loading,
                                             onClick = {
                                                 scope.launch {
                                                     working = true
@@ -766,7 +766,7 @@ private fun GroupManagementDialog(
                                         .ifBlank { friend.username ?: "NEXO member" }
                                     Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                                     NexoTextButton(
-                                        enabled = !working,
+                                        enabled = !working && !loading,
                                         onClick = {
                                             scope.launch {
                                                 working = true
@@ -808,7 +808,7 @@ private fun GroupManagementDialog(
                                     } ?: "Invited member"
                                     Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                                     NexoTextButton(
-                                        enabled = !working,
+                                        enabled = !working && !loading,
                                         onClick = {
                                             scope.launch {
                                                 working = true
