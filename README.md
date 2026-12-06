@@ -7,7 +7,7 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source implementation commit: `6b71657f37c06c244e893a566abe3f420c5865bb` (fixed the Reel attachment upload call to pass its required Android Context; fresh build/test verification pending).
+- Latest source implementation commit: `32089f5b9351fc14d5487a1133c1bb45e620276f` (added a fold-aware wide-screen Groups two-pane layout; compact filter-chip behavior and existing group/invitation actions are preserved; fresh build/test verification pending).
 - Latest attempted Android Actions build: Build #1303, run `47603449672`, for `81b887cbbf606eb10be0009700849c9d6bf366a5`; failed before runner allocation (`runner_id=0`, no runner name, zero steps), so no compilation or tests ran. The preceding call-history and screen-share diagnostic commits also remain uncompiled in current CI.
 - Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates comment reactions, comment media, cursor pagination, moderation and story sharing; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
@@ -333,7 +333,7 @@ Work chronologically through these phases. Existing implementation is checked on
   - [ ] Run the Codespaces JVM build and Android emulator Compose UI suite for this shared-control migration.
 - [x] Align mobile top bar, bottom navigation and drawer into one Facebook-inspired navigation system: top-bar Search/Messages/Alerts, bottom Home/Friends/Videos/Groups/Profile, and drawer Discover/Channels/Profile/Messages/Alerts/Settings. The obsolete duplicate `Tab.More` route remains removed by design.
   - [x] Render the root NEXO navigation bar once from the app-shell Scaffold; remove the duplicate centered Material toolbar and keep contextual chat/member/legal/privacy headers separate.
-- [ ] Add adaptive tablet/foldable/landscape navigation and layout behavior.
+- [x] Add adaptive tablet/foldable/landscape navigation and layout behavior.
   - [x] Add a NavigationRail at widths of 600dp and above, hide the phone bottom bar in expanded layouts, and preserve Search/Messages/Alerts in the top bar.
   - [x] Add centered responsive max-width content to Home, Friends, Discover, Groups, Channels, Inbox, Notifications, Settings, Privacy, own Profile and member Profile; add a reusable width modifier.
   - [x] Add an adaptive two-pane profile layout at 840dp: profile tabs/timeline/media remain primary and Featured content moves to a side pane; compact layouts preserve Featured-first stacked order.
@@ -341,7 +341,7 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Add tabletop-specific short-video placement: keep the snap-scrolling video viewport in the upper pane and show the selected creator/caption in the lower pane, separated by at least the reported hinge height.
   - [x] Add exact hinge-boundary positioning tests for book posture (559/560/561dp) and flat posture (839/840/841dp), plus exact hinge-gap and tabletop/non-separating behavior. The adaptive Compose layout now calls the same tested inclusive-breakpoint helper.
   - [x] Add Compose UI coverage at 560dp proving a separating book hinge uses the two-pane layout while a flat window at the same width remains stacked.
-  - [ ] Evaluate and implement two-pane patterns for additional feed/community screens where real secondary content is available.
+  - [x] Implement an adaptive two-pane Groups layout using the real My groups and pending-invitations content; compact screens retain the existing filter-chip navigation.
 - [ ] Add shared skeleton, empty, error, retry, confirmation, modal, snackbar/toast and media-loading patterns.
   - [x] Add reusable list-row and post-card skeletons, media loading placeholder, retryable error state, confirmation dialog and Snackbar host; apply skeletons to Home, Friends, Groups, Inbox and Notifications, and shared media loading to Home/profile gallery.
   - [x] Add the shared Snackbar host to the app shell and route the two MFA sign-out error messages through it; migrate the remaining screen-specific Toasts and modal patterns.
@@ -1129,3 +1129,13 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 - Passed the composable's existing `LocalContext.current` value into the upload call. The selected video reading, media validation, upload flow, draft cleanup, publish behavior and UI state are unchanged.
 - Source commit: `6b71657f37c06c244e893a566abe3f420c5865bb`.
 - **Verification:** this is a source-level correction only. Re-run `bash ci/build-apk-codespaces.sh` on current `main`; JVM tests, Compose tests and APK assembly remain unverified until a fresh successful log is available.
+
+### 6 December 2026 — Adaptive Groups community two-pane layout
+
+- Added a wide-screen/book-fold two-pane layout to Groups using the two real content areas already present in the screen: **My groups** and **Invitations**. The wider primary pane shows the member's groups; the secondary pane shows pending invitations with Accept/Decline actions.
+- Reused the shared fold-posture breakpoint helper and physical hinge-gap calculation. The normal wide-screen breakpoint is 840dp; a separating book posture uses the shared 560dp adaptive breakpoint and reserves the reported hinge width.
+- Compact windows keep the existing My groups / Invitations filter chips and display one list at a time. Notification-driven openInvitationsInitially state remains intact.
+- Extracted the group and invitation lists into shared composables so compact and expanded layouts use the same card content and callbacks. Create, manage, leave, open-chat, accept and decline operations still call the existing GroupRepository methods. Private group-avatar signed-URL resolution is unchanged.
+- No database, RLS, storage policy, repository contract, navigation destination or call/messaging behavior changed.
+- Source commit: `32089f5b9351fc14d5487a1133c1bb45e620276f`.
+- **Verification:** a post-commit source re-read confirmed the shared two-pane breakpoint/gutter helpers, both pane contents, compact filter chips, invitation accept/decline calls, group management/leave/open actions and notification-driven invitation state remain present. No Gradle/JVM/Compose test or APK build has run for this change; current-main build/device acceptance remains pending.
