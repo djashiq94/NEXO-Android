@@ -73,6 +73,8 @@ import io.github.jan.supabase.realtime.broadcastFlow
 import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.realtime
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
@@ -1315,6 +1317,8 @@ fun ChatScreen(
                 var tempUploadFile: File? = null
                 try {
                     val fileData = withContext(Dispatchers.IO) {
+                        val copyContext = currentCoroutineContext()
+                        copyContext.ensureActive()
                         val mimeType = context.contentResolver.getType(uri)
                             ?: throw IllegalArgumentException("Unsupported file type.")
                         val allowedTypes = setOf(
@@ -1335,7 +1339,9 @@ fun ChatScreen(
                                     val buffer = ByteArray(8192)
                                     var total = 0L
                                     while (true) {
+                                        copyContext.ensureActive()
                                         val count = input.read(buffer)
+                                        copyContext.ensureActive()
                                         if (count < 0) break
                                         total += count
                                         require(total <= 50L * 1024L * 1024L) {
@@ -1353,6 +1359,7 @@ fun ChatScreen(
                             throw e
                         }
                     }
+                    currentCoroutineContext().ensureActive()
                     val result = MessagingRepository.uploadAndSendAttachment(
                         conversationId = conversationId,
                         originalFileName = fileData.first,
@@ -1393,6 +1400,8 @@ fun ChatScreen(
                 var tempAlbumFile: File? = null
                 try {
                     val data = withContext(Dispatchers.IO) {
+                        val copyContext = currentCoroutineContext()
+                        copyContext.ensureActive()
                         val mime = context.contentResolver.getType(uri)
                             ?: throw IllegalArgumentException("Unsupported media type.")
                         require(mime in setOf("image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4")) {
@@ -1408,7 +1417,9 @@ fun ChatScreen(
                                     val buffer = ByteArray(8192)
                                     var total = 0L
                                     while (true) {
+                                        copyContext.ensureActive()
                                         val count = input.read(buffer)
+                                        copyContext.ensureActive()
                                         if (count < 0) break
                                         total += count
                                         require(total <= 50L * 1024L * 1024L) { "Album media must be 50 MB or smaller." }
@@ -1424,6 +1435,7 @@ fun ChatScreen(
                             throw e
                         }
                     }
+                    currentCoroutineContext().ensureActive()
                     val result = MessagingRepository.uploadConversationAlbumItem(
                         conversationId, album.id, data.first, data.second, data.third
                     )
