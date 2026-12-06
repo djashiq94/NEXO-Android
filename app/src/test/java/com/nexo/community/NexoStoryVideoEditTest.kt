@@ -32,4 +32,54 @@ class NexoStoryVideoEditTest {
     fun rejectsNegativeTrimStart() {
         buildNexoStoryVideoEdits(12_000L, -1L, 5_000L)
     }
+
+    @Test
+    fun squareCropForWideVideoUsesCenteredHorizontalBounds() {
+        assertEquals(
+            NexoStoryVideoCrop(-0.5625f, 0.5625f, -1f, 1f),
+            buildNexoStoryVideoCrop(1920, 1080, 0, "square")
+        )
+    }
+
+    @Test
+    fun portraitCropForWideVideoUsesCenteredHorizontalBounds() {
+        val crop = buildNexoStoryVideoCrop(1920, 1080, 0, "portrait")!!
+        assertEquals(-0.31640625f, crop.left, 0.00001f)
+        assertEquals(0.31640625f, crop.right, 0.00001f)
+        assertEquals(-1f, crop.bottom, 0.00001f)
+        assertEquals(1f, crop.top, 0.00001f)
+    }
+
+    @Test
+    fun landscapeCropForTallVideoUsesCenteredVerticalBounds() {
+        val crop = buildNexoStoryVideoCrop(1080, 1920, 0, "landscape")!!
+        assertEquals(-1f, crop.left, 0.00001f)
+        assertEquals(1f, crop.right, 0.00001f)
+        assertEquals(-0.31640625f, crop.bottom, 0.00001f)
+        assertEquals(0.31640625f, crop.top, 0.00001f)
+    }
+
+    @Test
+    fun rotationSwapsDisplayDimensionsForCropMath() {
+        val crop = buildNexoStoryVideoCrop(1920, 1080, 90, "portrait")!!
+        assertEquals(-1f, crop.left, 0.00001f)
+        assertEquals(1f, crop.right, 0.00001f)
+        assertEquals(-0.31640625f, crop.bottom, 0.00001f)
+        assertEquals(0.31640625f, crop.top, 0.00001f)
+    }
+
+    @Test
+    fun originalCropModeDoesNotCreateCrop() {
+        assertEquals(null, buildNexoStoryVideoCrop(1920, 1080, 0, "original"))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsUnknownCropMode() {
+        buildNexoStoryVideoCrop(1920, 1080, 0, "panorama")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsInvalidSourceDimensions() {
+        buildNexoStoryVideoCrop(0, 1080, 0, "square")
+    }
 }
