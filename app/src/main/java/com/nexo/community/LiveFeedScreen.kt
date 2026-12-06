@@ -1394,7 +1394,7 @@ fun LivePostCard(
                 Spacer(Modifier.height(10.dp))
             }
             if (postMediaLoading) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                NexoLinearProgressIndicator(description = "Loading post media")
                 Spacer(Modifier.height(NexoSpacing.xs))
             }
             if (postMedia.size > 1 && postMedia.all { it.mediaType == "image" }) {

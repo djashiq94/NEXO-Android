@@ -693,7 +693,7 @@ private fun NotificationPreferencesSection() {
                     ) { Text("Save quiet-hours schedule") }
                 }
                 if (isSaving) {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    NexoLinearProgressIndicator(description = "Saving quiet-hours schedule")
                 }
             }
         }

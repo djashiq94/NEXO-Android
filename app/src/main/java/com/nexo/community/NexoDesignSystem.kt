@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Card
@@ -210,6 +211,25 @@ fun NexoInlineProgressIndicator(
                 progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
             },
         strokeWidth = 2.dp
+    )
+}
+
+/**
+ * Shared full-width progress bar for non-blocking work inside an already-visible
+ * surface, such as media hydration, preference saves and background refreshes.
+ */
+@Composable
+fun NexoLinearProgressIndicator(
+    description: String,
+    modifier: Modifier = Modifier
+) {
+    LinearProgressIndicator(
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics {
+                contentDescription = description
+                progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+            }
     )
 }
 

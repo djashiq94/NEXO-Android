@@ -193,7 +193,7 @@ fun MessagingReadReceiptPrivacySection(
                 }
             }
             if (audienceSaving || (audienceLoading && audienceLoaded)) {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
+                NexoLinearProgressIndicator(description = if (audienceSaving || audienceLoading) "Saving messaging privacy" else "Refreshing messaging privacy")
             }
             audienceError?.takeIf { audienceLoaded }?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -253,7 +253,7 @@ fun MessagingReadReceiptPrivacySection(
                 )
             }
             if (readReceiptSaving || (readReceiptLoading && readReceiptLoaded)) {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
+                NexoLinearProgressIndicator(description = if (readReceiptSaving || readReceiptLoading) "Saving read receipt preference" else "Refreshing read receipt preference")
             }
             readReceiptError?.takeIf { readReceiptLoaded }?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)

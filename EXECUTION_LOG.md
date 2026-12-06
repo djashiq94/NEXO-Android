@@ -1499,3 +1499,10 @@ Checked the latest four runs after Build #771:
 - Removed the unused `CircularProgressIndicator` import from `NexoMfaScreens.kt`; MFA loading already uses the shared loading/skeleton components.
 - Added a Compose regression test asserting the startup session-restoration message remains visible through the shared loading component.
 - **Verification:** source and test are committed but not run. The latest prior Actions run was #1469 (run `47625351093`) and failed with no step records; build/test execution remains pending.
+
+### 6 December 2026 — Shared linear progress component
+
+- Added `NexoLinearProgressIndicator` for full-width background work within an already-visible surface. It exposes a descriptive accessibility name and indeterminate progress semantics.
+- Migrated Settings quiet-hours saving, Home post-media loading and the messaging privacy/read-receipt section's save/refresh progress bars to the shared component. Existing save guards and media-load behavior are unchanged.
+- Added a Compose regression test for the progress bar's visible state and accessible task description.
+- **Verification:** source and test committed but not run; current Actions workflow has continued failing before returning steps/logs.

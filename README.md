@@ -7,8 +7,8 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source implementation commit: `75dc801bd24e0e163ce0e64a5e2e9858b7280dbd` (migrates Story publish/reply/delete actions to the shared accessible progress indicator and completes the source spinner audit).
-- Latest attempted Android Actions build: Build #1468, run `47625218586`, for `75dc801bd24e0e163ce0e64a5e2e9858b7280dbd`; job `build` completed with failure and returned `steps=null`. Builds #1447–#1468 continue to provide no compiler/test logs; exact platform failure cause remains unresolved.
+- Latest source implementation commit: `36da026a0ba0a72620a6c3e488482f105d2b6ec6` (consolidates the app session-restore screen on shared loading UI and removes obsolete MFA spinner imports; includes Compose coverage).
+- Latest attempted Android Actions build: Build #1469, run `47625351093`, for `18d8661286ede580b67c0a6f84b3ece4d7dd4956`; job `build` completed with failure and returned `steps=null`. Builds #1447–#1469 continue to provide no compiler/test logs; exact platform failure cause remains unresolved.
 - Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates comment reactions, comment media, cursor pagination, moderation and story sharing; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
 - Latest feature schema audit/documentation commit: 0f957975632955f77c80ffd1f3e178668e4da2ba
@@ -403,6 +403,7 @@ Work chronologically through these phases. Existing implementation is checked on
 - [x] Migrate older-message pagination, notification pagination and other-member profile relationship/friend-list progress states to the shared accessible indicator; remove the unused auth-screen spinner import.
 - [x] Migrate Story publish, private-reply send and Story deletion buttons to the shared accessible progress indicator; all audited screen/dialog files now use shared in-place progress instead of raw screen-level spinners.
 - [x] Migrate the initial session-restore screen to `NexoLoadingState` and remove obsolete spinner imports from MFA screens; add a Compose regression assertion for the session-restoration message.
+- [x] Add `NexoLinearProgressIndicator` with accessible task descriptions and indeterminate-progress semantics; migrate quiet-hours saves, post-media loading and messaging privacy/read-receipt refresh/save progress to it, with a Compose regression test.
 - [ ] Extend the shared loading/empty/error/retry/confirmation/Snackbar patterns to every remaining screen and verify cancel/loading states.
 - [ ] Add accessibility semantics, touch target, focus order, dynamic text scaling and contrast checks to the shared component system.
   - [x] Add accessible progress semantics/descriptions to list/post skeletons and media loading placeholders; add a shared icon-only action requiring a description and enforcing a 48dp minimum target.

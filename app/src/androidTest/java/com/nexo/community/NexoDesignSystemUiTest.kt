@@ -83,6 +83,23 @@ class NexoDesignSystemUiTest {
     }
 
     @Test
+    fun sharedLinearProgressExposesAccessibleTaskDescription() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoLinearProgressIndicator(
+                    description = "Loading post media",
+                    modifier = Modifier.testTag("shared-linear-progress")
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Loading post media")
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag("shared-linear-progress")
+            .assertIsDisplayed()
+    }
+
+    @Test
     fun sharedLoadingStateKeepsItsMessageVisible() {
         composeRule.setContent {
             NexoTheme(darkMode = false) {
