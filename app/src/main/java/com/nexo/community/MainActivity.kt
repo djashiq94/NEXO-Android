@@ -1151,8 +1151,8 @@ private fun NexoApp(
 
                         } else if (selectedMemberUserId != null) {
 
-                            OtherUserProfileScreen(
-                                userId = selectedMemberUserId!!,
+                            NexoMemberProfileRoute(
+                                userId = selectedMemberUserId,
                                 onBack = {
                                     selectedMemberUserId = null
                                 },
@@ -1161,7 +1161,7 @@ private fun NexoApp(
                                     selectedConversationUserName = otherUserName
                                     selectedConversationOtherUserId = selectedMemberUserId
                                     selectedConversationIsGroup = false
-                                            selectedConversationIsChannel = false
+                                    selectedConversationIsChannel = false
                                     selectedMemberUserId = null
                                 }
                             )
