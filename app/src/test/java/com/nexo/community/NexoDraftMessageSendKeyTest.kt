@@ -44,6 +44,44 @@ class NexoDraftMessageSendKeyTest {
     }
 
     @Test
+    fun retryingTheSameStickerReusesItsMessageId() {
+        val firstStickerSend = resolveNexoDraftMessageSendKey(
+            currentClientMessageId = "sticker-key",
+            previousBody = null,
+            nextBody = "😀",
+            newClientMessageId = "generated-sticker-key"
+        )
+        val stickerRetry = resolveNexoDraftMessageSendKey(
+            currentClientMessageId = firstStickerSend.clientMessageId,
+            previousBody = firstStickerSend.body,
+            nextBody = "😀",
+            newClientMessageId = "unused-retry-key"
+        )
+
+        assertEquals("sticker-key", firstStickerSend.clientMessageId)
+        assertEquals("sticker-key", stickerRetry.clientMessageId)
+    }
+
+    @Test
+    fun choosingAnotherStickerAfterAnUnresolvedSendUsesANewMessageId() {
+        val firstStickerSend = resolveNexoDraftMessageSendKey(
+            currentClientMessageId = "first-sticker-key",
+            previousBody = null,
+            nextBody = "😀",
+            newClientMessageId = "generated-first-key"
+        )
+        val nextStickerSend = resolveNexoDraftMessageSendKey(
+            currentClientMessageId = firstStickerSend.clientMessageId,
+            previousBody = firstStickerSend.body,
+            nextBody = "🎉",
+            newClientMessageId = "second-sticker-key"
+        )
+
+        assertEquals("first-sticker-key", firstStickerSend.clientMessageId)
+        assertEquals("second-sticker-key", nextStickerSend.clientMessageId)
+    }
+
+    @Test
     fun changingDraftAndThenRetryingItsNewBodyKeepsTheRotatedId() {
         val firstResolution = resolveNexoDraftMessageSendKey(
             currentClientMessageId = "old-key",
