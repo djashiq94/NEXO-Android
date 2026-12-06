@@ -362,6 +362,7 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Give the Channel Publishers dialog a cancellation-safe member reload and retry state; keep member-fetch failures separate from promote/remove action failures and prevent a failed fetch from appearing as an empty member list.
   - [x] Make the Group Management dialog's members, pending invitations and friend candidates load as one retryable state; distinguish read failures from action errors, propagate cancellation, and never present a failed friends fetch as an empty invite list.
   - [x] Split Notifications screen initial-load, pagination and action errors; load-more now has its own visible retry even when earlier pages are present, all loading flags reset in `finally`, read/delete actions surface failures, and realtime channel cleanup runs in `NonCancellable` teardown. Added three injectable Compose tests for initial-load retry, pagination retry and mark-all-read failure.
+  - [x] Give the profile Reels feed a separate older-page error state and same-page retry; failed pagination keeps the already-loaded videos, does not trigger an automatic retry loop, and uses the shared loading/error/empty components. Two Compose tests cover the pagination retry action and loading state.
   - [x] Make Auth, Edit Profile, MFA/security and other-member profile suspend action handlers cancellation-first; preserve each existing error message and `finally` cleanup rather than converting screen cancellation into a normal request failure.
   - [x] Preserve cancellation during group member profile enrichment while keeping ordinary missing/unavailable profile data optional and displaying a generic member row.
   - [x] Make Settings notification-preference loads, boolean saves and quiet-hours updates cancellation-safe; share one quiet-hours save path, surface thrown failures, and always clear loading/saving indicators in finally.
@@ -1306,3 +1307,12 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 - The new `NexoMemberProfileRoute` is integrated in MainActivity and defaults to the real `OtherUserProfileScreen`; test-only injected content allows route transitions to be exercised without a Supabase session.
 - Relevant source commits: `aa4a427dfb36f3fd704233f52f970ab64971d9f3`, `9510650ac1c70c74fae07f8e39183a9e1f3b9deb`, `224adba70259ea4d54b9c449460ee930c66d3111`. Relevant test commits: `feff5cefe4d36245303c624d8616ee3377c46773`, `c223cafd93797309caac8d20b67c103d3f14d0cc`, `ef790ab01b2ffa74bfec877c3519a2fcbb4284ab`.
 - **Verification:** post-commit static source review passed; 13 profile test methods are present. Android/JVM/Compose execution and live two-account privacy/RLS acceptance remain pending.
+
+### 6 December 2026 — Reels pagination retry and empty/error separation
+
+- Added `loadMoreError` to the profile Reels screen. A failed older-page fetch no longer overwrites the first-page error, clears already-loaded video rows, or hides behind a spinner. It renders a retry action in the LazyColumn footer.
+- The automatic near-end loader now stops while a page error is visible. Pressing Retry clears the page error and calls `loadPage(reset = false)`, which uses the same offset and preserves the existing videos. A successful page clears the error and updates `hasMore` normally.
+- Split the empty feed rendering: first-page failures use the shared `NexoErrorState`; a real empty result uses `NexoEmptyState`. Load-more progress now uses shared `NexoLoadingState` in the list footer.
+- Added two Compose UI tests for the pagination retry callback and shared loading message in `NexoShortVideoPaginationUiTest`.
+- Source commit: `b900c583dc8475641f4a8e0b3444b2a7f950ba3d`; test commit: `aab075b11ffed3069f2c9d6077404673501c69d2`.
+- **Verification:** static source review confirmed the dedicated page-error state, same-page retry, preservation of existing video rows, automatic retry-loop guard, shared initial error/empty/loading UI, and both test methods. Tests are committed but not executed; no Gradle/APK verification is claimed.
