@@ -53,6 +53,15 @@ fun NexoProfileFeaturedSection(
     },
     loadCandidateItems: suspend () -> Result<List<NexoFeaturedContent>> = {
         ProfileFeaturedRepository.loadCandidates()
+    },
+    addFeaturedItem: suspend (String, String) -> Result<Boolean> = { itemType, sourceId ->
+        ProfileFeaturedRepository.add(itemType, sourceId)
+    },
+    removeFeaturedItem: suspend (String) -> Result<Boolean> = { featuredId ->
+        ProfileFeaturedRepository.remove(featuredId)
+    },
+    reorderFeaturedItems: suspend (List<String>) -> Result<Boolean> = { featuredIds ->
+        ProfileFeaturedRepository.reorder(featuredIds)
     }
 ) {
     val scope = rememberCoroutineScope()
@@ -286,7 +295,7 @@ fun NexoProfileFeaturedSection(
                 }
             )
         }
-        actionErrorMessage?.let { message ->
+        actionErrorMessage?.takeIf { !isManaging }?.let { message ->
             Text(
                 message,
                 color = MaterialTheme.colorScheme.error,
@@ -327,7 +336,7 @@ fun NexoProfileFeaturedSection(
                                                 val ids = ordered.mapNotNull { it.featuredId }
                                                 performFeaturedMutation(
                                                     fallbackMessage = "Featured order could not be changed.",
-                                                    action = { ProfileFeaturedRepository.reorder(ids) },
+                                                    action = { reorderFeaturedItems(ids) },
                                                     onSuccess = {
                                                         featuredItems = ordered.mapIndexed { i, value ->
                                                             value.copy(sortOrder = i)
@@ -363,7 +372,7 @@ fun NexoProfileFeaturedSection(
                                             if (id != null) {
                                                 performFeaturedMutation(
                                                     fallbackMessage = "Featured item could not be removed.",
-                                                    action = { ProfileFeaturedRepository.remove(id) },
+                                                    action = { removeFeaturedItem(id) },
                                                     onSuccess = {
                                                         refreshFeatured()
                                                         refreshCandidates()
@@ -432,9 +441,7 @@ fun NexoProfileFeaturedSection(
                                         scope.launch {
                                             performFeaturedMutation(
                                                 fallbackMessage = "This item could not be featured.",
-                                                action = {
-                                                    ProfileFeaturedRepository.add(candidate.itemType, candidate.sourceId)
-                                                },
+                                                action = { addFeaturedItem(candidate.itemType, candidate.sourceId) },
                                                 onSuccess = {
                                                     refreshFeatured()
                                                     refreshCandidates()
