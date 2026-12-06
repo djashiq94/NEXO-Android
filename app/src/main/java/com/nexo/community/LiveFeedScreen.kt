@@ -1032,10 +1032,14 @@ fun LivePostCard(
     LaunchedEffect(post.authorId, post.profilePhotoUrl, isOwnPost) {
         authorPhotoUrl = null
         val path = post.profilePhotoUrl?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
-        authorPhotoUrl = runCatching {
+        authorPhotoUrl = try {
             if (isOwnPost) ProfileRepository.getPhotoSignedUrl(path)
             else ProfileRepository.getOtherMemberPhotoSignedUrl(post.authorId, path)
-        }.getOrNull()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
     }
 
     LaunchedEffect(post.postId, post.sharedPostId) {
