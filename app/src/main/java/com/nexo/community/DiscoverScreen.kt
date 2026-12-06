@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
@@ -50,6 +51,8 @@ fun DiscoverScreen(
     var isLoading by remember { mutableStateOf(false) }
     var isLoadingMore by remember { mutableStateOf(false) }
     var isLoadingRequests by remember { mutableStateOf(false) }
+    var incomingRequestsError by remember { mutableStateOf<String?>(null) }
+    var searchError by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var hasSearched by remember { mutableStateOf(false) }
     var offset by remember { mutableStateOf(0) }
@@ -78,16 +81,20 @@ fun DiscoverScreen(
     }
 
     suspend fun loadIncomingRequests() {
+        if (isLoadingRequests) return
         isLoadingRequests = true
+        incomingRequestsError = null
 
         try {
-            val requests =
-                ProfileRepository.loadIncomingFriendRequests()
-
+            val requests = ProfileRepository.loadIncomingFriendRequests()
             incomingRequests.clear()
             incomingRequests.addAll(requests)
-        } catch (e: Exception) {
-            errorMessage = e.message
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (cancelled: CancellationException) {
+     throw cancelled
+ } catch (e: Exception) {
+            incomingRequestsError = e.message
                 ?: "Unable to load incoming friend requests."
         } finally {
             isLoadingRequests = false
@@ -103,9 +110,12 @@ fun DiscoverScreen(
             } else {
                 isLoading = true
                 offset = 0
+                hasMore = false
                 members.clear()
+                searchError = null
                 errorMessage = null
             }
+            searchError = null
 
             hasSearched = true
 
@@ -120,14 +130,20 @@ fun DiscoverScreen(
                     members.addAll(result.members)
                     offset = members.size
                     hasMore = result.members.size == 20
+                    searchError = null
                 } else {
-                    errorMessage = result.error
+                    searchError = result.error?.takeIf { it.isNotBlank() }
+                        ?: "Unable to search members."
                     if (!loadMore) {
                         members.clear()
                     }
                 }
-            } catch (e: Exception) {
-                errorMessage = e.message
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (cancelled: CancellationException) {
+     throw cancelled
+ } catch (e: Exception) {
+                searchError = e.message
                     ?: "Unable to search members."
             } finally {
                 isLoading = false
@@ -150,6 +166,8 @@ fun DiscoverScreen(
                 try {
                     val signedUrl = ProfileRepository.getOtherMemberPhotoSignedUrl(member.userId, path)
                     memberPhotoUrls = memberPhotoUrls + (member.userId to signedUrl)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (_: Exception) {
                     // The card continues to show initials when no photo is available.
                 }
@@ -165,6 +183,8 @@ fun DiscoverScreen(
                 try {
                     val signedUrl = ProfileRepository.getOtherMemberPhotoSignedUrl(request.senderUserId, path)
                     requestPhotoUrls = requestPhotoUrls + (request.senderUserId to signedUrl)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (_: Exception) {
                     // Retain initials when the member's photo is unavailable.
                 }
@@ -212,7 +232,9 @@ fun DiscoverScreen(
                         } else {
                             errorMessage = result.status
                         }
-                    } catch (e: Exception) {
+                    } catch (cancelled: CancellationException) {
+     throw cancelled
+ } catch (e: Exception) {
                         errorMessage = e.message ?: "Unable to unfriend this member."
                     } finally {
                         busyUsers.remove(member.userId)
@@ -279,6 +301,12 @@ fun DiscoverScreen(
                 message = "Loading friend requests",
                 modifier = Modifier.height(100.dp)
             )
+        } else if (incomingRequestsError != null && incomingRequests.isEmpty()) {
+            NexoErrorState(
+                message = incomingRequestsError ?: "Unable to load incoming friend requests.",
+                onRetry = { scope.launch { loadIncomingRequests() } },
+                modifier = Modifier.heightIn(min = 100.dp)
+            )
         } else if (incomingRequests.isEmpty()) {
             NexoEmptyState(
                 title = "No pending friend requests",
@@ -286,6 +314,12 @@ fun DiscoverScreen(
                 modifier = Modifier.height(100.dp)
             )
         } else {
+            if (incomingRequestsError != null) {
+                NexoErrorState(
+                    message = incomingRequestsError ?: "Unable to refresh friend requests.",
+                    onRetry = { scope.launch { loadIncomingRequests() } }
+                )
+            }
             Text(
                 text = "${incomingRequests.size} pending request(s)",
                 color = MaterialTheme.colorScheme.primary,
@@ -348,7 +382,9 @@ fun DiscoverScreen(
                                     } else {
                                         errorMessage = result.status
                                     }
-                                } catch (e: Exception) {
+                                } catch (cancelled: CancellationException) {
+     throw cancelled
+ } catch (e: Exception) {
                                     errorMessage = e.message
                                         ?: "Unable to accept friend request."
                                 } finally {
@@ -390,7 +426,9 @@ fun DiscoverScreen(
                                     } else {
                                         errorMessage = result.status
                                     }
-                                } catch (e: Exception) {
+                                } catch (cancelled: CancellationException) {
+     throw cancelled
+ } catch (e: Exception) {
                                     errorMessage = e.message
                                         ?: "Unable to reject friend request."
                                 } finally {
@@ -445,8 +483,14 @@ fun DiscoverScreen(
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodyMedium
             )
-
             Spacer(modifier = Modifier.height(NexoSpacing.xs))
+        }
+
+        searchError?.let { message ->
+            NexoErrorState(
+                message = message,
+                onRetry = { searchMembers(loadMore = members.isNotEmpty()) }
+            )
         }
 
         if (isLoading) {
@@ -523,7 +567,9 @@ fun DiscoverScreen(
                                 } else {
                                     errorMessage = result.status
                                 }
-                            } catch (e: Exception) {
+                            } catch (cancelled: CancellationException) {
+     throw cancelled
+ } catch (e: Exception) {
                                 errorMessage = e.message
                                     ?: "Unable to send request."
                             } finally {
@@ -564,7 +610,9 @@ fun DiscoverScreen(
                                 } else {
                                     errorMessage = result.status
                                 }
-                            } catch (e: Exception) {
+                            } catch (cancelled: CancellationException) {
+     throw cancelled
+ } catch (e: Exception) {
                                 errorMessage = e.message
                                     ?: "Unable to follow member."
                             } finally {
@@ -601,7 +649,9 @@ fun DiscoverScreen(
                                 } else {
                                     errorMessage = result.status
                                 }
-                            } catch (e: Exception) {
+                            } catch (cancelled: CancellationException) {
+     throw cancelled
+ } catch (e: Exception) {
                                 errorMessage = e.message
                                     ?: "Unable to unfollow member."
                             } finally {
