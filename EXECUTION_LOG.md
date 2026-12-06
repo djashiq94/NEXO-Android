@@ -1097,3 +1097,12 @@ Checked the latest four runs after Build #771:
 - Added three Compose tests for loading/saving a choice, failed-save rollback/retry, and failed-load retry.
 - Source commits: `f598338a77c82d3dbe579f5ab0273444eb490151`, `368757ae347aab590be1fcd243af633a1f41f27d`, `9cab69e3e85050842b6923b31ce22c7a29265b15`; Compose test file commit: `b95ec2553c6a6f558342383cc8386d2223aec42e`.
 - **Verification:** post-commit source inspection confirmed the three choices, RLS-scoped owner read, RPC update, default behavior, rollback, retry states and test source. The three Compose tests are not yet executed; no Gradle/APK verification is claimed.
+
+### 6 December 2026 — Message request filtering and history
+
+- Added Pending, Incoming, Sent and History filters with live counts. Pending keeps the previous all-pending behavior as the default; Incoming and Sent narrow the respective direction, and History shows accepted/declined requests.
+- Historical entries use the direction and status from the existing request RPC; no schema or RPC changes. Accept, Decline, Report and Block & decline actions remain available only on incoming pending requests.
+- Arranged filter chips in two rows so all four choices fit compact phone widths without horizontal scrolling.
+- Added a Compose UI test with incoming/outgoing pending plus incoming/outgoing accepted/declined fixtures and assertions for filter-specific results. `NexoMessagesInboxUiTest` now contains eight test methods.
+- Source commits: `6c6b225e12024aad0929f90a19a9088baf871ce4`, `b13c743313586014280beab5e4baa58ff4e8b53b`, `e0bcb89df307cf9e20be209ba4beb6d75591622b`; Compose test commit: `3b88054318707a5af2fc17a109950c85bfee638f`.
+- **Verification:** post-commit source inspection confirmed all four filters, counts, direction/status display, and that destructive/report actions remain restricted to incoming pending requests. The Compose test source is committed but not executed; no Gradle/APK verification is claimed.
