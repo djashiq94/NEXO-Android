@@ -3,6 +3,7 @@ package com.nexo.community
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Network
@@ -292,6 +293,41 @@ fun launchNexoRealtimeKitMeeting(
     )
     CallDiagnostics.record("meeting_ui_preparing", "Preparing RealtimeKit meeting UI; call_type=$callType.")
 
+    val audioManager = context.applicationContext
+        .getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    fun recordAndroidAudioRouteSnapshot(phase: String) {
+        runCatching {
+            if (audioManager == null) {
+                CallDiagnostics.record(
+                    "android_audio_route_unavailable",
+                    "AudioManager unavailable at phase=$phase."
+                )
+                return@runCatching
+            }
+            val communicationDeviceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                audioManager.communicationDevice?.type ?: -1
+            } else {
+                -1
+            }
+            CallDiagnostics.record(
+                "android_audio_route",
+                "phase=$phase; audio_mode=${audioManager.mode}; " +
+                    "system_microphone_muted=${audioManager.isMicrophoneMute}; " +
+                    "speakerphone_on=${audioManager.isSpeakerphoneOn}; " +
+                    "communication_device_type=$communicationDeviceType; " +
+                    "voice_call_volume=${audioManager.getStreamVolume(AudioManager.STREAM_VOICE_CALL)}/${audioManager.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL)}; " +
+                    "music_volume=${audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)}/${audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)}"
+            )
+        }.onFailure { error ->
+            CallDiagnostics.record(
+                "android_audio_route_unavailable",
+                "Could not read Android audio route state at phase=$phase.",
+                error
+            )
+        }
+    }
+    recordAndroidAudioRouteSnapshot("meeting_ui_preparing")
+
     // Observe transport changes for the duration of this call. Network names,
     // SSIDs, IP addresses and cellular identifiers are intentionally not read.
     val lastNetworkSignature = AtomicReference<String?>(null)
@@ -402,6 +438,7 @@ fun launchNexoRealtimeKitMeeting(
             override fun onAudioUpdate(isEnabled: Boolean) {
                 CallDiagnostics.record("local_audio_update", "enabled=$isEnabled")
                 recordLocalMediaSnapshot(uiKit.meeting, "audio_update")
+                recordAndroidAudioRouteSnapshot("local_audio_update")
             }
 
             override fun onVideoUpdate(isEnabled: Boolean) {
@@ -526,6 +563,7 @@ onCallError("Call connection timed out. Check Wi-Fi restrictions or try mobile d
                 initializationHandler.removeCallbacks(initializationTimeout)
                 CallDiagnostics.record("sdk_initialization_completed", "call_type=$callType")
                 recordLocalMediaSnapshot(meeting, "initialization_completed")
+                recordAndroidAudioRouteSnapshot("initialization_completed")
                 recordConnectionSnapshot(meeting, "initialization_completed")
             }
 
@@ -558,6 +596,7 @@ onCallError("Could not connect to the calling service. Check your Wi-Fi or try m
                 initializationHandler.removeCallbacks(initializationTimeout)
                 CallDiagnostics.record("meeting_join_completed", "call_type=$callType")
                 recordLocalMediaSnapshot(meeting, "room_join_completed")
+                recordAndroidAudioRouteSnapshot("room_join_completed")
                 recordConnectionSnapshot(meeting, "room_join_completed")
             }
 
@@ -584,6 +623,9 @@ onCallError("Could not join the call. Check your connection and try again.")
             override fun onSocketConnectionUpdate(newState: SocketConnectionState) {
                 CallDiagnostics.record("socket_state", "state=${newState.socketState}; reconnected=${newState.reconnected}; reconnection_attempt=${newState.reconnectionAttempt}; reconnection_failed=${newState.isReconnectionFailure}")
                 recordConnectionSnapshot(uiKit.meeting, "socket_update")
+                if (newState.socketState == SocketState.CONNECTED) {
+                    recordAndroidAudioRouteSnapshot("socket_connected")
+                }
                 if (newState.socketState == SocketState.RECONNECTING &&
                     newState.reconnectionAttempt == 0
                 ) {
