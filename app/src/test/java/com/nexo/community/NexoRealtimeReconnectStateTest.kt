@@ -54,6 +54,7 @@ class NexoRealtimeReconnectStateTest {
             .onChannelSubscriptionChanged(isSubscribed = false)
             .state
             .onChannelSubscriptionChanged(isSubscribed = false)
+            .state
 
         assertFalse(state.hasSubscribed)
         assertFalse(state.reconnectPending)
