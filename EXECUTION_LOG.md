@@ -1106,3 +1106,11 @@ Checked the latest four runs after Build #771:
 - Added a Compose UI test with incoming/outgoing pending plus incoming/outgoing accepted/declined fixtures and assertions for filter-specific results. `NexoMessagesInboxUiTest` now contains eight test methods.
 - Source commits: `6c6b225e12024aad0929f90a19a9088baf871ce4`, `b13c743313586014280beab5e4baa58ff4e8b53b`, `e0bcb89df307cf9e20be209ba4beb6d75591622b`; Compose test commit: `3b88054318707a5af2fc17a109950c85bfee638f`.
 - **Verification:** post-commit source inspection confirmed all four filters, counts, direction/status display, and that destructive/report actions remain restricted to incoming pending requests. The Compose test source is committed but not executed; no Gradle/APK verification is claimed.
+
+### 6 December 2026 — Notification preference cancellation and cleanup
+
+- Made notification-preference loading propagate `CancellationException` and clear the loading indicator in `finally`. Unexpected thrown failures now become a retryable user-facing load error instead of leaving the section stuck.
+- Wrapped each boolean preference save and quiet-hours update in cancellation-safe error handling with `isSaving` cleanup in `finally`. A thrown or returned error no longer leaves the entire preference section permanently disabled.
+- Consolidated quiet-hours enable/disable and schedule save onto the same `updateQuietHours` operation; existing notification fields, validation and repository contracts are unchanged.
+- **Verification:** post-commit source inspection confirmed the shared quiet-hours path, cancellation propagation and loading/saving cleanup. No new test file was added for this screen; no Gradle/JVM/Compose test or APK build has run for this change.
+- Source commit: `9172882d17139f416ee96b919195d26e8d178b97`.
