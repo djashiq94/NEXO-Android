@@ -123,6 +123,7 @@ fun NexoProfileAlbumsScreen(
     var albums by remember(memberUserId) { mutableStateOf(emptyList<NexoProfileAlbum>()) }
     var isLoading by remember(memberUserId) { mutableStateOf(false) }
     var isUploading by remember(memberUserId) { mutableStateOf(false) }
+    var isWorking by remember(memberUserId) { mutableStateOf(false) }
     var errorMessage by remember(memberUserId) { mutableStateOf<String?>(null) }
     var statusMessage by remember(memberUserId) { mutableStateOf<String?>(null) }
     var selectedAlbumId by remember(memberUserId) { mutableStateOf<String?>(null) }
@@ -177,6 +178,30 @@ fun NexoProfileAlbumsScreen(
                 ?: "Album photos could not be loaded. Please try again."
         } finally {
             itemsLoading = false
+        }
+    }
+
+    suspend fun performAlbumAction(
+        fallbackMessage: String,
+        action: suspend () -> Result<Boolean>,
+        onSuccess: suspend () -> Unit
+    ) {
+        if (isWorking || isUploading || savingAlbum) return
+        isWorking = true
+        errorMessage = null
+        try {
+            val result = action()
+            if (result.isSuccess && result.getOrDefault(false)) {
+                onSuccess()
+            } else {
+                errorMessage = result.exceptionOrNull()?.message ?: fallbackMessage
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            errorMessage = error.message?.takeIf { it.isNotBlank() } ?: fallbackMessage
+        } finally {
+            isWorking = false
         }
     }
 
@@ -364,13 +389,17 @@ fun NexoProfileAlbumsScreen(
                     )
                 }
                 if (isOwnProfile) {
-                    NexoTextButton(onClick = {
-                        editingAlbum = selectedAlbum
-                        albumTitle = selectedAlbum.title
-                        albumDescription = selectedAlbum.description
-                        albumVisibility = selectedAlbum.visibility
-                        showAlbumDialog = true
-                    }) { Text("Edit") }
+                    NexoTextButton(
+                        enabled = !isWorking && !isUploading,
+                        onClick = {
+                            editingAlbum = selectedAlbum
+                            albumTitle = selectedAlbum.title
+                            albumDescription = selectedAlbum.description
+                            albumVisibility = selectedAlbum.visibility
+                            errorMessage = null
+                            showAlbumDialog = true
+                        }
+                    ) { Text("Edit") }
                 }
             }
             if (selectedAlbum.description.isNotBlank()) {
@@ -453,23 +482,34 @@ fun NexoProfileAlbumsScreen(
                                     ) {
                                         DropdownMenuItem(
                                             text = { Text("Set as album cover") },
+                                            enabled = !isWorking && !isUploading,
                                             onClick = {
                                                 menuExpanded = false
                                                 scope.launch {
-                                                    val result = ProfileAlbumsRepository.updateAlbum(
-                                                        selectedAlbum.albumId, selectedAlbum.title,
-                                                        selectedAlbum.description, selectedAlbum.visibility, item.itemId
+                                                    performAlbumAction(
+                                                        fallbackMessage = "Cover photo could not be updated.",
+                                                        action = {
+                                                            ProfileAlbumsRepository.updateAlbum(
+                                                                selectedAlbum.albumId,
+                                                                selectedAlbum.title,
+                                                                selectedAlbum.description,
+                                                                selectedAlbum.visibility,
+                                                                item.itemId
+                                                            )
+                                                        },
+                                                        onSuccess = {
+                                                            statusMessage = "Album cover updated."
+                                                            refreshAlbums()
+                                                        }
                                                     )
-                                                    if (result.isSuccess) {
-                                                        statusMessage = "Album cover updated."
-                                                        refreshAlbums()
-                                                    } else errorMessage = result.exceptionOrNull()?.message ?: "Cover photo could not be updated."
                                                 }
                                             }
                                         )
                                         DropdownMenuItem(
                                             text = { Text("Move up") },
                                             enabled = albumItems.indexOfFirst { it.itemId == item.itemId } > 0,
+                                            enabled = !isWorking && !isUploading &&
+                                                albumItems.indexOfFirst { it.itemId == item.itemId } > 0,
                                             onClick = {
                                                 menuExpanded = false
                                                 scope.launch {
@@ -478,10 +518,20 @@ fun NexoProfileAlbumsScreen(
                                                     if (index > 0) {
                                                         val moved = list.removeAt(index)
                                                         list.add(index - 1, moved)
-                                                        val result = ProfileAlbumsRepository.reorderItems(selectedAlbum.albumId, list.map { it.itemId })
-                                                        if (result.isSuccess) {
-                                                            albumItems = list.mapIndexed { i, value -> value.copy(sortOrder = i) }
-                                                        } else errorMessage = result.exceptionOrNull()?.message ?: "Photo order could not be changed."
+                                                        performAlbumAction(
+                                                            fallbackMessage = "Photo order could not be changed.",
+                                                            action = {
+                                                                ProfileAlbumsRepository.reorderItems(
+                                                                    selectedAlbum.albumId,
+                                                                    list.map { it.itemId }
+                                                                )
+                                                            },
+                                                            onSuccess = {
+                                                                albumItems = list.mapIndexed { i, value ->
+                                                                    value.copy(sortOrder = i)
+                                                                }
+                                                            }
+                                                        )
                                                     }
                                                 }
                                             }
@@ -489,6 +539,8 @@ fun NexoProfileAlbumsScreen(
                                         DropdownMenuItem(
                                             text = { Text("Move down") },
                                             enabled = albumItems.indexOfFirst { it.itemId == item.itemId } < albumItems.lastIndex,
+                                            enabled = !isWorking && !isUploading &&
+                                                albumItems.indexOfFirst { it.itemId == item.itemId } < albumItems.lastIndex,
                                             onClick = {
                                                 menuExpanded = false
                                                 scope.launch {
@@ -497,25 +549,39 @@ fun NexoProfileAlbumsScreen(
                                                     if (index in 0 until list.lastIndex) {
                                                         val moved = list.removeAt(index)
                                                         list.add(index + 1, moved)
-                                                        val result = ProfileAlbumsRepository.reorderItems(selectedAlbum.albumId, list.map { it.itemId })
-                                                        if (result.isSuccess) {
-                                                            albumItems = list.mapIndexed { i, value -> value.copy(sortOrder = i) }
-                                                        } else errorMessage = result.exceptionOrNull()?.message ?: "Photo order could not be changed."
+                                                        performAlbumAction(
+                                                            fallbackMessage = "Photo order could not be changed.",
+                                                            action = {
+                                                                ProfileAlbumsRepository.reorderItems(
+                                                                    selectedAlbum.albumId,
+                                                                    list.map { it.itemId }
+                                                                )
+                                                            },
+                                                            onSuccess = {
+                                                                albumItems = list.mapIndexed { i, value ->
+                                                                    value.copy(sortOrder = i)
+                                                                }
+                                                            }
+                                                        )
                                                     }
                                                 }
                                             }
                                         )
                                         DropdownMenuItem(
                                             text = { Text("Remove photo") },
+                                            enabled = !isWorking && !isUploading,
                                             onClick = {
                                                 menuExpanded = false
                                                 scope.launch {
-                                                    val result = ProfileAlbumsRepository.removeAlbumItem(item)
-                                                    if (result.isSuccess) {
-                                                        statusMessage = "Photo removed."
-                                                        refreshItems(selectedAlbum.albumId)
-                                                        refreshAlbums()
-                                                    } else errorMessage = result.exceptionOrNull()?.message ?: "Photo could not be removed."
+                                                    performAlbumAction(
+                                                        fallbackMessage = "Photo could not be removed.",
+                                                        action = { ProfileAlbumsRepository.removeAlbumItem(item) },
+                                                        onSuccess = {
+                                                            statusMessage = "Photo removed."
+                                                            refreshItems(selectedAlbum.albumId)
+                                                            refreshAlbums()
+                                                        }
+                                                    )
                                                 }
                                             }
                                         )
@@ -532,13 +598,18 @@ fun NexoProfileAlbumsScreen(
                     text = "Delete empty album",
                     onClick = {
                         scope.launch {
-                            val result = ProfileAlbumsRepository.deleteEmptyAlbum(selectedAlbum.albumId)
-                            if (result.getOrDefault(false)) {
-                                selectedAlbumId = null
-                                refreshAlbums()
-                            } else errorMessage = result.exceptionOrNull()?.message ?: "Album could not be deleted."
+                            performAlbumAction(
+                                fallbackMessage = "Album could not be deleted.",
+                                action = { ProfileAlbumsRepository.deleteEmptyAlbum(selectedAlbum.albumId) },
+                                onSuccess = {
+                                    selectedAlbumId = null
+                                    refreshAlbums()
+                                }
+                            )
                         }
                     },
+                    enabled = !isWorking && !isUploading,
+                    loading = isWorking,
                     contentColor = MaterialTheme.colorScheme.error
                 )
             }
