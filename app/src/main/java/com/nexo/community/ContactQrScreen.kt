@@ -44,6 +44,7 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 private const val NEXO_CONTACT_QR_PREFIX = "NEXO_CONTACT_V1:"
@@ -123,6 +124,8 @@ fun ContactQrActions(
         scope.launch {
             try {
                 myCode = ContactQrRepository.getOrCreateCode()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 actionError = "Unable to load your QR code. Please try again."
                 Log.e("NEXO_QR", "Unable to load the signed-in member's QR code.", error)
@@ -147,6 +150,8 @@ fun ContactQrActions(
                 val targetUserId = ContactQrRepository.resolveCode(code)
                 manualCode = ""
                 onOpenMemberProfile(targetUserId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 actionError =
                     "This code is invalid, has been replaced, or the member is not discoverable."
@@ -383,6 +388,8 @@ fun ContactQrActions(
                             try {
                                 myCode = ContactQrRepository.rotateCode()
                                 actionError = null
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
                             } catch (error: Exception) {
                                 actionError = "Unable to replace your contact code."
                                 Log.e("NEXO_QR", "Unable to rotate contact QR code.", error)
@@ -422,6 +429,8 @@ fun ContactQrActions(
                                 showMyCodeDialog = false
                                 actionError = null
                                 actionMessage = "NEXO contact QR disabled"
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
                             } catch (error: Exception) {
                                 actionError = "Unable to disable your contact code."
                                 Log.e("NEXO_QR", "Unable to revoke contact QR code.", error)
