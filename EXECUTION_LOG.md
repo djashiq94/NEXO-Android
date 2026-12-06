@@ -779,3 +779,12 @@ Checked the latest four runs after Build #771:
 - Build #1255 / run `47600089177` was triggered by Chat album/shared-media recovery commit `fb822089027519fb84c7ebe9a273241c67b0f209`.
 - Job `145926065464` started at `2026-12-06T02:48:30Z` and failed at `2026-12-06T02:48:31Z`. GitHub reports `runner_id=0`, empty runner name, label `ubuntu-latest` and zero steps.
 - No checkout, dependency installation, Gradle, Kotlin compilation, JVM tests, Compose UI tests or APK assembly ran. This remains the hosted-runner allocation blocker, not a source compilation result.
+
+
+### 6 December 2026 — Chat forwarding and initial-load recovery
+
+- Extracted the forward-destination query into one cancellation-safe loader that can be called by the initial Forward action and the dialog's retry control. Contact/conversation query failures now appear inside the forwarding dialog instead of being misrepresented as an empty destination list.
+- Migrated forwarding-destination loading and the initial empty-message-list load to shared NEXO loading/error components. Kept action-specific send, upload, search and older-message progress indicators contextual to their respective controls.
+- Preserved direct-conversation filtering, exclusion of the current conversation, message-forward authorization and existing send/error behavior.
+- Source commit: `d1bd1f729f30ec662a2fd799ae437114a8e56918`.
+- **Verification:** source review only. A push workflow run was not yet returned for this commit at the time of this entry; no build/test result is claimed. The earlier Build #1255 runner-allocation failure remains the latest observed CI attempt.
