@@ -23,7 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,6 +55,7 @@ fun NexoProfileFeaturedSection(
     var isLoading by remember(memberUserId) { mutableStateOf(false) }
     var isManaging by remember(memberUserId) { mutableStateOf(false) }
     var isLoadingCandidates by remember(memberUserId) { mutableStateOf(false) }
+    var candidateLoadError by remember(memberUserId) { mutableStateOf<String?>(null) }
     var errorMessage by remember(memberUserId) { mutableStateOf<String?>(null) }
     var selectedMedia by remember(memberUserId) { mutableStateOf<NexoPostAttachment?>(null) }
     var selectedPost by remember(memberUserId) { mutableStateOf<NexoFeaturedContent?>(null) }
@@ -82,20 +82,22 @@ fun NexoProfileFeaturedSection(
     }
 
     suspend fun refreshCandidates() {
+        if (isLoadingCandidates) return
         isLoadingCandidates = true
+        candidateLoadError = null
         try {
             val result = ProfileFeaturedRepository.loadCandidates()
             if (result.isSuccess) {
                 candidates = result.getOrDefault(emptyList())
-                errorMessage = null
             } else {
-                errorMessage = result.exceptionOrNull()?.message
+                candidateLoadError = result.exceptionOrNull()?.message
+                    ?.takeIf { it.isNotBlank() }
                     ?: "Featured choices could not be loaded."
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            errorMessage = error.message?.takeIf { it.isNotBlank() }
+            candidateLoadError = error.message?.takeIf { it.isNotBlank() }
                 ?: "Featured choices could not be loaded."
         } finally {
             isLoadingCandidates = false
@@ -322,11 +324,16 @@ fun NexoProfileFeaturedSection(
 
                     Spacer(Modifier.height(6.dp))
                     Text("Add from your content", fontWeight = FontWeight.SemiBold)
-                    if (isLoadingCandidates) {
-                        Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.Center) {
-                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                        }
-                    } else if (candidates.isEmpty()) {
+                    when {
+                        isLoadingCandidates -> NexoLoadingState(
+                            message = "Loading eligible content…",
+                            modifier = Modifier.height(72.dp)
+                        )
+                        candidateLoadError != null -> NexoErrorState(
+                            message = candidateLoadError ?: "Featured choices could not be loaded.",
+                            onRetry = { scope.launch { refreshCandidates() } }
+                        )
+                        candidates.isEmpty() -> {
                         Text("No more eligible posts, photos or albums are available.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         candidates.forEach { candidate ->
@@ -374,6 +381,7 @@ fun NexoProfileFeaturedSection(
                                 ) { Text("Add") }
                             }
                         }
+                    }
                     }
                     if (featuredItems.size >= 6) {
                         Text("You have reached the six-item limit.", color = MaterialTheme.colorScheme.onSurfaceVariant)
