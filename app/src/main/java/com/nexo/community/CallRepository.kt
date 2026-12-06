@@ -241,6 +241,9 @@ object CallRepository {
                 }
                 .decodeList<NexoCallSessionRow>()
                 .associateBy { it.id }
+            if (sessionsById.size != callIds.size) {
+                throw IllegalStateException("Some call history entries are unavailable.")
+            }
 
             val items = pageParticipants.mapNotNull { participant ->
                 sessionsById[participant.callId]?.let { call ->
