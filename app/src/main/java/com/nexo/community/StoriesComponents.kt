@@ -57,7 +57,9 @@ data class NexoStoryVideoEdits(
     val sourceWidth: Int = 0,
     val sourceHeight: Int = 0,
     val rotationDegrees: Int = 0,
-    val filter: String = "original"
+    val filter: String = "original",
+    val brightness: Float = 0f,
+    val contrast: Float = 0f
 )
 
 internal fun buildNexoStoryVideoEdits(
@@ -68,17 +70,28 @@ internal fun buildNexoStoryVideoEdits(
     sourceWidth: Int = 0,
     sourceHeight: Int = 0,
     rotationDegrees: Int = 0,
-    filter: String = "original"
+    filter: String = "original",
+    brightness: Float = 0f,
+    contrast: Float = 0f
 ): NexoStoryVideoEdits? {
     require(filter in setOf("original", "monochrome", "invert")) {
         "Choose a supported Story video effect."
     }
+    require(brightness.isFinite() && brightness in -1f..1f) {
+        "Choose a valid Story video brightness."
+    }
+    require(contrast.isFinite() && contrast in -1f..1f) {
+        "Choose a valid Story video contrast."
+    }
     val range = validateNexoReelTrimRange(durationMs, startMs, endMs)
     val crop = buildNexoStoryVideoCrop(sourceWidth, sourceHeight, rotationDegrees, cropMode)
-    return if (isNexoReelTrimRequired(durationMs, range) || crop != null || filter != "original") {
+    return if (
+        isNexoReelTrimRequired(durationMs, range) || crop != null ||
+        filter != "original" || brightness != 0f || contrast != 0f
+    ) {
         NexoStoryVideoEdits(
             durationMs, range.startMs, range.endMs,
-            cropMode, sourceWidth, sourceHeight, rotationDegrees, filter
+            cropMode, sourceWidth, sourceHeight, rotationDegrees, filter, brightness, contrast
         )
     } else {
         null
@@ -481,6 +494,8 @@ fun NexoStoryCreateDialog(
     var videoTrimEndMs by remember { mutableLongStateOf(0L) }
     var videoCropMode by remember { mutableStateOf("original") }
     var videoFilter by remember { mutableStateOf("original") }
+    var videoBrightness by remember { mutableFloatStateOf(0f) }
+    var videoContrast by remember { mutableFloatStateOf(0f) }
     val scope = rememberCoroutineScope()
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
@@ -491,6 +506,8 @@ fun NexoStoryCreateDialog(
         videoTrimEndMs = 0L
         videoCropMode = "original"
         videoFilter = "original"
+        videoBrightness = 0f
+        videoContrast = 0f
         val mimeType = uri?.let { runCatching { context.contentResolver.getType(it)?.lowercase() }.getOrNull() }
         val isImage = mimeType?.startsWith("image/") == true
         if (!isImage) {
@@ -645,6 +662,26 @@ fun NexoStoryCreateDialog(
                                         }
                                     }
                                 }
+                                Text(
+                                    "Brightness · ${(videoBrightness * 100).toInt()}%",
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                                Slider(
+                                    value = videoBrightness,
+                                    onValueChange = { videoBrightness = it },
+                                    valueRange = -0.5f..0.5f,
+                                    enabled = !saving
+                                )
+                                Text(
+                                    "Contrast · ${(videoContrast * 100).toInt()}%",
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                                Slider(
+                                    value = videoContrast,
+                                    onValueChange = { videoContrast = it },
+                                    valueRange = -0.5f..0.5f,
+                                    enabled = !saving
+                                )
                             }
                             else -> Text(
                                 "The selected video could not be inspected. Choose it again to retry.",
@@ -730,7 +767,9 @@ fun NexoStoryCreateDialog(
                                                 info.width,
                                                 info.height,
                                                 info.rotationDegrees,
-                                                videoFilter
+                                                videoFilter,
+                                                videoBrightness,
+                                                videoContrast
                                             )
                                         }
                                     }
