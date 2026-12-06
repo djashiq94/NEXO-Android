@@ -75,6 +75,12 @@ fun MessagesScreen(
             messageId = messageId,
             reportedUserId = reportedUserId
         )
+    },
+    respondToMessageRequestAction: suspend (String, Boolean) -> NexoMessagingResult<Boolean> = { requestId, accept ->
+        MessagingRepository.respondToMessageRequest(requestId, accept)
+    },
+    blockMemberAction: suspend (String) -> Boolean = { memberId ->
+        ProfileRepository.blockUser(memberId)
     }
 ) {
     val conversations = remember { mutableStateListOf<NexoConversationSummary>() }
@@ -90,6 +96,10 @@ fun MessagesScreen(
     var isSubmittingRequestReport by remember { mutableStateOf(false) }
     var requestReportConfirmation by remember { mutableStateOf<String?>(null) }
     var requestReportError by remember { mutableStateOf<String?>(null) }
+    var blockRequestTarget by remember { mutableStateOf<NexoMessageRequestRow?>(null) }
+    var workingRequestId by remember { mutableStateOf<String?>(null) }
+    var requestActionMessage by remember { mutableStateOf<String?>(null) }
+    var requestActionIsError by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var showArchived by remember { mutableStateOf(false) }
     var showCallHistory by remember { mutableStateOf(false) }
@@ -379,6 +389,18 @@ fun MessagesScreen(
         val incomingRequests = requests.filter { it.direction == "incoming" && it.status == "pending" }
         val outgoingRequests = requests.filter { it.direction == "outgoing" && it.status == "pending" }
 
+        if (!showArchived) {
+            requestActionMessage?.let { message ->
+                Text(
+                    message,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = NexoSpacing.md),
+                    color = if (requestActionIsError) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+
         if (!showArchived && (incomingRequests.isNotEmpty() || outgoingRequests.isNotEmpty())) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = NexoSpacing.md, vertical = 10.dp),
@@ -413,7 +435,7 @@ fun MessagesScreen(
                                         text = "Accept",
                                         onClick = {
                                             scope.launch {
-                                                val response = MessagingRepository.respondToMessageRequest(request.requestId, true)
+                                                val response = respondToMessageRequestAction(request.requestId, true)
                                                 if (response.success) {
                                                     refreshInbox()
                                                     onOpenConversation(
@@ -435,7 +457,7 @@ fun MessagesScreen(
                                         text = "Decline",
                                         onClick = {
                                             scope.launch {
-                                                val response = MessagingRepository.respondToMessageRequest(request.requestId, false)
+                                                val response = respondToMessageRequestAction(request.requestId, false)
                                                 if (response.success) refreshInbox()
                                                 else errorMessage = response.error ?: "Unable to decline request."
                                             }
@@ -443,7 +465,19 @@ fun MessagesScreen(
                                     )
                                 }
                                 NexoTextButton(
-                                    enabled = !isSubmittingRequestReport,
+                                    enabled = workingRequestId == null && !isSubmittingRequestReport,
+                                    onClick = {
+                                        requestActionMessage = null
+                                        blockRequestTarget = request
+                                    }
+                                ) {
+                                    Text(
+                                        "Block & decline",
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                                NexoTextButton(
+                                    enabled = !isSubmittingRequestReport && workingRequestId == null,
                                     onClick = {
                                         reportingRequest = request
                                         reportReason = ""
@@ -623,6 +657,62 @@ fun MessagesScreen(
                 }
             }
         }
+    }
+
+    blockRequestTarget?.let { request ->
+        NexoConfirmationDialog(
+            visible = true,
+            onDismiss = { if (workingRequestId == null) blockRequestTarget = null },
+            title = "Block member and decline request?",
+            message = "This declines the pending request and blocks the sender. Blocking also removes any existing friend and follow connection between you.",
+            confirmLabel = "Block & decline",
+            dismissLabel = "Cancel",
+            destructive = true,
+            loading = workingRequestId == request.requestId,
+            onConfirm = {
+                if (workingRequestId == null) {
+                    scope.launch {
+                        workingRequestId = request.requestId
+                        requestActionMessage = null
+                        var requestWasDeclined = false
+                        try {
+                            val decline = respondToMessageRequestAction(request.requestId, false)
+                            if (!decline.success) {
+                                requestActionIsError = true
+                                requestActionMessage = decline.error
+                                    ?: "The request could not be declined. The member was not blocked."
+                                blockRequestTarget = null
+                            } else {
+                                requestWasDeclined = true
+                                val blocked = blockMemberAction(request.requesterId)
+                                blockRequestTarget = null
+                                if (blocked) {
+                                    requestActionIsError = false
+                                    requestActionMessage = "Member blocked and message request declined."
+                                } else {
+                                    requestActionIsError = true
+                                    requestActionMessage = "The request was declined, but the member could not be blocked. Block them from their profile."
+                                }
+                                refreshInbox()
+                            }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            blockRequestTarget = null
+                            requestActionIsError = true
+                            requestActionMessage = if (requestWasDeclined) {
+                                "The request was declined, but the member could not be blocked. Block them from their profile."
+                            } else {
+                                "The request could not be declined, so no block was attempted."
+                            }
+                            if (requestWasDeclined) refreshInbox()
+                        } finally {
+                            workingRequestId = null
+                        }
+                    }
+                }
+            }
+        )
     }
 
     reportingRequest?.let { request ->
