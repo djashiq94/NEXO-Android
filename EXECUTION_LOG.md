@@ -1068,3 +1068,13 @@ Checked the latest four runs after Build #771:
 - Separated read errors from upload/save/policy/member/invitation action errors. Propagated CancellationException through reload and each group-management action; working flags still reset in finally.
 - Source commits: `519152338714aa8a25b00e432ef6c7631345da34`, `1e114044b45fb731bf507641d3e8a3909078c84`, and `7508343f4658827b9e74f65614d2c9b332977c53`.
 - **Verification:** post-commit static source checks confirmed the retry path, separate error states, friend-fetch error propagation, cancellation handlers and existing create/edit/manage actions. No Gradle/JVM/Compose test or APK build has run for this change.
+
+### 6 December 2026 — Incoming message-request user reporting
+
+- Added a Report action on incoming pending message requests. The dialog uses the same eight server-allowlisted reasons as message reporting, supports optional details up to 2,000 characters, and identifies the request sender as the reported user.
+- Reused the existing `MessagingRepository.submitMessageReport` / `nexo_messaging_submit_report` path. The report is deliberately user-only (`p_message_id = NULL`, `p_reported_user_id = request.requesterId`); it does not fabricate or attach a message ID.
+- Read-only inspection of the live function definition confirmed that it requires an authenticated active reporter, validates the reason allowlist and details length, rejects self-reporting, checks the reported profile exists, inserts only into `message_reports`, uses an empty `search_path`, and grants function execution to `authenticated` (plus database owner/service role). A separate live catalog check confirmed RLS is enabled on `message_reports`; the app continues to submit through the RPC rather than direct table writes.
+- Added a separate in-dialog report error state so a failed submission can be retried without closing the dialog or losing the selected reason. Coroutine cancellation is rethrown, and submit controls remain disabled during the request.
+- Added two Compose UI test methods: user-only report fields are asserted (`message_id` null, reported user equal to the incoming requester), and a simulated first-attempt failure remains visible in the dialog before the second attempt succeeds.
+- Source commits: `f404a5d4d0c122529045fa4187f744404b1663a2`, `24460986538edc1076b73c75e0ee1bef844b03dc`, `dadbce7e37e6f4cab09f1e29ac42290fa901f94e` and `51dbb124a4e0efffca15f2e990888fe76d9b575e`.
+- **Verification:** post-commit source inspection confirmed the user-only RPC parameters, reason allowlist, details cap, cancellation handling and success/error UI. The two Compose tests are committed but not executed. No Gradle/JVM/Compose suite or APK build is claimed.
