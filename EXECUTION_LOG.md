@@ -1525,3 +1525,8 @@ Checked the latest four runs after Build #771:
 - Migrated Feed's reset-preferences prompt and delete-comment prompt to `NexoConfirmationDialog` with destructive styling. The reset warning remains unchanged; comment deletion uses the shared in-flight lock for both confirm and dismiss.
 - Hardened comment deletion against thrown exceptions: cancellation propagates, ordinary failures become a safe inline comment error, and `deletingComment` always resets in `finally`. Successful deletion still removes the selected comment and its direct replies from the current list.
 - **Verification:** source and tests remain pending execution; the latest prior Actions run #1473 (run `47626444401`) failed with `steps=null` and no compiler/test logs.
+
+### 6 December 2026 — Confirmation loading accessibility assertion
+
+- Extended the shared confirmation loading regression test to assert that the disabled destructive confirm action exposes the explicit `Loading` state description, while the Cancel action remains disabled and neither callback can run.
+- Updated the README status to the latest committed source (`7474626ffbf5c74dfba05153dd187d232e220874`) and Actions Build #1474 (`47626532791`). The run failed with `steps=null`; no compiler or test results are available.

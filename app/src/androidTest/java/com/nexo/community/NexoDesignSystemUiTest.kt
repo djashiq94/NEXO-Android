@@ -483,7 +483,11 @@ class NexoDesignSystemUiTest {
             }
         }
 
-        composeRule.onNodeWithText("Leave group").assertIsNotEnabled()
+        val confirmAction = composeRule.onNodeWithText("Leave group")
+        confirmAction.assertIsNotEnabled()
+        confirmAction.assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Loading")
+        )
         composeRule.onNodeWithText("Cancel").assertIsNotEnabled()
         assertTrue(!confirmed)
         assertTrue(!dismissed)
