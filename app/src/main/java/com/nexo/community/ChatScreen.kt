@@ -47,6 +47,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
@@ -393,7 +394,10 @@ private fun MessageImageAttachment(
                 .fillMaxWidth()
                 .heightIn(max = 280.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .clickable {
+                .clickable(
+                    onClickLabel = "Open image attachment ${attachment.fileName ?: "image"}",
+                    role = Role.Button
+                ) {
                     openError = false
                     try {
                         context.startActivity(
@@ -459,7 +463,12 @@ private fun MessageGalleryItem(
     }
 
     Row(
-        modifier = Modifier.fillMaxWidth().clickable(enabled = signedUrl != null, onClick = onOpen).padding(vertical = 7.dp),
+        modifier = Modifier.fillMaxWidth().clickable(
+            enabled = signedUrl != null,
+            onClickLabel = "Open shared attachment ${attachment.fileName ?: "file"}",
+            role = Role.Button,
+            onClick = onOpen
+        ).padding(vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (attachment.mimeType.orEmpty().startsWith("image/") && signedUrl != null) {
@@ -2599,8 +2608,12 @@ fun ChatScreen(
                                         )
                                     } else if (message.messageType == "post_share") {
                                         NexoSurfaceCard(
-                                            modifier = Modifier.fillMaxWidth().clickable {
-                                                if (sharedPostPreview != null) sharedPostId?.let(onOpenPost)
+                                            modifier = Modifier.fillMaxWidth().clickable(
+                                                enabled = sharedPostPreview != null && !sharedPostId.isNullOrBlank(),
+                                                onClickLabel = "Open shared post",
+                                                role = Role.Button
+                                            ) {
+                                                sharedPostId?.let(onOpenPost)
                                             },
                                             containerColor = if (isMine) Color.White.copy(alpha = 0.12f)
                                             else MaterialTheme.colorScheme.surfaceVariant
@@ -3528,7 +3541,10 @@ fun ChatScreen(
                                 ListItem(
                                     headlineContent = { Text(album.title) },
                                     supportingContent = { Text("${album.itemCount} items") },
-                                    modifier = Modifier.clickable { openConversationAlbum(album) }
+                                    modifier = Modifier.clickable(
+                                        onClickLabel = "Open album ${album.title}",
+                                        role = Role.Button
+                                    ) { openConversationAlbum(album) }
                                 )
                             }
                         }
