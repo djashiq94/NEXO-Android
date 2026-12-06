@@ -74,10 +74,13 @@ class MainActivity : AppCompatActivity() {
         NexoDiagnostics.initialize(applicationContext, packageManager.getPackageInfo(packageName, 0).versionName ?: "unknown")
         NexoPushManager.ensureNotificationChannel(applicationContext)
         handleAuthIntent(intent)
-        notificationConversationId.value = intent.getStringExtra("conversation_id")
-        if (intent.getStringExtra("event_type")?.equals("missed_call", ignoreCase = true) == true) {
+        val isMissedCallIntent =
+            intent.getStringExtra("event_type")?.equals("missed_call", ignoreCase = true) == true
+        if (isMissedCallIntent) {
+            notificationConversationId.value = null
             openCallHistoryRequested.value = true
         } else {
+            notificationConversationId.value = intent.getStringExtra("conversation_id")
             notificationTabRequested.value = shouldOpenNotificationTab(intent)
         }
 
@@ -143,12 +146,15 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleAuthIntent(intent)
-        intent.getStringExtra("conversation_id")?.let { notificationConversationId.value = it }
-        if (intent.getStringExtra("event_type")?.equals("missed_call", ignoreCase = true) == true) {
+        val isMissedCallIntent =
+            intent.getStringExtra("event_type")?.equals("missed_call", ignoreCase = true) == true
+        if (isMissedCallIntent) {
+            notificationConversationId.value = null
             openCallHistoryRequested.value = true
             notificationTabRequested.value = false
-        } else if (shouldOpenNotificationTab(intent)) {
-            notificationTabRequested.value = true
+        } else {
+            intent.getStringExtra("conversation_id")?.let { notificationConversationId.value = it }
+            if (shouldOpenNotificationTab(intent)) notificationTabRequested.value = true
         }
     }
 
