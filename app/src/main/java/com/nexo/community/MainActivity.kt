@@ -75,7 +75,11 @@ class MainActivity : AppCompatActivity() {
         NexoPushManager.ensureNotificationChannel(applicationContext)
         handleAuthIntent(intent)
         notificationConversationId.value = intent.getStringExtra("conversation_id")
-        notificationTabRequested.value = shouldOpenNotificationTab(intent)
+        if (intent.getStringExtra("event_type")?.equals("missed_call", ignoreCase = true) == true) {
+            openCallHistoryRequested.value = true
+        } else {
+            notificationTabRequested.value = shouldOpenNotificationTab(intent)
+        }
 
         setContent {
             NexoFoldableProvider {
@@ -139,14 +143,19 @@ class MainActivity : AppCompatActivity() {
         setIntent(intent)
         handleAuthIntent(intent)
         intent.getStringExtra("conversation_id")?.let { notificationConversationId.value = it }
-        if (shouldOpenNotificationTab(intent)) notificationTabRequested.value = true
+        if (intent.getStringExtra("event_type")?.equals("missed_call", ignoreCase = true) == true) {
+            openCallHistoryRequested.value = true
+            notificationTabRequested.value = false
+        } else if (shouldOpenNotificationTab(intent)) {
+            notificationTabRequested.value = true
+        }
     }
 
     private fun shouldOpenNotificationTab(intent: Intent?): Boolean {
         val eventType = intent?.getStringExtra("event_type")?.lowercase()
         return eventType in setOf(
             "friend_request", "friend_request_accepted", "group_invitation",
-            "post_comment", "post_reaction", "new_follower", "missed_call", "system_announcement"
+            "post_comment", "post_reaction", "new_follower", "system_announcement"
         ) || (
             intent?.getStringExtra("notification_id") != null &&
                 intent.getStringExtra("conversation_id").isNullOrBlank() &&
@@ -351,6 +360,10 @@ private fun NexoApp(
             selected = Tab.Notifications
             onNotificationTabRequestHandled()
         }
+    }
+
+    LaunchedEffect(openCallHistoryRequested) {
+        if (openCallHistoryRequested) selected = Tab.Messages
     }
 
 
