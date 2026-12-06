@@ -1584,3 +1584,9 @@ Checked the latest four runs after Build #771:
 
 - Recorded source commit `87b7f4627ab261007c21d0d724ab066d51dae92e` for migrating saved local account removal and logout to the shared destructive confirmation.
 - Latest Android Actions Build #1482 (run `47627736938`) failed with `steps=null`; there is no compiler/test output, so no build/test result is claimed.
+
+### 6 December 2026 — Confirm channel publisher removal
+
+- Changed the Channels publisher manager so removing an existing publisher first opens `NexoConfirmationDialog`; the warning identifies the member and channel. Promote remains a direct action.
+- Extracted publisher-role updates into a single guarded request path. The manager and confirmation actions lock while the RPC runs; after success the parent channel list and publisher list refresh. Cancellation propagates and ordinary failures are shown in the manager without leaving a stale confirmation open.
+- **Verification:** source is committed; there is no channel-specific Compose suite in the current tree, and current-main Actions continues to fail without steps/log output.

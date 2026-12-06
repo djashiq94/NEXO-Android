@@ -399,6 +399,7 @@ Work chronologically through these phases. Existing implementation is checked on
 - [x] Route Group leave confirmation through `NexoConfirmationDialog` with destructive styling, loading lock and disabled dismissal; add a Compose regression test that both confirm and cancel remain disabled during an in-flight action.
 - [x] Migrate MFA factor removal, session revocation, notification-device removal and sign-out-other-sessions prompts to the shared destructive confirmation component; preserve all warnings/RPC behavior and use its shared in-flight lock.
 - [x] Migrate Settings local saved-account removal and logout prompts to the shared destructive confirmation; keep logout confirmation open/locked while sign-out runs and dismiss it on completion/error.
+- [x] Require shared destructive confirmation before removing a channel publisher's posting access; retain direct Promote actions and refresh publisher membership after role changes.
 - [x] Route feed-preference reset and comment deletion through `NexoConfirmationDialog`; retain original warnings/callbacks and lock comment deletion while saving, with cancellation-safe `finally` cleanup.
 - [x] Migrate other-member profile Unfriend and Block prompts to `NexoConfirmationDialog`; keep prompts visible and locked during requests, then close on completion while preserving direct Unblock behavior.
 - [x] Make shared primary, outlined and text action buttons announce a `Loading` state while disabled for an in-flight request; add a Compose semantics regression test for all three button variants.

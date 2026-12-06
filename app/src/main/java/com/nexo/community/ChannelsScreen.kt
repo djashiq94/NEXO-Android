@@ -321,6 +321,7 @@ private fun ChannelPublishersDialog(
     var workingUserId by remember(channelId) { mutableStateOf<String?>(null) }
     var loadError by remember(channelId) { mutableStateOf<String?>(null) }
     var actionError by remember(channelId) { mutableStateOf<String?>(null) }
+    var memberToDemote by remember(channelId) { mutableStateOf<NexoChannelMember?>(null) }
 
     suspend fun reloadMembers() {
         loading = true
@@ -333,6 +334,27 @@ private fun ChannelPublishersDialog(
             loadError = e.message ?: "Channel members could not be loaded."
         } finally {
             loading = false
+        }
+    }
+
+    fun updatePublisherAccess(member: NexoChannelMember, shouldPromote: Boolean) {
+        if (workingUserId != null) return
+        workingUserId = member.userId
+        actionError = null
+        scope.launch {
+            try {
+                ChannelRepository.setPublisher(channelId, member.userId, shouldPromote)
+                if (!shouldPromote) memberToDemote = null
+                onChanged()
+                reloadMembers()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                actionError = exception.message ?: "Publisher access could not be changed."
+                if (!shouldPromote) memberToDemote = null
+            } finally {
+                workingUserId = null
+            }
         }
     }
 
@@ -388,24 +410,10 @@ private fun ChannelPublishersDialog(
                                     NexoTextButton(
                                         enabled = workingUserId == null,
                                         onClick = {
-                                            workingUserId = member.userId
-                                            actionError = null
-                                            scope.launch {
-                                                try {
-                                                    ChannelRepository.setPublisher(
-                                                        channelId,
-                                                        member.userId,
-                                                        member.memberRole != "admin"
-                                                    )
-                                                    onChanged()
-                                                    reloadMembers()
-                                                } catch (e: CancellationException) {
-                                                    throw e
-                                                } catch (e: Exception) {
-                                                    actionError = e.message ?: "Publisher access could not be changed."
-                                                } finally {
-                                                    workingUserId = null
-                                                }
+                                            if (member.memberRole == "admin") {
+                                                memberToDemote = member
+                                            } else {
+                                                updatePublisherAccess(member, shouldPromote = true)
                                             }
                                         }
                                     ) {
@@ -425,4 +433,18 @@ private fun ChannelPublishersDialog(
             ) { Text("Done") }
         }
     )
+
+    memberToDemote?.let { member ->
+        NexoConfirmationDialog(
+            visible = true,
+            onDismiss = { if (workingUserId != member.userId) memberToDemote = null },
+            title = "Remove publisher access?",
+            message = "${member.displayName} will no longer be able to publish messages in $channelTitle.",
+            confirmLabel = "Remove publisher",
+            dismissLabel = "Cancel",
+            destructive = true,
+            loading = workingUserId == member.userId,
+            onConfirm = { updatePublisherAccess(member, shouldPromote = false) }
+        )
+    }
 }
