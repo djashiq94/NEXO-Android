@@ -7,7 +7,8 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source/test implementation commit: `194d73520c495a8b3eb18d213ec5d41104e7b93f` (chat media shared loading and retry states; current build/test verification pending).
+- Latest source/test implementation commit: `fb822089027519fb84c7ebe9a273241c67b0f209` (Chat conversation album/media retry states and shared image-loading accessibility; current build/test verification pending).
+- Latest attempted Android Actions build: Build #1255, run `47600089177`, for `fb822089027519fb84c7ebe9a273241c67b0f209`; failed before runner allocation (`runner_id=0`, no runner name, zero steps), so no compilation or tests ran.
 - Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates comment reactions, comment media, cursor pagination, moderation and story sharing; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
 - Latest feature schema audit/documentation commit: 0f957975632955f77c80ffd1f3e178668e4da2ba
@@ -351,6 +352,7 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Apply shared loading, empty and retry states to the Reels comment dialog and the video-share conversation picker; failed conversation/comment loads now have an in-dialog retry path.
   - [x] Migrate Edit Profile's initial profile load to the shared loading and retryable error components; retry re-runs profile and photo loading without altering upload/save behavior.
   - [x] Apply the shared media-loading placeholder to voice messages and add retry to failed message-gallery signed-URL loads; preserve existing attachment authorization and playback behavior.
+  - [x] Extend shared retryable loading/error states to Chat conversation albums, album items and shared-media gallery. Keep failures scoped to each dialog, propagate cancellation, preserve partial gallery results with an in-place retry, and use the accessible media placeholder for message-image loading.
   - [ ] Extend the shared loading/empty/error/retry/confirmation/Snackbar patterns to every remaining screen and verify cancel/loading states.
 - [ ] Add accessibility semantics, touch target, focus order, dynamic text scaling and contrast checks to the shared component system.
   - [x] Add accessible progress semantics/descriptions to list/post skeletons and media loading placeholders; add a shared icon-only action requiring a description and enforcing a 48dp minimum target.
