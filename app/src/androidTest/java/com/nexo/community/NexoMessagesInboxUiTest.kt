@@ -202,6 +202,68 @@ class NexoMessagesInboxUiTest {
     }
 
     @Test
+    fun messageRequestReportFailureStaysInDialogAndCanBeRetried() {
+        var submitAttempts = 0
+        val request = NexoMessageRequestRow(
+            requestId = "request-2",
+            conversationId = "conversation-request-2",
+            requesterId = "requester-2",
+            recipientId = "current-user",
+            status = "pending",
+            direction = "incoming",
+            requesterName = "Another sender"
+        )
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                MessagesScreen(
+                    onOpenConversation = {},
+                    loadFriendsPage = {
+                        NexoFriendsResult(success = true, friends = emptyList())
+                    },
+                    loadUnreadCountsPage = {
+                        NexoMessagingResult(success = true, data = emptyList())
+                    },
+                    loadConversationsPage = { _, _, _, _, _ ->
+                        NexoMessagingResult(success = true, data = emptyList())
+                    },
+                    loadRequestsPage = {
+                        NexoMessagingResult(success = true, data = listOf(request))
+                    },
+                    submitUserReport = { _, _, _, _ ->
+                        submitAttempts += 1
+                        if (submitAttempts == 1) {
+                            NexoMessagingResult(
+                                success = false,
+                                error = "Temporary report service error"
+                            )
+                        } else {
+                            NexoMessagingResult(success = true, data = "report-2")
+                        }
+                    }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Report").performClick()
+        composeRule.onNodeWithText("Spam or scam").performClick()
+        composeRule.onNodeWithText("Submit report").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Temporary report service error").assertIsDisplayed()
+        composeRule.onNodeWithText("Report message request").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Submit report").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Report submitted. Thank you for helping keep NEXO safe.")
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("Temporary report service error").assertDoesNotExist()
+        assertEquals(2, submitAttempts)
+    }
+
+    @Test
     fun missedCallRequestOpensHistoryDialog() {
         var handled = 0
         composeRule.setContent {
