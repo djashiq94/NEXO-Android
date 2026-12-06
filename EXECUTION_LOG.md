@@ -1374,3 +1374,10 @@ Checked the latest four runs after Build #771:
 - Serialized a viewer's Story reaction toggles while a selection is being saved; buttons are disabled during the request, coroutine cancellation continues to propagate, and the in-flight state always resets in `finally`.
 - Added Compose regression tests for the accessible reaction name/count/role, selection-state transition, callback and disabled saving state.
 - **Verification:** source/test changes are committed; the Compose tests have not executed. Current-main Gradle/APK verification remains unavailable because Actions Build #1452 (run `47622759410`) failed within three seconds without a step list or downloadable job log. No build/test success is claimed.
+
+### 6 December 2026 — Database-audit cancellation safety
+
+- Changed `DiagnosticsRepository.loadRecentDatabaseAudit` so `CancellationException` is rethrown rather than converted into a normal audit-load error.
+- Extracted an injectable internal loader boundary to test cancellation behavior without a live Supabase connection; page limits remain clamped to 1–500 and ordinary backend failures still return a safe user-facing error.
+- Added three JVM regression tests covering original cancellation propagation, page-limit clamping and ordinary-failure behavior.
+- **Verification:** implementation and tests are committed but have not executed because current Actions runs are failing within seconds without step output or job logs. The latest observed run before this commit was Build #1453 (run `47622918416`, source `68a959e1cca1129fb9e6993349809f40618d87cd`); this new commit will need the normal build/test verification when a runner is available.

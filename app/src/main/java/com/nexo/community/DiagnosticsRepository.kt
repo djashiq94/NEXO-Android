@@ -3,6 +3,7 @@ package com.nexo.community
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -24,17 +25,34 @@ data class NexoDiagnosticAuditResult(
 
 object DiagnosticsRepository {
     suspend fun loadRecentDatabaseAudit(limit: Int = 300): NexoDiagnosticAuditResult {
-        return try {
-            val rows = NexoSupabase.client.postgrest
+        return loadRecentDatabaseAudit(limit) { safeLimit ->
+            NexoSupabase.client.postgrest
                 .from("nexo_diagnostic_audit")
                 .select {
                     order("occurred_at", Order.DESCENDING)
-                    limit(limit.coerceIn(1, 500).toLong())
+                    limit(safeLimit.toLong())
                 }
                 .decodeList<NexoDiagnosticAuditRow>()
-            NexoDiagnosticAuditResult(success = true, rows = rows)
+        }
+    }
+
+    internal suspend fun loadRecentDatabaseAudit(
+        limit: Int,
+        fetchRows: suspend (Int) -> List<NexoDiagnosticAuditRow>
+    ): NexoDiagnosticAuditResult {
+        return try {
+            NexoDiagnosticAuditResult(
+                success = true,
+                rows = fetchRows(limit.coerceIn(1, 500))
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
-            NexoDiagnostics.record("database_audit_load_failed", "Unable to load the current user's database audit metadata.", error)
+            NexoDiagnostics.record(
+                "database_audit_load_failed",
+                "Unable to load the current user's database audit metadata.",
+                error
+            )
             NexoDiagnosticAuditResult(
                 success = false,
                 error = "Database audit records could not be loaded."
