@@ -1,0 +1,55 @@
+package com.nexo.community
+
+import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.CancellationException
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class NexoStoryCreateUiTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun cancelledStorySubmitClearsSavingAndAllowsRetry() {
+        var submitAttempts = 0
+        var dismissCount = 0
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoStoryCreateDialog(
+                    onDismiss = { dismissCount++ },
+                    onSubmit = { _, _, _ ->
+                        submitAttempts++
+                        if (submitAttempts == 1) {
+                            throw CancellationException("Test cancellation")
+                        }
+                    }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Share a moment…").performTextInput("A short update")
+        composeRule.onNodeWithText("Share story").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Story could not be shared.").assertDoesNotExist()
+        composeRule.onNodeWithText("Share story").assertIsDisplayed()
+        composeRule.onNodeWithText("Share story").assertIsEnabled()
+
+        composeRule.onNodeWithText("Share story").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(2, submitAttempts)
+        assertEquals(1, dismissCount)
+    }
+}
