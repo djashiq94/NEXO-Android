@@ -29,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -553,6 +554,12 @@ class NexoDesignSystemUiTest {
 
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Shared NEXO snackbar").assertIsDisplayed()
+        composeRule.onNode(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)
+        ).assertIsDisplayed()
+        composeRule.onNode(
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+        ).assertIsDisplayed()
     }
 
 

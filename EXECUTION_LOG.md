@@ -1541,3 +1541,9 @@ Checked the latest four runs after Build #771:
 - Added the caller-provided loading message as the shared `NexoLoadingState` progress indicator's accessible description and indeterminate progress semantics. The visible message remains unchanged.
 - Extended the Compose regression test to assert both the visible session-restoration message and the accessible progress description.
 - **Verification:** source/test committed but not executed. The latest prior Actions Build #1476 (`47626690593`) failed with `steps=null`; no compiler/test log is available.
+
+### 6 December 2026 — App-shell snackbar live-region semantics
+
+- Set the shared `NexoSnackbarHost` snackbar surface to `LiveRegionMode.Polite`, so status/error messages are announced by accessibility services when they appear without interrupting the current speech immediately.
+- Extended the app-shell Snackbar Compose test to assert the message remains visible and the Snackbar exposes the polite live-region semantic.
+- **Verification:** source/test committed but unexecuted. Actions Build #1477 (run `47626761717`) returned failure with `steps=null`, so no build/test output is available.
