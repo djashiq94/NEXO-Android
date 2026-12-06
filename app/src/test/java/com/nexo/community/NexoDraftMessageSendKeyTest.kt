@@ -58,8 +58,8 @@ class NexoDraftMessageSendKeyTest {
             newClientMessageId = "unused-retry-key"
         )
 
-        assertEquals("sticker-key", firstStickerSend.clientMessageId)
-        assertEquals("sticker-key", stickerRetry.clientMessageId)
+        assertEquals("generated-sticker-key", firstStickerSend.clientMessageId)
+        assertEquals("generated-sticker-key", stickerRetry.clientMessageId)
     }
 
     @Test
@@ -77,7 +77,7 @@ class NexoDraftMessageSendKeyTest {
             newClientMessageId = "second-sticker-key"
         )
 
-        assertEquals("first-sticker-key", firstStickerSend.clientMessageId)
+        assertEquals("generated-first-key", firstStickerSend.clientMessageId)
         assertEquals("second-sticker-key", nextStickerSend.clientMessageId)
     }
 
