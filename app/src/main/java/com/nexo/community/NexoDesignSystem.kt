@@ -356,12 +356,14 @@ fun NexoPostCardSkeleton(
 fun NexoMediaLoadingPlaceholder(
     modifier: Modifier = Modifier,
     description: String = "Loading media",
-    shape: Shape = MaterialTheme.shapes.medium
+    shape: Shape = MaterialTheme.shapes.medium,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceVariant,
+    indicatorColor: Color = MaterialTheme.colorScheme.primary
 ) {
     Box(
         modifier = modifier
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .background(containerColor)
             .semantics {
                 contentDescription = description
                 progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
@@ -370,6 +372,7 @@ fun NexoMediaLoadingPlaceholder(
     ) {
         CircularProgressIndicator(
             modifier = Modifier.size(22.dp),
+            color = indicatorColor,
             strokeWidth = 2.dp
         )
     }
