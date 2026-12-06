@@ -7,8 +7,8 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source/test implementation commit: `f7d8cb2968a3170e50b31abfda8bfe4a34bfdbaf` (two-account Story viewer RPC page-boundary and non-owner denial integration assertions; current build/test verification pending).
-- Latest attempted Android Actions build: Build #1273, run `47601136574`, for `f7d8cb2968a3170e50b31abfda8bfe4a34bfdbaf`; failed before runner allocation (`runner_id=0`, no runner name, zero steps), so no compilation or tests ran.
+- Latest source/test implementation commit: `2fbd3972e40f8226480889d94c07765a98fcfeb6` (cancellation-safe Messenger repository operations across 37 exception boundaries; current build/test verification pending).
+- Latest attempted Android Actions build: Build #1274, run `47601238262`, for `2fbd3972e40f8226480889d94c07765a98fcfeb6`; failed before runner allocation (`runner_id=0`, no runner name, zero steps), so no compilation or tests ran.
 - Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates comment reactions, comment media, cursor pagination, moderation and story sharing; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
 - Latest feature schema audit/documentation commit: 0f957975632955f77c80ffd1f3e178668e4da2ba
@@ -471,6 +471,7 @@ Work chronologically through these phases. Existing implementation is checked on
 - [ ] Verify group-call behavior and complete call history, missed-call center, reconnection, network quality and participant controls.
 - [ ] Add screen sharing only where RealtimeKit, Android OS and privacy permissions support it; expose no fake control.
 - [ ] Improve optimistic message send/retry, upload resume, virtualized history, realtime reconnect and multi-device reconciliation.
+  - [x] Make all 37 ordinary `Exception` boundaries in `MessagingRepository` cancellation-safe. Repository reads, writes, sends, forwarding, search, attachment/album transfers and chat settings now rethrow `CancellationException`; `sendTextMessage` records a cancelled diagnostic outcome instead of a normal send failure. Current-main build/test execution remains pending.
 - [ ] Build adaptive mini-chat dock/heads for supported large-screen/desktop surfaces without disrupting Android phone navigation.
 - [ ] Add two-account messaging/call tests for delivery, receipts, privacy, block/restrict, attachment authorization and call lifecycle.
 
