@@ -645,6 +645,8 @@ fun ChatScreen(
     var draftClientMessageId by remember(conversationId) {
         mutableStateOf(UUID.randomUUID().toString())
     }
+    var draftClientMessageBody by remember(conversationId) { mutableStateOf<String?>(null) }
+    var textSendErrorMessage by remember(conversationId) { mutableStateOf<String?>(null) }
     var showStickerPicker by remember(conversationId) { mutableStateOf(false) }
     var stickerSearchQuery by remember(conversationId) { mutableStateOf("") }
     var selectedStickerPack by remember(conversationId) { mutableStateOf("All") }
@@ -3044,6 +3046,112 @@ fun ChatScreen(
             }
         }
 
+        fun sendDraftMessage() {
+            val textToSend = messageDraft.trim()
+            if (textToSend.isEmpty() || isSending || isUploadingAttachment) return
+
+            val editingId = editingMessage?.id
+            val replyToId = replyingToMessage?.id
+            val isIdempotentTextSend = editingId == null && replyToId == null
+            if (isIdempotentTextSend) {
+                val key = resolveNexoDraftMessageSendKey(
+                    currentClientMessageId = draftClientMessageId,
+                    previousBody = draftClientMessageBody,
+                    nextBody = textToSend,
+                    newClientMessageId = UUID.randomUUID().toString()
+                )
+                draftClientMessageId = key.clientMessageId
+                draftClientMessageBody = key.body
+            }
+            val clientMessageIdForSend = draftClientMessageId
+
+            scope.launch {
+                isSending = true
+                errorMessage = null
+                if (isIdempotentTextSend) textSendErrorMessage = null
+
+                try {
+                    val result = when {
+                        editingId != null -> MessagingRepository.editTextMessage(
+                            editingId,
+                            textToSend
+                        )
+                        replyToId != null -> MessagingRepository.replyTextMessage(
+                            conversationId,
+                            replyToId,
+                            textToSend
+                        )
+                        else -> MessagingRepository.sendTextMessage(
+                            conversationId = conversationId,
+                            message = textToSend,
+                            clientMessageId = clientMessageIdForSend
+                        )
+                    }
+
+                    if (result.success) {
+                        publishTyping(false)
+                        messageDraft = ""
+                        draftClientMessageId = UUID.randomUUID().toString()
+                        draftClientMessageBody = null
+                        textSendErrorMessage = null
+                        editingMessage = null
+                        replyingToMessage = null
+                        loadConversation()
+                    } else {
+                        val failure = safeError(
+                            result.error,
+                            "Message could not be sent. Please try again."
+                        )
+                        if (isIdempotentTextSend) {
+                            textSendErrorMessage = failure
+                        } else {
+                            errorMessage = failure
+                        }
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    val failure = "Message could not be sent. Please try again."
+                    if (isIdempotentTextSend) {
+                        textSendErrorMessage = failure
+                    } else {
+                        errorMessage = failure
+                    }
+                } finally {
+                    isSending = false
+                }
+            }
+        }
+
+        if (
+            textSendErrorMessage != null &&
+            messageDraft.isNotBlank() &&
+            editingMessage == null &&
+            replyingToMessage == null &&
+            (!isBroadcastChannel || canPublishChannel)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .padding(horizontal = 14.dp, vertical = NexoSpacing.xs),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    textSendErrorMessage.orEmpty(),
+                    modifier = Modifier.weight(1f),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+                NexoTextButton(
+                    onClick = { sendDraftMessage() },
+                    enabled = !isSending && !isUploadingAttachment
+                ) {
+                    Text("Retry")
+                }
+            }
+        }
+
         if (isBroadcastChannel && !canPublishChannel) {
             Surface(
                 modifier = Modifier.fillMaxWidth().navigationBarsPadding(),
@@ -3131,6 +3239,9 @@ fun ChatScreen(
                 value = messageDraft,
                 onValueChange = {
                     if (it.length <= 10000) {
+                        if (draftClientMessageBody != null && it.trim() != draftClientMessageBody) {
+                            textSendErrorMessage = null
+                        }
                         messageDraft = it
                         publishTyping(it.isNotBlank())
                     }
@@ -3156,57 +3267,7 @@ fun ChatScreen(
             Spacer(Modifier.width(8.dp))
 
             IconButton(
-                onClick = {
-                    val textToSend = messageDraft.trim()
-
-                    if (
-                        textToSend.isNotEmpty() &&
-                        !isSending
-                    ) {
-                        scope.launch {
-                            isSending = true
-                            errorMessage = null
-
-                            try {
-                                val result = when {
-                                    editingMessage != null -> MessagingRepository.editTextMessage(
-                                        editingMessage!!.id,
-                                        textToSend
-                                    )
-                                    replyingToMessage != null -> MessagingRepository.replyTextMessage(
-                                        conversationId,
-                                        replyingToMessage!!.id,
-                                        textToSend
-                                    )
-                                    else -> MessagingRepository.sendTextMessage(
-                                        conversationId = conversationId,
-                                        message = textToSend, clientMessageId = draftClientMessageId)
-                                }
-
-                                if (result.success) {
-                                    publishTyping(false)
-                                    messageDraft = ""
-                                    draftClientMessageId = UUID.randomUUID().toString()
-                                    editingMessage = null
-                                    replyingToMessage = null
-                                    loadConversation()
-                                } else {
-                                    errorMessage = safeError(
-                                        result.error,
-                                        "Message could not be sent. Please try again."
-                                    )
-                                }
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (_: Exception) {
-                                errorMessage =
-                                    "Message could not be sent. Please try again."
-                            } finally {
-                                isSending = false
-                            }
-                        }
-                    }
-                },
+                onClick = { sendDraftMessage() },
                 enabled = messageDraft.isNotBlank() && !isSending && !isUploadingAttachment
             ) {
                 if (isSending) {
