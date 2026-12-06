@@ -3,6 +3,7 @@ package com.nexo.community
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.storage.storage
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -77,11 +78,31 @@ data class NexoShortVideoItem(
 
 object ShortVideoRepository {
 
+    private suspend fun <T> shortVideoResult(
+        block: suspend () -> T
+    ): Result<T> = try {
+        Result.success(block())
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        Result.failure(error)
+    }
+
+    private suspend fun <T> shortVideoValueOrNull(
+        block: suspend () -> T
+    ): T? = try {
+        block()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
+
     suspend fun loadVideos(
         scope: String = "all",
         limit: Int = 20,
         offset: Int = 0
-    ): Result<List<NexoShortVideoItem>> = runCatching {
+    ): Result<List<NexoShortVideoItem>> = shortVideoResult {
         require(NexoSupabase.client.auth.currentUserOrNull() != null) { "Please sign in again." }
         require(scope in setOf("all", "friends", "following")) { "Invalid video feed." }
         val rows = NexoSupabase.client.postgrest.rpc(
@@ -97,11 +118,11 @@ object ShortVideoRepository {
             require(item.videoStorageBucket == "nexo-post-media" && item.videoMimeType == "video/mp4") {
                 "Unsupported video attachment."
             }
-            val signed = runCatching {
+            val signed = shortVideoValueOrNull {
                 NexoSupabase.client.storage
                     .from(item.videoStorageBucket)
                     .createSignedUrl(item.videoStoragePath, expiresIn = 60.minutes)
-            }.getOrNull()
+            }
             item.copy(videoSignedUrl = signed)
         }
     }
@@ -110,7 +131,7 @@ object ShortVideoRepository {
         memberUserId: String,
         limit: Int = 20,
         offset: Int = 0
-    ): Result<List<NexoShortVideoItem>> = runCatching {
+    ): Result<List<NexoShortVideoItem>> = shortVideoResult {
         require(NexoSupabase.client.auth.currentUserOrNull() != null) { "Please sign in again." }
         require(memberUserId.isNotBlank()) { "Member profile is unavailable." }
         val rows = NexoSupabase.client.postgrest.rpc(
@@ -126,11 +147,11 @@ object ShortVideoRepository {
             require(item.videoStorageBucket == "nexo-post-media" && item.videoMimeType == "video/mp4") {
                 "Unsupported video attachment."
             }
-            val signed = runCatching {
+            val signed = shortVideoValueOrNull {
                 NexoSupabase.client.storage
                     .from(item.videoStorageBucket)
                     .createSignedUrl(item.videoStoragePath, expiresIn = 60.minutes)
-            }.getOrNull()
+            }
             item.copy(videoSignedUrl = signed)
         }
     }
@@ -140,7 +161,7 @@ object ShortVideoRepository {
         attachmentId: String,
         reason: String,
         details: String
-    ): Result<String> = runCatching {
+    ): Result<String> = shortVideoResult {
         require(NexoSupabase.client.auth.currentUserOrNull() != null) { "Please sign in again." }
         require(reason in setOf("spam", "harassment", "hate", "violence", "sexual_content", "scam", "misinformation", "other"))
         require(details.length <= 1000)
