@@ -906,3 +906,17 @@ Checked the latest four runs after Build #771:
 - Build #1270 / run `47600923018` was triggered by Story viewer-list UI recovery commit `3f24a23e12495fa957689cbee7192dcdf7da58ae`. Job `145928721535` started at `2026-12-06T02:59:07Z` and completed at `02:59:09Z`.
 - Build #1271 / run `47600941961` was triggered by Story viewer-list Compose test commit `cc11b420b244943b8a5823b7123910eab5ab586f`. Job `145928781734` started at `2026-12-06T02:59:22Z` and completed at `02:59:24Z`.
 - Both jobs used `ubuntu-latest` and reported `runner_id=0`, empty runner name and zero steps. Neither checked out source, invoked Gradle/Kotlin compilation or ran JVM/Compose tests or APK assembly. These are runner-allocation failures, not source build results.
+
+
+### 6 December 2026 — Story viewer pagination and owner-only UI regression coverage
+
+- Added a Compose test proving a non-owner does not see the Story view-count action that opens viewer identities.
+- Added a pagination-failure test with a full first page of 30 viewers: the second request fails, the first page remains present, the retry reuses the next-page offset, and the final successful page is appended.
+- The Story UI test file now contains seven test methods covering media retry, shared-post attribution, view-tracking failure, Story strip accessibility, initial owner viewer-list retry, non-owner viewer-action suppression and pagination retry. This is source inventory only; none of these tests have run in the current session.
+- Test commit: `999da2874ecac45c3a18646cf45a4e503a314b65`; README test/acceptance count update: `440978f896f89d904ed6f98fa5e9e50590ed6fb7`.
+- **Verification:** source-level review only. Build #1272 failed before runner allocation.
+
+### Actions runner status — Build #1272
+
+- Build #1272 / run `47601063112` was triggered by the Story viewer owner-only/pagination test commit. Job `145929146591` started at `2026-12-06T03:00:47Z` and completed at `03:00:49Z`.
+- GitHub reports label `ubuntu-latest`, `runner_id=0`, empty runner name and zero steps. No checkout, Gradle/Kotlin compilation, Compose test execution or APK assembly occurred.
