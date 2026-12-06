@@ -2,6 +2,14 @@ package com.nexo.community
 
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
@@ -19,6 +27,38 @@ import org.junit.runner.RunWith
 class NexoShortVideoAccessibilityUiTest {
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    fun playbackSurfaceExposesAccessiblePlayPauseStateAndAction() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                var paused by remember { mutableStateOf(false) }
+                NexoShortVideoPlaybackSurface(
+                    isPaused = paused,
+                    enabled = true,
+                    onToggle = { paused = !paused },
+                    modifier = Modifier.size(120.dp)
+                )
+            }
+        }
+
+        val playback = composeRule.onNodeWithContentDescription("Video playback")
+        playback.assertIsDisplayed()
+        playback.assertHasClickAction()
+        playback.assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+        )
+        playback.assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Playing")
+        )
+
+        playback.performClick()
+        composeRule.waitForIdle()
+
+        playback.assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Paused")
+        )
+    }
 
     @Test
     fun creatorProfileActionExposesButtonRoleAndInvokesProfileCallback() {

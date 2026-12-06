@@ -47,6 +47,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -470,6 +473,29 @@ internal fun NexoShortVideoAuthorAction(
 }
 
 @Composable
+internal fun NexoShortVideoPlaybackSurface(
+    isPaused: Boolean,
+    enabled: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .semantics {
+                contentDescription = "Video playback"
+                stateDescription = if (isPaused) "Paused" else "Playing"
+            }
+            .clickable(
+                enabled = enabled,
+                onClickLabel = if (isPaused) "Play video" else "Pause video",
+                role = Role.Button,
+                onClick = onToggle
+            )
+    )
+}
+
+@Composable
 private fun NexoShortVideoPage(
     item: NexoShortVideoItem,
     isActive: Boolean,
@@ -504,10 +530,11 @@ private fun NexoShortVideoPage(
             }
         }
 
-        Box(
-            Modifier.fillMaxSize().clickable {
-                if (!hasError && !mediaUnavailable) isPaused = !isPaused
-            }
+        NexoShortVideoPlaybackSurface(
+            isPaused = isPaused,
+            enabled = !hasError && !mediaUnavailable,
+            onToggle = { isPaused = !isPaused },
+            modifier = Modifier.fillMaxSize()
         )
 
         if (!isReady && !hasError && !mediaUnavailable) {

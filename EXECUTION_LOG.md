@@ -1357,3 +1357,13 @@ Checked the latest four runs after Build #771:
 - Preserved the existing enablement guard (`audienceLoaded && !audienceSaving && !audienceLoading`), repository update action, optimistic selection rollback and save-error display.
 - Source commit: `0f16f9cf81600afc5c35a82f25915ba4aba5d2d3`. Compose test update: `0b69a973c6671a81e5339456bf4c78e3e27b4c08`, adding an assertion for the RadioButton role/click action to the existing message privacy test.
 - **Verification:** post-commit source review confirmed the parent selectable role, non-clickable child RadioButton, unchanged save callback and loading guard. The existing Compose test file now asserts the semantics but has not been executed. No TalkBack device acceptance or APK build is claimed.
+
+## 6 December 2026 — Shared media loading and Reels playback accessibility
+
+- Extended `NexoMediaLoadingPlaceholder` with configurable container/indicator colors and an optional visible status message while retaining its accessible indeterminate-progress semantics.
+- Replaced the immersive post-media viewer's image/video loading spinners with the shared placeholder; black/white styling remains appropriate for the full-screen viewer and retry behavior is unchanged.
+- Reused the shared media placeholder for the Reels feed's initial loading state and each video player's readiness state. The initial feed still displays the visible “Loading videos…” message.
+- Replaced the Stories strip's private loading row with `NexoLoadingState`. MFA now uses the shared loading state for authenticator-factor loading and shared row skeletons for active-session and registered-device reads.
+- Extracted the Reels playback tap surface into `NexoShortVideoPlaybackSurface`; TalkBack now receives a Button role, the current Playing/Paused state and the correct Pause video/Play video action label. Added a Compose test for the role, state transition and click action.
+- **Verification:** committed source was re-read after the shared loading changes. The new Reels accessibility test and the media-loading UI test are committed but have not executed. GitHub Actions Build #1451 (run `47622678803`) failed within two seconds with no step list or downloadable job log; no build or test result is claimed. The shared design-system migration, accessibility device audit and consolidated acceptance remain open.
+- Commits: `58dba6168500a1b7f06f82c20e9b730c1cd4f570`, `979bc8e9b5a6f3645514fdae546711ee2a9d2237`, `bc3e3e99f7aa423d991fe48351902c05b9b88bb1`, `e3b9a9783bbe52283bf61b16edef3a179d404240`, `0d5a70d33015c95a3e349e8690d6708c7ca9f5fb`.
