@@ -11,6 +11,8 @@ import io.ktor.http.ContentType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -115,7 +117,8 @@ object StoriesRepository {
         context: Context,
         uri: Uri,
         caption: String,
-        visibility: String
+        visibility: String,
+        overlayText: String? = null
     ): String {
         val userId = currentUserId() ?: throw IllegalStateException("Please sign in again.")
         require(caption.length <= 1000) { "Stories can contain up to 1,000 characters." }
@@ -140,7 +143,16 @@ object StoriesRepository {
             } else null
         } ?: "story_media"
 
+        val normalizedOverlay = overlayText?.trim()?.takeIf { it.isNotBlank() }
+        require(normalizedOverlay == null || storyType == "image") {
+            "Photo overlays can only be added to image stories."
+        }
+        require(normalizedOverlay == null || normalizedOverlay.length <= 180) {
+            "Story overlays can contain up to 180 characters."
+        }
+
         val temp = File.createTempFile("nexo_story_", ".upload", context.cacheDir)
+        var overlayTemp: File? = null
         var uploadedPath: String? = null
         val coroutineContext = currentCoroutineContext()
         return try {
@@ -163,8 +175,18 @@ object StoriesRepository {
             } ?: throw IllegalArgumentException("The selected media file could not be read.")
 
             coroutineContext.ensureActive()
+            if (normalizedOverlay != null) {
+                overlayTemp = File.createTempFile("nexo_story_overlay_", ".jpg", context.cacheDir)
+                withContext(Dispatchers.IO) {
+                    renderNexoStoryImageOverlay(temp, overlayTemp!!, normalizedOverlay)
+                }
+                coroutineContext.ensureActive()
+            }
+            val uploadFile = overlayTemp ?: temp
+            val uploadMimeType = if (overlayTemp != null) "image/jpeg" else mimeType
+
             val mediaHeader = ByteArray(12)
-            val headerBytes = temp.inputStream().use { input ->
+            val headerBytes = uploadFile.inputStream().use { input ->
                 var offset = 0
                 while (offset < mediaHeader.size) {
                     val count = input.read(mediaHeader, offset, mediaHeader.size - offset)
@@ -173,21 +195,25 @@ object StoriesRepository {
                 }
                 mediaHeader.copyOf(offset)
             }
-            require(NexoMediaFileRules.hasValidSignature(mimeType, headerBytes)) {
+            require(NexoMediaFileRules.hasValidSignature(uploadMimeType, headerBytes)) {
                 "The selected Story media does not match its file type."
             }
 
-            val safeName = originalName.substringAfterLast('/').substringAfterLast('\\')
+            val originalSafeName = originalName.substringAfterLast('/').substringAfterLast('\\')
                 .replace(Regex("[^A-Za-z0-9._-]"), "_")
-                .take(100)
                 .ifBlank { "story_media" }
+            val safeName = if (overlayTemp != null) {
+                originalSafeName.substringBeforeLast('.', originalSafeName).take(90) + ".jpg"
+            } else {
+                originalSafeName.take(100)
+            }
             val path = "$userId/${UUID.randomUUID()}/$safeName"
             uploadedPath = path
 
             coroutineContext.ensureActive()
             val bucket = NexoSupabase.client.storage.from(BUCKET)
-            val upload = bucket.resumable.createOrContinueUpload(path, temp) {
-                contentType = ContentType.parse(mimeType)
+            val upload = bucket.resumable.createOrContinueUpload(path, uploadFile) {
+                contentType = ContentType.parse(uploadMimeType)
             }
             upload.startOrResumeUploading()
             upload.stateFlow.first { it.isDone }
@@ -201,7 +227,7 @@ object StoriesRepository {
                         put("p_caption", caption.trim())
                         put("p_visibility", visibility)
                         put("p_media_path", path)
-                        put("p_mime_type", mimeType)
+                        put("p_mime_type", uploadMimeType)
                     }
                 ).decodeAs<String>()
             } catch (cancelled: CancellationException) {
@@ -230,6 +256,7 @@ object StoriesRepository {
             }
             throw error
         } finally {
+            overlayTemp?.delete()
             temp.delete()
         }
     }

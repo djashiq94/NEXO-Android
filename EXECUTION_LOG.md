@@ -1415,3 +1415,11 @@ Checked the latest four runs after Build #771:
 
 - Updated the single-source-of-truth README to point at the latest source commit `9417e3fcf817bb451f4b504923299a5ff87ef246` and the actual latest Android Actions Build #1458 (run `47623570050`).
 - Build #1458 completed as failure; its `build` job returned `steps=null`. This provides no compiler/test output. The cause remains unresolved and no test/build success is inferred.
+
+### 6 December 2026 — Story photo text overlays and emoji stickers
+
+- Added a still-photo-only Story overlay editor with optional text (up to 160 characters), six allowlisted emoji stickers, a live preview and a None/reset choice. Video stories retain their existing upload/player behavior and do not expose photo-only editing controls.
+- Added an Android bitmap renderer that wraps text, draws a high-contrast rounded background and produces a JPEG derivative for upload. It samples very large source photos down to a 2048px maximum side, enforces the existing 25 MiB media limit, and never modifies the original picker file.
+- The media upload pipeline validates the generated JPEG header, uploads it as `image/jpeg`, stores the matching MIME type and uses a `.jpg` object name. Existing Story creation RPC, bucket, audience enforcement, object cleanup and expiry lifecycle remain unchanged.
+- Added JVM tests for overlay composition/allowlist/length and Compose + Android bitmap tests for editor interaction, JPEG output integrity and source-file immutability.
+- **Verification:** source and tests are committed but have not executed. Current Android Actions is still failing without usable build steps; no APK or device acceptance is claimed.

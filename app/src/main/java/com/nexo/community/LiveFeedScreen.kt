@@ -911,11 +911,11 @@ fun LiveFeedScreen(
     if (showStoryCreator) {
         NexoStoryCreateDialog(
             onDismiss = { showStoryCreator = false },
-            onSubmit = { mediaUri, caption, audience ->
+            onSubmit = { mediaUri, caption, audience, overlayText ->
                 if (mediaUri == null) {
                     StoriesRepository.createTextStory(caption, audience)
                 } else {
-                    StoriesRepository.createMediaStory(context, mediaUri, caption, audience)
+                    StoriesRepository.createMediaStory(context, mediaUri, caption, audience, overlayText)
                 }
                 stories = StoriesRepository.loadFeed()
                 storiesError = null

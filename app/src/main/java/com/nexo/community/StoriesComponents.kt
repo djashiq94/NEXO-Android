@@ -286,12 +286,88 @@ fun NexoStoriesStrip(
 }
 
 @Composable
+internal fun NexoStoryOverlayEditor(
+    mediaUri: Uri,
+    overlayText: String,
+    onOverlayTextChange: (String) -> Unit,
+    selectedSticker: String?,
+    onStickerChange: (String?) -> Unit
+) {
+    val overlayContent = buildNexoStoryOverlayContent(overlayText, selectedSticker)
+    Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
+        Text("Photo text overlay", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        OutlinedTextField(
+            value = overlayText,
+            onValueChange = { onOverlayTextChange(it.take(160)) },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Overlay text") },
+            placeholder = { Text("Add words to your photo…") },
+            singleLine = false,
+            maxLines = 3,
+            supportingText = { Text("${overlayText.length}/160") }
+        )
+        Text("Sticker", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
+            item {
+                FilterChip(
+                    selected = selectedSticker == null,
+                    onClick = { onStickerChange(null) },
+                    label = { Text("None") }
+                )
+            }
+            items(listOf("✨", "🎉", "❤️", "🌈", "🔥", "😂")) { sticker ->
+                FilterChip(
+                    selected = selectedSticker == sticker,
+                    onClick = { onStickerChange(if (selectedSticker == sticker) null else sticker) },
+                    label = { Text(sticker) }
+                )
+            }
+        }
+        Box(
+            modifier = Modifier.fillMaxWidth().height(160.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color(0xFF182033))
+        ) {
+            AsyncImage(
+                model = mediaUri,
+                contentDescription = "Story photo preview",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+            if (overlayContent != null) {
+                Text(
+                    text = overlayContent,
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(NexoSpacing.sm)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.Black.copy(alpha = 0.64f))
+                        .padding(horizontal = NexoSpacing.md, vertical = NexoSpacing.sm),
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    maxLines = 3
+                )
+            }
+        }
+        Text(
+            "The overlay is saved into the photo. Your original picker image is not changed.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
 fun NexoStoryCreateDialog(
     onDismiss: () -> Unit,
-    onSubmit: suspend (Uri?, String, String) -> Unit
+    onSubmit: suspend (Uri?, String, String, String?) -> Unit
 ) {
+    val context = LocalContext.current
     var caption by remember { mutableStateOf("") }
     var selectedMedia by remember { mutableStateOf<Uri?>(null) }
+    var overlayText by remember { mutableStateOf("") }
+    var selectedSticker by remember { mutableStateOf<String?>(null) }
     var visibility by remember { mutableStateOf("friends") }
     var audienceExpanded by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
@@ -301,6 +377,14 @@ fun NexoStoryCreateDialog(
         ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         selectedMedia = uri
+        val isImage = uri?.let {
+            runCatching { context.contentResolver.getType(it)?.lowercase()?.startsWith("image/") == true }
+                .getOrDefault(false)
+        } == true
+        if (!isImage) {
+            overlayText = ""
+            selectedSticker = null
+        }
         error = null
     }
 
@@ -308,7 +392,10 @@ fun NexoStoryCreateDialog(
         onDismissRequest = { if (!saving) onDismiss() },
         title = { Text("Create a story") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 OutlinedTextField(
                     value = caption,
                     onValueChange = { caption = it.take(1000) },
@@ -331,12 +418,24 @@ fun NexoStoryCreateDialog(
                     modifier = Modifier.fillMaxWidth(),
                     leadingIcon = { Icon(Icons.Default.Image, contentDescription = null) }
                 )
-                selectedMedia?.let {
-                    Text(
-                        "Media selected · 25 MB maximum",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                selectedMedia?.let { uri ->
+                    val selectedMimeType = runCatching { context.contentResolver.getType(uri)?.lowercase() }
+                        .getOrNull()
+                    if (selectedMimeType?.startsWith("image/") == true) {
+                        NexoStoryOverlayEditor(
+                            mediaUri = uri,
+                            overlayText = overlayText,
+                            onOverlayTextChange = { overlayText = it },
+                            selectedSticker = selectedSticker,
+                            onStickerChange = { selectedSticker = it }
+                        )
+                    } else {
+                        Text(
+                            "Video selected · 25 MB maximum. Photo text overlays and stickers are available for still photos.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
                 Box {
                     NexoOutlinedActionButton(
@@ -386,7 +485,12 @@ fun NexoStoryCreateDialog(
                         saving = true
                         error = null
                         try {
-                            onSubmit(selectedMedia, caption.trim(), visibility)
+                            onSubmit(
+                                selectedMedia,
+                                caption.trim(),
+                                visibility,
+                                if (selectedMedia != null) buildNexoStoryOverlayContent(overlayText, selectedSticker) else null
+                            )
                             onDismiss()
                         } catch (cancelled: CancellationException) {
                             throw cancelled
