@@ -170,7 +170,7 @@ class NexoMessagesInboxUiTest {
 
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Call history").assertIsDisplayed()
-        composeRule.onNodeWithText("Your recent calls will appear here.").assertIsDisplayed()
+        composeRule.onNodeWithText("No missed calls yet.").assertIsDisplayed()
         assertEquals(1, handled)
     }
 }
