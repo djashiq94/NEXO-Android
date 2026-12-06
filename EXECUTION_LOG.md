@@ -1469,3 +1469,9 @@ Checked the latest four runs after Build #771:
 - Migrated Privacy restriction removal/unblock, comment-report review, profile album create/save and all short-video send/share/repost/report actions to `NexoInlineProgressIndicator` with task-specific spoken labels.
 - Share-destination and comment-list reads use `NexoLoadingState` rather than local raw spinners. Existing callbacks, busy guards and permission checks remain unchanged.
 - **Verification:** source committed; current-main UI tests and APK build remain unexecuted because Actions jobs are failing before providing steps/logs.
+
+### 6 December 2026 — Pagination and member-profile progress consistency
+
+- Migrated older-message pagination and notification pagination to the shared accessible in-place progress indicator.
+- Migrated other-member profile relationship actions and friend-list pagination to the same shared component. Removed the unused raw spinner import from AuthScreen after confirming it had no call sites.
+- **CI status:** Android Actions Build #1465 (run `47624780958`, source `2a4c9992008f7c86e6cca18fb880c80438d3ef42`) failed with `steps=null`; no compiler or test output is available. Current-main validation remains pending.

@@ -1002,9 +1002,9 @@ fun OtherUserProfileScreen(
 
                         if (isActionLoading) {
                             Spacer(Modifier.height(NexoSpacing.sm))
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(24.dp),
-                                strokeWidth = 2.dp
+                            NexoInlineProgressIndicator(
+                                description = "Updating profile relationship",
+                                size = 24.dp
                             )
                         }
 
@@ -1286,9 +1286,9 @@ fun OtherUserProfileScreen(
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
                                             if (memberFriendsLoadingMore) {
-                                                CircularProgressIndicator(
-                                                    modifier = Modifier.size(18.dp),
-                                                    strokeWidth = 2.dp
+                                                NexoInlineProgressIndicator(
+                                                    description = "Loading more friends",
+                                                    size = 18.dp
                                                 )
                                             } else {
                                                 Text("Load more")

@@ -32,7 +32,6 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Divider
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -501,7 +500,7 @@ fun NotificationsScreen(
                             horizontalArrangement = Arrangement.Center
                         ) {
                             if (isLoadingMore) {
-                                CircularProgressIndicator(modifier = Modifier.size(22.dp))
+                                NexoInlineProgressIndicator(description = "Loading older notifications", size = 22.dp)
                             } else {
                                 NexoTextActionButton(
                                     text = "Load older notifications",

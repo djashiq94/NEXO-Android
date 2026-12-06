@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -42,9 +41,9 @@ internal fun NexoChatHistoryPaginationStatus(
                     enabled = !isLoadingOlderMessages
                 ) {
                     if (isLoadingOlderMessages) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp
+                        NexoInlineProgressIndicator(
+                            description = "Loading older messages",
+                            size = 16.dp
                         )
                         Spacer(Modifier.width(8.dp))
                     }
