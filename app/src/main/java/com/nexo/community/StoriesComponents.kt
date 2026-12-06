@@ -56,7 +56,8 @@ data class NexoStoryVideoEdits(
     val cropMode: String = "original",
     val sourceWidth: Int = 0,
     val sourceHeight: Int = 0,
-    val rotationDegrees: Int = 0
+    val rotationDegrees: Int = 0,
+    val filter: String = "original"
 )
 
 internal fun buildNexoStoryVideoEdits(
@@ -66,14 +67,18 @@ internal fun buildNexoStoryVideoEdits(
     cropMode: String = "original",
     sourceWidth: Int = 0,
     sourceHeight: Int = 0,
-    rotationDegrees: Int = 0
+    rotationDegrees: Int = 0,
+    filter: String = "original"
 ): NexoStoryVideoEdits? {
+    require(filter in setOf("original", "monochrome", "invert")) {
+        "Choose a supported Story video effect."
+    }
     val range = validateNexoReelTrimRange(durationMs, startMs, endMs)
     val crop = buildNexoStoryVideoCrop(sourceWidth, sourceHeight, rotationDegrees, cropMode)
-    return if (isNexoReelTrimRequired(durationMs, range) || crop != null) {
+    return if (isNexoReelTrimRequired(durationMs, range) || crop != null || filter != "original") {
         NexoStoryVideoEdits(
             durationMs, range.startMs, range.endMs,
-            cropMode, sourceWidth, sourceHeight, rotationDegrees
+            cropMode, sourceWidth, sourceHeight, rotationDegrees, filter
         )
     } else {
         null
@@ -456,6 +461,7 @@ fun NexoStoryCreateDialog(
     var videoTrimStartMs by remember { mutableLongStateOf(0L) }
     var videoTrimEndMs by remember { mutableLongStateOf(0L) }
     var videoCropMode by remember { mutableStateOf("original") }
+    var videoFilter by remember { mutableStateOf("original") }
     val scope = rememberCoroutineScope()
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
@@ -465,6 +471,7 @@ fun NexoStoryCreateDialog(
         videoTrimStartMs = 0L
         videoTrimEndMs = 0L
         videoCropMode = "original"
+        videoFilter = "original"
         val mimeType = uri?.let { runCatching { context.contentResolver.getType(it)?.lowercase() }.getOrNull() }
         val isImage = mimeType?.startsWith("image/") == true
         if (!isImage) {
@@ -595,6 +602,27 @@ fun NexoStoryCreateDialog(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                Text(
+                                    "Video effects",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
+                                    listOf(
+                                        "original" to "Original",
+                                        "monochrome" to "Monochrome",
+                                        "invert" to "Invert"
+                                    ).forEach { (value, label) ->
+                                        item {
+                                            FilterChip(
+                                                selected = videoFilter == value,
+                                                onClick = { videoFilter = value },
+                                                enabled = !saving,
+                                                label = { Text(label) }
+                                            )
+                                        }
+                                    }
+                                }
                             }
                             else -> Text(
                                 "The selected video could not be inspected. Choose it again to retry.",
@@ -679,7 +707,8 @@ fun NexoStoryCreateDialog(
                                                 videoCropMode,
                                                 info.width,
                                                 info.height,
-                                                info.rotationDegrees
+                                                info.rotationDegrees,
+                                                videoFilter
                                             )
                                         }
                                     }
