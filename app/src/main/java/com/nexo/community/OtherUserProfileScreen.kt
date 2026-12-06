@@ -975,148 +975,30 @@ fun OtherUserProfileScreen(
 
                         Spacer(Modifier.height(NexoSpacing.md))
 
-                        // Friendship actions
-                        if (member.isFriend) {
-
-                            NexoPrimaryButton(
-                                text = "Friends",
-                                onClick = { showUnfriendDialog = true },
-                                modifier = Modifier.fillMaxWidth(),
-                                enabled = !isBlockedByMe && !isActionLoading && !isMessagingLoading
-                            )
-
-                        } else if (member.incomingRequestPending) {
-
-                            if (incomingRequestId != null) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(9.dp)
-                                ) {
-                                    NexoPrimaryButton(
-                                        text = "Accept",
-                                        onClick = { respondToRequest(true) },
-                                        modifier = Modifier.weight(1f),
-                                        enabled = !isBlockedByMe && !isActionLoading && !isMessagingLoading
-                                    )
-
-                                    NexoOutlinedActionButton(
-                                        text = "Reject",
-                                        onClick = { respondToRequest(false) },
-                                        modifier = Modifier.weight(1f),
-                                        enabled = !isBlockedByMe && !isActionLoading && !isMessagingLoading
-                                    )
-                                }
-                            } else {
-                                NexoOutlinedActionButton(
-                                    text = "Friend request received",
-                                    onClick = {},
-                                    modifier = Modifier.fillMaxWidth(),
-                                    enabled = false
-                                )
+                        NexoOtherMemberProfileActions(
+                            member = member,
+                            isBlockedByMe = isBlockedByMe,
+                            isRestrictedByMe = isRestrictedByMe,
+                            isActionLoading = isActionLoading,
+                            isMessagingLoading = isMessagingLoading,
+                            hasIncomingRequestId = incomingRequestId != null,
+                            hasOutgoingRequestId = outgoingRequestId != null,
+                            onFriendButton = { showUnfriendDialog = true },
+                            onRespondToRequest = { accept -> respondToRequest(accept) },
+                            onCancelRequest = { cancelRequest() },
+                            onSendFriendRequest = { sendRequest() },
+                            onMessage = { openMessageConversation() },
+                            onToggleFollow = {
+                                if (member.isFollowing) unfollowMember() else followMember()
+                            },
+                            onToggleBlock = {
+                                if (isBlockedByMe) updateMemberBlockStatus(false)
+                                else showBlockDialog = true
+                            },
+                            onToggleRestriction = {
+                                updateMemberRestrictionStatus(!isRestrictedByMe)
                             }
-
-                        } else if (member.outgoingRequestPending) {
-
-                            if (outgoingRequestId != null) {
-                                NexoOutlinedActionButton(
-                                    text = "Cancel Request",
-                                    onClick = { cancelRequest() },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    enabled = !isBlockedByMe && !isActionLoading && !isMessagingLoading
-                                )
-                            } else {
-                                NexoOutlinedActionButton(
-                                    text = "Request Pending",
-                                    onClick = {},
-                                    modifier = Modifier.fillMaxWidth(),
-                                    enabled = false
-                                )
-                            }
-
-                        } else {
-                            NexoPrimaryButton(
-                                text = "Add Friend",
-                                onClick = { sendRequest() },
-                                modifier = Modifier.fillMaxWidth(),
-                                enabled = !isBlockedByMe && !isActionLoading && !isMessagingLoading
-                            )
-                        }
-
-                        Spacer(Modifier.height(9.dp))
-
-                        // Keep the two most common relationship actions together.
-                        // Follow remains independent from friendship.
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(9.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            NexoPrimaryButton(
-                                text = "Message",
-                                onClick = { openMessageConversation() },
-                                modifier = Modifier.weight(1f),
-                                enabled = !isBlockedByMe && !isActionLoading,
-                                loading = isMessagingLoading,
-                                leadingIcon = { Icon(Icons.Default.Chat, contentDescription = null) },
-                                containerColor = Color(0xFF16A6A1),
-                                contentColor = Color.White
-                            )
-
-                            NexoOutlinedActionButton(
-                                text = if (member.isFollowing) "Following" else "Follow",
-                                onClick = {
-                                    if (member.isFollowing) unfollowMember() else followMember()
-                                },
-                                modifier = Modifier.weight(1f),
-                                enabled = !isBlockedByMe && !isActionLoading && !isMessagingLoading
-                            )
-                        }
-
-                        Spacer(Modifier.height(NexoSpacing.xxs))
-
-                        // Safety and moderation controls are intentionally secondary.
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            NexoTextButton(
-                                onClick = {
-                                    if (isBlockedByMe) updateMemberBlockStatus(false)
-                                    else showBlockDialog = true
-                                },
-                                enabled = !isActionLoading && !isMessagingLoading
-                            ) {
-                                Text(
-                                    if (isBlockedByMe) "Unblock" else "Block",
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                            }
-                            NexoTextButton(
-                                onClick = { updateMemberRestrictionStatus(!isRestrictedByMe) },
-                                enabled = !isActionLoading && !isMessagingLoading && !isBlockedByMe
-                            ) {
-                                Text(if (isRestrictedByMe) "Remove restriction" else "Restrict")
-                            }
-                        }
-
-                        if (isRestrictedByMe) {
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                "This member is restricted. Your friendship and follow status are unchanged.",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-
-                        if (isBlockedByMe) {
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                "You have blocked this member. Direct messages and relationship actions are disabled.",
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
+                        )
 
                         if (isActionLoading) {
                             Spacer(Modifier.height(NexoSpacing.sm))
@@ -1152,36 +1034,9 @@ fun OtherUserProfileScreen(
 
                         Spacer(Modifier.height(18.dp))
 
-                        if (!member.canViewProfileDetails) {
-
-                            NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth().padding(22.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Icon(
-                                        Icons.Default.Lock,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(38.dp),
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                    Spacer(Modifier.height(NexoSpacing.sm))
-                                    Text(
-                                        "This profile is locked or private",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Spacer(Modifier.height(6.dp))
-                                    Text(
-                                        "Only approved viewers can see this member’s full profile information, posts and media. Send a friend request to connect if you know them.",
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
-                                }
-                            }
-
-                        } else {
-
+                        NexoMemberProfilePrivacyGate(
+                            canViewProfileDetails = member.canViewProfileDetails
+                        ) {
                             if (member.canViewFriendList) {
                                 NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                                     Row(
@@ -1590,6 +1445,186 @@ private suspend fun downloadMemberPhoto(
             throw cancelled
         } catch (_: Exception) {
             null
+        }
+    }
+}
+
+
+@Composable
+internal fun NexoOtherMemberProfileActions(
+    member: NexoOtherMemberProfile,
+    isBlockedByMe: Boolean,
+    isRestrictedByMe: Boolean,
+    isActionLoading: Boolean,
+    isMessagingLoading: Boolean,
+    hasIncomingRequestId: Boolean,
+    hasOutgoingRequestId: Boolean,
+    onFriendButton: () -> Unit,
+    onRespondToRequest: (Boolean) -> Unit,
+    onCancelRequest: () -> Unit,
+    onSendFriendRequest: () -> Unit,
+    onMessage: () -> Unit,
+    onToggleFollow: () -> Unit,
+    onToggleBlock: () -> Unit,
+    onToggleRestriction: () -> Unit
+) {
+    val relationshipActionsEnabled = !isBlockedByMe && !isActionLoading && !isMessagingLoading
+    if (member.isFriend) {
+        NexoPrimaryButton(
+            text = "Friends",
+            onClick = onFriendButton,
+            modifier = Modifier.fillMaxWidth(),
+            enabled = relationshipActionsEnabled
+        )
+    } else if (member.incomingRequestPending) {
+        if (hasIncomingRequestId) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                NexoPrimaryButton(
+                    text = "Accept",
+                    onClick = { onRespondToRequest(true) },
+                    modifier = Modifier.weight(1f),
+                    enabled = relationshipActionsEnabled
+                )
+                NexoOutlinedActionButton(
+                    text = "Reject",
+                    onClick = { onRespondToRequest(false) },
+                    modifier = Modifier.weight(1f),
+                    enabled = relationshipActionsEnabled
+                )
+            }
+        } else {
+            NexoOutlinedActionButton(
+                text = "Friend request received",
+                onClick = {},
+                modifier = Modifier.fillMaxWidth(),
+                enabled = false
+            )
+        }
+    } else if (member.outgoingRequestPending) {
+        if (hasOutgoingRequestId) {
+            NexoOutlinedActionButton(
+                text = "Cancel Request",
+                onClick = onCancelRequest,
+                modifier = Modifier.fillMaxWidth(),
+                enabled = relationshipActionsEnabled
+            )
+        } else {
+            NexoOutlinedActionButton(
+                text = "Request Pending",
+                onClick = {},
+                modifier = Modifier.fillMaxWidth(),
+                enabled = false
+            )
+        }
+    } else {
+        NexoPrimaryButton(
+            text = "Add Friend",
+            onClick = onSendFriendRequest,
+            modifier = Modifier.fillMaxWidth(),
+            enabled = relationshipActionsEnabled
+        )
+    }
+
+    Spacer(Modifier.height(9.dp))
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        NexoPrimaryButton(
+            text = "Message",
+            onClick = onMessage,
+            modifier = Modifier.weight(1f),
+            enabled = !isBlockedByMe && !isActionLoading,
+            loading = isMessagingLoading,
+            leadingIcon = { Icon(Icons.Default.Chat, contentDescription = null) },
+            containerColor = Color(0xFF16A6A1),
+            contentColor = Color.White
+        )
+        NexoOutlinedActionButton(
+            text = if (member.isFollowing) "Following" else "Follow",
+            onClick = onToggleFollow,
+            modifier = Modifier.weight(1f),
+            enabled = relationshipActionsEnabled
+        )
+    }
+
+    Spacer(Modifier.height(NexoSpacing.xxs))
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        NexoTextButton(
+            onClick = onToggleBlock,
+            enabled = !isActionLoading && !isMessagingLoading
+        ) {
+            Text(
+                if (isBlockedByMe) "Unblock" else "Block",
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+        NexoTextButton(
+            onClick = onToggleRestriction,
+            enabled = !isActionLoading && !isMessagingLoading && !isBlockedByMe
+        ) {
+            Text(if (isRestrictedByMe) "Remove restriction" else "Restrict")
+        }
+    }
+
+    if (isRestrictedByMe) {
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "This member is restricted. Your friendship and follow status are unchanged.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall
+        )
+    }
+    if (isBlockedByMe) {
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "You have blocked this member. Direct messages and relationship actions are disabled.",
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall
+        )
+    }
+}
+
+@Composable
+internal fun NexoMemberProfilePrivacyGate(
+    canViewProfileDetails: Boolean,
+    content: @Composable () -> Unit
+) {
+    if (canViewProfileDetails) {
+        content()
+    } else {
+        NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Icon(
+                    Icons.Default.Lock,
+                    contentDescription = null,
+                    modifier = Modifier.size(38.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Spacer(Modifier.height(NexoSpacing.sm))
+                Text(
+                    "This profile is locked or private",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Only approved viewers can see this member’s full profile information, posts and media. Send a friend request to connect if you know them.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
         }
     }
 }
