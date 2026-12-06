@@ -652,87 +652,87 @@ fun MessagesScreen(
                                     )
                                 }
                                 LazyColumn(modifier = Modifier.heightIn(max = 390.dp)) {
-                                items(visibleCallHistory, key = { it.call.id }) { item ->
-                                    val isOutgoing = item.call.initiatedBy == currentUserId
-                                    val isMissed = item.call.status == "missed" &&
-                                        item.participant.status == "missed" && !isOutgoing
-                                    val statusLabel = when {
-                                        isMissed -> "Missed call"
-                                        item.participant.status == "declined" -> "Declined"
-                                        item.call.status == "cancelled" -> "Cancelled"
-                                        isOutgoing -> "Outgoing call"
-                                        else -> "Incoming call"
-                                    }
-                                    val conversationName = conversations.firstOrNull {
-                                        it.conversationId == item.call.conversationId
-                                    }?.otherUserName ?: "Conversation"
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable {
-                                                onOpenConversationById(item.call.conversationId)
-                                                showCallHistory = false
-                                            }
-                                            .padding(vertical = NexoSpacing.sm),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Call,
-                                            contentDescription = null,
-                                            tint = if (isMissed) MaterialTheme.colorScheme.error
-                                            else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Spacer(Modifier.width(NexoSpacing.sm))
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                conversationName,
-                                                fontWeight = FontWeight.SemiBold,
-                                                maxLines = 1
-                                            )
-                                            Text(
-                                                "$statusLabel · ${if (item.call.callType == "video") "Video" else "Audio"}",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = if (isMissed) MaterialTheme.colorScheme.error
+                                    items(visibleCallHistory, key = { it.call.id }) { item ->
+                                        val isOutgoing = item.call.initiatedBy == currentUserId
+                                        val isMissed = item.call.status == "missed" &&
+                                            item.participant.status == "missed" && !isOutgoing
+                                        val statusLabel = when {
+                                            isMissed -> "Missed call"
+                                            item.participant.status == "declined" -> "Declined"
+                                            item.call.status == "cancelled" -> "Cancelled"
+                                            isOutgoing -> "Outgoing call"
+                                            else -> "Incoming call"
+                                        }
+                                        val conversationName = conversations.firstOrNull {
+                                            it.conversationId == item.call.conversationId
+                                        }?.otherUserName ?: "Conversation"
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable {
+                                                    onOpenConversationById(item.call.conversationId)
+                                                    showCallHistory = false
+                                                }
+                                                .padding(vertical = NexoSpacing.sm),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                Icons.Default.Call,
+                                                contentDescription = null,
+                                                tint = if (isMissed) MaterialTheme.colorScheme.error
                                                 else MaterialTheme.colorScheme.onSurfaceVariant
                                             )
-                                            Text(
-                                                formatCallHistoryTime(item.call.createdAt),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            Spacer(Modifier.width(NexoSpacing.sm))
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    conversationName,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 1
+                                                )
+                                                Text(
+                                                    "$statusLabel · ${if (item.call.callType == "video") "Video" else "Audio"}",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = if (isMissed) MaterialTheme.colorScheme.error
+                                                    else MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                Text(
+                                                    formatCallHistoryTime(item.call.createdAt),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                            TextButton(onClick = {
+                                                onOpenConversationById(item.call.conversationId)
+                                                showCallHistory = false
+                                            }) { Text("Chat") }
+                                        }
+                                        NexoDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                    }
+                                    if (callHistoryError != null) {
+                                        item(key = "call_history_error") {
+                                            NexoErrorState(
+                                                message = callHistoryError ?: "More calls could not be loaded.",
+                                                onRetry = { loadCallHistory(reset = callHistoryErrorIsReset) }
                                             )
                                         }
-                                        TextButton(onClick = {
-                                            onOpenConversationById(item.call.conversationId)
-                                            showCallHistory = false
-                                        }) { Text("Chat") }
-                                    }
-                                    NexoDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                }
-                                if (callHistoryError != null) {
-                                    item(key = "call_history_error") {
-                                        NexoErrorState(
-                                            message = callHistoryError ?: "More calls could not be loaded.",
-                                            onRetry = { loadCallHistory(reset = callHistoryErrorIsReset) }
-                                        )
-                                    }
-                                } else if (callHistoryHasMore) {
-                                    item(key = "call_history_more") {
-                                        NexoTextButton(
-                                            onClick = { loadCallHistory(reset = false) },
-                                            enabled = !callHistoryLoadingMore
-                                        ) {
-                                            if (callHistoryLoadingMore) {
-                                                CircularProgressIndicator(
-                                                    modifier = Modifier.size(16.dp),
-                                                    strokeWidth = 2.dp
-                                                )
-                                            } else {
-                                                Text("Load more calls")
+                                    } else if (callHistoryHasMore) {
+                                        item(key = "call_history_more") {
+                                            NexoTextButton(
+                                                onClick = { loadCallHistory(reset = false) },
+                                                enabled = !callHistoryLoadingMore
+                                            ) {
+                                                if (callHistoryLoadingMore) {
+                                                    CircularProgressIndicator(
+                                                        modifier = Modifier.size(16.dp),
+                                                        strokeWidth = 2.dp
+                                                    )
+                                                } else {
+                                                    Text("Load more calls")
+                                                }
                                             }
                                         }
                                     }
                                 }
-                            }
                             }
                         }
                     }
