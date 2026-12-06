@@ -49,9 +49,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-internal data class NexoStoryVideoEdits(
+data class NexoStoryVideoEdits(
     val durationMs: Long,
-    val range: NexoReelTrimRange
+    val startMs: Long,
+    val endMs: Long
 )
 
 internal fun buildNexoStoryVideoEdits(
@@ -61,7 +62,7 @@ internal fun buildNexoStoryVideoEdits(
 ): NexoStoryVideoEdits? {
     val range = validateNexoReelTrimRange(durationMs, startMs, endMs)
     return if (isNexoReelTrimRequired(durationMs, range)) {
-        NexoStoryVideoEdits(durationMs, range)
+        NexoStoryVideoEdits(durationMs, range.startMs, range.endMs)
     } else {
         null
     }
