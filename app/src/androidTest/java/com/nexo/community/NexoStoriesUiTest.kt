@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -202,5 +203,80 @@ class NexoStoriesUiTest {
         composeRule.onNodeWithText("No views yet").assertIsDisplayed()
         composeRule.onNodeWithText("Temporary story viewer error").assertDoesNotExist()
         assertEquals(2, attempts)
+    }
+
+    @Test
+    fun nonOwnerCannotSeeStoryViewerCountAction() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoStoryViewerDialog(
+                    stories = listOf(videoStory().copy(viewCount = 3L)),
+                    currentUserId = "another-member-id",
+                    onDismiss = {},
+                    onMarkViewed = {},
+                    onDelete = {},
+                    onLoadMedia = { "https://example.com/video.mp4" }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("3 views").assertDoesNotExist()
+    }
+
+    @Test
+    fun viewerPaginationFailureKeepsLoadedRowsAndRetriesNextPage() {
+        var attempts = 0
+        val firstPage = (0 until 30).map { index ->
+            NexoStoryViewer(
+                viewerId = "viewer-$index",
+                viewerName = "Viewer $index",
+                viewedAt = "2026-12-06T08:00:00Z"
+            )
+        }
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoStoryViewerDialog(
+                    stories = listOf(videoStory().copy(userId = "author-id", viewCount = 31L)),
+                    currentUserId = "author-id",
+                    onDismiss = {},
+                    onMarkViewed = {},
+                    onDelete = {},
+                    onLoadMedia = { "https://example.com/video.mp4" },
+                    onLoadViewers = { _, _, offset ->
+                        attempts += 1
+                        when (attempts) {
+                            1 -> firstPage
+                            2 -> throw IllegalStateException("Temporary next viewer page error")
+                            else -> listOf(
+                                NexoStoryViewer(
+                                    viewerId = "viewer-30",
+                                    viewerName = "Viewer 30",
+                                    viewedAt = "2026-12-06T08:01:00Z"
+                                )
+                            )
+                        }
+                    }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("31 views").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Viewer 0").assertExists()
+
+        composeRule.onNodeWithText("Load more").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Temporary next viewer page error").assertExists()
+        composeRule.onNodeWithText("Viewer 0").assertExists()
+
+        composeRule.onNodeWithText("Try again").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Temporary next viewer page error").assertDoesNotExist()
+        composeRule.onNodeWithText("Viewer 30").assertExists()
+        assertEquals(3, attempts)
     }
 }
