@@ -7,8 +7,8 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source/test implementation commit: `ddcfa6cd7859a5300a4382f01bae324f4f9e4755` (Privacy Settings read/write coroutine cancellation handling; current build/test verification pending).
-- Latest attempted Android Actions build: Build #1262, run `47600509859`, for `ddcfa6cd7859a5300a4382f01bae324f4f9e4755`; failed before runner allocation (`runner_id=0`, no runner name, zero steps), so no compilation or tests ran.
+- Latest source/test implementation commit: `7f5b345514415b722be2f04784d845e86a10e787` (Compose regression test for Featured candidate-load failure and in-dialog retry; current build/test verification pending).
+- Latest attempted Android Actions build: Build #1264, run `47600593496`, for `7f5b345514415b722be2f04784d845e86a10e787`; failed before runner allocation (`runner_id=0`, no runner name, zero steps), so no compilation or tests ran. Build #1263 for the testability seam failed at the same stage.
 - Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates comment reactions, comment media, cursor pagination, moderation and story sharing; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
 - Latest feature schema audit/documentation commit: 0f957975632955f77c80ffd1f3e178668e4da2ba
@@ -373,9 +373,10 @@ Work chronologically through these phases. Existing implementation is checked on
 - [x] Add separate Photos and Videos tabs to own and other-member profiles, filtering the existing privacy-authorized media gallery results.
 - [ ] Add unit/UI test scaffolding for auth state, routing, shared components and profile privacy behavior.
   - [x] Add JVM coverage for the AAL1/AAL2 authentication gate.
-  - [x] Add Compose UI tests for avatar fallback/accessibility, disabled loading buttons, shared surfaces, empty/error states, skeleton/media/dialog/Snackbar/adaptive/icon controls; the design-system suite has 22 UI test methods and the profile suite has 6 methods in source. The newest methods have not yet run because GitHub cannot allocate a runner.
+  - [x] Add Compose UI tests for avatar fallback/accessibility, disabled loading buttons, shared surfaces, empty/error states, skeleton/media/dialog/Snackbar/adaptive/icon controls; the design-system suite has 22 UI test methods and the profile suite has 7 methods in source. The newest methods have not yet run because GitHub cannot allocate a runner.
   - [x] Add JVM regression tests for light/dark text contrast, optimistic feed reaction/comment rollback and searchable sticker-catalog filtering; tracked app tests now contain 65 methods across 11 classes.
   - [ ] Add route-transition and profile privacy/pinning UI tests, including owner/friend/non-friend/blocked-user fixtures.
+  - [x] Add a Compose regression test for the Featured profile picker: an injected candidate loader fails once, the in-dialog retry succeeds, and the empty state replaces the error. Test source exists; execution remains pending CI/emulator availability.
 
 ### Phase 2 — News Feed, Composer, Reactions, Comments & Stories
 
