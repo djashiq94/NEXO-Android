@@ -2,8 +2,6 @@ package com.nexo.community
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -428,30 +426,31 @@ fun MessagesScreen(
                     }
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
-                ) {
-                    FilterChip(
-                        selected = requestFilter == "all",
-                        onClick = { requestFilter = "all" },
-                        label = { Text("Pending (${incomingRequests.size + outgoingRequests.size})") }
-                    )
-                    FilterChip(
-                        selected = requestFilter == "incoming",
-                        onClick = { requestFilter = "incoming" },
-                        label = { Text("Incoming (${incomingRequests.size})") }
-                    )
-                    FilterChip(
-                        selected = requestFilter == "sent",
-                        onClick = { requestFilter = "sent" },
-                        label = { Text("Sent (${outgoingRequests.size})") }
-                    )
-                    FilterChip(
-                        selected = requestFilter == "history",
-                        onClick = { requestFilter = "history" },
-                        label = { Text("History (${historicalRequests.size})") }
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
+                        FilterChip(
+                            selected = requestFilter == "all",
+                            onClick = { requestFilter = "all" },
+                            label = { Text("Pending (${incomingRequests.size + outgoingRequests.size})") }
+                        )
+                        FilterChip(
+                            selected = requestFilter == "incoming",
+                            onClick = { requestFilter = "incoming" },
+                            label = { Text("Incoming (${incomingRequests.size})") }
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
+                        FilterChip(
+                            selected = requestFilter == "sent",
+                            onClick = { requestFilter = "sent" },
+                            label = { Text("Sent (${outgoingRequests.size})") }
+                        )
+                        FilterChip(
+                            selected = requestFilter == "history",
+                            onClick = { requestFilter = "history" },
+                            label = { Text("History (${historicalRequests.size})") }
+                        )
+                    }
                 }
 
                 when (requestFilter) {
