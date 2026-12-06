@@ -7,8 +7,8 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source/test implementation commit: `999da2874ecac45c3a18646cf45a4e503a314b65` (Story viewer owner-only UI guard and pagination-failure recovery Compose tests; current build/test verification pending).
-- Latest attempted Android Actions build: Build #1272, run `47601063112`, for `999da2874ecac45c3a18646cf45a4e503a314b65`; failed before runner allocation (`runner_id=0`, no runner name, zero steps), so no compilation or tests ran.
+- Latest source/test implementation commit: `f7d8cb2968a3170e50b31abfda8bfe4a34bfdbaf` (two-account Story viewer RPC page-boundary and non-owner denial integration assertions; current build/test verification pending).
+- Latest attempted Android Actions build: Build #1273, run `47601136574`, for `f7d8cb2968a3170e50b31abfda8bfe4a34bfdbaf`; failed before runner allocation (`runner_id=0`, no runner name, zero steps), so no compilation or tests ran.
 - Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates comment reactions, comment media, cursor pagination, moderation and story sharing; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
 - Latest feature schema audit/documentation commit: 0f957975632955f77c80ffd1f3e178668e4da2ba
@@ -435,6 +435,7 @@ Work chronologically through these phases. Existing implementation is checked on
 - [x] Add two-account integration-test source for empty/reaction summaries, owner aggregate view, and reply access for sender and owner.
 - [x] Add owner-only paginated viewer identities with the same live story/expiry check. Only the story owner can call the viewer-list RPC; the Story viewer opens a scrollable list from its view-count control.
 - [x] Extend the two-account integration-test source to prove the owner sees a viewer while that viewer is denied access to the identity list.
+- [x] Extend the same isolated two-account test to verify the owner-only viewer RPC enforces a one-row page limit and page offset; the test uses the suite's existing temporary active story and cleans it up with the rest of the fixture.
 - [ ] Run the two-account Story interaction integration tests, verify notification delivery and privacy on live accounts, and run current-main JVM/Compose tests plus APK build. Stickers, text overlays and media editing remain open; live acceptance and current-main build remain pending.
 
 - [ ] Implement permanent profile Story Highlights with cover selection, ordering and audience controls. Design contract: [STORY_HIGHLIGHTS_DESIGN.md](docs/STORY_HIGHLIGHTS_DESIGN.md). **Blocked before schema/UI implementation:** reconcile Supabase migration history first; the live project and repository each have 110 migration entries, but only 35 match exact version/name; 74 mapped sources have version drift, one call-lifecycle source is missing, and one tracked posts_foundation file is unmatched. See docs/MIGRATION_RECONCILIATION.csv. Do not bypass this gate with direct remote DDL or client-only placeholders.
