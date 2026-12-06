@@ -27,7 +27,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -157,14 +156,15 @@ fun NexoShortVideoScreen(
     val videoContent: @Composable BoxScope.() -> Unit = {
         when {
             isLoading && videos.isEmpty() -> {
-                Column(
-                    modifier = Modifier.align(Alignment.Center).padding(NexoSpacing.xl),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
-                ) {
-                    CircularProgressIndicator(color = Color.White)
-                    Text("Loading videos…", color = Color.White, style = MaterialTheme.typography.bodyMedium)
-                }
+                NexoMediaLoadingPlaceholder(
+                    modifier = Modifier.align(Alignment.Center),
+                    description = "Loading videos",
+                    containerColor = Color.Transparent,
+                    indicatorColor = Color.White,
+                    shape = RoundedCornerShape(0.dp),
+                    message = "Loading videos…",
+                    messageColor = Color.White
+                )
             }
 
             videos.isEmpty() && errorMessage != null -> {
@@ -511,9 +511,12 @@ private fun NexoShortVideoPage(
         )
 
         if (!isReady && !hasError && !mediaUnavailable) {
-            CircularProgressIndicator(
-                modifier = Modifier.align(Alignment.Center),
-                color = Color.White
+            NexoMediaLoadingPlaceholder(
+                modifier = Modifier.align(Alignment.Center).size(56.dp),
+                description = "Loading video",
+                containerColor = Color.Transparent,
+                indicatorColor = Color.White,
+                shape = RoundedCornerShape(0.dp)
             )
         }
         if (isPaused && isReady && !hasError) {

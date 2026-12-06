@@ -64,13 +64,16 @@ class NexoDesignSystemUiTest {
                     modifier = Modifier.size(180.dp),
                     description = "Loading video in viewer",
                     containerColor = androidx.compose.ui.graphics.Color.Black,
-                    indicatorColor = androidx.compose.ui.graphics.Color.White
+                    indicatorColor = androidx.compose.ui.graphics.Color.White,
+                    message = "Loading video…",
+                    messageColor = androidx.compose.ui.graphics.Color.White
                 )
             }
         }
 
         composeRule.onNodeWithContentDescription("Loading video in viewer")
             .assertIsDisplayed()
+        composeRule.onNodeWithText("Loading video…").assertIsDisplayed()
     }
 
     @Test

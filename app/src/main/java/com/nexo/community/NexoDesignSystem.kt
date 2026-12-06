@@ -358,7 +358,9 @@ fun NexoMediaLoadingPlaceholder(
     description: String = "Loading media",
     shape: Shape = MaterialTheme.shapes.medium,
     containerColor: Color = MaterialTheme.colorScheme.surfaceVariant,
-    indicatorColor: Color = MaterialTheme.colorScheme.primary
+    indicatorColor: Color = MaterialTheme.colorScheme.primary,
+    message: String? = null,
+    messageColor: Color = MaterialTheme.colorScheme.onSurfaceVariant
 ) {
     Box(
         modifier = modifier
@@ -370,11 +372,24 @@ fun NexoMediaLoadingPlaceholder(
             },
         contentAlignment = Alignment.Center
     ) {
-        CircularProgressIndicator(
-            modifier = Modifier.size(22.dp),
-            color = indicatorColor,
-            strokeWidth = 2.dp
-        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
+        ) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(22.dp),
+                color = indicatorColor,
+                strokeWidth = 2.dp
+            )
+            if (!message.isNullOrBlank()) {
+                Text(
+                    text = message,
+                    color = messageColor,
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
     }
 }
 
