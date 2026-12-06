@@ -43,7 +43,9 @@ import java.io.InputStream
 import java.io.File
 
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Effects
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.Crop
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.ExportException
@@ -99,7 +101,10 @@ internal suspend fun readNexoReelBytes(
 
 internal data class NexoReelSourceInfo(
     val durationMs: Long,
-    val fileName: String
+    val fileName: String,
+    val width: Int,
+    val height: Int,
+    val rotationDegrees: Int
 )
 
 internal fun inspectNexoReelSource(context: Context, uri: Uri): NexoReelSourceInfo {
@@ -126,13 +131,28 @@ internal fun inspectNexoReelSource(context: Context, uri: Uri): NexoReelSourceIn
     }
 
     val retriever = MediaMetadataRetriever()
-    val durationMs = try {
+    val metadata = try {
         retriever.setDataSource(context, uri)
-        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+        val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
             ?.toLongOrNull()
             ?: throw IllegalArgumentException("The selected video duration could not be read.")
+        val width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
+            ?.toIntOrNull() ?: 0
+        val height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+            ?.toIntOrNull() ?: 0
+        val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
+            ?.toIntOrNull() ?: 0
+        Triple(duration, width to height, rotation)
     } finally {
         retriever.release()
+    }
+    val durationMs = metadata.first
+    val width = metadata.second.first
+    val height = metadata.second.second
+    val rotationDegrees = ((metadata.third % 360) + 360) % 360
+    require(width > 0 && height > 0) { "The selected video dimensions could not be read." }
+    require(rotationDegrees in setOf(0, 90, 180, 270)) {
+        "The selected video has an unsupported orientation."
     }
     require(durationMs >= NEXO_REEL_MIN_TRIM_DURATION_MS) {
         "The selected video must be at least one second long."
@@ -150,14 +170,21 @@ internal fun inspectNexoReelSource(context: Context, uri: Uri): NexoReelSourceIn
         } else null
     } ?: "nexo_reel.mp4"
 
-    return NexoReelSourceInfo(durationMs = durationMs, fileName = name)
+    return NexoReelSourceInfo(
+        durationMs = durationMs,
+        fileName = name,
+        width = width,
+        height = height,
+        rotationDegrees = rotationDegrees
+    )
 }
 
 @OptIn(UnstableApi::class)
 internal suspend fun exportNexoReelClip(
     context: Context,
     sourceUri: Uri,
-    range: NexoReelTrimRange
+    range: NexoReelTrimRange,
+    crop: NexoStoryVideoCrop? = null
 ): File = suspendCancellableCoroutine { continuation ->
     val clipping = MediaItem.ClippingConfiguration.Builder()
         .setStartPositionMs(range.startMs)
@@ -168,8 +195,17 @@ internal suspend fun exportNexoReelClip(
         .setUri(sourceUri)
         .setClippingConfiguration(clipping)
         .build()
-    val editedMediaItem = EditedMediaItem.Builder(mediaItem).build()
-    val outputFile = File.createTempFile("nexo_reel_trim_", ".mp4", context.cacheDir)
+    val editedBuilder = EditedMediaItem.Builder(mediaItem)
+    if (crop != null) {
+        editedBuilder.setEffects(
+            Effects(
+                emptyList(),
+                listOf(Crop(crop.left, crop.right, crop.bottom, crop.top))
+            )
+        )
+    }
+    val editedMediaItem = editedBuilder.build()
+    val outputFile = File.createTempFile("nexo_reel_edit_", ".mp4", context.cacheDir)
     val mainHandler = Handler(Looper.getMainLooper())
 
     val transformer = Transformer.Builder(context)
