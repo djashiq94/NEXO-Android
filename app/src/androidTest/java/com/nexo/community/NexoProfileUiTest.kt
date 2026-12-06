@@ -181,4 +181,41 @@ class NexoProfileUiTest {
         composeRule.onNodeWithText("Temporary timeline service error").assertDoesNotExist()
         assertEquals(2, attempts)
     }
+
+    @Test
+    fun featuredCandidateLoadErrorCanBeRetriedInsideManageDialog() {
+        var attempts = 0
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoProfileFeaturedSection(
+                    memberUserId = "owner-id",
+                    isOwnProfile = true,
+                    loadFeaturedItems = { Result.success(emptyList()) },
+                    loadCandidateItems = {
+                        attempts += 1
+                        if (attempts == 1) {
+                            Result.failure(IllegalStateException("Temporary featured candidate error"))
+                        } else {
+                            Result.success(emptyList())
+                        }
+                    }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Add featured items").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Temporary featured candidate error").assertIsDisplayed()
+        composeRule.onNodeWithText("Try again").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(
+            "No more eligible posts, photos or albums are available."
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText("Temporary featured candidate error").assertDoesNotExist()
+        assertEquals(2, attempts)
+    }
 }
