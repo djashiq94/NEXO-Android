@@ -1566,3 +1566,10 @@ Checked the latest four runs after Build #771:
 
 - Recorded current source commit `116724851401a13fc3cd7bd22dabd5b95a4e348f` for the extracted private Story-reply send control and its Compose busy/normal-state tests.
 - Latest Actions Build #1480 (run `47627363606`) completed as failure with `steps=null`; there is no compiler/test output, so no build or test result is inferred.
+
+### 6 December 2026 — Other-member profile destructive confirmations
+
+- Migrated the Other Member Profile Unfriend and Block prompts to the shared destructive confirmation component, preserving their warning text and service calls.
+- Changed those actions so the confirmation remains visible while the request runs and closes on completion or ordinary failure. Cancellation still propagates and the shared busy state resets in `finally`.
+- Kept Unblock as the existing direct action without introducing an extra confirmation.
+- **Verification:** source changes are committed; shared confirmation role/loading Compose tests remain pending execution because Actions has no usable compiler/test output.

@@ -605,26 +605,23 @@ fun OtherUserProfileScreen(
     fun unfriendMember() {
         if (isActionLoading) return
 
-        showUnfriendDialog = false
-
         scope.launch {
             isActionLoading = true
             errorMessage = null
             successMessage = null
 
             try {
-                val result =
-                    ProfileRepository.unfriendUser(userId)
-
+                val result = ProfileRepository.unfriendUser(userId)
+                showUnfriendDialog = false
                 if (result.success) {
                     refreshAfterAction("Friend removed successfully.")
                 } else {
                     errorMessage = result.status
                 }
-
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
+                showUnfriendDialog = false
                 errorMessage = "Unable to unfriend this member."
             } finally {
                 isActionLoading = false
@@ -635,7 +632,6 @@ fun OtherUserProfileScreen(
 
     fun updateMemberBlockStatus(shouldBlock: Boolean) {
         if (isActionLoading) return
-        showBlockDialog = false
 
         scope.launch {
             isActionLoading = true
@@ -654,6 +650,7 @@ fun OtherUserProfileScreen(
                     if (shouldBlock) {
                         isMemberOnline = false
                         lastActiveAt = null
+                        showBlockDialog = false
                     }
                     successMessage = if (shouldBlock) {
                         "Member blocked. Direct messaging and relationship actions are disabled."
@@ -661,11 +658,13 @@ fun OtherUserProfileScreen(
                         "Member unblocked. You can interact again if their privacy settings allow it."
                     }
                 } else {
+                    if (shouldBlock) showBlockDialog = false
                     errorMessage = "Unable to update the block setting."
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
+                if (shouldBlock) showBlockDialog = false
                 errorMessage = friendlyError(
                     e.message,
                     if (shouldBlock) "Unable to block this member." else "Unable to unblock this member."
@@ -1329,37 +1328,16 @@ fun OtherUserProfileScreen(
             profile?.username ?: "this member"
         }
 
-        AlertDialog(
-            onDismissRequest = {
-                showUnfriendDialog = false
-            },
-            title = {
-                Text("Unfriend member?")
-            },
-            text = {
-                Text(
-                    "Are you sure you want to remove $memberName from your friends? Your following relationship will remain unchanged."
-                )
-            },
-            confirmButton = {
-                NexoTextButton(
-                    onClick = { unfriendMember() }
-                ) {
-                    Text(
-                        "Unfriend",
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            },
-            dismissButton = {
-                NexoTextButton(
-                    onClick = {
-                        showUnfriendDialog = false
-                    }
-                ) {
-                    Text("Cancel")
-                }
-            }
+        NexoConfirmationDialog(
+            visible = true,
+            onDismiss = { if (!isActionLoading) showUnfriendDialog = false },
+            title = "Unfriend member?",
+            message = "Are you sure you want to remove $memberName from your friends? Your following relationship will remain unchanged.",
+            confirmLabel = "Unfriend",
+            dismissLabel = "Cancel",
+            destructive = true,
+            loading = isActionLoading,
+            onConfirm = { unfriendMember() }
         )
     }
 
@@ -1372,32 +1350,18 @@ fun OtherUserProfileScreen(
             profile?.username ?: "this member"
         }
 
-        AlertDialog(
-            onDismissRequest = { showBlockDialog = false },
-            title = { Text("Block $memberName?") },
-            text = {
-                Text(
-                    "They won't be able to message you, send friend requests, or follow you. " +
-                        "Your existing direct conversation will be hidden while the block is active. " +
-                        "Shared group conversations are not affected."
-                )
-            },
-            confirmButton = {
-                NexoTextButton(
-                    onClick = { updateMemberBlockStatus(true) },
-                    enabled = !isActionLoading
-                ) {
-                    Text("Block", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                NexoTextButton(
-                    onClick = { showBlockDialog = false },
-                    enabled = !isActionLoading
-                ) {
-                    Text("Cancel")
-                }
-            }
+        NexoConfirmationDialog(
+            visible = true,
+            onDismiss = { if (!isActionLoading) showBlockDialog = false },
+            title = "Block $memberName?",
+            message = "They won't be able to message you, send friend requests, or follow you. " +
+                "Your existing direct conversation will be hidden while the block is active. " +
+                "Shared group conversations are not affected.",
+            confirmLabel = "Block",
+            dismissLabel = "Cancel",
+            destructive = true,
+            loading = isActionLoading,
+            onConfirm = { updateMemberBlockStatus(true) }
         )
     }
     }
