@@ -708,7 +708,7 @@ fun MessagesScreen(
                                         }
                                         NexoDivider(color = MaterialTheme.colorScheme.outlineVariant)
                                     }
-                                    if (callHistoryError != null) {
+                                    if (callHistoryError != null && !callHistoryErrorIsReset) {
                                         item(key = "call_history_error") {
                                             NexoErrorState(
                                                 message = callHistoryError ?: "More calls could not be loaded.",
