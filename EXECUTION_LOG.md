@@ -1193,3 +1193,11 @@ Checked the latest four runs after Build #771:
 - Added two Compose UI tests for the pagination retry callback and shared loading message in `NexoShortVideoPaginationUiTest`.
 - Source commit: `b900c583dc8475641f4a8e0b3444b2a7f950ba3d`; test commit: `aab075b11ffed3069f2c9d6077404673501c69d2`.
 - **Verification:** static source review confirmed the dedicated page-error state, same-page retry, preservation of existing video rows, automatic retry-loop guard, shared initial error/empty/loading UI, and both test methods. Tests are committed but not executed; no Gradle/APK verification is claimed.
+
+### 6 December 2026 — Reels pagination correction and dual-feed completion
+
+- Follow-up source review identified that `NexoShortVideoScreen.kt` contains both the general Reels feed and a separate profile-scoped Reels section. Completed the dedicated pagination-error state in both scopes rather than assuming a single feed composable.
+- The general feed now renders an independent bottom retry overlay and keeps its initial-load/true-empty states distinct. Its empty-state copy is community-feed copy and does not reference profile-only variables.
+- The profile-scoped Reels section now declares its own `loadMoreError`, clears it on profile reset, retains its loaded videos after a failed older-page request, guards automatic near-end loading while an error is present, and exposes the shared footer retry for the same page.
+- Source correction/dual-feed completion commit: `dd7ae423cb3f350157c258a5ec119cc7058125c8`. Existing two Compose tests continue to exercise the shared pagination status component.
+- **Verification:** fresh source re-read checked each composable separately: the general feed has its own page error state and no profile-only identifiers; the profile feed has its own state, retry callback and auto-retry guard; both use the shared pagination status component; the profile feed uses shared error and true-empty states. Tests remain unexecuted and no build is claimed.
