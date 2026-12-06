@@ -8,6 +8,7 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.storage.storage
 import io.github.jan.supabase.storage.createOrContinueUpload
 import io.ktor.http.ContentType
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -194,18 +195,26 @@ object StoriesRepository {
                         put("p_mime_type", mimeType)
                     }
                 ).decodeAs<String>()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 try {
                     bucket.delete(path)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (_: Exception) {
                     // Keep the original registration error; cleanup is best effort.
                 }
                 throw error
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             if (uploadedPath != null) {
                 try {
                     NexoSupabase.client.storage.from(BUCKET).delete(uploadedPath!!)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (_: Exception) {
                     // The scheduled cleanup worker handles registered expired stories.
                 }
