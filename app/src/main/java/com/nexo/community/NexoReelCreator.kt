@@ -46,7 +46,7 @@ internal fun validateNexoReelMedia(mimeType: String?, byteCount: Long) {
 }
 
 internal fun validateNexoReelMediaContent(mimeType: String?, bytes: ByteArray) {
-    validateNexoReelMediaContent(mimeType, bytes)
+    validateNexoReelMedia(mimeType, bytes.size.toLong())
     val normalizedMimeType = mimeType?.lowercase()
         ?: throw IllegalArgumentException("Choose an MP4 video to create a Reel.")
     val header = bytes.copyOfRange(0, minOf(bytes.size, 12))
@@ -142,7 +142,7 @@ private fun readSelectedReel(context: Context, uri: Uri): NexoSelectedReel {
     } ?: throw IllegalArgumentException("The selected video could not be opened.")
 
     val bytes = output.toByteArray()
-    validateNexoReelMedia(mimeType, bytes.size.toLong())
+    validateNexoReelMediaContent(mimeType, bytes)
     return NexoSelectedReel(bytes = bytes, fileName = name)
 }
 

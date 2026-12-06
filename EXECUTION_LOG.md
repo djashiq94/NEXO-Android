@@ -1634,3 +1634,9 @@ Checked the latest four runs after Build #771:
 
 - Recorded the new source commit `ff9d333affc8cc42a340a6b5ae9197aa55bc8636` and extended the media-signature checklist to include the dedicated Reel upload path.
 - Android Actions Build #1488 (run `47632956683`) completed with failure; its `build` job returned `steps=null`. This is a runner/job-start failure without compiler/test evidence, not proof of a Kotlin compilation error.
+
+### 6 December 2026 — Reel signature validator call-site correction
+
+- Corrected the MP4 validator's internal call to use the existing MIME/size guard (the first pass accidentally created self-recursion).
+- Wired the completed byte-signature validator into the final `readSelectedReel` path so the actual byte array is checked after the bounded read and before draft creation/upload.
+- The earlier commit was not verified by CI because Build #1488 failed before returning steps; this correction is committed separately and still requires JVM/build execution.
