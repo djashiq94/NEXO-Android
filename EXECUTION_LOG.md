@@ -1724,3 +1724,32 @@ Checked the latest four runs after Build #771:
 - Added seven JVM tests for trim range bounds, minimum length, no-op/full-range behavior and timestamp formatting, plus two Compose tests for visible trim state and disabled controls during export.
 - **Scope still open:** custom thumbnail selection/generation and a licensed audio catalog/track-mixing workflow; no existing backend fields or storage contract were identified for these, so no client-only placeholders were added.
 - **Verification:** source/tests are committed but not executed. The latest Android Actions job at the beginning of this batch was failing before returning steps; current-main Gradle/APK/device validation remains pending.
+
+## 6 December 2026 — Codespaces Kotlin compilation repair
+
+### Reproduced diagnostics
+
+The owner supplied a full `bash ci/build-apk-codespaces.sh` log for source `10158fc339f0234cd0beaf566c544dad05e6219d`. Resource restoration and Android resource/manifest processing completed, then `:app:compileDebugKotlin` failed with:
+
+- `ChatScreen.kt`: incompatible `combinedClickable` overload (`interactionSource`/`indication` required and `onDoubleClickLabel` unsupported by the resolved Compose API), plus a sticker-picker call to a local helper outside its composer scope.
+- `LiveFeedScreen.kt`: two attempts to assign `null` to a non-null `List<SelectedCommentMediaFile>`.
+- `NexoReelCreator.kt` / `NexoReelTrimEditor.kt`: duplicate trim utility declarations; the `kotlin.coroutines.resumeWith` import was unresolved (the method is available on `Continuation` itself).
+- `PostsRepository.kt`: duplicate `@Serializable` and a call to a nonexistent `NexoCommentMediaRules.hasValidFileSignature` instead of the shared `NexoMediaFileRules.hasValidSignature`.
+- `NexoStoryImageOverlay.kt`: `NexoStoryPhotoEdits` was internal while exposed through public Story component/repository APIs.
+
+### Source changes committed
+
+Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
+
+1. Updated message-bubble `combinedClickable` arguments to the resolved API and removed the unsupported double-click label.
+2. Kept the composer-local sticker retry function for the retry row, and made the picker perform the same idempotent send from its own scope; success/error/cancellation and client-message-ID behavior are retained.
+3. Cleared selected comment media with `emptyList()` on successful submission and dialog close.
+4. Removed duplicate Reel trim utilities from `NexoReelCreator.kt`, retaining the shared implementation in `NexoReelTrimEditor.kt`; removed the invalid import.
+5. Removed the duplicate serializer annotation and routed comment-file header validation to the shared media-signature validator.
+6. Made `NexoStoryPhotoEdits` public to match the public API surfaces that consume it.
+
+### Verification status
+
+- Static source assertions for all six repair points passed before the commit was written.
+- Actions Build #1498 (run `47639445529`) failed before returning steps (`steps=null`); it provides no compiler evidence for the repaired commit.
+- **Not yet verified:** the JVM unit-test suite, Compose UI suite, debug APK assembly, release/signing flow and device acceptance. The next authoritative check is `bash ci/build-apk-codespaces.sh` on current `main`; inspect any newly reported compiler diagnostics before further feature work.
