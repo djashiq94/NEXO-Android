@@ -2434,39 +2434,13 @@ fun ChatScreen(
 
                 else -> {
                     Column(modifier = Modifier.fillMaxSize()) {
-                        when {
-                            olderMessagesLoadError != null -> {
-                                NexoErrorState(
-                                    message = olderMessagesLoadError.orEmpty(),
-                                    onRetry = {
-                                        if (!isLoadingOlderMessages) {
-                                            scope.launch { loadOlderMessages() }
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = NexoSpacing.md)
-                                )
-                            }
-                            hasOlderMessages -> {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.Center
-                                ) {
-                                    NexoTextButton(
-                                        onClick = { scope.launch { loadOlderMessages() } },
-                                        enabled = !isLoadingOlderMessages
-                                    ) {
-                                        if (isLoadingOlderMessages) {
-                                            CircularProgressIndicator(
-                                                modifier = Modifier.size(16.dp),
-                                                strokeWidth = 2.dp
-                                            )
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                        }
-                                        Text(if (isLoadingOlderMessages) "Loading older messages…" else "Load older messages")
-                                    }
-                                }
-                            }
-                        }
+                        NexoChatHistoryPaginationStatus(
+                            olderMessagesLoadError = olderMessagesLoadError,
+                            hasOlderMessages = hasOlderMessages,
+                            isLoadingOlderMessages = isLoadingOlderMessages,
+                            onLoadOlder = { scope.launch { loadOlderMessages() } },
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = NexoSpacing.md)
+                        )
                         LazyColumn(
                         state = listState,
                         modifier = Modifier.weight(1f).fillMaxWidth(),
