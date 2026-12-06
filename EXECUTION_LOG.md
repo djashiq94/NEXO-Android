@@ -1332,3 +1332,11 @@ Checked the latest four runs after Build #771:
 - Added two Compose tests in `NexoShortVideoCommentsUiTest`: fail older page after a first page and verify same-cursor retry plus retention of the first comment; fail comment send and verify the error remains an action error, no Try again read retry appears, and Send can be submitted again.
 - Source commit: `ad7ac97e6bc6d09392e81af44537e35b8ed43c3e`. Test commit: `8a93badfc9448ef8621234da3a43507217669749`.
 - **Verification:** post-commit source review confirmed injected defaults, distinct first/page/action errors, same-cursor retry, suppression of duplicate Load older action during page error, preserved initial-load empty-state guard, and two committed test methods. Compose tests remain unexecuted; no Gradle/APK or device verification is claimed.
+
+### 6 December 2026 — Accessible Reels Share destination selection
+
+- Extracted `NexoShortVideoShareConversationOption` and reused it in the Share video dialog. Each conversation option is now one parent `selectable` with `Role.RadioButton`, selection state, enabled state and a single selection callback; the nested visual `RadioButton` is non-clickable.
+- The selected conversation ID and Share/Send behavior are unchanged. The option is disabled while the share is sending or after a successful send has completed.
+- Added two Compose tests in `NexoShortVideoShareAccessibilityUiTest` for radio-button role/selection/callback and for selected-but-disabled semantics.
+- Source commit: `2547b725b9bd8e62a15f2d978c51846aca170e85`. Test commit: `a5c5ae1bb0ca1725a74c7b551c2da85a47e9e730`.
+- **Verification:** static source review confirmed the production Share video dialog uses the extracted single-selectable option, preserves selected conversation state, and exposes the correct role/selected/disabled semantics; two tests are committed but not executed. No TalkBack or Android build verification is claimed.
