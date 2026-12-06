@@ -1579,3 +1579,8 @@ Checked the latest four runs after Build #771:
 - Replaced the saved local account removal prompt with `NexoConfirmationDialog`, preserving the warning that only the encrypted session on this device is removed.
 - Replaced the logout prompt with the shared destructive confirmation. It now stays visible and locked while `isLoggingOut` is true; it dismisses when logout completes (the authenticated screen unmounts) or when the parent supplies a logout error, which remains displayed in its existing separate error dialog.
 - **Verification:** source is committed but not run. Current Actions has no executable compiler/test output.
+
+### 6 December 2026 — Settings confirmation and CI reconciliation
+
+- Recorded source commit `87b7f4627ab261007c21d0d724ab066d51dae92e` for migrating saved local account removal and logout to the shared destructive confirmation.
+- Latest Android Actions Build #1482 (run `47627736938`) failed with `steps=null`; there is no compiler/test output, so no build/test result is claimed.
