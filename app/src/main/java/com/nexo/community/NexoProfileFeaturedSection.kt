@@ -334,9 +334,13 @@ fun NexoProfileFeaturedSection(
                             onRetry = { scope.launch { refreshCandidates() } }
                         )
                         candidates.isEmpty() -> {
-                        Text("No more eligible posts, photos or albums are available.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else {
-                        candidates.forEach { candidate ->
+                            Text(
+                                "No more eligible posts, photos or albums are available.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        else -> {
+                            candidates.forEach { candidate ->
                             Row(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                                     .background(MaterialTheme.colorScheme.surfaceVariant).padding(NexoSpacing.xs),
