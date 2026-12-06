@@ -103,6 +103,8 @@ fun MessagesScreen(
             } else {
                 errorMessage = result.error ?: "Unable to load conversations."
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             errorMessage = "Unable to load messages. Please try again."
         } finally {
