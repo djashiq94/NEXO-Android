@@ -948,3 +948,17 @@ Checked the latest four runs after Build #771:
 
 - Build #1274 / run `47601238262` was triggered by the Messenger cancellation-safety commit. Job `145929695206` started at `2026-12-06T03:02:51Z` and completed at `03:02:53Z`.
 - GitHub reports `ubuntu-latest`, `runner_id=0`, empty runner name and zero steps. No checkout, Gradle/Kotlin compilation, JVM/Compose tests or APK assembly occurred.
+
+
+### 6 December 2026 — Chat lifecycle and typing-broadcast cancellation handling
+
+- Added explicit `CancellationException` propagation to the Chat screen's foreground-resume session refresh/incoming-call check and its typing start, heartbeat, delayed stop and explicit stop broadcasts.
+- Kept ordinary realtime failures best-effort: typing failure still records the existing diagnostics and does not interrupt text messaging. Cancellation is no longer mislabeled as a normal transport failure when a composable scope or typing job is disposed.
+- Reviewed remaining Chat catches: timestamp parsing, synchronous MediaPlayer/Activity operations and temporary-file cleanup remain synchronous fallback/cleanup paths; main conversation, older-message, attachment upload, album upload, mute, receipt and realtime subscription paths already rethrow cancellation.
+- Source commit: `75b46d34439541dd1f6841fc5bb6583ba35ff218`; README update: `4277f5e43f4fac9876f497adf71befa957eda4f6`.
+- **Verification:** source-level review only; no Android test was run.
+
+### Actions runner status — Build #1275
+
+- Build #1275 / run `47601338607` was triggered by Chat lifecycle/typing cancellation commit. Job `145930015108` started at `2026-12-06T03:04:03Z` and completed at `03:04:05Z`.
+- GitHub reports `ubuntu-latest`, `runner_id=0`, empty runner name and zero steps. No checkout, Gradle/Kotlin compilation, JVM/Compose tests or APK assembly occurred.
