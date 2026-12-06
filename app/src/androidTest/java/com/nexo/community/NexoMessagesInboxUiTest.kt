@@ -63,4 +63,79 @@ class NexoMessagesInboxUiTest {
         assertEquals(2, friendAttempts)
         assertEquals(1, conversationAttempts)
     }
+
+    @Test
+    fun callHistoryFailureCanBeRetriedAndMissedCallIsFilterable() {
+        var historyAttempts = 0
+        val missedCall = NexoCallHistoryItem(
+            call = NexoCallSessionRow(
+                id = "call-1",
+                conversationId = "conversation-1",
+                callType = "audio",
+                status = "missed",
+                createdAt = "2026-12-06T07:30:00Z",
+                initiatedBy = "other-user"
+            ),
+            participant = NexoCallParticipantRow(
+                id = "participant-1",
+                callId = "call-1",
+                userId = "current-user",
+                status = "missed",
+                invitedAt = "2026-12-06T07:30:00Z"
+            )
+        )
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                MessagesScreen(
+                    onOpenConversation = {},
+                    loadCallHistoryPage = { _, _ ->
+                        historyAttempts += 1
+                        if (historyAttempts == 1) {
+                            NexoCallHistoryPage(
+                                success = false,
+                                error = "Temporary call history error"
+                            )
+                        } else {
+                            NexoCallHistoryPage(
+                                success = true,
+                                items = listOf(missedCall),
+                                hasMore = false
+                            )
+                        }
+                    },
+                    loadFriendsPage = {
+                        NexoFriendsResult(success = true, friends = emptyList())
+                    },
+                    loadUnreadCountsPage = {
+                        NexoMessagingResult(success = true, data = emptyList())
+                    },
+                    loadConversationsPage = { _, _, _, _, _ ->
+                        NexoMessagingResult(success = true, data = emptyList())
+                    },
+                    loadRequestsPage = {
+                        NexoMessagingResult(success = true, data = emptyList())
+                    }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Call history").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Temporary call history error").assertIsDisplayed()
+        composeRule.onNodeWithText("No missed calls yet.").assertDoesNotExist()
+
+        composeRule.onNodeWithText("Try again").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Conversation").assertIsDisplayed()
+        composeRule.onNodeWithText("Missed call · Audio").assertIsDisplayed()
+        assertEquals(2, historyAttempts)
+
+        composeRule.onNodeWithText("Missed").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Missed call · Audio").assertIsDisplayed()
+    }
 }
