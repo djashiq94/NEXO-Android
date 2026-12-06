@@ -5,7 +5,10 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.pm.PackageInfoCompat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -52,7 +55,9 @@ object AppUpdateRepository {
 
     suspend fun checkForUpdate(context: Context): Result<NexoAppUpdateManifest?> =
         withContext(Dispatchers.IO) {
-            runCatching {
+            val coroutineContext = currentCoroutineContext()
+            try {
+                coroutineContext.ensureActive()
                 val connection = (URL(
                     MANIFEST_URL + "?nocache=" + System.currentTimeMillis()
                 ).openConnection() as HttpURLConnection).apply {
@@ -63,26 +68,32 @@ object AppUpdateRepository {
                     setRequestProperty("Accept", "application/json")
                 }
 
-                try {
+                val publishedManifest = try {
                     val status = connection.responseCode
                     check(status == HttpURLConnection.HTTP_OK) {
                         "Update service returned HTTP $status."
                     }
-
-                    val publishedManifest = connection.inputStream.bufferedReader(Charsets.UTF_8).use {
+                    coroutineContext.ensureActive()
+                    connection.inputStream.bufferedReader(Charsets.UTF_8).use {
                         json.decodeFromString<NexoAppUpdateManifest>(it.readText())
                     }
-                    val manifest = selectCompatibleVariant(publishedManifest)
-                    validateManifest(manifest)
-
-                    val installed = context.packageManager.getPackageInfo(context.packageName, 0)
-                    val installedCode =
-                        PackageInfoCompat.getLongVersionCode(installed).toInt()
-
-                    if (manifest.versionCode > installedCode) manifest else null
                 } finally {
                     connection.disconnect()
                 }
+
+                coroutineContext.ensureActive()
+                val manifest = selectCompatibleVariant(publishedManifest)
+                validateManifest(manifest)
+
+                val installed = context.packageManager.getPackageInfo(context.packageName, 0)
+                val installedCode = PackageInfoCompat.getLongVersionCode(installed).toInt()
+                coroutineContext.ensureActive()
+
+                Result.success(if (manifest.versionCode > installedCode) manifest else null)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Result.failure(error)
             }
         }
 
@@ -91,12 +102,14 @@ object AppUpdateRepository {
         context: Context,
         manifest: NexoAppUpdateManifest
     ): Result<File> = withContext(Dispatchers.IO) {
-        runCatching {
+        val coroutineContext = currentCoroutineContext()
+        var temporaryFile: File? = null
+        try {
+            coroutineContext.ensureActive()
             validateManifest(manifest)
 
             val installed = context.packageManager.getPackageInfo(context.packageName, 0)
-            val installedCode =
-                PackageInfoCompat.getLongVersionCode(installed).toInt()
+            val installedCode = PackageInfoCompat.getLongVersionCode(installed).toInt()
             require(manifest.versionCode > installedCode) {
                 "This update is not newer than the installed version."
             }
@@ -107,9 +120,11 @@ object AppUpdateRepository {
             }
 
             val finalFile = File(updateDirectory, "nexo-${manifest.versionCode}.apk")
-            val temporaryFile = File(updateDirectory, "nexo-${manifest.versionCode}.apk.part")
-            if (temporaryFile.exists()) temporaryFile.delete()
+            val partFile = File(updateDirectory, "nexo-${manifest.versionCode}.apk.part")
+            temporaryFile = partFile
+            if (partFile.exists()) partFile.delete()
 
+            coroutineContext.ensureActive()
             val connection = (URL(manifest.apkUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 20_000
@@ -135,10 +150,12 @@ object AppUpdateRepository {
                 var received = 0L
 
                 connection.inputStream.use { input ->
-                    FileOutputStream(temporaryFile).use { output ->
+                    FileOutputStream(partFile).use { output ->
                         val buffer = ByteArray(64 * 1024)
                         while (true) {
+                            coroutineContext.ensureActive()
                             val count = input.read(buffer)
+                            coroutineContext.ensureActive()
                             if (count < 0) break
                             received += count
                             require(received <= MAX_APK_SIZE_BYTES) {
@@ -170,7 +187,7 @@ object AppUpdateRepository {
                 }
                 @Suppress("DEPRECATION")
                 val archiveInfo = context.packageManager.getPackageArchiveInfo(
-                    temporaryFile.absolutePath,
+                    partFile.absolutePath,
                     signatureFlags
                 ) ?: error("Android could not read the downloaded APK.")
 
@@ -179,23 +196,27 @@ object AppUpdateRepository {
                 }
                 requireMatchingSigningCertificate(context, archiveInfo)
 
-                val archiveCode =
-                    PackageInfoCompat.getLongVersionCode(archiveInfo).toInt()
+                val archiveCode = PackageInfoCompat.getLongVersionCode(archiveInfo).toInt()
                 require(archiveCode == manifest.versionCode) {
                     "The APK version does not match the published update."
                 }
 
+                coroutineContext.ensureActive()
                 if (finalFile.exists()) finalFile.delete()
-                check(temporaryFile.renameTo(finalFile)) {
+                check(partFile.renameTo(finalFile)) {
                     "Could not save the verified update."
                 }
-                finalFile
-            } catch (exception: Exception) {
-                if (temporaryFile.exists()) temporaryFile.delete()
-                throw exception
+                temporaryFile = null
+                Result.success(finalFile)
             } finally {
                 connection.disconnect()
             }
+        } catch (cancelled: CancellationException) {
+            temporaryFile?.delete()
+            throw cancelled
+        } catch (error: Exception) {
+            temporaryFile?.delete()
+            Result.failure(error)
         }
     }
 
