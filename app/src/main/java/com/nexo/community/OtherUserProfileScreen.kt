@@ -242,6 +242,8 @@ fun OtherUserProfileScreen(
                 } else {
                     memberFriendsError = "This member's list is unavailable."
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                 memberFriendsError = "Unable to load this member's list. Please try again."
             } finally {
@@ -274,11 +276,15 @@ fun OtherUserProfileScreen(
 
                 isBlockedByMe = try {
                     ProfileRepository.isUserBlockedByMe(userId)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (_: Exception) {
                     false
                 }
                 isRestrictedByMe = try {
                     ProfileRepository.isUserRestrictedByMe(userId)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (_: Exception) {
                     false
                 }
@@ -299,6 +305,8 @@ fun OtherUserProfileScreen(
                                 it.senderUserId == userId
                             }
                             ?.requestId
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
                     } catch (_: Exception) {
                         incomingRequestId = null
                     }
@@ -310,6 +318,8 @@ fun OtherUserProfileScreen(
                             ProfileRepository.getOutgoingFriendRequestId(
                                 receiverId = userId
                             )
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
                     } catch (_: Exception) {
                         outgoingRequestId = null
                         errorMessage =
@@ -332,6 +342,8 @@ fun OtherUserProfileScreen(
                                 profilePhoto =
                                     downloadMemberPhoto(signedUrl)
 
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
                             } catch (_: Exception) {
                                 profilePhoto = null
                             }
@@ -350,12 +362,16 @@ fun OtherUserProfileScreen(
                                 coverPhoto =
                                     downloadMemberPhoto(signedUrl)
 
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
                             } catch (_: Exception) {
                                 coverPhoto = null
                             }
                         }
                 }
 
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                 profile = null
                 errorMessage =
@@ -752,12 +768,10 @@ fun OtherUserProfileScreen(
         when {
 
             isLoading && profile == null -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator()
-                }
+                NexoLoadingState(
+                    message = "Loading member profile…",
+                    modifier = Modifier.fillMaxSize()
+                )
             }
 
             profile == null -> {
@@ -774,19 +788,11 @@ fun OtherUserProfileScreen(
                         modifier = Modifier.size(58.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-
-                    Spacer(Modifier.height(14.dp))
-
-                    Text(
-                        errorMessage ?: "This profile is unavailable.",
-                        color = MaterialTheme.colorScheme.error
-                    )
-
-                    Spacer(Modifier.height(18.dp))
-
-                    NexoPrimaryButton(
-                        text = "Try Again",
-                        onClick = { loadProfile() }
+                    Spacer(Modifier.height(NexoSpacing.sm))
+                    NexoErrorState(
+                        message = errorMessage ?: "This profile is unavailable.",
+                        onRetry = { loadProfile() },
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
@@ -1338,20 +1344,21 @@ fun OtherUserProfileScreen(
                 Column {
                     when {
                         memberFriendsLoading && memberFriends.isEmpty() -> {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(120.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator()
-                            }
+                            NexoLoadingState(
+                                message = "Loading member list…",
+                                modifier = Modifier.height(120.dp)
+                            )
                         }
 
                         memberFriendsError != null && memberFriends.isEmpty() -> {
-                            Text(
-                                memberFriendsError ?: "Unable to load friends.",
-                                color = MaterialTheme.colorScheme.error
+                            NexoErrorState(
+                                message = memberFriendsError ?: "Unable to load this member's list.",
+                                onRetry = {
+                                    loadMemberFriends(
+                                        refresh = true,
+                                        listType = memberRelationshipListType
+                                    )
+                                }
                             )
                         }
 
@@ -1420,10 +1427,14 @@ fun OtherUserProfileScreen(
                     }
 
                     if (memberFriendsError != null && memberFriends.isNotEmpty()) {
-                        Text(
-                            memberFriendsError ?: "",
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall
+                        NexoErrorState(
+                            message = memberFriendsError ?: "Unable to load more members.",
+                            onRetry = {
+                                loadMemberFriends(
+                                    refresh = false,
+                                    listType = memberRelationshipListType
+                                )
+                            }
                         )
                     }
                 }
