@@ -118,7 +118,8 @@ object StoriesRepository {
         uri: Uri,
         caption: String,
         visibility: String,
-        photoEdits: NexoStoryPhotoEdits? = null
+        photoEdits: NexoStoryPhotoEdits? = null,
+        videoEdits: NexoStoryVideoEdits? = null
     ): String {
         val userId = currentUserId() ?: throw IllegalStateException("Please sign in again.")
         require(caption.length <= 1000) { "Stories can contain up to 1,000 characters." }
@@ -146,6 +147,9 @@ object StoriesRepository {
         val normalizedOverlay = photoEdits?.overlayContent?.trim()?.takeIf { it.isNotBlank() }
         val rotationDegrees = photoEdits?.rotationDegrees ?: 0
         val cropMode = photoEdits?.cropMode ?: "original"
+        require(videoEdits == null || storyType == "video") {
+            "Video trimming can only be applied to MP4 Story media."
+        }
         require(normalizedOverlay == null || storyType == "image") {
             "Photo overlays can only be added to image stories."
         }
@@ -162,6 +166,7 @@ object StoriesRepository {
 
         val temp = File.createTempFile("nexo_story_", ".upload", context.cacheDir)
         var overlayTemp: File? = null
+        var videoTemp: File? = null
         var uploadedPath: String? = null
         val coroutineContext = currentCoroutineContext()
         return try {
@@ -184,6 +189,34 @@ object StoriesRepository {
             } ?: throw IllegalArgumentException("The selected media file could not be read.")
 
             coroutineContext.ensureActive()
+            if (videoEdits != null) {
+                val sourceHeader = temp.inputStream().use { input ->
+                    val header = ByteArray(12)
+                    var offset = 0
+                    while (offset < header.size) {
+                        val count = input.read(header, offset, header.size - offset)
+                        if (count <= 0) break
+                        offset += count
+                    }
+                    header.copyOf(offset)
+                }
+                require(NexoMediaFileRules.hasValidSignature("video/mp4", sourceHeader)) {
+                    "The selected Story video does not contain a valid MP4 header."
+                }
+                val range = validateNexoReelTrimRange(
+                    videoEdits.durationMs,
+                    videoEdits.startMs,
+                    videoEdits.endMs
+                )
+                require(isNexoReelTrimRequired(videoEdits.durationMs, range)) {
+                    "Choose a shorter video segment or clear the trim selection."
+                }
+                videoTemp = exportNexoReelClip(context, Uri.fromFile(temp), range)
+                require(videoTemp!!.isFile && videoTemp!!.length() in 1..MAX_MEDIA_BYTES.toLong()) {
+                    "The trimmed Story video must be between 1 byte and 25 MB."
+                }
+                coroutineContext.ensureActive()
+            }
             if (needsImageEdit) {
                 overlayTemp = File.createTempFile("nexo_story_edit_", ".jpg", context.cacheDir)
                 withContext(Dispatchers.IO) {
@@ -197,7 +230,7 @@ object StoriesRepository {
                 }
                 coroutineContext.ensureActive()
             }
-            val uploadFile = overlayTemp ?: temp
+            val uploadFile = videoTemp ?: overlayTemp ?: temp
             val uploadMimeType = if (overlayTemp != null) "image/jpeg" else mimeType
 
             val mediaHeader = ByteArray(12)
@@ -217,10 +250,12 @@ object StoriesRepository {
             val originalSafeName = originalName.substringAfterLast('/').substringAfterLast('\\')
                 .replace(Regex("[^A-Za-z0-9._-]"), "_")
                 .ifBlank { "story_media" }
-            val safeName = if (overlayTemp != null) {
-                originalSafeName.substringBeforeLast('.', originalSafeName).take(90) + ".jpg"
-            } else {
-                originalSafeName.take(100)
+            val safeName = when {
+                overlayTemp != null ->
+                    originalSafeName.substringBeforeLast('.', originalSafeName).take(90) + ".jpg"
+                videoTemp != null ->
+                    originalSafeName.substringBeforeLast('.', originalSafeName).take(84) + "_trimmed.mp4"
+                else -> originalSafeName.take(100)
             }
             val path = "$userId/${UUID.randomUUID()}/$safeName"
             uploadedPath = path
@@ -272,6 +307,7 @@ object StoriesRepository {
             throw error
         } finally {
             overlayTemp?.delete()
+            videoTemp?.delete()
             temp.delete()
         }
     }
