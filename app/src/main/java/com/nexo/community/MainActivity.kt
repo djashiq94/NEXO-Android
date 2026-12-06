@@ -53,6 +53,8 @@ import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.postgresChangeFlow
 import io.github.jan.supabase.realtime.realtime
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -476,9 +478,12 @@ private fun NexoApp(
             }
         } finally {
             collector.cancel()
-            try {
-                NexoSupabase.client.realtime.removeChannel(channel)
-            } catch (_: Exception) {
+            withContext(NonCancellable) {
+                try {
+                    NexoSupabase.client.realtime.removeChannel(channel)
+                } catch (_: Exception) {
+                    // Best-effort channel cleanup must not replace the effect's cancellation.
+                }
             }
         }
     }
@@ -574,6 +579,8 @@ private fun NexoApp(
                     authUiState = AuthUiState.Loading
                     try {
                         evaluateMfaGate()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
                     } catch (securityError: Exception) {
                         mfaRequiredFactors = emptyList()
                         authUiState = AuthUiState.SecurityCheckFailed
@@ -702,6 +709,8 @@ private fun NexoApp(
 
             try {
                 PresenceRepository.stopTracking()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 android.util.Log.e(
                     "NEXO_PRESENCE",
@@ -1390,6 +1399,8 @@ private fun NexoApp(
                                                         // Stop presence before ending the session.
                                                         try {
                                                             PresenceRepository.stopTracking()
+                                                        } catch (cancelled: CancellationException) {
+                                                            throw cancelled
                                                         } catch (presenceError: Exception) {
                                                             android.util.Log.w(
                                                                 "NEXO_PRESENCE",
@@ -1406,6 +1417,8 @@ private fun NexoApp(
                                                             return@launch
                                                         }
 
+                                                    } catch (cancelled: CancellationException) {
+                                                        throw cancelled
                                                     } catch (e: Exception) {
                                                         logoutError =
                                                             "We couldn't complete logout. Please check your internet connection and try again."
@@ -1603,6 +1616,8 @@ private fun PasswordRecoveryScreen(
 
                                     onCompleted()
 
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
                                 } catch (e: Exception) {
                                     errorMessage =
                                         e.message

@@ -7,8 +7,8 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source implementation commit: `dca7a0da4b13bc795c5922cdf5d2e81fa9888092` (preserves cancellation in notification-preference load/update RPCs and adds three JVM regression tests). Current-main build/test remains unverified.
-- Latest attempted Android Actions build: Build #1455, run `47623132712`, for `dca7a0da4b13bc795c5922cdf5d2e81fa9888092`; it completed with failure within seconds. Builds #1447–#1455 have not produced usable compiler/test step logs; exact platform failure cause remains unresolved.
+- Latest source implementation commit: `f5334fd184585eeaa8bfcf1bc0351f69f7c6b75d` (makes legacy feed/profile post reads and comment-media signed-URL hydration cancellation-safe, with three JVM regression tests). Current-main build/test remains unverified.
+- Latest attempted Android Actions build: Build #1456, run `47623224447`, for `f5334fd184585eeaa8bfcf1bc0351f69f7c6b75d`; it completed with failure within seconds. Builds #1447–#1456 have not produced usable compiler/test step logs; exact platform failure cause remains unresolved.
 - Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates comment reactions, comment media, cursor pagination, moderation and story sharing; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
 - Latest feature schema audit/documentation commit: 0f957975632955f77c80ffd1f3e178668e4da2ba
@@ -390,7 +390,9 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Preserve cancellation through system-announcement permission checks and publication rather than reporting a cancelled permission lookup as `false`.
   - [x] Propagate cancellation through Channels screen loading/create/follow/leave, all Friends screen read/relationship/message/photo-signing boundaries and Contact QR code load/resolve/rotate/revoke actions; synchronous scanner launch errors remain ordinary errors.
   - [x] Make Presence channel cleanup run in `NonCancellable` cleanup sections; rethrow cancellation from subscription, last-active updates/reads and heartbeat work.
+  - [x] Preserve cancellation in MFA session gating, foreground presence shutdown, logout cleanup and recovery-password updates; remove notification-badge Realtime channels in `NonCancellable` cleanup.
   - [x] Gate all group-management data-dependent lists behind the shared load state and retry failed member/friend/invitation reads; disable edit and invitation-policy actions during reload and propagate cancellation through changes.
+  - [x] Preserve coroutine cancellation across the main Groups screen's group/invitation reads, private avatar URL hydration, invitation responses, group creation and leave actions.
   - [x] Make the shared media-loading placeholder accept surface/indicator colors and optional visible status text; use it for immersive post image/video loading and the Reels feed/player, with accessible progress descriptions and a UI regression assertion.
   - [x] Replace the Stories strip's custom loading row with the shared loading state; use shared loading and accessible list-row skeletons for MFA factor, active-session and registered-device reads.
   - [ ] Extend the shared loading/empty/error/retry/confirmation/Snackbar patterns to every remaining screen and verify cancel/loading states.

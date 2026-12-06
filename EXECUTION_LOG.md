@@ -1395,3 +1395,10 @@ Checked the latest four runs after Build #771:
 - Updated optional comment-media signed-URL hydration to propagate cancellation instead of presenting a cancelled load as an attachment with no URL.
 - Added three JVM regression tests covering cancellation identity, success and normal load failure behavior.
 - **Verification:** source and test changes are committed; tests have not executed. Latest previous Actions run #1455 (`47623132712`, source `dca7a0da4b13bc795c5922cdf5d2e81fa9888092`) failed within seconds without usable build logs. Current-main build and test verification is still pending.
+
+### 6 December 2026 — Group-management and main-session cancellation safety
+
+- Added cancellation-first handling to Group list/invitation reads, private group-avatar URL hydration, invitation accept/decline, group creation and leave actions. Optional avatar URL failures still fall back to initials for ordinary transport/storage errors.
+- Preserved cancellation through the main authenticated-session MFA gate, background presence shutdown, logout presence cleanup, logout request handling and recovery-password update.
+- Moved notification-badge Realtime channel removal into `NonCancellable` cleanup so an effect cancellation does not skip best-effort channel removal or get replaced by a cleanup cancellation.
+- **Verification:** these source edits are committed but current-main build/tests remain unverified. Build #1456 (run `47623224447`, source `f5334fd184585eeaa8bfcf1bc0351f69f7c6b75d`) failed within seconds without usable build logs. No device acceptance is claimed.

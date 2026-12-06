@@ -93,6 +93,8 @@ fun GroupsScreen(
         try {
             groups = GroupRepository.loadMyGroups()
             invitations = GroupRepository.loadMyInvitations()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             error = e.message ?: "Groups could not be loaded."
         } finally {
@@ -113,6 +115,8 @@ fun GroupsScreen(
                 GroupRepository.getMyGroupAvatarSignedUrl(group.conversation.id, path)
                     ?.takeIf { it.isNotBlank() }
                     ?.let { signed[group.conversation.id] = it }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                 // Keep the branded initials/icon fallback when a photo is unavailable.
             }
@@ -138,6 +142,8 @@ fun GroupsScreen(
                     GroupRepository.declineInvitation(invitation.invitationId)
                 }
                 refresh()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 error = e.message ?: if (accept) {
                     "Could not accept invitation."
@@ -307,6 +313,8 @@ fun GroupsScreen(
                         createDialog = false
                         showInvitations = false
                         refresh()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
                     } catch (e: Exception) {
                         error = e.message ?: "Group could not be created."
                     } finally { working = false }
@@ -336,6 +344,8 @@ fun GroupsScreen(
                         GroupRepository.leaveGroup(group.conversation.id)
                         leaveTarget = null
                         refresh()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
                     } catch (e: Exception) {
                         error = e.message ?: "Could not leave group."
                     } finally { working = false }
