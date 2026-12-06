@@ -25,6 +25,41 @@ class NexoCommentMediaRulesTest {
     }
 
     @Test
+    fun selectionAllowsOneToFourSupportedSizeFiles() {
+        assertTrue(NexoCommentMediaRules.isValidSelection(listOf(1024)))
+        assertTrue(NexoCommentMediaRules.isValidSelection(listOf(1024, 2048, 4096, 8192)))
+        assertFalse(NexoCommentMediaRules.isValidSelection(emptyList()))
+        assertFalse(
+            NexoCommentMediaRules.isValidSelection(
+                List(NexoCommentMediaRules.MAX_ATTACHMENTS + 1) { 1024 }
+            )
+        )
+    }
+
+    @Test
+    fun selectionRejectsAnyInvalidFileAndAggregateOver25MiB() {
+        assertFalse(NexoCommentMediaRules.isValidSelection(listOf(1024, 0)))
+        assertFalse(
+            NexoCommentMediaRules.isValidSelection(
+                listOf(NexoCommentMediaRules.MAX_FILE_SIZE_BYTES + 1)
+            )
+        )
+        assertFalse(
+            NexoCommentMediaRules.isValidSelection(
+                listOf(
+                    NexoCommentMediaRules.MAX_FILE_SIZE_BYTES,
+                    1
+                )
+            )
+        )
+        assertTrue(
+            NexoCommentMediaRules.isValidSelection(
+                listOf(NexoCommentMediaRules.MAX_TOTAL_SELECTION_SIZE_BYTES.toInt())
+            )
+        )
+    }
+
+    @Test
     fun fileSizeMustBePositiveAndAtMost25MiB() {
         assertFalse(NexoCommentMediaRules.isValidFileSize(0))
         assertTrue(NexoCommentMediaRules.isValidFileSize(1))
