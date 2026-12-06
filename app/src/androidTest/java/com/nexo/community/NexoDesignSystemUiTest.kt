@@ -57,6 +57,23 @@ class NexoDesignSystemUiTest {
     }
 
     @Test
+    fun mediaLoadingPlaceholderExposesAccessibleProgressDescription() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoMediaLoadingPlaceholder(
+                    modifier = Modifier.size(180.dp),
+                    description = "Loading video in viewer",
+                    containerColor = androidx.compose.ui.graphics.Color.Black,
+                    indicatorColor = androidx.compose.ui.graphics.Color.White
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Loading video in viewer")
+            .assertIsDisplayed()
+    }
+
+    @Test
     fun primaryButtonCannotBePressedWhileLoading() {
         composeRule.setContent {
             NexoTheme(darkMode = false) {
