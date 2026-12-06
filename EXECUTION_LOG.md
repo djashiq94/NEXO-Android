@@ -820,3 +820,18 @@ Checked the latest four runs after Build #771:
 - Build #1258 / run `47600336059` was triggered by member profile and relationship-list recovery commit `c09dd5fbbf4ef487b01f3ef7443ed7ba8c5ed5f2`. Job `145926837754` started at `2026-12-06T02:51:28Z` and completed at `02:51:29Z`.
 - Build #1259 / run `47600388796` was triggered by pagination retry consistency commit `d5f172d84f58ca36be61582ca059cebbb910367d`. Job `145927004238` started at `2026-12-06T02:52:08Z` and completed at `02:52:10Z`.
 - Both jobs used the `ubuntu-latest` label and reported `runner_id=0`, an empty runner name and zero steps. Neither job checked out source or invoked Deno, Gradle, Kotlin compilation, JVM/Compose tests or APK assembly. The repeated failure remains external to source validation.
+
+
+### 6 December 2026 — Featured profile picker recovery
+
+- Replaced the candidate list's unlabeled modal spinner with the shared NEXO loading state and a visible loading label.
+- Added a dedicated candidate-fetch error state inside the Manage Featured dialog. Users can now retry the candidate query without dismissing the dialog; fetch failures no longer share the same message slot as add/remove/reorder actions.
+- Preserved the existing eligible-candidate repository query, featured item ordering, six-item cap and mutation flows. The candidate loader blocks overlapping refresh requests and continues to propagate coroutine cancellation.
+- Source commits: `27c445fb9f1210586b0a3183ffed37a35ac7f45e`, `351b1bdb121e49194c016fe73714cc69c248b2dc` (conditional-branch correction after source review).
+- **Verification:** source-level review only; no Gradle or tests were run.
+
+### Actions runner status — Builds #1260 and #1261
+
+- Build #1260 / run `47600447097` was triggered by initial Featured candidate loading/retry commit `27c445fb9f1210586b0a3183ffed37a35ac7f45e`. Job `145927189929` started at `2026-12-06T02:52:52Z` and completed at `02:52:55Z`.
+- Build #1261 / run `47600460122` was triggered by the follow-up conditional correction `351b1bdb121e49194c016fe73714cc69c248b2dc`. Job `145927232432` started at `2026-12-06T02:53:03Z` and completed at `02:53:05Z`.
+- Both jobs used `ubuntu-latest` and reported `runner_id=0`, empty runner name and zero steps. Neither job performed checkout, Deno, Gradle, Kotlin compilation, JVM/Compose tests or APK assembly. The source remains uncompiled in this session.
