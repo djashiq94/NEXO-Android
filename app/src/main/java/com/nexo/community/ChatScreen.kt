@@ -700,6 +700,9 @@ fun ChatScreen(
     var isLoadingForwardDestinations by remember(conversationId) {
         mutableStateOf(false)
     }
+    var forwardDestinationsLoadError by remember(conversationId) {
+        mutableStateOf<String?>(null)
+    }
 
     var isForwarding by remember(conversationId) {
         mutableStateOf(false)
@@ -1462,6 +1465,49 @@ fun ChatScreen(
         showAlbumsDialog = false
         showAlbumItemsDialog = true
         loadConversationAlbumItems(album)
+    }
+
+    fun loadForwardDestinations() {
+        if (isLoadingForwardDestinations) return
+        scope.launch {
+            isLoadingForwardDestinations = true
+            forwardDestinationsLoadError = null
+            try {
+                val friendsResult = FriendsRepository.loadMyFriends(limit = 100)
+                if (!friendsResult.success) {
+                    forwardDestinationsLoadError = safeError(
+                        friendsResult.error,
+                        "Available conversations could not be loaded. Please try again."
+                    )
+                    return@launch
+                }
+                val conversationsResult = MessagingRepository.loadMyConversations(
+                    friends = friendsResult.friends,
+                    limit = 100
+                )
+                if (conversationsResult.success) {
+                    forwardDestinations = conversationsResult.data.orEmpty()
+                        .filter {
+                            it.conversationType.equals("direct", ignoreCase = true) &&
+                                it.conversationId != conversationId
+                        }
+                } else {
+                    forwardDestinationsLoadError = safeError(
+                        conversationsResult.error,
+                        "Available conversations could not be loaded. Please try again."
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                forwardDestinationsLoadError = safeError(
+                    exception.message,
+                    "Available conversations could not be loaded. Please try again."
+                )
+            } finally {
+                isLoadingForwardDestinations = false
+            }
+        }
     }
 
     fun startVoiceRecording() {
@@ -2332,7 +2378,8 @@ fun ChatScreen(
         ) {
             when {
                 isLoading && messages.isEmpty() -> {
-                    CircularProgressIndicator(
+                    NexoLoadingState(
+                        message = "Loading messages…",
                         modifier = Modifier.align(Alignment.Center)
                     )
                 }
@@ -2653,44 +2700,10 @@ fun ChatScreen(
                                                         selectedActionMessage = null
                                                         forwardingMessage = message
                                                         forwardDestinations = emptyList()
-                                                        isLoadingForwardDestinations = true
+                                                        forwardDestinationsLoadError = null
                                                         isForwarding = false
                                                         statusMessage = null
-                                                        errorMessage = null
-                                                        scope.launch {
-                                                            try {
-                                                                val friendsResult = FriendsRepository.loadMyFriends(limit = 100)
-                                                                if (!friendsResult.success) {
-                                                                    errorMessage = safeError(
-                                                                        friendsResult.error,
-                                                                        "Available conversations could not be loaded. Please try again."
-                                                                    )
-                                                                } else {
-                                                                    val conversationsResult = MessagingRepository.loadMyConversations(
-                                                                        friends = friendsResult.friends,
-                                                                        limit = 100
-                                                                    )
-                                                                    if (conversationsResult.success) {
-                                                                        forwardDestinations = conversationsResult.data.orEmpty()
-                                                                            .filter {
-                                                                                it.conversationType.equals("direct", ignoreCase = true) &&
-                                                                                    it.conversationId != conversationId
-                                                                            }
-                                                                    } else {
-                                                                        errorMessage = safeError(
-                                                                            conversationsResult.error,
-                                                                            "Available conversations could not be loaded. Please try again."
-                                                                        )
-                                                                    }
-                                                                }
-                                                            } catch (cancelled: CancellationException) {
-                                                                throw cancelled
-                                                            } catch (_: Exception) {
-                                                                errorMessage = "Available conversations could not be loaded. Please try again."
-                                                            } finally {
-                                                                isLoadingForwardDestinations = false
-                                                            }
-                                                        }
+                                                        loadForwardDestinations()
                                                     },
                                                     contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
                                                 ) { Text("Forward", style = MaterialTheme.typography.labelSmall) }
@@ -3638,14 +3651,14 @@ fun ChatScreen(
                     )
                     Spacer(Modifier.height(NexoSpacing.sm))
                     when {
-                        isLoadingForwardDestinations -> {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                            }
-                        }
+                        isLoadingForwardDestinations -> NexoLoadingState(
+                            message = "Loading conversations…",
+                            modifier = Modifier.height(90.dp)
+                        )
+                        forwardDestinationsLoadError != null -> NexoErrorState(
+                            message = forwardDestinationsLoadError ?: "Available conversations could not be loaded.",
+                            onRetry = { loadForwardDestinations() }
+                        )
                         forwardDestinations.isEmpty() -> {
                             Text(
                                 "No other direct conversations are available to forward this message to.",
