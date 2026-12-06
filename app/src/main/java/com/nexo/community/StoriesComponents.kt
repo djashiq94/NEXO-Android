@@ -556,8 +556,14 @@ fun NexoStoryCreateDialog(
                     }
                 }
             ) {
-                NexoInlineProgressIndicator(description = "Publishing story", size = 16.dp)
-                else Text("Share story")
+                if (saving) {
+                    NexoInlineProgressIndicator(
+                        description = "Publishing story",
+                        size = 16.dp
+                    )
+                } else {
+                    Text("Share story")
+                }
             }
         },
         dismissButton = {
@@ -1080,38 +1086,34 @@ fun NexoStoryViewerDialog(
     }
 
     if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { if (!deleting) confirmDelete = false },
-            title = { Text("Delete this story?") },
-            text = { Text("This story will disappear for everyone. Its private media will be removed by the cleanup worker.") },
-            confirmButton = {
-                NexoTextButton(
-                    enabled = !deleting,
-                    onClick = {
-                        scope.launch {
-                            deleting = true
-                            try {
-                                onDelete(story.storyId)
-                                confirmDelete = false
-                                onDismiss()
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (exception: Exception) {
-                                error = exception.message?.takeIf { it.isNotBlank() }
-                                    ?: "Story could not be deleted."
-                                confirmDelete = false
-                            } finally {
-                                deleting = false
-                            }
+        NexoConfirmationDialog(
+            visible = true,
+            onDismiss = { if (!deleting) confirmDelete = false },
+            title = "Delete this story?",
+            message = "This story will disappear for everyone. Its private media will be removed by the cleanup worker.",
+            confirmLabel = "Delete",
+            dismissLabel = "Cancel",
+            destructive = true,
+            loading = deleting,
+            onConfirm = {
+                if (!deleting) {
+                    scope.launch {
+                        deleting = true
+                        try {
+                            onDelete(story.storyId)
+                            confirmDelete = false
+                            onDismiss()
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (exception: Exception) {
+                            error = exception.message?.takeIf { it.isNotBlank() }
+                                ?: "Story could not be deleted."
+                            confirmDelete = false
+                        } finally {
+                            deleting = false
                         }
                     }
-                ) {
-                    NexoInlineProgressIndicator(description = "Deleting story", size = 16.dp)
-                    else Text("Delete")
                 }
-            },
-            dismissButton = {
-                NexoTextButton(onClick = { confirmDelete = false }, enabled = !deleting) { Text("Cancel") }
             }
         )
     }

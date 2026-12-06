@@ -1547,3 +1547,10 @@ Checked the latest four runs after Build #771:
 - Set the shared `NexoSnackbarHost` snackbar surface to `LiveRegionMode.Polite`, so status/error messages are announced by accessibility services when they appear without interrupting the current speech immediately.
 - Extended the app-shell Snackbar Compose test to assert the message remains visible and the Snackbar exposes the polite live-region semantic.
 - **Verification:** source/test committed but unexecuted. Actions Build #1477 (run `47626761717`) returned failure with `steps=null`, so no build/test output is available.
+
+### 6 December 2026 — Repair Story action branches and standardize delete confirmation
+
+- Fixed the Story creator primary-action branch: the loading condition now correctly selects the shared `Publishing story` progress indicator or the normal `Share story` label.
+- Replaced the owner Story-delete `AlertDialog` with `NexoConfirmationDialog`, preserving the cleanup-worker warning, delete callback, cancellation propagation, failure text and in-flight lock.
+- Added a Compose regression test that suspends Story submission and verifies the publish action becomes disabled while the accessible publishing progress indicator is displayed.
+- **Verification:** source/test committed but not executed; prior Actions Build #1478 returned `steps=null` without compiler/test logs.
