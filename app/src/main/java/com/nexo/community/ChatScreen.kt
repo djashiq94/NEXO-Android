@@ -418,17 +418,13 @@ private fun MessageImageAttachment(
             }
         }
     } else {
-        Surface(
+        NexoMediaLoadingPlaceholder(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(140.dp),
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-        }
+            description = "Loading image attachment",
+            shape = RoundedCornerShape(12.dp)
+        )
     }
     if (openError) {
         Text(
@@ -608,6 +604,7 @@ fun ChatScreen(
     var showMediaGallery by remember(conversationId) { mutableStateOf(false) }
     var galleryAttachments by remember(conversationId) { mutableStateOf<List<NexoMessageAttachmentRow>>(emptyList()) }
     var isLoadingMediaGallery by remember(conversationId) { mutableStateOf(false) }
+    var mediaGalleryLoadError by remember(conversationId) { mutableStateOf<String?>(null) }
     var mediaGalleryFilter by remember(conversationId) { mutableStateOf("All") }
     var showAlbumsDialog by remember(conversationId) { mutableStateOf(false) }
     var showAlbumItemsDialog by remember(conversationId) { mutableStateOf(false) }
@@ -616,8 +613,10 @@ fun ChatScreen(
     var selectedAlbumItems by remember(conversationId) { mutableStateOf<List<NexoConversationAlbumItemRow>>(emptyList()) }
     var albumTitleDraft by remember(conversationId) { mutableStateOf("") }
     var isLoadingAlbums by remember(conversationId) { mutableStateOf(false) }
+    var albumsLoadError by remember(conversationId) { mutableStateOf<String?>(null) }
     var isCreatingAlbum by remember(conversationId) { mutableStateOf(false) }
     var isLoadingAlbumItems by remember(conversationId) { mutableStateOf(false) }
+    var albumItemsLoadError by remember(conversationId) { mutableStateOf<String?>(null) }
     var isUploadingAlbumItem by remember(conversationId) { mutableStateOf(false) }
 
     var isUpdatingMute by remember(conversationId) {
@@ -1415,12 +1414,46 @@ fun ChatScreen(
     }
 
     fun loadConversationAlbums() {
+        if (isLoadingAlbums) return
         scope.launch {
             isLoadingAlbums = true
-            val result = MessagingRepository.loadConversationAlbums(conversationId)
-            if (result.success) conversationAlbums = result.data.orEmpty()
-            else errorMessage = safeError(result.error, "Albums could not be loaded.")
-            isLoadingAlbums = false
+            albumsLoadError = null
+            try {
+                val result = MessagingRepository.loadConversationAlbums(conversationId)
+                if (result.success) {
+                    conversationAlbums = result.data.orEmpty()
+                } else {
+                    albumsLoadError = safeError(result.error, "Albums could not be loaded.")
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                albumsLoadError = safeError(exception.message, "Albums could not be loaded.")
+            } finally {
+                isLoadingAlbums = false
+            }
+        }
+    }
+
+    fun loadConversationAlbumItems(album: NexoConversationAlbumRow) {
+        if (isLoadingAlbumItems) return
+        scope.launch {
+            isLoadingAlbumItems = true
+            albumItemsLoadError = null
+            try {
+                val result = MessagingRepository.loadConversationAlbumItems(album.id)
+                if (result.success) {
+                    selectedAlbumItems = result.data.orEmpty()
+                } else {
+                    albumItemsLoadError = safeError(result.error, "Album items could not be loaded.")
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                albumItemsLoadError = safeError(exception.message, "Album items could not be loaded.")
+            } finally {
+                isLoadingAlbumItems = false
+            }
         }
     }
 
@@ -1428,13 +1461,7 @@ fun ChatScreen(
         selectedAlbum = album
         showAlbumsDialog = false
         showAlbumItemsDialog = true
-        scope.launch {
-            isLoadingAlbumItems = true
-            val result = MessagingRepository.loadConversationAlbumItems(album.id)
-            if (result.success) selectedAlbumItems = result.data.orEmpty()
-            else errorMessage = safeError(result.error, "Album items could not be loaded.")
-            isLoadingAlbumItems = false
-        }
+        loadConversationAlbumItems(album)
     }
 
     fun startVoiceRecording() {
@@ -1898,11 +1925,15 @@ fun ChatScreen(
     suspend fun loadConversationMedia() {
         if (isLoadingMediaGallery) return
         isLoadingMediaGallery = true
+        mediaGalleryLoadError = null
         try {
             val allMessageIds = mutableListOf<String>()
             var page = MessagingRepository.loadMessages(conversationId, limit = 100, offset = 0)
             if (!page.success) {
-                errorMessage = safeError(page.error, "Shared media could not be loaded. Please try again.")
+                mediaGalleryLoadError = safeError(
+                    page.error,
+                    "Shared media could not be loaded. Please try again."
+                )
                 return
             }
             var batch = page.data.orEmpty()
@@ -1917,7 +1948,10 @@ fun ChatScreen(
                     beforeId = oldest.id
                 )
                 if (!page.success) {
-                    errorMessage = safeError(page.error, "Some older shared media could not be loaded.")
+                    mediaGalleryLoadError = safeError(
+                        page.error,
+                        "Some older shared media could not be loaded."
+                    )
                     break
                 }
                 batch = page.data.orEmpty()
@@ -1928,8 +1962,14 @@ fun ChatScreen(
             val loaded = mutableListOf<NexoMessageAttachmentRow>()
             allMessageIds.distinct().chunked(100).forEach { ids ->
                 val result = MessagingRepository.loadMessageAttachments(ids)
-                if (result.success) loaded.addAll(result.data.orEmpty())
-                else errorMessage = safeError(result.error, "Some shared media could not be loaded.")
+                if (result.success) {
+                    loaded.addAll(result.data.orEmpty())
+                } else if (mediaGalleryLoadError == null) {
+                    mediaGalleryLoadError = safeError(
+                        result.error,
+                        "Some shared media could not be loaded."
+                    )
+                }
             }
             val messageOrder = allMessageIds.withIndex().associate { it.value to it.index }
             galleryAttachments = loaded.distinctBy { it.id }
@@ -1937,8 +1977,10 @@ fun ChatScreen(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (exception: Exception) {
-            errorMessage = exception.message?.takeIf { it.isNotBlank() }
-                ?: "Shared media could not be loaded. Please try again."
+            mediaGalleryLoadError = safeError(
+                exception.message,
+                "Shared media could not be loaded. Please try again."
+            )
         } finally {
             isLoadingMediaGallery = false
         }
@@ -3303,9 +3345,14 @@ fun ChatScreen(
                     )
                     NexoDivider(Modifier.padding(vertical = NexoSpacing.xs))
                     when {
-                        isLoadingAlbums -> Box(Modifier.fillMaxWidth().height(90.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator()
-                        }
+                        isLoadingAlbums -> NexoLoadingState(
+                            message = "Loading shared albums…",
+                            modifier = Modifier.height(90.dp)
+                        )
+                        albumsLoadError != null -> NexoErrorState(
+                            message = albumsLoadError ?: "Albums could not be loaded.",
+                            onRetry = { loadConversationAlbums() }
+                        )
                         conversationAlbums.isEmpty() -> Text(
                             "No albums yet. Create one to share photos and videos with this conversation.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -3340,9 +3387,14 @@ fun ChatScreen(
                     )
                     Spacer(Modifier.height(NexoSpacing.xs))
                     when {
-                        isLoadingAlbumItems -> Box(Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator()
-                        }
+                        isLoadingAlbumItems -> NexoLoadingState(
+                            message = "Loading album media…",
+                            modifier = Modifier.height(100.dp)
+                        )
+                        albumItemsLoadError != null -> NexoErrorState(
+                            message = albumItemsLoadError ?: "Album items could not be loaded.",
+                            onRetry = { selectedAlbum?.let(::loadConversationAlbumItems) }
+                        )
                         selectedAlbumItems.isEmpty() -> Text("This album is empty.")
                         else -> LazyColumn(modifier = Modifier.heightIn(max = 300.dp)) {
                             items(selectedAlbumItems, key = { it.id }) { item ->
@@ -3409,37 +3461,60 @@ fun ChatScreen(
                     }
                     Spacer(Modifier.height(NexoSpacing.xs))
                     when {
-                        isLoadingMediaGallery -> Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator()
-                        }
-                        visibleMedia.isEmpty() -> Text(
-                            if (galleryAttachments.isEmpty()) "No shared media or files in this conversation yet."
-                            else "No items in this category.",
-                            modifier = Modifier.padding(vertical = NexoSpacing.xl),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        isLoadingMediaGallery -> NexoLoadingState(
+                            message = "Loading shared media…",
+                            modifier = Modifier.height(160.dp)
                         )
-                        else -> LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
-                            items(visibleMedia, key = { it.id }) { attachment ->
-                                MessageGalleryItem(
-                                    attachment = attachment,
-                                    imageLoader = gifImageLoader,
-                                    onOpen = {
-                                        scope.launch {
-                                            val signed = MessagingRepository.getAttachmentSignedUrl(attachment)
-                                            if (signed.success && !signed.data.isNullOrBlank()) {
-                                                try {
-                                                    context.startActivity(Intent(Intent.ACTION_VIEW).apply {
-                                                        setDataAndType(Uri.parse(signed.data), attachment.mimeType ?: "*/*")
-                                                    })
-                                                } catch (_: Exception) {
-                                                    errorMessage = "No app is available to open this attachment."
+                        mediaGalleryLoadError != null && galleryAttachments.isEmpty() -> NexoErrorState(
+                            message = mediaGalleryLoadError ?: "Shared media could not be loaded.",
+                            onRetry = { scope.launch { loadConversationMedia() } },
+                            modifier = Modifier.heightIn(min = 160.dp)
+                        )
+                        visibleMedia.isEmpty() -> Column(modifier = Modifier.fillMaxWidth()) {
+                            if (mediaGalleryLoadError != null) {
+                                NexoErrorState(
+                                    message = mediaGalleryLoadError ?: "Some shared media could not be loaded.",
+                                    onRetry = { scope.launch { loadConversationMedia() } }
+                                )
+                            } else {
+                                Text(
+                                    if (galleryAttachments.isEmpty()) "No shared media or files in this conversation yet."
+                                    else "No items in this category.",
+                                    modifier = Modifier.padding(vertical = NexoSpacing.xl),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        else -> Column(modifier = Modifier.fillMaxWidth()) {
+                            if (mediaGalleryLoadError != null) {
+                                NexoErrorState(
+                                    message = mediaGalleryLoadError ?: "Some shared media could not be loaded.",
+                                    onRetry = { scope.launch { loadConversationMedia() } }
+                                )
+                            }
+                            LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
+                                items(visibleMedia, key = { it.id }) { attachment ->
+                                    MessageGalleryItem(
+                                        attachment = attachment,
+                                        imageLoader = gifImageLoader,
+                                        onOpen = {
+                                            scope.launch {
+                                                val signed = MessagingRepository.getAttachmentSignedUrl(attachment)
+                                                if (signed.success && !signed.data.isNullOrBlank()) {
+                                                    try {
+                                                        context.startActivity(Intent(Intent.ACTION_VIEW).apply {
+                                                            setDataAndType(Uri.parse(signed.data), attachment.mimeType ?: "*/*")
+                                                        })
+                                                    } catch (_: Exception) {
+                                                        errorMessage = "No app is available to open this attachment."
+                                                    }
+                                                } else {
+                                                    errorMessage = "Attachment could not be opened. Please try again."
                                                 }
-                                            } else {
-                                                errorMessage = "Attachment could not be opened. Please try again."
                                             }
                                         }
-                                    }
-                                )
+                                    )
+                                }
                             }
                         }
                     }
