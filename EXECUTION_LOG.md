@@ -920,3 +920,17 @@ Checked the latest four runs after Build #771:
 
 - Build #1272 / run `47601063112` was triggered by the Story viewer owner-only/pagination test commit. Job `145929146591` started at `2026-12-06T03:00:47Z` and completed at `03:00:49Z`.
 - GitHub reports label `ubuntu-latest`, `runner_id=0`, empty runner name and zero steps. No checkout, Gradle/Kotlin compilation, Compose test execution or APK assembly occurred.
+
+
+### 6 December 2026 — Two-account Story viewer pagination assertions
+
+- Extended the existing isolated two-account social/messaging integration test after Account A marks Account B's temporary story viewed. The owner-side viewer RPC is now called once with `p_limit=1,p_offset=0` and again with `p_limit=1,p_offset=1`; the test requires the first page to contain Account A and the second to be empty.
+- Kept the existing assertion that Account B can retrieve the viewer identity and Account A, as a non-owner viewer, cannot retrieve the identity list. The story remains part of the suite's existing temporary fixture and cleanup path; no extra persistent users or production data were introduced.
+- Updated README and `docs/FEATURE_SCHEMA_GAPS.md` to record the page-boundary assertion and outstanding live execution.
+- Integration test commit: `f7d8cb2968a3170e50b31abfda8bfe4a34bfdbaf`; README commit: `2f777f6c0fe894d9899fe6de1fae1bb626206987`; gap-register commit: `e2a0fe1a203fbc37a484b4f721bec4f5b17bb062`.
+- **Verification:** test source reviewed; the live two-account Deno suite has not run in this session.
+
+### Actions runner status — Build #1273
+
+- Build #1273 / run `47601136574` was triggered by the integration-test source commit. Job `145929367851` started at `2026-12-06T03:01:36Z` and completed at `03:01:38Z`.
+- GitHub reports `ubuntu-latest`, `runner_id=0`, empty runner name and zero steps. No checkout, Gradle, Deno test, Kotlin compilation, JVM/Compose test or APK assembly ran.
