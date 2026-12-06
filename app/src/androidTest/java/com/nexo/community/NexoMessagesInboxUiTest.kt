@@ -324,6 +324,62 @@ class NexoMessagesInboxUiTest {
     }
 
     @Test
+    fun failedBlockAfterDeclineShowsPartialCompletionClearly() {
+        var requestLoads = 0
+        var blockAttempts = 0
+        val request = NexoMessageRequestRow(
+            requestId = "request-partial-1",
+            conversationId = "conversation-partial-1",
+            requesterId = "requester-partial-1",
+            recipientId = "current-user",
+            status = "pending",
+            direction = "incoming",
+            requesterName = "Partially blocked sender"
+        )
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                MessagesScreen(
+                    onOpenConversation = {},
+                    loadFriendsPage = {
+                        NexoFriendsResult(success = true, friends = emptyList())
+                    },
+                    loadUnreadCountsPage = {
+                        NexoMessagingResult(success = true, data = emptyList())
+                    },
+                    loadConversationsPage = { _, _, _, _, _ ->
+                        NexoMessagingResult(success = true, data = emptyList())
+                    },
+                    loadRequestsPage = {
+                        requestLoads += 1
+                        NexoMessagingResult(
+                            success = true,
+                            data = if (requestLoads == 1) listOf(request) else emptyList()
+                        )
+                    },
+                    respondToMessageRequestAction = { _, _ ->
+                        NexoMessagingResult(success = true, data = true)
+                    },
+                    blockMemberAction = {
+                        blockAttempts += 1
+                        false
+                    }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Block & decline").performClick()
+        composeRule.onNodeWithText("Confirm block").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(
+            "The request was declined, but the member could not be blocked. Block them from their profile."
+        ).assertIsDisplayed()
+        assertEquals(1, blockAttempts)
+    }
+
+    @Test
     fun missedCallRequestOpensHistoryDialog() {
         var handled = 0
         composeRule.setContent {
