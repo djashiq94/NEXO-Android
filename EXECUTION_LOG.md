@@ -1870,3 +1870,10 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - Added five JVM tests for retry-after-I/O-success, fail-fast permanent errors, attempt exhaustion, cancellation propagation and configuration bounds.
 - Source commits: 03b2666394f0b64d5595b53b6e19b21696f95f6e (retry helper), ce4cbe92522dd8ed04642e285c0eea202526b31b (post attachments), 293788bfcd067cfc2b4136b1e6129b5be57367ff (Stories), baee4bbf5482154427f656ab661d5357818fc9e3 (remove obsolete upload handle) and 47ca0b0a0d20a136c1e696f029c5613154eee345 (JVM tests).
 - Static source inspection confirms both upload paths use the retry wrapper with unchanged path/file across attempts and tests cover retry/cancellation contracts. No Gradle compile, JVM execution, APK build or live Storage upload has run against this batch. The current-main Codespaces build remains pending.
+
+
+### Messenger media retry extension and Actions result
+
+- Applied the same bounded retry wrapper to direct-message attachment uploads and conversation-album media uploads. Both retry paths reuse the same private object path and local file; their existing authenticated send/register RPCs and rollback cleanup are unchanged. Together with the PostsRepository helper, this also covers comment-media attachments.
+- Source commit: 4c2aa4a00ed33601925a48047bc1dcb667ca1541.
+- Actions Build #1543 (run 47650546365) completed with job `build` failed, `steps=null` and no job log URL. This provides no compiler or test diagnostics; no speculative source fix or blind retry was made. Current-main Codespaces verification remains pending.
