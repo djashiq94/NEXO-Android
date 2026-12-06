@@ -45,6 +45,8 @@ import java.io.File
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Effects
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.Brightness
+import androidx.media3.effect.Contrast
 import androidx.media3.effect.Crop
 import androidx.media3.effect.RgbFilter
 import androidx.media3.transformer.Composition
@@ -186,7 +188,9 @@ internal suspend fun exportNexoReelClip(
     sourceUri: Uri,
     range: NexoReelTrimRange,
     crop: NexoStoryVideoCrop? = null,
-    filter: String = "original"
+    filter: String = "original",
+    brightness: Float = 0f,
+    contrast: Float = 0f
 ): File = suspendCancellableCoroutine { continuation ->
     val clipping = MediaItem.ClippingConfiguration.Builder()
         .setStartPositionMs(range.startMs)
@@ -197,6 +201,12 @@ internal suspend fun exportNexoReelClip(
         .setUri(sourceUri)
         .setClippingConfiguration(clipping)
         .build()
+    require(brightness.isFinite() && brightness in -1f..1f) {
+        "Choose a valid Story video brightness."
+    }
+    require(contrast.isFinite() && contrast in -1f..1f) {
+        "Choose a valid Story video contrast."
+    }
     val videoEffects = buildList {
         if (crop != null) add(Crop(crop.left, crop.right, crop.bottom, crop.top))
         when (filter) {
@@ -205,6 +215,8 @@ internal suspend fun exportNexoReelClip(
             "invert" -> add(RgbFilter.createInvertedFilter())
             else -> throw IllegalArgumentException("Choose a supported Story video effect.")
         }
+        if (brightness != 0f) add(Brightness(brightness))
+        if (contrast != 0f) add(Contrast(contrast))
     }
     val editedBuilder = EditedMediaItem.Builder(mediaItem)
     if (videoEffects.isNotEmpty()) {
