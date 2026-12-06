@@ -382,8 +382,9 @@ object MessagingRepository {
 
     suspend fun sendTextMessage(
         conversationId: String,
-        message: String
-    ): NexoMessagingResult<String> {
+        message: String,
+        clientMessageId: String = UUID.randomUUID().toString()
+): NexoMessagingResult<String>  {
         val diagnosticActionId = NexoDiagnostics.beginAction("Chat", "Send message")
         val operationStartedAt = android.os.SystemClock.elapsedRealtime()
         NexoDiagnostics.operationStarted(diagnosticActionId, "rpc", "nexo_messaging_send_text")
@@ -423,6 +424,7 @@ object MessagingRepository {
                     parameters = buildJsonObject {
                         put("p_conversation_id", conversationId)
                         put("p_body", cleanMessage)
+                    put("p_client_message_id", clientMessageId)
                     }
                 )
                 .decodeAs<String>()
