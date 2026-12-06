@@ -1103,6 +1103,11 @@ object MessagingRepository {
         @SerialName("show_read_receipts") val showReadReceipts: Boolean = true
     )
 
+    @Serializable
+    private data class NexoMessagingPrivacyPreferenceRow(
+        @SerialName("allow_messages_from") val allowMessagesFrom: String = "friends_only"
+    )
+
     suspend fun loadReadReceiptPreference(): NexoMessagingResult<Boolean> {
         return try {
             if (currentUserId() == null) {
@@ -1124,6 +1129,33 @@ object MessagingRepository {
         runMessageAction("nexo_messaging_update_read_receipts", buildJsonObject {
             put("p_show_read_receipts", enabled)
         })
+
+    suspend fun loadMessagingPrivacy(): NexoMessagingResult<String> {
+        return try {
+            val userId = currentUserId()
+                ?: return NexoMessagingResult(false, error = "Please sign in again.")
+            val rows = NexoSupabase.client.postgrest
+                .from("message_privacy_settings")
+                .select { filter { eq("user_id", userId) } }
+                .decodeList<NexoMessagingPrivacyPreferenceRow>()
+            val setting = rows.firstOrNull()?.allowMessagesFrom ?: "friends_only"
+            if (setting !in setOf("everyone", "friends_only", "nobody")) {
+                NexoMessagingResult(false, error = "Messaging privacy preference is invalid.")
+            } else {
+                NexoMessagingResult(true, data = setting)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            NexoMessagingResult(
+                false,
+                error = nexoSafeMessagingError(
+                    e.message,
+                    "Messaging privacy preference could not be loaded."
+                )
+            )
+        }
+    }
 
     suspend fun updateMessagingPrivacy(setting: String): NexoMessagingResult<Boolean> =
         runMessageAction("nexo_messaging_update_privacy", buildJsonObject {
