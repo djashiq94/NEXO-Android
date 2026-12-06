@@ -9,6 +9,8 @@ import io.github.jan.supabase.storage.storage
 import io.github.jan.supabase.storage.createOrContinueUpload
 import io.ktor.http.ContentType
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -140,13 +142,17 @@ object StoriesRepository {
 
         val temp = File.createTempFile("nexo_story_", ".upload", context.cacheDir)
         var uploadedPath: String? = null
+        val coroutineContext = currentCoroutineContext()
         return try {
+            coroutineContext.ensureActive()
             resolver.openInputStream(uri)?.use { input ->
                 FileOutputStream(temp).use { output ->
                     val buffer = ByteArray(8192)
                     var total = 0L
                     while (true) {
+                        coroutineContext.ensureActive()
                         val count = input.read(buffer)
+                        coroutineContext.ensureActive()
                         if (count < 0) break
                         total += count
                         require(total <= MAX_MEDIA_BYTES) { "Story media must be 25 MB or smaller." }
@@ -156,6 +162,7 @@ object StoriesRepository {
                 }
             } ?: throw IllegalArgumentException("The selected media file could not be read.")
 
+            coroutineContext.ensureActive()
             val mediaHeader = ByteArray(12)
             val headerBytes = temp.inputStream().use { input ->
                 var offset = 0
@@ -177,12 +184,14 @@ object StoriesRepository {
             val path = "$userId/${UUID.randomUUID()}/$safeName"
             uploadedPath = path
 
+            coroutineContext.ensureActive()
             val bucket = NexoSupabase.client.storage.from(BUCKET)
             val upload = bucket.resumable.createOrContinueUpload(path, temp) {
                 contentType = ContentType.parse(mimeType)
             }
             upload.startOrResumeUploading()
             upload.stateFlow.first { it.isDone }
+            coroutineContext.ensureActive()
 
             try {
                 NexoSupabase.client.postgrest.rpc(
