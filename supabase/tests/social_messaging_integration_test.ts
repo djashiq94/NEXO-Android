@@ -613,6 +613,22 @@ Deno.test({
         ownerStoryViewers.some((viewer) => viewer.viewer_id === a.userId),
         "The story owner could not see an authorized viewer identity.",
       );
+      const firstOwnerViewerPage = await rpc<Array<{ viewer_id: string }>>(
+        b.client,
+        "nexo_stories_get_viewers",
+        { p_story_id: sharedStoryId, p_limit: 1, p_offset: 0 },
+      );
+      const secondOwnerViewerPage = await rpc<Array<{ viewer_id: string }>>(
+        b.client,
+        "nexo_stories_get_viewers",
+        { p_story_id: sharedStoryId, p_limit: 1, p_offset: 1 },
+      );
+      assert(
+        firstOwnerViewerPage.length === 1 &&
+          firstOwnerViewerPage[0].viewer_id === a.userId &&
+          secondOwnerViewerPage.length === 0,
+        "The owner-only Story viewer-list RPC did not honor its page limit and offset.",
+      );
       const nonOwnerViewerList = await a.client.rpc("nexo_stories_get_viewers", {
         p_story_id: sharedStoryId,
         p_limit: 30,
