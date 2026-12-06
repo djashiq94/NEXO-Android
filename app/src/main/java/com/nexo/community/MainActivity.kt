@@ -65,6 +65,7 @@ class MainActivity : AppCompatActivity() {
     private val passwordRecoveryRequested = mutableStateOf(false)
     private val notificationConversationId = mutableStateOf<String?>(null)
     private val notificationTabRequested = mutableStateOf(false)
+    private val openCallHistoryRequested = mutableStateOf(false)
     private val accountActionError = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -84,10 +85,12 @@ class MainActivity : AppCompatActivity() {
                     passwordRecoveryRequested = passwordRecoveryRequested.value,
                     notificationConversationId = notificationConversationId.value,
                     openNotificationsRequested = notificationTabRequested.value,
+                    openCallHistoryRequested = openCallHistoryRequested.value,
                     accountActionError = accountActionError.value,
                     onDismissAccountActionError = { accountActionError.value = null },
                     onNotificationConversationHandled = { notificationConversationId.value = null },
                     onNotificationTabRequestHandled = { notificationTabRequested.value = false },
+                    onCallHistoryRequestHandled = { openCallHistoryRequested.value = false },
                     onContinueAfterVerification = {
                         verificationCompleted.value = false
                     },
@@ -234,10 +237,12 @@ private fun NexoApp(
     passwordRecoveryRequested: Boolean,
     notificationConversationId: String?,
     openNotificationsRequested: Boolean,
+    openCallHistoryRequested: Boolean,
     accountActionError: String?,
     onDismissAccountActionError: () -> Unit,
     onNotificationConversationHandled: () -> Unit,
     onNotificationTabRequestHandled: () -> Unit,
+    onCallHistoryRequestHandled: () -> Unit,
     onContinueAfterVerification: () -> Unit,
     onDismissVerificationError: () -> Unit,
     onPasswordRecoveryCompleted: () -> Unit,
