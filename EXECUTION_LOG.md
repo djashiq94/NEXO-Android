@@ -1802,3 +1802,9 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - Source commits: 27b8da0070c2421cc4149e479f7e24165a62e57b (Media3 video color effect export), 07eee1260fefa31279292849a01d0ba78b3859a5 (Story video filter state/UI), d28bc7cd2ad74a50fdc63e898901327e7bb32616 (repository validation and export), 0526674ebd02c9901c892300a22941e81aff9d34 (video effect tests), aae520ca454cca7ee8cfe0acc5e915cfc81f39f0 (photo ColorMatrix rendering), daa50a19dd028b7109f8d0e9decca089122f1f26 (photo editor UI/model), c72eafc58e369117c42f3f066783849c1a5430d2 (repository integration), and 771a4f1b802dc4e304e4071f6b33e8c421a6db2c (photo effect tests).
 - Documentation commits: README source/roadmap update b86ecf2aa273fd57ca2bbdf723bda9a653ed9527; feature gap register update df08c80ca5347c75ac89d68fc649ac28fe974fb2.
 - Verification pending: source reads confirmed photo ColorMatrix rendering, video RgbFilter/Effects wiring, UI selection state, repository propagation, allowlist validation and test method presence. No Gradle compile, JVM test execution, APK build, Compose test or device test has run against this batch. The most recent Actions failure inspected was run #1518 (47644975761), whose build job returned steps=null; it supplied no compiler/test diagnostics. Rerun bash ci/build-apk-codespaces.sh in the owner's Codespace before treating this source as build-verified.
+
+
+### Actions retry follow-up — run #1526
+
+- Retried the failed build job for run 47645186326 once. The retry also completed with failure and returned steps=null; no job log URL or compiler/test output was available. No speculative Kotlin or Gradle changes were made from this metadata-only failure.
+- The current-main Codespaces JVM build and APK assembly remain pending; the owner has not supplied a new Codespaces log for the Story crop/photo/video-effects source.
