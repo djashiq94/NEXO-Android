@@ -16,6 +16,7 @@ internal fun isNexoCallActionAccepted(
 
     return when (action) {
         "start", "join" -> tokenPresent
-        else -> serverSuccess == true
+        "decline", "cancel", "end" -> serverSuccess == true
+        else -> false
     }
 }
