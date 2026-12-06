@@ -695,7 +695,7 @@ object PostsRepository {
                 }
             }
 
-            commentId = if (parentCommentId == null) {
+            val createdCommentId = if (parentCommentId == null) {
                 NexoSupabase.client.postgrest.rpc(
                     function = "nexo_posts_add_comment",
                     parameters = buildJsonObject {
@@ -713,6 +713,7 @@ object PostsRepository {
                     }
                 ).decodeAs<String>()
             }
+            commentId = createdCommentId
 
             media.forEachIndexed { index, item ->
                 val safeName = item.fileName
@@ -721,7 +722,7 @@ object PostsRepository {
                     .replace(Regex("[^A-Za-z0-9._-]"), "_")
                     .take(120)
                     .ifBlank { "comment-media" }
-                val storagePath = "$userId/$postId/$commentId/${UUID.randomUUID()}_$safeName"
+                val storagePath = "$userId/$postId/$createdCommentId/${UUID.randomUUID()}_$safeName"
                 uploadedPaths += storagePath
 
                 uploadNexoMediaResumable(
@@ -735,7 +736,7 @@ object PostsRepository {
                 NexoSupabase.client.postgrest.rpc(
                     function = "nexo_posts_register_comment_attachment",
                     parameters = buildJsonObject {
-                        put("p_comment_id", commentId!!)
+                        put("p_comment_id", createdCommentId)
                         put("p_storage_path", storagePath)
                         put("p_file_name", safeName)
                         put("p_mime_type", item.mimeType)
