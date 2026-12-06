@@ -141,6 +141,67 @@ class NexoMessagesInboxUiTest {
     }
 
     @Test
+    fun incomingMessageRequestCanBeReportedAsAUserWithoutMessageId() {
+        var reportedReason: String? = null
+        var reportedDetails: String? = null
+        var reportedMessageId: String? = "not-called"
+        var reportedUserId: String? = null
+        val request = NexoMessageRequestRow(
+            requestId = "request-1",
+            conversationId = "conversation-request-1",
+            requesterId = "requester-1",
+            recipientId = "current-user",
+            status = "pending",
+            direction = "incoming",
+            requesterName = "Request sender"
+        )
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                MessagesScreen(
+                    onOpenConversation = {},
+                    loadFriendsPage = {
+                        NexoFriendsResult(success = true, friends = emptyList())
+                    },
+                    loadUnreadCountsPage = {
+                        NexoMessagingResult(success = true, data = emptyList())
+                    },
+                    loadConversationsPage = { _, _, _, _, _ ->
+                        NexoMessagingResult(success = true, data = emptyList())
+                    },
+                    loadRequestsPage = {
+                        NexoMessagingResult(success = true, data = listOf(request))
+                    },
+                    submitUserReport = { reason, details, messageId, userId ->
+                        reportedReason = reason
+                        reportedDetails = details
+                        reportedMessageId = messageId
+                        reportedUserId = userId
+                        NexoMessagingResult(success = true, data = "report-1")
+                    }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Message requests (1)").assertIsDisplayed()
+        composeRule.onNodeWithText("Request sender").assertIsDisplayed()
+        composeRule.onNodeWithText("Report").performClick()
+        composeRule.onNodeWithText("Report message request").assertIsDisplayed()
+        composeRule.onNodeWithText("Spam or scam").performClick()
+        composeRule.onNodeWithText("Submit report").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(
+            "Report submitted. Thank you for helping keep NEXO safe."
+        ).assertIsDisplayed()
+        assertEquals("spam_scam", reportedReason)
+        assertEquals(null, reportedDetails)
+        assertEquals(null, reportedMessageId)
+        assertEquals("requester-1", reportedUserId)
+    }
+
+    @Test
     fun missedCallRequestOpensHistoryDialog() {
         var handled = 0
         composeRule.setContent {
