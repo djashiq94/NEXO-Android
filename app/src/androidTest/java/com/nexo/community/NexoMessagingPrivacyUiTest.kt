@@ -1,6 +1,10 @@
 package com.nexo.community
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -43,6 +47,11 @@ class NexoMessagingPrivacyUiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Who can message you?").assertIsDisplayed()
         composeRule.onNodeWithText("Friends only").assertIsDisplayed()
+        val everyoneOption = composeRule.onNodeWithText("Everyone")
+        everyoneOption.assertHasClickAction()
+        everyoneOption.assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+        )
         composeRule.onNodeWithText(
             "Friends can message directly; others must send a message request."
         ).assertIsDisplayed()
