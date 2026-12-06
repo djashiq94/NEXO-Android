@@ -63,6 +63,10 @@ fun MessagesScreen(
         val pageOffset = if (reset) 0 else nextOffset
         try {
             val friendsResult = FriendsRepository.loadMyFriends(limit = 100)
+            if (!friendsResult.success) {
+                errorMessage = friendsResult.error ?: "Unable to load conversations. Please try again."
+                return
+            }
             val unreadResult = MessagingRepository.loadUnreadCounts()
             val result = MessagingRepository.loadMyConversations(
                 friends = friendsResult.friends,
