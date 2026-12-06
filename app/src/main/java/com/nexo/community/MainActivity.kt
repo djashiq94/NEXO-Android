@@ -112,29 +112,38 @@ class MainActivity : AppCompatActivity() {
                     },
                     onAddAccount = {
                         lifecycleScope.launch {
-                            runCatching { NexoSupabase.addAccountSlot() }
-                                .onSuccess { recreate() }
-                                .onFailure {
-                                    accountActionError.value = "Unable to add another account. Please try again."
-                                }
+                            try {
+                                NexoSupabase.addAccountSlot()
+                                recreate()
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                accountActionError.value = "Unable to add another account. Please try again."
+                            }
                         }
                     },
                     onSwitchAccount = { slotId ->
                         lifecycleScope.launch {
-                            runCatching { NexoSupabase.switchAccount(slotId) }
-                                .onSuccess { recreate() }
-                                .onFailure {
-                                    accountActionError.value = "Unable to switch accounts. Please try again."
-                                }
+                            try {
+                                NexoSupabase.switchAccount(slotId)
+                                recreate()
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                accountActionError.value = "Unable to switch accounts. Please try again."
+                            }
                         }
                     },
                     onRemoveAccount = { slotId ->
                         lifecycleScope.launch {
-                            runCatching { NexoSupabase.removeAccount(slotId) }
-                                .onSuccess { recreate() }
-                                .onFailure {
-                                    accountActionError.value = "Unable to remove this saved account. Please try again."
-                                }
+                            try {
+                                NexoSupabase.removeAccount(slotId)
+                                recreate()
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                accountActionError.value = "Unable to remove this saved account. Please try again."
+                            }
                         }
                     }
                 )
@@ -803,9 +812,11 @@ private fun NexoApp(
                     onVerified = { authUiState = AuthUiState.Loading },
                     onSignOut = {
                         coroutineScope.launch {
-                            runCatching {
+                            try {
                                 NexoPushManager.unregisterDeviceAndSignOut(context.applicationContext)
-                            }.onFailure {
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
                                 snackbarHostState.showSnackbar("Could not safely sign out. Check your connection and retry.")
                             }
                         }
@@ -821,6 +832,8 @@ private fun NexoApp(
                             try {
                                 sessionSupabaseClient.auth.refreshCurrentSession()
                                 evaluateMfaGate()
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
                             } catch (_: Exception) {
                                 authUiState = AuthUiState.SecurityCheckFailed
                             }
@@ -828,9 +841,11 @@ private fun NexoApp(
                     },
                     onSignOut = {
                         coroutineScope.launch {
-                            runCatching {
+                            try {
                                 NexoPushManager.unregisterDeviceAndSignOut(context.applicationContext)
-                            }.onFailure {
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
                                 snackbarHostState.showSnackbar("Could not safely sign out. Check your connection and retry.")
                             }
                         }
