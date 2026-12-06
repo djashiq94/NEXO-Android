@@ -25,9 +25,7 @@ object SystemAnnouncementsRepository {
         priority: Int = 1
     ): Result<String> {
         return try {
-            Result.success(
-                run {
-                    require(!MessagingRepository.currentUserId().isNullOrBlank()) {
+            require(!MessagingRepository.currentUserId().isNullOrBlank()) {
                 "Please sign in again."
             }
             val cleanTitle = title.trim()
@@ -38,7 +36,7 @@ object SystemAnnouncementsRepository {
             require(cleanBody.isNotEmpty() && cleanBody.length <= 240) {
                 "The announcement message must contain 1–240 characters."
             }
-            NexoSupabase.client.postgrest.rpc(
+            val announcementId = NexoSupabase.client.postgrest.rpc(
                 function = "nexo_notifications_publish_system",
                 parameters = buildJsonObject {
                     put("p_title", cleanTitle)
@@ -46,8 +44,7 @@ object SystemAnnouncementsRepository {
                     put("p_priority", priority.coerceIn(0, 3))
                 }
             ).decodeAs<String>()
-                }
-            )
+            Result.success(announcementId)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
