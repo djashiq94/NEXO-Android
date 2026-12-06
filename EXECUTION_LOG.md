@@ -1031,3 +1031,13 @@ Checked the latest four runs after Build #771:
 - Build #1303 / run `47603449672` was triggered by local RealtimeKit screen-share state/failure diagnostics, commit `81b887cbbf606eb10be0009700849c9d6bf366a5`.
 - Job `145936670213` used `ubuntu-latest`, started at `2026-12-06T03:28:45Z` and completed at `03:28:46Z` with `runner_id=0`, empty runner name and zero steps.
 - No checkout, Gradle manifest merge, Kotlin compilation, JVM/Compose tests or APK assembly occurred.
+
+### 6 December 2026 — Adaptive Groups community two-pane layout
+
+- Added a wide-screen/book-fold two-pane layout to Groups using the two real content areas already present in the screen: **My groups** and **Invitations**. The wider primary pane shows the member's groups; the secondary pane shows pending invitations with Accept/Decline actions.
+- Reused the shared fold-posture breakpoint helper and physical hinge-gap calculation. The normal wide-screen breakpoint is 840dp; a separating book posture uses the shared 560dp adaptive breakpoint and reserves the reported hinge width.
+- Compact windows keep the existing My groups / Invitations filter chips and display one list at a time. Notification-driven openInvitationsInitially state remains intact.
+- Extracted the group and invitation lists into shared composables so compact and expanded layouts use the same card content and callbacks. Create, manage, leave, open-chat, accept and decline operations still call the existing GroupRepository methods. Private group-avatar signed-URL resolution is unchanged.
+- No database, RLS, storage policy, repository contract, navigation destination or call/messaging behavior changed.
+- Source commit: `32089f5b9351fc14d5487a1133c1bb45e620276f`.
+- **Verification:** a post-commit source re-read confirmed the shared two-pane breakpoint/gutter helpers, both pane contents, compact filter chips, invitation accept/decline calls, group management/leave/open actions and notification-driven invitation state remain present. No Gradle/JVM/Compose test or APK build has run for this change; current-main build/device acceptance remains pending.
