@@ -780,7 +780,7 @@ fun LiveFeedScreen(
                             }
 
                             try {
-                                val result = if (media != null) {
+                                val result = if (media.isNotEmpty()) {
                                     PostsRepository.addCommentWithMedia(context, postId, body, parentCommentId, media)
                                 } else if (parentCommentId == null) {
                                     PostsRepository.addComment(postId, body)
