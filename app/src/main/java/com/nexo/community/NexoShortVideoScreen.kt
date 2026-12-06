@@ -47,6 +47,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -448,6 +449,26 @@ internal fun NexoShortVideoPaginationStatus(
     }
 }
 
+
+@Composable
+internal fun NexoShortVideoAuthorAction(
+    authorName: String,
+    onOpenProfile: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val displayName = authorName.ifBlank { "NEXO member" }
+    Text(
+        displayName,
+        color = Color.White,
+        fontWeight = FontWeight.Bold,
+        modifier = modifier.clickable(
+            onClickLabel = "Open $displayName profile",
+            role = Role.Button,
+            onClick = onOpenProfile
+        )
+    )
+}
+
 @Composable
 private fun NexoShortVideoPage(
     item: NexoShortVideoItem,
@@ -547,11 +568,9 @@ private fun NexoShortVideoPage(
                 .padding(start = NexoSpacing.md, end = NexoSpacing.xs, bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(
-                item.authorName.ifBlank { "NEXO member" },
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable { onOpenMemberProfile(item.authorId) }
+            NexoShortVideoAuthorAction(
+                authorName = item.authorName,
+                onOpenProfile = { onOpenMemberProfile(item.authorId) }
             )
             if (!item.sharedAuthorName.isNullOrBlank()) {
                 Text(
