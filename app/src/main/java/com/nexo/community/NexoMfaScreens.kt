@@ -16,7 +16,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Security
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -314,39 +313,35 @@ fun NexoMfaSettingsSection() {
     }
 
     factorToRemove?.let { factor ->
-        AlertDialog(
-            onDismissRequest = { if (!busy) factorToRemove = null },
-            icon = { androidx.compose.material3.Icon(Icons.Default.Lock, contentDescription = null) },
-            title = { Text("Remove authenticator?") },
-            text = {
-                Text("This removes this verified factor from your NEXO account. You may need to verify your current session with another factor first.")
-            },
-            confirmButton = {
-                NexoTextButton(
-                    enabled = !busy,
-                    onClick = {
-                        scope.launch {
-                            busy = true
-                            error = null
-                            try {
-                                NexoSupabase.client.auth.mfa.unenroll(factor.id)
-                                NexoSupabase.client.auth.refreshCurrentSession()
-                                factorToRemove = null
-                                setup = null
-                                refreshFactors()
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (e: Exception) {
-                                error = e.message ?: "Could not remove this authenticator."
-                            } finally {
-                                busy = false
-                            }
+        NexoConfirmationDialog(
+            visible = true,
+            onDismiss = { if (!busy) factorToRemove = null },
+            title = "Remove authenticator?",
+            message = "This removes this verified factor from your NEXO account. You may need to verify your current session with another factor first.",
+            confirmLabel = "Remove authenticator",
+            dismissLabel = "Keep it",
+            destructive = true,
+            loading = busy,
+            onConfirm = {
+                if (!busy) {
+                    scope.launch {
+                        busy = true
+                        error = null
+                        try {
+                            NexoSupabase.client.auth.mfa.unenroll(factor.id)
+                            NexoSupabase.client.auth.refreshCurrentSession()
+                            factorToRemove = null
+                            setup = null
+                            refreshFactors()
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (e: Exception) {
+                            error = e.message ?: "Could not remove this authenticator."
+                        } finally {
+                            busy = false
                         }
                     }
-                ) { Text("Remove authenticator") }
-            },
-            dismissButton = {
-                NexoTextButton(onClick = { factorToRemove = null }, enabled = !busy) { Text("Keep it") }
+                }
             }
         )
     }
@@ -679,119 +674,110 @@ fun NexoDeviceSecuritySection() {
     }
 
     sessionToRevoke?.let { session ->
-        AlertDialog(
-            onDismissRequest = { if (!busy) sessionToRevoke = null },
-            title = { Text("Revoke this session?") },
-            text = {
-                Text("This will delete the selected Supabase Auth session, invalidate its refresh token, and disable push notifications associated with it. Its already-issued access token will also be rejected by NEXO's session checks.")
-            },
-            confirmButton = {
-                NexoTextButton(
-                    enabled = !busy,
-                    onClick = {
-                        scope.launch {
-                            busy = true
-                            error = null
-                            message = null
-                            try {
-                                val revoked = NexoSecurityRepository.revokeSession(session.sessionId)
-                                check(revoked) { "That session is no longer available. Refresh the list." }
-                                sessionToRevoke = null
-                                refresh()
-                                message = "The selected login session was revoked."
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (e: Exception) {
-                                error = e.message ?: "Could not revoke that session."
-                            } finally {
-                                busy = false
-                            }
+        NexoConfirmationDialog(
+            visible = true,
+            onDismiss = { if (!busy) sessionToRevoke = null },
+            title = "Revoke this session?",
+            message = "This will delete the selected Supabase Auth session, invalidate its refresh token, and disable push notifications associated with it. Its already-issued access token will also be rejected by NEXO's session checks.",
+            confirmLabel = "Revoke session",
+            dismissLabel = "Cancel",
+            destructive = true,
+            loading = busy,
+            onConfirm = {
+                if (!busy) {
+                    scope.launch {
+                        busy = true
+                        error = null
+                        message = null
+                        try {
+                            val revoked = NexoSecurityRepository.revokeSession(session.sessionId)
+                            check(revoked) { "That session is no longer available. Refresh the list." }
+                            sessionToRevoke = null
+                            refresh()
+                            message = "The selected login session was revoked."
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (e: Exception) {
+                            error = e.message ?: "Could not revoke that session."
+                        } finally {
+                            busy = false
                         }
                     }
-                ) { Text("Revoke session") }
-            },
-            dismissButton = {
-                NexoTextButton(onClick = { sessionToRevoke = null }, enabled = !busy) { Text("Cancel") }
+                }
             }
         )
     }
 
     deviceToRemove?.let { device ->
-        AlertDialog(
-            onDismissRequest = { if (!busy) deviceToRemove = null },
-            title = { Text("Remove notification device?") },
-            text = {
-                Text("NEXO will stop sending push notifications to " + (device.deviceName ?: "this device") + ". This does not sign the account out of that device.")
-            },
-            confirmButton = {
-                NexoTextButton(
-                    enabled = !busy,
-                    onClick = {
-                        scope.launch {
-                            busy = true
-                            error = null
-                            message = null
-                            try {
-                                val removed = NexoSecurityRepository.removeDevice(device.deviceId)
-                                check(removed) { "That device could not be removed. Refresh the list and try again." }
-                                NexoPushManager.clearLocalDeviceIdIfMatches(context, device.deviceId)
-                                deviceToRemove = null
-                                refresh()
-                                message = "Push notifications were disabled for that device."
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (e: Exception) {
-                                error = e.message ?: "Could not remove that device."
-                            } finally {
-                                busy = false
-                            }
+        NexoConfirmationDialog(
+            visible = true,
+            onDismiss = { if (!busy) deviceToRemove = null },
+            title = "Remove notification device?",
+            message = "NEXO will stop sending push notifications to " + (device.deviceName ?: "this device") + ". This does not sign the account out of that device.",
+            confirmLabel = "Remove device",
+            dismissLabel = "Cancel",
+            destructive = true,
+            loading = busy,
+            onConfirm = {
+                if (!busy) {
+                    scope.launch {
+                        busy = true
+                        error = null
+                        message = null
+                        try {
+                            val removed = NexoSecurityRepository.removeDevice(device.deviceId)
+                            check(removed) { "That device could not be removed. Refresh the list and try again." }
+                            NexoPushManager.clearLocalDeviceIdIfMatches(context, device.deviceId)
+                            deviceToRemove = null
+                            refresh()
+                            message = "Push notifications were disabled for that device."
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (e: Exception) {
+                            error = e.message ?: "Could not remove that device."
+                        } finally {
+                            busy = false
                         }
                     }
-                ) { Text("Remove device") }
-            },
-            dismissButton = {
-                NexoTextButton(onClick = { deviceToRemove = null }, enabled = !busy) { Text("Cancel") }
+                }
             }
         )
     }
 
     if (confirmSignOutOthers) {
-        AlertDialog(
-            onDismissRequest = { if (!busy) confirmSignOutOthers = false },
-            title = { Text("Sign out of other sessions?") },
-            text = {
-                Text("NEXO will revoke other Supabase refresh-token sessions and disable push notifications on other registered devices. This device stays signed in, and NEXO's protected services will reject the revoked sessions immediately.")
-            },
-            confirmButton = {
-                NexoTextButton(
-                    enabled = !busy,
-                    onClick = {
-                        scope.launch {
-                            busy = true
-                            error = null
-                            message = null
-                            try {
-                                val result = NexoPushManager.signOutOtherSessions(context.applicationContext)
-                                confirmSignOutOthers = false
-                                refresh()
-                                message = if (result.otherDevicesDeactivated) {
-                                    "Other login sessions were revoked and other push devices were disabled."
-                                } else {
-                                    "Other login sessions were revoked, but some push-device registrations could not be disabled. Review the device list."
-                                }
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (e: Exception) {
-                                error = e.message ?: "Could not revoke other sessions."
-                            } finally {
-                                busy = false
+        NexoConfirmationDialog(
+            visible = true,
+            onDismiss = { if (!busy) confirmSignOutOthers = false },
+            title = "Sign out of other sessions?",
+            message = "NEXO will revoke other Supabase refresh-token sessions and disable push notifications on other registered devices. This device stays signed in, and NEXO's protected services will reject the revoked sessions immediately.",
+            confirmLabel = "Sign out other sessions",
+            dismissLabel = "Cancel",
+            destructive = true,
+            loading = busy,
+            onConfirm = {
+                if (!busy) {
+                    scope.launch {
+                        busy = true
+                        error = null
+                        message = null
+                        try {
+                            val result = NexoPushManager.signOutOtherSessions(context.applicationContext)
+                            confirmSignOutOthers = false
+                            refresh()
+                            message = if (result.otherDevicesDeactivated) {
+                                "Other login sessions were revoked and other push devices were disabled."
+                            } else {
+                                "Other login sessions were revoked, but some push-device registrations could not be disabled. Review the device list."
                             }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (e: Exception) {
+                            error = e.message ?: "Could not revoke other sessions."
+                        } finally {
+                            busy = false
                         }
                     }
-                ) { Text("Sign out other sessions") }
-            },
-            dismissButton = {
-                NexoTextButton(onClick = { confirmSignOutOthers = false }, enabled = !busy) { Text("Cancel") }
+                }
             }
         )
     }

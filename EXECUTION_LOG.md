@@ -1512,3 +1512,10 @@ Checked the latest four runs after Build #771:
 - Replaced the Group screen's bespoke `AlertDialog` for leaving a group with `NexoConfirmationDialog`. The warning text, destructive action color, confirmation label, sole-admin notice, in-flight request lock, cancellation propagation and refresh behavior are preserved.
 - Added a Compose regression test asserting the confirm and cancel actions are both disabled while a destructive confirmation is loading.
 - **Verification:** source/test committed but not executed. The latest prior Actions run was #1471 (run `47626214964`) and failed with no step records; current-main build/test remains pending.
+
+### 6 December 2026 — Shared MFA and session security confirmations
+
+- Migrated all four destructive confirmations in the MFA/security settings flow to `NexoConfirmationDialog`: remove verified authenticator, revoke a selected login session, remove a push-notification device, and sign out of other sessions.
+- Retained each action's original warning copy, confirmation wording, cancellation handling, RPC/service call, success message, refresh behavior and error messaging. The shared loading state now consistently disables both confirm and dismiss while an operation is active.
+- Removed the now-unused `AlertDialog` import from `NexoMfaScreens.kt`.
+- **Verification:** source changes are committed; the shared dialog loading-lock Compose test already exists in the design-system suite but has not executed. Current-main Android Actions continues to fail without job steps/log output.
