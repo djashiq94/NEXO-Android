@@ -826,17 +826,15 @@ object PostsRepository {
     ): Result<NexoPostCommentPage> {
         return postsResult {
             requireUserId()
-            require((afterCreatedAt == null) == (afterCommentId == null)) {
-                "Both comment cursor values must be supplied together."
-            }
+            val afterCursor = resolveNexoCommentCursor(afterCreatedAt, afterCommentId)
             val rows = NexoSupabase.client.postgrest.rpc(
                 function = "nexo_posts_get_comments_threaded_cursor",
                 parameters = buildJsonObject {
                     put("p_post_id", postId)
                     put("p_limit", limit.coerceIn(1, 50))
-                    if (afterCreatedAt != null && afterCommentId != null) {
-                        put("p_after_created_at", afterCreatedAt)
-                        put("p_after_comment_id", afterCommentId)
+                    afterCursor?.let { cursor ->
+                        put("p_after_created_at", cursor.createdAt)
+                        put("p_after_comment_id", cursor.commentId)
                     }
                 }
             ).decodeList<NexoPostCommentCursorRow>()
@@ -848,11 +846,17 @@ object PostsRepository {
                     nextCursorCommentId = null
                 )
             }
+            val firstRow = rows.first()
+            val nextCursor = resolveNexoCommentPageCursor(
+                hasMore = firstRow.pageHasMore,
+                nextCreatedAt = firstRow.nextCursorCreatedAt,
+                nextCommentId = firstRow.nextCursorCommentId
+            )
             NexoPostCommentPage(
                 comments = hydrateCommentPresentation(rows.map(NexoPostCommentCursorRow::toComment)),
-                hasMore = rows.first().pageHasMore,
-                nextCursorCreatedAt = rows.first().nextCursorCreatedAt,
-                nextCursorCommentId = rows.first().nextCursorCommentId
+                hasMore = firstRow.pageHasMore,
+                nextCursorCreatedAt = nextCursor?.createdAt,
+                nextCursorCommentId = nextCursor?.commentId
             )
         }
     }
