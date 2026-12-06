@@ -835,3 +835,16 @@ Checked the latest four runs after Build #771:
 - Build #1260 / run `47600447097` was triggered by initial Featured candidate loading/retry commit `27c445fb9f1210586b0a3183ffed37a35ac7f45e`. Job `145927189929` started at `2026-12-06T02:52:52Z` and completed at `02:52:55Z`.
 - Build #1261 / run `47600460122` was triggered by the follow-up conditional correction `351b1bdb121e49194c016fe73714cc69c248b2dc`. Job `145927232432` started at `2026-12-06T02:53:03Z` and completed at `02:53:05Z`.
 - Both jobs used `ubuntu-latest` and reported `runner_id=0`, empty runner name and zero steps. Neither job performed checkout, Deno, Gradle, Kotlin compilation, JVM/Compose tests or APK assembly. The source remains uncompiled in this session.
+
+
+### 6 December 2026 — Privacy Settings action cancellation safety
+
+- Updated unblock, unrestrict and save coroutines to rethrow `CancellationException` before handling ordinary exceptions. The existing `finally` cleanup still clears per-member in-flight IDs and the saving indicator.
+- This aligns mutation flows with the cancellation-safe blocked/restricted/custom-audience loaders already added to the screen. No repository calls, authorization rules, privacy payloads or success semantics were changed.
+- Source commit: `ddcfa6cd7859a5300a4382f01bae324f4f9e4755`.
+- **Verification:** source-level review only. Build #1262 / run `47600509859` failed before runner allocation; no checkout, Gradle or test step ran.
+
+### Actions runner status — Build #1262
+
+- Job `145927395243` started at `2026-12-06T02:53:41Z` and completed at `02:53:43Z` with failure. GitHub reports `ubuntu-latest`, `runner_id=0`, an empty runner name and zero steps.
+- No source checkout, dependency setup, Deno/Gradle, Kotlin compilation, JVM/Compose tests or APK packaging occurred.
