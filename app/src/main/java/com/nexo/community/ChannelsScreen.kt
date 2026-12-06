@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
@@ -309,17 +310,24 @@ private fun ChannelPublishersDialog(
     var members by remember(channelId) { mutableStateOf<List<NexoChannelMember>>(emptyList()) }
     var loading by remember(channelId) { mutableStateOf(true) }
     var workingUserId by remember(channelId) { mutableStateOf<String?>(null) }
-    var error by remember(channelId) { mutableStateOf<String?>(null) }
+    var loadError by remember(channelId) { mutableStateOf<String?>(null) }
+    var actionError by remember(channelId) { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(channelId) {
+    suspend fun reloadMembers() {
+        loading = true
+        loadError = null
         try {
             members = ChannelRepository.loadMembers(channelId)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            error = e.message ?: "Channel members could not be loaded."
+            loadError = e.message ?: "Channel members could not be loaded."
         } finally {
             loading = false
         }
     }
+
+    LaunchedEffect(channelId) { reloadMembers() }
 
     AlertDialog(
         onDismissRequest = { if (workingUserId == null) onDismiss() },
@@ -337,43 +345,63 @@ private fun ChannelPublishersDialog(
                         modifier = Modifier.height(120.dp)
                     )
                 } else {
-                    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
-                        items(members, key = { it.userId }) { member ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(member.displayName, fontWeight = FontWeight.SemiBold)
-                                    Text(
-                                        if (member.memberRole == "admin") "Publisher" else "Subscriber",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                    actionError?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error)
+                    }
+                    loadError?.let { message ->
+                        NexoErrorState(
+                            message = message,
+                            onRetry = {
+                                if (workingUserId == null && !loading) {
+                                    scope.launch { reloadMembers() }
                                 }
-                                NexoTextButton(
-                                    enabled = workingUserId == null,
-                                    onClick = {
-                                        workingUserId = member.userId
-                                        scope.launch {
-                                            try {
-                                                ChannelRepository.setPublisher(
-                                                    channelId,
-                                                    member.userId,
-                                                    member.memberRole != "admin"
-                                                )
-                                                members = ChannelRepository.loadMembers(channelId)
-                                                onChanged()
-                                            } catch (e: Exception) {
-                                                error = e.message ?: "Publisher access could not be changed."
-                                            } finally {
-                                                workingUserId = null
+                            }
+                        )
+                    }
+                    if (loadError == null) {
+                        LazyColumn(
+                            modifier = Modifier.heightIn(max = 360.dp),
+                            verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
+                        ) {
+                            items(members, key = { it.userId }) { member ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(member.displayName, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            if (member.memberRole == "admin") "Publisher" else "Subscriber",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    NexoTextButton(
+                                        enabled = workingUserId == null,
+                                        onClick = {
+                                            workingUserId = member.userId
+                                            actionError = null
+                                            scope.launch {
+                                                try {
+                                                    ChannelRepository.setPublisher(
+                                                        channelId,
+                                                        member.userId,
+                                                        member.memberRole != "admin"
+                                                    )
+                                                    onChanged()
+                                                    reloadMembers()
+                                                } catch (e: CancellationException) {
+                                                    throw e
+                                                } catch (e: Exception) {
+                                                    actionError = e.message ?: "Publisher access could not be changed."
+                                                } finally {
+                                                    workingUserId = null
+                                                }
                                             }
                                         }
+                                    ) {
+                                        Text(if (member.memberRole == "admin") "Remove" else "Promote")
                                     }
-                                ) {
-                                    Text(if (member.memberRole == "admin") "Remove" else "Promote")
                                 }
                             }
                         }
@@ -381,6 +409,11 @@ private fun ChannelPublishersDialog(
                 }
             }
         },
-        confirmButton = { NexoTextButton(onClick = onDismiss) { Text("Done") } }
+        confirmButton = {
+            NexoTextButton(
+                enabled = workingUserId == null && !loading,
+                onClick = onDismiss
+            ) { Text("Done") }
+        }
     )
 }
