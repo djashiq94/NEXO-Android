@@ -1231,3 +1231,11 @@ Checked the latest four runs after Build #771:
 - Preserved distinct album-list and album-photo loading/error/empty states. The list Retry invokes `refreshAlbums()`, while the selected album Retry invokes `refreshItems(albumId)`; neither retries a save action.
 - Source commit: `77b9a787ef0354dca60bdeb5060d1b2432aaa76f`.
 - **Verification:** re-fetched `main` and statically checked that the album grid, set-cover/reorder/remove/delete actions, editor dialog and audience options are present; album and item retries call the correct loaders; both loading/empty states remain; upload/save cancellation handlers and `finally` cleanup remain; the cache helper deletes its temporary file on cancellation. No Gradle/Compose suite or APK build has run.
+
+### 6 December 2026 — Profile Albums mutation-state and error separation
+
+- Added a shared `performAlbumAction` path for cover updates, photo reordering, photo removal and empty-album deletion. It prevents overlapping mutations, clears old action errors, handles returned and thrown failures, rethrows cancellation and always clears the working flag in `finally`.
+- Disabled photo-options menus and conflicting actions while an album mutation/upload is in progress. The empty-album delete action also exposes its loading state.
+- Split `loadErrorMessage` from `actionErrorMessage`. Album-list and album-item failures continue to use their own shared retry loaders; mutation/upload/save failures are rendered as action errors and no longer offer a misleading data-reload Retry that repeats a write.
+- Source commits: `c460c256f1e9399d9dd2b06cce7faa7adab88795` (shared guarded mutations), `37cb9b81fa50b5eeab4d8e0d86f37d36c7ac8396` (correct combined enabled guards), and `6615ebc69b0cdb0c7667bef98241f2b38068cfbb` (separate load/action error states).
+- **Verification:** post-commit source review confirmed all four mutation paths use the shared helper, every path has cancellation handling and `finally` cleanup, controls are disabled while working, no duplicate `enabled` arguments remain, and load errors retain distinct album/item retry targets. No Gradle/Compose test or APK build has run.
