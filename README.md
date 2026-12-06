@@ -7,7 +7,7 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source implementation commit: `e0bcb89df307cf9e20be209ba4beb6d75591622b` (added four message-request filters and history; regression test committed in `3b88054318707a5af2fc17a109950c85bfee638f`; current-main build/test verification pending).
+- Latest source implementation commit: `9172882d17139f416ee96b919195d26e8d178b97` (made notification-preference loading, boolean saves and quiet-hours updates cancellation-safe; source review only, current-main build/test verification pending).
 - Latest attempted Android Actions build: Build #1303, run `47603449672`, for `81b887cbbf606eb10be0009700849c9d6bf366a5`; failed before runner allocation (`runner_id=0`, no runner name, zero steps), so no compilation or tests ran. The preceding call-history and screen-share diagnostic commits also remain uncompiled in current CI.
 - Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates comment reactions, comment media, cursor pagination, moderation and story sharing; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
@@ -361,6 +361,7 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Apply shared loading/error/retry states to Chat's message-forward destination picker and initial message loading; a failed contacts/conversations query is no longer presented as an empty result and can be retried in the open dialog.
   - [x] Give the Channel Publishers dialog a cancellation-safe member reload and retry state; keep member-fetch failures separate from promote/remove action failures and prevent a failed fetch from appearing as an empty member list.
   - [x] Make the Group Management dialog's members, pending invitations and friend candidates load as one retryable state; distinguish read failures from action errors, propagate cancellation, and never present a failed friends fetch as an empty invite list.
+  - [x] Make Settings notification-preference loads, boolean saves and quiet-hours updates cancellation-safe; share one quiet-hours save path, surface thrown failures, and always clear loading/saving indicators in finally.
   - [x] Gate all group-management data-dependent lists behind the shared load state and retry failed member/friend/invitation reads; disable edit and invitation-policy actions during reload and propagate cancellation through changes.
   - [ ] Extend the shared loading/empty/error/retry/confirmation/Snackbar patterns to every remaining screen and verify cancel/loading states.
 - [ ] Add accessibility semantics, touch target, focus order, dynamic text scaling and contrast checks to the shared component system.
@@ -1211,3 +1212,11 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 - Added a Compose UI test with incoming/outgoing pending plus incoming/outgoing accepted/declined fixtures and assertions for filter-specific results. `NexoMessagesInboxUiTest` now contains eight test methods.
 - Source commits: `6c6b225e12024aad0929f90a19a9088baf871ce4`, `b13c743313586014280beab5e4baa58ff4e8b53b`, `e0bcb89df307cf9e20be209ba4beb6d75591622b`; Compose test commit: `3b88054318707a5af2fc17a109950c85bfee638f`.
 - **Verification:** post-commit source inspection confirmed all four filters, counts, direction/status display, and that destructive/report actions remain restricted to incoming pending requests. The Compose test source is committed but not executed; no Gradle/APK verification is claimed.
+
+### 6 December 2026 — Notification preference cancellation and cleanup
+
+- Made notification-preference loading propagate `CancellationException` and clear the loading indicator in `finally`. Unexpected thrown failures now become a retryable user-facing load error instead of leaving the section stuck.
+- Wrapped each boolean preference save and quiet-hours update in cancellation-safe error handling with `isSaving` cleanup in `finally`. A thrown or returned error no longer leaves the entire preference section permanently disabled.
+- Consolidated quiet-hours enable/disable and schedule save onto the same `updateQuietHours` operation; existing notification fields, validation and repository contracts are unchanged.
+- **Verification:** post-commit source inspection confirmed the shared quiet-hours path, cancellation propagation and loading/saving cleanup. No new test file was added for this screen; no Gradle/JVM/Compose test or APK build has run for this change.
+- Source commit: `9172882d17139f416ee96b919195d26e8d178b97`.
