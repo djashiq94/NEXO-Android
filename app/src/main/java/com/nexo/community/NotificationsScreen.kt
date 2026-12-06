@@ -63,10 +63,12 @@ import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.postgresChangeFlow
 import io.github.jan.supabase.realtime.realtime
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
@@ -102,6 +104,8 @@ fun NotificationsScreen(
     var isLoading by remember { mutableStateOf(true) }
     var isLoadingMore by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var loadMoreError by remember { mutableStateOf<String?>(null) }
+    var actionErrorMessage by remember { mutableStateOf<String?>(null) }
     var realtimeMessage by remember { mutableStateOf<String?>(null) }
     var hasMore by remember { mutableStateOf(true) }
     var pageOffset by remember { mutableStateOf(0) }
@@ -115,22 +119,30 @@ fun NotificationsScreen(
     suspend fun loadFirstPage() {
         isLoading = true
         errorMessage = null
+        loadMoreError = null
         pageOffset = 0
-        val result = NotificationsRepository.load(
-            category = selectedCategory,
-            limit = pageSize,
-            offset = 0,
-            unreadOnly = unreadOnly
-        )
-        if (result.success) {
-            notifications = result.data.orEmpty()
-            pageOffset = notifications.size
-            hasMore = notifications.size == pageSize
-            refreshUnreadCount()
-        } else {
-            errorMessage = result.error ?: "Notifications could not be loaded."
+        try {
+            val result = NotificationsRepository.load(
+                category = selectedCategory,
+                limit = pageSize,
+                offset = 0,
+                unreadOnly = unreadOnly
+            )
+            if (result.success) {
+                notifications = result.data.orEmpty()
+                pageOffset = notifications.size
+                hasMore = notifications.size == pageSize
+                refreshUnreadCount()
+            } else {
+                errorMessage = result.error ?: "Notifications could not be loaded."
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            errorMessage = "Notifications could not be loaded. Please try again."
+        } finally {
+            isLoading = false
         }
-        isLoading = false
     }
 
     LaunchedEffect(userId, selectedCategory, unreadOnly) {
@@ -199,40 +211,59 @@ fun NotificationsScreen(
             }
         } finally {
             collector.cancel()
-            try {
-                NexoSupabase.client.realtime.removeChannel(channel)
-            } catch (_: Exception) {
+            withContext(NonCancellable) {
+                try {
+                    NexoSupabase.client.realtime.removeChannel(channel)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // The channel is best-effort cleanup; it must not hide screen cancellation.
+                }
             }
         }
     }
 
     fun markAllRead() {
         scope.launch {
-            val result = NotificationsRepository.markAllRead()
-            if (result.success) {
-                val now = Instant.now().toString()
-                notifications = notifications.map { item ->
-                    if (item.readAt == null) item.copy(readAt = now) else item
+            actionErrorMessage = null
+            try {
+                val result = NotificationsRepository.markAllRead()
+                if (result.success) {
+                    val now = Instant.now().toString()
+                    notifications = notifications.map { item ->
+                        if (item.readAt == null) item.copy(readAt = now) else item
+                    }
+                    unreadCount = 0L
+                } else {
+                    actionErrorMessage = result.error ?: "Notifications could not be marked as read."
                 }
-                unreadCount = 0L
-            } else {
-                errorMessage = result.error ?: "Notifications could not be marked as read."
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                actionErrorMessage = "Notifications could not be marked as read. Please try again."
             }
         }
     }
 
     fun toggleReadState(item: NexoNotificationItem) {
         scope.launch {
-            val result = if (item.readAt == null) NotificationsRepository.markRead(item.id)
-                else NotificationsRepository.markUnread(item.id)
-            if (result.success) {
-                val newReadAt = if (item.readAt == null) Instant.now().toString() else null
-                notifications = notifications.map { current ->
-                    if (current.id == item.id) current.copy(readAt = newReadAt) else current
-                }.filter { !unreadOnly || it.readAt == null }
-                refreshUnreadCount()
-            } else {
-                errorMessage = result.error ?: "Notification read status could not be changed."
+            actionErrorMessage = null
+            try {
+                val result = if (item.readAt == null) NotificationsRepository.markRead(item.id)
+                    else NotificationsRepository.markUnread(item.id)
+                if (result.success) {
+                    val newReadAt = if (item.readAt == null) Instant.now().toString() else null
+                    notifications = notifications.map { current ->
+                        if (current.id == item.id) current.copy(readAt = newReadAt) else current
+                    }.filter { !unreadOnly || it.readAt == null }
+                    refreshUnreadCount()
+                } else {
+                    actionErrorMessage = result.error ?: "Notification read status could not be changed."
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                actionErrorMessage = "Notification read status could not be changed. Please try again."
             }
         }
     }
@@ -241,21 +272,29 @@ fun NotificationsScreen(
         if (isLoadingMore || !hasMore) return
         scope.launch {
             isLoadingMore = true
-            val result = NotificationsRepository.load(
-                category = selectedCategory,
-                limit = pageSize,
-                offset = pageOffset,
-                unreadOnly = unreadOnly
-            )
-            if (result.success) {
-                val page = result.data.orEmpty()
-                notifications = notifications + page
-                pageOffset += page.size
-                hasMore = page.size == pageSize
-            } else {
-                errorMessage = result.error ?: "More notifications could not be loaded."
+            loadMoreError = null
+            try {
+                val result = NotificationsRepository.load(
+                    category = selectedCategory,
+                    limit = pageSize,
+                    offset = pageOffset,
+                    unreadOnly = unreadOnly
+                )
+                if (result.success) {
+                    val page = result.data.orEmpty()
+                    notifications = notifications + page
+                    pageOffset += page.size
+                    hasMore = page.size == pageSize
+                } else {
+                    loadMoreError = result.error ?: "More notifications could not be loaded."
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                loadMoreError = "More notifications could not be loaded. Please try again."
+            } finally {
+                isLoadingMore = false
             }
-            isLoadingMore = false
         }
     }
 
@@ -331,6 +370,19 @@ fun NotificationsScreen(
             )
         }
 
+        actionErrorMessage?.let { message ->
+            NexoSurfaceCard(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = NexoSpacing.md)
+            ) {
+                Text(
+                    message,
+                    modifier = Modifier.padding(NexoSpacing.md),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+
         if (errorMessage != null && notifications.isEmpty() && !isLoading) {
             NexoErrorState(
                 message = errorMessage.orEmpty(),
@@ -366,12 +418,22 @@ fun NotificationsScreen(
                         onClick = {
                             if (item.readAt == null) {
                                 scope.launch {
-                                    val result = NotificationsRepository.markRead(item.id)
-                                    if (result.success) {
-                                        notifications = notifications.map {
-                                            if (it.id == item.id) it.copy(readAt = Instant.now().toString()) else it
+                                    actionErrorMessage = null
+                                    try {
+                                        val result = NotificationsRepository.markRead(item.id)
+                                        if (result.success) {
+                                            notifications = notifications.map {
+                                                if (it.id == item.id) it.copy(readAt = Instant.now().toString()) else it
+                                            }
+                                            refreshUnreadCount()
+                                        } else {
+                                            actionErrorMessage = result.error
+                                                ?: "Notification could not be marked as read."
                                         }
-                                        refreshUnreadCount()
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (_: Exception) {
+                                        actionErrorMessage = "Notification could not be marked as read. Please try again."
                                     }
                                 }
                             }
@@ -380,16 +442,32 @@ fun NotificationsScreen(
                         onToggleRead = { toggleReadState(item) },
                         onDelete = {
                             scope.launch {
-                                val result = NotificationsRepository.delete(item.id)
-                                if (result.success) {
-                                    notifications = notifications.filterNot { it.id == item.id }
-                                    refreshUnreadCount()
-                                } else {
-                                    errorMessage = result.error ?: "This notification could not be deleted."
+                                actionErrorMessage = null
+                                try {
+                                    val result = NotificationsRepository.delete(item.id)
+                                    if (result.success) {
+                                        notifications = notifications.filterNot { it.id == item.id }
+                                        refreshUnreadCount()
+                                    } else {
+                                        actionErrorMessage = result.error ?: "This notification could not be deleted."
+                                    }
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    actionErrorMessage = "This notification could not be deleted. Please try again."
                                 }
                             }
                         }
                     )
+                }
+                if (loadMoreError != null) {
+                    item(key = "notification_page_error") {
+                        NexoErrorState(
+                            message = loadMoreError.orEmpty(),
+                            onRetry = { loadMore() },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = NexoSpacing.xs)
+                        )
+                    }
                 }
                 if (hasMore) {
                     item(key = "load_more_notifications") {
