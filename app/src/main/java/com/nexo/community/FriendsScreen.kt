@@ -22,6 +22,7 @@ import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 private const val FRIENDS_PAGE_SIZE = 30
@@ -97,6 +98,8 @@ fun FriendsScreen(
                         result.error ?: "Unable to load friends."
                 }
 
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 errorMessage =
                     e.message ?: "Unable to load friends."
@@ -146,6 +149,8 @@ fun FriendsScreen(
                     errorMessage = result.status
                 }
 
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 errorMessage =
                     e.message ?: "Unable to follow this member."
@@ -171,6 +176,8 @@ fun FriendsScreen(
                     errorMessage = result.status
                 }
 
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 errorMessage =
                     e.message ?: "Unable to unfollow this member."
@@ -203,6 +210,8 @@ fun FriendsScreen(
                         ?: "Unable to open this conversation."
                 }
 
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 errorMessage =
                     e.message ?: "Unable to open this conversation."
@@ -231,6 +240,8 @@ fun FriendsScreen(
                     errorMessage = result.status
                 }
 
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 errorMessage =
                     e.message ?: "Unable to unfriend this member."
@@ -254,6 +265,8 @@ fun FriendsScreen(
                 try {
                     val signedUrl = ProfileRepository.getOtherMemberPhotoSignedUrl(friend.userId, path)
                     friendPhotoUrls = friendPhotoUrls + (friend.userId to signedUrl)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (_: Exception) {
                     // Keep the initials avatar when the private image is unavailable.
                 }
