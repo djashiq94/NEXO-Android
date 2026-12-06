@@ -1709,3 +1709,9 @@ Checked the latest four runs after Build #771:
 - The queue presents the report snapshot plus attachment filename/MIME metadata; it does not stream or sign reported media. The existing comment-specific queue remains available. The live RPC currently returns the general `content_reports` rows and does not expose `comment_id` in this response shape, so this dialog labels items generically as content/video attachment reports rather than claiming a precise post-versus-comment classification.
 - No schema, Storage-policy or new moderation RPC changes were added.
 - **Verification:** source and Compose tests are committed but not yet executed; current-main CI still fails before returning Gradle steps.
+
+### 6 December 2026 — Current source and CI reconciliation
+
+- Updated README's latest source pointer to `ae23af2aaf57996ca0a4ab5540d0d901edc0037b`, the platform-admin reported-content moderation implementation.
+- Android Actions Build #1496 (run `47634984904`) completed as failure; its only job, `build`, returned `steps=null`. No checkout, Gradle, compiler or test step ran. The new moderation Compose tests remain unexecuted.
+- The exact CI runner failure cause remains unresolved; do not treat these runs as evidence of a source compile failure.
