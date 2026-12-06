@@ -37,7 +37,21 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun NexoCommentModerationDialog(
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    loadReportsPage: suspend (String?, Int, Int) -> Result<List<NexoCommentModerationReport>> = { status, limit, offset ->
+        PostsRepository.loadCommentModerationReports(
+            status = status,
+            limit = limit,
+            offset = offset
+        )
+    },
+    reviewReportAction: suspend (String, String, String) -> Result<Boolean> = { reportId, status, note ->
+        PostsRepository.reviewCommentModerationReport(
+            reportId = reportId,
+            newStatus = status,
+            resolutionNote = note
+        )
+    }
 ) {
     val scope = rememberCoroutineScope()
     var reports by remember { mutableStateOf(emptyList<NexoCommentModerationReport>()) }
@@ -47,7 +61,9 @@ internal fun NexoCommentModerationDialog(
     var isLoadingMore by remember { mutableStateOf(false) }
     var canLoadMore by remember { mutableStateOf(false) }
     var processingReportId by remember { mutableStateOf<String?>(null) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var loadErrorMessage by remember { mutableStateOf<String?>(null) }
+    var loadMoreErrorMessage by remember { mutableStateOf<String?>(null) }
+    var actionErrorMessage by remember { mutableStateOf<String?>(null) }
 
     val filters = listOf(
         null to "All comment reports",
@@ -60,30 +76,39 @@ internal fun NexoCommentModerationDialog(
     suspend fun loadReports(reset: Boolean) {
         if (reset) {
             isLoading = true
-            errorMessage = null
+            loadErrorMessage = null
+            loadMoreErrorMessage = null
         } else {
             isLoadingMore = true
+            loadMoreErrorMessage = null
         }
         try {
             val offset = if (reset) 0 else reports.size
-            val result = PostsRepository.loadCommentModerationReports(
-                status = selectedFilter,
-                limit = 50,
-                offset = offset
+            val result = loadReportsPage(
+                selectedFilter,
+                50,
+                offset
             )
             if (result.isSuccess) {
                 val page = result.getOrDefault(emptyList())
-                reports = if (reset) page else (reports + page).distinctBy(NexoCommentModerationReport::reportId)
+                reports = if (reset) {
+                    page
+                } else {
+                    (reports + page).distinctBy(NexoCommentModerationReport::reportId)
+                }
                 canLoadMore = page.size == 50
+                if (reset) loadErrorMessage = null else loadMoreErrorMessage = null
             } else {
-                errorMessage = result.exceptionOrNull()?.message
+                val message = result.exceptionOrNull()?.message
                     ?: "Comment reports couldn't be loaded."
+                if (reset) loadErrorMessage = message else loadMoreErrorMessage = message
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (exception: Exception) {
-            errorMessage = exception.message?.takeIf { it.isNotBlank() }
+            val message = exception.message?.takeIf { it.isNotBlank() }
                 ?: "Comment reports couldn't be loaded."
+            if (reset) loadErrorMessage = message else loadMoreErrorMessage = message
         } finally {
             isLoading = false
             isLoadingMore = false
@@ -98,23 +123,23 @@ internal fun NexoCommentModerationDialog(
         if (processingReportId != null) return
         scope.launch {
             processingReportId = reportId
-            errorMessage = null
+            actionErrorMessage = null
             try {
-                val result = PostsRepository.reviewCommentModerationReport(
-                    reportId = reportId,
-                    newStatus = status,
-                    resolutionNote = resolutionNote
+                val result = reviewReportAction(
+                    reportId,
+                    status,
+                    resolutionNote
                 )
                 if (result.isSuccess && result.getOrDefault(false)) {
                     loadReports(reset = true)
                 } else {
-                    errorMessage = result.exceptionOrNull()?.message
+                    actionErrorMessage = result.exceptionOrNull()?.message
                         ?: "The moderation action couldn't be saved."
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (exception: Exception) {
-                errorMessage = exception.message?.takeIf { it.isNotBlank() }
+                actionErrorMessage = exception.message?.takeIf { it.isNotBlank() }
                     ?: "The moderation action couldn't be saved."
             } finally {
                 processingReportId = null
@@ -125,6 +150,7 @@ internal fun NexoCommentModerationDialog(
     LaunchedEffect(selectedFilter) {
         reports = emptyList()
         canLoadMore = false
+        actionErrorMessage = null
         loadReports(reset = true)
     }
 
@@ -157,16 +183,26 @@ internal fun NexoCommentModerationDialog(
                         }
                     }
                 }
-                if (errorMessage != null && reports.isNotEmpty()) {
-                    Text(errorMessage.orEmpty(), color = MaterialTheme.colorScheme.error)
+                actionErrorMessage?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error)
+                }
+                if (loadErrorMessage != null && reports.isNotEmpty()) {
+                    NexoErrorState(
+                        message = loadErrorMessage.orEmpty(),
+                        onRetry = {
+                            if (!isLoading && !isLoadingMore) {
+                                scope.launch { loadReports(reset = true) }
+                            }
+                        }
+                    )
                 }
                 when {
                     isLoading -> NexoLoadingState(
                         message = "Loading moderation reports…",
                         modifier = Modifier.heightIn(min = 96.dp)
                     )
-                    errorMessage != null && reports.isEmpty() -> NexoErrorState(
-                        message = errorMessage.orEmpty(),
+                    loadErrorMessage != null && reports.isEmpty() -> NexoErrorState(
+                        message = loadErrorMessage.orEmpty(),
                         onRetry = {
                             if (!isLoading && !isLoadingMore) {
                                 scope.launch { loadReports(reset = true) }
@@ -250,7 +286,19 @@ internal fun NexoCommentModerationDialog(
                                 }
                             }
                         }
-                        if (canLoadMore) {
+                        if (loadMoreErrorMessage != null) {
+                            item(key = "moderation-page-error") {
+                                NexoErrorState(
+                                    message = loadMoreErrorMessage.orEmpty(),
+                                    onRetry = {
+                                        if (!isLoading && !isLoadingMore) {
+                                            scope.launch { loadReports(reset = false) }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        } else if (canLoadMore) {
                             item(key = "moderation-load-more") {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
