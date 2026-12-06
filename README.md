@@ -7,8 +7,8 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source implementation commit: `36da026a0ba0a72620a6c3e488482f105d2b6ec6` (consolidates the app session-restore screen on shared loading UI and removes obsolete MFA spinner imports; includes Compose coverage).
-- Latest attempted Android Actions build: Build #1469, run `47625351093`, for `18d8661286ede580b67c0a6f84b3ece4d7dd4956`; job `build` completed with failure and returned `steps=null`. Builds #1447–#1469 continue to provide no compiler/test logs; exact platform failure cause remains unresolved.
+- Latest source implementation commit: `649f72f1cd3e848ac53f196df97946edacb15ba4` (migrates all four MFA/session/device destructive prompts to the shared locked confirmation component).
+- Latest attempted Android Actions build: Build #1473, run `47626444401`, for `649f72f1cd3e848ac53f196df97946edacb15ba4`; job `build` completed with failure and returned `steps=null`. Builds #1447–#1473 continue to provide no compiler/test logs; exact platform failure cause remains unresolved.
 - Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates comment reactions, comment media, cursor pagination, moderation and story sharing; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
 - Latest feature schema audit/documentation commit: 0f957975632955f77c80ffd1f3e178668e4da2ba
@@ -398,6 +398,7 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Add a compact shared `NexoInlineProgressIndicator` with a spoken progress description for in-place actions; use it for Discover friend-request and relationship updates and add a Compose accessibility regression test.
 - [x] Route Group leave confirmation through `NexoConfirmationDialog` with destructive styling, loading lock and disabled dismissal; add a Compose regression test that both confirm and cancel remain disabled during an in-flight action.
 - [x] Migrate MFA factor removal, session revocation, notification-device removal and sign-out-other-sessions prompts to the shared destructive confirmation component; preserve all warnings/RPC behavior and use its shared in-flight lock.
+- [x] Route feed-preference reset and comment deletion through `NexoConfirmationDialog`; retain original warnings/callbacks and lock comment deletion while saving, with cancellation-safe `finally` cleanup.
 - [x] Make shared primary, outlined and text action buttons announce a `Loading` state while disabled for an in-flight request; add a Compose semantics regression test for all three button variants.
 - [x] Add a Compose regression test that renders a shared primary action at 200% font scale and verifies it remains displayed, has a click action and invokes its callback.
 - [x] Replace raw in-place spinners in Chat (search/send/attachment/report/timer/theme), Messages (report/call-history pagination) and Settings (logout/app update) with accessible shared progress indicators; retain full-screen/list loading patterns where appropriate.

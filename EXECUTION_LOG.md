@@ -1519,3 +1519,9 @@ Checked the latest four runs after Build #771:
 - Retained each action's original warning copy, confirmation wording, cancellation handling, RPC/service call, success message, refresh behavior and error messaging. The shared loading state now consistently disables both confirm and dismiss while an operation is active.
 - Removed the now-unused `AlertDialog` import from `NexoMfaScreens.kt`.
 - **Verification:** source changes are committed; the shared dialog loading-lock Compose test already exists in the design-system suite but has not executed. Current-main Android Actions continues to fail without job steps/log output.
+
+### 6 December 2026 — Shared feed destructive confirmations
+
+- Migrated Feed's reset-preferences prompt and delete-comment prompt to `NexoConfirmationDialog` with destructive styling. The reset warning remains unchanged; comment deletion uses the shared in-flight lock for both confirm and dismiss.
+- Hardened comment deletion against thrown exceptions: cancellation propagates, ordinary failures become a safe inline comment error, and `deletingComment` always resets in `finally`. Successful deletion still removes the selected comment and its direct replies from the current list.
+- **Verification:** source and tests remain pending execution; the latest prior Actions run #1473 (run `47626444401`) failed with `steps=null` and no compiler/test logs.

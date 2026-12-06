@@ -888,23 +888,33 @@ fun LiveFeedScreen(
     }
 
     if (showResetFeedDialog) {
-        AlertDialog(
-            onDismissRequest = { showResetFeedDialog = false },
-            title = { Text("Reset feed preferences?") },
-            text = { Text("This clears Favorites, hidden-post choices, Show more/less feedback and active snoozes for your account. Your posts, friends and follows are unchanged.") },
-            confirmButton = {
-                NexoTextButton(onClick = {
-                    showResetFeedDialog = false
-                    scope.launch {
+        NexoConfirmationDialog(
+            visible = true,
+            onDismiss = { showResetFeedDialog = false },
+            title = "Reset feed preferences?",
+            message = "This clears Favorites, hidden-post choices, Show more/less feedback and active snoozes for your account. Your posts, friends and follows are unchanged.",
+            confirmLabel = "Reset preferences",
+            dismissLabel = "Cancel",
+            destructive = true,
+            onConfirm = {
+                showResetFeedDialog = false
+                scope.launch {
+                    try {
                         val result = PostsRepository.resetFeedPreferences()
                         if (result.getOrDefault(false)) {
                             favoriteMemberIds = emptySet()
                             refresh()
-                        } else error = result.exceptionOrNull()?.message ?: "Feed preferences could not be reset."
+                        } else {
+                            error = result.exceptionOrNull()?.message
+                                ?: "Feed preferences could not be reset."
+                        }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (exception: Exception) {
+                        error = exception.message ?: "Feed preferences could not be reset."
                     }
-                }) { Text("Reset preferences") }
-            },
-            dismissButton = { NexoTextButton(onClick = { showResetFeedDialog = false }) { Text("Cancel") } }
+                }
+            }
         )
     }
 
@@ -2337,19 +2347,22 @@ fun LivePostCard(
         )
     }
 
-    if (commentToDelete != null) {
-        AlertDialog(
-            onDismissRequest = { if (!deletingComment) commentToDelete = null },
-            title = { Text("Delete comment?") },
-            text = { Text("This comment will be removed from the post.") },
-            confirmButton = {
-                NexoTextButton(
-                    enabled = !deletingComment,
-                    onClick = {
-                        val selected = commentToDelete ?: return@NexoTextButton
-                        scope.launch {
-                            deletingComment = true
-                            commentsError = null
+    commentToDelete?.let { selected ->
+        NexoConfirmationDialog(
+            visible = true,
+            onDismiss = { if (!deletingComment) commentToDelete = null },
+            title = "Delete comment?",
+            message = "This comment will be removed from the post.",
+            confirmLabel = "Delete",
+            dismissLabel = "Cancel",
+            destructive = true,
+            loading = deletingComment,
+            onConfirm = {
+                if (!deletingComment) {
+                    scope.launch {
+                        deletingComment = true
+                        commentsError = null
+                        try {
                             val result = onDeleteComment(selected.commentId)
                             if (result.getOrDefault(false)) {
                                 comments = comments.filterNot {
@@ -2361,16 +2374,16 @@ fun LivePostCard(
                                 commentsError = result.exceptionOrNull()?.message
                                     ?: "Comment could not be deleted."
                             }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (exception: Exception) {
+                            commentsError = exception.message?.takeIf { it.isNotBlank() }
+                                ?: "Comment could not be deleted. Please try again."
+                        } finally {
                             deletingComment = false
                         }
                     }
-                ) {
-                    if (deletingComment) NexoInlineProgressIndicator(description = "Deleting comment", size = 16.dp)
-                    else Text("Delete")
                 }
-            },
-            dismissButton = {
-                NexoTextButton(onClick = { commentToDelete = null }, enabled = !deletingComment) { Text("Cancel") }
             }
         )
     }
