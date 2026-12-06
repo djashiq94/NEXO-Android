@@ -1759,3 +1759,10 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - Updated the README and `docs/FEATURE_SCHEMA_GAPS.md` to reflect the implemented photo Story editor: text/sticker overlays, four crop presets, 90° rotation, EXIF normalization and a validated JPEG derivative that preserves the original picker image.
 - Updated Reels status to record the already-implemented Media3 trim/export pipeline and leave custom thumbnails, licensed audio, richer drafts and creator moderation as remaining work.
 - No backend schema or remote Supabase state was changed for this documentation reconciliation.
+
+
+### 6 December 2026 — Codespaces build verification after diagnostics fix
+
+- Owner-reported `bash ci/build-apk-codespaces.sh` completed successfully after pulling the diagnostics logging guard. The script's JVM unit-test phase and debug APK assembly therefore passed on the consolidated source available in Codespaces at that run.
+- The prior failing diagnostics audit-read test and both sticker idempotency tests are now included in the successful run. No Android emulator/Compose UI execution, live two-account integration acceptance, or physical-device acceptance is implied.
+- Source baseline for the tested run: `6ec633b6bf648ec47a9d113a82830ca40f46c963` (including `CallDiagnostics.kt` guard commit `4944f04c29011479fb5f3ea24031793027e548ea`). README-only history updates do not alter Android source.
