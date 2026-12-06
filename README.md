@@ -7,8 +7,8 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source implementation commit: `0b0085ab25b8b506ab76c9acd3cc31e9b7d1c3a2` (makes database-audit loading cancellation-safe and adds three JVM regression tests; current-main build/test remains pending).
-- Latest attempted Android Actions build: Build #1454, run `47622998378`, for `0b0085ab25b8b506ab76c9acd3cc31e9b7d1c3a2`; when checked it had started with no conclusion yet. Builds #1447–#1453 failed within seconds with no usable step/log evidence; current-main compilation and test results remain unverified.
+- Latest source implementation commit: `dca7a0da4b13bc795c5922cdf5d2e81fa9888092` (preserves cancellation in notification-preference load/update RPCs and adds three JVM regression tests). Current-main build/test remains unverified.
+- Latest attempted Android Actions build: Build #1455, run `47623132712`, for `dca7a0da4b13bc795c5922cdf5d2e81fa9888092`; it completed with failure within seconds. Builds #1447–#1455 have not produced usable compiler/test step logs; exact platform failure cause remains unresolved.
 - Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates comment reactions, comment media, cursor pagination, moderation and story sharing; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
 - Latest feature schema audit/documentation commit: 0f957975632955f77c80ffd1f3e178668e4da2ba
@@ -297,6 +297,7 @@ Work chronologically through these phases. Existing implementation is checked on
 - [x] Add registered notification-device listing/removal, sign-out-of-other-sessions action, and security alerts for new-device registration and revoked sessions.
   - [x] Make the database-audit repository propagate coroutine cancellation while retaining a safe recoverable result for ordinary read failures; add JVM coverage for cancellation, limit clamping and failure messaging.
   - [x] Make notification-preference load, quiet-hours and boolean-update RPC wrappers rethrow coroutine cancellation; add JVM coverage for cancellation, success and safe ordinary-failure results.
+  - [x] Make profile-post and legacy feed reads propagate coroutine cancellation, including optional comment-media signed-URL hydration, with JVM regression coverage for success, failure and cancellation.
 - [x] Enforce MFA assurance and active-session checks in the privileged nexo-call-session Edge Function before issuing call credentials.
 - [x] Implement `supabase/tests/security_integration_test.ts` for TOTP enrollment/challenge, AAL2 enforcement, individual session revocation and revoked-token rejection across PostgREST, Storage, Realtime and calling.
 - [ ] Run the live security integration suite in CI using dedicated non-production credentials and verify the complete pass result.

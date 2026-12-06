@@ -1388,3 +1388,10 @@ Checked the latest four runs after Build #771:
 - Kept existing signed-in checks, preference allowlist, timezone/time validation, RPC names and request JSON unchanged.
 - Added three JVM tests for cancellation propagation, normal failure fallback and successful result preservation.
 - **Verification:** the new tests are committed but have not executed. Actions Build #1454 (run `47622998378`) was still in progress at the time of the code update; previous latest runs had no useful step/log evidence. Do not infer a passing build/test.
+
+### 6 December 2026 — Feed/profile post read cancellation safety
+
+- Found and fixed two legacy result-wrapper paths (`loadMemberPosts` and `loadFeed`) that translated coroutine cancellation into ordinary failed-feed results. Both now use the shared `runNexoPostsLoad` boundary that rethrows cancellation and preserves the prior successful/error result contract.
+- Updated optional comment-media signed-URL hydration to propagate cancellation instead of presenting a cancelled load as an attachment with no URL.
+- Added three JVM regression tests covering cancellation identity, success and normal load failure behavior.
+- **Verification:** source and test changes are committed; tests have not executed. Latest previous Actions run #1455 (`47623132712`, source `dca7a0da4b13bc795c5922cdf5d2e81fa9888092`) failed within seconds without usable build logs. Current-main build and test verification is still pending.

@@ -169,6 +169,22 @@ data class NexoPostsResult(
     val error: String? = null
 )
 
+internal suspend fun runNexoPostsLoad(
+    fallbackMessage: String,
+    load: suspend () -> List<NexoPost>
+): NexoPostsResult {
+    return try {
+        NexoPostsResult(success = true, posts = load())
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        NexoPostsResult(
+            success = false,
+            error = error.message ?: fallbackMessage
+        )
+    }
+}
+
 data class NexoFeedCursor(
     val score: Double? = null,
     val favoritePriority: Int? = null,
@@ -360,7 +376,7 @@ object PostsRepository {
         limit: Int = 20,
         offset: Int = 0
     ): NexoPostsResult {
-        return try {
+        return runNexoPostsLoad("Unable to load this profile's posts.") {
             requireUserId()
             require(memberUserId.isNotBlank()) { "Member ID is required." }
             val posts = NexoSupabase.client.postgrest.rpc(
@@ -371,12 +387,7 @@ object PostsRepository {
                     put("p_offset", offset.coerceAtLeast(0))
                 }
             ).decodeList<NexoPost>()
-            NexoPostsResult(success = true, posts = attachBackgroundStyles(posts))
-        } catch (e: Exception) {
-            NexoPostsResult(
-                success = false,
-                error = e.message ?: "Unable to load this profile's posts."
-            )
+            attachBackgroundStyles(posts)
         }
     }
 
@@ -451,7 +462,7 @@ object PostsRepository {
         limit: Int = 30,
         offset: Int = 0
     ): NexoPostsResult {
-        return try {
+        return runNexoPostsLoad("Unable to load the feed.") {
             requireUserId()
             require(scope in setOf("all", "latest", "friends", "following", "favorites")) { "Choose a valid feed." }
             val function = when (scope) {
@@ -468,9 +479,7 @@ object PostsRepository {
                         put("p_scope", if (scope == "latest") "all" else scope)
                 }
             ).decodeList<NexoPost>()
-            NexoPostsResult(success = true, posts = attachBackgroundStyles(posts))
-        } catch (e: Exception) {
-            NexoPostsResult(success = false, error = e.message ?: "Unable to load the feed.")
+            attachBackgroundStyles(posts)
         }
     }
 
@@ -911,6 +920,8 @@ object PostsRepository {
                         NexoSupabase.client.storage
                             .from(attachment.storageBucket)
                             .createSignedUrl(attachment.storagePath, expiresIn = 60.minutes)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
                     } catch (_: Exception) {
                         null
                     }
