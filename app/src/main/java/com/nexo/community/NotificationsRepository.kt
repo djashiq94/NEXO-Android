@@ -6,6 +6,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.coroutines.CancellationException
 
 @Serializable
 data class NexoNotificationItem(
@@ -55,6 +56,8 @@ object NotificationsRepository {
                 }
             ).decodeList<NexoNotificationItem>()
             NexoNotificationResult(true, rows)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoNotificationResult(
                 false,
@@ -72,6 +75,8 @@ object NotificationsRepository {
                 .rpc("nexo_notifications_get_unread_count")
                 .decodeAs<Long>()
             NexoNotificationResult(true, count)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoNotificationResult(
                 false,
@@ -99,6 +104,8 @@ object NotificationsRepository {
                 .rpc("nexo_notifications_mark_all_read")
                 .decodeAs<Int>()
             NexoNotificationResult(true, count)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoNotificationResult(
                 false,
@@ -125,6 +132,8 @@ object NotificationsRepository {
                 .rpc(function = function, parameters = parameters)
                 .decodeAs<Boolean>()
             NexoNotificationResult(true, value)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoNotificationResult(
                 false,
