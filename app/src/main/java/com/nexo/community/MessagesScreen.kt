@@ -89,6 +89,7 @@ fun MessagesScreen(
     var reportDetails by remember { mutableStateOf("") }
     var isSubmittingRequestReport by remember { mutableStateOf(false) }
     var requestReportConfirmation by remember { mutableStateOf<String?>(null) }
+    var requestReportError by remember { mutableStateOf<String?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var showArchived by remember { mutableStateOf(false) }
     var showCallHistory by remember { mutableStateOf(false) }
@@ -447,6 +448,7 @@ fun MessagesScreen(
                                         reportingRequest = request
                                         reportReason = ""
                                         reportDetails = ""
+                                        requestReportError = null
                                     }
                                 ) {
                                     Text(
@@ -649,6 +651,13 @@ fun MessagesScreen(
                         "Choose the reason that best describes the issue with this member.",
                         style = MaterialTheme.typography.bodySmall
                     )
+                    requestReportError?.let { message ->
+                        Text(
+                            message,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                     Spacer(Modifier.height(NexoSpacing.xs))
                     reasons.forEach { (value, label) ->
                         Row(
@@ -687,7 +696,7 @@ fun MessagesScreen(
                         if (reportReason.isNotBlank() && !isSubmittingRequestReport) {
                             scope.launch {
                                 isSubmittingRequestReport = true
-                                errorMessage = null
+                                requestReportError = null
                                 requestReportConfirmation = null
                                 try {
                                     val result = submitUserReport(
@@ -701,13 +710,13 @@ fun MessagesScreen(
                                         requestReportConfirmation =
                                             "Report submitted. Thank you for helping keep NEXO safe."
                                     } else {
-                                        errorMessage = result.error
+                                        requestReportError = result.error
                                             ?: "Report could not be submitted. Please try again."
                                     }
                                 } catch (cancelled: CancellationException) {
                                     throw cancelled
                                 } catch (_: Exception) {
-                                    errorMessage = "Report could not be submitted. Please try again."
+                                    requestReportError = "Report could not be submitted. Please try again."
                                 } finally {
                                     isSubmittingRequestReport = false
                                 }
