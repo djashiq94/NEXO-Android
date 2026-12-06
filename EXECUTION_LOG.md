@@ -1381,3 +1381,10 @@ Checked the latest four runs after Build #771:
 - Extracted an injectable internal loader boundary to test cancellation behavior without a live Supabase connection; page limits remain clamped to 1–500 and ordinary backend failures still return a safe user-facing error.
 - Added three JVM regression tests covering original cancellation propagation, page-limit clamping and ordinary-failure behavior.
 - **Verification:** implementation and tests are committed but have not executed because current Actions runs are failing within seconds without step output or job logs. The latest observed run before this commit was Build #1453 (run `47622918416`, source `68a959e1cca1129fb9e6993349809f40618d87cd`); this new commit will need the normal build/test verification when a runner is available.
+
+### 6 December 2026 — Notification-preference cancellation safety
+
+- Refactored the notification-preference RPC result boundary into a reusable internal request wrapper. Load, quiet-hours update and Boolean preference update now share the same cancellation-safe behavior: `CancellationException` propagates; ordinary exceptions still return sanitized fallback messages.
+- Kept existing signed-in checks, preference allowlist, timezone/time validation, RPC names and request JSON unchanged.
+- Added three JVM tests for cancellation propagation, normal failure fallback and successful result preservation.
+- **Verification:** the new tests are committed but have not executed. Actions Build #1454 (run `47622998378`) was still in progress at the time of the code update; previous latest runs had no useful step/log evidence. Do not infer a passing build/test.

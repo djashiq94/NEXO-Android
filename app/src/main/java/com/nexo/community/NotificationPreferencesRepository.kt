@@ -1,6 +1,7 @@
 package com.nexo.community
 
 import io.github.jan.supabase.postgrest.postgrest
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -32,30 +33,41 @@ data class NexoNotificationPreferencesResult(
     val error: String? = null
 )
 
+internal suspend fun executeNotificationPreferencesRequest(
+    fallbackMessage: String,
+    request: suspend () -> NexoNotificationPreferences
+): NexoNotificationPreferencesResult {
+    return try {
+        NexoNotificationPreferencesResult(
+            success = true,
+            data = request()
+        )
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        NexoNotificationPreferencesResult(
+            success = false,
+            error = nexoSafeMessagingError(error.message, fallbackMessage)
+        )
+    }
+}
+
 object NotificationPreferencesRepository {
 
     suspend fun load(): NexoNotificationPreferencesResult {
-        return try {
-            if (MessagingRepository.currentUserId().isNullOrBlank()) {
-                return NexoNotificationPreferencesResult(
-                    success = false,
-                    error = "Please sign in again."
-                )
-            }
+        if (MessagingRepository.currentUserId().isNullOrBlank()) {
+            return NexoNotificationPreferencesResult(
+                success = false,
+                error = "Please sign in again."
+            )
+        }
 
-            val preferences = NexoSupabase.client.postgrest
+        return executeNotificationPreferencesRequest(
+            "Notification preferences could not be loaded."
+        ) {
+            NexoSupabase.client.postgrest
                 .rpc("nexo_notifications_get_preferences")
                 .decodeAs<NexoNotificationPreferences>()
-
-            NexoNotificationPreferencesResult(
-                success = true,
-                data = preferences
-            )
-        } catch (e: Exception) {
-            NexoNotificationPreferencesResult(
-                success = false,
-                error = nexoSafeMessagingError(e.message, "Notification preferences could not be loaded.")
-            )
         }
     }
 
@@ -66,11 +78,12 @@ object NotificationPreferencesRepository {
         if (!timePattern.matches(start) || !timePattern.matches(end) || runCatching { ZoneId.of(timezone) }.isFailure) {
             return NexoNotificationPreferencesResult(success = false, error = "Enter valid 24-hour times and an IANA time zone such as Asia/Kolkata.")
         }
-        return try {
-            if (MessagingRepository.currentUserId().isNullOrBlank()) {
-                return NexoNotificationPreferencesResult(success = false, error = "Please sign in again.")
-            }
-            val updated = NexoSupabase.client.postgrest.rpc(
+        if (MessagingRepository.currentUserId().isNullOrBlank()) {
+            return NexoNotificationPreferencesResult(success = false, error = "Please sign in again.")
+        }
+
+        return executeNotificationPreferencesRequest("Quiet hours could not be saved.") {
+            NexoSupabase.client.postgrest.rpc(
                 function = "nexo_notifications_update_preferences",
                 parameters = buildJsonObject {
                     put("p_preferences", buildJsonObject {
@@ -81,9 +94,6 @@ object NotificationPreferencesRepository {
                     })
                 }
             ).decodeAs<NexoNotificationPreferences>()
-            NexoNotificationPreferencesResult(success = true, data = updated)
-        } catch (e: Exception) {
-            NexoNotificationPreferencesResult(success = false, error = nexoSafeMessagingError(e.message, "Quiet hours could not be saved."))
         }
     }
 
@@ -112,16 +122,17 @@ object NotificationPreferencesRepository {
                 error = "Unsupported notification preference."
             )
         }
+        if (MessagingRepository.currentUserId().isNullOrBlank()) {
+            return NexoNotificationPreferencesResult(
+                success = false,
+                error = "Please sign in again."
+            )
+        }
 
-        return try {
-            if (MessagingRepository.currentUserId().isNullOrBlank()) {
-                return NexoNotificationPreferencesResult(
-                    success = false,
-                    error = "Please sign in again."
-                )
-            }
-
-            val updated = NexoSupabase.client.postgrest
+        return executeNotificationPreferencesRequest(
+            "Your notification preference could not be saved."
+        ) {
+            NexoSupabase.client.postgrest
                 .rpc(
                     function = "nexo_notifications_update_preferences",
                     parameters = buildJsonObject {
@@ -131,16 +142,6 @@ object NotificationPreferencesRepository {
                     }
                 )
                 .decodeAs<NexoNotificationPreferences>()
-
-            NexoNotificationPreferencesResult(
-                success = true,
-                data = updated
-            )
-        } catch (e: Exception) {
-            NexoNotificationPreferencesResult(
-                success = false,
-                error = nexoSafeMessagingError(e.message, "Your notification preference could not be saved.")
-            )
         }
     }
 }
