@@ -491,6 +491,7 @@ fun launchNexoRealtimeKitMeeting(
             override fun onAudioUpdate(participant: RtkRemoteParticipant, isEnabled: Boolean) {
                 CallDiagnostics.record("remote_audio_update", "enabled=$isEnabled")
                 recordRemoteParticipantMediaSnapshot(participant, "audio_update")
+                recordAndroidAudioRouteSnapshot("remote_audio_update")
             }
 
             override fun onVideoUpdate(participant: RtkRemoteParticipant, isEnabled: Boolean) {
