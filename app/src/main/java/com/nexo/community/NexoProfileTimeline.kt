@@ -13,6 +13,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +46,7 @@ fun NexoProfileTimeline(
     currentUserIdProvider: () -> String? = { PostsRepository.currentUserId() }
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val currentUserId = remember { currentUserIdProvider() }
 
     var posts by remember(memberUserId) { mutableStateOf(emptyList<NexoPost>()) }
@@ -189,7 +191,7 @@ fun NexoProfileTimeline(
                 },
                 onComment = { body, parentCommentId, media ->
                     val result = if (media != null) {
-                        PostsRepository.addCommentWithMedia(post.postId, body, parentCommentId, media)
+                        PostsRepository.addCommentWithMedia(context, post.postId, body, parentCommentId, media)
                     } else if (parentCommentId == null) {
                         PostsRepository.addComment(post.postId, body)
                     } else {
