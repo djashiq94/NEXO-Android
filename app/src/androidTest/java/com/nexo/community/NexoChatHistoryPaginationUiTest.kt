@@ -1,6 +1,8 @@
 package com.nexo.community
 
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -54,7 +56,7 @@ class NexoChatHistoryPaginationUiTest {
         }
 
         composeRule.onNodeWithText("Loading older messages…").assertIsDisplayed()
-        composeRule.onNodeWithText("Loading older messages…").performClick()
+        composeRule.onNodeWithText("Loading older messages…").assertIsNotEnabled()
         assertEquals(0, attempts)
     }
 }
