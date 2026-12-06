@@ -251,7 +251,13 @@ fun NexoErrorState(
         modifier = modifier.fillMaxWidth().padding(NexoSpacing.md),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+        Text(
+            message,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center
+        )
         Spacer(Modifier.height(NexoSpacing.xs))
         NexoOutlinedActionButton(text = "Try again", onClick = onRetry)
     }
