@@ -1,6 +1,7 @@
 
 package com.nexo.community
 
+import kotlinx.coroutines.CancellationException
 import android.content.Context
 import android.telephony.TelephonyManager
 import androidx.compose.foundation.clickable
@@ -161,6 +162,8 @@ private suspend fun checkNexoRegistrationAvailability(
             mobileTaken = response.optBoolean("mobile_taken")
         )
 
+    } catch (cancelled: CancellationException) {
+        throw cancelled
     } catch (e: Exception) {
         AvailabilityResult(
             error = "Unable to check email and mobile availability. Check your internet connection and try again."
@@ -246,6 +249,8 @@ private fun validateDateOfBirth(
         }
 
         null
+    } catch (cancelled: CancellationException) {
+        throw cancelled
     } catch (_: Exception) {
         "Please enter a valid date of birth."
     }
@@ -374,6 +379,8 @@ fun AuthScreen(
                     PhoneNumberUtil.PhoneNumberFormat.E164
                 )
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             null
         }
@@ -529,6 +536,8 @@ fun AuthScreen(
                 birthMonth.toInt(),
                 birthDay.toInt()
             )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             showMessage("Please enter a valid date of birth.")
             return
@@ -605,6 +614,8 @@ fun AuthScreen(
                 registrationStep = 1
                 termsAndPrivacyAccepted = false
 
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 showMessage(
                     e.message ?: "Registration failed. Please try again."
@@ -641,6 +652,8 @@ fun AuthScreen(
 
                 onAuthenticated()
 
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 showMessage(
                     e.message ?: "Login failed. Check your email and password."
@@ -699,6 +712,8 @@ fun AuthScreen(
                 // Keep the email ready on the login screen.
                 loginEmail = identifier
 
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 showMessage(
                     e.message ?: "Could not request password recovery."
