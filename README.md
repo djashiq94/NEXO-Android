@@ -7,8 +7,8 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source/test implementation commit: `75b46d34439541dd1f6841fc5bb6583ba35ff218` (Chat lifecycle and typing-broadcast cancellation propagation; current build/test verification pending).
-- Latest attempted Android Actions build: Build #1275, run `47601338607`, for `75b46d34439541dd1f6841fc5bb6583ba35ff218`; failed before runner allocation (`runner_id=0`, no runner name, zero steps), so no compilation or tests ran.
+- Latest source/test implementation commit: `a880a1265759f7b025fdd454d39b457e0451b65b` (Compose regression test for inbox friend-lookup failure, false-empty prevention and retry; current build/test verification pending).
+- Latest attempted Android Actions build: Build #1282, run `47601531851`, for `a880a1265759f7b025fdd454d39b457e0451b65b`; failed before runner allocation (`runner_id=0`, no runner name, zero steps), so no compilation or tests ran. Builds #1276–#1281 for the preceding inbox/notification source changes failed at the same stage.
 - Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates comment reactions, comment media, cursor pagination, moderation and story sharing; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
 - Latest feature schema audit/documentation commit: 0f957975632955f77c80ffd1f3e178668e4da2ba
@@ -473,6 +473,8 @@ Work chronologically through these phases. Existing implementation is checked on
 - [ ] Improve optimistic message send/retry, upload resume, virtualized history, realtime reconnect and multi-device reconciliation.
   - [x] Make all 37 ordinary `Exception` boundaries in `MessagingRepository` cancellation-safe. Repository reads, writes, sends, forwarding, search, attachment/album transfers and chat settings now rethrow `CancellationException`; `sendTextMessage` records a cancelled diagnostic outcome instead of a normal send failure. Current-main build/test execution remains pending.
   - [x] Propagate `CancellationException` through the Chat screen's foreground session refresh and typing start/heartbeat/stop broadcasts. Ordinary realtime errors remain best-effort and retain their existing diagnostics.
+  - [x] Propagate cancellation through all four `NotificationsRepository` and all three `FriendsRepository` exception boundaries, plus the Messages inbox load and notification actor-photo signing effect.
+  - [x] Stop inbox loading when the required friend lookup fails instead of querying conversations with an empty list; add production-default injectable data reads and a Compose regression test for error → retry → genuine empty state. Test source exists; CI/emulator execution pending.
 - [ ] Build adaptive mini-chat dock/heads for supported large-screen/desktop surfaces without disrupting Android phone navigation.
 - [ ] Add two-account messaging/call tests for delivery, receipts, privacy, block/restrict, attachment authorization and call lifecycle.
 
