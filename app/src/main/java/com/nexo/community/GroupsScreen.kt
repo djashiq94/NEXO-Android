@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -490,7 +491,8 @@ private fun GroupManagementDialog(
     var friends by remember(group.conversation.id) { mutableStateOf<List<NexoFriendListMember>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var working by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var loadError by remember(group.conversation.id) { mutableStateOf<String?>(null) }
+    var actionError by remember(group.conversation.id) { mutableStateOf<String?>(null) }
     var avatarPath by remember(group.conversation.id) { mutableStateOf(group.conversation.avatarPath) }
     val context = LocalContext.current
 
@@ -500,7 +502,7 @@ private fun GroupManagementDialog(
         if (uri != null) {
             scope.launch {
                 working = true
-                error = null
+                actionError = null
                 try {
                     val imageBytes = prepareGroupAvatar(context, uri)
                     val uploadedPath = GroupRepository.uploadGroupAvatar(
@@ -516,7 +518,7 @@ private fun GroupManagementDialog(
                     avatarPath = uploadedPath
                     onChanged()
                 } catch (e: Exception) {
-                    error = e.message ?: "Group photo could not be uploaded."
+                    actionError = e.message ?: "Group photo could not be uploaded."
                 } finally {
                     working = false
                 }
@@ -526,16 +528,21 @@ private fun GroupManagementDialog(
 
     suspend fun reload() {
         loading = true
-        error = null
+        loadError = null
         try {
             members = GroupRepository.loadGroupMembers(group.conversation.id)
             if (isAdmin) {
                 pending = GroupRepository.loadPendingInvitations(group.conversation.id)
             }
             val friendResult = FriendsRepository.loadMyFriends(limit = 100)
-            friends = if (friendResult.success) friendResult.friends else emptyList()
+            if (!friendResult.success) {
+                throw IllegalStateException(friendResult.error ?: "Friends could not be loaded.")
+            }
+            friends = friendResult.friends
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            error = e.message ?: "Group details could not be loaded."
+            loadError = e.message ?: "Group details could not be loaded."
         } finally {
             loading = false
         }
@@ -589,7 +596,7 @@ private fun GroupManagementDialog(
                         onClick = {
                             scope.launch {
                                 working = true
-                                error = null
+                                actionError = null
                                 try {
                                     GroupRepository.updateGroupProfile(
                                         group.conversation.id,
@@ -599,7 +606,7 @@ private fun GroupManagementDialog(
                                     )
                                     onChanged()
                                 } catch (e: Exception) {
-                                    error = e.message ?: "Group details could not be saved."
+                                    actionError = e.message ?: "Group details could not be saved."
                                 } finally { working = false }
                             }
                         },
@@ -619,7 +626,7 @@ private fun GroupManagementDialog(
                                         invitePolicy = "admins_only"
                                         onChanged()
                                     } catch (e: Exception) {
-                                        error = e.message ?: "Invite settings could not be changed."
+                                        actionError = e.message ?: "Invite settings could not be changed."
                                     } finally { working = false }
                                 }
                             },
@@ -636,7 +643,7 @@ private fun GroupManagementDialog(
                                         invitePolicy = "all_members"
                                         onChanged()
                                     } catch (e: Exception) {
-                                        error = e.message ?: "Invite settings could not be changed."
+                                        actionError = e.message ?: "Invite settings could not be changed."
                                     } finally { working = false }
                                 }
                             },
@@ -650,138 +657,181 @@ private fun GroupManagementDialog(
                 }
 
                 NexoDivider()
-                Text("Members (${members.size})", fontWeight = FontWeight.SemiBold)
                 if (loading) {
                     NexoLoadingState(
-                        message = "Loading members",
+                        message = "Loading group details",
                         modifier = Modifier.height(120.dp)
                     )
-                } else if (members.isEmpty()) {
-                    Text("No member details available.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else if (loadError != null) {
+                    NexoErrorState(
+                        message = loadError.orEmpty(),
+                        onRetry = {
+                            if (!working && !loading) {
+                                scope.launch { reload() }
+                            }
+                        }
+                    )
                 } else {
-                    members.forEach { member ->
-                        val memberName = if (member.membership.userId == MessagingRepository.currentUserId()) {
-                            "You"
+                    Text("Members (${members.size})", fontWeight = FontWeight.SemiBold)
+                    if (members.isEmpty()) {
+                        Text("No member details available.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        members.forEach { member ->
+                            val memberName = if (member.membership.userId == MessagingRepository.currentUserId()) {
+                                "You"
+                            } else {
+                                listOfNotNull(member.profile?.firstName, member.profile?.lastName)
+                                    .joinToString(" ")
+                                    .ifBlank { member.profile?.username ?: "NEXO member" }
+                            }
+                            Column(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(memberName, fontWeight = FontWeight.Medium)
+                                        Text(
+                                            member.membership.memberRole.replaceFirstChar { it.uppercase() },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    if (isAdmin && member.membership.userId != MessagingRepository.currentUserId()) {
+                                        NexoTextButton(
+                                            enabled = !working,
+                                            onClick = {
+                                                scope.launch {
+                                                    working = true
+                                                    actionError = null
+                                                    try {
+                                                        val newRole = if (member.membership.memberRole == "admin") "member" else "admin"
+                                                        GroupRepository.changeMemberRole(
+                                                            group.conversation.id,
+                                                            member.membership.userId,
+                                                            newRole
+                                                        )
+                                                        reload()
+                                                        onChanged()
+                                                    } catch (e: Exception) {
+                                                        actionError = e.message ?: "Member role could not be changed."
+                                                    } finally {
+                                                        working = false
+                                                    }
+                                                }
+                                            }
+                                        ) {
+                                            Text(if (member.membership.memberRole == "admin") "Demote" else "Promote")
+                                        }
+                                        NexoTextButton(
+                                            enabled = !working,
+                                            onClick = {
+                                                scope.launch {
+                                                    working = true
+                                                    actionError = null
+                                                    try {
+                                                        GroupRepository.removeMember(
+                                                            group.conversation.id,
+                                                            member.membership.userId
+                                                        )
+                                                        reload()
+                                                        onChanged()
+                                                    } catch (e: Exception) {
+                                                        actionError = e.message ?: "Member could not be removed."
+                                                    } finally {
+                                                        working = false
+                                                    }
+                                                }
+                                            }
+                                        ) {
+                                            Text("Remove", color = MaterialTheme.colorScheme.error)
+                                        }
+                                    }
+                                }
+                                NexoDivider()
+                            }
+                        }
+                    }
+
+                    if (isAdmin || invitePolicy == "all_members") {
+                        Text("Invite friends", fontWeight = FontWeight.SemiBold)
+                        if (inviteCandidates.isEmpty()) {
+                            Text(
+                                "No friends available to invite right now.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall
+                            )
                         } else {
-                            listOfNotNull(member.profile?.firstName, member.profile?.lastName)
-                                .joinToString(" ")
-                                .ifBlank { member.profile?.username ?: "NEXO member" }
-                        }
-                        Column(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(memberName, fontWeight = FontWeight.Medium)
-                                    Text(member.membership.memberRole.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                if (isAdmin && member.membership.userId != MessagingRepository.currentUserId()) {
+                            inviteCandidates.forEach { friend ->
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    val name = listOfNotNull(friend.firstName, friend.lastName)
+                                        .joinToString(" ")
+                                        .ifBlank { friend.username ?: "NEXO member" }
+                                    Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                                     NexoTextButton(
                                         enabled = !working,
                                         onClick = {
                                             scope.launch {
                                                 working = true
-                                                error = null
+                                                actionError = null
                                                 try {
-                                                    val newRole = if (member.membership.memberRole == "admin") "member" else "admin"
-                                                    GroupRepository.changeMemberRole(group.conversation.id, member.membership.userId, newRole)
+                                                    GroupRepository.inviteMember(group.conversation.id, friend.userId)
                                                     reload()
                                                     onChanged()
                                                 } catch (e: Exception) {
-                                                    error = e.message ?: "Member role could not be changed."
-                                                } finally { working = false }
+                                                    actionError = e.message ?: "Invitation could not be sent."
+                                                } finally {
+                                                    working = false
+                                                }
                                             }
                                         }
-                                    ) { Text(if (member.membership.memberRole == "admin") "Demote" else "Promote") }
+                                    ) { Text("Invite") }
+                                }
+                            }
+                        }
+                    }
+
+                    if (isAdmin) {
+                        NexoDivider()
+                        Text("Pending invitations (${pending.size})", fontWeight = FontWeight.SemiBold)
+                        if (pending.isEmpty()) {
+                            Text(
+                                "There are no pending invitations.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        } else {
+                            pending.forEach { invitation ->
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    val friend = friends.firstOrNull { it.userId == invitation.invitedUserId }
+                                    val name = friend?.let {
+                                        listOfNotNull(it.firstName, it.lastName)
+                                            .joinToString(" ")
+                                            .ifBlank { it.username ?: "NEXO member" }
+                                    } ?: "Invited member"
+                                    Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                                     NexoTextButton(
                                         enabled = !working,
                                         onClick = {
                                             scope.launch {
                                                 working = true
-                                                error = null
+                                                actionError = null
                                                 try {
-                                                    GroupRepository.removeMember(group.conversation.id, member.membership.userId)
+                                                    GroupRepository.revokeInvitation(invitation.invitationId)
                                                     reload()
                                                     onChanged()
                                                 } catch (e: Exception) {
-                                                    error = e.message ?: "Member could not be removed."
-                                                } finally { working = false }
+                                                    actionError = e.message ?: "Invitation could not be revoked."
+                                                } finally {
+                                                    working = false
+                                                }
                                             }
                                         }
-                                    ) { Text("Remove", color = MaterialTheme.colorScheme.error) }
+                                    ) { Text("Revoke") }
                                 }
                             }
-                            NexoDivider()
                         }
                     }
                 }
 
-                if (isAdmin || invitePolicy == "all_members") {
-                    Text("Invite friends", fontWeight = FontWeight.SemiBold)
-                    if (inviteCandidates.isEmpty()) {
-                        Text("No friends available to invite right now.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                    } else {
-                        inviteCandidates.forEach { friend ->
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                val name = listOfNotNull(friend.firstName, friend.lastName).joinToString(" ").ifBlank { friend.username ?: "NEXO member" }
-                                Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                                NexoTextButton(
-                                    enabled = !working,
-                                    onClick = {
-                                        scope.launch {
-                                            working = true
-                                            error = null
-                                            try {
-                                                GroupRepository.inviteMember(group.conversation.id, friend.userId)
-                                                reload()
-                                                onChanged()
-                                            } catch (e: Exception) {
-                                                error = e.message ?: "Invitation could not be sent."
-                                            } finally { working = false }
-                                        }
-                                    }
-                                ) { Text("Invite") }
-                            }
-                        }
-                    }
-                }
-
-                if (isAdmin) {
-                    NexoDivider()
-                    Text("Pending invitations (${pending.size})", fontWeight = FontWeight.SemiBold)
-                    if (pending.isEmpty()) {
-                        Text("There are no pending invitations.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                    } else {
-                        pending.forEach { invitation ->
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                val friend = friends.firstOrNull { it.userId == invitation.invitedUserId }
-                                val name = friend?.let {
-                                    listOfNotNull(it.firstName, it.lastName).joinToString(" ").ifBlank { it.username ?: "NEXO member" }
-                                } ?: "Invited member"
-                                Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                                NexoTextButton(
-                                    enabled = !working,
-                                    onClick = {
-                                        scope.launch {
-                                            working = true
-                                            error = null
-                                            try {
-                                                GroupRepository.revokeInvitation(invitation.invitationId)
-                                                reload()
-                                                onChanged()
-                                            } catch (e: Exception) {
-                                                error = e.message ?: "Invitation could not be revoked."
-                                            } finally { working = false }
-                                        }
-                                    }
-                                ) { Text("Revoke") }
-                            }
-                        }
-                    }
-                }
-
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                if (loading) {
-                    Text("Loading group information…", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                }
+                actionError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         },
         confirmButton = {
