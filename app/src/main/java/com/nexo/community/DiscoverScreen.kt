@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -42,7 +43,13 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun DiscoverScreen(
-    onOpenMemberProfile: (String) -> Unit = {}
+    onOpenMemberProfile: (String) -> Unit = {},
+    loadIncomingRequestsPage: suspend () -> List<NexoIncomingFriendRequest> = {
+        ProfileRepository.loadIncomingFriendRequests()
+    },
+    searchMembersPage: suspend (String, Int, Int) -> NexoDiscoverResult = { search, limit, pageOffset ->
+        DiscoverRepository.searchMembers(search, limit, pageOffset)
+    }
 ) {
 
     val scope = rememberCoroutineScope()
@@ -86,7 +93,7 @@ fun DiscoverScreen(
         incomingRequestsError = null
 
         try {
-            val requests = ProfileRepository.loadIncomingFriendRequests()
+            val requests = loadIncomingRequestsPage()
             incomingRequests.clear()
             incomingRequests.addAll(requests)
         } catch (cancelled: CancellationException) {
@@ -118,10 +125,10 @@ fun DiscoverScreen(
             hasSearched = true
 
             try {
-                val result = DiscoverRepository.searchMembers(
-                    search = searchText,
-                    limit = 20,
-                    offset = if (loadMore) offset else 0
+                val result = searchMembersPage(
+                    searchText,
+                    20,
+                    if (loadMore) offset else 0
                 )
 
                 if (result.success) {
@@ -454,7 +461,7 @@ fun DiscoverScreen(
         OutlinedTextField(
             value = searchText,
             onValueChange = { searchText = it },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().testTag("discover-member-search"),
             label = {
                 Text("Search by name or username")
             },
