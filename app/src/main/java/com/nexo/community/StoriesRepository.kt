@@ -223,10 +223,18 @@ object StoriesRepository {
                     videoEdits.rotationDegrees,
                     videoEdits.cropMode
                 )
-                require(isNexoReelTrimRequired(videoEdits.durationMs, range) || crop != null) {
-                    "Choose a shorter video segment or select a crop."
+                require(videoEdits.filter in setOf("original", "monochrome", "invert")) {
+                    "Choose a supported Story video effect."
                 }
-                videoTemp = exportNexoReelClip(context, Uri.fromFile(temp), range, crop)
+                require(
+                    isNexoReelTrimRequired(videoEdits.durationMs, range) ||
+                        crop != null || videoEdits.filter != "original"
+                ) {
+                    "Choose a shorter video segment, crop or effect."
+                }
+                videoTemp = exportNexoReelClip(
+                    context, Uri.fromFile(temp), range, crop, videoEdits.filter
+                )
                 require(videoTemp!!.isFile && videoTemp!!.length() in 1..MAX_MEDIA_BYTES.toLong()) {
                     "The trimmed Story video must be between 1 byte and 25 MB."
                 }
