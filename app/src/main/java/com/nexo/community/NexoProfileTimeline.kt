@@ -54,8 +54,9 @@ fun NexoProfileTimeline(
     var isLoading by remember(memberUserId) { mutableStateOf(false) }
     var isLoadingMore by remember(memberUserId) { mutableStateOf(false) }
     var hasMore by remember(memberUserId) { mutableStateOf(true) }
-    var errorMessage by remember(memberUserId) { mutableStateOf<String?>(null) }
-    var retryRefresh by remember(memberUserId) { mutableStateOf(true) }
+    var loadErrorMessage by remember(memberUserId) { mutableStateOf<String?>(null) }
+    var loadMoreError by remember(memberUserId) { mutableStateOf<String?>(null) }
+    var actionErrorMessage by remember(memberUserId) { mutableStateOf<String?>(null) }
 
     suspend fun loadPosts(refresh: Boolean) {
         if (isLoading || isLoadingMore) return
@@ -63,13 +64,13 @@ fun NexoProfileTimeline(
 
         if (refresh) {
             isLoading = true
-            errorMessage = null
+            loadErrorMessage = null
+            loadMoreError = null
         } else {
             isLoadingMore = true
-            errorMessage = null
+            loadMoreError = null
         }
 
-        retryRefresh = refresh
         try {
             val offset = if (refresh) 0 else posts.size
             val result = loadMemberPostsPage(memberUserId, 20, offset)
@@ -79,15 +80,17 @@ fun NexoProfileTimeline(
                 val page = result.posts.map { it.copy(isPinned = it.postId == pinnedPostId) }
                 posts = if (refresh) page else (posts + page).distinctBy { it.postId }
                 hasMore = page.size == 20
-                errorMessage = null
+                if (refresh) loadErrorMessage = null else loadMoreError = null
             } else {
-                errorMessage = result.error ?: "Posts could not be loaded."
+                val message = result.error ?: "Posts could not be loaded."
+                if (refresh) loadErrorMessage = message else loadMoreError = message
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            errorMessage = error.message?.takeIf { it.isNotBlank() }
+            val message = error.message?.takeIf { it.isNotBlank() }
                 ?: "Posts could not be loaded. Please try again."
+            if (refresh) loadErrorMessage = message else loadMoreError = message
         } finally {
             isLoading = false
             isLoadingMore = false
@@ -130,7 +133,7 @@ fun NexoProfileTimeline(
             NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                 NexoLoadingState(message = "Loading posts…")
             }
-        } else if (posts.isEmpty() && errorMessage == null) {
+        } else if (posts.isEmpty() && loadErrorMessage == null) {
             NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(22.dp),
@@ -155,14 +158,26 @@ fun NexoProfileTimeline(
             }
         }
 
-        errorMessage?.let { message ->
+        loadErrorMessage?.let { message ->
             NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                 NexoErrorState(
                     message = message,
-                    onRetry = { scope.launch { loadPosts(refresh = retryRefresh) } },
+                    onRetry = {
+                        if (!isLoading && !isLoadingMore) {
+                            scope.launch { loadPosts(refresh = true) }
+                        }
+                    },
                     modifier = Modifier.padding(NexoSpacing.sm)
                 )
             }
+        }
+        actionErrorMessage?.let { message ->
+            Text(
+                message,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = NexoSpacing.xs),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
+            )
         }
 
         posts.forEach { post ->
@@ -184,7 +199,7 @@ fun NexoProfileTimeline(
                                 } else item
                             }
                         } else {
-                            errorMessage = result.exceptionOrNull()?.message
+                            actionErrorMessage = result.exceptionOrNull()?.message
                                 ?: "Your reaction could not be updated."
                         }
                     }
@@ -226,7 +241,7 @@ fun NexoProfileTimeline(
                         if (result.getOrDefault(false)) {
                             posts = posts.filterNot { it.postId == post.postId }
                         } else {
-                            errorMessage = result.exceptionOrNull()?.message
+                            actionErrorMessage = result.exceptionOrNull()?.message
                                 ?: "The post could not be deleted."
                         }
                     }
@@ -245,7 +260,7 @@ fun NexoProfileTimeline(
                                 .sortedByDescending { it.isPinned }
                             loadPosts(refresh = true)
                         } else {
-                            errorMessage = result.exceptionOrNull()?.message
+                            actionErrorMessage = result.exceptionOrNull()?.message
                                 ?: "The profile pin could not be updated."
                         }
                     }
@@ -253,7 +268,19 @@ fun NexoProfileTimeline(
             )
         }
 
-        if (hasMore && posts.isNotEmpty()) {
+        if (loadMoreError != null && posts.isNotEmpty()) {
+            NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                NexoErrorState(
+                    message = loadMoreError.orEmpty(),
+                    onRetry = {
+                        if (!isLoading && !isLoadingMore) {
+                            scope.launch { loadPosts(refresh = false) }
+                        }
+                    },
+                    modifier = Modifier.padding(NexoSpacing.sm)
+                )
+            }
+        } else if (hasMore && posts.isNotEmpty()) {
             NexoPrimaryButton(
                 text = if (isLoadingMore) "Loading…" else "Load more posts",
                 onClick = { scope.launch { loadPosts(refresh = false) } },
