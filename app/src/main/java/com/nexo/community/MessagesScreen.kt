@@ -33,7 +33,31 @@ import kotlinx.coroutines.launch
 fun MessagesScreen(
     openConversationId: String? = null,
     onNotificationConversationHandled: () -> Unit = {},
-    onOpenConversation: (NexoConversationSummary) -> Unit
+    onOpenConversation: (NexoConversationSummary) -> Unit,
+    loadFriendsPage: suspend (Int) -> NexoFriendsResult = { limit ->
+        FriendsRepository.loadMyFriends(limit = limit)
+    },
+    loadUnreadCountsPage: suspend () -> NexoMessagingResult<List<NexoUnreadCountRow>> = {
+        MessagingRepository.loadUnreadCounts()
+    },
+    loadConversationsPage: suspend (
+        List<NexoFriendListMember>,
+        List<NexoUnreadCountRow>,
+        Int,
+        Int,
+        Boolean
+    ) -> NexoMessagingResult<List<NexoConversationSummary>> = { friends, unreadCounts, limit, offset, archived ->
+        MessagingRepository.loadMyConversations(
+            friends = friends,
+            unreadCounts = unreadCounts,
+            limit = limit,
+            offset = offset,
+            includeArchived = archived
+        )
+    },
+    loadRequestsPage: suspend () -> NexoMessagingResult<List<NexoMessageRequestRow>> = {
+        MessagingRepository.loadMyMessageRequests()
+    }
 ) {
     val conversations = remember { mutableStateListOf<NexoConversationSummary>() }
     val requests = remember { mutableStateListOf<NexoMessageRequestRow>() }
@@ -62,24 +86,24 @@ fun MessagesScreen(
 
         val pageOffset = if (reset) 0 else nextOffset
         try {
-            val friendsResult = FriendsRepository.loadMyFriends(limit = 100)
+            val friendsResult = loadFriendsPage(100)
             if (!friendsResult.success) {
                 errorMessage = friendsResult.error ?: "Unable to load conversations. Please try again."
                 return
             }
-            val unreadResult = MessagingRepository.loadUnreadCounts()
-            val result = MessagingRepository.loadMyConversations(
-                friends = friendsResult.friends,
-                unreadCounts = unreadResult.data.orEmpty(),
-                limit = pageSize,
-                offset = pageOffset,
-                includeArchived = showArchived
+            val unreadResult = loadUnreadCountsPage()
+            val result = loadConversationsPage(
+                friendsResult.friends,
+                unreadResult.data.orEmpty(),
+                pageSize,
+                pageOffset,
+                showArchived
             )
 
             if (result.success) {
                 val page = result.data.orEmpty()
                 if (reset && !showArchived) {
-                    val requestsResult = MessagingRepository.loadMyMessageRequests()
+                    val requestsResult = loadRequestsPage()
                     if (requestsResult.success) {
                         requests.clear()
                         requests.addAll(requestsResult.data.orEmpty())
