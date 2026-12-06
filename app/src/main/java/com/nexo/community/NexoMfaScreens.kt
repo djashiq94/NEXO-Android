@@ -1,5 +1,6 @@
 package com.nexo.community
 
+import kotlinx.coroutines.CancellationException
 import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.Image
@@ -100,6 +101,8 @@ fun NexoMfaSettingsSection() {
                 challengeId = challenge.id
             )
             verificationCode = ""
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             error = e.message ?: "Could not start authenticator setup."
         } finally {
@@ -112,6 +115,8 @@ fun NexoMfaSettingsSection() {
         error = null
         try {
             refreshFactors()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             error = e.message ?: "Could not load your authenticator settings."
             loading = false
@@ -264,6 +269,8 @@ fun NexoMfaSettingsSection() {
                                     setup = null
                                     verificationCode = ""
                                     refreshFactors()
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
                                 } catch (e: Exception) {
                                     error = e.message ?: "The authenticator code could not be verified."
                                 } finally {
@@ -283,6 +290,8 @@ fun NexoMfaSettingsSection() {
                                     NexoSupabase.client.auth.mfa.unenroll(enrollment.factorId)
                                     setup = null
                                     refreshFactors()
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
                                 } catch (e: Exception) {
                                     error = e.message ?: "Could not cancel authenticator setup."
                                 } finally {
@@ -323,6 +332,8 @@ fun NexoMfaSettingsSection() {
                                 factorToRemove = null
                                 setup = null
                                 refreshFactors()
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
                             } catch (e: Exception) {
                                 error = e.message ?: "Could not remove this authenticator."
                             } finally {
@@ -404,6 +415,8 @@ fun NexoMfaChallengeScreen(
                             code = code
                         )
                         onVerified()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
                     } catch (e: Exception) {
                         error = e.message ?: "The code could not be verified. Check it and try again."
                         code = ""
@@ -470,6 +483,8 @@ fun NexoDeviceSecuritySection() {
         error = null
         try {
             refresh()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             error = e.message ?: "Could not load device security information."
             loading = false
@@ -617,6 +632,8 @@ fun NexoDeviceSecuritySection() {
                                     try {
                                         NexoSecurityRepository.markSecurityEventRead(event.eventId)
                                         events = NexoSecurityRepository.loadSecurityEvents()
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
                                     } catch (e: Exception) {
                                         error = e.message ?: "Could not update this alert."
                                     }
@@ -637,6 +654,8 @@ fun NexoDeviceSecuritySection() {
                         error = null
                         try {
                             refresh()
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
                         } catch (e: Exception) {
                             error = e.message ?: "Could not refresh device security information."
                             loading = false
@@ -670,6 +689,8 @@ fun NexoDeviceSecuritySection() {
                                 sessionToRevoke = null
                                 refresh()
                                 message = "The selected login session was revoked."
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
                             } catch (e: Exception) {
                                 error = e.message ?: "Could not revoke that session."
                             } finally {
@@ -707,6 +728,8 @@ fun NexoDeviceSecuritySection() {
                                 deviceToRemove = null
                                 refresh()
                                 message = "Push notifications were disabled for that device."
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
                             } catch (e: Exception) {
                                 error = e.message ?: "Could not remove that device."
                             } finally {
@@ -746,6 +769,8 @@ fun NexoDeviceSecuritySection() {
                                 } else {
                                     "Other login sessions were revoked, but some push-device registrations could not be disabled. Review the device list."
                                 }
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
                             } catch (e: Exception) {
                                 error = e.message ?: "Could not revoke other sessions."
                             } finally {
