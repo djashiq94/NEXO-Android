@@ -1410,3 +1410,8 @@ Checked the latest four runs after Build #771:
 - Added `discardNexoPostDraftAfterFailure`, which runs post-draft cleanup in `NonCancellable` and attaches any cleanup failure as suppressed to the original error/cancellation. The attachment upload/publish flow uses it before rethrowing.
 - Added JVM coverage for rollback after parent coroutine cancellation and for preserving the original cancellation when cleanup itself fails.
 - **Verification:** source and regression tests are committed, not executed. Latest observed prior Actions run #1457 (run `47623396277`, source `70fd0a570fe09201d0ff7c22e8e183598607f790`) failed within seconds without usable step/log evidence.
+
+### 6 December 2026 — Current-main status reconciliation
+
+- Updated the single-source-of-truth README to point at the latest source commit `9417e3fcf817bb451f4b504923299a5ff87ef246` and the actual latest Android Actions Build #1458 (run `47623570050`).
+- Build #1458 completed as failure; its `build` job returned `steps=null`. This provides no compiler/test output. The cause remains unresolved and no test/build success is inferred.
