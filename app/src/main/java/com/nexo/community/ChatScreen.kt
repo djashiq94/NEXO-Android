@@ -932,8 +932,13 @@ fun ChatScreen(
             incomingCall = CallRepository.loadIncomingCall(conversationId)
         }
         if (appInForeground && !isCallUiActive) {
-            runCatching { NexoSupabase.client.auth.refreshCurrentSession() }
-                .onFailure { NexoDiagnostics.record("call_auth_refresh_failed", "source=call_screen_open", it) }
+            try {
+                NexoSupabase.client.auth.refreshCurrentSession()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                NexoDiagnostics.record("call_auth_refresh_failed", "source=call_screen_open", error)
+            }
             refreshIncomingCall()
         }
         val channel = NexoSupabase.client.channel("nexo:call-invites:$userId:$conversationId")
