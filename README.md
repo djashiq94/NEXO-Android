@@ -7,7 +7,7 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source implementation commit: `6bf5470e095cde27937f84a0e763d66f7afc232a` (seven sequential Kotlin compile-fix commits for RealtimeKit diagnostics, chat draft idempotency, missing Compose imports and profile comment-media context; fresh build/test verification pending).
+- Latest source implementation commit: `6b71657f37c06c244e893a566abe3f420c5865bb` (fixed the Reel attachment upload call to pass its required Android Context; fresh build/test verification pending).
 - Latest attempted Android Actions build: Build #1303, run `47603449672`, for `81b887cbbf606eb10be0009700849c9d6bf366a5`; failed before runner allocation (`runner_id=0`, no runner name, zero steps), so no compilation or tests ran. The preceding call-history and screen-share diagnostic commits also remain uncompiled in current CI.
 - Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates comment reactions, comment media, cursor pagination, moderation and story sharing; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
@@ -1121,3 +1121,11 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 - Build #1254 / run `47553604274` was triggered by chat media loading/retry source commit `194d73520c495a8b3eb18d213ec5d41104e7b93f`.
 - Both build jobs failed before runner allocation. Their job records report `runner_id=0`, an empty runner name and zero steps.
 - Neither change reached checkout, Gradle, Kotlin compilation, JVM/Compose tests or APK assembly. These results indicate the continuing hosted-runner allocation blocker, not a source-code compilation result.
+
+
+### 6 December 2026 — Reel creator compile correction
+
+- The owner-reported Codespaces build at source commit `639f527a3434074bbc2f70267dcdf60bc4dfe5de` passed the earlier image-viewer semantics compilation point and then failed at `NexoReelCreator.kt:274`: `PostsRepository.uploadPostAttachment` requires an Android `Context` argument.
+- Passed the composable's existing `LocalContext.current` value into the upload call. The selected video reading, media validation, upload flow, draft cleanup, publish behavior and UI state are unchanged.
+- Source commit: `6b71657f37c06c244e893a566abe3f420c5865bb`.
+- **Verification:** this is a source-level correction only. Re-run `bash ci/build-apk-codespaces.sh` on current `main`; JVM tests, Compose tests and APK assembly remain unverified until a fresh successful log is available.
