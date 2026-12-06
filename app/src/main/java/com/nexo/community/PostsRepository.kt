@@ -285,6 +285,22 @@ private suspend fun uploadNexoMediaResumable(
     }
 }
 
+internal suspend fun discardNexoPostDraftAfterFailure(
+    postId: String,
+    originalFailure: Throwable,
+    discardDraft: suspend (String) -> Unit
+) {
+    withContext(NonCancellable) {
+        try {
+            discardDraft(postId)
+        } catch (cleanupError: Exception) {
+            if (cleanupError !== originalFailure) {
+                originalFailure.addSuppressed(cleanupError)
+            }
+        }
+    }
+}
+
 object PostsRepository {
 
     /**

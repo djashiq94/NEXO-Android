@@ -257,20 +257,30 @@ fun LiveFeedScreen(
         try {
             stories = StoriesRepository.loadFeed()
             storiesError = null
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             storiesError = e.message ?: "Stories could not be loaded."
         } finally {
             storiesLoading = false
         }
         friendsLoading = true
-        val result = FriendsRepository.loadMyFriends(limit = 20, offset = 0)
-        if (result.success) {
-            friends = result.friends
-            friendsError = null
-        } else {
-            friendsError = result.error ?: "Friends could not be loaded."
+        try {
+            val result = FriendsRepository.loadMyFriends(limit = 20, offset = 0)
+            if (result.success) {
+                friends = result.friends
+                friendsError = null
+            } else {
+                friendsError = result.error ?: "Friends could not be loaded."
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (exception: Exception) {
+            friendsError = exception.message?.takeIf { it.isNotBlank() }
+                ?: "Friends could not be loaded."
+        } finally {
+            friendsLoading = false
         }
-        friendsLoading = false
     }
 
     // Resolve notification targets with the server's existing visibility rule,
@@ -329,6 +339,8 @@ fun LiveFeedScreen(
                 try {
                     friendPhotoUrls[friend.userId] =
                         ProfileRepository.getOtherMemberPhotoSignedUrl(friend.userId, path)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (_: Exception) {
                     // Fall back to initials if a private image is unavailable.
                 }
@@ -519,7 +531,9 @@ fun LiveFeedScreen(
                                                 val published = PostsRepository.publishPostDraft(postId).getOrThrow()
                                                 check(published) { "Your post could not be published." }
                                             } catch (uploadError: Exception) {
-                                                PostsRepository.discardPostDraft(postId)
+                                                discardNexoPostDraftAfterFailure(postId, uploadError) {
+                                                    PostsRepository.discardPostDraft(it).getOrThrow()
+                                                }
                                                 throw uploadError
                                             }
                                         }
@@ -527,6 +541,8 @@ fun LiveFeedScreen(
                                         backgroundStyle = null
                                         selectedMediaUris = emptyList()
                                         refresh()
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
                                     } catch (e: Exception) {
                                         error = e.message ?: "Your post could not be published."
                                     } finally {
@@ -843,6 +859,8 @@ fun LiveFeedScreen(
                             try {
                                 stories = StoriesRepository.loadFeed()
                                 storiesError = null
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
                             } catch (exception: Exception) {
                                 storiesError = exception.message ?: "Stories could not be refreshed."
                             }
@@ -1543,6 +1561,8 @@ fun LivePostCard(
                                         shareError = conversationsResult.error ?: "Conversations could not be loaded."
                                     }
                                 }
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
                             } catch (_: Exception) {
                                 shareError = "Conversations could not be loaded. Please try again."
                             } finally {

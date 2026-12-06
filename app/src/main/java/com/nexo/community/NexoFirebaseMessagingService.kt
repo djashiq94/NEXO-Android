@@ -17,6 +17,7 @@ import com.google.firebase.messaging.RemoteMessage
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.SignOutScope
 import io.github.jan.supabase.postgrest.postgrest
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -207,6 +208,8 @@ object NexoPushManager {
                         else put("p_keep_device_id", keepDeviceId)
                     }
                 ).decodeAs<Boolean>()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 android.util.Log.e("NEXO_SECURITY", "Other sessions were revoked, but push-device cleanup failed.", e)
                 false
@@ -286,6 +289,8 @@ object NexoPushManager {
             if (!removed) return false
             preferences.edit().remove(NEXO_DEVICE_ID_KEY).apply()
             true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             android.util.Log.e("NEXO_PUSH", "Could not unregister this device before sign-out or account switch.", e)
             false
@@ -343,6 +348,8 @@ object NexoPushManager {
                         .putString(NEXO_DEVICE_ID_KEY, deviceId)
                         .apply()
                     NexoDiagnostics.record("push_device_registration_succeeded", "platform=android; registration_id_saved=true")
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (e: Exception) {
                     NexoDiagnostics.record("push_device_registration_failed", "reason=${e::class.simpleName}")
                     android.util.Log.e(

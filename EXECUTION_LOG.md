@@ -1402,3 +1402,11 @@ Checked the latest four runs after Build #771:
 - Preserved cancellation through the main authenticated-session MFA gate, background presence shutdown, logout presence cleanup, logout request handling and recovery-password update.
 - Moved notification-badge Realtime channel removal into `NonCancellable` cleanup so an effect cancellation does not skip best-effort channel removal or get replaced by a cleanup cancellation.
 - **Verification:** these source edits are committed but current-main build/tests remain unverified. Build #1456 (run `47623224447`, source `f5334fd184585eeaa8bfcf1bc0351f69f7c6b75d`) failed within seconds without usable build logs. No device acceptance is claimed.
+
+### 6 December 2026 — Feed/push cancellation and post-draft rollback safety
+
+- Preserved coroutine cancellation in the push-device deactivation, current-device unregister and FCM device-registration RPC boundaries; ordinary cleanup failures retain their existing safe/logged behavior.
+- Made Home's story and friends initial loads, private friend-photo URL hydration, story refresh after sharing and post-share destination discovery cancellation-first. Friends loading now resets in `finally` even when a request throws.
+- Added `discardNexoPostDraftAfterFailure`, which runs post-draft cleanup in `NonCancellable` and attaches any cleanup failure as suppressed to the original error/cancellation. The attachment upload/publish flow uses it before rethrowing.
+- Added JVM coverage for rollback after parent coroutine cancellation and for preserving the original cancellation when cleanup itself fails.
+- **Verification:** source and regression tests are committed, not executed. Latest observed prior Actions run #1457 (run `47623396277`, source `70fd0a570fe09201d0ff7c22e8e183598607f790`) failed within seconds without usable step/log evidence.
