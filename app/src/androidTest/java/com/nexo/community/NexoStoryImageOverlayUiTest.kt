@@ -35,7 +35,11 @@ class NexoStoryImageOverlayUiTest {
                     overlayText = text,
                     onOverlayTextChange = { text = it },
                     selectedSticker = sticker,
-                    onStickerChange = { sticker = it }
+                    onStickerChange = { sticker = it },
+                    rotationDegrees = 0,
+                    onRotate = {},
+                    cropMode = "original",
+                    onCropModeChange = {}
                 )
             }
         }
@@ -47,6 +51,27 @@ class NexoStoryImageOverlayUiTest {
         }
         composeRule.onNodeWithText("🎉").assertIsSelected()
         composeRule.onNodeWithText("🎉 A good day").assertIsDisplayed()
+    }
+
+    @Test
+    fun photoRotationAndSquareCropChangeOutputDimensions() {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val source = File(context.cacheDir, "nexo-story-crop-source.png")
+        val output = File(context.cacheDir, "nexo-story-crop-output.jpg")
+        val original = Bitmap.createBitmap(320, 480, Bitmap.Config.ARGB_8888)
+        original.eraseColor(Color.rgb(30, 80, 120))
+        FileOutputStream(source).use { stream ->
+            assertTrue(original.compress(Bitmap.CompressFormat.PNG, 100, stream))
+        }
+        original.recycle()
+
+        renderNexoStoryImageOverlay(source, output, null, rotationDegrees = 90, cropMode = "square")
+        val decoded = BitmapFactory.decodeFile(output.absolutePath)
+        assertEquals(320, decoded.width)
+        assertEquals(320, decoded.height)
+        decoded.recycle()
+        source.delete()
+        output.delete()
     }
 
     @Test

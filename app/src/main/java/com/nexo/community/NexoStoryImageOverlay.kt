@@ -3,13 +3,21 @@ package com.nexo.community
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import java.io.File
 import java.io.FileOutputStream
+import kotlin.math.roundToInt
 
 private val NEXO_STORY_STICKERS = setOf("✨", "🎉", "❤️", "🌈", "🔥", "😂")
+
+internal data class NexoStoryPhotoEdits(
+    val overlayContent: String?,
+    val rotationDegrees: Int,
+    val cropMode: String
+)
 
 internal fun buildNexoStoryOverlayContent(text: String, sticker: String?): String? {
     val safeSticker = sticker?.takeIf { it in NEXO_STORY_STICKERS }
@@ -19,12 +27,42 @@ internal fun buildNexoStoryOverlayContent(text: String, sticker: String?): Strin
         .takeIf { it.isNotBlank() }
 }
 
+internal fun buildNexoStoryPhotoEdits(
+    text: String,
+    sticker: String?,
+    rotationDegrees: Int,
+    cropMode: String
+): NexoStoryPhotoEdits? {
+    require(rotationDegrees in setOf(0, 90, 180, 270)) { "Choose a valid photo rotation." }
+    nexoStoryCropAspectRatio(cropMode)
+    val overlay = buildNexoStoryOverlayContent(text, sticker)
+    return if (overlay == null && rotationDegrees == 0 && cropMode == "original") {
+        null
+    } else {
+        NexoStoryPhotoEdits(overlay, rotationDegrees, cropMode)
+    }
+}
+
+internal fun nexoStoryCropAspectRatio(cropMode: String): Float? = when (cropMode) {
+    "original" -> null
+    "square" -> 1f
+    "portrait" -> 9f / 16f
+    "landscape" -> 16f / 9f
+    else -> throw IllegalArgumentException("Choose a supported photo crop.")
+}
+
 internal fun renderNexoStoryImageOverlay(
     sourceFile: File,
     outputFile: File,
-    overlayContent: String
+    overlayContent: String?,
+    rotationDegrees: Int = 0,
+    cropMode: String = "original"
 ) {
-    require(overlayContent.isNotBlank()) { "Add overlay text or choose a sticker." }
+    require(rotationDegrees in setOf(0, 90, 180, 270)) { "Choose a valid photo rotation." }
+    val cropRatio = nexoStoryCropAspectRatio(cropMode)
+    require(overlayContent == null || overlayContent.isNotBlank()) {
+        "Add overlay text or choose a sticker."
+    }
     require(sourceFile.isFile && sourceFile.length() > 0L) { "The selected photo is unavailable." }
 
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -45,51 +83,40 @@ internal fun renderNexoStoryImageOverlay(
     }
     if (bitmap !== decoded) decoded.recycle()
 
+    var workingBitmap = bitmap
     try {
-        val canvas = Canvas(bitmap)
-        val scale = (bitmap.width / 1080f).coerceAtLeast(0.75f)
-        val padding = 28f * scale
-        val margin = bitmap.width * 0.055f
-        val maxTextWidth = (bitmap.width - margin * 2f - padding * 2f).coerceAtLeast(80f)
-        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.WHITE
-            textSize = (bitmap.width * 0.052f).coerceIn(30f, 72f)
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            setShadowLayer(3f * scale, 0f, 2f * scale, android.graphics.Color.BLACK)
-        }
-        val lines = wrapStoryOverlayLines(overlayContent, textPaint, maxTextWidth)
-        val visibleLines = lines.take(4).toMutableList()
-        if (lines.size > 4 && visibleLines.isNotEmpty()) {
-            var last = visibleLines.last()
-            while (last.isNotEmpty() && textPaint.measureText("$last…") > maxTextWidth) {
-                last = last.dropLast(1)
-            }
-            visibleLines[visibleLines.lastIndex] = "$last…"
+        if (rotationDegrees != 0) {
+            val rotated = Bitmap.createBitmap(
+                workingBitmap, 0, 0, workingBitmap.width, workingBitmap.height,
+                Matrix().apply { postRotate(rotationDegrees.toFloat()) }, true
+            )
+            if (rotated !== workingBitmap && workingBitmap !== bitmap) workingBitmap.recycle()
+            workingBitmap = rotated
         }
 
-        val lineHeight = textPaint.fontMetrics.run { descent - ascent } * 1.08f
-        val boxWidth = (visibleLines.maxOfOrNull(textPaint::measureText) ?: 0f) + padding * 2f
-        val boxHeight = lineHeight * visibleLines.size + padding * 2f
-        val left = ((bitmap.width - boxWidth) / 2f).coerceAtLeast(margin)
-        val top = (bitmap.height - margin - boxHeight).coerceAtLeast(margin)
-        val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.argb(176, 8, 13, 25)
-            style = Paint.Style.FILL
+        if (cropRatio != null) {
+            val currentRatio = workingBitmap.width.toFloat() / workingBitmap.height.toFloat()
+            val cropWidth: Int
+            val cropHeight: Int
+            if (currentRatio > cropRatio) {
+                cropHeight = workingBitmap.height
+                cropWidth = (cropHeight * cropRatio).roundToInt().coerceIn(1, workingBitmap.width)
+            } else {
+                cropWidth = workingBitmap.width
+                cropHeight = (cropWidth / cropRatio).roundToInt().coerceIn(1, workingBitmap.height)
+            }
+            val cropLeft = (workingBitmap.width - cropWidth) / 2
+            val cropTop = (workingBitmap.height - cropHeight) / 2
+            val cropped = Bitmap.createBitmap(workingBitmap, cropLeft, cropTop, cropWidth, cropHeight)
+            if (cropped !== workingBitmap && workingBitmap !== bitmap) workingBitmap.recycle()
+            workingBitmap = cropped
         }
-        canvas.drawRoundRect(
-            RectF(left, top, left + boxWidth, top + boxHeight),
-            24f * scale,
-            24f * scale,
-            backgroundPaint
-        )
-        val firstBaseline = top + padding - textPaint.fontMetrics.ascent
-        visibleLines.forEachIndexed { index, line ->
-            canvas.drawText(line, left + padding, firstBaseline + index * lineHeight, textPaint)
-        }
+
+        if (overlayContent != null) drawStoryTextOverlay(workingBitmap, overlayContent)
 
         outputFile.parentFile?.mkdirs()
         FileOutputStream(outputFile).use { output ->
-            check(bitmap.compress(Bitmap.CompressFormat.JPEG, 92, output)) {
+            check(workingBitmap.compress(Bitmap.CompressFormat.JPEG, 92, output)) {
                 "The edited Story photo could not be saved."
             }
             output.flush()
@@ -98,7 +125,48 @@ internal fun renderNexoStoryImageOverlay(
             "The edited Story photo must be 25 MB or smaller."
         }
     } finally {
+        if (workingBitmap !== bitmap) workingBitmap.recycle()
         bitmap.recycle()
+    }
+}
+
+private fun drawStoryTextOverlay(bitmap: Bitmap, overlayContent: String) {
+    val canvas = Canvas(bitmap)
+    val scale = (bitmap.width / 1080f).coerceAtLeast(0.75f)
+    val padding = 28f * scale
+    val margin = bitmap.width * 0.055f
+    val maxTextWidth = (bitmap.width - margin * 2f - padding * 2f).coerceAtLeast(80f)
+    val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+        textSize = (bitmap.width * 0.052f).coerceIn(30f, 72f)
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        setShadowLayer(3f * scale, 0f, 2f * scale, android.graphics.Color.BLACK)
+    }
+    val lines = wrapStoryOverlayLines(overlayContent, textPaint, maxTextWidth)
+    val visibleLines = lines.take(4).toMutableList()
+    if (lines.size > 4 && visibleLines.isNotEmpty()) {
+        var last = visibleLines.last()
+        while (last.isNotEmpty() && textPaint.measureText("$last…") > maxTextWidth) {
+            last = last.dropLast(1)
+        }
+        visibleLines[visibleLines.lastIndex] = "$last…"
+    }
+    val lineHeight = textPaint.fontMetrics.run { descent - ascent } * 1.08f
+    val boxWidth = (visibleLines.maxOfOrNull(textPaint::measureText) ?: 0f) + padding * 2f
+    val boxHeight = lineHeight * visibleLines.size + padding * 2f
+    val left = ((bitmap.width - boxWidth) / 2f).coerceAtLeast(margin)
+    val top = (bitmap.height - margin - boxHeight).coerceAtLeast(margin)
+    val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.argb(176, 8, 13, 25)
+        style = Paint.Style.FILL
+    }
+    canvas.drawRoundRect(
+        RectF(left, top, left + boxWidth, top + boxHeight),
+        24f * scale, 24f * scale, backgroundPaint
+    )
+    val firstBaseline = top + padding - textPaint.fontMetrics.ascent
+    visibleLines.forEachIndexed { index, line ->
+        canvas.drawText(line, left + padding, firstBaseline + index * lineHeight, textPaint)
     }
 }
 

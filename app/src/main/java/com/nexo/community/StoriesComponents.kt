@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -291,7 +292,11 @@ internal fun NexoStoryOverlayEditor(
     overlayText: String,
     onOverlayTextChange: (String) -> Unit,
     selectedSticker: String?,
-    onStickerChange: (String?) -> Unit
+    onStickerChange: (String?) -> Unit,
+    rotationDegrees: Int,
+    onRotate: () -> Unit,
+    cropMode: String,
+    onCropModeChange: (String) -> Unit
 ) {
     val overlayContent = buildNexoStoryOverlayContent(overlayText, selectedSticker)
     Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
@@ -306,7 +311,16 @@ internal fun NexoStoryOverlayEditor(
             maxLines = 3,
             supportingText = { Text("${overlayText.length}/160") }
         )
-        Text("Sticker", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Sticker", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            NexoTextButton(onClick = onRotate) {
+                Text("Rotate 90° · $rotationDegrees°")
+            }
+        }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
             item {
                 FilterChip(
@@ -323,6 +337,23 @@ internal fun NexoStoryOverlayEditor(
                 )
             }
         }
+        Text("Crop", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
+            listOf(
+                "original" to "Original",
+                "square" to "Square",
+                "portrait" to "Portrait 9:16",
+                "landscape" to "Landscape 16:9"
+            ).forEach { (value, label) ->
+                item {
+                    FilterChip(
+                        selected = cropMode == value,
+                        onClick = { onCropModeChange(value) },
+                        label = { Text(label) }
+                    )
+                }
+            }
+        }
         Box(
             modifier = Modifier.fillMaxWidth().height(160.dp)
                 .clip(RoundedCornerShape(14.dp))
@@ -331,7 +362,7 @@ internal fun NexoStoryOverlayEditor(
             AsyncImage(
                 model = mediaUri,
                 contentDescription = "Story photo preview",
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = rotationDegrees.toFloat() },
                 contentScale = ContentScale.Crop
             )
             if (overlayContent != null) {
@@ -361,13 +392,15 @@ internal fun NexoStoryOverlayEditor(
 @Composable
 fun NexoStoryCreateDialog(
     onDismiss: () -> Unit,
-    onSubmit: suspend (Uri?, String, String, String?) -> Unit
+    onSubmit: suspend (Uri?, String, String, NexoStoryPhotoEdits?) -> Unit
 ) {
     val context = LocalContext.current
     var caption by remember { mutableStateOf("") }
     var selectedMedia by remember { mutableStateOf<Uri?>(null) }
     var overlayText by remember { mutableStateOf("") }
     var selectedSticker by remember { mutableStateOf<String?>(null) }
+    var rotationDegrees by remember { mutableIntStateOf(0) }
+    var cropMode by remember { mutableStateOf("original") }
     var visibility by remember { mutableStateOf("friends") }
     var audienceExpanded by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
@@ -384,6 +417,8 @@ fun NexoStoryCreateDialog(
         if (!isImage) {
             overlayText = ""
             selectedSticker = null
+            rotationDegrees = 0
+            cropMode = "original"
         }
         error = null
     }
@@ -427,7 +462,11 @@ fun NexoStoryCreateDialog(
                             overlayText = overlayText,
                             onOverlayTextChange = { overlayText = it },
                             selectedSticker = selectedSticker,
-                            onStickerChange = { selectedSticker = it }
+                            onStickerChange = { selectedSticker = it },
+                            rotationDegrees = rotationDegrees,
+                            onRotate = { rotationDegrees = (rotationDegrees + 90) % 360 },
+                            cropMode = cropMode,
+                            onCropModeChange = { cropMode = it }
                         )
                     } else {
                         Text(
@@ -489,7 +528,9 @@ fun NexoStoryCreateDialog(
                                 selectedMedia,
                                 caption.trim(),
                                 visibility,
-                                if (selectedMedia != null) buildNexoStoryOverlayContent(overlayText, selectedSticker) else null
+                                if (selectedMedia != null) buildNexoStoryPhotoEdits(
+                                    overlayText, selectedSticker, rotationDegrees, cropMode
+                                ) else null
                             )
                             onDismiss()
                         } catch (cancelled: CancellationException) {

@@ -118,7 +118,7 @@ object StoriesRepository {
         uri: Uri,
         caption: String,
         visibility: String,
-        overlayText: String? = null
+        photoEdits: NexoStoryPhotoEdits? = null
     ): String {
         val userId = currentUserId() ?: throw IllegalStateException("Please sign in again.")
         require(caption.length <= 1000) { "Stories can contain up to 1,000 characters." }
@@ -143,13 +143,22 @@ object StoriesRepository {
             } else null
         } ?: "story_media"
 
-        val normalizedOverlay = overlayText?.trim()?.takeIf { it.isNotBlank() }
+        val normalizedOverlay = photoEdits?.overlayContent?.trim()?.takeIf { it.isNotBlank() }
+        val rotationDegrees = photoEdits?.rotationDegrees ?: 0
+        val cropMode = photoEdits?.cropMode ?: "original"
         require(normalizedOverlay == null || storyType == "image") {
             "Photo overlays can only be added to image stories."
         }
         require(normalizedOverlay == null || normalizedOverlay.length <= 180) {
             "Story overlays can contain up to 180 characters."
         }
+        require(rotationDegrees in setOf(0, 90, 180, 270)) { "Choose a valid photo rotation." }
+        nexoStoryCropAspectRatio(cropMode)
+        require(storyType == "image" || (rotationDegrees == 0 && cropMode == "original")) {
+            "Photo crop and rotation are only available for image stories."
+        }
+        val needsImageEdit = storyType == "image" &&
+            (normalizedOverlay != null || rotationDegrees != 0 || cropMode != "original")
 
         val temp = File.createTempFile("nexo_story_", ".upload", context.cacheDir)
         var overlayTemp: File? = null
@@ -175,10 +184,16 @@ object StoriesRepository {
             } ?: throw IllegalArgumentException("The selected media file could not be read.")
 
             coroutineContext.ensureActive()
-            if (normalizedOverlay != null) {
-                overlayTemp = File.createTempFile("nexo_story_overlay_", ".jpg", context.cacheDir)
+            if (needsImageEdit) {
+                overlayTemp = File.createTempFile("nexo_story_edit_", ".jpg", context.cacheDir)
                 withContext(Dispatchers.IO) {
-                    renderNexoStoryImageOverlay(temp, overlayTemp!!, normalizedOverlay)
+                    renderNexoStoryImageOverlay(
+                        sourceFile = temp,
+                        outputFile = overlayTemp!!,
+                        overlayContent = normalizedOverlay,
+                        rotationDegrees = rotationDegrees,
+                        cropMode = cropMode
+                    )
                 }
                 coroutineContext.ensureActive()
             }

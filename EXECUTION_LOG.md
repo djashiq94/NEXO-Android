@@ -1429,3 +1429,10 @@ Checked the latest four runs after Build #771:
 - Recorded Story photo overlay/sticker implementation commit `c5ccc1d540a081521a094ae45aaf26089d8042fe` in the README as source-complete, with four JVM and two Android UI/bitmap regression tests added across the overlay work.
 - Android Actions Build #1459 (run `47623894797`) completed with failure within three seconds. No compiler/test output was returned; the exact failure cause remains unresolved.
 - The Story two-account privacy/notification integration suite, current-main JVM/Compose execution, APK build and device acceptance remain pending.
+
+### 6 December 2026 — Story photo crop and rotation
+
+- Extended the photo editor with four crop presets (Original, Square, Portrait 9:16, Landscape 16:9) and rotate-by-90° controls. The preview reflects rotation and crop selection remains available alongside overlay/sticker controls.
+- The upload derivative applies rotation, center-crop and optional text/sticker overlay in one bitmap pass, then validates and uploads the resulting JPEG. The original source remains unchanged; videos reject photo-only edit parameters.
+- Added JVM tests for crop preset ratios/allowlisting, edit-request validation and an Android bitmap geometry test for rotation plus square crop.
+- **Verification:** implementation and tests are committed as source only; they have not executed. Current-main GitHub Actions has not produced usable compiler/test logs.
