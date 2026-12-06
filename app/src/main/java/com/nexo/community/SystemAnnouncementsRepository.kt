@@ -1,6 +1,7 @@
 package com.nexo.community
 
 import io.github.jan.supabase.postgrest.postgrest
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -11,6 +12,8 @@ object SystemAnnouncementsRepository {
             NexoSupabase.client.postgrest
                 .rpc("nexo_notifications_can_publish_system")
                 .decodeAs<Boolean>()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             false
         }
@@ -21,8 +24,10 @@ object SystemAnnouncementsRepository {
         body: String,
         priority: Int = 1
     ): Result<String> {
-        return runCatching {
-            require(!MessagingRepository.currentUserId().isNullOrBlank()) {
+        return try {
+            Result.success(
+                run {
+                    require(!MessagingRepository.currentUserId().isNullOrBlank()) {
                 "Please sign in again."
             }
             val cleanTitle = title.trim()
@@ -41,6 +46,12 @@ object SystemAnnouncementsRepository {
                     put("p_priority", priority.coerceIn(0, 3))
                 }
             ).decodeAs<String>()
+                }
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Result.failure(error)
         }
     }
 }
