@@ -264,6 +264,66 @@ class NexoMessagesInboxUiTest {
     }
 
     @Test
+    fun incomingMessageRequestCanBeBlockedAndDeclinedInOrder() {
+        var requestLoads = 0
+        val actionOrder = mutableListOf<String>()
+        val request = NexoMessageRequestRow(
+            requestId = "request-block-1",
+            conversationId = "conversation-block-1",
+            requesterId = "requester-block-1",
+            recipientId = "current-user",
+            status = "pending",
+            direction = "incoming",
+            requesterName = "Unwanted sender"
+        )
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                MessagesScreen(
+                    onOpenConversation = {},
+                    loadFriendsPage = {
+                        NexoFriendsResult(success = true, friends = emptyList())
+                    },
+                    loadUnreadCountsPage = {
+                        NexoMessagingResult(success = true, data = emptyList())
+                    },
+                    loadConversationsPage = { _, _, _, _, _ ->
+                        NexoMessagingResult(success = true, data = emptyList())
+                    },
+                    loadRequestsPage = {
+                        requestLoads += 1
+                        NexoMessagingResult(
+                            success = true,
+                            data = if (requestLoads == 1) listOf(request) else emptyList()
+                        )
+                    },
+                    respondToMessageRequestAction = { requestId, accept ->
+                        actionOrder += "${if (accept) "accept" else "decline"}:$requestId"
+                        NexoMessagingResult(success = true, data = true)
+                    },
+                    blockMemberAction = { memberId ->
+                        actionOrder += "block:$memberId"
+                        true
+                    }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Block & decline").performClick()
+        composeRule.onNodeWithText("Block member and decline request?").assertIsDisplayed()
+        composeRule.onNodeWithText("Confirm block").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Member blocked and message request declined.").assertIsDisplayed()
+        composeRule.onNodeWithText("Unwanted sender").assertDoesNotExist()
+        assertEquals(
+            listOf("decline:request-block-1", "block:requester-block-1"),
+            actionOrder
+        )
+    }
+
+    @Test
     fun missedCallRequestOpensHistoryDialog() {
         var handled = 0
         composeRule.setContent {
