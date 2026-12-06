@@ -1,11 +1,12 @@
 package com.nexo.community
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
@@ -165,15 +166,18 @@ fun MessagingReadReceiptPrivacySection(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable(enabled = audienceLoaded && !audienceSaving && !audienceLoading) {
-                                changeMessageAudience(value)
-                            }
+                            .selectable(
+                                selected = messageAudience == value,
+                                enabled = audienceLoaded && !audienceSaving && !audienceLoading,
+                                role = Role.RadioButton,
+                                onClick = { changeMessageAudience(value) }
+                            )
                             .padding(vertical = 3.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(
                             selected = messageAudience == value,
-                            onClick = { changeMessageAudience(value) },
+                            onClick = null,
                             enabled = audienceLoaded && !audienceSaving && !audienceLoading
                         )
                         Spacer(Modifier.width(NexoSpacing.xs))
