@@ -1538,3 +1538,12 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 - Corrected two sticker idempotency test expectations. A first send with no previous body must rotate from the draft placeholder key to the supplied generated key; an unchanged retry reuses that generated key; choosing a different sticker/body rotates to the next generated key. Production idempotency logic was not weakened or changed.
 - Commits: diagnostics `34347af515af682b78b2879d5142616c48355df6`; sticker tests `c3f94c8880dbc0c9a5fc9b592da25fbaa7e417e6`.
 - **Verification pending:** rerun `bash ci/build-apk-codespaces.sh` to execute the 134+ JVM tests and APK build. Do not mark the build successful until that run completes.
+
+
+### 6 December 2026 — Diagnostics JVM test runtime guard
+
+- Follow-up Codespaces run confirmed the two sticker idempotency tests now pass, but the recoverable diagnostics audit-read test still failed while recording its expected backend exception.
+- Identified the remaining JVM-only failure: `NexoDiagnostics.record()` called Android `Log.i()` outside a best-effort guard. Android logging stubs can throw in local JVM tests, which could replace the recoverable repository result with a test-runtime exception.
+- Wrapped the diagnostic logcat write in `runCatching`. Diagnostic persistence and Crashlytics were already best-effort; this makes the Android log write follow the same rule. The repository's error result and user-facing error text are unchanged.
+- Source commit: `4944f04c29011479fb5f3ea24031793027e548ea`.
+- **Verification pending:** rerun `bash ci/build-apk-codespaces.sh`. The new source fix is not yet test- or APK-build-verified.
