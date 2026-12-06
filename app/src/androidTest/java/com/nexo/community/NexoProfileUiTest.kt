@@ -193,6 +193,117 @@ class NexoProfileUiTest {
     }
 
     @Test
+    fun incomingPendingRequestShowsAcceptAndRejectCallbacks() {
+        val responses = mutableListOf<Boolean>()
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoOtherMemberProfileActions(
+                    member = NexoOtherMemberProfile(
+                        userId = "incoming-requester",
+                        memberId = 104,
+                        incomingRequestPending = true
+                    ),
+                    isBlockedByMe = false,
+                    isRestrictedByMe = false,
+                    isActionLoading = false,
+                    isMessagingLoading = false,
+                    hasIncomingRequestId = true,
+                    hasOutgoingRequestId = false,
+                    onFriendButton = {},
+                    onRespondToRequest = { responses += it },
+                    onCancelRequest = {},
+                    onSendFriendRequest = {},
+                    onMessage = {},
+                    onToggleFollow = {},
+                    onToggleBlock = {},
+                    onToggleRestriction = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Accept").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Reject").assertIsDisplayed().performClick()
+        assertEquals(listOf(true, false), responses)
+    }
+
+    @Test
+    fun outgoingPendingRequestOffersCancelRequest() {
+        var cancelled = false
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoOtherMemberProfileActions(
+                    member = NexoOtherMemberProfile(
+                        userId = "outgoing-recipient",
+                        memberId = 105,
+                        outgoingRequestPending = true
+                    ),
+                    isBlockedByMe = false,
+                    isRestrictedByMe = false,
+                    isActionLoading = false,
+                    isMessagingLoading = false,
+                    hasIncomingRequestId = false,
+                    hasOutgoingRequestId = true,
+                    onFriendButton = {},
+                    onRespondToRequest = {},
+                    onCancelRequest = { cancelled = true },
+                    onSendFriendRequest = {},
+                    onMessage = {},
+                    onToggleFollow = {},
+                    onToggleBlock = {},
+                    onToggleRestriction = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Cancel Request").assertIsDisplayed().performClick()
+        assertTrue(cancelled)
+    }
+
+    @Test
+    fun restrictedFriendKeepsMessagingAndRelationshipStateUnchanged() {
+        var messageTapped = false
+        var removeRestrictionTapped = false
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoOtherMemberProfileActions(
+                    member = NexoOtherMemberProfile(
+                        userId = "restricted-friend",
+                        memberId = 106,
+                        isFriend = true,
+                        isFollowing = true
+                    ),
+                    isBlockedByMe = false,
+                    isRestrictedByMe = true,
+                    isActionLoading = false,
+                    isMessagingLoading = false,
+                    hasIncomingRequestId = false,
+                    hasOutgoingRequestId = false,
+                    onFriendButton = {},
+                    onRespondToRequest = {},
+                    onCancelRequest = {},
+                    onSendFriendRequest = {},
+                    onMessage = { messageTapped = true },
+                    onToggleFollow = {},
+                    onToggleBlock = {},
+                    onToggleRestriction = { removeRestrictionTapped = true }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Message").assertIsEnabled().performClick()
+        composeRule.onNodeWithText("Remove restriction").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText(
+            "This member is restricted. Your friendship and follow status are unchanged."
+        ).assertIsDisplayed()
+        assertTrue(messageTapped)
+        assertTrue(removeRestrictionTapped)
+        composeRule.onNodeWithText("Following").assertIsDisplayed()
+    }
+
+    @Test
     fun privateProfileGateHidesProfileContentFromUnapprovedViewer() {
         composeRule.setContent {
             NexoTheme(darkMode = false) {
