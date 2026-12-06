@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -710,7 +711,11 @@ private fun IncomingRequestCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(onClick = onOpenProfile),
+                    .clickable(
+                        onClickLabel = "Open $displayName profile",
+                        role = Role.Button,
+                        onClick = onOpenProfile
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
             ) {
@@ -805,7 +810,11 @@ private fun MemberCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(onClick = onOpenProfile),
+                    .clickable(
+                        onClickLabel = "Open $displayName profile",
+                        role = Role.Button,
+                        onClick = onOpenProfile
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
             ) {
