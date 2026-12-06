@@ -1547,3 +1547,6 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 - Wrapped the diagnostic logcat write in `runCatching`. Diagnostic persistence and Crashlytics were already best-effort; this makes the Android log write follow the same rule. The repository's error result and user-facing error text are unchanged.
 - Source commit: `4944f04c29011479fb5f3ea24031793027e548ea`.
 - **Verification pending:** rerun `bash ci/build-apk-codespaces.sh`. The new source fix is not yet test- or APK-build-verified.
+
+
+- **CI note:** GitHub Actions Build #1502 (run `47641831025`) was triggered for source commit `4944f04c29011479fb5f3ea24031793027e548ea` and ended with failure. The GitHub job response contained no step details (`steps=null`), and its log archive was unavailable, so this result does not identify a source/test failure. Codespaces JVM tests and APK assembly remain the authoritative pending verification for this change.
