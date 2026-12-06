@@ -157,7 +157,6 @@ internal fun inspectNexoReelSource(context: Context, uri: Uri): NexoReelSourceIn
     val width = metadata.second.first
     val height = metadata.second.second
     val rotationDegrees = ((metadata.third % 360) + 360) % 360
-    require(width > 0 && height > 0) { "The selected video dimensions could not be read." }
     require(rotationDegrees in setOf(0, 90, 180, 270)) {
         "The selected video has an unsupported orientation."
     }
@@ -280,15 +279,15 @@ private suspend fun readEditedNexoReel(
     brightness: Float,
     contrast: Float
 ): NexoSelectedReel {
-    val trimmedFile = exportNexoReelClip(
+    val editedFile = exportNexoReelClip(
         context, sourceUri, range, crop, filter, brightness, contrast
     )
     try {
         val bytes = withContext(Dispatchers.IO) {
-            require(trimmedFile.isFile && trimmedFile.length() in 1..NEXO_REEL_MAX_BYTES.toLong()) {
-                "The trimmed video must be 25 MB or smaller."
+            require(editedFile.isFile && editedFile.length() in 1..NEXO_REEL_MAX_BYTES.toLong()) {
+                "The edited video must be 25 MB or smaller."
             }
-            trimmedFile.inputStream().use { input ->
+            editedFile.inputStream().use { input ->
                 readNexoReelBytes(input)
             }
         }
@@ -306,7 +305,7 @@ private suspend fun readEditedNexoReel(
         )
     } finally {
         withContext(NonCancellable + Dispatchers.IO) {
-            trimmedFile.delete()
+            editedFile.delete()
         }
     }
 }
@@ -412,7 +411,7 @@ fun NexoReelCreatorDialog(
     var videoBrightness by remember { mutableFloatStateOf(0f) }
     var videoContrast by remember { mutableFloatStateOf(0f) }
     var isLoadingMediaInfo by remember { mutableStateOf(false) }
-    var isTrimming by remember { mutableStateOf(false) }
+    var isEditing by remember { mutableStateOf(false) }
     var caption by remember { mutableStateOf("") }
     var visibility by remember { mutableStateOf("friends") }
     var audienceMenuExpanded by remember { mutableStateOf(false) }
@@ -560,9 +559,9 @@ fun NexoReelCreatorDialog(
                         }
                     }
                 }
-                if (isTrimming) {
+                if (isEditing) {
                     NexoLoadingState(
-                        message = "Trimming the selected video segment…",
+                        message = "Preparing edited video…",
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -620,7 +619,7 @@ fun NexoReelCreatorDialog(
         },
         confirmButton = {
             NexoPrimaryButton(
-                text = when { isTrimming -> "Trimming…"; isPublishing -> "Publishing"; else -> "Publish Reel" },
+                text = when { isEditing -> "Preparing…"; isPublishing -> "Publishing"; else -> "Publish Reel" },
                 loading = isPublishing,
                 enabled = selectedVideo != null && selectedVideoInfo != null && !isLoadingMediaInfo && !isPublishing,
                 onClick = {
@@ -648,7 +647,7 @@ fun NexoReelCreatorDialog(
                                 crop != null || videoFilter != "original" ||
                                 videoBrightness != 0f || videoContrast != 0f
                             val video = if (needsEdits) {
-                                isTrimming = true
+                                isEditing = true
                                 try {
                                     readEditedNexoReel(
                                         context,
@@ -661,7 +660,7 @@ fun NexoReelCreatorDialog(
                                         videoContrast
                                     )
                                 } finally {
-                                    isTrimming = false
+                                    isEditing = false
                                 }
                             } else {
                                 withContext(Dispatchers.IO) {
