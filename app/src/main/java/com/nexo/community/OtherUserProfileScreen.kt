@@ -434,6 +434,8 @@ fun OtherUserProfileScreen(
                     )
                 }
 
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 errorMessage = friendlyError(
                     e.message,
@@ -464,6 +466,8 @@ fun OtherUserProfileScreen(
                     errorMessage = result.status
                 }
 
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                 errorMessage = "Unable to send friend request."
             } finally {
@@ -492,6 +496,8 @@ fun OtherUserProfileScreen(
                     errorMessage = result.status
                 }
 
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                 errorMessage = "Unable to cancel friend request."
             } finally {
@@ -530,6 +536,8 @@ fun OtherUserProfileScreen(
                     errorMessage = result.status
                 }
 
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                 errorMessage = "Unable to respond to friend request."
             } finally {
@@ -556,6 +564,8 @@ fun OtherUserProfileScreen(
                     errorMessage = result.status
                 }
 
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                 errorMessage = "Unable to follow this member."
             } finally {
@@ -582,6 +592,8 @@ fun OtherUserProfileScreen(
                     errorMessage = result.status
                 }
 
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                 errorMessage = "Unable to unfollow this member."
             } finally {
@@ -610,6 +622,8 @@ fun OtherUserProfileScreen(
                     errorMessage = result.status
                 }
 
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                 errorMessage = "Unable to unfriend this member."
             } finally {
@@ -649,6 +663,8 @@ fun OtherUserProfileScreen(
                 } else {
                     errorMessage = "Unable to update the block setting."
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 errorMessage = friendlyError(
                     e.message,
@@ -682,6 +698,8 @@ fun OtherUserProfileScreen(
                 } else {
                     errorMessage = "Unable to update the restriction setting."
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 errorMessage = friendlyError(
                     e.message,
@@ -1538,6 +1556,8 @@ private fun formatNexoLastSeen(timestamp: String?): String {
     return try {
         val instant = try {
             Instant.parse(timestamp)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             java.time.OffsetDateTime.parse(timestamp).toInstant()
         }
@@ -1551,6 +1571,8 @@ private fun formatNexoLastSeen(timestamp: String?): String {
             .atZone(ZoneId.systemDefault())
             .format(formatter)
 
+    } catch (cancelled: CancellationException) {
+        throw cancelled
     } catch (_: Exception) {
         "Last seen unavailable"
     }
@@ -1564,6 +1586,8 @@ private suspend fun downloadMemberPhoto(
             URL(signedUrl).openStream().use { stream ->
                 BitmapFactory.decodeStream(stream)
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             null
         }
