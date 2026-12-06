@@ -191,6 +191,27 @@ fun NexoLoadingState(
     }
 }
 
+/**
+ * Compact accessible progress indicator for in-place actions (follow, accept,
+ * save, send). The description is announced as an indeterminate progress task.
+ */
+@Composable
+fun NexoInlineProgressIndicator(
+    description: String,
+    modifier: Modifier = Modifier,
+    size: Dp = 18.dp
+) {
+    CircularProgressIndicator(
+        modifier = modifier
+            .size(size)
+            .semantics {
+                contentDescription = description
+                progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+            },
+        strokeWidth = 2.dp
+    )
+}
+
 /** Shared retryable error state. Errors remain visible and never masquerade as empty data. */
 @Composable
 fun NexoErrorState(

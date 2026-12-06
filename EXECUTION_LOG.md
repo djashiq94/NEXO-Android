@@ -1448,3 +1448,10 @@ Checked the latest four runs after Build #771:
 - Changed the editor preview from a fixed landscape frame to a crop-aware frame. Square, Portrait 9:16 and Landscape 16:9 now render inside matching aspect-ratio preview windows; Original retains the full-width preview. Rotation and the selected crop mode are included in the preview's accessibility description.
 - Extended the Compose editor regression test to assert the updated accessible preview state after selecting Square and rotating the photo.
 - Reconciled README's latest source commit to `72173c60f63969a7d3b96bf0804b0a04b8e8ebe9` and current Actions Build #1461 (`47624328897`). Its only job completed with failure and `steps=null`; no compiler/test logs were provided. Current source/test execution remains unverified.
+
+### 6 December 2026 — Shared in-place progress indicator
+
+- Added `NexoInlineProgressIndicator` for compact per-action progress. It exposes a descriptive accessibility label and indeterminate progress semantics while preserving a compact 18dp default footprint.
+- Migrated the Discover incoming-request and member follow/unfollow/request busy states from raw Material spinners to the shared component. Existing action disabling, callback and rollback behavior remain unchanged.
+- Added a Compose regression test for the shared indicator's visible and spoken progress state.
+- **Verification:** source/test files committed; test execution remains pending. The latest Android Actions build at this update is #1462 (run `47624463929`), which failed without compiler/test evidence.

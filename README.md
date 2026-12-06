@@ -395,7 +395,8 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Preserve coroutine cancellation across the main Groups screen's group/invitation reads, private avatar URL hydration, invitation responses, group creation and leave actions.
   - [x] Make the shared media-loading placeholder accept surface/indicator colors and optional visible status text; use it for immersive post image/video loading and the Reels feed/player, with accessible progress descriptions and a UI regression assertion.
   - [x] Replace the Stories strip's custom loading row with the shared loading state; use shared loading and accessible list-row skeletons for MFA factor, active-session and registered-device reads.
-  - [ ] Extend the shared loading/empty/error/retry/confirmation/Snackbar patterns to every remaining screen and verify cancel/loading states.
+  - [x] Add a compact shared `NexoInlineProgressIndicator` with a spoken progress description for in-place actions; use it for Discover friend-request and relationship updates and add a Compose accessibility regression test.
+- [ ] Extend the shared loading/empty/error/retry/confirmation/Snackbar patterns to every remaining screen and verify cancel/loading states.
 - [ ] Add accessibility semantics, touch target, focus order, dynamic text scaling and contrast checks to the shared component system.
   - [x] Add accessible progress semantics/descriptions to list/post skeletons and media loading placeholders; add a shared icon-only action requiring a description and enforcing a 48dp minimum target.
   - [x] Add JVM contrast-ratio regression tests for light/dark body and secondary text and primary brand colors (normal-text threshold 4.5:1).

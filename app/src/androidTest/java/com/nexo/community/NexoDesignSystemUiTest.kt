@@ -77,6 +77,22 @@ class NexoDesignSystemUiTest {
     }
 
     @Test
+    fun inlineProgressIndicatorExposesAccessibleInPlaceTask() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoInlineProgressIndicator(
+                    description = "Updating member relationship",
+                    modifier = Modifier.testTag("inline-progress")
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Updating member relationship")
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag("inline-progress").assertIsDisplayed()
+    }
+
+    @Test
     fun primaryButtonCannotBePressedWhileLoading() {
         composeRule.setContent {
             NexoTheme(darkMode = false) {
