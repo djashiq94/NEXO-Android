@@ -1573,3 +1573,9 @@ Checked the latest four runs after Build #771:
 - Changed those actions so the confirmation remains visible while the request runs and closes on completion or ordinary failure. Cancellation still propagates and the shared busy state resets in `finally`.
 - Kept Unblock as the existing direct action without introducing an extra confirmation.
 - **Verification:** source changes are committed; shared confirmation role/loading Compose tests remain pending execution because Actions has no usable compiler/test output.
+
+### 6 December 2026 — Settings saved-account and logout confirmations
+
+- Replaced the saved local account removal prompt with `NexoConfirmationDialog`, preserving the warning that only the encrypted session on this device is removed.
+- Replaced the logout prompt with the shared destructive confirmation. It now stays visible and locked while `isLoggingOut` is true; it dismisses when logout completes (the authenticated screen unmounts) or when the parent supplies a logout error, which remains displayed in its existing separate error dialog.
+- **Verification:** source is committed but not run. Current Actions has no executable compiler/test output.

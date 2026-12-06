@@ -78,6 +78,12 @@ fun SettingsScreen(
             PostsRepository.isCurrentUserPlatformAdmin().getOrDefault(false)
     }
 
+    LaunchedEffect(isLoggingOut, logoutError) {
+        if (!isLoggingOut && logoutError != null) {
+            showLogoutDialog = false
+        }
+    }
+
     fun refreshDiagnosticsReport() {
         diagnosticText = CallDiagnostics.exportText(databaseAuditEvents)
         diagnosticsScope.launch {
@@ -383,73 +389,32 @@ fun SettingsScreen(
     }
 
     accountToRemove?.let { account ->
-        AlertDialog(
-            onDismissRequest = { accountToRemove = null },
-            title = { Text("Remove saved account?") },
-            text = { Text("This removes the encrypted sign-in session from this device. The NEXO account and its content will not be deleted.") },
-            confirmButton = {
-                NexoTextButton(onClick = {
-                    accountToRemove = null
-                    onRemoveAccount(account.slotId)
-                }) { Text("Remove account", color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = { NexoTextButton(onClick = { accountToRemove = null }) { Text("Cancel") } }
+        NexoConfirmationDialog(
+            visible = true,
+            onDismiss = { accountToRemove = null },
+            title = "Remove saved account?",
+            message = "This removes the encrypted sign-in session from this device. The NEXO account and its content will not be deleted.",
+            confirmLabel = "Remove account",
+            dismissLabel = "Cancel",
+            destructive = true,
+            onConfirm = {
+                accountToRemove = null
+                onRemoveAccount(account.slotId)
+            }
         )
     }
 
     if (showLogoutDialog) {
-        AlertDialog(
-            onDismissRequest = {
-                if (!isLoggingOut) {
-                    showLogoutDialog = false
-                }
-            },
-            icon = {
-                Icon(
-                    Icons.Default.Logout,
-                    contentDescription = null
-                )
-            },
-            title = {
-                Text("Log out of NEXO?")
-            },
-            text = {
-                Text(
-                    "Are you sure you want to log out? " +
-                        "You will need to sign in again to access your account."
-                )
-            },
-            confirmButton = {
-                NexoTextButton(
-                    onClick = {
-                        showLogoutDialog = false
-                        onLogout()
-                    },
-                    enabled = !isLoggingOut
-                ) {
-                    if (isLoggingOut) {
-                        NexoInlineProgressIndicator(
-                            description = "Signing out",
-                            size = 18.dp
-                        )
-                    } else {
-                        Text(
-                            "Log out",
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
-            },
-            dismissButton = {
-                NexoTextButton(
-                    onClick = {
-                        showLogoutDialog = false
-                    },
-                    enabled = !isLoggingOut
-                ) {
-                    Text("Cancel")
-                }
-            }
+        NexoConfirmationDialog(
+            visible = true,
+            onDismiss = { if (!isLoggingOut) showLogoutDialog = false },
+            title = "Log out of NEXO?",
+            message = "Are you sure you want to log out? You will need to sign in again to access your account.",
+            confirmLabel = "Log out",
+            dismissLabel = "Cancel",
+            destructive = true,
+            loading = isLoggingOut,
+            onConfirm = { if (!isLoggingOut) onLogout() }
         )
     }
 
