@@ -7,8 +7,8 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source/test implementation commit: `7f5b345514415b722be2f04784d845e86a10e787` (Compose regression test for Featured candidate-load failure and in-dialog retry; current build/test verification pending).
-- Latest attempted Android Actions build: Build #1264, run `47600593496`, for `7f5b345514415b722be2f04784d845e86a10e787`; failed before runner allocation (`runner_id=0`, no runner name, zero steps), so no compilation or tests ran. Build #1263 for the testability seam failed at the same stage.
+- Latest source/test implementation commit: `98f3042126f2594bb88f3ee71b5147f5def94d44` (Discover friend-request/search retry regression tests and read-state recovery; current build/test verification pending).
+- Latest attempted Android Actions build: Build #1269, run `47600795642`, for `98f3042126f2594bb88f3ee71b5147f5def94d44`; failed before runner allocation (`runner_id=0`, no runner name, zero steps), so no compilation or tests ran. Builds #1265–#1268 for the preceding Discover changes failed at the same stage.
 - Latest owner-reported Codespaces verification: `:app:testDebugUnitTest` and `:app:assembleDebug` passed on 5 December 2026 in 5m22s at source commit `43d5afadbdd020b03c72b9b046647d9a35920880` (46 actionable tasks). This successful build predates comment reactions, comment media, cursor pagination, moderation and story sharing; current `main` still requires a fresh build.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
 - Latest feature schema audit/documentation commit: 0f957975632955f77c80ffd1f3e178668e4da2ba
@@ -348,6 +348,7 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Apply shared loading, empty and retryable error states to Channels and publisher loading, Group member loading, Discover friend requests/member search, Settings notification preferences, and the Contact QR generation/retry dialog.
   - [x] Extend shared loading/retry states and cancellation-safe fetch handling to the other-member profile and member Friends/Followers/Following dialog; failed initial loads and later-page loads show retry actions while preserving already loaded rows.
   - [x] Give the Featured profile manager a dialog-local loading label and retryable candidate-fetch error, separated from add/remove/reorder action errors.
+  - [x] Give Discover friend-request reads and member search their own loading/error/retry states, distinguish fetch failures from empty results, preserve already loaded rows on pagination errors, and propagate cancellation through repository and screen coroutines.
   - [x] Extend Privacy Settings shared loading/error/retry states to the custom friend-list audience, restricted members and blocked members; propagate cancellation and never display failed fetches as empty lists.
   - [x] Replace the profile Reels spinner with the shared loading state and add a visible, high-contrast loading label to the full-screen Videos surface.
   - [x] Extend shared loading/retry states to profile timeline, Photos/Videos gallery, album listing and album-photo detail, Featured profile content and the admin comment-moderation queue; use shared empty states for album and moderation results. Existing retry in-flight guards are preserved.
@@ -377,6 +378,7 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Add JVM regression tests for light/dark text contrast, optimistic feed reaction/comment rollback and searchable sticker-catalog filtering; tracked app tests now contain 65 methods across 11 classes.
   - [ ] Add route-transition and profile privacy/pinning UI tests, including owner/friend/non-friend/blocked-user fixtures.
   - [x] Add a Compose regression test for the Featured profile picker: an injected candidate loader fails once, the in-dialog retry succeeds, and the empty state replaces the error. Test source exists; execution remains pending CI/emulator availability.
+  - [x] Add two Compose Discover regression tests: a failed member search retries to a genuine empty result, and a failed incoming-request fetch retries without showing a false empty state. Test source exists; execution remains pending CI/emulator availability.
 
 ### Phase 2 — News Feed, Composer, Reactions, Comments & Stories
 
