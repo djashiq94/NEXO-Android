@@ -1023,8 +1023,19 @@ fun LivePostCard(
                 scope.launch {
                     loadingCommentMedia = true
                     try {
+                        val existingTotalBytes = selectedCommentMedia.sumOf { it.bytes.size.toLong() }
                         val prepared = withContext(Dispatchers.IO) {
-                            newUris.map { uri -> readSelectedCommentMedia(context, uri) }
+                            val result = mutableListOf<SelectedCommentMediaFile>()
+                            var totalBytes = existingTotalBytes
+                            newUris.forEach { uri ->
+                                val item = readSelectedCommentMedia(context, uri)
+                                totalBytes += item.bytes.size
+                                require(totalBytes <= NexoCommentMediaRules.MAX_TOTAL_SELECTION_SIZE_BYTES) {
+                                    "Choose up to four files with a combined size of 25 MB or less."
+                                }
+                                result += item
+                            }
+                            result
                         }
                         val combined = selectedCommentMedia + prepared
                         require(
