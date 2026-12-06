@@ -1832,3 +1832,8 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - The builder, repository and export helper validate finite values within Media3's supported -1..1 range before processing. The UI uses the narrower -0.5..0.5 range. Four JVM cases cover brightness-only, contrast-only, out-of-range brightness and non-finite contrast; Story video edit test class now has 18 cases.
 - Source commits: 938ecd5f89094347dd328d89f88280adcb7f11aa (Media3 effect pipeline), be02396934ac2a6d2254c1acb53066c64daa785c (composer sliders/model), 4acc4c762ab7efa2e080d67a3cd84b21fc98b82e (repository validation/export) and e0e3db80a9342b62f3803a97e7414a56eff017a3 (JVM tests).
 - Static source inspection confirms the new Media3 effect imports, slider state and values, repository pass-through and 18 test methods. No Gradle/JVM/Compose test or APK build has run against this batch. The Media3 Brightness/Contrast APIs accept values in -1..1 and expose effects for Transformer processing; see the official API references.
+
+
+### Actions retry follow-up — run #1533
+
+- Run 47645553586 for source  e0e3db80a9342b62f3803a97e7414a56eff017a3 failed with job build returning steps=null and no log URL. Retried the failed job once; the retry is currently queued. There is still no compiler/test output, so no source-level failure is established.
