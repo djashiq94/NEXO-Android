@@ -476,6 +476,62 @@ class NexoProfileUiTest {
     }
 
     @Test
+    fun profileTimelinePaginationFailureKeepsExistingPostsAndRetriesSameOffset() {
+        val pageOne = (1..20).map { index ->
+            NexoPost(
+                postId = "timeline-post-$index",
+                authorId = "member-id",
+                authorName = "Timeline member",
+                content = "Timeline page one item $index",
+                visibility = "public",
+                createdAt = "2026-12-01T10:00:00Z"
+            )
+        }
+        val requestedOffsets = mutableListOf<Int>()
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoProfileTimeline(
+                    memberUserId = "member-id",
+                    isOwnProfile = false,
+                    loadMemberPostsPage = { _, _, offset ->
+                        requestedOffsets += offset
+                        when (offset) {
+                            0 -> NexoPostsResult(success = true, posts = pageOne)
+                            20 -> if (requestedOffsets.count { it == 20 } == 1) {
+                                NexoPostsResult(
+                                    success = false,
+                                    error = "Temporary older timeline page error"
+                                )
+                            } else {
+                                NexoPostsResult(success = true, posts = emptyList())
+                            }
+                            else -> NexoPostsResult(success = true, posts = emptyList())
+                        }
+                    },
+                    loadPinnedPost = { Result.success(null) },
+                    currentUserIdProvider = { null }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Load more posts").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Temporary older timeline page error").assertIsDisplayed()
+        composeRule.onNodeWithText("Timeline page one item 1").assertIsDisplayed()
+        composeRule.onNodeWithText("Load more posts").assertDoesNotExist()
+
+        composeRule.onNodeWithText("Try again").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Temporary older timeline page error").assertDoesNotExist()
+        composeRule.onNodeWithText("Timeline page one item 1").assertIsDisplayed()
+        assertEquals(listOf(0, 20, 20), requestedOffsets)
+    }
+
+    @Test
     fun featuredLoadFailureDoesNotAppearAsAnEmptyProfileAndCanBeRetried() {
         var attempts = 0
 
