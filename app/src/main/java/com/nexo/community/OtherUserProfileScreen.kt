@@ -1450,6 +1450,29 @@ private suspend fun downloadMemberPhoto(
 }
 
 
+
+@Composable
+internal fun NexoMemberProfileRoute(
+    userId: String?,
+    onBack: () -> Unit,
+    onOpenConversation: (String, String) -> Unit,
+    profileContent: @Composable (
+        String,
+        () -> Unit,
+        (String, String) -> Unit
+    ) -> Unit = { memberId, back, openConversation ->
+        OtherUserProfileScreen(
+            userId = memberId,
+            onBack = back,
+            onOpenConversation = openConversation
+        )
+    }
+) {
+    userId?.let { memberId ->
+        profileContent(memberId, onBack, onOpenConversation)
+    }
+}
+
 @Composable
 internal fun NexoOtherMemberProfileActions(
     member: NexoOtherMemberProfile,
