@@ -39,7 +39,7 @@ BEGIN
        OR p_client_message_id IS NULL
        OR p_body IS NULL
        OR v_clean_body = ''
-       OR pg_catalog.length(p_body) > 10000 THEN
+       OR pg_catalog.length(p_body) > 4000 THEN
         RAISE EXCEPTION 'Invalid message request'
             USING ERRCODE = '22023';
     END IF;
@@ -48,61 +48,44 @@ BEGIN
         SELECT 1
         FROM public.profiles AS p
         WHERE p.id = v_sender_id
-          AND p.account_status = 'active'
+          AND p.is_active = true
     ) THEN
         RAISE EXCEPTION 'Active account required'
             USING ERRCODE = '42501';
     END IF;
 
-    -- Preserve all conversation and privacy checks from the existing RPC
-    -- before allowing a retry to resolve to an earlier send.
+    -- Preserve the existing RPC's active membership, channel role and
+    -- direct-message privacy checks before resolving a repeated client key.
     SELECT c.conversation_type
     INTO v_conversation_type
     FROM public.conversations AS c
-    WHERE c.id = p_conversation_id;
+    WHERE c.id = p_conversation_id
+      AND EXISTS (
+          SELECT 1
+          FROM public.conversation_members AS cm
+          WHERE cm.conversation_id = c.id
+            AND cm.user_id = v_sender_id
+            AND cm.left_at IS NULL
+      );
 
-    IF v_conversation_type = 'group' THEN
-        IF NOT EXISTS (
-            SELECT 1
-            FROM public.conversation_members AS cm
-            WHERE cm.conversation_id = p_conversation_id
-              AND cm.user_id = v_sender_id
-              AND cm.left_at IS NULL
-        ) THEN
-            RAISE EXCEPTION 'Active group membership required'
-                USING ERRCODE = '42501';
-        END IF;
+    IF v_conversation_type IS NULL THEN
+        RAISE EXCEPTION 'Conversation unavailable'
+            USING ERRCODE = '42501';
+    END IF;
 
-    ELSIF v_conversation_type = 'channel' THEN
-        IF NOT EXISTS (
-            SELECT 1
-            FROM public.conversation_members AS cm
-            WHERE cm.conversation_id = p_conversation_id
-              AND cm.user_id = v_sender_id
-              AND cm.left_at IS NULL
-              AND cm.member_role = 'admin'
-        ) THEN
-            RAISE EXCEPTION 'Only channel publishers can post'
-                USING ERRCODE = '42501';
-        END IF;
+    IF v_conversation_type = 'channel' AND NOT EXISTS (
+        SELECT 1
+        FROM public.conversation_members AS cm
+        WHERE cm.conversation_id = p_conversation_id
+          AND cm.user_id = v_sender_id
+          AND cm.left_at IS NULL
+          AND cm.member_role IN ('admin', 'moderator')
+    ) THEN
+        RAISE EXCEPTION 'Only channel administrators can post messages'
+            USING ERRCODE = '42501';
+    END IF;
 
-    ELSIF v_conversation_type = 'direct' THEN
-        IF (
-            SELECT pg_catalog.count(*)
-            FROM public.conversation_members AS cm
-            WHERE cm.conversation_id = p_conversation_id
-              AND cm.left_at IS NULL
-        ) <> 2 OR NOT EXISTS (
-            SELECT 1
-            FROM public.conversation_members AS cm
-            WHERE cm.conversation_id = p_conversation_id
-              AND cm.user_id = v_sender_id
-              AND cm.left_at IS NULL
-        ) THEN
-            RAISE EXCEPTION 'Invalid direct conversation membership'
-                USING ERRCODE = '42501';
-        END IF;
-
+    IF v_conversation_type = 'direct' THEN
         SELECT cm.user_id
         INTO v_recipient_id
         FROM public.conversation_members AS cm
@@ -111,27 +94,14 @@ BEGIN
           AND cm.left_at IS NULL
         LIMIT 1;
 
-        IF v_recipient_id IS NULL OR NOT EXISTS (
-            SELECT 1
-            FROM public.profiles AS p
-            WHERE p.id = v_recipient_id
-              AND p.account_status = 'active'
-        ) THEN
-            RAISE EXCEPTION 'Recipient account unavailable'
+        IF v_recipient_id IS NULL
+           OR NOT public.nexo_messaging_can_send_private_message(
+               v_sender_id,
+               v_recipient_id
+           ) THEN
+            RAISE EXCEPTION 'This conversation is unavailable for messaging'
                 USING ERRCODE = '42501';
         END IF;
-
-        IF NOT public.nexo_messaging_can_send_private_message(
-            v_sender_id,
-            v_recipient_id
-        ) THEN
-            RAISE EXCEPTION 'Recipient is not accepting messages'
-                USING ERRCODE = '42501';
-        END IF;
-
-    ELSE
-        RAISE EXCEPTION 'Conversation unavailable'
-            USING ERRCODE = '42501';
     END IF;
 
     -- Return the original row for a retry. The body check prevents accidental
