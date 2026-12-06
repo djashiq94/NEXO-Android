@@ -137,6 +137,43 @@ begin
         raise exception 'Message notification trigger contract changed unexpectedly';
     end if;
 
+    -- Feed social notifications must remain attached to both event tables.
+    -- Each trigger writes the in-app inbox row first, then enqueues push only
+    -- when the internal writer returns a valid notification ID.
+    if not exists (
+        select 1
+        from pg_trigger t
+        where t.tgrelid = 'public.post_reactions'::regclass
+          and t.tgname = 'nexo_notifications_post_reaction_insert'
+          and not t.tgisinternal
+          and t.tgenabled <> 'D'
+    ) or not exists (
+        select 1
+        from pg_trigger t
+        where t.tgrelid = 'public.post_comments'::regclass
+          and t.tgname = 'nexo_notifications_post_comment_insert'
+          and not t.tgisinternal
+          and t.tgenabled <> 'D'
+    ) then
+        raise exception 'Post reaction/comment notification triggers are missing or disabled';
+    end if;
+
+    select pg_get_functiondef('public.nexo_notifications_on_post_reaction()'::regprocedure)
+      into v_definition;
+    if position('nexo_notifications_record' in v_definition) = 0
+       or position('nexo_push_enqueue_to_active_devices' in v_definition) = 0
+       or position('v_notification_id is not null' in lower(v_definition)) = 0 then
+        raise exception 'Post reaction notification/push contract changed unexpectedly';
+    end if;
+
+    select pg_get_functiondef('public.nexo_notifications_on_post_comment()'::regprocedure)
+      into v_definition;
+    if position('nexo_notifications_record' in v_definition) = 0
+       or position('nexo_push_enqueue_to_active_devices' in v_definition) = 0
+       or position('v_notification_id is not null' in lower(v_definition)) = 0 then
+        raise exception 'Post comment notification/push contract changed unexpectedly';
+    end if;
+
     -- Internal security hooks and trigger functions must not be exposed as client RPCs.
     if has_function_privilege('anon', 'public.nexo_mfa_pre_request()', 'EXECUTE')
        or not has_function_privilege('authenticated', 'public.nexo_mfa_pre_request()', 'EXECUTE')
