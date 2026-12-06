@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -33,10 +32,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.progressBarRangeInfo
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -122,12 +117,12 @@ fun NexoMediaViewer(
                         )
                     }
                     if (imageLoading && !imageError) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.align(Alignment.Center).semantics {
-                                contentDescription = "Loading image"
-                                progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
-                            },
-                            color = Color.White
+                        NexoMediaLoadingPlaceholder(
+                            modifier = Modifier.fillMaxSize(),
+                            description = "Loading image",
+                            containerColor = Color.Black,
+                            indicatorColor = Color.White,
+                            shape = MaterialTheme.shapes.extraLarge
                         )
                     }
                     if (imageError) {
@@ -173,12 +168,12 @@ fun NexoMediaViewer(
                         )
                     }
                     if (!videoReady && !videoError) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.align(Alignment.Center).semantics {
-                                contentDescription = "Loading video"
-                                progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
-                            },
-                            color = Color.White
+                        NexoMediaLoadingPlaceholder(
+                            modifier = Modifier.fillMaxSize(),
+                            description = "Loading video",
+                            containerColor = Color.Black,
+                            indicatorColor = Color.White,
+                            shape = MaterialTheme.shapes.extraLarge
                         )
                     }
                     if (videoError) {
