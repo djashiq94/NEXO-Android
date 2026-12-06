@@ -863,3 +863,23 @@ Checked the latest four runs after Build #771:
 - Build #1263 / run `47600575331` was triggered by the Featured read-injection seam; job `145927602063` ran from `2026-12-06T02:54:31Z` to `02:54:32Z`.
 - Build #1264 / run `47600593496` was triggered by the Compose retry test; job `145927659674` ran from `2026-12-06T02:54:45Z` to `02:54:46Z`.
 - Both jobs failed before runner allocation with `runner_id=0`, no runner name and zero steps. Neither performed checkout, Gradle, Kotlin compilation or Compose test execution; the new test remains unexecuted.
+
+
+### 6 December 2026 — Discover request/search recovery and Compose coverage
+
+- Split incoming friend-request read errors from member-search errors. A failed friend-request refresh now stays visible beside the request list and can be retried; a failed first read no longer appears as an empty request list.
+- Member search now has a dedicated retryable error state. Initial failure is not presented as "No members found"; a failed next-page fetch keeps already loaded members and offers a retry for that page. The Load more button is hidden while its error retry is available.
+- Added in-flight guards and cancellation propagation for incoming requests, search, privacy-authorized photo URL resolution and relationship actions. The Discover repository now rethrows `CancellationException` instead of converting it into an ordinary search result.
+- Added production-default injectable reads for incoming requests and paginated discovery search, plus a stable search-field test tag. These are test seams only; default calls still use `ProfileRepository` and `DiscoverRepository`.
+- Added two Compose UI tests: one verifies a failed member search retries to the real empty state; the other verifies a failed incoming-request load retries without showing a false empty state.
+- Source commits: `715367b3a52c06799935d37fa5d03115ad938c42`, `169c8e52b51059bd5d47e63ff76266a3a205c603`, `b8c6bfcdbc2891b40e8ed557014800ce8d2e77c4`, `fea6b241e8011eadbcbc052e37c0940c791d41bc`; UI test commit: `98f3042126f2594bb88f3ee71b5147f5def94d44`.
+- **Verification:** source review only; the new Compose tests have not executed.
+
+### Actions runner status — Builds #1265 through #1269
+
+- Build #1265 / run `47600700586` (source `715367b3a52c06799935d37fa5d03115ad938c42`), job `145928002021`, ran `2026-12-06T02:56:08Z`–`02:56:09Z`.
+- Build #1266 / run `47600728996` (source `169c8e52b51059bd5d47e63ff76266a3a205c603`), job `145928092199`, ran `02:56:30Z`–`02:56:31Z`.
+- Build #1267 / run `47600763200` (source `b8c6bfcdbc2891b40e8ed557014800ce8d2e77c4`), job `145928203822`, ran `02:56:57Z`–`02:56:59Z`.
+- Build #1268 / run `47600776725` (source `fea6b241e8011eadbcbc052e37c0940c791d41bc`), job `145928249627`, ran `02:57:08Z`–`02:57:09Z`.
+- Build #1269 / run `47600795642` (UI tests `98f3042126f2594bb88f3ee71b5147f5def94d44`), job `145928310159`, ran `02:57:23Z`–`02:57:24Z`.
+- Every job used `ubuntu-latest` and reported `runner_id=0`, empty runner name and zero steps. None checked out source, ran Gradle/Kotlin compilation, executed JVM/Compose tests or assembled an APK. No test pass is implied.
