@@ -402,6 +402,7 @@ Work chronologically through these phases. Existing implementation is checked on
 - [x] Reuse the shared accessible progress component for feed story/repost/share, comment edit/submit/delete and attachment preparation; use shared full-width loading for share destinations/comments; migrate member restrict/unblock, report review, album save and short-video send/share/repost/report actions.
 - [x] Migrate older-message pagination, notification pagination and other-member profile relationship/friend-list progress states to the shared accessible indicator; remove the unused auth-screen spinner import.
 - [x] Migrate Story publish, private-reply send and Story deletion buttons to the shared accessible progress indicator; all audited screen/dialog files now use shared in-place progress instead of raw screen-level spinners.
+- [x] Migrate the initial session-restore screen to `NexoLoadingState` and remove obsolete spinner imports from MFA screens; add a Compose regression assertion for the session-restoration message.
 - [ ] Extend the shared loading/empty/error/retry/confirmation/Snackbar patterns to every remaining screen and verify cancel/loading states.
 - [ ] Add accessibility semantics, touch target, focus order, dynamic text scaling and contrast checks to the shared component system.
   - [x] Add accessible progress semantics/descriptions to list/post skeletons and media loading placeholders; add a shared icon-only action requiring a description and enforcing a 48dp minimum target.

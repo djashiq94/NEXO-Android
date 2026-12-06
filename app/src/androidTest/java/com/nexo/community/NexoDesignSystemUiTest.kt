@@ -83,6 +83,21 @@ class NexoDesignSystemUiTest {
     }
 
     @Test
+    fun sharedLoadingStateKeepsItsMessageVisible() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoLoadingState(
+                    message = "Restoring your NEXO session...",
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Restoring your NEXO session...")
+            .assertIsDisplayed()
+    }
+
+    @Test
     fun inlineProgressIndicatorExposesAccessibleInPlaceTask() {
         composeRule.setContent {
             NexoTheme(darkMode = false) {

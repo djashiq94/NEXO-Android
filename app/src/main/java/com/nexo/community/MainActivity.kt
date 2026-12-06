@@ -1639,20 +1639,15 @@ private fun PasswordRecoveryScreen(
 
 @Composable
 private fun SessionLoadingScreen() {
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        contentAlignment = Alignment.Center
     ) {
-        CircularProgressIndicator()
-
-        Spacer(Modifier.height(18.dp))
-
-        Text(
-            "Restoring your NEXO session...",
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+        NexoLoadingState(
+            message = "Restoring your NEXO session...",
+            modifier = Modifier.fillMaxWidth()
         )
     }
 }

@@ -1492,3 +1492,10 @@ Checked the latest four runs after Build #771:
 - Added Compose coverage with `LocalDensity.fontScale = 2f` for the shared primary action button. The test checks visibility, click semantics and callback execution at 200% font scaling.
 - This supplements the existing loading-state semantics coverage for primary, outlined and text action button variants. The large-font test is committed but has not executed because current GitHub Actions jobs still fail without step records.
 - **CI status:** latest observed Build #1468 (run `47625218586`, source `75dc801bd24e0e163ce0e64a5e2e9858b7280dbd`) returned `steps=null`; no compiler/test evidence is available.
+
+### 6 December 2026 — Shared startup/session loading state
+
+- Replaced the app's initial `SessionLoadingScreen` private Material spinner/label column with the shared `NexoLoadingState`, keeping the same “Restoring your NEXO session...” text and full-screen background.
+- Removed the unused `CircularProgressIndicator` import from `NexoMfaScreens.kt`; MFA loading already uses the shared loading/skeleton components.
+- Added a Compose regression test asserting the startup session-restoration message remains visible through the shared loading component.
+- **Verification:** source and test are committed but not run. The latest prior Actions run was #1469 (run `47625351093`) and failed with no step records; build/test execution remains pending.
