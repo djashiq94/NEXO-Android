@@ -112,6 +112,28 @@ class NexoDesignSystemUiTest {
     }
 
     @Test
+    fun chatStickerPickerButtonExposesActionLabelAndCallback() {
+        var opened = false
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoStickerPickerAction(
+                    enabled = true,
+                    onClick = { opened = true }
+                )
+            }
+        }
+
+        val button = composeRule.onNodeWithContentDescription("Open sticker picker")
+        button.assertIsDisplayed()
+        button.assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+        )
+        button.performClick()
+        assertTrue(opened)
+    }
+
+    @Test
     fun sharedTextLinkExposesLabelledButtonAction() {
         var opened = false
         composeRule.setContent {

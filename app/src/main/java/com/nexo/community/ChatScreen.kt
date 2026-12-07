@@ -100,6 +100,23 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 
+@Composable
+internal fun NexoStickerPickerAction(
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = modifier.semantics(mergeDescendants = true) {
+            contentDescription = "Open sticker picker"
+        },
+        enabled = enabled
+    ) {
+        Text("☺", style = MaterialTheme.typography.headlineSmall)
+    }
+}
+
 @Serializable
 private data class NexoTypingPayload(
     @SerialName("userId") val userId: String,
@@ -3562,13 +3579,11 @@ fun ChatScreen(
                 )
             }
 
-            IconButton(
+            NexoStickerPickerAction(
                 onClick = { showStickerPicker = true },
                 enabled = !isSending && !isUploadingAttachment && !isRecordingVoice &&
                     voiceRecordingFile == null && editingMessage == null && replyingToMessage == null
-            ) {
-                Text("☺", style = MaterialTheme.typography.headlineSmall)
-            }
+            )
 
             OutlinedTextField(
                 value = messageDraft,

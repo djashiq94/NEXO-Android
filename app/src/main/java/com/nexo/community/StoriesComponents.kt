@@ -1281,7 +1281,7 @@ fun NexoStoryViewerDialog(
                 }
                 error?.takeIf { story.storyType != "text" }?.let {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        NexoInlineError(it, modifier = Modifier.fillMaxWidth())
                         NexoOutlinedActionButton(
                             text = "Try again",
                             onClick = { mediaRetryToken++ },
