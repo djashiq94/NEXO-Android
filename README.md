@@ -2151,3 +2151,10 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 - **Verification pending:** Build #1669 / run `47784112153` failed before any workflow step was created (`steps=null`). The prior Codespaces result is for pre-fix source `87f50712…`, where 198 of 199 JVM tests passed and the video diagnostic privacy test failed. The fix and new Compose test require a fresh Codespaces run; no APK or device TalkBack acceptance is claimed.
 
 - Latest video-player reliability fix: player-construction and synchronous media-preparation failures now notify the hosting viewer, so the immersive media screen can leave its loading overlay and expose its retry state instead of remaining indefinitely on a spinner. Source commit: `385fa0e8d9018216f707817fb654f8a150d63762`; full Gradle/Compose and device verification remain pending.
+
+### 7 December 2026 — Registration IP rate-limit hardening follow-up
+- [x] Validate and canonicalize trusted Cloudflare IPv4/IPv6 values before hashing; reject malformed values and do not trust X-Forwarded-For/X-Real-IP.
+- [x] Expand the Deno regression source to five test groups and retain the CI test step.
+- [ ] Execute the Deno tests on a working runner; the 16/16 Node helper-equivalent checks are not a substitute for Deno execution.
+- [ ] Deploy registration-check only after Deno verification and migration-source reconciliation.
+- [ ] Keep push-worker v9 unchanged until the tracked data-only implementation passes isolated integration and two-device delivery acceptance.
