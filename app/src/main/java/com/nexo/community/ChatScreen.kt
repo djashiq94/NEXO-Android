@@ -476,7 +476,7 @@ private fun MessageVideoAttachment(
                     .clip(RoundedCornerShape(12.dp))
                     .clickable(
                         enabled = signedUrl != null,
-                        onClickLabel = "Preview video \${attachment.fileName ?: "attachment"}",
+                        onClickLabel = "Preview video ${attachment.fileName ?: "attachment"}",
                         role = Role.Button
                     ) {
                         playbackError = false
@@ -575,7 +575,7 @@ private fun MessageGalleryItem(
     Row(
         modifier = Modifier.fillMaxWidth().clickable(
             enabled = signedUrl != null,
-            onClickLabel = "Open shared attachment \${attachment.fileName ?: "file"}",
+            onClickLabel = "Open shared attachment ${attachment.fileName ?: "file"}",
             role = Role.Button,
             onClick = onOpen
         ).padding(vertical = 7.dp),
