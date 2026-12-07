@@ -1,0 +1,37 @@
+# NEXO Crashlytics verification
+
+## Purpose
+
+This procedure checks whether the installed NEXO Android debug build can queue a non-fatal report for the configured Firebase Android app. It does not intentionally crash or restart the app and does not attach account IDs, email addresses, message contents, signed media URLs or authentication data.
+
+## Expected Firebase project and Android app
+
+- Firebase project ID: `nexo-community-e94ab`
+- Android application ID: `com.nexo.community`
+- Firebase Android app ID is read from the matching client entry in `app/google-services.json`; do not copy it into a second configuration file.
+
+## In-app verification
+
+1. Build and install the current debug APK.
+2. Open NEXO → Settings → RealtimeKit diagnostics.
+3. In a debuggable build, locate **Crashlytics delivery check**.
+4. Tap **Send Crashlytics test report** once.
+5. Confirm the local diagnostic report contains `crashlytics_verification_report_queued`.
+6. Close and reopen NEXO while the device has internet access.
+7. Open the Crashlytics dashboard for project `nexo-community-e94ab` and the Android app `com.nexo.community`. Look for a non-fatal issue with the message `NEXO Crashlytics verification test (debug build).`.
+
+## Interpretation
+
+- The in-app status means the SDK accepted the non-fatal report call; it does **not** prove Firebase received or processed the report.
+- Crashlytics uploads recorded non-fatal reports on a subsequent app launch. Allow processing time before concluding that delivery failed.
+- A matching non-fatal issue is evidence that the installed build reached the configured Crashlytics app.
+- If the issue does not appear after a subsequent online launch, collect Android logs containing `FirebaseCrashlytics`, `FirebaseApp`, `Crashlytics report upload` or `GoogleApiManager`, and verify that the Firebase Console is on the expected project/app.
+- Do not create a forced-crash button or enable Crashlytics collection from this test action.
+
+## Implementation safeguards
+
+- The control is visible only when Android marks the installed application as debuggable.
+- The reporting method independently enforces the same debug-build restriction.
+- The event is a non-fatal `IllegalStateException` with a fixed, non-identifying message.
+- Temporary custom keys identify the test report, build type and app version; they are cleared immediately after queuing so later real crash reports are not labelled as verification tests.
+- The feature does not alter Crashlytics collection settings or add Firebase Analytics.
