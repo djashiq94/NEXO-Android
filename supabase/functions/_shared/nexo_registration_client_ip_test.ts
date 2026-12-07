@@ -47,7 +47,7 @@ Deno.test("accepts canonical IPv4 and rejects malformed IPv4 or hostnames", () =
   for (const invalid of ["198.51.100", "198.051.100.42", "256.51.100.42", "client.example"]) {
     assert(
       getTrustedNexoClientIp(new Headers({ "cf-connecting-ip": invalid })) === null,
-      \`An invalid client IP was accepted: \${invalid}\`,
+      "An invalid client IP was accepted: " + invalid,
     );
   }
 });
@@ -68,7 +68,7 @@ Deno.test("validates and canonicalizes a single IPv6 client address", () => {
   for (const invalid of ["2001:db8:::1", "not:an:ip", "2001:db8::1%eth0", "2001:db8::99999", "::ffff:999.0.2.1"]) {
     assert(
       getTrustedNexoClientIp(new Headers({ "cf-connecting-ip": invalid })) === null,
-      \`An invalid IPv6 address was accepted: \${invalid}\`,
+      "An invalid IPv6 address was accepted: " + invalid,
     );
   }
 });
