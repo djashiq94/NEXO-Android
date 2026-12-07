@@ -1,6 +1,6 @@
 # NEXO Social Feature Backend Gaps
 
-**Audit date:** 5 December 2026  
+**Audit date:** 7 December 2026  
 **Environment:** Read-only inspection of the active NEXO Supabase project and checked-in Android repository.  
 **Purpose:** Keep planned Facebook-style social features tied to real database contracts. This is an audit/design record; it does not deploy schema changes or add fake client-only controls.
 
@@ -39,6 +39,48 @@
 Client-side resumable uploads now use a shared bounded retry policy for transient network I/O and retryable HTTP responses (408, 429 and 5xx). Retries retain the same private object path and local file across attempts; permanent failures and coroutine cancellation are not retried. The same policy is used for the idempotent FCM device-registration upsert, which is keyed by the unchanged device token. This is transfer/registration resilience only, not a guarantee of server-side media scanning or automatic thumbnail/transcode generation.
 
 Client-side video preview/playback is now unified without schema changes: `MediaMetadataRetriever` extracts best-effort transient poster frames from local content URIs and authorized short-lived signed URLs on the I/O dispatcher, with thumbnail dimensions capped at a 720-pixel longest edge; Media3 ExoPlayer renders through `media3-ui-compose` `ContentFrame` using a Compose `TextureView` surface, first-frame readiness, player error callbacks, lifecycle-aware pause/resume, mute/repeat and seek controls. Home post cards, profile media grids, Story strips/viewer/creator, Reels feed/creator/comments, Messenger attachments/shared media and conversation albums use these shared preview/player paths. Private object paths, signed URL policies and media upload contracts are unchanged. These in-memory posters are not persisted server thumbnails, so server-side thumbnail generation/transcoding remains open.
+
+The current audit confirms `post_comment_reactions`, `post_comment_attachments` and `post_comment_media_cleanup_queue` now exist, and the private `nexo-comment-media` bucket is configured. The remaining table-name audit for `poll`, `story_reaction`, `story_reply`, `scheduled_post`, `checkin`, `location`, `mention`, `hashtag` and `post_tag` returned no matching public tables in the connected project. No production data or message content was read to establish that absence.
+
+## Implementation order after migration tooling is available
+
+1. **Post composition:** schema for activities, mentions, check-ins and scheduled publishing; then write/read RPCs, notifications, scheduling worker and privacy tests.
+2. **Comments:** one-level parent/reply relationship, seven-reaction backend/client flow, private photo/video/GIF attachment lifecycle, root-thread cursor pagination, comment reporting and a platform-admin-only Settings moderation panel are implemented. The Android composer now supports up to four attachments per comment; the client caps their combined prepared size at 25 MiB to bound memory, while the server independently enforces the per-file 25 MiB limit and four-row maximum. Remaining work is abuse/rate controls and live acceptance.
+3. **Stories:** post-share reference, reactions/replies, response notifications and owner-only viewer-list RPC are implemented in source/backend. Photo editing and video trim/crop are implemented in the Android source; remaining items are Story Highlights, richer media effects and live acceptance. Highlights design is documented; do not apply schema changes until migration-history reconciliation is complete.
+4. **Chat extras:** group polls and location pins with clear expiry, member permissions and Realtime lifecycle.
+5. **Reels:** keep the current MP4-post compatibility path; add custom thumbnails, licensed audio/media processing, richer drafts and moderation only after their schema/provider dependencies are designed.
+
+## Security and migration guardrails
+
+- Do not create a client-only button that claims to persist a feature that the server cannot store.
+- Do not add broad table privileges or weaken RLS to expose new rows. Define least-privilege RPCs with active-account, active-session/AAL, audience, block/restrict and membership checks.
+- Do not let a scheduled worker publish content without re-checking the author's status, audience and current privacy restrictions at execution time.
+- Story viewer identities and location content are sensitive: keep viewer lists owner-only and location sharing explicit, time-limited and revocable.
+- Use the required Supabase migration-generation workflow before any schema change. The live Supabase project already contains objects that are not reconciled into tracked migration files; resolve that migration-history drift before extending social schema.
+- Test every new contract with owner, friend, non-friend, blocked, restricted, removed group member and expired/deleted-content cases where relevant.
+
+## Current source work that can proceed without schema changes
+
+- Home-feed optimistic reactions/comments with conditional rollback and authoritative server reconciliation.
+- Visible “Why this post?” explanation using the existing recommendation-reason field and preference controls.
+- Retryable story media loading that does not block media when view tracking fails.
+- Searchable local sticker collections using the current text-message transport.
+- Basic Create Reel flow using an MP4 post attachment, selected audience and the existing draft/publish RPCs.
+
+
+## Story Highlights design and migration gate
+
+The first-release design is documented in [STORY_HIGHLIGHTS_DESIGN.md](STORY_HIGHLIGHTS_DESIGN.md). It preserves 24-hour Story expiry by copying eligible media into independent private Highlight objects, retains the source Story audience as a second authorization boundary, and queues removed Highlight media for retryable cleanup. No Story Highlights schema or Android UI has been implemented yet.
+
+On 5 December 2026, the connected project and repository each reported 110 migration entries. A normalized feature-name comparison maps 109 live records to tracked SQL sources; one tracked file (posts_foundation) has no live-name match and one live record (nexo_call_lifecycle_reliability, version 20261202052806) has no tracked source. Only 35 entries match both the exact 14-digit version and migration name; 74 mapped migrations have version/name timestamp drift. The inbox-summary source was recovered as supabase/migrations/20261201175904_nexo_messaging_inbox_summaries.sql. See [MIGRATION_RECONCILIATION.csv](MIGRATION_RECONCILIATION.csv) for the per-file mapping. Reconcile this history before extending the social schema.
+
+## 7 December 2026 — live schema and migration-history refresh
+
+- Read-only column inspection of `post_attachments`, `stories` and `posts` confirms there is no thumbnail path, thumbnail metadata or thumbnail relationship field. A separate public table with `thumbnail` in its name was not found.
+- The existing `nexo-post-media` and `nexo-story-media` Storage buckets remain private. The bucket audit found no dedicated media-thumbnail bucket; no bucket, policy, row or object was created or changed.
+- Migration ledger: 112 live rows, compared with 113 checked-in SQL files. 111 live rows map to tracked source by canonical migration name (35 exact version/name matches; 76 version-drift matches). One live-only `nexo_call_lifecycle_reliability` row has no tracked source file. The tracked `20261201120000_posts_foundation.sql` has no live ledger row. `20261207090000_nexo_friend_request_group_invitation_push.sql` is present in Git but not applied to the live ledger.
+- The social-feed/profile-media migration is mapped by its canonical name even though the live ledger stores its timestamp at the end of the migration name and uses a different version. The CSV records the actual live name/version rather than treating the filename timestamp as proof of an exact match.
+- **No schema migration or Storage change was deployed.** New server-side thumbnail metadata, storage policies, or server inspection work remains blocked until the call-lifecycle source and posts-foundation status are reconciled and the pending migration is tested in a non-production environment.
 
 The current audit confirms `post_comment_reactions`, `post_comment_attachments` and `post_comment_media_cleanup_queue` now exist, and the private `nexo-comment-media` bucket is configured. The remaining table-name audit for `poll`, `story_reaction`, `story_reply`, `scheduled_post`, `checkin`, `location`, `mention`, `hashtag` and `post_tag` returned no matching public tables in the connected project. No production data or message content was read to establish that absence.
 
