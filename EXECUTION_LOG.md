@@ -2203,3 +2203,12 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - The test continues to assert forward Tab traversal, reverse Shift+Tab traversal, the Settings row's Button role and its spoken action label. No additional test method was added.
 - Source/test commit: `36af70bd6350aa25ad7772dd430555817f00e5dd`.
 - **Verification pending:** Build #1668 / run `47783643765` failed before any build step was created (`steps=null`). The keyboard focus test remains source-present but unexecuted; the prior Codespaces run is for source `87f50712…` and stopped at one video-diagnostic privacy-test failure before APK assembly.
+
+## 7 December 2026 — Chat sticker action and Story viewer error semantics
+
+- Replaced the Chat composer smiley-only IconButton with internal `NexoStickerPickerAction`. Its merged semantics node is a Button labelled `Open sticker picker`; the existing smiley visual, enabled conditions and `showStickerPicker` callback remain unchanged.
+- Converted Story viewer media-load failure text to `NexoInlineError`, preserving the existing retry button and media retry token while announcing the failure as a polite live-region update.
+- Added `chatStickerPickerButtonExposesActionLabelAndCallback` to the shared Compose design-system UI tests. It verifies the button is visible, exposes `Role.Button`, and invokes the original callback.
+- Static source audit of the remaining social/media/legal/editor screens found the inspected clickable and selectable controls carry action labels/roles; IconButton children inspected in Chat, Stories, image/video viewer, Friends, Messages, MainActivity, Groups, Notifications and Profile albums have descriptive content descriptions. The Chat sticker action was the identified exception and is now fixed.
+- Source/test commit: `1d78a13b719b3d9f0380781a5fb4f348bd81bf65`.
+- **Verification pending:** Build #1669 / run `47784112153` failed before any workflow step was created (`steps=null`). The prior Codespaces result is for pre-fix source `87f50712…`, where 198 of 199 JVM tests passed and the video diagnostic privacy test failed. The fix and new Compose test require a fresh Codespaces run; no APK or device TalkBack acceptance is claimed.
