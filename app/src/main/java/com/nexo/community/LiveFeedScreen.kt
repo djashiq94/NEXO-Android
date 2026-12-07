@@ -421,14 +421,12 @@ fun LiveFeedScreen(
                                             contentScale = ContentScale.Crop
                                         )
                                     } else {
-                                        Column(
-                                            Modifier.fillMaxSize(),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.Center
-                                        ) {
-                                            Icon(Icons.Default.PlayCircleOutline, contentDescription = null, modifier = Modifier.size(30.dp))
-                                            Text("Video", style = MaterialTheme.typography.labelSmall)
-                                        }
+                                        NexoVideoPoster(
+                                            source = uri.toString(),
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentScale = ContentScale.Crop,
+                                            description = "Selected post video"
+                                        )
                                     }
                                     IconButton(
                                         onClick = { selectedMediaUris = selectedMediaUris.filterIndexed { i, _ -> i != index } },
