@@ -49,6 +49,7 @@ The current `main` source was inspected without sending a test report:
 - Video thumbnail extraction failures are recorded as deduplicated breadcrumbs using only phase, URI scheme and exception class. A missing poster does not create a separate non-fatal issue for every tile.
 - Media3 player initialization, preparation, release and playback failures are reported with safe error codes/types. Signed URLs, query strings, message contents and account identifiers are not attached.
 - Filtered RealtimeKit/network logcat lines redact complete HTTP/WebSocket URLs, JWTs, bearer credentials, API keys, email/phone values and user/member/conversation/call identifiers before diagnostic export.
+- The shared local/Crashlytics diagnostic detail sanitizer also removes complete HTTP/HTTPS/WebSocket URLs and redacts URL/URI/host/path fields plus storage object paths and room/participant/profile/post/group/device/conversation/call/user/member identifiers. A JVM regression test covers signed-media URL and private-resource identifier examples.
 - These breadcrumbs improve diagnosis but do not replace Android system crash logs for native crashes, process termination or ANRs.
 
 ## Interpretation
