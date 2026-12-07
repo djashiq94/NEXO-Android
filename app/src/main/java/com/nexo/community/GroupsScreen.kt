@@ -76,7 +76,11 @@ fun GroupsScreen(
     openInvitationsInitially: Boolean = false,
     onInitialInvitationsShown: () -> Unit = {},
     loadGroups: suspend () -> List<NexoGroupSummary> = { GroupRepository.loadMyGroups() },
-    loadInvitations: suspend () -> List<NexoGroupInvitation> = { GroupRepository.loadMyInvitations() }
+    loadInvitations: suspend () -> List<NexoGroupInvitation> = { GroupRepository.loadMyInvitations() },
+    createGroup: suspend (String, String?) -> Unit = { title, description ->
+        GroupRepository.createGroup(title, description)
+        Unit
+    }
 ) {
     val scope = rememberCoroutineScope()
     var groups by remember { mutableStateOf<List<NexoGroupSummary>>(emptyList()) }
@@ -88,6 +92,7 @@ fun GroupsScreen(
     var invitationsError by remember { mutableStateOf<String?>(null) }
     var working by remember { mutableStateOf(false) }
     var actionError by remember { mutableStateOf<String?>(null) }
+    var createError by remember { mutableStateOf<String?>(null) }
     var showInvitations by remember { mutableStateOf(false) }
     var createDialog by remember { mutableStateOf(false) }
     var leaveTarget by remember { mutableStateOf<NexoGroupSummary?>(null) }
@@ -192,7 +197,7 @@ fun GroupsScreen(
             title = "Your communities",
             subtitle = "Connect and chat with your groups.",
             actionLabel = "Create",
-            onAction = { createDialog = true },
+            onAction = { createError = null; createDialog = true },
             actionEnabled = !working
         )
 
@@ -327,20 +332,28 @@ fun GroupsScreen(
     if (createDialog) {
         CreateNexoGroupDialog(
             enabled = !working,
-            onDismiss = { createDialog = false },
+            errorMessage = createError,
+            onClearError = { createError = null },
+            onDismiss = {
+                if (!working) {
+                    createDialog = false
+                    createError = null
+                }
+            },
             onCreate = { title, description ->
                 scope.launch {
                     working = true
-                    actionError = null
+                    createError = null
                     try {
-                        GroupRepository.createGroup(title, description)
+                        createGroup(title, description)
                         createDialog = false
+                        createError = null
                         showInvitations = false
                         refresh()
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (e: Exception) {
-                        actionError = e.message ?: "Group could not be created."
+                        createError = e.message ?: "Group could not be created."
                     } finally { working = false }
                 }
             }
@@ -1078,6 +1091,8 @@ private fun GroupManagementDialog(
 @Composable
 private fun CreateNexoGroupDialog(
     enabled: Boolean,
+    errorMessage: String? = null,
+    onClearError: () -> Unit = {},
     onDismiss: () -> Unit,
     onCreate: (String, String?) -> Unit
 ) {
@@ -1089,16 +1104,31 @@ private fun CreateNexoGroupDialog(
         title = { Text("Create a group") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(title, { title = it.take(100); error = null }, label = { Text("Group name") }, singleLine = true, enabled = enabled)
-                OutlinedTextField(description, { description = it.take(1000); error = null }, label = { Text("Description (optional)") }, minLines = 2, enabled = enabled)
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it.take(100); error = null; onClearError() },
+                    label = { Text("Group name") },
+                    singleLine = true,
+                    enabled = enabled,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it.take(1000); error = null; onClearError() },
+                    label = { Text("Description (optional)") },
+                    minLines = 2,
+                    enabled = enabled,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                error?.let { NexoInlineError(it, modifier = Modifier.fillMaxWidth()) }
+                errorMessage?.let { NexoInlineError(it, modifier = Modifier.fillMaxWidth()) }
             }
         },
         confirmButton = {
             NexoTextButton(enabled = enabled, onClick = {
                 if (title.isBlank()) error = "Enter a group name."
                 else onCreate(title.trim(), description.trim().takeIf { it.isNotEmpty() })
-            }) { Text("Create") }
+            }) { Text("Create group") }
         },
         dismissButton = { NexoTextButton(onClick = onDismiss, enabled = enabled) { Text("Cancel") } }
     )

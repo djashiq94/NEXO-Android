@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -120,6 +121,42 @@ class NexoGroupsUiTest {
         composeRule.onNodeWithText("NEXO Study").assertIsDisplayed()
         composeRule.onNodeWithText("Groups are temporarily unavailable.").assertDoesNotExist()
         assertEquals(2, groupAttempts)
+    }
+
+    @Test
+    fun groupCreationFailureIsShownInsideDialogAndCanBeRetried() {
+        var createAttempts = 0
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                GroupsScreen(
+                    onOpenGroup = { _, _ -> },
+                    loadGroups = { emptyList() },
+                    loadInvitations = { emptyList() },
+                    createGroup = { _, _ ->
+                        createAttempts++
+                        if (createAttempts == 1) {
+                            throw IllegalStateException("Temporary group creation error.")
+                        }
+                    }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Create").performClick()
+        composeRule.onNodeWithText("Create a group").assertIsDisplayed()
+        composeRule.onNodeWithText("Group name").performTextInput("NEXO Study")
+        composeRule.onNodeWithText("Create group").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Temporary group creation error.").assertIsDisplayed()
+        composeRule.onNodeWithText("Create a group").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Create group").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Create a group").assertDoesNotExist()
+        assertEquals(2, createAttempts)
     }
 
     @Test
