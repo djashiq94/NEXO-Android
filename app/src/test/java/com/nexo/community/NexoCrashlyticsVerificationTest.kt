@@ -69,6 +69,25 @@ class NexoCrashlyticsVerificationTest {
     }
 
     @Test
+    fun sharedDiagnosticSanitizerRemovesUrlsAndPrivateResourceIdentifiers() {
+        val raw = "media_url=https://storage.example.invalid/private/user-42/video.mp4?token=secret; " +
+            "room_id=room-private-123; participant_id=member-456; " +
+            "storage_path=private/user-42/photo.jpg; profile_id=profile-789"
+        val safe = NexoDiagnostics.sanitizeNexoDiagnosticDetail(raw)
+
+        assertTrue(safe.contains("media_url=[REDACTED]"))
+        assertTrue(safe.contains("room_id=[REDACTED]"))
+        assertTrue(safe.contains("participant_id=[REDACTED]"))
+        assertTrue(safe.contains("storage_path=[REDACTED]"))
+        assertTrue(safe.contains("profile_id=[REDACTED]"))
+        assertFalse(safe.contains("storage.example.invalid"))
+        assertFalse(safe.contains("private/user-42"))
+        assertFalse(safe.contains("secret"))
+        assertFalse(safe.contains("member-456"))
+        assertFalse(safe.contains("profile-789"))
+    }
+
+    @Test
     fun allowsCrashlyticsVerificationOnlyForDebuggableBuilds() {
         assertTrue(isNexoDebuggableBuild(NEXO_DEBUGGABLE_APPLICATION_FLAG))
         assertTrue(isNexoDebuggableBuild(NEXO_DEBUGGABLE_APPLICATION_FLAG or 0x80))
