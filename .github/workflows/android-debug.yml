@@ -382,10 +382,6 @@ jobs:
             echo "APK compilation succeeded, but ABI-specific release APKs could not be prepared."
             exit 1
           fi
-          if [ "$GITHUB_REF" = "refs/heads/main" ] && [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ] && [ "${{ steps.publish_update.outcome }}" != "success" ]; then
-            echo "APK compiled and prepared; manual workflow_dispatch runs do not publish unless publish_update=true."
-            exit 0
-          fi
           if [ "$GITHUB_REF" = "refs/heads/main" ] && [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "${{ inputs.publish_update }}" != "true" ]; then
             echo "APK build and validation completed. Publication was intentionally skipped for this manual run."
             exit 0
