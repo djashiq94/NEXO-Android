@@ -13,7 +13,7 @@ internal fun nexoPushNotificationTag(
     // These match the exact unread grouping keys in the database triggers:
     // post_reaction:<post_id> and post_comment:<post_id>.
     if (
-        event in setOf("post_reaction", "post_comment") &&
+        (event == "post_reaction" || event == "post_comment") &&
         type == "post" &&
         target != null
     ) {
