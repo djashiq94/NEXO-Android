@@ -2146,3 +2146,12 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - The work follows the Android Compose focus-navigation testing guidance: Tab/Shift+Tab can be injected with Compose UI tests and focus state verified with `assertIsFocused()`. Reference: https://developer.android.com/develop/ui/compose/touch-input/focus/testing-focus.
 - Source/test commit: `1bac2f777a6f7908eaf1013a60dd4fa8f4e18bcd`.
 - **Verification pending:** Build #1659 / run `47777820232` failed before any build step was created (`steps=null`). No Gradle/compiler/Compose output is available. Test source is committed but has not executed. Physical keyboard, D-pad, TalkBack and real-device traversal remain unchecked; run the current-main JVM/Compose suite when Codespaces build execution is available.
+
+## 7 December 2026 — AuthScreen selection and legal-link accessibility
+
+- Added shared `NexoTextLink`, an underlined text link with a single `Role.Button` action and an explicit spoken action label. Signup Terms & Conditions and Privacy Policy links now use it.
+- Added shared `NexoRadioOption`, with a single selectable `Role.RadioButton` parent and a non-clickable visual RadioButton child. AuthScreen email and mobile verification method rows now use it, preserving the selected `verificationMethod` state and the existing mobile-provider availability warning.
+- Extracted `NexoCountryOption` for the country/calling-code list, exposing one `Role.Button` action with a `Select [country]` click label while preserving the same selected region and dialog-close behavior.
+- Added three Compose regressions for TextLink button role/action label/callback, radio option role/selection callback, and country option button role/action label/callback. Source readback confirms no duplicate imports and no raw RadioButton child or direct `.clickable` remains in the main AuthScreen form after extraction (the country helper owns the single labelled clickable).
+- Source/test commit: `7d737574fa3da9d3943e8168123a1fb23002f500`.
+- **Verification pending:** Build #1660 / run `47778328119` failed before the build job created any steps (`steps=null`). No Gradle/compiler/Compose output is available. The three tests are source-present but unexecuted. Physical-device screen-reader acceptance remains open.
