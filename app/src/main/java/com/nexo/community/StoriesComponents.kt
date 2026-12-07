@@ -74,7 +74,7 @@ internal fun buildNexoStoryVideoEdits(
     brightness: Float = 0f,
     contrast: Float = 0f
 ): NexoStoryVideoEdits? {
-    require(filter in setOf("original", "monochrome", "invert")) {
+    require(isNexoSupportedVideoFilter(filter)) {
         "Choose a supported Story video effect."
     }
     require(brightness.isFinite() && brightness in -1f..1f) {
@@ -647,11 +647,7 @@ fun NexoStoryCreateDialog(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
-                                    listOf(
-                                        "original" to "Original",
-                                        "monochrome" to "Monochrome",
-                                        "invert" to "Invert"
-                                    ).forEach { (value, label) ->
+                                    NEXO_VIDEO_FILTER_OPTIONS.forEach { (value, label) ->
                                         item {
                                             FilterChip(
                                                 selected = videoFilter == value,
