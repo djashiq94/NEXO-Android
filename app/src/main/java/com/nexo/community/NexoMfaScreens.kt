@@ -378,11 +378,12 @@ fun NexoMfaChallengeScreen(
         )
         if (factors.size > 1) {
             factors.forEach { factor ->
-                androidx.compose.material3.RadioButton(
+                NexoRadioOption(
+                    title = factor.label,
                     selected = selectedFactorId == factor.id,
+                    enabled = !busy,
                     onClick = { selectedFactorId = factor.id }
                 )
-                Text(factor.label)
             }
         } else {
             Text(factors.firstOrNull()?.label ?: "Authenticator app")
