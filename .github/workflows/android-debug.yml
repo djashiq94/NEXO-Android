@@ -84,12 +84,17 @@ jobs:
       - name: Run push payload privacy and delivery contract tests
         run: deno test supabase/functions/_shared/nexo_push_payload_test.ts
 
+      - name: Run destructive integration-test target safety tests
+        run: deno test supabase/tests/integration_test_safety_test.ts
+
       - name: Run live Supabase security integration tests when test credentials are configured
         env:
           NEXO_SECURITY_TEST_SUPABASE_URL: ${{ secrets.NEXO_SECURITY_TEST_SUPABASE_URL }}
           NEXO_SECURITY_TEST_PUBLISHABLE_KEY: ${{ secrets.NEXO_SECURITY_TEST_PUBLISHABLE_KEY }}
           NEXO_SECURITY_TEST_EMAIL: ${{ secrets.NEXO_SECURITY_TEST_EMAIL }}
           NEXO_SECURITY_TEST_PASSWORD: ${{ secrets.NEXO_SECURITY_TEST_PASSWORD }}
+          NEXO_TEST_SUPABASE_PROJECT_REF: ${{ secrets.NEXO_TEST_SUPABASE_PROJECT_REF }}
+          NEXO_TEST_ALLOW_MUTATIONS: ${{ secrets.NEXO_TEST_ALLOW_MUTATIONS }}
         run: deno test --allow-env --allow-net supabase/tests/security_integration_test.ts
 
       - name: Run live two-account social and messaging tests when test accounts are configured
@@ -100,6 +105,8 @@ jobs:
           NEXO_SOCIAL_TEST_ACCOUNT_A_PASSWORD: ${{ secrets.NEXO_SOCIAL_TEST_ACCOUNT_A_PASSWORD }}
           NEXO_SOCIAL_TEST_ACCOUNT_B_EMAIL: ${{ secrets.NEXO_SOCIAL_TEST_ACCOUNT_B_EMAIL }}
           NEXO_SOCIAL_TEST_ACCOUNT_B_PASSWORD: ${{ secrets.NEXO_SOCIAL_TEST_ACCOUNT_B_PASSWORD }}
+          NEXO_TEST_SUPABASE_PROJECT_REF: ${{ secrets.NEXO_TEST_SUPABASE_PROJECT_REF }}
+          NEXO_TEST_ALLOW_MUTATIONS: ${{ secrets.NEXO_TEST_ALLOW_MUTATIONS }}
         run: deno test --allow-env --allow-net supabase/tests/social_messaging_integration_test.ts
 
       # Keep dependency diagnostics in the live Actions job log; do not consume artifact storage.
