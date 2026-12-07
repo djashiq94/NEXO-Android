@@ -398,11 +398,9 @@ fun NotificationsScreen(
             NexoSurfaceCard(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = NexoSpacing.md)
             ) {
-                Text(
+                NexoInlineError(
                     message,
-                    modifier = Modifier.padding(NexoSpacing.md),
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall
+                    modifier = Modifier.fillMaxWidth().padding(NexoSpacing.md)
                 )
             }
         }

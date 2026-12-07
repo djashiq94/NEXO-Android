@@ -1038,7 +1038,7 @@ private fun GroupManagementDialog(
                     }
                 }
 
-                actionError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                actionError?.let { NexoInlineError(it, modifier = Modifier.fillMaxWidth()) }
             }
         },
         confirmButton = {

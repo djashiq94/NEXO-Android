@@ -427,7 +427,7 @@ private fun ChannelPublishersDialog(
                     )
                 } else {
                     actionError?.let {
-                        Text(it, color = MaterialTheme.colorScheme.error)
+                        NexoInlineError(it, modifier = Modifier.fillMaxWidth())
                     }
                     loadError?.let { message ->
                         NexoErrorState(

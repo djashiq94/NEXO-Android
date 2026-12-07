@@ -1117,11 +1117,7 @@ fun EditProfileScreen(
             // STATUS MESSAGES
 
             errorMessage?.let {
-
-                Text(
-                    it,
-                    color = MaterialTheme.colorScheme.error
-                )
+                NexoInlineError(it, modifier = Modifier.fillMaxWidth())
             }
 
             successMessage?.let {
