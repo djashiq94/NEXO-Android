@@ -69,6 +69,11 @@ fun SettingsScreen(
     var showContentModeration by remember { mutableStateOf(false) }
     var diagnosticText by remember { mutableStateOf(CallDiagnostics.exportText()) }
     var databaseAuditEvents by remember { mutableStateOf<List<String>>(emptyList()) }
+    var crashlyticsVerificationStatus by remember { mutableStateOf<String?>(null) }
+    var crashlyticsVerificationQueued by remember { mutableStateOf<Boolean?>(null) }
+    val isDebuggableBuild = remember(context) {
+        isNexoDebuggableBuild(context.applicationInfo.flags)
+    }
     val diagnosticsScope = rememberCoroutineScope()
     val clipboardManager = LocalClipboardManager.current
 
@@ -315,6 +320,53 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (isDebuggableBuild) {
+                        Spacer(Modifier.height(NexoSpacing.sm))
+                        Text(
+                            "Crashlytics delivery check",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            "Send one labelled non-fatal test report. This will not crash the app. Crashlytics normally uploads non-fatal reports on the next app launch; a queued report is not proof of receipt.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        NexoOutlinedActionButton(
+                            text = "Send Crashlytics test report",
+                            onClick = {
+                                val actionId = NexoDiagnostics.beginAction(
+                                    "Diagnostics",
+                                    "Send Crashlytics verification report"
+                                )
+                                val queued = NexoDiagnostics.queueCrashlyticsVerificationReport()
+                                crashlyticsVerificationQueued = queued
+                                crashlyticsVerificationStatus = if (queued) {
+                                    "Test report queued locally. Close and reopen NEXO with internet access, then check the Crashlytics dashboard."
+                                } else {
+                                    "The Crashlytics SDK could not queue the test report. Copy the diagnostics report for investigation."
+                                }
+                                NexoDiagnostics.actionResult(
+                                    actionId,
+                                    if (queued) "queued" else "failed",
+                                    "report_type=debug_non_fatal"
+                                )
+                                diagnosticText = CallDiagnostics.exportText(databaseAuditEvents)
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        crashlyticsVerificationStatus?.let { status ->
+                            Text(
+                                status,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (crashlyticsVerificationQueued == true) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.error
+                                }
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(NexoSpacing.sm))
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
