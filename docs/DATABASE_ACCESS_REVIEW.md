@@ -36,6 +36,18 @@ The `nexo_internal` schema has USAGE for `authenticated` but not `anon`; the int
 
 The 219 authenticated-callable SECURITY DEFINER routines are a per-RPC review inventory, not 219 confirmed vulnerabilities. The catalog pass found zero SECURITY DEFINER routines executable by anon or PUBLIC, all such functions have an explicit empty `search_path`, and no blanket grant changes were made. Each function still needs an explicit authorization review of its `auth.uid()` handling, active-account checks, delegated helpers, record ownership, and mutation bounds. The legacy `nexo_posts_get_feed(integer,integer)` is a specific confirmed exception requiring a forward migration: it is authenticated-callable but misses the shared post/block/profile-lock visibility helper. See [LEGACY_POST_FEED_RPC_REMEDIATION.md](LEGACY_POST_FEED_RPC_REMEDIATION.md).
 
+## High-impact notification and push writers
+
+A direct function-grant check covered the notification writer and queue-worker RPCs:
+
+- `nexo_notifications_record(integer/smallint)`: SECURITY DEFINER, EXECUTE only for `service_role`; not callable by anon or authenticated.
+- `nexo_push_enqueue_to_active_devices`: SECURITY DEFINER, EXECUTE only for `service_role`.
+- `nexo_push_claim_batch`, `nexo_push_mark_delivered`, and `nexo_push_mark_failed`: SECURITY DEFINER, EXECUTE only for `service_role`.
+- `nexo_notifications_publish_system`: authenticated EXECUTE exists, but the SECURITY DEFINER implementation requires `nexo_notifications_can_publish_system()`, which checks an active platform-admin account and `admin_role = 'admin'`.
+- `nexo_call_transition`, `nexo_call_cleanup_claim`, `nexo_call_cleanup_complete` and `nexo_call_cleanup_fail` were also found to be service-role-only in the separate call-worker audit.
+
+This verifies grants and the key admin check, not a blanket review of every server-side event trigger. The pending friend/group push migration remains a separate issue because some live triggers still do not enqueue push jobs.
+
 ## RLS and Storage context
 
 - 65 public tables are RLS-enabled.
