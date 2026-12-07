@@ -27,7 +27,12 @@ export function getNexoPushDisplayText(
   notification: NexoPushQueueNotification,
 ): { title: string; body: string } {
   const payload = asRecord(notification.payload);
-  if (payload?.encrypted === true) {
+  const notificationType = String(notification.notification_type || "").toLowerCase();
+  if (
+    payload?.encrypted === true ||
+    notificationType === "message" ||
+    notificationType === "group_message"
+  ) {
     return {
       title: "New message",
       body: "You have a new message.",
