@@ -4,6 +4,8 @@
 
 **Status as of 7 December 2026:** Prepared; not yet executed. The owner-reported Codespaces build completed successfully on 6 December 2026 for source baseline `6ec633b6bf648ec47a9d113a82830ca40f46c963`; the newer push-routing, data-only FCM and notification-trigger changes in current `main` remain unbuilt and unverified. Record the exact installed APK version and source SHA before starting device acceptance.
 
+**Automated-test safety gate (7 December 2026):** Both live integration suites now use `supabase/tests/_shared/integration_test_safety.ts`. They run only when `NEXO_TEST_ALLOW_MUTATIONS=true`, `NEXO_TEST_SUPABASE_PROJECT_REF` is a valid non-production 20-character project ref, and the configured HTTPS URL host exactly matches that ref (`<project-ref>.supabase.co`). The connected production project ref `ruerfdxpbywfyqtgzopi`, custom domains, HTTP URLs, mismatched refs and generic `SUPABASE_URL` fallback are rejected. The guard has six pure Deno tests in `supabase/tests/integration_test_safety_test.ts`, wired into the Android Actions workflow. The Deno tests have not yet been executed because current Actions jobs are failing before any steps run.
+
 ## 1. Safe test setup
 
 - [ ] Use two dedicated, non-production test accounts: **Account A** and **Account B**. Do not use another person's account or real private content.
@@ -23,9 +25,14 @@ A live integration test is now available at `supabase/tests/social_messaging_int
 
 Configure these GitHub Actions repository secrets to enable it:
 
-- `NEXO_SECURITY_TEST_SUPABASE_URL` and `NEXO_SECURITY_TEST_PUBLISHABLE_KEY` — the same non-production Supabase project/key used by the existing security integration test.
+- `NEXO_SECURITY_TEST_SUPABASE_URL` and `NEXO_SECURITY_TEST_PUBLISHABLE_KEY` — the dedicated non-production Supabase project URL and publishable key shared by both suites.
+- `NEXO_TEST_SUPABASE_PROJECT_REF` — the exact 20-character ref for that non-production project. It must match the Supabase URL host and must not be `ruerfdxpbywfyqtgzopi`.
+- `NEXO_TEST_ALLOW_MUTATIONS` — set to the exact value `true` only after verifying the project is a disposable test environment. This is an explicit opt-in because these suites mutate test-account state.
+- `NEXO_SECURITY_TEST_EMAIL` and `NEXO_SECURITY_TEST_PASSWORD` — a separate disposable test account for TOTP enrollment/removal and session-revocation acceptance.
 - `NEXO_SOCIAL_TEST_ACCOUNT_A_EMAIL` and `NEXO_SOCIAL_TEST_ACCOUNT_A_PASSWORD`.
 - `NEXO_SOCIAL_TEST_ACCOUNT_B_EMAIL` and `NEXO_SOCIAL_TEST_ACCOUNT_B_PASSWORD`.
+
+Without the project-ref and mutation-approval secrets, both live suites are ignored. The shared safety guard rejects the connected production project even if the opt-in secret is accidentally set. The security suite no longer falls back to generic `SUPABASE_URL` or `SUPABASE_PUBLISHABLE_KEY` environment variables.
 
 **Important:** These must be two separate, verified, active, non-production test users dedicated to this suite—not personal or production accounts. The suite deliberately resets the friendship, follow, block and restriction relationship between the two users, creates a direct conversation if one does not exist, and deletes test messages for both participants during cleanup. Do not configure ordinary users as test accounts.
 
