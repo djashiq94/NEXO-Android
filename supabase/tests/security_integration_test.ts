@@ -55,12 +55,13 @@ const url = Deno.env.get("NEXO_SECURITY_TEST_SUPABASE_URL");
 const key = Deno.env.get("NEXO_SECURITY_TEST_PUBLISHABLE_KEY");
 const email = Deno.env.get("NEXO_SECURITY_TEST_EMAIL");
 const password = Deno.env.get("NEXO_SECURITY_TEST_PASSWORD");
+const expectedUserId = Deno.env.get("NEXO_SECURITY_TEST_USER_ID");
 const safeTarget = isSafeNexoIntegrationTestTarget({
   url,
   projectRef: Deno.env.get("NEXO_TEST_SUPABASE_PROJECT_REF"),
   allowMutations: Deno.env.get("NEXO_TEST_ALLOW_MUTATIONS"),
 });
-const enabled = Boolean(url && key && email && password && safeTarget);
+const enabled = Boolean(url && key && email && password && expectedUserId && safeTarget);
 if ((url || key || email || password) && !enabled) {
   console.warn(
     "Live security integration test ignored: configure a dedicated non-production project, matching project ref, dedicated test account and NEXO_TEST_ALLOW_MUTATIONS=true.",
@@ -82,6 +83,10 @@ Deno.test({
     try {
       const primaryLogin = await primary.auth.signInWithPassword({ email: email!, password: password! });
       assert(!primaryLogin.error && primaryLogin.data.session, "Primary integration-test login failed.");
+      assert(
+        primaryLogin.data.user.id === expectedUserId,
+        "Security integration credentials did not match the explicitly allowed test-user ID.",
+      );
       const enrollment = await primary.auth.mfa.enroll({
         factorType: "totp",
         friendlyName: "NEXO automated security integration",
@@ -103,6 +108,10 @@ Deno.test({
 
       const secondLogin = await challengeClient.auth.signInWithPassword({ email: email!, password: password! });
       assert(!secondLogin.error && secondLogin.data.session, "Second integration-test login failed.");
+      assert(
+        secondLogin.data.user.id === expectedUserId,
+        "Second security integration login did not match the explicitly allowed test-user ID.",
+      );
       const secondSessionId = jwtSessionId(secondLogin.data.session.access_token);
       await challengeClient.realtime.setAuth(secondLogin.data.session.access_token);
       const secondAssurance = await challengeClient.auth.mfa.getAuthenticatorAssuranceLevel();
