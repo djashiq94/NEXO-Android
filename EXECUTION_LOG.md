@@ -2587,3 +2587,12 @@ No repository file or Android build configuration was modified by this local com
   - static screen-label extraction,
   - rejection of dynamic screen values and unrelated event types.
 - This is a local Kotlin/JVM helper/test-harness run, not the Gradle/JUnit task in the app build. It does not compile Android/Compose code or prove Firebase SDK delivery. Keep current-main Gradle/Compose build and Firebase dashboard acceptance unchecked.
+
+
+## 7 December 2026 — Manual APK workflow publication safety
+
+- Reviewed `.github/workflows/android-debug.yml` after confirming that recent Actions jobs still fail before their first step. The existing `workflow_dispatch` trigger previously shared the push-to-`main` path and could publish a manually dispatched APK to the live in-app update manifest.
+- Added a boolean `publish_update` input to manual runs, defaulting to `false`. Manual runs now execute the normal validation/build/APK preparation path but skip the Supabase update-publisher step unless the owner explicitly enables the input. Push-to-`main` publication behavior remains unchanged.
+- Corrected the final result-reporting condition so a deliberately skipped manual publication is reported as a successful build-only run, while a failed publication on push runs (or explicitly publish-enabled manual runs) still fails the workflow.
+- Workflow commits: `c3783a54587ad8db5c9cbba0bdfb21effc5644bc`, followed by the report-condition correction `615dcb9edd9146fcdd7a67929c4b532b4e0c03c4`. README documentation commit: `e669e42d3f635d6f43d14ee120dc9d9abd80fa74`.
+- **Verification pending:** workflow-only changes are excluded by the workflow's own `paths-ignore`, so they did not trigger a new Actions run. No manual dispatch was started because the available session cannot confirm a runner is available and a successful run is required to prove the change. The workflow YAML and resulting conditions were read back from `main`; no APK was built or published by this work.
