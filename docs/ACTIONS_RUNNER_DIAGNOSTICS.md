@@ -99,3 +99,10 @@ Two more source-triggered runs followed the social push security-invariant addit
 | #1705 | 47874041560 | `f51d4a24267a48327b68540a4ff6437a9e99bd3f` | 146820851650 | No steps |
 
 No checkout, Deno, SQL, Gradle, JVM/JUnit, Android compilation, emulator test or APK task ran. These runs do not validate or reject the new SQL assertions; the cause remains at hosted-runner allocation/startup and is not identified by the empty step list.
+
+## 7 December 2026 — Build #1712 runner allocation recheck
+
+- The push-triggered Build #1712 / run 47882300807 was associated with registration IP validation test commit 59b9fcd02712b633e3614e8a8f58440de18e4f9f.
+- Queried job 146849995089. The job completed as failure with steps=null; no checkout or workflow command ran. Therefore the new Deno tests, Gradle/JUnit, Android compilation, emulator tests and APK assembly were not executed.
+- This is another pre-step runner failure, not evidence of a source or test failure. The 16/16 Node helper-equivalent checks remain supplemental only; actual Deno execution is still pending.
+- No runner configuration, paid capacity, production function, database migration or APK publication was changed.
