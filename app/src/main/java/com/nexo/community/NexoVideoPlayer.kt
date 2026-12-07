@@ -447,7 +447,8 @@ internal fun NexoVideoPlayer(
         } catch (error: Exception) {
             NexoDiagnostics.record(
                 "video_player_initialization_failed",
-                buildNexoVideoDiagnosticDetail("player_create", url, error.javaClass.simpleName)
+                buildNexoVideoDiagnosticDetail("player_create", url, error.javaClass.simpleName),
+                error
             )
             null
         }
@@ -488,7 +489,8 @@ internal fun NexoVideoPlayer(
                 NexoDiagnostics.record(
                     "video_player_error",
                     "error_code=${error.errorCode}; error_name=${error.errorCodeName.take(64)}; " +
-                        "cause_type=${error.cause?.javaClass?.simpleName ?: "none"}"
+                        "cause_type=${error.cause?.javaClass?.simpleName ?: "none"}",
+                    error
                 )
                 onErrorState(error)
             }
@@ -518,7 +520,8 @@ internal fun NexoVideoPlayer(
             playbackFailed = true
             NexoDiagnostics.record(
                 "video_player_prepare_failed",
-                buildNexoVideoDiagnosticDetail("player_prepare", url, error.javaClass.simpleName)
+                buildNexoVideoDiagnosticDetail("player_prepare", url, error.javaClass.simpleName),
+                error
             )
         }
 
@@ -530,7 +533,8 @@ internal fun NexoVideoPlayer(
             } catch (error: Exception) {
                 NexoDiagnostics.record(
                     "video_player_release_failed",
-                    buildNexoVideoDiagnosticDetail("player_release", url, error.javaClass.simpleName)
+                    buildNexoVideoDiagnosticDetail("player_release", url, error.javaClass.simpleName),
+                    error
                 )
             }
         }

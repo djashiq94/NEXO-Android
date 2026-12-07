@@ -20,6 +20,13 @@ This procedure checks whether the installed NEXO Android debug build can queue a
 6. Close and reopen NEXO while the device has internet access.
 7. Open the Crashlytics dashboard for project `nexo-community-e94ab` and the Android app `com.nexo.community`. Look for a non-fatal issue with the message `NEXO Crashlytics verification test (debug build).`.
 
+## Non-fatal reporting policy
+
+- NEXO diagnostic events are always retained in local diagnostics history and sent as Crashlytics log breadcrumbs when collection is available.
+- A diagnostic event name ending in _failed or _error is not enough to create a separate Crashlytics issue. NEXO records a non-fatal issue only when the caller supplies an actual Throwable.
+- Before the exception is passed to Crashlytics, the original exception message/cause is replaced with a fixed safe exception class label while retaining its stack trace. This prevents request URLs, query parameters and backend response text from leaking through exception messages.
+- The debug verification button remains a deliberate, fixed-message non-fatal test and is separate from ordinary event logging.
+
 ## Crash context and privacy-safe video diagnostics
 
 - The `nexo_current_screen` custom key is updated only from a `screen_visible` event with a static screen label. Dynamic route arguments, member IDs, paths and URLs are rejected.

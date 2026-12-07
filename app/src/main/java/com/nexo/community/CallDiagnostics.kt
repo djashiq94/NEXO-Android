@@ -34,6 +34,10 @@ internal const val NEXO_DEBUGGABLE_APPLICATION_FLAG = 0x00000002
 internal fun isNexoDebuggableBuild(applicationFlags: Int): Boolean =
     applicationFlags and NEXO_DEBUGGABLE_APPLICATION_FLAG != 0
 
+/** Only a real Throwable may create a separate non-fatal Crashlytics issue. */
+internal fun shouldReportNexoCrashlyticsNonFatal(error: Throwable?): Boolean =
+    error != null
+
 private val NEXO_CRASHLYTICS_SCREEN_PATTERN =
     Regex("""(?:^|[\s;])screen=([A-Za-z][A-Za-z0-9_]{0,39})(?=$|[\s;])""")
 
@@ -96,7 +100,7 @@ object NexoDiagnostics {
         val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
         val safeDetail = sanitize(detail)
         val safeError = error?.let {
-            " exception=${it.javaClass.simpleName}: ${sanitize(it.message.orEmpty()).take(250)}"
+            " exception=${it.javaClass.simpleName.ifBlank { "Throwable" }}"
         }.orEmpty()
         val line = "[$timestamp] $event" +
             if (safeDetail.isNotBlank() || safeError.isNotBlank()) " | $safeDetail$safeError" else ""
@@ -116,9 +120,17 @@ object NexoDiagnostics {
                 runCatching { crashlytics.setCustomKey("nexo_current_screen", screen) }
             }
             crashlytics.log(line)
-            if (error != null || event.endsWith("_failed") || event.endsWith("_error")) {
+            error?.takeIf(::shouldReportNexoCrashlyticsNonFatal)?.let { throwable ->
+                // Exception messages can contain request URLs or backend payloads.
+                // Keep the original stack for triage but replace the message/cause
+                // with the exception class so private values are not uploaded.
+                val safeCause = RuntimeException(
+                    "Underlying exception type: ${throwable.javaClass.simpleName.ifBlank { "Throwable" }}"
+                ).apply {
+                    stackTrace = throwable.stackTrace
+                }
                 crashlytics.recordException(
-                    IllegalStateException("NEXO diagnostic [$event]: $safeDetail", error)
+                    IllegalStateException("NEXO diagnostic [$event]: $safeDetail", safeCause)
                 )
             }
         }

@@ -8,6 +8,12 @@ import org.junit.Test
 
 class NexoCrashlyticsVerificationTest {
     @Test
+    fun onlyRealThrowableErrorsCreateNonFatalReports() {
+        assertFalse(shouldReportNexoCrashlyticsNonFatal(null))
+        assertTrue(shouldReportNexoCrashlyticsNonFatal(IllegalStateException("test")))
+    }
+
+    @Test
     fun allowsCrashlyticsVerificationOnlyForDebuggableBuilds() {
         assertTrue(isNexoDebuggableBuild(NEXO_DEBUGGABLE_APPLICATION_FLAG))
         assertTrue(isNexoDebuggableBuild(NEXO_DEBUGGABLE_APPLICATION_FLAG or 0x80))
