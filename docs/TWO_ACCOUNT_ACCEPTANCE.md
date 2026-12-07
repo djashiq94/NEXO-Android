@@ -2,7 +2,7 @@
 
 **Purpose:** Validate the existing NEXO social, profile, security, messaging and notification flows end to end with two ordinary test accounts.
 
-**Status as of 5 December 2026:** Prepared; not yet executed. The latest CI-verified APK is Build #771 (`0.2.3+771`). Source changes made after that build—including the shared design-system migration and status-bar inset fix—must not be treated as device-verified until a new build has passed and the exact installed version is recorded.
+**Status as of 7 December 2026:** Prepared; not yet executed. The owner-reported Codespaces build completed successfully on 6 December 2026 for source baseline `6ec633b6bf648ec47a9d113a82830ca40f46c963`; the newer push-routing, data-only FCM and notification-trigger changes in current `main` remain unbuilt and unverified. Record the exact installed APK version and source SHA before starting device acceptance.
 
 ## 1. Safe test setup
 
@@ -116,13 +116,22 @@ Use Account A on Device 1 and Account B on Device 2.
 
 ## 6. Push and in-app notifications
 
-- [ ] With B's app in the background, send a direct message from A. Confirm a push notification arrives on B's device.
-- [ ] Tap the notification and confirm it opens the intended conversation rather than a generic Home screen.
-- [ ] Generate a friend-request notification and confirm the deep link opens the relevant request/profile surface.
+- [ ] With B's app in the background, send a direct message from A. Confirm a push notification arrives on B's device and shows only the generic `New message` text, not message contents.
+- [ ] Tap the direct-message notification and confirm it opens the correct conversation rather than a generic Home screen. Repeat with a group message.
+- [ ] Generate a pending friend request from A to B. Confirm B receives both the in-app entry and push; tap the push and confirm it opens A's profile/request context.
+- [ ] Accept that request from B. Confirm A receives the accepted-request push, and tapping it opens B's profile.
+- [ ] Create a group invitation from A to B. Confirm B receives the in-app entry and push, and tapping the push opens Groups → Invitations.
+- [ ] Generate post reactions and comments on one post from multiple test actions. Confirm each event type updates one shade card for that post; events for a different post and the other event type remain separate cards.
+- [ ] Generate a missed call and confirm its push opens Messages → Call History with the Missed filter selected.
+- [ ] Confirm each notification event is handled through NEXO's data-only FCM path while foregrounded and backgrounded; verify title/body, target metadata and tap destination are consistent.
+- [ ] Disable the relevant category preference and repeat a friend request/group invitation/reaction. Confirm neither the inbox event nor a push is generated for the disabled category.
+- [ ] Block A and B in both directions as appropriate, then repeat an event that would otherwise notify the other account. Confirm the central notification writer prevents both inbox and push delivery for blocked relationships.
 - [ ] Mark notifications read/unread and delete a test notification; verify inbox count and list state remain consistent after refresh/restart.
 - [ ] Change notification preferences and quiet hours, then verify behavior against the configured settings.
-- [ ] Confirm duplicate events do not create repeated identical push notifications for one action.
 - [ ] Repeat a push-delivery check with the app foregrounded and verify the in-app notification state stays consistent.
+- [ ] Verify Android notification permission/channel disabled behavior is graceful and does not crash or leak message text.
+
+**Prerequisite:** Apply `supabase/migrations/20261207090000_nexo_friend_request_group_invitation_push.sql` to the dedicated test project before testing new friend-request/group-invitation pushes. The migration has only been committed to source and has not been applied to the live project. Run `deno test supabase/functions/_shared/nexo_push_payload_test.ts` and the current Android JVM suite as part of the build gate before recording a full pass.
 
 ## 7. Result recording
 
