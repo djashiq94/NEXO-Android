@@ -115,14 +115,19 @@ class NexoFirebaseMessagingService : FirebaseMessagingService() {
             return
         }
 
+        val notificationTag = nexoPushNotificationTag(
+            notificationId = notificationId,
+            eventType = eventType,
+            targetType = targetType,
+            targetId = targetId
+        )
         val launchIntent =
             packageManager.getLaunchIntentForPackage(packageName)?.apply {
                 addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                notificationId?.let { id ->
-                    // PendingIntent identity ignores extras; use a stable action as
-                    // well as the request code so distinct notification rows cannot
-                    // accidentally share the same hashCode-based PendingIntent.
-                    action = "$packageName.PUSH_NOTIFICATION.$id"
+                notificationTag?.let { tag ->
+                    // PendingIntent identity ignores extras. Include the same stable
+                    // grouping key used for the notification card in its action too.
+                    action = "$packageName.PUSH_NOTIFICATION.$tag"
                 }
                 conversationId?.let { putExtra("conversation_id", it) }
                 eventType?.let { putExtra("event_type", it) }
@@ -135,7 +140,7 @@ class NexoFirebaseMessagingService : FirebaseMessagingService() {
         val pendingIntent = launchIntent?.let {
             PendingIntent.getActivity(
                 this,
-                (notificationId ?: conversationId ?: System.currentTimeMillis().toString()).hashCode(),
+                (notificationTag ?: conversationId ?: System.currentTimeMillis().toString()).hashCode(),
                 it,
                 PendingIntent.FLAG_UPDATE_CURRENT or
                     PendingIntent.FLAG_IMMUTABLE
@@ -174,10 +179,9 @@ class NexoFirebaseMessagingService : FirebaseMessagingService() {
                 .build()
         }
 
-        val notificationTag = nexoPushNotificationTag(notificationId)
         if (notificationTag != null) {
-            // The server groups notification events into a stable member_notifications
-            // row. Reuse its ID so a later push replaces the existing shade entry.
+            // For post comments/reactions, this tag mirrors the verified server
+            // group key. Other events retain their unique queue-job identity.
             manager.notify(notificationTag, 0, notification)
         } else {
             manager.notify(
@@ -187,7 +191,7 @@ class NexoFirebaseMessagingService : FirebaseMessagingService() {
         }
         NexoDiagnostics.record(
             "push_display_requested",
-            "event_type=${eventType ?: "unknown"}; notification_id_present=${!notificationId.isNullOrBlank()}; stable_notification_tag_used=${notificationTag != null}"
+            "event_type=${eventType ?: "unknown"}; notification_id_present=${!notificationId.isNullOrBlank()}; grouped_notification_tag_used=${notificationTag?.startsWith("nexo:group:") == true}"
         )
     }
 }
