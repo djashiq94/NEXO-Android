@@ -162,16 +162,738 @@ begin
       into v_definition;
     if position('nexo_notifications_record' in v_definition) = 0
        or position('nexo_push_enqueue_to_active_devices' in v_definition) = 0
-       or position('v_notification_id is not null' in lower(v_definition)) = 0 then
-        raise exception 'Post reaction notification/push contract changed unexpectedly';
+       or position('v_notification_id is not null' in lower(v_definition)) = 0
+       or position($needle
+    -- Internal security hooks and trigger functions must not be exposed as client RPCs.
+    if has_function_privilege('anon', 'public.nexo_mfa_pre_request()', 'EXECUTE')
+       or not has_function_privilege('authenticated', 'public.nexo_mfa_pre_request()', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_security_event_on_device_registration()', 'EXECUTE')
+       or has_function_privilege('authenticated', 'public.nexo_security_event_on_device_registration()', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_security_events_get_my(integer,integer)', 'EXECUTE') then
+        raise exception 'Internal security function grants are not least-privilege';
+    end if;
+
+    -- Session RPCs must be callable by authenticated users and not anon/public.
+    if not has_function_privilege('authenticated', 'public.nexo_auth_sessions_get_my(integer,integer)', 'EXECUTE')
+       or not has_function_privilege('authenticated', 'public.nexo_auth_sessions_revoke(uuid)', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_auth_sessions_get_my(integer,integer)', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_auth_sessions_revoke(uuid)', 'EXECUTE') then
+        raise exception 'Session RPC execute grants are not least-privilege';
+    end if;
+
+    -- Simulate a correctly shaped but already-revoked access JWT. The
+    -- pre-request hook must reject it before PostgREST executes an RPC.
+    perform set_config(
+      'request.jwt.claims',
+      json_build_object(
+        'sub', v_user_id::text,
+        'role', 'authenticated',
+        'session_id', v_session_id::text,
+        'aal', 'aal1'
+      )::text,
+      true
+    );
+    perform set_config('request.jwt.claim.sub', v_user_id::text, true);
+    if public.nexo_mfa_access_allowed() then
+        raise exception 'Revoked session unexpectedly passed the RLS predicate';
+    end if;
+
+    begin
+        perform public.nexo_mfa_pre_request();
+        raise exception 'Revoked session unexpectedly passed the PostgREST pre-request hook';
+    exception when insufficient_privilege then
+        get stacked diagnostics v_detail = pg_exception_detail;
+        if v_detail <> 'NEXO_SESSION_REVOKED' then
+            raise exception 'Unexpected pre-request rejection detail: %', v_detail;
+        end if;
+    end;
+
+    -- The current session cannot be revoked through the per-session endpoint.
+    begin
+        perform public.nexo_auth_sessions_revoke(v_session_id);
+        raise exception 'Current-session revocation unexpectedly succeeded';
+    exception when invalid_parameter_value then
+        get stacked diagnostics v_message = message_text;
+        if position('current session' in lower(v_message)) = 0 then
+            raise exception 'Unexpected current-session protection message: %', v_message;
+        end if;
+    end;
+end;
+$$;
+
+rollback;
+post_reaction:'$needle$ in v_definition) = 0
+       or position($needle
+    -- Internal security hooks and trigger functions must not be exposed as client RPCs.
+    if has_function_privilege('anon', 'public.nexo_mfa_pre_request()', 'EXECUTE')
+       or not has_function_privilege('authenticated', 'public.nexo_mfa_pre_request()', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_security_event_on_device_registration()', 'EXECUTE')
+       or has_function_privilege('authenticated', 'public.nexo_security_event_on_device_registration()', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_security_events_get_my(integer,integer)', 'EXECUTE') then
+        raise exception 'Internal security function grants are not least-privilege';
+    end if;
+
+    -- Session RPCs must be callable by authenticated users and not anon/public.
+    if not has_function_privilege('authenticated', 'public.nexo_auth_sessions_get_my(integer,integer)', 'EXECUTE')
+       or not has_function_privilege('authenticated', 'public.nexo_auth_sessions_revoke(uuid)', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_auth_sessions_get_my(integer,integer)', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_auth_sessions_revoke(uuid)', 'EXECUTE') then
+        raise exception 'Session RPC execute grants are not least-privilege';
+    end if;
+
+    -- Simulate a correctly shaped but already-revoked access JWT. The
+    -- pre-request hook must reject it before PostgREST executes an RPC.
+    perform set_config(
+      'request.jwt.claims',
+      json_build_object(
+        'sub', v_user_id::text,
+        'role', 'authenticated',
+        'session_id', v_session_id::text,
+        'aal', 'aal1'
+      )::text,
+      true
+    );
+    perform set_config('request.jwt.claim.sub', v_user_id::text, true);
+    if public.nexo_mfa_access_allowed() then
+        raise exception 'Revoked session unexpectedly passed the RLS predicate';
+    end if;
+
+    begin
+        perform public.nexo_mfa_pre_request();
+        raise exception 'Revoked session unexpectedly passed the PostgREST pre-request hook';
+    exception when insufficient_privilege then
+        get stacked diagnostics v_detail = pg_exception_detail;
+        if v_detail <> 'NEXO_SESSION_REVOKED' then
+            raise exception 'Unexpected pre-request rejection detail: %', v_detail;
+        end if;
+    end;
+
+    -- The current session cannot be revoked through the per-session endpoint.
+    begin
+        perform public.nexo_auth_sessions_revoke(v_session_id);
+        raise exception 'Current-session revocation unexpectedly succeeded';
+    exception when invalid_parameter_value then
+        get stacked diagnostics v_message = message_text;
+        if position('current session' in lower(v_message)) = 0 then
+            raise exception 'Unexpected current-session protection message: %', v_message;
+        end if;
+    end;
+end;
+$$;
+
+rollback;
+event_type'$needle$ in v_definition) = 0
+       or position($needle
+    -- Internal security hooks and trigger functions must not be exposed as client RPCs.
+    if has_function_privilege('anon', 'public.nexo_mfa_pre_request()', 'EXECUTE')
+       or not has_function_privilege('authenticated', 'public.nexo_mfa_pre_request()', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_security_event_on_device_registration()', 'EXECUTE')
+       or has_function_privilege('authenticated', 'public.nexo_security_event_on_device_registration()', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_security_events_get_my(integer,integer)', 'EXECUTE') then
+        raise exception 'Internal security function grants are not least-privilege';
+    end if;
+
+    -- Session RPCs must be callable by authenticated users and not anon/public.
+    if not has_function_privilege('authenticated', 'public.nexo_auth_sessions_get_my(integer,integer)', 'EXECUTE')
+       or not has_function_privilege('authenticated', 'public.nexo_auth_sessions_revoke(uuid)', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_auth_sessions_get_my(integer,integer)', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_auth_sessions_revoke(uuid)', 'EXECUTE') then
+        raise exception 'Session RPC execute grants are not least-privilege';
+    end if;
+
+    -- Simulate a correctly shaped but already-revoked access JWT. The
+    -- pre-request hook must reject it before PostgREST executes an RPC.
+    perform set_config(
+      'request.jwt.claims',
+      json_build_object(
+        'sub', v_user_id::text,
+        'role', 'authenticated',
+        'session_id', v_session_id::text,
+        'aal', 'aal1'
+      )::text,
+      true
+    );
+    perform set_config('request.jwt.claim.sub', v_user_id::text, true);
+    if public.nexo_mfa_access_allowed() then
+        raise exception 'Revoked session unexpectedly passed the RLS predicate';
+    end if;
+
+    begin
+        perform public.nexo_mfa_pre_request();
+        raise exception 'Revoked session unexpectedly passed the PostgREST pre-request hook';
+    exception when insufficient_privilege then
+        get stacked diagnostics v_detail = pg_exception_detail;
+        if v_detail <> 'NEXO_SESSION_REVOKED' then
+            raise exception 'Unexpected pre-request rejection detail: %', v_detail;
+        end if;
+    end;
+
+    -- The current session cannot be revoked through the per-session endpoint.
+    begin
+        perform public.nexo_auth_sessions_revoke(v_session_id);
+        raise exception 'Current-session revocation unexpectedly succeeded';
+    exception when invalid_parameter_value then
+        get stacked diagnostics v_message = message_text;
+        if position('current session' in lower(v_message)) = 0 then
+            raise exception 'Unexpected current-session protection message: %', v_message;
+        end if;
+    end;
+end;
+$$;
+
+rollback;
+post_reaction'$needle$ in v_definition) = 0
+       or position($needle
+    -- Internal security hooks and trigger functions must not be exposed as client RPCs.
+    if has_function_privilege('anon', 'public.nexo_mfa_pre_request()', 'EXECUTE')
+       or not has_function_privilege('authenticated', 'public.nexo_mfa_pre_request()', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_security_event_on_device_registration()', 'EXECUTE')
+       or has_function_privilege('authenticated', 'public.nexo_security_event_on_device_registration()', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_security_events_get_my(integer,integer)', 'EXECUTE') then
+        raise exception 'Internal security function grants are not least-privilege';
+    end if;
+
+    -- Session RPCs must be callable by authenticated users and not anon/public.
+    if not has_function_privilege('authenticated', 'public.nexo_auth_sessions_get_my(integer,integer)', 'EXECUTE')
+       or not has_function_privilege('authenticated', 'public.nexo_auth_sessions_revoke(uuid)', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_auth_sessions_get_my(integer,integer)', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_auth_sessions_revoke(uuid)', 'EXECUTE') then
+        raise exception 'Session RPC execute grants are not least-privilege';
+    end if;
+
+    -- Simulate a correctly shaped but already-revoked access JWT. The
+    -- pre-request hook must reject it before PostgREST executes an RPC.
+    perform set_config(
+      'request.jwt.claims',
+      json_build_object(
+        'sub', v_user_id::text,
+        'role', 'authenticated',
+        'session_id', v_session_id::text,
+        'aal', 'aal1'
+      )::text,
+      true
+    );
+    perform set_config('request.jwt.claim.sub', v_user_id::text, true);
+    if public.nexo_mfa_access_allowed() then
+        raise exception 'Revoked session unexpectedly passed the RLS predicate';
+    end if;
+
+    begin
+        perform public.nexo_mfa_pre_request();
+        raise exception 'Revoked session unexpectedly passed the PostgREST pre-request hook';
+    exception when insufficient_privilege then
+        get stacked diagnostics v_detail = pg_exception_detail;
+        if v_detail <> 'NEXO_SESSION_REVOKED' then
+            raise exception 'Unexpected pre-request rejection detail: %', v_detail;
+        end if;
+    end;
+
+    -- The current session cannot be revoked through the per-session endpoint.
+    begin
+        perform public.nexo_auth_sessions_revoke(v_session_id);
+        raise exception 'Current-session revocation unexpectedly succeeded';
+    exception when invalid_parameter_value then
+        get stacked diagnostics v_message = message_text;
+        if position('current session' in lower(v_message)) = 0 then
+            raise exception 'Unexpected current-session protection message: %', v_message;
+        end if;
+    end;
+end;
+$$;
+
+rollback;
+target_type'$needle$ in v_definition) = 0
+       or position($needle
+    -- Internal security hooks and trigger functions must not be exposed as client RPCs.
+    if has_function_privilege('anon', 'public.nexo_mfa_pre_request()', 'EXECUTE')
+       or not has_function_privilege('authenticated', 'public.nexo_mfa_pre_request()', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_security_event_on_device_registration()', 'EXECUTE')
+       or has_function_privilege('authenticated', 'public.nexo_security_event_on_device_registration()', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_security_events_get_my(integer,integer)', 'EXECUTE') then
+        raise exception 'Internal security function grants are not least-privilege';
+    end if;
+
+    -- Session RPCs must be callable by authenticated users and not anon/public.
+    if not has_function_privilege('authenticated', 'public.nexo_auth_sessions_get_my(integer,integer)', 'EXECUTE')
+       or not has_function_privilege('authenticated', 'public.nexo_auth_sessions_revoke(uuid)', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_auth_sessions_get_my(integer,integer)', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_auth_sessions_revoke(uuid)', 'EXECUTE') then
+        raise exception 'Session RPC execute grants are not least-privilege';
+    end if;
+
+    -- Simulate a correctly shaped but already-revoked access JWT. The
+    -- pre-request hook must reject it before PostgREST executes an RPC.
+    perform set_config(
+      'request.jwt.claims',
+      json_build_object(
+        'sub', v_user_id::text,
+        'role', 'authenticated',
+        'session_id', v_session_id::text,
+        'aal', 'aal1'
+      )::text,
+      true
+    );
+    perform set_config('request.jwt.claim.sub', v_user_id::text, true);
+    if public.nexo_mfa_access_allowed() then
+        raise exception 'Revoked session unexpectedly passed the RLS predicate';
+    end if;
+
+    begin
+        perform public.nexo_mfa_pre_request();
+        raise exception 'Revoked session unexpectedly passed the PostgREST pre-request hook';
+    exception when insufficient_privilege then
+        get stacked diagnostics v_detail = pg_exception_detail;
+        if v_detail <> 'NEXO_SESSION_REVOKED' then
+            raise exception 'Unexpected pre-request rejection detail: %', v_detail;
+        end if;
+    end;
+
+    -- The current session cannot be revoked through the per-session endpoint.
+    begin
+        perform public.nexo_auth_sessions_revoke(v_session_id);
+        raise exception 'Current-session revocation unexpectedly succeeded';
+    exception when invalid_parameter_value then
+        get stacked diagnostics v_message = message_text;
+        if position('current session' in lower(v_message)) = 0 then
+            raise exception 'Unexpected current-session protection message: %', v_message;
+        end if;
+    end;
+end;
+$$;
+
+rollback;
+post'$needle$ in v_definition) = 0
+       or position($needle
+    -- Internal security hooks and trigger functions must not be exposed as client RPCs.
+    if has_function_privilege('anon', 'public.nexo_mfa_pre_request()', 'EXECUTE')
+       or not has_function_privilege('authenticated', 'public.nexo_mfa_pre_request()', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_security_event_on_device_registration()', 'EXECUTE')
+       or has_function_privilege('authenticated', 'public.nexo_security_event_on_device_registration()', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_security_events_get_my(integer,integer)', 'EXECUTE') then
+        raise exception 'Internal security function grants are not least-privilege';
+    end if;
+
+    -- Session RPCs must be callable by authenticated users and not anon/public.
+    if not has_function_privilege('authenticated', 'public.nexo_auth_sessions_get_my(integer,integer)', 'EXECUTE')
+       or not has_function_privilege('authenticated', 'public.nexo_auth_sessions_revoke(uuid)', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_auth_sessions_get_my(integer,integer)', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_auth_sessions_revoke(uuid)', 'EXECUTE') then
+        raise exception 'Session RPC execute grants are not least-privilege';
+    end if;
+
+    -- Simulate a correctly shaped but already-revoked access JWT. The
+    -- pre-request hook must reject it before PostgREST executes an RPC.
+    perform set_config(
+      'request.jwt.claims',
+      json_build_object(
+        'sub', v_user_id::text,
+        'role', 'authenticated',
+        'session_id', v_session_id::text,
+        'aal', 'aal1'
+      )::text,
+      true
+    );
+    perform set_config('request.jwt.claim.sub', v_user_id::text, true);
+    if public.nexo_mfa_access_allowed() then
+        raise exception 'Revoked session unexpectedly passed the RLS predicate';
+    end if;
+
+    begin
+        perform public.nexo_mfa_pre_request();
+        raise exception 'Revoked session unexpectedly passed the PostgREST pre-request hook';
+    exception when insufficient_privilege then
+        get stacked diagnostics v_detail = pg_exception_detail;
+        if v_detail <> 'NEXO_SESSION_REVOKED' then
+            raise exception 'Unexpected pre-request rejection detail: %', v_detail;
+        end if;
+    end;
+
+    -- The current session cannot be revoked through the per-session endpoint.
+    begin
+        perform public.nexo_auth_sessions_revoke(v_session_id);
+        raise exception 'Current-session revocation unexpectedly succeeded';
+    exception when invalid_parameter_value then
+        get stacked diagnostics v_message = message_text;
+        if position('current session' in lower(v_message)) = 0 then
+            raise exception 'Unexpected current-session protection message: %', v_message;
+        end if;
+    end;
+end;
+$$;
+
+rollback;
+target_id'$needle$ in v_definition) = 0
+       or position('new.post_id::text' in v_definition) = 0 then
+        raise exception 'Post reaction notification/push grouping contract changed unexpectedly';
     end if;
 
     select pg_get_functiondef('public.nexo_notifications_on_post_comment()'::regprocedure)
       into v_definition;
     if position('nexo_notifications_record' in v_definition) = 0
        or position('nexo_push_enqueue_to_active_devices' in v_definition) = 0
-       or position('v_notification_id is not null' in lower(v_definition)) = 0 then
-        raise exception 'Post comment notification/push contract changed unexpectedly';
+       or position('v_notification_id is not null' in lower(v_definition)) = 0
+       or position($needle
+    -- Internal security hooks and trigger functions must not be exposed as client RPCs.
+    if has_function_privilege('anon', 'public.nexo_mfa_pre_request()', 'EXECUTE')
+       or not has_function_privilege('authenticated', 'public.nexo_mfa_pre_request()', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_security_event_on_device_registration()', 'EXECUTE')
+       or has_function_privilege('authenticated', 'public.nexo_security_event_on_device_registration()', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_security_events_get_my(integer,integer)', 'EXECUTE') then
+        raise exception 'Internal security function grants are not least-privilege';
+    end if;
+
+    -- Session RPCs must be callable by authenticated users and not anon/public.
+    if not has_function_privilege('authenticated', 'public.nexo_auth_sessions_get_my(integer,integer)', 'EXECUTE')
+       or not has_function_privilege('authenticated', 'public.nexo_auth_sessions_revoke(uuid)', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_auth_sessions_get_my(integer,integer)', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_auth_sessions_revoke(uuid)', 'EXECUTE') then
+        raise exception 'Session RPC execute grants are not least-privilege';
+    end if;
+
+    -- Simulate a correctly shaped but already-revoked access JWT. The
+    -- pre-request hook must reject it before PostgREST executes an RPC.
+    perform set_config(
+      'request.jwt.claims',
+      json_build_object(
+        'sub', v_user_id::text,
+        'role', 'authenticated',
+        'session_id', v_session_id::text,
+        'aal', 'aal1'
+      )::text,
+      true
+    );
+    perform set_config('request.jwt.claim.sub', v_user_id::text, true);
+    if public.nexo_mfa_access_allowed() then
+        raise exception 'Revoked session unexpectedly passed the RLS predicate';
+    end if;
+
+    begin
+        perform public.nexo_mfa_pre_request();
+        raise exception 'Revoked session unexpectedly passed the PostgREST pre-request hook';
+    exception when insufficient_privilege then
+        get stacked diagnostics v_detail = pg_exception_detail;
+        if v_detail <> 'NEXO_SESSION_REVOKED' then
+            raise exception 'Unexpected pre-request rejection detail: %', v_detail;
+        end if;
+    end;
+
+    -- The current session cannot be revoked through the per-session endpoint.
+    begin
+        perform public.nexo_auth_sessions_revoke(v_session_id);
+        raise exception 'Current-session revocation unexpectedly succeeded';
+    exception when invalid_parameter_value then
+        get stacked diagnostics v_message = message_text;
+        if position('current session' in lower(v_message)) = 0 then
+            raise exception 'Unexpected current-session protection message: %', v_message;
+        end if;
+    end;
+end;
+$$;
+
+rollback;
+post_comment:'$needle$ in v_definition) = 0
+       or position($needle
+    -- Internal security hooks and trigger functions must not be exposed as client RPCs.
+    if has_function_privilege('anon', 'public.nexo_mfa_pre_request()', 'EXECUTE')
+       or not has_function_privilege('authenticated', 'public.nexo_mfa_pre_request()', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_security_event_on_device_registration()', 'EXECUTE')
+       or has_function_privilege('authenticated', 'public.nexo_security_event_on_device_registration()', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_security_events_get_my(integer,integer)', 'EXECUTE') then
+        raise exception 'Internal security function grants are not least-privilege';
+    end if;
+
+    -- Session RPCs must be callable by authenticated users and not anon/public.
+    if not has_function_privilege('authenticated', 'public.nexo_auth_sessions_get_my(integer,integer)', 'EXECUTE')
+       or not has_function_privilege('authenticated', 'public.nexo_auth_sessions_revoke(uuid)', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_auth_sessions_get_my(integer,integer)', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_auth_sessions_revoke(uuid)', 'EXECUTE') then
+        raise exception 'Session RPC execute grants are not least-privilege';
+    end if;
+
+    -- Simulate a correctly shaped but already-revoked access JWT. The
+    -- pre-request hook must reject it before PostgREST executes an RPC.
+    perform set_config(
+      'request.jwt.claims',
+      json_build_object(
+        'sub', v_user_id::text,
+        'role', 'authenticated',
+        'session_id', v_session_id::text,
+        'aal', 'aal1'
+      )::text,
+      true
+    );
+    perform set_config('request.jwt.claim.sub', v_user_id::text, true);
+    if public.nexo_mfa_access_allowed() then
+        raise exception 'Revoked session unexpectedly passed the RLS predicate';
+    end if;
+
+    begin
+        perform public.nexo_mfa_pre_request();
+        raise exception 'Revoked session unexpectedly passed the PostgREST pre-request hook';
+    exception when insufficient_privilege then
+        get stacked diagnostics v_detail = pg_exception_detail;
+        if v_detail <> 'NEXO_SESSION_REVOKED' then
+            raise exception 'Unexpected pre-request rejection detail: %', v_detail;
+        end if;
+    end;
+
+    -- The current session cannot be revoked through the per-session endpoint.
+    begin
+        perform public.nexo_auth_sessions_revoke(v_session_id);
+        raise exception 'Current-session revocation unexpectedly succeeded';
+    exception when invalid_parameter_value then
+        get stacked diagnostics v_message = message_text;
+        if position('current session' in lower(v_message)) = 0 then
+            raise exception 'Unexpected current-session protection message: %', v_message;
+        end if;
+    end;
+end;
+$$;
+
+rollback;
+event_type'$needle$ in v_definition) = 0
+       or position($needle
+    -- Internal security hooks and trigger functions must not be exposed as client RPCs.
+    if has_function_privilege('anon', 'public.nexo_mfa_pre_request()', 'EXECUTE')
+       or not has_function_privilege('authenticated', 'public.nexo_mfa_pre_request()', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_security_event_on_device_registration()', 'EXECUTE')
+       or has_function_privilege('authenticated', 'public.nexo_security_event_on_device_registration()', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_security_events_get_my(integer,integer)', 'EXECUTE') then
+        raise exception 'Internal security function grants are not least-privilege';
+    end if;
+
+    -- Session RPCs must be callable by authenticated users and not anon/public.
+    if not has_function_privilege('authenticated', 'public.nexo_auth_sessions_get_my(integer,integer)', 'EXECUTE')
+       or not has_function_privilege('authenticated', 'public.nexo_auth_sessions_revoke(uuid)', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_auth_sessions_get_my(integer,integer)', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_auth_sessions_revoke(uuid)', 'EXECUTE') then
+        raise exception 'Session RPC execute grants are not least-privilege';
+    end if;
+
+    -- Simulate a correctly shaped but already-revoked access JWT. The
+    -- pre-request hook must reject it before PostgREST executes an RPC.
+    perform set_config(
+      'request.jwt.claims',
+      json_build_object(
+        'sub', v_user_id::text,
+        'role', 'authenticated',
+        'session_id', v_session_id::text,
+        'aal', 'aal1'
+      )::text,
+      true
+    );
+    perform set_config('request.jwt.claim.sub', v_user_id::text, true);
+    if public.nexo_mfa_access_allowed() then
+        raise exception 'Revoked session unexpectedly passed the RLS predicate';
+    end if;
+
+    begin
+        perform public.nexo_mfa_pre_request();
+        raise exception 'Revoked session unexpectedly passed the PostgREST pre-request hook';
+    exception when insufficient_privilege then
+        get stacked diagnostics v_detail = pg_exception_detail;
+        if v_detail <> 'NEXO_SESSION_REVOKED' then
+            raise exception 'Unexpected pre-request rejection detail: %', v_detail;
+        end if;
+    end;
+
+    -- The current session cannot be revoked through the per-session endpoint.
+    begin
+        perform public.nexo_auth_sessions_revoke(v_session_id);
+        raise exception 'Current-session revocation unexpectedly succeeded';
+    exception when invalid_parameter_value then
+        get stacked diagnostics v_message = message_text;
+        if position('current session' in lower(v_message)) = 0 then
+            raise exception 'Unexpected current-session protection message: %', v_message;
+        end if;
+    end;
+end;
+$$;
+
+rollback;
+post_comment'$needle$ in v_definition) = 0
+       or position($needle
+    -- Internal security hooks and trigger functions must not be exposed as client RPCs.
+    if has_function_privilege('anon', 'public.nexo_mfa_pre_request()', 'EXECUTE')
+       or not has_function_privilege('authenticated', 'public.nexo_mfa_pre_request()', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_security_event_on_device_registration()', 'EXECUTE')
+       or has_function_privilege('authenticated', 'public.nexo_security_event_on_device_registration()', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_security_events_get_my(integer,integer)', 'EXECUTE') then
+        raise exception 'Internal security function grants are not least-privilege';
+    end if;
+
+    -- Session RPCs must be callable by authenticated users and not anon/public.
+    if not has_function_privilege('authenticated', 'public.nexo_auth_sessions_get_my(integer,integer)', 'EXECUTE')
+       or not has_function_privilege('authenticated', 'public.nexo_auth_sessions_revoke(uuid)', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_auth_sessions_get_my(integer,integer)', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_auth_sessions_revoke(uuid)', 'EXECUTE') then
+        raise exception 'Session RPC execute grants are not least-privilege';
+    end if;
+
+    -- Simulate a correctly shaped but already-revoked access JWT. The
+    -- pre-request hook must reject it before PostgREST executes an RPC.
+    perform set_config(
+      'request.jwt.claims',
+      json_build_object(
+        'sub', v_user_id::text,
+        'role', 'authenticated',
+        'session_id', v_session_id::text,
+        'aal', 'aal1'
+      )::text,
+      true
+    );
+    perform set_config('request.jwt.claim.sub', v_user_id::text, true);
+    if public.nexo_mfa_access_allowed() then
+        raise exception 'Revoked session unexpectedly passed the RLS predicate';
+    end if;
+
+    begin
+        perform public.nexo_mfa_pre_request();
+        raise exception 'Revoked session unexpectedly passed the PostgREST pre-request hook';
+    exception when insufficient_privilege then
+        get stacked diagnostics v_detail = pg_exception_detail;
+        if v_detail <> 'NEXO_SESSION_REVOKED' then
+            raise exception 'Unexpected pre-request rejection detail: %', v_detail;
+        end if;
+    end;
+
+    -- The current session cannot be revoked through the per-session endpoint.
+    begin
+        perform public.nexo_auth_sessions_revoke(v_session_id);
+        raise exception 'Current-session revocation unexpectedly succeeded';
+    exception when invalid_parameter_value then
+        get stacked diagnostics v_message = message_text;
+        if position('current session' in lower(v_message)) = 0 then
+            raise exception 'Unexpected current-session protection message: %', v_message;
+        end if;
+    end;
+end;
+$$;
+
+rollback;
+target_type'$needle$ in v_definition) = 0
+       or position($needle
+    -- Internal security hooks and trigger functions must not be exposed as client RPCs.
+    if has_function_privilege('anon', 'public.nexo_mfa_pre_request()', 'EXECUTE')
+       or not has_function_privilege('authenticated', 'public.nexo_mfa_pre_request()', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_security_event_on_device_registration()', 'EXECUTE')
+       or has_function_privilege('authenticated', 'public.nexo_security_event_on_device_registration()', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_security_events_get_my(integer,integer)', 'EXECUTE') then
+        raise exception 'Internal security function grants are not least-privilege';
+    end if;
+
+    -- Session RPCs must be callable by authenticated users and not anon/public.
+    if not has_function_privilege('authenticated', 'public.nexo_auth_sessions_get_my(integer,integer)', 'EXECUTE')
+       or not has_function_privilege('authenticated', 'public.nexo_auth_sessions_revoke(uuid)', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_auth_sessions_get_my(integer,integer)', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_auth_sessions_revoke(uuid)', 'EXECUTE') then
+        raise exception 'Session RPC execute grants are not least-privilege';
+    end if;
+
+    -- Simulate a correctly shaped but already-revoked access JWT. The
+    -- pre-request hook must reject it before PostgREST executes an RPC.
+    perform set_config(
+      'request.jwt.claims',
+      json_build_object(
+        'sub', v_user_id::text,
+        'role', 'authenticated',
+        'session_id', v_session_id::text,
+        'aal', 'aal1'
+      )::text,
+      true
+    );
+    perform set_config('request.jwt.claim.sub', v_user_id::text, true);
+    if public.nexo_mfa_access_allowed() then
+        raise exception 'Revoked session unexpectedly passed the RLS predicate';
+    end if;
+
+    begin
+        perform public.nexo_mfa_pre_request();
+        raise exception 'Revoked session unexpectedly passed the PostgREST pre-request hook';
+    exception when insufficient_privilege then
+        get stacked diagnostics v_detail = pg_exception_detail;
+        if v_detail <> 'NEXO_SESSION_REVOKED' then
+            raise exception 'Unexpected pre-request rejection detail: %', v_detail;
+        end if;
+    end;
+
+    -- The current session cannot be revoked through the per-session endpoint.
+    begin
+        perform public.nexo_auth_sessions_revoke(v_session_id);
+        raise exception 'Current-session revocation unexpectedly succeeded';
+    exception when invalid_parameter_value then
+        get stacked diagnostics v_message = message_text;
+        if position('current session' in lower(v_message)) = 0 then
+            raise exception 'Unexpected current-session protection message: %', v_message;
+        end if;
+    end;
+end;
+$$;
+
+rollback;
+post'$needle$ in v_definition) = 0
+       or position($needle
+    -- Internal security hooks and trigger functions must not be exposed as client RPCs.
+    if has_function_privilege('anon', 'public.nexo_mfa_pre_request()', 'EXECUTE')
+       or not has_function_privilege('authenticated', 'public.nexo_mfa_pre_request()', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_security_event_on_device_registration()', 'EXECUTE')
+       or has_function_privilege('authenticated', 'public.nexo_security_event_on_device_registration()', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_security_events_get_my(integer,integer)', 'EXECUTE') then
+        raise exception 'Internal security function grants are not least-privilege';
+    end if;
+
+    -- Session RPCs must be callable by authenticated users and not anon/public.
+    if not has_function_privilege('authenticated', 'public.nexo_auth_sessions_get_my(integer,integer)', 'EXECUTE')
+       or not has_function_privilege('authenticated', 'public.nexo_auth_sessions_revoke(uuid)', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_auth_sessions_get_my(integer,integer)', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_auth_sessions_revoke(uuid)', 'EXECUTE') then
+        raise exception 'Session RPC execute grants are not least-privilege';
+    end if;
+
+    -- Simulate a correctly shaped but already-revoked access JWT. The
+    -- pre-request hook must reject it before PostgREST executes an RPC.
+    perform set_config(
+      'request.jwt.claims',
+      json_build_object(
+        'sub', v_user_id::text,
+        'role', 'authenticated',
+        'session_id', v_session_id::text,
+        'aal', 'aal1'
+      )::text,
+      true
+    );
+    perform set_config('request.jwt.claim.sub', v_user_id::text, true);
+    if public.nexo_mfa_access_allowed() then
+        raise exception 'Revoked session unexpectedly passed the RLS predicate';
+    end if;
+
+    begin
+        perform public.nexo_mfa_pre_request();
+        raise exception 'Revoked session unexpectedly passed the PostgREST pre-request hook';
+    exception when insufficient_privilege then
+        get stacked diagnostics v_detail = pg_exception_detail;
+        if v_detail <> 'NEXO_SESSION_REVOKED' then
+            raise exception 'Unexpected pre-request rejection detail: %', v_detail;
+        end if;
+    end;
+
+    -- The current session cannot be revoked through the per-session endpoint.
+    begin
+        perform public.nexo_auth_sessions_revoke(v_session_id);
+        raise exception 'Current-session revocation unexpectedly succeeded';
+    exception when invalid_parameter_value then
+        get stacked diagnostics v_message = message_text;
+        if position('current session' in lower(v_message)) = 0 then
+            raise exception 'Unexpected current-session protection message: %', v_message;
+        end if;
+    end;
+end;
+$$;
+
+rollback;
+target_id'$needle$ in v_definition) = 0
+       or position('new.post_id::text' in v_definition) = 0 then
+        raise exception 'Post comment notification/push grouping contract changed unexpectedly';
     end if;
 
     -- Internal security hooks and trigger functions must not be exposed as client RPCs.
