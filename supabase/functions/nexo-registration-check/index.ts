@@ -1,5 +1,6 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { getTrustedNexoClientIp } from "../_shared/nexo_registration_client_ip.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -118,14 +119,9 @@ Deno.serve(async (request: Request) => {
       );
     }
 
-    // Obtain the request IP from the platform proxy.
-    const forwardedFor =
-      request.headers.get("x-forwarded-for");
-
-    const clientIp =
-      forwardedFor?.split(",")[0]?.trim() ||
-      request.headers.get("cf-connecting-ip") ||
-      request.headers.get("x-real-ip");
+    // Only trust the Cloudflare edge-provided client address. Never use
+    // the first X-Forwarded-For value: a caller can prepend a forged address.
+    const clientIp = getTrustedNexoClientIp(request.headers);
 
     if (!clientIp) {
       return jsonResponse(
