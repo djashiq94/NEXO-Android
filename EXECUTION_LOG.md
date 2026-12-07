@@ -2801,3 +2801,9 @@ No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest 
 - A Node harness exercising the same pure validation algorithm passed 16/16 representative assertions. This is not the Deno test runner and does not establish Edge Function runtime behavior. The GitHub Actions workflow has not produced a run for the latest commits; Deno execution remains pending.
 - Re-fetched deployed Edge Function source: registration-check is still active version 4 with verify_jwt=false and still contains the pre-hardening implementation; push-worker remains active version 9 with verify_jwt=true and still contains the legacy FCM notification block. The tracked data-only push payload implementation is not live. No Edge Function was deployed, no database migration was applied, and no production setting or queue data was changed.
 - Next gate: run the actual Deno suite on a working runner, reconcile the missing registration database migration source, and use an isolated test project before any deployment or two-device push acceptance.
+
+## 7 December 2026 — Build #1712 runner allocation recheck
+
+- Build #1712 / run 47882300807 for the registration IP test source failed before workflow steps. Job 146849995089 returned steps=null.
+- No Deno, Gradle/JUnit, Android compile, emulator or APK step executed. The Node helper-equivalent 16/16 assertions do not replace the pending Deno suite.
+- Updated docs/ACTIONS_RUNNER_DIAGNOSTICS.md. No retry, runner purchase/configuration, deployment, migration or APK publication was initiated.
