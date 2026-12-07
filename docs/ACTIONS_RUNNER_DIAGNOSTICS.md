@@ -87,3 +87,15 @@ The #1686 job was separately queried; `steps=[]`. No checkout, Gradle, JVM test,
 ## Repository-side prevention
 
 The Android workflow's push `paths-ignore` now includes `EXECUTION_LOG.md`. README, documentation, CI helper scripts, devcontainer setup and workflow-only edits are already ignored. This prevents execution-log-only commits from starting unnecessary Android build jobs. Manual `workflow_dispatch` remains available.
+
+
+## Follow-up runner check — builds #1704–#1705 (7 December 2026)
+
+Two more source-triggered runs followed the social push security-invariant additions. Both completed as failures before the first workflow step. The job-step API returned an empty array for both jobs.
+
+| Build | Run ID | Head commit | Job ID | Result |
+|---|---:|---|---:|---|
+| #1704 | 47873997188 | `7eccdc2940ff859d35b24aedfd77bfbedf117f11` | 146820701053 | No steps |
+| #1705 | 47874041560 | `f51d4a24267a48327b68540a4ff6437a9e99bd3f` | 146820851650 | No steps |
+
+No checkout, Deno, SQL, Gradle, JVM/JUnit, Android compilation, emulator test or APK task ran. These runs do not validate or reject the new SQL assertions; the cause remains at hosted-runner allocation/startup and is not identified by the empty step list.
