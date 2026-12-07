@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import coil.compose.AsyncImage
@@ -73,32 +74,59 @@ private suspend fun prepareGroupAvatar(context: Context, uri: Uri): ByteArray =
 fun GroupsScreen(
     onOpenGroup: (String, String) -> Unit,
     openInvitationsInitially: Boolean = false,
-    onInitialInvitationsShown: () -> Unit = {}
+    onInitialInvitationsShown: () -> Unit = {},
+    loadGroups: suspend () -> List<NexoGroupSummary> = { GroupRepository.loadMyGroups() },
+    loadInvitations: suspend () -> List<NexoGroupInvitation> = { GroupRepository.loadMyInvitations() }
 ) {
     val scope = rememberCoroutineScope()
     var groups by remember { mutableStateOf<List<NexoGroupSummary>>(emptyList()) }
     var groupPhotoUrls by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var invitations by remember { mutableStateOf<List<NexoGroupInvitation>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
+    var groupsLoading by remember { mutableStateOf(true) }
+    var invitationsLoading by remember { mutableStateOf(true) }
+    var groupsError by remember { mutableStateOf<String?>(null) }
+    var invitationsError by remember { mutableStateOf<String?>(null) }
     var working by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var actionError by remember { mutableStateOf<String?>(null) }
     var showInvitations by remember { mutableStateOf(false) }
     var createDialog by remember { mutableStateOf(false) }
     var leaveTarget by remember { mutableStateOf<NexoGroupSummary?>(null) }
     var manageTarget by remember { mutableStateOf<NexoGroupSummary?>(null) }
 
-    suspend fun refresh() {
-        loading = true
-        error = null
+    suspend fun loadGroupsNow() {
+        groupsLoading = true
+        groupsError = null
         try {
-            groups = GroupRepository.loadMyGroups()
-            invitations = GroupRepository.loadMyInvitations()
+            groups = loadGroups()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (e: Exception) {
-            error = e.message ?: "Groups could not be loaded."
+            groupsError = e.message ?: "Groups could not be loaded."
         } finally {
-            loading = false
+            groupsLoading = false
+        }
+    }
+
+    suspend fun loadInvitationsNow() {
+        invitationsLoading = true
+        invitationsError = null
+        try {
+            invitations = loadInvitations()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            invitationsError = e.message ?: "Group invitations could not be loaded."
+        } finally {
+            invitationsLoading = false
+        }
+    }
+
+    suspend fun refresh() {
+        // These are independent reads. One failing must not hide the data
+        // returned successfully by the other pane.
+        coroutineScope {
+            launch { loadGroupsNow() }
+            launch { loadInvitationsNow() }
         }
     }
 
@@ -134,7 +162,7 @@ fun GroupsScreen(
     fun respondToInvitation(invitation: NexoGroupInvitation, accept: Boolean) {
         scope.launch {
             working = true
-            error = null
+            actionError = null
             try {
                 if (accept) {
                     GroupRepository.acceptInvitation(invitation.invitationId)
@@ -145,7 +173,7 @@ fun GroupsScreen(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
-                error = e.message ?: if (accept) {
+                actionError = e.message ?: if (accept) {
                     "Could not accept invitation."
                 } else {
                     "Could not decline invitation."
@@ -168,32 +196,16 @@ fun GroupsScreen(
             actionEnabled = !working
         )
 
+        actionError?.let { message ->
+            NexoInlineError(message, modifier = Modifier.fillMaxWidth())
+        }
+
         BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
             val foldLayout = LocalNexoFoldLayoutInfo.current
             val useTwoPane = shouldUseNexoTwoPane(maxWidth, 840.dp, foldLayout)
             val paneGap = resolveNexoTwoPaneGap(NexoSpacing.lg, foldLayout)
 
             when {
-                loading -> {
-                    Column(
-                        modifier = Modifier.fillMaxSize().padding(vertical = NexoSpacing.xs),
-                        verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
-                    ) {
-                        repeat(4) { index ->
-                            NexoListRowSkeleton(description = "Loading group row ${index + 1}")
-                        }
-                    }
-                }
-
-                error != null -> {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        NexoErrorState(
-                            message = error.orEmpty(),
-                            onRetry = { scope.launch { refresh() } }
-                        )
-                    }
-                }
-
                 useTwoPane -> {
                     Row(
                         modifier = Modifier.fillMaxSize(),
@@ -216,10 +228,13 @@ fun GroupsScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            GroupListContent(
+                            GroupListSectionContent(
                                 modifier = Modifier.weight(1f),
                                 groups = groups,
                                 groupPhotoUrls = groupPhotoUrls,
+                                loading = groupsLoading,
+                                error = groupsError,
+                                onRetry = { if (!groupsLoading) scope.launch { loadGroupsNow() } },
                                 onLeave = { leaveTarget = it },
                                 onManage = { manageTarget = it },
                                 onOpen = { group ->
@@ -244,9 +259,12 @@ fun GroupsScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            GroupInvitationListContent(
+                            GroupInvitationSectionContent(
                                 modifier = Modifier.weight(1f),
                                 invitations = invitations,
+                                loading = invitationsLoading,
+                                error = invitationsError,
+                                onRetry = { if (!invitationsLoading) scope.launch { loadInvitationsNow() } },
                                 working = working,
                                 onAccept = { respondToInvitation(it, true) },
                                 onDecline = { respondToInvitation(it, false) }
@@ -275,18 +293,24 @@ fun GroupsScreen(
                         }
 
                         if (showInvitations) {
-                            GroupInvitationListContent(
+                            GroupInvitationSectionContent(
                                 modifier = Modifier.weight(1f),
                                 invitations = invitations,
+                                loading = invitationsLoading,
+                                error = invitationsError,
+                                onRetry = { if (!invitationsLoading) scope.launch { loadInvitationsNow() } },
                                 working = working,
                                 onAccept = { respondToInvitation(it, true) },
                                 onDecline = { respondToInvitation(it, false) }
                             )
                         } else {
-                            GroupListContent(
+                            GroupListSectionContent(
                                 modifier = Modifier.weight(1f),
                                 groups = groups,
                                 groupPhotoUrls = groupPhotoUrls,
+                                loading = groupsLoading,
+                                error = groupsError,
+                                onRetry = { if (!groupsLoading) scope.launch { loadGroupsNow() } },
                                 onLeave = { leaveTarget = it },
                                 onManage = { manageTarget = it },
                                 onOpen = { group ->
@@ -316,7 +340,7 @@ fun GroupsScreen(
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (e: Exception) {
-                        error = e.message ?: "Group could not be created."
+                        actionError = e.message ?: "Group could not be created."
                     } finally { working = false }
                 }
             }
@@ -353,7 +377,7 @@ fun GroupsScreen(
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (e: Exception) {
-                            error = e.message ?: "Could not leave group."
+                            actionError = e.message ?: "Could not leave group."
                         } finally {
                             working = false
                         }
@@ -364,6 +388,102 @@ fun GroupsScreen(
     }
 }
 
+
+@Composable
+private fun GroupListSectionContent(
+    modifier: Modifier = Modifier,
+    groups: List<NexoGroupSummary>,
+    groupPhotoUrls: Map<String, String>,
+    loading: Boolean,
+    error: String?,
+    onRetry: () -> Unit,
+    onLeave: (NexoGroupSummary) -> Unit,
+    onManage: (NexoGroupSummary) -> Unit,
+    onOpen: (NexoGroupSummary) -> Unit
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
+    ) {
+        if (loading && groups.isEmpty()) {
+            NexoLoadingState(
+                message = "Loading groups…",
+                modifier = Modifier.fillMaxWidth().weight(1f)
+            )
+        } else {
+            if (loading) {
+                NexoInlineProgressIndicator(
+                    description = "Refreshing groups",
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                )
+            }
+            error?.let { message ->
+                NexoErrorState(
+                    message = message,
+                    onRetry = onRetry,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            if (error == null || groups.isNotEmpty()) {
+                GroupListContent(
+                    modifier = Modifier.weight(1f),
+                    groups = groups,
+                    groupPhotoUrls = groupPhotoUrls,
+                    onLeave = onLeave,
+                    onManage = onManage,
+                    onOpen = onOpen
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GroupInvitationSectionContent(
+    modifier: Modifier = Modifier,
+    invitations: List<NexoGroupInvitation>,
+    loading: Boolean,
+    error: String?,
+    onRetry: () -> Unit,
+    working: Boolean,
+    onAccept: (NexoGroupInvitation) -> Unit,
+    onDecline: (NexoGroupInvitation) -> Unit
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
+    ) {
+        if (loading && invitations.isEmpty()) {
+            NexoLoadingState(
+                message = "Loading invitations…",
+                modifier = Modifier.fillMaxWidth().weight(1f)
+            )
+        } else {
+            if (loading) {
+                NexoInlineProgressIndicator(
+                    description = "Refreshing group invitations",
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                )
+            }
+            error?.let { message ->
+                NexoErrorState(
+                    message = message,
+                    onRetry = onRetry,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            if (error == null || invitations.isNotEmpty()) {
+                GroupInvitationListContent(
+                    modifier = Modifier.weight(1f),
+                    invitations = invitations,
+                    working = working,
+                    onAccept = onAccept,
+                    onDecline = onDecline
+                )
+            }
+        }
+    }
+}
 
 @Composable
 private fun GroupListContent(

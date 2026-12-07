@@ -1,5 +1,7 @@
 package com.nexo.community
 
+import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -14,6 +16,111 @@ import org.junit.runner.RunWith
 class NexoGroupsUiTest {
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    fun groupsRemainVisibleWhenInvitationReadFailsAndCanRetry() {
+        val group = NexoGroupSummary(
+            conversation = NexoGroupConversation(
+                id = "group-1",
+                conversationType = "group",
+                title = "NEXO Study",
+                createdAt = "2026-12-01T10:00:00Z"
+            ),
+            memberCount = 4,
+            myRole = "member"
+        )
+        val invitation = NexoGroupInvitation(
+            invitationId = "invitation-1",
+            conversationId = "group-2",
+            groupTitle = "NEXO Cycling",
+            invitedBy = "member-2",
+            createdAt = "2026-12-01T11:00:00Z"
+        )
+        var invitationAttempts = 0
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                GroupsScreen(
+                    onOpenGroup = { _, _ -> },
+                    loadGroups = { listOf(group) },
+                    loadInvitations = {
+                        invitationAttempts++
+                        if (invitationAttempts == 1) {
+                            throw IllegalStateException("Invitations are temporarily unavailable.")
+                        }
+                        listOf(invitation)
+                    }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("NEXO Study").assertIsDisplayed()
+        composeRule.onNodeWithText("No groups yet").assertDoesNotExist()
+
+        composeRule.onNodeWithText("Invitations (0)").performClick()
+        composeRule.onNodeWithText("Invitations are temporarily unavailable.").assertIsDisplayed()
+        composeRule.onNodeWithText("No pending invitations").assertDoesNotExist()
+        composeRule.onNodeWithText("Try again").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("NEXO Cycling").assertIsDisplayed()
+        composeRule.onNodeWithText("Invitations are temporarily unavailable.").assertDoesNotExist()
+        assertEquals(2, invitationAttempts)
+    }
+
+    @Test
+    fun invitationsRemainVisibleWhenGroupReadFailsAndCanRetry() {
+        val group = NexoGroupSummary(
+            conversation = NexoGroupConversation(
+                id = "group-1",
+                conversationType = "group",
+                title = "NEXO Study",
+                createdAt = "2026-12-01T10:00:00Z"
+            ),
+            memberCount = 4,
+            myRole = "member"
+        )
+        val invitation = NexoGroupInvitation(
+            invitationId = "invitation-1",
+            conversationId = "group-2",
+            groupTitle = "NEXO Cycling",
+            invitedBy = "member-2",
+            createdAt = "2026-12-01T11:00:00Z"
+        )
+        var groupAttempts = 0
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                GroupsScreen(
+                    onOpenGroup = { _, _ -> },
+                    loadGroups = {
+                        groupAttempts++
+                        if (groupAttempts == 1) {
+                            throw IllegalStateException("Groups are temporarily unavailable.")
+                        }
+                        listOf(group)
+                    },
+                    loadInvitations = { listOf(invitation) }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Groups are temporarily unavailable.").assertIsDisplayed()
+        composeRule.onNodeWithText("No groups yet").assertDoesNotExist()
+
+        composeRule.onNodeWithText("Invitations (1)").performClick()
+        composeRule.onNodeWithText("NEXO Cycling").assertIsDisplayed()
+
+        composeRule.onNodeWithText("My groups (0)").performClick()
+        composeRule.onNodeWithText("Try again").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("NEXO Study").assertIsDisplayed()
+        composeRule.onNodeWithText("Groups are temporarily unavailable.").assertDoesNotExist()
+        assertEquals(2, groupAttempts)
+    }
 
     @Test
     fun revokeInvitationActionRequestsConfirmationInsteadOfRevokingImmediately() {
