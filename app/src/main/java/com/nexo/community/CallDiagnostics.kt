@@ -133,7 +133,7 @@ object NexoDiagnostics {
         var safe = value
         // URLs are removed before key/value redaction so query strings and private
         // object paths cannot survive under otherwise innocuous "url=" fields.
-        safe = Regex("""(?i)\\b(?:https?|wss?)://[^\\s"'<>]+""")
+        safe = Regex("""(?i)\b(?:https?|wss?)://[^\s"'<>]+""")
             .replace(safe, "[REDACTED_URL]")
         val patterns = listOf(
             Regex("(?i)(authorization|access[_-]?token|auth[_-]?token|token|password|secret|api[_-]?key)\\s*[:=]\\s*[^\\s,;]+"),
