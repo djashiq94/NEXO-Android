@@ -1949,3 +1949,9 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - Source commits: first forward migration `6d4d25c83eed8ca4fed23de712ebde988b02dbda`; accepted-friend target correction `a7dbd757c2d86f782b95f43357e6ea647a55f7d3`; SQL target invariants `3eace09f77dff903ffffb0186078719c5ce03014` / `288461644dff80a53a82af6b148533aa31dbc07`; Android destination tests `4ba6f59f305c2a566ca6f5ea7d85ddec56fe05bd` / `f9618a6c64efc9c9798b2561ed19abde0a937812`.
 - Android Actions Build #1583 / run `47742210819` for the latest routing-test commit failed with `steps=null` and no job log URL. The earlier #1574–#1576 runs showed the same runner-side failure. No APK compile, Android JVM test or SQL test was executed. Migration application and two-account friend-request/group-invitation delivery acceptance remain pending.
 - README push roadmap, Android test counts, migration acceptance and Actions status updated in `c9dfae0c08ade5ee41455c9f04d087e41b82e112`.
+
+### Two-account acceptance plan expanded for the new push contracts
+
+- Updated `docs/TWO_ACCOUNT_ACCEPTANCE.md` to record the latest known-good Codespaces baseline separately from current unverified source, then added dedicated end-to-end steps for generic direct/group message previews, friend-request and accepted-request routing, group invitations, missed calls, reaction/comment grouping keys, category preferences, block behavior, background/foreground FCM and Android notification permission/channel handling.
+- Documented that the new forward migration must be applied to a dedicated test project before verifying the new friend-request/group-invitation pushes; it has not been applied to the live project. The five Deno payload tests and Android JVM suite must run before recording an overall pass.
+- Acceptance plan commit: `291d2bef730ffd9ecad5d5308fdb1b27c4805239`. No device test was performed or marked passed.
