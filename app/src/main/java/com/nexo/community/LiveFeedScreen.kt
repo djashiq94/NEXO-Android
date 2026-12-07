@@ -1646,7 +1646,7 @@ fun LivePostCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     storyShareError?.let {
-                        Text(it, color = MaterialTheme.colorScheme.error)
+                        NexoInlineError(it, modifier = Modifier.fillMaxWidth())
                     }
                 }
             },

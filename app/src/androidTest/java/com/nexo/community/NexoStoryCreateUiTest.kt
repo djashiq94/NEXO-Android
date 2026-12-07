@@ -1,5 +1,10 @@
 package com.nexo.community
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -44,6 +49,48 @@ class NexoStoryCreateUiTest {
 
         submissionGate.complete(Unit)
         composeRule.waitForIdle()
+    }
+
+    @Test
+    fun storyPublishFailureIsAnnouncedAndCanBeRetriedWithoutLosingDraft() {
+        var submitAttempts = 0
+        var dismissCount = 0
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoStoryCreateDialog(
+                    onDismiss = { dismissCount++ },
+                    onSubmit = { _, caption, _, _, _ ->
+                        assertEquals("A test Story", caption)
+                        submitAttempts++
+                        if (submitAttempts == 1) {
+                            throw IllegalStateException("Temporary Story publish error.")
+                        }
+                    }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Share a moment…").performTextInput("A test Story")
+        composeRule.onNodeWithText("Share story").performClick()
+        composeRule.waitForIdle()
+
+        val error = composeRule.onNodeWithText("Temporary Story publish error.")
+        error.assertIsDisplayed()
+        error.assert(
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.LiveRegion,
+                LiveRegionMode.Polite
+            )
+        )
+        composeRule.onNodeWithText("Share a moment…").assertIsDisplayed()
+        composeRule.onNodeWithText("Share story").assertIsEnabled()
+
+        composeRule.onNodeWithText("Share story").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(2, submitAttempts)
+        assertEquals(1, dismissCount)
     }
 
     @Test

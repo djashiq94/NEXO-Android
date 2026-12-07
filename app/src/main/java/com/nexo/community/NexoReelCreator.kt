@@ -646,7 +646,7 @@ fun NexoReelCreatorDialog(
                     }
                 }
                 errorMessage?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error)
+                    NexoInlineError(it, modifier = Modifier.fillMaxWidth())
                 }
                 Text(
                     "MP4 only · maximum 25 MB after editing. Crop and color adjustments are baked into the uploaded copy. Music tracks and custom thumbnails remain unavailable.",

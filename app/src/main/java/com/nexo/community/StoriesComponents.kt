@@ -741,7 +741,7 @@ fun NexoStoryCreateDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 error?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    NexoInlineError(it, modifier = Modifier.fillMaxWidth())
                 }
             }
         },

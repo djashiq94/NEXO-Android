@@ -453,11 +453,7 @@ fun NexoProfileAlbumsScreen(
             }
             statusMessage?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
             actionErrorMessage?.let { message ->
-                Text(
-                    message,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall
-                )
+                NexoInlineError(message, modifier = Modifier.fillMaxWidth())
             }
             loadErrorMessage?.let { message ->
                 NexoErrorState(
@@ -689,7 +685,9 @@ fun NexoProfileAlbumsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    actionErrorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    actionErrorMessage?.let {
+                        NexoInlineError(it, modifier = Modifier.fillMaxWidth())
+                    }
                 }
             },
             confirmButton = {
