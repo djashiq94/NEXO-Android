@@ -105,6 +105,79 @@ class NexoDesignSystemUiTest {
     }
 
     @Test
+    fun sharedTextLinkExposesLabelledButtonAction() {
+        var opened = false
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoTextLink(
+                    text = "View Terms & Conditions",
+                    actionLabel = "Open Terms & Conditions",
+                    onClick = { opened = true }
+                )
+            }
+        }
+        val link = composeRule.onNodeWithText("View Terms & Conditions")
+        link.assertIsDisplayed()
+        link.assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+        )
+        assertEquals(
+            "Open Terms & Conditions",
+            link.fetchSemanticsNode().config[SemanticsActions.OnClick].label
+        )
+        link.performClick()
+        assertTrue(opened)
+    }
+
+    @Test
+    fun sharedRadioOptionIsOneSelectableAction() {
+        var selected = false
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoRadioOption(
+                    title = "Email verification",
+                    supportingText = "member@example.com",
+                    selected = selected,
+                    onClick = { selected = true }
+                )
+            }
+        }
+        val option = composeRule.onNodeWithText("Email verification")
+        option.assertIsDisplayed()
+        option.assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+        )
+        option.performClick()
+        assertTrue(selected)
+    }
+
+    @Test
+    fun countryOptionExposesOneLabelledButtonAction() {
+        var selected = false
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoCountryOption(
+                    name = "New Zealand",
+                    region = "NZ",
+                    callingCode = "+64",
+                    onSelect = { selected = true }
+                )
+            }
+        }
+        val option = composeRule.onNodeWithText("New Zealand")
+        option.assertIsDisplayed()
+        option.assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+        )
+        assertEquals(
+            "Select New Zealand",
+            option.fetchSemanticsNode().config[SemanticsActions.OnClick].label
+        )
+        option.performClick()
+        assertTrue(selected)
+    }
+
+    @Test
     fun avatarUsesInitialsWhenNoPrivatePhotoIsAvailable() {
         composeRule.setContent {
             NexoTheme(darkMode = false) {

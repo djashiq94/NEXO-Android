@@ -25,7 +25,6 @@ import androidx.compose.material3.Divider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,7 +40,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.google.i18n.phonenumbers.PhoneNumberUtil
@@ -252,6 +250,37 @@ private fun validateDateOfBirth(
         throw cancelled
     } catch (_: Exception) {
         "Please enter a valid date of birth."
+    }
+}
+
+@Composable
+internal fun NexoCountryOption(
+    name: String,
+    region: String,
+    callingCode: String,
+    onSelect: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(
+                onClickLabel = "Select $name",
+                role = androidx.compose.ui.semantics.Role.Button,
+                onClick = onSelect
+            )
+            .padding(vertical = NexoSpacing.sm),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(name, fontWeight = FontWeight.Medium)
+            Text(
+                region,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Text(callingCode, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -1193,59 +1222,19 @@ fun AuthScreen(
 
                             Spacer(modifier = Modifier.height(NexoSpacing.sm))
 
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        verificationMethod = "email"
-                                    },
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(
-                                    selected = verificationMethod == "email",
-                                    onClick = {
-                                        verificationMethod = "email"
-                                    }
-                                )
+                            NexoRadioOption(
+                                title = "Email verification",
+                                supportingText = email,
+                                selected = verificationMethod == "email",
+                                onClick = { verificationMethod = "email" }
+                            )
 
-                                Column {
-                                    Text(
-                                        "Email verification",
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    Text(
-                                        email,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                }
-                            }
-
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        verificationMethod = "mobile"
-                                    },
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(
-                                    selected = verificationMethod == "mobile",
-                                    onClick = {
-                                        verificationMethod = "mobile"
-                                    }
-                                )
-
-                                Column {
-                                    Text(
-                                        "Mobile OTP verification",
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    Text(
-                                        "SMS provider setup required",
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                }
-                            }
+                            NexoRadioOption(
+                                title = "Mobile OTP verification",
+                                supportingText = "SMS provider setup required",
+                                selected = verificationMethod == "mobile",
+                                onClick = { verificationMethod = "mobile" }
+                            )
 
                             if (verificationMethod == "mobile") {
                                 Text(
@@ -1311,26 +1300,18 @@ fun AuthScreen(
 
                                     Spacer(modifier = Modifier.height(NexoSpacing.sm))
 
-                                    Text(
+                                    NexoTextLink(
                                         text = "View Terms & Conditions",
-                                        color = MaterialTheme.colorScheme.primary,
-                                        textDecoration = TextDecoration.Underline,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        modifier = Modifier.clickable {
-                                            legalDocument = "Terms & Conditions"
-                                        }
+                                        actionLabel = "Open Terms & Conditions",
+                                        onClick = { legalDocument = "Terms & Conditions" }
                                     )
 
                                     Spacer(modifier = Modifier.height(NexoSpacing.xs))
 
-                                    Text(
+                                    NexoTextLink(
                                         text = "View Privacy Policy",
-                                        color = MaterialTheme.colorScheme.primary,
-                                        textDecoration = TextDecoration.Underline,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        modifier = Modifier.clickable {
-                                            legalDocument = "Privacy Policy"
-                                        }
+                                        actionLabel = "Open Privacy Policy",
+                                        onClick = { legalDocument = "Privacy Policy" }
                                     )
                                 }
                             }
@@ -1491,36 +1472,16 @@ fun AuthScreen(
                             key = { it.region }
                         ) { country ->
 
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        selectedRegion = country.region
-                                        countryDialogOpen = false
-                                        countrySearch = ""
-                                    }
-                                    .padding(vertical = NexoSpacing.sm),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Text(
-                                        country.name,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                    Text(
-                                        country.region,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                            NexoCountryOption(
+                                name = country.name,
+                                region = country.region,
+                                callingCode = country.callingCode,
+                                onSelect = {
+                                    selectedRegion = country.region
+                                    countryDialogOpen = false
+                                    countrySearch = ""
                                 }
-
-                                Text(
-                                    country.callingCode,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
+                            )
 
                             NexoDivider()
                         }
