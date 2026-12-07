@@ -747,8 +747,14 @@ fun NexoStoryCreateDialog(
         },
         confirmButton = {
             NexoTextButton(
-                enabled = !saving && !inspectingVideo && (selectedMedia != null || caption.isNotBlank()) &&
-                    (selectedMedia == null || context.contentResolver.getType(selectedMedia)?.lowercase()?.let { it.startsWith("image/") || (it == "video/mp4" && videoInfo != null) } == true),
+                enabled = run {
+                    val mediaUri = selectedMedia
+                    !saving && !inspectingVideo &&
+                        (mediaUri != null || caption.isNotBlank()) &&
+                        (mediaUri == null ||
+                            context.contentResolver.getType(mediaUri)?.lowercase()
+                                ?.let { it.startsWith("image/") || (it == "video/mp4" && videoInfo != null) } == true)
+                },
                 onClick = {
                     scope.launch {
                         saving = true
@@ -1035,16 +1041,17 @@ fun NexoStoryViewerDialog(
                             }
                         }
                         "video" -> {
+                            val playableMediaUrl = mediaUrl?.takeIf { it.isNotBlank() }
                             if (loadingMedia) {
                                 NexoMediaLoadingPlaceholder(
                                     modifier = Modifier.fillMaxSize(),
                                     description = "Loading story video",
                                     shape = RoundedCornerShape(18.dp)
                                 )
-                            } else if (!mediaUrl.isNullOrBlank()) {
+                            } else if (playableMediaUrl != null) {
                                 key(mediaRetryToken) {
                                     NexoVideoPlayer(
-                                        url = mediaUrl,
+                                        url = playableMediaUrl,
                                         modifier = Modifier.fillMaxSize(),
                                         shouldPlay = true,
                                         repeat = false,
