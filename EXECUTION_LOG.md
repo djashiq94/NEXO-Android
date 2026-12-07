@@ -2296,3 +2296,18 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - [ ] Fresh current-main JVM/Compose tests and debug/ABI APK assembly.
 
 **Milestone 0 remains IN PROGRESS.** No production DDL, Auth setting, Storage policy, Edge Function or APK publication was changed.
+
+
+## 7 December 2026 — Explicit integration test account identity allowlists
+
+- Extended the security integration test configuration with `NEXO_SECURITY_TEST_USER_ID`. The test verifies the first and second signed-in session both resolve to this exact user ID before enrolling a TOTP factor or revoking a session.
+- Extended the two-account suite with `NEXO_SOCIAL_TEST_ACCOUNT_A_USER_ID` and `NEXO_SOCIAL_TEST_ACCOUNT_B_USER_ID`. Both signed-in account IDs are compared with the configured allowlist before `resetPair()` or any test mutations run.
+- Updated `.github/workflows/android-debug.yml` to pass these three ID secrets. Missing IDs keep the live suites ignored; mismatches fail before mutation. Updated `docs/TWO_ACCOUNT_ACCEPTANCE.md` with the required account-ID secrets.
+- The test target is now guarded by three independent conditions: dedicated non-production project URL/ref, explicit mutation opt-in, and exact signed-in user-ID allowlist. The production project ref is unconditionally refused.
+- Latest CI attempt remains Build #1675 / run `47795997734` for the social-test allowlist source commit `7fae06907e9d41a48dfd5bbcdb84d0f17208ca49`. The build job returned an empty step list; a direct job-step query returned `[]`, and the #1673 job-log download returned `BlobNotFound`. No Deno/Gradle command ran. Builds #1670–#1675 all failed in the same pre-step phase.
+- [x] Add exact expected user ID checks before test mutations.
+- [x] Pass the expected user ID secrets through CI.
+- [ ] Configure actual dedicated test project, exact user IDs and credentials; execute both live suites.
+- [ ] Execute the pure guard tests on a functioning Deno runner.
+
+**M0 remains IN PROGRESS.** No live Supabase data, account configuration, production schema, Auth settings or Storage policies were changed.
