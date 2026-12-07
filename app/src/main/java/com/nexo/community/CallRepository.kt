@@ -176,7 +176,7 @@ object CallRepository {
             NexoDiagnostics.actionResult(diagnosticActionId, "cancelled", "reason=coroutine_cancelled")
             throw error
         } catch (error: Exception) {
-            Log.e("NEXO_CALL", "Call API action failed: $action", error)
+            Log.e("NEXO_CALL", "Call API action failed: $action")
             NexoDiagnostics.received(diagnosticActionId, "backend_response", "exception=true; duration_ms=${android.os.SystemClock.elapsedRealtime() - operationStartedAt}")
             NexoDiagnostics.actionResult(diagnosticActionId, "failed", "duration_ms=${android.os.SystemClock.elapsedRealtime() - operationStartedAt}")
             CallDiagnostics.record("backend_${action}_exception", "Supabase call-session request threw an exception.", error)
@@ -478,7 +478,7 @@ fun launchNexoRealtimeKitMeeting(
     val uiKit = try {
         RealtimeKitUIBuilder.build(uiKitInfo)
     } catch (error: Exception) {
-        Log.e("NEXO_CALL", "RealtimeKit UI construction failed.", error)
+        Log.e("NEXO_CALL", "RealtimeKit UI construction failed.")
         CallDiagnostics.record("meeting_ui_build_failed", "RealtimeKit UI builder threw an exception.", error)
         throw error
     }
@@ -683,10 +683,14 @@ onCallError("Call connection timed out. Check Wi-Fi restrictions or try mobile d
             }
 
             override fun onMeetingInitFailed(error: MeetingError) {
-                Log.e("NEXO_CALL", "RealtimeKit SDK initialization failed: message=${error.message}; error=${error}")
+                Log.e("NEXO_CALL", "RealtimeKit SDK initialization failed.")
                 initializationFinished.set(true)
                 initializationHandler.removeCallbacks(initializationTimeout)
-                CallDiagnostics.record("sdk_initialization_failed", "MeetingError message=${error.message}; full_error=${error}", IllegalStateException("RealtimeKit initialization failed: ${error}"))
+                CallDiagnostics.record(
+                    "sdk_initialization_failed",
+                    buildNexoCallSdkFailureDetail("initialization"),
+                    IllegalStateException("RealtimeKit initialization failed.")
+                )
                 // A failed SDK handshake must release the already-created backend call.
                 finishCall()
                 activity.runOnUiThread {
@@ -716,16 +720,13 @@ onCallError("Could not connect to the calling service. Check your Wi-Fi or try m
             }
 
             override fun onMeetingRoomJoinFailed(error: MeetingError) {
-                Log.e(
-                    "NEXO_CALL",
-                    "RealtimeKit meeting join failed: ${error.message}; error=${error}"
-                )
+                Log.e("NEXO_CALL", "RealtimeKit meeting join failed.")
                 initializationFinished.set(true)
                 initializationHandler.removeCallbacks(initializationTimeout)
                 CallDiagnostics.record(
                     "meeting_join_failed",
-                    "MeetingError message=${error.message}; full_error=${error}",
-                    IllegalStateException("RealtimeKit room join failed: ${error}")
+                    buildNexoCallSdkFailureDetail("room_join"),
+                    IllegalStateException("RealtimeKit room join failed.")
                 )
                 // The backend session already exists; a failed room join must
                 // release it so the other participant is not left ringing.
@@ -766,7 +767,7 @@ onCallError("Could not join the call. Check your connection and try again.")
         CallDiagnostics.record("meeting_activity_launch_requested", "Calling RealtimeKit UI startMeeting().")
         uiKit.startMeeting()
     } catch (error: Exception) {
-        Log.e("NEXO_CALL", "RealtimeKit failed to launch its meeting activity.", error)
+        Log.e("NEXO_CALL", "RealtimeKit failed to launch its meeting activity.")
         CallDiagnostics.record("meeting_activity_launch_failed", "RealtimeKit startMeeting() threw an exception.", error)
         finishCall()
         throw error
