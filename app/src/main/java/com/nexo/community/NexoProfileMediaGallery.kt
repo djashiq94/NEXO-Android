@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.ContentScale
@@ -239,7 +240,11 @@ fun NexoProfileMediaGallery(
                         modifier = Modifier.weight(1f).aspectRatio(1f)
                             .clip(RoundedCornerShape(10.dp))
                             .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .clickable { openMedia(item) }
+                            .clickable(
+                                onClickLabel = if (item.mediaType == "video") "Play video" else "Open photo",
+                                role = Role.Button,
+                                onClick = { openMedia(item) }
+                            )
                     ) {
                         if (item.mediaType == "image" && !item.signedUrl.isNullOrBlank()) {
                             SubcomposeAsyncImage(
@@ -276,7 +281,11 @@ fun NexoProfileMediaGallery(
                         } else {
                             Icon(
                                 Icons.Default.PlayCircleOutline,
-                                contentDescription = "Video preview unavailable",
+                                contentDescription = when (item.mediaType) {
+                                    "image" -> "Photo preview unavailable"
+                                    "video" -> "Video preview unavailable"
+                                    else -> "Media preview unavailable"
+                                },
                                 modifier = Modifier.align(Alignment.Center).size(40.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
