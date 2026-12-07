@@ -100,7 +100,7 @@ internal fun NexoReelEditDialog(
                     }
                 }
                 if (errorMessage != null) {
-                    Text(errorMessage, color = androidx.compose.material3.MaterialTheme.colorScheme.error)
+                    NexoInlineError(errorMessage)
                 }
                 Text(
                     "Editing updates the original post and keeps its current video attachment.",
