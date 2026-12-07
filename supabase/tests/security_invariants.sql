@@ -200,6 +200,34 @@ begin
         raise exception 'Group invitation notification/push target contract changed unexpectedly';
     end if;
 
+    select pg_get_functiondef('public.nexo_notifications_on_mention()'::regprocedure)
+      into v_definition;
+    if position('nexo_notifications_record' in v_definition) = 0
+       or position('nexo_push_enqueue_to_active_devices' in v_definition) = 0
+       or position('v_notification_id is not null' in lower(v_definition)) = 0
+       or position(chr(39) || 'event_type' || chr(39) in v_definition) = 0
+       or position(chr(39) || 'mention' || chr(39) in v_definition) = 0
+       or position(chr(39) || 'target_type' || chr(39) in v_definition) = 0
+       or position(chr(39) || 'post' || chr(39) in v_definition) = 0
+       or position(chr(39) || 'target_id' || chr(39) in v_definition) = 0
+       or position('v_post_id::text' in v_definition) = 0 then
+        raise exception 'Mention notification/push post target contract changed unexpectedly';
+    end if;
+
+    select pg_get_functiondef('public.nexo_notifications_daily_birthdays()'::regprocedure)
+      into v_definition;
+    if position('nexo_notifications_record' in v_definition) = 0
+       or position('nexo_push_enqueue_to_active_devices' in v_definition) = 0
+       or position('v_notification_id is not null' in lower(v_definition)) = 0
+       or position(chr(39) || 'event_type' || chr(39) in v_definition) = 0
+       or position(chr(39) || 'friend_birthday' || chr(39) in v_definition) = 0
+       or position(chr(39) || 'target_type' || chr(39) in v_definition) = 0
+       or position(chr(39) || 'profile' || chr(39) in v_definition) = 0
+       or position(chr(39) || 'target_id' || chr(39) in v_definition) = 0
+       or position('v_birthday.id::text' in v_definition) = 0 then
+        raise exception 'Birthday notification/push profile target contract changed unexpectedly';
+    end if;
+
     select pg_get_functiondef('public.nexo_notifications_on_post_reaction()'::regprocedure)
       into v_definition;
     if position('nexo_notifications_record' in v_definition) = 0
