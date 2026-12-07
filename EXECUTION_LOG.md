@@ -2087,3 +2087,12 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - Added `channelCreationFailureIsShownInsideDialogAndCanBeRetried`, which verifies the first request error appears inside the still-open dialog and the second submission routes to the new channel.
 - Source/test commit: `e41a75d76b027d1c54d3851dd8c7a4d565f2eb99`.
 - **Verification pending:** Build #1649 / run `47775639464` failed before the build job created any steps (`steps=null`). No Gradle/compiler/Compose output is available. The latest owner-reported successful Codespaces build predates this work; run `./gradlew :app:testDebugUnitTest :app:assembleDebug` on current `main`. No live channel creation or device acceptance is claimed.
+
+## 7 December 2026 — Media and album error announcement consistency
+
+- Replaced plain error Text in the Home feed's Share to your story dialog with `NexoInlineError`, keeping the story caption/audience and retry behavior unchanged.
+- Replaced plain error Text in `NexoStoryCreateDialog` and the Reel creator dialog with `NexoInlineError`; a failed publish remains in the open dialog, and the selected source media/edit state remains available for retry.
+- Replaced profile-album mutation/upload/action error labels on the gallery and inside the create/edit album dialog with `NexoInlineError`; existing load retries and the separate mutation/data states are unchanged.
+- Added `storyPublishFailureIsAnnouncedAndCanBeRetriedWithoutLosingDraft`: first Story submit fails, the message is visible and exposes `LiveRegionMode.Polite`, the caption remains present, and the second submit succeeds and dismisses the dialog.
+- Source/test/docs commits: error-label consistency `c93740293b6dafbea436480711885fa4afe1d88c`; duplicate import cleanup `4c1394446672229c49a6bf91ec336e4801d5afe2`.
+- **Verification pending:** Build #1651 / run `47776061144` failed before any workflow step was created (`steps=null`). No Gradle/compiler/Compose output is available. The latest owner-reported successful Codespaces build predates these changes; run `./gradlew :app:testDebugUnitTest :app:assembleDebug` on current `main`. No live media publish or device TalkBack acceptance is claimed.
