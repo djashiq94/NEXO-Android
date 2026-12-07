@@ -10,6 +10,21 @@ This procedure checks whether the installed NEXO Android debug build can queue a
 - Android application ID: `com.nexo.community`
 - Firebase Android app ID is read from the matching client entry in `app/google-services.json`; do not copy it into a second configuration file.
 
+## Source configuration audit — 7 December 2026
+
+The current `main` source was inspected without sending a test report:
+
+- Root `build.gradle.kts` applies Google Services plugin `4.4.2` and Firebase Crashlytics Gradle plugin `3.0.8`; `app/build.gradle.kts` applies both plugins.
+- The app depends on Firebase BoM `34.0.0`, Firebase Messaging and Firebase Crashlytics.
+- `app/google-services.json` declares Firebase project `nexo-community-e94ab` and one Android client for `com.nexo.community`; the Firebase Android app ID is `1:822099385043:android:ea8d34d4fa306aaae4d226`.
+- The manifest does not set `firebase_crashlytics_collection_enabled=false`; the app has no call to `setCrashlyticsCollectionEnabled(false)`. Firebase's standard initialization provider is supplied by the Google Services/Firebase dependency path; `NexoApplication` does not separately disable collection.
+- No `buildTypes` block enables R8/minification in `app/build.gradle.kts`; therefore there is currently no app-obfuscation mapping-file upload path to verify. Revisit if release minification is enabled later.
+- `NexoDiagnostics.record` logs sanitized metadata and only records a non-fatal when the caller supplies a Throwable. It replaces the exception message/cause with a fixed safe label while preserving the stack trace. The debug verification control is restricted in both UI and reporting code.
+- A source review found one call-launch catch block in `ChatScreen` that bypassed the sanitizer by sending the raw exception to logcat and Crashlytics. It has now been changed to call `CallDiagnostics.record("call_ui_launch_failed", "call_type=$type", error)`; the logcat message contains only the call type and exception class. The actual source fix is in commit `73ad5a61038ecc835f76e73f7699fbe534eb97c6`.
+- Existing JVM tests cover non-fatal error gating, debug-only verification permission and static-screen-key filtering. Source presence is not a test pass: current Gradle/JVM execution remains blocked by the GitHub Actions pre-runner failure.
+
+**Verification status:** Gradle/Firebase wiring and source privacy paths are present. The actual Firebase dashboard delivery check remains **NOT VERIFIED** until a current debug APK queues the fixed non-fatal report, the app relaunches online and the matching non-fatal issue appears in the specified Firebase project.
+
 ## In-app verification
 
 1. Build and install the current debug APK.
