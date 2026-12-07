@@ -2695,3 +2695,13 @@ No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest 
 - Commits: helper `b52623296872bbc1e5b81a9a44f45d5ea17f5467`; call path `760b66035dace99643e74405e2fb7c265a8b3028`; test `82b876cfeed5f3a2559ea8735b49a7325bb23005`; verification doc `48c028cf62497fe56151999def511df8b9e197cd`; README `1fbb61b783a6c83cb741bba217c7509a7216a464`.
 - **Verification pending:** source read-back confirms the direct RealtimeKit callback messages and call-path Throwable log arguments are gone, and the regression test is checked in. The real Gradle/JUnit suite, app build, Crashlytics dashboard delivery and device tests have not run; no successful build or delivery is claimed.
 - No production database, Edge Function, Storage, Auth, Firebase configuration, Crashlytics collection setting, APK or update manifest was changed.
+
+
+## 7 December 2026 — Redact RealtimeKit/network SDK log exports
+
+- Extended the call diagnostics export sanitizer. Filtered SDK/network logcat lines previously redacted JWT-like values and selected credential assignments, but could still preserve complete HTTP/WebSocket URLs (including private room paths and query strings) and identity fields.
+- Added `sanitizeNexoSdkLogLine` and applied it to every selected SDK/network log line before export. It removes complete HTTP/HTTPS/WS/WSS URLs; redacts JWT and bearer values, authorization/auth/access tokens, API keys, passwords/secrets, email/phone values, and user/member/conversation/call identifiers; normalizes line breaks and caps the output length at 500 characters.
+- Added a regression case using a private room URL, token-bearing Authorization header, user ID and email. A local standalone Kotlin/JVM harness compiled the exact sanitizer logic and passed **7/7 assertions**. Combined with the call-stage allowlist harness, **13/13 isolated helper assertions** have passed. These are not the Gradle/JUnit suite.
+- Commits: sanitizer `de9a39f503b9fd79284fa7e7da5c6bbddc0d647b`, regex correction `aac6ad78c24a0094312f0ea2a0111eff7fde6713`, regression test `1c22bf64fba2cac47ce14c9a1406dca0287b1e54`, Crashlytics documentation `3a9d152cf77d0af38aa684655e7e2922d0c1f7dc`, README `4b85563566f4385144ab21f75db030271ddd7ea4`.
+- **Verification pending:** current-main Gradle/JUnit, Android compilation, dashboard delivery and device acceptance remain unverified. No CI build success or Crashlytics upload is claimed.
+- No Firebase configuration/collection setting, production database, Edge Function, Storage, Auth, APK or update manifest was changed.
