@@ -1,4 +1,4 @@
-export const NEXO_PRODUCTION_PROJECT_REF = "ruerfdxpbywfyqtgzopi";
+export const NEXO_CONNECTED_LIVE_PROJECT_REF = "ruerfdxpbywfyqtgzopi";
 
 export type NexoIntegrationTestTarget = {
   url: string | null | undefined;
@@ -21,7 +21,7 @@ export function isSafeNexoIntegrationTestTarget(
 
   if (target.allowMutations !== "true") return false;
   if (!/^[a-z0-9]{20}$/.test(projectRef)) return false;
-  if (projectRef === NEXO_PRODUCTION_PROJECT_REF) return false;
+  if (projectRef === NEXO_CONNECTED_LIVE_PROJECT_REF) return false;
   if (!urlValue) return false;
 
   try {
