@@ -16,6 +16,12 @@ Live catalog contract:
 
 Consequently, a caller with any authenticated account can invoke this old RPC directly and request public posts that the app's current profile/timeline policy would hide because the author blocked them or locked their profile. This is a server-side RPC exposure even though direct table access is denied.
 
+## Source and call-site provenance
+
+- Git history shows the tracked posts foundation SQL was introduced by `a5b0127273f1788e76589a774f78f5454b913650` on 1 December 2026. Its absence from the live migration ledger is therefore a ledger/provenance mismatch, not an untracked-file mystery.
+- Repository code search found no current caller of `PostsRepository.loadFeed` or the legacy RPC. `LiveFeedScreen` uses `loadFeedCursor`; the legacy method remains in `PostsRepository`, and direct authenticated RPC calls plus older installed APKs remain compatibility/security concerns.
+- The source-history and call-site checks do not authorize replaying the foundation migration or revoking the old RPC.
+
 ## Current app usage
 
 - Current `LiveFeedScreen` loads Home pages through `PostsRepository.loadFeedCursor`, which calls `nexo_posts_get_feed_cursor`.
