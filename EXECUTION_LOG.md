@@ -2596,3 +2596,15 @@ No repository file or Android build configuration was modified by this local com
 - Corrected the final result-reporting condition so a deliberately skipped manual publication is reported as a successful build-only run, while a failed publication on push runs (or explicitly publish-enabled manual runs) still fails the workflow.
 - Workflow commits: `c3783a54587ad8db5c9cbba0bdfb21effc5644bc`, followed by the report-condition correction `615dcb9edd9146fcdd7a67929c4b532b4e0c03c4`. README documentation commit: `e669e42d3f635d6f43d14ee120dc9d9abd80fa74`.
 - **Verification pending:** workflow-only changes are excluded by the workflow's own `paths-ignore`, so they did not trigger a new Actions run. No manual dispatch was started because the available session cannot confirm a runner is available and a successful run is required to prove the change. The workflow YAML and resulting conditions were read back from `main`; no APK was built or published by this work.
+
+
+## 7 December 2026 — Video player diagnostic phase allowlist correction
+
+- Reviewed the shared Media3 player source while preparing the video playback acceptance checklist. The player already recorded safe diagnostic events for construction, media preparation and release, but `buildNexoVideoDiagnosticDetail` only allowed thumbnail extraction phases. Consequently, all three player lifecycle events were incorrectly normalized to `phase=unknown`.
+- Expanded the fixed phase allowlist to include `player_create`, `player_prepare` and `player_release`. Unknown/dynamic phase strings remain normalized to `unknown`; source URLs are still reduced to an allowlisted URI scheme; exception types remain fixed to a short allowlist. No URL host/path/query/token is included.
+- Added `preservesAllowlistedPlayerLifecycleDiagnosticPhases` to `NexoVideoPlayerTest.kt`, checking all three phases and ensuring unknown source/exception metadata remains normalized.
+- Source commit: `acfd93a2eb8ad3e23cf922af57693ef1f7f1dd29`. Regression test commit: `ef2b8a20d9713852ea47f2f5c0ae1dc2e3f438b9`. README update: `e99577cd07f7d17d688ca9f07f517c50eb4a74ae`.
+- **Local verification:** compiled a temporary Kotlin/JVM harness containing the exact formatter implementation and ran five assertions covering all new phases, existing thumbnail phase, unknown phase rejection and metadata normalization. Result: **5/5 passed**.
+- This is an isolated pure-helper check only. The app's actual Gradle/JUnit test task, Compose compilation, Media3 playback and physical-device first-frame rendering remain unverified pending the owner's Codespaces build and device acceptance.
+
+No database, Storage, Auth, Edge Function, update manifest or APK was modified.
