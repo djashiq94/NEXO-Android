@@ -18,7 +18,6 @@ class NexoPushRoutingTest {
         )
     }
 
-
     @Test
     fun acceptedFriendRequestOpensAcceptingMemberProfile() {
         assertEquals(
@@ -32,6 +31,7 @@ class NexoPushRoutingTest {
             )
         )
     }
+
     @Test
     fun postReactionUsesDatabaseGroupingIdentityInsteadOfQueueJobId() {
         val firstEvent = nexoPushNotificationTag(
@@ -120,8 +120,8 @@ class NexoPushRoutingTest {
             resolveNexoPushDestination(
                 eventType = "group_invitation",
                 conversationId = null,
-                targetType = "group",
-                targetId = "group-123",
+                targetType = "conversation",
+                targetId = "conversation-123",
                 notificationId = "notice-3"
             )
         )
