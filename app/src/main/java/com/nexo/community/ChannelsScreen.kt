@@ -42,7 +42,15 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
-fun ChannelsScreen(onOpenChannel: (String, String) -> Unit) {
+fun ChannelsScreen(
+    onOpenChannel: (String, String) -> Unit,
+    loadChannels: suspend (String) -> List<NexoBroadcastChannel> = { query ->
+        ChannelRepository.discover(query)
+    },
+    createChannel: suspend (String, String?) -> String = { title, description ->
+        ChannelRepository.create(title, description)
+    }
+) {
     val scope = rememberCoroutineScope()
     var channels by remember { mutableStateOf<List<NexoBroadcastChannel>>(emptyList()) }
     var search by remember { mutableStateOf("") }
@@ -50,6 +58,7 @@ fun ChannelsScreen(onOpenChannel: (String, String) -> Unit) {
     var loading by remember { mutableStateOf(true) }
     var workingChannelId by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var createError by remember { mutableStateOf<String?>(null) }
     var showCreateDialog by remember { mutableStateOf(false) }
     var titleDraft by remember { mutableStateOf("") }
     var descriptionDraft by remember { mutableStateOf("") }
@@ -60,7 +69,7 @@ fun ChannelsScreen(onOpenChannel: (String, String) -> Unit) {
         loading = true
         error = null
         try {
-            channels = ChannelRepository.discover(search)
+            channels = loadChannels(search)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (e: Exception) {
@@ -87,7 +96,11 @@ fun ChannelsScreen(onOpenChannel: (String, String) -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            NexoPrimaryButton(text = "Create", onClick = { showCreateDialog = true }, loading = creating)
+            NexoPrimaryButton(
+                text = "Create",
+                onClick = { createError = null; showCreateDialog = true },
+                loading = creating
+            )
         }
 
         OutlinedTextField(
@@ -241,7 +254,12 @@ fun ChannelsScreen(onOpenChannel: (String, String) -> Unit) {
 
     if (showCreateDialog) {
         AlertDialog(
-            onDismissRequest = { if (!creating) showCreateDialog = false },
+            onDismissRequest = {
+                if (!creating) {
+                    showCreateDialog = false
+                    createError = null
+                }
+            },
             title = { Text("Create a public channel") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -250,16 +268,25 @@ fun ChannelsScreen(onOpenChannel: (String, String) -> Unit) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    createError?.let { message ->
+                        NexoInlineError(message, modifier = Modifier.fillMaxWidth())
+                    }
                     OutlinedTextField(
                         value = titleDraft,
-                        onValueChange = { titleDraft = it.take(80) },
+                        onValueChange = {
+                            titleDraft = it.take(80)
+                            createError = null
+                        },
                         label = { Text("Channel name") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = descriptionDraft,
-                        onValueChange = { descriptionDraft = it.take(500) },
+                        onValueChange = {
+                            descriptionDraft = it.take(500)
+                            createError = null
+                        },
                         label = { Text("Description (optional)") },
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 2,
@@ -272,9 +299,10 @@ fun ChannelsScreen(onOpenChannel: (String, String) -> Unit) {
                     enabled = titleDraft.isNotBlank() && !creating,
                     onClick = {
                         creating = true
+                        createError = null
                         scope.launch {
                             try {
-                                val id = ChannelRepository.create(titleDraft, descriptionDraft)
+                                val id = createChannel(titleDraft, descriptionDraft)
                                 showCreateDialog = false
                                 val cleanTitle = titleDraft.trim()
                                 titleDraft = ""
@@ -284,7 +312,7 @@ fun ChannelsScreen(onOpenChannel: (String, String) -> Unit) {
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (e: Exception) {
-                                error = e.message ?: "Channel could not be created."
+                                createError = e.message ?: "Channel could not be created."
                             } finally {
                                 creating = false
                             }
@@ -293,7 +321,12 @@ fun ChannelsScreen(onOpenChannel: (String, String) -> Unit) {
                 ) { Text(if (creating) "Creating…" else "Create channel") }
             },
             dismissButton = {
-                NexoTextButton(onClick = { if (!creating) showCreateDialog = false }) { Text("Cancel") }
+                NexoTextButton(onClick = {
+                    if (!creating) {
+                        showCreateDialog = false
+                        createError = null
+                    }
+                }) { Text("Cancel") }
             }
         )
     }
