@@ -5,8 +5,9 @@
 - Android repository: djashiq94/NEXO-Android
 - Default branch: main
 - Package: com.nexo.community
+- Phase approval status: [x] Phase 1 product comparison approved; [x] Phase 2 UI/UX analysis approved; [x] Phase 3 development roadmap approved; [x] Phase 4 README consolidation committed; [ ] Phase 5 guided development not started — awaiting owner approval of Phase 4.
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
-- Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
+- Owner's execution instruction: follow the approved phases and seven milestones sequentially. Complete one milestone at a time, report its evidence and blockers, and wait for explicit owner approval before starting the next milestone. The owner may consolidate device testing after implementation batches, but required build, automated and backend verification must still be recorded honestly.
 - Latest source implementation commit: `1d78a13b719b3d9f0380781a5fb4f348bd81bf65` (labels the Chat sticker-picker action and uses the shared live-region component for Story viewer media-load failures; adds a Compose regression). Deterministic keyboard focus traversal is in `36af70bd6350aa25ad7772dd430555817f00e5dd`; video diagnostic privacy allowlists are in `a2a756dd7ae88ff774de12a23a74f7c7ccf08e78`.
 - Latest Android Actions run: Build #1669 / run `47784112153` for source `1d78a13b719b3d9f0380781a5fb4f348bd81bf65` failed before the build job created any steps (`steps=null`). Builds #1641–#1669 for recent source changes share this runner-start failure; no Gradle/compiler/test output is available from Actions. The owner-reported Codespaces test result below is still for the pre-fix `87f50712…` source snapshot.
 - Latest owner-reported Codespaces verification: `bash ci/build-apk-codespaces.sh` ran on source `87f50712f92e1e662f92d90323085945957f380b` on 7 December 2026. Kotlin main and unit-test compilation succeeded; 199 JVM tests completed with 198 passing and one failure: `NexoVideoPlayerTest.videoFailureDiagnosticNormalizesDynamicMetadata` (the old expected detail itself contained `secret`, contradicting its following privacy assertion). The script stopped at `:app:testDebugUnitTest`; `:app:assembleDebug` and APK packaging were not reached. Fix committed in `a2a756dd7ae88ff774de12a23a74f7c7ccf08e78` and still needs a fresh Codespaces rerun. This is not a full pass or APK verification.
@@ -28,17 +29,18 @@
 
 ---
 
-## Autonomous continuation protocol
+## Sequential execution protocol
 
-Every new NEXO work chat must begin by reading this README, checking the latest source and execution record, and locating the first unblocked task in the currently approved milestone. The owner requires sequential phase/milestone confirmation: complete the current milestone, report evidence and blockers, then wait for explicit approval before starting the next milestone. Do not skip ahead or silently expand scope.
+Every new NEXO work chat must begin by reading this README, checking the latest source and execution record, and locating the first unblocked task in the currently approved milestone. Complete work within that approved milestone, report evidence and blockers, then wait for explicit approval before starting the next milestone. Do not skip ahead or silently expand scope.
 
 - Continue through the master phases in order and work in coordinated batches across Android UI, repositories/state, Supabase schema/RPC/RLS/Storage, Realtime and Edge Functions where required.
 - Skip tasks explicitly labelled **DEFERRED BY OWNER**; keep them unchecked and continue to the next unblocked deliverable. Do not reopen mobile OTP/recovery without explicit instruction.
 - Update this README immediately when deliverables are completed; check only work that has source implementation and backend integration evidence. Keep tests/owner acceptance unchecked until actually performed.
 - Build and inspect GitHub Actions at meaningful integration milestones. Never claim device acceptance based on CI.
 - Inspect existing code, migrations and current Supabase schema before changing them. Preserve working behavior, privacy and data. Never replace a working module with a mock or placeholder.
-- Use connected GitHub and Supabase tools for repository/database work. Use other connected integrations only when they materially support the task. Identify any external provider/configuration dependency in this README while continuing all unblocked work.
-- Pause only for destructive/irreversible changes or paid infrastructure changes that require the owner's approval. Do not pause for routine implementation decisions.
+- Use connected GitHub and Supabase tools for repository/database work. Use other connected integrations only when they materially support the task.
+- Pause before any third-party plugin, library, SDK, provider or external API integration; explain purpose, necessity, alternatives, costs/rights, privacy and maintenance, and obtain explicit owner approval before installation/configuration/use.
+- Pause for destructive/irreversible changes, production schema/data migrations, production configuration changes and paid infrastructure changes. Do not treat a previously approved provider integration as permission to add new products or increase spend. Do not pause for routine implementation decisions.
 - At the start of a new chat, also retrieve relevant prior NEXO implementation conversations and the latest Master Development Report when available; disclose if historical source material cannot be retrieved rather than inventing details.
 
 ## 1. Product vision
@@ -1012,9 +1014,9 @@ The following task-level checklists are retained from the previous master plan t
 These instructions are mandatory for every chat and every development session.
 
 1. **README-first continuation:** At the beginning of every new NEXO session, read this complete README, especially the audit, checked/unchecked phase plan, latest work log, CI evidence and final test checklist.
-2. **Continue without asking:** Find the first unchecked item in the earliest unfinished phase and begin implementation automatically. Do not ask the owner what to do next, whether to continue, or for routine permission.
-3. **No premature stopping:** Do not stop after an audit, plan, report, one screen, one file or one successful build. Continue with the next independent implementation work. The owner will test the consolidated app after the planned phases are implemented.
-4. **Only approval gate:** Pause for owner approval only before a major destructive or irreversible change such as wiping/dropping production data, replacing core authentication, deleting core modules/data, or changing paid infrastructure. Prefer additive, reversible migrations.
+2. **Approved milestone only:** Find the first unchecked, unblocked item in the currently approved milestone. Do not start a later milestone until the owner explicitly approves it.
+3. **Milestone completion gate:** Within the approved milestone, continue through its unblocked tasks rather than stopping after one small code change. At milestone completion, provide the change summary, tests/build/backend evidence and blockers, then wait for owner confirmation before proceeding.
+4. **Approval gates:** Obtain owner approval before adding a third-party library/SDK/provider/external API, changing paid infrastructure, performing destructive or irreversible production work, or starting the next milestone. Prefer additive, reversible migrations.
 5. **Coordinated batches:** Combine related UI, navigation, state, repositories, models, migrations, RLS/RPCs, Edge Functions and tests into coherent feature batches. Avoid tiny sequential commits and redundant CI runs.
 6. **Inspect before editing:** Read all affected source files and existing migrations/backend contracts first. Search retrievable prior development conversations and the latest Master Development Report for original decisions, fixes and test evidence. Do not rely only on chat summaries.
 7. **History unavailable:** If the separate Master Development Report or prior conversations cannot be retrieved, say so in the work log and proceed using this README, live GitHub source and live Supabase state. Never fabricate history or ask the owner to repeat facts already present here.
