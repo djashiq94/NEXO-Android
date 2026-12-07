@@ -7,6 +7,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -92,7 +96,14 @@ class NexoReelManagementUiTest {
         }
 
         composeRule.onNodeWithText("Delete Reel?").assertIsDisplayed()
-        composeRule.onNodeWithText("The last deletion attempt failed.").assertIsDisplayed()
+        composeRule.onNodeWithText("The last deletion attempt failed.")
+            .assertIsDisplayed()
+            .assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.LiveRegion,
+                    LiveRegionMode.Polite
+                )
+            )
         composeRule.onNodeWithText("Delete Reel").performClick()
         assertEquals(1, confirmed)
 
