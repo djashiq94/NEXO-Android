@@ -1,0 +1,37 @@
+export const NEXO_PRODUCTION_PROJECT_REF = "ruerfdxpbywfyqtgzopi";
+
+export type NexoIntegrationTestTarget = {
+  url: string | null | undefined;
+  projectRef: string | null | undefined;
+  allowMutations: string | null | undefined;
+};
+
+/**
+ * Permit destructive live integration tests only against an explicitly
+ * acknowledged, dedicated non-production Supabase project.
+ *
+ * Requiring the URL host to match the declared project ref prevents a stale
+ * or mismatched project-ref secret from silently authorizing another target.
+ */
+export function isSafeNexoIntegrationTestTarget(
+  target: NexoIntegrationTestTarget,
+): boolean {
+  const urlValue = target.url?.trim() ?? "";
+  const projectRef = target.projectRef?.trim() ?? "";
+
+  if (target.allowMutations !== "true") return false;
+  if (!/^[a-z0-9]{20}$/.test(projectRef)) return false;
+  if (projectRef === NEXO_PRODUCTION_PROJECT_REF) return false;
+  if (!urlValue) return false;
+
+  try {
+    const url = new URL(urlValue);
+    if (url.protocol !== "https:") return false;
+    if (url.username || url.password) return false;
+    if (url.search || url.hash) return false;
+    if (url.pathname !== "/" && url.pathname !== "") return false;
+    return url.hostname.toLowerCase() === `${projectRef}.supabase.co`;
+  } catch {
+    return false;
+  }
+}
