@@ -527,6 +527,11 @@ fun NexoReelCreatorDialog(
                             modifier = Modifier.fillMaxWidth()
                         )
                         selectedVideoInfo != null -> {
+                            NexoInlineVideoPreview(
+                                source = uri.toString(),
+                                modifier = Modifier.fillMaxWidth().height(220.dp),
+                                description = "Selected Reel video"
+                            )
                             NexoReelTrimEditor(
                                 durationMs = selectedVideoInfo!!.durationMs,
                                 startMs = trimStartMs,
