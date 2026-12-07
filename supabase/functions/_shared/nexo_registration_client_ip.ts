@@ -31,7 +31,7 @@ export function getTrustedNexoClientIp(headers: Headers): string | null {
   if (!value.includes(":")) return null;
 
   try {
-    const hostname = new URL(\`http://[\${value}]/\`).hostname;
+    const hostname = new URL("http://[" + value + "]/").hostname;
     if (!hostname.startsWith("[") || !hostname.endsWith("]")) return null;
     return hostname.slice(1, -1).toLowerCase();
   } catch {
