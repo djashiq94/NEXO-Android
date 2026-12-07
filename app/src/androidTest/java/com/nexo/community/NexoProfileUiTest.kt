@@ -4,8 +4,15 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -664,6 +671,64 @@ class NexoProfileUiTest {
 
         composeRule.onNodeWithText("Temporary featured save error").assertDoesNotExist()
         assertEquals(2, addAttempts)
+    }
+
+    @Test
+    fun profileMediaTilesExposeLabeledButtonActionsForPhotosAndVideos() {
+        val unavailableMedia = listOf(
+            NexoPostAttachment(
+                attachmentId = "profile-photo",
+                postId = "photo-post",
+                mediaType = "image",
+                mimeType = "image/jpeg",
+                storageBucket = "nexo-post-media",
+                storagePath = "member/photo.jpg",
+                fileName = "photo.jpg",
+                fileSizeBytes = 1024L,
+                sortOrder = 0,
+                createdAt = "2026-12-01T10:00:00Z"
+            ),
+            NexoPostAttachment(
+                attachmentId = "profile-video",
+                postId = "video-post",
+                mediaType = "video",
+                mimeType = "video/mp4",
+                storageBucket = "nexo-post-media",
+                storagePath = "member/video.mp4",
+                fileName = "video.mp4",
+                fileSizeBytes = 2048L,
+                sortOrder = 1,
+                createdAt = "2026-12-01T10:01:00Z"
+            )
+        )
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoProfileMediaGallery(
+                    memberUserId = "member-id",
+                    isOwnProfile = false,
+                    loadMediaPage = { _, _, _ -> Result.success(unavailableMedia) }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+
+        val photo = composeRule.onNodeWithContentDescription("Photo preview unavailable")
+        photo.assertIsDisplayed()
+        photo.assertHasClickAction()
+        photo.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        assertEquals("Open photo", photo.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
+        photo.performClick()
+        composeRule.onNodeWithText("This media is temporarily unavailable.").assertIsDisplayed()
+
+        val video = composeRule.onNodeWithContentDescription("Video preview unavailable")
+        video.assertIsDisplayed()
+        video.assertHasClickAction()
+        video.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        assertEquals("Play video", video.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
+        video.performClick()
+        composeRule.onNodeWithText("This media is temporarily unavailable.").assertIsDisplayed()
     }
 
     @Test
