@@ -1,0 +1,36 @@
+# NEXO video preview and playback acceptance
+
+This checklist covers the shared Media3 video player and transient poster-frame previews introduced in the 7 December 2026 implementation batch.
+
+## Implemented source behavior
+
+- One lifecycle-aware Media3 ExoPlayer component renders inside Compose with a TextureView surface.
+- The viewer reports readiness only after the first rendered video frame, not merely after player preparation.
+- Loading, playback failure, retry, play/pause, seeking, repeat and mute are handled by the shared player; the app lifecycle pauses playback and resumes only when playback was intended and the user did not manually pause.
+- Local picker URIs and the existing authorized short-lived signed media URLs are supported. Poster extraction is best-effort and runs on the I/O dispatcher. Poster frames are in-memory only and capped to a 720 px longest edge.
+- No public Storage bucket, public URL, direct object-path display, new database field, migration or upload contract was introduced.
+
+## Android device acceptance
+
+- [ ] Home feed single-video post: wait for a real poster frame, tap to open the immersive viewer, verify the first video frame appears, playback, pause/resume, seek, retry, close and reopen.
+- [ ] Home feed multi-attachment post: mixed photo/video rows show photos and real video poster frames without losing the existing photo open action.
+- [ ] Post composer: selecting an MP4 displays its actual first-frame thumbnail; remove/reselect still works and publishing still uses the original validated media/edit-export path.
+- [ ] Profile Photos/Videos gallery: each video tile displays its poster and opens the same immersive viewer; private/audience-filtered items remain inaccessible when authorization denies the signed URL.
+- [ ] Story strip and Story creator: video stories display a poster; the creator previews the selected local MP4 in-app; trim/crop/effect exports still publish the edited derivative.
+- [ ] Story viewer: video plays in-app with controls and retry; advancing/dismissing a story releases the previous player.
+- [ ] Reels feed and profile Reels: active page plays, inactive pages pause, scrolling does not leave multiple decoders playing, mute state applies, repeat works, and app background/foreground does not override a manual pause.
+- [ ] Reel creator: selected local MP4 has a preview before trim/crop/effect controls; source file remains unchanged by preview and the established export/upload validation still runs.
+- [ ] Reels comment attachments and Home comment attachments: video posters are shown and tap-to-play stays in-app.
+- [ ] Messenger message attachments, shared-media gallery and conversation albums: private video posters load, tapping opens inline playback, retry works after an expired/failed signed URL, and non-video documents retain their external Open behavior.
+- [ ] Slow network, offline, expired signed URL and unsupported/invalid MP4 all produce a clear loading/error state rather than an indefinitely blank black player.
+- [ ] Rotate the device and background/foreground the app during playback; confirm player release/resume, screen composition, seek controls and audio focus remain correct.
+- [ ] Verify both light/dark themes, TalkBack labels, Android notification/call interruptions and memory/decoder behavior after opening and closing several videos.
+
+## Build and automated verification
+
+- [ ] Run `bash ci/build-apk-codespaces.sh` on the latest main and confirm both the JVM test phase and `:app:assembleDebug` pass.
+- [ ] Run the Compose UI suite on an emulator/device and confirm the video viewer/player surfaces render first frames rather than only displaying placeholders.
+- [ ] Test authorized remote signed URLs and local Photo Picker content URIs on physical devices; confirm the poster extraction fallback never blocks playback.
+- [ ] Verify no regression in video upload, Story trimming/cropping/effects, Reel publishing, private Storage policy enforcement or signed URL expiry.
+
+The seven new JVM tests cover time formatting and thumbnail-size calculations. They do not prove hardware decoding, first-frame rendering, remote signed-URL behavior, Compose surface composition or device lifecycle acceptance. Keep all device and build checkboxes open until verified.
