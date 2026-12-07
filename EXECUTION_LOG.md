@@ -2052,3 +2052,11 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - No DDL, migration repair, Storage bucket, policy, row or object was changed. Schema-dependent persistent thumbnail generation and other new schema features remain gated until the missing source/history is reconciled and the pending forward migration is tested in a non-production project.
 - Rebuilt `docs/MIGRATION_RECONCILIATION.csv` from the current live ledger and Git tree. The matrix preserves live versions/names and labels name-mapped timestamp differences as version drift; it does not claim the SQL content hashes are identical.
 - No Android build/device test was performed as part of this database audit.
+
+## 7 December 2026 — Profile album selection stale-media fix
+
+- Identified a stale-content path in `NexoProfileAlbumsScreen`: changing `selectedAlbumId` started the next items request without clearing `albumItems`, so the previously selected album's private photos could remain rendered beneath the new album title while the next signed-media list was loading or after it failed.
+- Added default-preserving injectable album/item loaders for deterministic Compose coverage. On an album selection change, clear prior items and the previous album's read error immediately in the click handler and again at the start of the selected-album load. The selected album's own retry retains the same selection and only replaces the items after a successful result. Back navigation clears the old album data.
+- Added `switchingAlbumsClearsPreviousPrivatePhotosBeforeLoadingNewAlbum`: load Album one, open Album two with its item fetch suspended, verify zero items/loading and absence of the prior photo, return an error and verify no stale media or false empty state, then retry and verify Album two's photo appears.
+- Source/test commit: `de7b5efa73d633cd9010b5696a76c272b3ebebfd`.
+- **Verification pending:** Android Actions Build #1644 / run `47774563362` for this commit failed before any build step was created (`steps=null`). No Gradle/compiler/Compose output is available. The owner-reported Codespaces success predates this change; rerun `./gradlew :app:testDebugUnitTest :app:assembleDebug` on current `main`. No device or private-media acceptance is claimed.
