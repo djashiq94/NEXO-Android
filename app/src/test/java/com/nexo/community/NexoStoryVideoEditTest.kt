@@ -6,6 +6,36 @@ import org.junit.Test
 
 class NexoStoryVideoEditTest {
     @Test
+    fun warmVideoEffectUsesWarmRgbScales() {
+        assertEquals(
+            NexoVideoRgbScales(red = 1.12f, green = 1.02f, blue = 0.88f),
+            buildNexoVideoRgbScales("warm")
+        )
+    }
+
+    @Test
+    fun coolVideoEffectUsesCoolRgbScales() {
+        assertEquals(
+            NexoVideoRgbScales(red = 0.88f, green = 1.02f, blue = 1.12f),
+            buildNexoVideoRgbScales("cool")
+        )
+    }
+
+    @Test
+    fun warmEffectCanBeSelectedWithoutTrimOrCrop() {
+        val edits = buildNexoStoryVideoEdits(
+            durationMs = 12_000L,
+            startMs = 0L,
+            endMs = 12_000L,
+            sourceWidth = 1920,
+            sourceHeight = 1080,
+            filter = "warm"
+        )
+        assertEquals("warm", edits?.filter)
+        assertEquals(true, isNexoSupportedVideoFilter("warm"))
+    }
+
+    @Test
     fun fullDurationSelectionDoesNotCreateAnEdit() {
         assertNull(buildNexoStoryVideoEdits(12_000L, 0L, 12_000L))
     }
