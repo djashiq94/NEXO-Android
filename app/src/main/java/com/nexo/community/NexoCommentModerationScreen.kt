@@ -182,9 +182,7 @@ internal fun NexoCommentModerationDialog(
                         }
                     }
                 }
-                actionErrorMessage?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error)
-                }
+                actionErrorMessage?.let { NexoInlineError(it) }
                 if (loadErrorMessage != null && reports.isNotEmpty()) {
                     NexoErrorState(
                         message = loadErrorMessage.orEmpty(),
