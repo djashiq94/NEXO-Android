@@ -14,6 +14,26 @@ class NexoCrashlyticsVerificationTest {
     }
 
     @Test
+    fun callLaunchFailureDetailOmitsExceptionMessagesAndRequestData() {
+        val error = IllegalArgumentException(
+            "https://example.invalid/call?access_token=private.jwt.value&message=private"
+        )
+
+        val detail = buildNexoCallLaunchFailureDetail("audio", error)
+
+        assertEquals(
+            "call_type=audio; exception_type=IllegalArgumentException",
+            detail
+        )
+        assertFalse(detail.contains("access_token"))
+        assertFalse(detail.contains("private"))
+        assertEquals(
+            "call_type=unknown; exception_type=IllegalArgumentException",
+            buildNexoCallLaunchFailureDetail("unexpected;token=private", error)
+        )
+    }
+
+    @Test
     fun allowsCrashlyticsVerificationOnlyForDebuggableBuilds() {
         assertTrue(isNexoDebuggableBuild(NEXO_DEBUGGABLE_APPLICATION_FLAG))
         assertTrue(isNexoDebuggableBuild(NEXO_DEBUGGABLE_APPLICATION_FLAG or 0x80))
