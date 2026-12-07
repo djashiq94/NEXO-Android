@@ -229,7 +229,7 @@ object StoriesRepository {
                     videoEdits.rotationDegrees,
                     videoEdits.cropMode
                 )
-                require(videoEdits.filter in setOf("original", "monochrome", "invert")) {
+                require(isNexoSupportedVideoFilter(videoEdits.filter)) {
                     "Choose a supported Story video effect."
                 }
                 require(videoEdits.brightness.isFinite() && videoEdits.brightness in -1f..1f) {
