@@ -66,6 +66,7 @@ class MainActivity : AppCompatActivity() {
     private val verificationError = mutableStateOf<String?>(null)
     private val passwordRecoveryRequested = mutableStateOf(false)
     private val notificationConversationId = mutableStateOf<String?>(null)
+    private val notificationTargetDestination = mutableStateOf<NexoPushDestination?>(null)
     private val notificationTabRequested = mutableStateOf(false)
     private val openCallHistoryRequested = mutableStateOf(false)
     private val accountActionError = mutableStateOf<String?>(null)
@@ -76,15 +77,7 @@ class MainActivity : AppCompatActivity() {
         NexoDiagnostics.initialize(applicationContext, packageManager.getPackageInfo(packageName, 0).versionName ?: "unknown")
         NexoPushManager.ensureNotificationChannel(applicationContext)
         handleAuthIntent(intent)
-        val isMissedCallIntent =
-            intent.getStringExtra("event_type")?.equals("missed_call", ignoreCase = true) == true
-        if (isMissedCallIntent) {
-            notificationConversationId.value = null
-            openCallHistoryRequested.value = true
-        } else {
-            notificationConversationId.value = intent.getStringExtra("conversation_id")
-            notificationTabRequested.value = shouldOpenNotificationTab(intent)
-        }
+        applyPushIntent(intent)
 
         setContent {
             NexoFoldableProvider {
@@ -93,11 +86,13 @@ class MainActivity : AppCompatActivity() {
                     verificationError = verificationError.value,
                     passwordRecoveryRequested = passwordRecoveryRequested.value,
                     notificationConversationId = notificationConversationId.value,
+                    notificationTargetDestination = notificationTargetDestination.value,
                     openNotificationsRequested = notificationTabRequested.value,
                     openCallHistoryRequested = openCallHistoryRequested.value,
                     accountActionError = accountActionError.value,
                     onDismissAccountActionError = { accountActionError.value = null },
                     onNotificationConversationHandled = { notificationConversationId.value = null },
+                    onNotificationTargetHandled = { notificationTargetDestination.value = null },
                     onNotificationTabRequestHandled = { notificationTabRequested.value = false },
                     onCallHistoryRequested = { openCallHistoryRequested.value = true },
                     onCallHistoryRequestHandled = { openCallHistoryRequested.value = false },
@@ -157,28 +152,34 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleAuthIntent(intent)
-        val isMissedCallIntent =
-            intent.getStringExtra("event_type")?.equals("missed_call", ignoreCase = true) == true
-        if (isMissedCallIntent) {
-            notificationConversationId.value = null
-            openCallHistoryRequested.value = true
-            notificationTabRequested.value = false
-        } else {
-            intent.getStringExtra("conversation_id")?.let { notificationConversationId.value = it }
-            if (shouldOpenNotificationTab(intent)) notificationTabRequested.value = true
-        }
+        applyPushIntent(intent)
     }
 
-    private fun shouldOpenNotificationTab(intent: Intent?): Boolean {
-        val eventType = intent?.getStringExtra("event_type")?.lowercase()
-        return eventType in setOf(
-            "friend_request", "friend_request_accepted", "group_invitation",
-            "post_comment", "post_reaction", "new_follower", "system_announcement"
-        ) || (
-            intent?.getStringExtra("notification_id") != null &&
-                intent.getStringExtra("conversation_id").isNullOrBlank() &&
-                eventType != "incoming_call"
+    private fun applyPushIntent(intent: Intent?) {
+        val destination = resolveNexoPushDestination(
+            eventType = intent?.getStringExtra("event_type")
+                ?: intent?.getStringExtra("notification_type"),
+            conversationId = intent?.getStringExtra("conversation_id"),
+            targetType = intent?.getStringExtra("target_type"),
+            targetId = intent?.getStringExtra("target_id"),
+            notificationId = intent?.getStringExtra("notification_id")
         )
+
+        // Clear a previously tapped notification before applying the latest target.
+        notificationConversationId.value = null
+        notificationTargetDestination.value = null
+        notificationTabRequested.value = false
+        openCallHistoryRequested.value = false
+
+        when (destination) {
+            is NexoPushDestination.Conversation -> {
+                notificationConversationId.value = destination.conversationId
+            }
+            NexoPushDestination.CallHistory -> openCallHistoryRequested.value = true
+            NexoPushDestination.Notifications -> notificationTabRequested.value = true
+            NexoPushDestination.None -> Unit
+            else -> notificationTargetDestination.value = destination
+        }
     }
 
     private fun handleAuthIntent(intent: Intent?) {
@@ -263,11 +264,13 @@ private fun NexoApp(
     verificationError: String?,
     passwordRecoveryRequested: Boolean,
     notificationConversationId: String?,
+    notificationTargetDestination: NexoPushDestination?,
     openNotificationsRequested: Boolean,
     openCallHistoryRequested: Boolean,
     accountActionError: String?,
     onDismissAccountActionError: () -> Unit,
     onNotificationConversationHandled: () -> Unit,
+    onNotificationTargetHandled: () -> Unit,
     onNotificationTabRequestHandled: () -> Unit,
     onCallHistoryRequested: () -> Unit,
     onCallHistoryRequestHandled: () -> Unit,
@@ -435,6 +438,31 @@ private fun NexoApp(
 
     var authUiState by remember {
         mutableStateOf(AuthUiState.Loading)
+    }
+
+    LaunchedEffect(notificationTargetDestination, authUiState) {
+        val destination = notificationTargetDestination ?: return@LaunchedEffect
+        if (authUiState != AuthUiState.SignedIn) return@LaunchedEffect
+
+        when (destination) {
+            is NexoPushDestination.Profile -> selectedMemberUserId = destination.userId
+            is NexoPushDestination.Post -> {
+                postNotificationTargetId = destination.postId
+                selected = Tab.Home
+            }
+            is NexoPushDestination.Conversation -> {
+                conversationToOpenFromNotification = destination.conversationId
+                selected = Tab.Messages
+            }
+            NexoPushDestination.GroupInvitations -> {
+                openGroupInvitationsFromNotification = true
+                selected = Tab.Groups
+            }
+            NexoPushDestination.Notifications -> selected = Tab.Notifications
+            NexoPushDestination.CallHistory -> selected = Tab.Messages
+            NexoPushDestination.None -> Unit
+        }
+        onNotificationTargetHandled()
     }
 
     var rememberedAccountId by remember { mutableStateOf<String?>(null) }
