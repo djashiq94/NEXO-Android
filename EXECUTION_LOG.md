@@ -2534,3 +2534,20 @@ No permissions, schemas, functions, RLS policies or Auth settings were modified.
 - [ ] Revisit mapping-file upload if/when R8/minification is enabled.
 
 **Status:** Firebase Crashlytics is configured at source level; end-to-end Firebase delivery remains unverified. No Firebase setting or service configuration was changed.
+
+
+## 7 December 2026 — Crashlytics call-launch exception privacy regression test
+
+- Extracted `buildNexoCallLaunchFailureDetail(callType, error)` into `CallDiagnostics.kt`. It permits only `audio`/`video` call-type labels (otherwise `unknown`) and a conservative exception class identifier; it never reads the exception message.
+- Updated the `ChatScreen.openCallUi` catch block to pass the safe detail and original Throwable through `CallDiagnostics.record`, which sanitizes exception messages/causes before Crashlytics reporting while preserving stack context. Logcat receives only the safe detail, not the raw Throwable.
+- Added `NexoCrashlyticsVerificationTest.callLaunchFailureDetailOmitsExceptionMessagesAndRequestData`. The test supplies a URL containing access-token/message-like text and asserts neither value appears in the resulting diagnostic detail; an unexpected call-type input must become `unknown`.
+- Commits: helper `16604608f44831485835267f416c9bc3e1f14a81`; JVM test `37232279f567b15902e5cecc9ec431e11e642c99`; ChatScreen integration `89b5394e44fdaaba746ec628ef261f38b87dd607`.
+- Updated `docs/CRASHLYTICS_VERIFICATION.md`. The static Firebase wiring is confirmed; actual report ingestion in the Firebase dashboard remains unverified.
+
+**Verification:** The new Kotlin code and test are source-present only. The current Actions runner issue prevents Gradle compilation/test execution. The local Node/TypeScript helper harness does not compile or exercise Kotlin. No test pass is claimed.
+- [x] Remove the raw provider call-launch Throwable from direct logcat/Crashlytics reporting.
+- [x] Add a unit-testable allowlisted failure-detail formatter and a message-redaction regression test.
+- [ ] Run the new JVM test and current-main Gradle suite.
+- [ ] Confirm debug non-fatal report appears in the Firebase Crashlytics dashboard after app relaunch.
+
+No Firebase project settings, Crashlytics collection settings, Edge Functions or production services were changed.
