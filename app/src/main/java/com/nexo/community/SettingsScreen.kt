@@ -491,7 +491,7 @@ fun SettingsScreen(
                 Text("Logout unsuccessful")
             },
             text = {
-                Text(logoutError)
+                NexoInlineError(logoutError, modifier = Modifier.fillMaxWidth())
             },
             confirmButton = {
                 NexoTextButton(onClick = onDismissLogoutError) {
@@ -731,11 +731,7 @@ private fun NotificationPreferencesSection() {
 
         if (errorMessage != null && preferences != null) {
             Spacer(Modifier.height(6.dp))
-            Text(
-                errorMessage!!,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall
-            )
+            NexoInlineError(errorMessage!!, modifier = Modifier.fillMaxWidth())
         }
     }
 }
@@ -856,7 +852,7 @@ private fun AppUpdateSection() {
         }
 
         error?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            NexoInlineError(it, modifier = Modifier.fillMaxWidth())
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
@@ -995,7 +991,9 @@ private fun SystemAnnouncementAdminSection() {
                 }
             )
             if (successMessage != null) Text(successMessage!!, color = MaterialTheme.colorScheme.primary)
-            if (errorMessage != null) Text(errorMessage!!, color = MaterialTheme.colorScheme.error)
+            errorMessage?.let {
+                NexoInlineError(it, modifier = Modifier.fillMaxWidth())
+            }
         }
     }
 }

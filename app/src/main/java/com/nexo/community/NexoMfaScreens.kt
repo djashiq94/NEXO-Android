@@ -307,7 +307,7 @@ fun NexoMfaSettingsSection() {
             }
 
             error?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                NexoInlineError(it, modifier = Modifier.fillMaxWidth())
             }
         }
     }
@@ -428,7 +428,7 @@ fun NexoMfaChallengeScreen(
         )
         NexoOutlinedActionButton(text = "Sign out", onClick = onSignOut, enabled = !busy)
         error?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            NexoInlineError(it, modifier = Modifier.fillMaxWidth())
         }
     }
 }
@@ -650,7 +650,7 @@ fun NexoDeviceSecuritySection() {
             }
 
             message?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            error?.let { NexoInlineError(it, modifier = Modifier.fillMaxWidth()) }
             NexoOutlinedActionButton(
                 text = "Refresh devices and alerts",
                 onClick = {
