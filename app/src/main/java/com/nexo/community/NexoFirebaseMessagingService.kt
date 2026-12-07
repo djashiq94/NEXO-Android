@@ -57,17 +57,15 @@ class NexoFirebaseMessagingService : FirebaseMessagingService() {
             "notification_type=$notificationType; notification_id_present=${!message.data["notification_id"].isNullOrBlank()}; has_notification_payload=${message.notification != null}"
         )
 
-        val title = message.data["title"]
-            ?: message.notification?.title
-            ?: "NEXO"
-
-        val body = message.data["body"]
-            ?: message.notification?.body
-            ?: "You have a new notification."
+        val displayText = resolveNexoPushDisplayText(
+            notificationType = notificationType,
+            title = message.data["title"] ?: message.notification?.title,
+            body = message.data["body"] ?: message.notification?.body
+        )
 
         showNotification(
-            title = title,
-            body = body,
+            title = displayText.title,
+            body = displayText.body,
             conversationId = message.data["conversation_id"],
             eventType = message.data["event_type"] ?: message.data["notification_type"],
             eventId = message.data["event_id"],
