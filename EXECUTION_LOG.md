@@ -2324,3 +2324,46 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - [ ] Execute Storage policy boundary tests with dedicated non-production accounts.
 
 **M0 remains IN PROGRESS.** Production schema, Storage and Auth configuration remain unchanged.
+
+
+## 7 December 2026 — Edge Function source reconciliation and registration IP hardening
+
+### Active deployment/source matrix
+
+- Queried the live Supabase Edge Function registry and retrieved each active function's deployed source (eight active functions).
+- Six functions currently match tracked `main` byte-for-byte: `nexo-call-session` (both files), `nexo-call-cleanup-worker`, `nexo-message-expiry-worker`, `nexo-stories-expiry-worker`, `nexo-realtimekit-webhook`, and `nexo-app-update-publisher`.
+- `nexo-registration-check` v4 originally had no tracked source. Recovered the deployed file with `get_edge_function` and added it to `supabase/functions/nexo-registration-check/index.ts` (source restoration commit `66e49c49161cb6398bac0b8a886bf7c8e350d2b2`). The deployed original was byte-identical to that restored source.
+- `nexo-push-worker` v9 differs from `main`. The live worker still constructs an FCM `notification` block with the older title/body fallback; `main` imports the shared `nexo_push_payload.ts` helper to send an allowlisted data-only message and generic direct/group-message text. The tracked implementation has five Deno tests and aligns with the Android `NexoFirebaseMessagingService` data-map reader. This is intentional source progress, not a reason to overwrite the safer tracked implementation with the old deployed source.
+- No Edge Function was deployed or reconfigured. The deployed push worker remains stale until tests and isolated push/device acceptance pass.
+
+### Registration availability endpoint and database contract
+
+- The live `nexo-registration-check` endpoint has `verify_jwt=false`, as expected for pre-auth availability checks. It compares the public app API key (not user identity), validates email/mobile shape, hashes a request IP, then calls the service-role-only `nexo_check_registration_availability` RPC.
+- The live RPC is `SECURITY DEFINER`, has `search_path TO ''`, and has EXECUTE only for `service_role`; `anon` and `authenticated` cannot invoke it directly. It enforces up to 12 checks per IP hash in a rolling one-minute window.
+- The live `nexo_registration_check_limits` table has RLS enabled, no policies, no direct `anon`/ `authenticated` grants, and a primary key on `ip_hash`. No registration-specific cleanup cron job was found. The table held two rows at audit time, both more than seven days old. New IP hashes add rows and the function only resets a row when that same hash makes another request; stale rows otherwise accumulate.
+- The live RPC/table have no matching registration-named migration in the live migration ledger and no matching SQL source was found by repository path/code search. The registration migration source must be recovered or baselined through the linked Supabase CLI workflow. Do not invent its historic version or apply a guessed DDL migration.
+- The deployed v4 source chose the first `X-Forwarded-For` value before `CF-Connecting-IP`. That is an unsafe trust order when the initial XFF value can be supplied by the caller. Cloudflare's current HTTP header reference identifies `CF-Connecting-IP` as the origin-facing visitor address and documents that XFF may contain a chain of proxy values; Supabase's Edge Function logging documentation shows the CF header in hosted function request metadata. References: [Cloudflare HTTP headers](https://developers.cloudflare.com/fundamentals/reference/http-headers/) and [Supabase Edge Function logging](https://supabase.com/docs/guides/functions/logging).
+- Added `supabase/functions/_shared/nexo_registration_client_ip.ts`, which uses only the single `cf-connecting-ip` value and returns null when it is missing, blank, comma-separated or contains whitespace. No fallback to XFF or X-Real-IP is accepted.
+- Updated tracked `nexo-registration-check/index.ts` to use that helper and fail closed with HTTP 503 if the trusted header is unavailable. Added four Deno tests in `nexo_registration_client_ip_test.ts` for spoofed XFF precedence, missing CF header, malformed/multi-value header and IPv6 input.
+- Added the Deno test step to `.github/workflows/android-debug.yml`. **Tests are not yet executed**, and the deployed v4 endpoint still has the old IP parsing until a reviewed deployment occurs.
+
+### CI evidence
+
+- Latest relevant Android workflow attempt: Build #1681 / run `47799325975`, triggered by source commit `8c39bee4830922c05e475ced562fa3d556ff5b3e`, concluded failure. The job-step API returned `steps=null` / an empty step list; no checkout, Deno or Gradle command ran. Subsequent Deno step wiring is present on `main`, but there is still no runner evidence.
+- Connected container has no `deno`, `gradle` or `adb` executable and no `ANDROID_HOME` / `ANDROID_SDK_ROOT`. Current-main JVM/Compose tests and APK assembly remain unexecuted.
+- New Deno test coverage in source: 6 integration-target guard cases, 5 push-payload cases and 4 registration-IP cases; the existing call-session security unit tests remain wired as well. No CI result is claimed.
+
+### Milestone 0 checklist updates
+
+- [x] Inventory all eight deployed Edge Functions and compare source against `main`.
+- [x] Restore the deployed registration-check source to the repository.
+- [x] Replace tracked registration rate-limit IP parsing with a CF-Connecting-IP-only helper and add four tests.
+- [x] Wire registration IP tests into CI.
+- [x] Identify and document stale deployed push-worker v9 versus the tracked data-only implementation.
+- [ ] Run Deno tests on a functioning runner.
+- [ ] Recover/reconcile registration RPC/table DDL through a linked Supabase CLI workspace.
+- [ ] Add and test bounded cleanup for stale registration IP hashes through an ordered migration.
+- [ ] Deploy and verify registration IP hardening.
+- [ ] Deploy and verify the push data-only implementation after isolated push/device acceptance.
+
+**Milestone 0 remains IN PROGRESS.** No Edge Function deployment, production DDL, migration-ledger edit, Storage change, Auth change or APK publication was performed.
