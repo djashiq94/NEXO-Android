@@ -957,16 +957,19 @@ fun ChatScreen(
                 }
             )
         } catch (error: Exception) {
-            android.util.Log.e(
-                "NEXO_CALL",
-                "Unable to launch RealtimeKit screen for " + type + " call.",
+            val exceptionType = error.javaClass.simpleName.ifBlank { "Exception" }
+            // Route the Throwable through the app-wide sanitizer. Do not pass
+            // raw exception messages or request/provider details to logcat or
+            // Crashlytics directly from this call-launch path.
+            CallDiagnostics.record(
+                "call_ui_launch_failed",
+                "call_type=$type",
                 error
             )
-            runCatching {
-                com.google.firebase.crashlytics.FirebaseCrashlytics
-                    .getInstance()
-                    .recordException(error)
-            }
+            android.util.Log.e(
+                "NEXO_CALL",
+                "Unable to launch RealtimeKit screen for $type call. exception_type=$exceptionType"
+            )
             isCallUiActive = false
             CallRepository.endCallInBackground(callId)
             errorMessage = error.message?.takeIf { it.isNotBlank() }
