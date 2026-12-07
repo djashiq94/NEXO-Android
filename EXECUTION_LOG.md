@@ -2714,3 +2714,10 @@ No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest 
 - Added a JVM regression test containing a signed-media URL and representative private resource identifiers. Source commits: initial helper `4ab11c5e7236494dfe22fdea7a3d5197795f5b3a`, raw-regex correction `20e0ca8992c07cde8592b4350cf6106e770f37e4`; test commit `81d7d56dccb12a92d7d26a9f341647ca494a9cd2`; Crashlytics verification doc `f97c5726f2f81d103f9b676da979237a84f6a47b`; README `5318ed6317795599198206aa10fb55452e9d4684`.
 - A standalone Kotlin/JVM harness compiled the exact pure sanitizer logic and passed **10/10 assertions**. This is isolated helper verification only, not the actual Gradle/JUnit task, Android compilation, APK assembly or Firebase dashboard delivery.
 - No production database, Storage, Auth, Edge Function, Firebase configuration, paid infrastructure, APK or in-app update manifest was changed. Current-main full build and device acceptance remain pending.
+
+
+## 7 December 2026 — Android Actions runner-allocation check
+
+- Queried the Build #1702 workflow run (`47870765428`) triggered by the shared diagnostics sanitizer regression test commit `81d7d56dccb12a92d7d26a9f341647ca494a9cd2`.
+- The workflow concluded failure before a runner step was created: job `146809271087` returned `steps=null`. No Gradle task, JVM/JUnit test, Android compilation, APK assembly, artifact upload or update-manifest publication ran. This is an infrastructure/runner allocation failure, not a source test failure.
+- Updated README and Crashlytics verification documentation. The Crashlytics verification test source now contains eight test methods; only the new pure sanitizer helper has been independently exercised in the local Kotlin harness (10/10 assertions). The full suite remains unexecuted.
