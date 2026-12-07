@@ -47,6 +47,22 @@ The latest job (#1675, job ID `146549761737`) was checked using the workflow job
 
 The new `integration_test_safety_test.ts` step is present in the current workflow, but no evidence exists that it ran. The failure remains at runner allocation/startup, before Deno, Gradle or checkout. It is not a test failure.
 
+## Further runner check — builds #1676–#1682 (7 December 2026)
+
+Seven more consecutive push-triggered jobs reproduced the same pre-step failure. Build #1682 is the latest check and was triggered by the new two-account legacy-feed privacy regression assertions.
+
+| Build | Run ID | Head commit | Result |
+|---|---:|---|---|
+| #1676 | 47796371866 | `1cda4f9cc23ccf257913022c19e886c2cb9371e5` | No steps |
+| #1677 | 47796379835 | `95a39a3092cc076df2347cfbbd464c80c7855d3e` | No steps |
+| #1678 | 47796806990 | `66e49c49161cb6398bac0b8a886bf7c8e350d2b2` | No steps |
+| #1679 | 47799291252 | `7d3a1caf37061ba4f06b541605d14d080d1b42dd` | No steps |
+| #1680 | 47799298066 | `366974a8b1b7c3a0ff6107975f1af048dd9d94cd` | No steps |
+| #1681 | 47799325975 | `8c39bee4830922c05e475ced562fa3d556ff5b3e` | No steps |
+| #1682 | 47800043146 | `c70e8f276af7b2d68df54fbbab912f5cfc7add2a` | No steps |
+
+The #1682 job (ID `146563438846`) was queried directly and returned `steps=null`; no workflow step ran. The Deno integration suite now includes new legacy-feed profile-lock/block assertions, but they have not executed. The failure is still before checkout, Deno and Gradle. No conclusion about source correctness or test results can be drawn from these runs.
+
 ## Current status interpretation
 
 - The GitHub Status page checked on 5 December 2026 showed Actions operational and no incident reported for 5 December. It listed a resolved Actions incident on 4 December. The NEXO failed jobs above occurred on 5 December after that incident's reported resolution, so the public incident timeline alone does not establish their cause.
