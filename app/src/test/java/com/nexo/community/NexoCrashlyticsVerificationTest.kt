@@ -34,6 +34,24 @@ class NexoCrashlyticsVerificationTest {
     }
 
     @Test
+    fun callSdkFailureDetailUsesOnlyAllowlistedStageAndOmitsProviderData() {
+        val initialization = buildNexoCallSdkFailureDetail("initialization")
+        assertEquals(
+            "stage=initialization; provider_error_details=omitted",
+            initialization
+        )
+        val roomJoin = buildNexoCallSdkFailureDetail("room_join")
+        assertEquals("stage=room_join; provider_error_details=omitted", roomJoin)
+        val unexpected = buildNexoCallSdkFailureDetail(
+            "room_join; token=private https://example.invalid/session"
+        )
+        assertEquals("stage=unknown; provider_error_details=omitted", unexpected)
+        assertFalse(unexpected.contains("private"))
+        assertFalse(unexpected.contains("https"))
+        assertFalse(unexpected.contains("token"))
+    }
+
+    @Test
     fun allowsCrashlyticsVerificationOnlyForDebuggableBuilds() {
         assertTrue(isNexoDebuggableBuild(NEXO_DEBUGGABLE_APPLICATION_FLAG))
         assertTrue(isNexoDebuggableBuild(NEXO_DEBUGGABLE_APPLICATION_FLAG or 0x80))
