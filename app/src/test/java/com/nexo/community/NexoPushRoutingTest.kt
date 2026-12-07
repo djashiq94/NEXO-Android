@@ -6,10 +6,11 @@ import org.junit.Test
 class NexoPushRoutingTest {
     @Test
     fun notificationTagIsStableForSameDatabaseNotificationId() {
-        assertEquals(
-            nexoPushNotificationTag("notification-123"),
-            nexoPushNotificationTag("notification-123")
-        )
+        val firstPost = nexoPushNotificationTag("notification-123")
+        val updatedPost = nexoPushNotificationTag("notification-123")
+
+        assertEquals("nexo:notification-123", firstPost)
+        assertEquals(firstPost, updatedPost)
     }
 
     @Test
