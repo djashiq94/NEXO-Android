@@ -1,6 +1,6 @@
 import {
   isSafeNexoIntegrationTestTarget,
-  NEXO_PRODUCTION_PROJECT_REF,
+  NEXO_CONNECTED_LIVE_PROJECT_REF,
 } from "./_shared/integration_test_safety.ts";
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -23,14 +23,14 @@ Deno.test("live integration tests are disabled without explicit mutation approva
   assert(!isSafeNexoIntegrationTestTarget({ ...safeTarget, allowMutations: "false" }), "A false approval value was accepted.");
 });
 
-Deno.test("the connected production project is always rejected", () => {
+Deno.test("the connected connected live project is always rejected", () => {
   assert(
     !isSafeNexoIntegrationTestTarget({
-      url: `https://${NEXO_PRODUCTION_PROJECT_REF}.supabase.co`,
-      projectRef: NEXO_PRODUCTION_PROJECT_REF,
+      url: `https://${NEXO_CONNECTED_LIVE_PROJECT_REF}.supabase.co`,
+      projectRef: NEXO_CONNECTED_LIVE_PROJECT_REF,
       allowMutations: "true",
     }),
-    "The production Supabase project was accepted for destructive integration tests.",
+    "The connected live Supabase project was accepted for destructive integration tests.",
   );
 });
 
@@ -38,7 +38,7 @@ Deno.test("project-ref and URL-host mismatch is rejected", () => {
   assert(
     !isSafeNexoIntegrationTestTarget({
       ...safeTarget,
-      url: `https://${NEXO_PRODUCTION_PROJECT_REF}.supabase.co`,
+      url: `https://${NEXO_CONNECTED_LIVE_PROJECT_REF}.supabase.co`,
     }),
     "A mismatched URL and project ref were accepted.",
   );
