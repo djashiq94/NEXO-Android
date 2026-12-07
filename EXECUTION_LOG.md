@@ -2649,3 +2649,11 @@ No database, Storage, Auth, Edge Function, update manifest or APK was modified.
 - Updated README and docs/VIDEO_PLAYBACK_ACCEPTANCE.md to reflect 14 JVM test methods and the bounded fallback contract. README commit: fdecfa21fb0a16c0704d06bac13c8aa3750920ea; acceptance-doc commit: 836a33765d25c8571fb992d2b6611ea68dc1b2eb.
 
 No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest change was made.
+
+
+## 7 December 2026 — Preserve cancellation during scaled poster fallback
+
+- Follow-up review identified that scaled-frame fallback must preserve coroutine cancellation. The final implementation explicitly rethrows `CancellationException`, catches ordinary `Exception` from vendor scaled-frame decoding to allow the bounded fallback, and does not swallow fatal VM errors through broad `runCatching`/Throwable handling.
+- Source commit: `c6f803eb74d36cbd71c2663cf5ae552c8c126fc6`. README source/test status refresh: `fdecfa21fb0a16c0704d06bac13c8aa3750920ea`.
+- Android Build #1692 / run `47805500775` was triggered by the source update. Its job (`146582278944`) completed as failure with `steps=null`; no runner was allocated and no Gradle/JVM/APK step executed. No APK or update manifest was produced.
+- Current video poster test source contains 14 JVM test methods, including the two new bounded-fallback eligibility cases. Actual Gradle/JUnit execution and physical-device video verification remain pending the owner's Codespaces build.
