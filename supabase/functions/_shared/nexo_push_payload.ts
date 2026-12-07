@@ -1,6 +1,8 @@
 export type NexoPushQueueNotification = {
   id: string;
   notification_type?: string | null;
+  title?: unknown;
+  body?: unknown;
   payload?: unknown;
 };
 
@@ -14,6 +16,29 @@ export type NexoFcmRequest = {
     };
   };
 };
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
+/** Preserve the existing privacy rule for encrypted message notifications. */
+export function getNexoPushDisplayText(
+  notification: NexoPushQueueNotification,
+): { title: string; body: string } {
+  const payload = asRecord(notification.payload);
+  if (payload?.encrypted === true) {
+    return {
+      title: "New message",
+      body: "You have a new message.",
+    };
+  }
+
+  return {
+    title: String(notification.title || "NEXO"),
+    body: String(notification.body || "You have a notification."),
+  };
+}
 
 /** Builds only the approved Android data fields; queue payloads are never spread. */
 export function buildNexoPushData(
@@ -29,15 +54,9 @@ export function buildNexoPushData(
     body,
   };
 
-  if (
-    !payload ||
-    typeof payload !== "object" ||
-    Array.isArray(payload)
-  ) {
-    return data;
-  }
+  const source = asRecord(payload);
+  if (!source) return data;
 
-  const source = payload as Record<string, unknown>;
   const allowedFields = [
     "event_id",
     "event_type",
@@ -63,9 +82,8 @@ export function buildNexoPushData(
 export function buildNexoFcmRequest(
   token: string,
   notification: NexoPushQueueNotification,
-  title: string,
-  body: string,
 ): NexoFcmRequest {
+  const { title, body } = getNexoPushDisplayText(notification);
   const notificationType = String(notification.notification_type || "");
   return {
     message: {
