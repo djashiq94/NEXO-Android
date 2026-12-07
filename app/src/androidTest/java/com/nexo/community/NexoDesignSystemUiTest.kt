@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
@@ -58,12 +60,17 @@ class NexoDesignSystemUiTest {
     fun sharedActionControlsFollowForwardAndReverseKeyboardFocusOrder() {
         composeRule.setContent {
             NexoTheme(darkMode = false) {
+                val initialFocusRequester = remember { FocusRequester() }
+                LaunchedEffect(initialFocusRequester) {
+                    initialFocusRequester.requestFocus()
+                }
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     NexoTextActionButton(
                         text = "First action",
+                        modifier = Modifier.focusRequester(initialFocusRequester),
                         onClick = {}
                     )
                     NexoSettingsItem(
@@ -80,11 +87,11 @@ class NexoDesignSystemUiTest {
             }
         }
 
+        composeRule.waitForIdle()
         val first = composeRule.onNodeWithText("First action")
         val settings = composeRule.onNodeWithText("Privacy settings")
         val third = composeRule.onNodeWithText("Third action")
 
-        first.performClick()
         first.assertIsFocused()
         first.performKeyInput { pressKey(Key.Tab) }
         settings.assertIsFocused()
