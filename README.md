@@ -7,9 +7,9 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source implementation commit: `ed837937251c8ac858d745c0e92695baddf1f0d4` (adds viewport-aware video poster loading, a shared 12 MiB thumbnail cache, single-decoder extraction and off-screen bitmap release to protect Home/Profile scrolling; adds a JVM test for viewport intersection). The underlying resource fix began in `06168104539627261b3c5887ff1100595dbc9f6d` and was refined in `e76322c36183d631523b8f7dd25b072892bb5aa9`. The existing Media3 playback flow and authorized media URLs are unchanged.
-- Latest Android Actions check for the video-thumbnail fix: no push-triggered workflow run was returned for `ed837937251c8ac858d745c0e92695baddf1f0d4`; therefore the current source and new JVM test are **not yet build-verified**. Run `bash ci/build-apk-codespaces.sh` from the updated `main` before publishing or claiming compilation/test success. The last documented owner-reported Codespaces baseline (`6ec633b6bf648ec47a9d113a82830ca40f46c963`) predates these changes.
-- Latest owner-reported Codespaces verification: `bash ci/build-apk-codespaces.sh` completed successfully on 6 December 2026 after the diagnostics logging guard was pulled. The JVM unit-test phase and `:app:assembleDebug` passed for source baseline `6ec633b6bf648ec47a9d113a82830ca40f46c963`; this does not imply emulator/Compose UI or live two-account/device acceptance. See the latest Codespaces entry in `EXECUTION_LOG.md`.
+- Latest source implementation commit: `144b89bcb748bf373e4347f07081af773c76393b` (adds debug-only Crashlytics non-fatal verification from Settings > RealtimeKit diagnostics; enforces the debuggable-build check in the UI and reporting method; clears temporary custom keys after queueing; includes a JVM test). Supporting commits: diagnostics `0222c8ae75008d05d0f2e920b85b44c14db8a9e2`, Settings control `0622b8ffacaac75d8fc54bc65067dbf6280f4d40`, test `a6716c3eaed78f5a7732e212f11a5d5c4c1749a6`. The Home/Profile video-thumbnail safeguards are in `06168104539627261b3c5887ff1100595dbc9f6d`, `e76322c36183d631523b8f7dd25b072892bb5aa9` and `ed837937251c8ac858d745c0e92695baddf1f0d4`.
+- Latest Android Actions run: Build #1637 / run `47763416157` for source `144b89bcb748bf373e4347f07081af773c76393b` was marked failed, but the job returned `steps=null`, no job log URL, and log retrieval returned `BlobNotFound`. It ended within three seconds without any Gradle/compiler output; no application compile failure is established.
+- Latest owner-reported Codespaces verification: on 7 December 2026, `./gradlew :app:testDebugUnitTest :app:assembleDebug` completed successfully in 2m54s for the preceding video-thumbnail source state (before the Crashlytics verification batch). The Crashlytics changes and new JVM test are **not yet build-verified**; rerun the same command on current `main`. This prior success does not imply emulator/Compose UI, Firebase Console receipt or device acceptance.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
 - Latest feature schema audit/documentation commit: `440f944530da736b45f9ed4e7544831a86feba49` (documents unified client-side video poster previews/player; no schema or Storage policy changes).
 - Latest README-only update: see the latest dated implementation log below.
@@ -17,6 +17,7 @@
 - Running engineering record: [EXECUTION_LOG.md](EXECUTION_LOG.md).
 - Two-account device acceptance: [docs/TWO_ACCOUNT_ACCEPTANCE.md](docs/TWO_ACCOUNT_ACCEPTANCE.md).
 - Video preview/playback acceptance: [docs/VIDEO_PLAYBACK_ACCEPTANCE.md](docs/VIDEO_PLAYBACK_ACCEPTANCE.md).
+- Crashlytics verification: [docs/CRASHLYTICS_VERIFICATION.md](docs/CRASHLYTICS_VERIFICATION.md).
 - Live two-account social/messaging integration test: [supabase/tests/social_messaging_integration_test.ts](supabase/tests/social_messaging_integration_test.ts).
 - E2EE architecture/audit: [docs/E2EE_ARCHITECTURE.md](docs/E2EE_ARCHITECTURE.md).
 - GitHub Actions runner troubleshooting: [docs/ACTIONS_RUNNER_DIAGNOSTICS.md](docs/ACTIONS_RUNNER_DIAGNOSTICS.md).
@@ -725,6 +726,7 @@ Keep these unchecked until the owner or a designated tester actually exercises t
 - [ ] Voice notes, image/video/document attachments, GIF/stickers, shared albums, disappearing messages and upload retry.
 - [ ] Audio/video calls, missed calls, call history, group-call behavior and screen share where supported.
 - [ ] Notifications, push delivery, category filters, grouping, quiet hours, deep links, mark read/unread/delete.
+- [ ] Build/install a current debug APK, send the debug-only Crashlytics non-fatal test report, relaunch online and confirm the matching issue appears in Firebase project `nexo-community-e94ab`; follow [docs/CRASHLYTICS_VERIFICATION.md](docs/CRASHLYTICS_VERIFICATION.md).
 - [ ] Unified search, Pages, Marketplace, Events, Saved and Memories after implemented.
 - [ ] Light/dark theme, navigation, accessibility, font scaling, small/large screens, tablet/foldable and landscape.
 - [ ] Offline/slow network, app background/foreground, process recreation, signed URL expiry and realtime reconnect.
