@@ -1,8 +1,5 @@
 package com.nexo.community
 
-import android.net.Uri
-import android.widget.MediaController
-import android.widget.VideoView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
@@ -19,7 +16,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -33,7 +29,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
@@ -41,7 +36,7 @@ import coil.compose.AsyncImage
 /**
  * Unified immersive viewer for audience-authorized post media.
  * Signed URLs are supplied by the existing privacy-filtered repository/RPC.
- * Images stay in-app and videos use Android's native player and controls.
+ * Images and videos stay in-app and use the shared Media3 preview/player.
  */
 @Composable
 fun NexoMediaViewer(
@@ -49,7 +44,6 @@ fun NexoMediaViewer(
     onDismiss: () -> Unit
 ) {
     val mediaUrl = media.signedUrl?.takeIf { it.isNotBlank() }
-    var videoView by remember(media.attachmentId) { mutableStateOf<VideoView?>(null) }
     var videoReady by remember(media.attachmentId) { mutableStateOf(false) }
     var videoError by remember(media.attachmentId) { mutableStateOf(false) }
     var videoAttempt by remember(media.attachmentId) { mutableStateOf(0) }
@@ -62,13 +56,6 @@ fun NexoMediaViewer(
         val nextScale = (imageScale * zoomChange).coerceIn(1f, 5f)
         imageScale = nextScale
         imageOffset = if (nextScale <= 1f) Offset.Zero else imageOffset + panChange
-    }
-
-    DisposableEffect(media.attachmentId, videoAttempt) {
-        onDispose {
-            videoView?.stopPlayback()
-            videoView = null
-        }
     }
 
     Dialog(
@@ -141,30 +128,22 @@ fun NexoMediaViewer(
 
                 media.mediaType == "video" -> {
                     key(videoAttempt) {
-                        AndroidView(
+                        NexoVideoPlayer(
+                            url = mediaUrl,
                             modifier = Modifier.fillMaxSize(),
-                            factory = { context ->
-                                VideoView(context).apply {
-                                    setBackgroundColor(android.graphics.Color.BLACK)
-                                    val controls = MediaController(context)
-                                    controls.setAnchorView(this)
-                                    setMediaController(controls)
-                                    setVideoURI(Uri.parse(mediaUrl))
-                                    setOnPreparedListener { player ->
-                                        player.isLooping = false
-                                        videoError = false
-                                        videoReady = true
-                                        start()
-                                    }
-                                    setOnErrorListener { _, _, _ ->
-                                        videoReady = true
-                                        videoError = true
-                                        true
-                                    }
-                                    videoView = this
-                                }
+                            shouldPlay = true,
+                            repeat = false,
+                            muted = false,
+                            showControls = true,
+                            contentScale = ContentScale.Fit,
+                            onFirstFrame = {
+                                videoReady = true
+                                videoError = false
                             },
-                            update = { }
+                            onError = {
+                                videoReady = true
+                                videoError = true
+                            }
                         )
                     }
                     if (!videoReady && !videoError) {
@@ -181,8 +160,6 @@ fun NexoMediaViewer(
                             message = "This video couldn't be played. Check your connection and try again.",
                             actionLabel = "Try again",
                             onAction = {
-                                videoView?.stopPlayback()
-                                videoView = null
                                 videoReady = false
                                 videoError = false
                                 videoAttempt += 1
