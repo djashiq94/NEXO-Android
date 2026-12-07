@@ -2117,3 +2117,11 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - These changes affect announcement semantics only; existing retry targets, authorization, privacy filters, mutation callbacks and success states remain unchanged.
 - Source commit: `d86244bd8d0776ed9678ba826c6df3ed188eccdd`.
 - **Verification pending:** Build #1654 / run `47776651717` failed before any workflow step was created (`steps=null`). No Gradle/compiler/test output is available. No new test method was added in this source-only accessibility batch. The last owner-reported successful Codespaces build predates this work; run `./gradlew :app:testDebugUnitTest :app:assembleDebug` on current `main`. No physical-device TalkBack acceptance is claimed.
+
+## 7 December 2026 — Remaining shared action-error announcement pass
+
+- Updated Group Management action errors and Channel Publisher promote/remove errors to `NexoInlineError` inside their existing dialogs.
+- Updated Edit Profile save/upload errors and Notifications mark/read/delete action failures to `NexoInlineError`; notification errors remain inside the existing surface card.
+- Earlier same-session commits converted Settings logout/quiet-hours/update/announcement failures; Messaging Privacy audience/read-receipt errors; MFA factor/challenge/device errors; Discover member-action errors; Home feed/story/media errors; Contact QR action errors; and profile timeline/Featured errors. These edits only standardize announcement semantics; the underlying callbacks, authorization, retries and success states remain unchanged.
+- Source commits: Settings/Messaging Privacy/MFA `e02990b3b4d3d64d3d5be04a84133b8a23253d63`; feed/story/profile/QR `d86244bd8d0776ed9678ba826c6df3ed188eccdd`; Discover `a6b014724b41144dcd6ec3a8f8b8b175db656de7`; Group/Channel/Profile/Notifications `aaf182ae87f506a03708d69114ac42e4e65093c`.
+- **Verification pending:** Build #1656 / run `47776956089` failed before any workflow step was created (`steps=null`). No Gradle/compiler/test output is available. No tests were added in this source-only pass; existing test inventory remains at least 119 methods (delta-based). The last owner-reported successful Codespaces build predates these changes; run `./gradlew :app:testDebugUnitTest :app:assembleDebug` on current `main`. No physical-device TalkBack acceptance is claimed.
