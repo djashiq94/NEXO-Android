@@ -202,14 +202,21 @@ internal suspend fun loadNexoVideoThumbnail(
                 val scaledFrame = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
                     // Some vendor retrievers return null or throw for scaled extraction
                     // even when ordinary frame extraction is supported.
-                    runCatching {
+                    try {
                         retriever.getScaledFrameAtTime(
                             -1L,
                             MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
                             NEXO_VIDEO_THUMBNAIL_MAX_EDGE,
                             NEXO_VIDEO_THUMBNAIL_MAX_EDGE
                         )
-                    }.getOrNull()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        // A vendor decoder failure may still permit the bounded
+                        // full-frame fallback below. Do not swallow cancellation
+                        // or fatal VM errors with runCatching/Throwable handling.
+                        null
+                    }
                 } else {
                     null
                 }
