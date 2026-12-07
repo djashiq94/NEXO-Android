@@ -1,5 +1,10 @@
 package com.nexo.community
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -16,6 +21,51 @@ import org.junit.runner.RunWith
 class NexoMessagesInboxUiTest {
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    fun conversationRowExposesLabelledButtonAction() {
+        var openedConversation: NexoConversationSummary? = null
+        val conversation = NexoConversationSummary(
+            conversationId = "conversation-a11y",
+            conversationType = "direct",
+            otherUserId = "member-a11y",
+            otherUserName = "NEXO teammate",
+            lastMessage = "See you soon"
+        )
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                MessagesScreen(
+                    onOpenConversation = { openedConversation = it },
+                    loadFriendsPage = {
+                        NexoFriendsResult(success = true, friends = emptyList())
+                    },
+                    loadUnreadCountsPage = {
+                        NexoMessagingResult(success = true, data = emptyList())
+                    },
+                    loadConversationsPage = { _, _, _, _, _ ->
+                        NexoMessagingResult(success = true, data = listOf(conversation))
+                    },
+                    loadRequestsPage = {
+                        NexoMessagingResult(success = true, data = emptyList())
+                    }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        val action = composeRule.onNodeWithText("NEXO teammate")
+        action.assertIsDisplayed()
+        action.assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+        )
+        assertEquals(
+            "Open conversation with NEXO teammate",
+            action.fetchSemanticsNode().config[SemanticsActions.OnClick].label
+        )
+        action.performClick()
+        assertEquals(conversation, openedConversation)
+    }
 
     @Test
     fun failedFriendLookupDoesNotBecomeAnEmptyInboxAndCanBeRetried() {
@@ -131,7 +181,15 @@ class NexoMessagesInboxUiTest {
         composeRule.onNodeWithText("Try again").performClick()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("Conversation").assertIsDisplayed()
+        val conversationAction = composeRule.onNodeWithText("Conversation")
+        conversationAction.assertIsDisplayed()
+        conversationAction.assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+        )
+        assertEquals(
+            "Open conversation with Conversation",
+            conversationAction.fetchSemanticsNode().config[SemanticsActions.OnClick].label
+        )
         composeRule.onNodeWithText("Missed call · Audio").assertIsDisplayed()
         assertEquals(2, historyAttempts)
 
@@ -188,7 +246,12 @@ class NexoMessagesInboxUiTest {
         composeRule.onNodeWithText("Request sender").assertIsDisplayed()
         composeRule.onNodeWithText("Report").performClick()
         composeRule.onNodeWithText("Report message request").assertIsDisplayed()
-        composeRule.onNodeWithText("Spam or scam").performClick()
+        val spamReason = composeRule.onNodeWithText("Spam or scam")
+        spamReason.assertIsDisplayed()
+        spamReason.assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+        )
+        spamReason.performClick()
         composeRule.onNodeWithText("Submit report").performClick()
         composeRule.waitForIdle()
 

@@ -2,6 +2,7 @@ package com.nexo.community
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -20,6 +21,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -646,7 +648,11 @@ fun MessagesScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onOpenConversation(conversation) }
+                            .clickable(
+                                onClickLabel = "Open conversation with ${conversation.otherUserName}",
+                                role = Role.Button,
+                                onClick = { onOpenConversation(conversation) }
+                            )
                             .padding(start = NexoSpacing.md, end = NexoSpacing.xxs, top = 10.dp, bottom = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -838,26 +844,25 @@ fun MessagesScreen(
                         style = MaterialTheme.typography.bodySmall
                     )
                     requestReportError?.let { message ->
-                        Text(
-                            message,
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall
-                        )
+                        NexoInlineError(message, modifier = Modifier.fillMaxWidth())
                     }
                     Spacer(Modifier.height(NexoSpacing.xs))
                     reasons.forEach { (value, label) ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable(enabled = !isSubmittingRequestReport) {
-                                    reportReason = value
-                                }
+                                .selectable(
+                                    selected = reportReason == value,
+                                    enabled = !isSubmittingRequestReport,
+                                    role = Role.RadioButton,
+                                    onClick = { reportReason = value }
+                                )
                                 .padding(vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             RadioButton(
                                 selected = reportReason == value,
-                                onClick = { reportReason = value },
+                                onClick = null,
                                 enabled = !isSubmittingRequestReport
                             )
                             Text(label, style = MaterialTheme.typography.bodyMedium)
@@ -1015,7 +1020,10 @@ fun MessagesScreen(
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .clickable {
+                                                .clickable(
+                                                    onClickLabel = "Open conversation with $conversationName",
+                                                    role = Role.Button
+                                                ) {
                                                     onOpenConversationById(item.call.conversationId)
                                                     showCallHistory = false
                                                 }
