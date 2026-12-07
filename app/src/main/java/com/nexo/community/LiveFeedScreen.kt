@@ -1743,8 +1743,8 @@ fun LivePostCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    if (repostError != null) {
-                        Text(repostError.orEmpty(), color = MaterialTheme.colorScheme.error)
+                    repostError?.let { message ->
+                        NexoInlineError(message, modifier = Modifier.fillMaxWidth())
                     }
                 }
             },
@@ -1791,8 +1791,8 @@ fun LivePostCard(
                     if (shareLoading) {
                         NexoLoadingState(message = "Loading conversations…", modifier = Modifier.fillMaxWidth())
                     }
-                    if (shareError != null) {
-                        Text(shareError.orEmpty(), color = MaterialTheme.colorScheme.error)
+                    shareError?.let { message ->
+                        NexoInlineError(message, modifier = Modifier.fillMaxWidth())
                     }
                     if (!shareLoading && shareError == null && shareDestinations.isEmpty()) {
                         Text("No available conversations were found.")
@@ -1899,8 +1899,8 @@ fun LivePostCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    if (editError != null) {
-                        Text(editError.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    editError?.let { message ->
+                        NexoInlineError(message, modifier = Modifier.fillMaxWidth())
                     }
                 }
             },
@@ -1952,7 +1952,10 @@ fun LivePostCard(
                             message = "Loading comments…",
                             modifier = Modifier.fillMaxWidth()
                         )
-                        commentsError != null && comments.isEmpty() -> Text(commentsError.orEmpty(), color = MaterialTheme.colorScheme.error)
+                        commentsError != null && comments.isEmpty() -> NexoInlineError(
+                            commentsError.orEmpty(),
+                            modifier = Modifier.fillMaxWidth()
+                        )
                         comments.isEmpty() -> Text("No comments yet. Start the conversation.")
                         else -> LazyColumn(
                             modifier = Modifier.fillMaxWidth().heightIn(max = 230.dp),
@@ -1960,10 +1963,9 @@ fun LivePostCard(
                         ) {
                             if (commentsError != null) {
                                 item(key = "comment-page-error") {
-                                    Text(
+                                    NexoInlineError(
                                         commentsError.orEmpty(),
-                                        color = MaterialTheme.colorScheme.error,
-                                        style = MaterialTheme.typography.bodySmall
+                                        modifier = Modifier.fillMaxWidth()
                                     )
                                 }
                             }
