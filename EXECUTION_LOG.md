@@ -2069,3 +2069,12 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - Added injectable default-preserving load functions and two Compose regressions covering groups-success/invitations-failure and invitations-success/groups-failure, including each section's retry recovery.
 - Source/test commit: `ce09229fbe2ec36a8c64682a2cc9b98cb80f9233`; test selector correction `cb67a15a8d3fd4588d760e1970eae8d0a6c4230e`; action-error reset wiring `b96746d01adad3bea3a1d0262f6fc6035ca90a2a`.
 - **Verification pending:** Build #1647 / run `47775093617` for the current source failed before any workflow step was created (`steps=null`). No Gradle or Compose output is available. The last owner-reported successful Codespaces build predates these changes; run `./gradlew :app:testDebugUnitTest :app:assembleDebug` on current `main`. No device acceptance is claimed.
+
+## 7 December 2026 — Group creation dialog error recovery
+
+- Added an injectable default-preserving group-create action so the form's request-failure path can be tested without a live backend.
+- Group creation failures now appear inside the still-open Create a group dialog as shared polite live-region inline errors instead of being stored only in the parent screen behind the modal. The user's title and description remain in the fields; editing either clears the external request error, and the Create group action stays available for a deliberate retry.
+- Renamed the dialog's primary action from Create to Create group to give it a specific, unambiguous accessible label.
+- Added `groupCreationFailureIsShownInsideDialogAndCanBeRetried`: the first create request fails, the error remains visible with the dialog open, and the second submission succeeds and closes the dialog.
+- Source/test commit: `684e8e81e728b5f37e4f6cc83d890e5dab634c71`.
+- **Verification pending:** Build #1648 / run `47775423126` failed before any workflow step was created (`steps=null`). No Gradle/compiler/Compose output is available. The latest owner-reported Codespaces success predates these changes; run `./gradlew :app:testDebugUnitTest :app:assembleDebug` on current `main`. No live group creation or device acceptance is claimed.
