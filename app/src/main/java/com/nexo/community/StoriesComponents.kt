@@ -204,7 +204,7 @@ fun NexoStoriesStrip(
                     LaunchedEffect(latest.storyId, latest.mediaPath) {
                         previewUrl = null
                         val path = latest.mediaPath?.takeIf { it.isNotBlank() }
-                        if (path != null && latest.storyType == "image") {
+                        if (path != null && latest.storyType in setOf("image", "video")) {
                             previewUrl = try {
                                 StoriesRepository.getSignedMediaUrl(path)
                             } catch (cancelled: CancellationException) {
@@ -240,6 +240,13 @@ fun NexoStoriesStrip(
                                 contentDescription = "$ownerName story preview",
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop
+                            )
+                        } else if (latest.storyType == "video" && !previewUrl.isNullOrBlank()) {
+                            NexoVideoPoster(
+                                source = previewUrl,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop,
+                                description = "$ownerName video story preview"
                             )
                         } else if (latest.storyType == "text" && latest.caption.isNotBlank()) {
                             Text(
@@ -598,6 +605,12 @@ fun NexoStoryCreateDialog(
                                 modifier = Modifier.fillMaxWidth()
                             )
                             videoInfo != null -> {
+                                NexoInlineVideoPreview(
+                                    source = uri.toString(),
+                                    modifier = Modifier.fillMaxWidth().height(220.dp),
+                                    contentScale = ContentScale.Fit,
+                                    description = "Selected Story video"
+                                )
                                 Text(
                                     "Video selected · 25 MB maximum.",
                                     style = MaterialTheme.typography.bodySmall,
