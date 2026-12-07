@@ -20,6 +20,13 @@ This procedure checks whether the installed NEXO Android debug build can queue a
 6. Close and reopen NEXO while the device has internet access.
 7. Open the Crashlytics dashboard for project `nexo-community-e94ab` and the Android app `com.nexo.community`. Look for a non-fatal issue with the message `NEXO Crashlytics verification test (debug build).`.
 
+## Crash context and privacy-safe video diagnostics
+
+- The `nexo_current_screen` custom key is updated only from a `screen_visible` event with a static screen label. Dynamic route arguments, member IDs, paths and URLs are rejected.
+- Video thumbnail extraction failures are recorded as deduplicated breadcrumbs using only phase, URI scheme and exception class. A missing poster does not create a separate non-fatal issue for every tile.
+- Media3 player initialization, preparation, release and playback failures are reported with safe error codes/types. Signed URLs, query strings, message contents and account identifiers are not attached.
+- These breadcrumbs improve diagnosis but do not replace Android system crash logs for native crashes, process termination or ANRs.
+
 ## Interpretation
 
 - The in-app status means the SDK accepted the non-fatal report call; it does **not** prove Firebase received or processed the report.

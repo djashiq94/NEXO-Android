@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,6 +73,47 @@ import kotlinx.coroutines.sync.withPermit
 private const val NEXO_VIDEO_THUMBNAIL_MAX_EDGE = 720
 private const val NEXO_VIDEO_THUMBNAIL_CACHE_SIZE_BYTES = 12 * 1024 * 1024
 
+/** Returns allowlisted metadata only; never includes a media URL, path or query parameter. */
+internal fun buildNexoVideoDiagnosticDetail(
+    phase: String,
+    source: String,
+    errorType: String
+): String {
+    fun safeTag(value: String): String =
+        value.filter { it.isLetterOrDigit() || it == '_' || it == '-' }
+            .take(40)
+            .ifBlank { "unknown" }
+
+    val scheme = Regex("""^([A-Za-z][A-Za-z0-9+.-]{0,15}):""")
+        .find(source)
+        ?.groupValues
+        ?.getOrNull(1)
+        ?.lowercase()
+        ?: "unknown"
+    return "phase=${safeTag(phase)}; source_scheme=$scheme; error_type=${safeTag(errorType.substringAfterLast('.'))}"
+}
+
+private val nexoVideoThumbnailFailureLock = Any()
+private val nexoVideoThumbnailFailureKeys = LinkedHashSet<String>()
+
+private fun recordNexoVideoThumbnailFailure(phase: String, source: String, error: Exception) {
+    val detail = buildNexoVideoDiagnosticDetail(phase, source, error.javaClass.simpleName)
+    val firstOccurrence = synchronized(nexoVideoThumbnailFailureLock) {
+        if (!nexoVideoThumbnailFailureKeys.add(detail)) {
+            false
+        } else {
+            while (nexoVideoThumbnailFailureKeys.size > 32) {
+                nexoVideoThumbnailFailureKeys.remove(nexoVideoThumbnailFailureKeys.first())
+            }
+            true
+        }
+    }
+    if (firstOccurrence) {
+        // Poster failure is a breadcrumb only, not a separate Crashlytics issue per media tile.
+        NexoDiagnostics.record("video_thumbnail_unavailable", detail)
+    }
+}
+
 // Profile pages can compose many poster tiles at once. Keep decoded frames in a
 // small shared cache and serialize native extraction so each tile cannot create
 // another concurrent MediaMetadataRetriever decoder.
@@ -108,7 +150,8 @@ internal suspend fun loadNexoVideoThumbnail(
         val frame = withContext(Dispatchers.IO) {
             val retriever = try {
                 MediaMetadataRetriever()
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                recordNexoVideoThumbnailFailure("retriever_create", source, error)
                 return@withContext null
             }
 
@@ -137,7 +180,8 @@ internal suspend fun loadNexoVideoThumbnail(
                 extracted
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                recordNexoVideoThumbnailFailure("frame_extract", source, error)
                 null
             } finally {
                 runCatching { retriever.release() }
@@ -389,15 +433,40 @@ internal fun NexoVideoPlayer(
     val onErrorState by rememberUpdatedState(onError)
     var userPaused by remember(url) { mutableStateOf(false) }
     val userPausedState by rememberUpdatedState(userPaused)
-    var firstFrameRendered by remember(url) { mutableStateOf(false) }
-    var playbackFailed by remember(url) { mutableStateOf(false) }
+    var playerGeneration by remember(url) { mutableIntStateOf(0) }
+    var firstFrameRendered by remember(url, playerGeneration) { mutableStateOf(false) }
+    var playbackFailed by remember(url, playerGeneration) { mutableStateOf(false) }
+    var preparationFailed by remember(url, playerGeneration) { mutableStateOf(false) }
     val playbackFailedState by rememberUpdatedState(playbackFailed)
 
-    // Attach listeners before prepare() so the first rendered-frame callback
-    // cannot be missed on fast local videos.
-    val player = remember(url) { ExoPlayer.Builder(context).build() }
+    // A device may temporarily lack a usable decoder or media resource.
+    // Convert construction failure into a retryable player state, not a screen crash.
+    val player = remember(url, playerGeneration) {
+        try {
+            ExoPlayer.Builder(context).build()
+        } catch (error: Exception) {
+            NexoDiagnostics.record(
+                "video_player_initialization_failed",
+                buildNexoVideoDiagnosticDetail("player_create", url, error.javaClass.simpleName)
+            )
+            null
+        }
+    }
 
-    var playing by remember(url) { mutableStateOf(false) }
+    if (player == null) {
+        Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
+            Column(
+                modifier = Modifier.padding(NexoSpacing.md),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                NexoInlineError("Video playback could not be initialized.")
+                TextButtonRetryVideo(onClick = { playerGeneration++ })
+            }
+        }
+        return
+    }
+
+    var playing by remember(url, playerGeneration) { mutableStateOf(false) }
     var positionMs by remember(url) { mutableLongStateOf(0L) }
     var durationMs by remember(url) { mutableLongStateOf(0L) }
 
@@ -416,6 +485,11 @@ internal fun NexoVideoPlayer(
             override fun onPlayerError(error: PlaybackException) {
                 playbackFailed = true
                 playing = false
+                NexoDiagnostics.record(
+                    "video_player_error",
+                    "error_code=${error.errorCode}; error_name=${error.errorCodeName.take(64)}; " +
+                        "cause_type=${error.cause?.javaClass?.simpleName ?: "none"}"
+                )
                 onErrorState(error)
             }
         }
@@ -433,16 +507,32 @@ internal fun NexoVideoPlayer(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
 
-        player.repeatMode = if (repeat) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
-        player.volume = if (muted) 0f else 1f
-        player.setMediaItem(MediaItem.fromUri(url))
-        player.prepare()
-        player.playWhenReady = shouldPlay
+        try {
+            player.repeatMode = if (repeat) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+            player.volume = if (muted) 0f else 1f
+            player.setMediaItem(MediaItem.fromUri(url))
+            player.prepare()
+            player.playWhenReady = shouldPlay
+        } catch (error: Exception) {
+            preparationFailed = true
+            playbackFailed = true
+            NexoDiagnostics.record(
+                "video_player_prepare_failed",
+                buildNexoVideoDiagnosticDetail("player_prepare", url, error.javaClass.simpleName)
+            )
+        }
 
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
             player.removeListener(listener)
-            player.release()
+            try {
+                player.release()
+            } catch (error: Exception) {
+                NexoDiagnostics.record(
+                    "video_player_release_failed",
+                    buildNexoVideoDiagnosticDetail("player_release", url, error.javaClass.simpleName)
+                )
+            }
         }
     }
 
@@ -492,6 +582,18 @@ internal fun NexoVideoPlayer(
                 }
             }
         )
+
+        if (preparationFailed) {
+            Column(
+                modifier = Modifier.align(Alignment.Center)
+                    .background(Color.Black.copy(alpha = 0.82f), RoundedCornerShape(12.dp))
+                    .padding(NexoSpacing.md),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                NexoInlineError("This video couldn't be prepared.")
+                TextButtonRetryVideo(onClick = { playerGeneration++ })
+            }
+        }
 
         if (showControls && !playbackFailed) {
             IconButton(

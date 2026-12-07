@@ -26,6 +26,12 @@ This checklist covers the shared Media3 video player and transient poster-frame 
 - [ ] Rotate the device and background/foreground the app during playback; confirm player release/resume, screen composition, seek controls and audio focus remain correct.
 - [ ] Verify both light/dark themes, TalkBack labels, Android notification/call interruptions and memory/decoder behavior after opening and closing several videos.
 
+## Crash diagnostics
+
+- [ ] Trigger a preview extraction failure with an unavailable test-only media URL; verify diagnostics show only phase, URI scheme and exception type, with no host, path or token.
+- [ ] Trigger a Media3 playback error and confirm Crashlytics records `video_player_error` with an error code/name and the current static screen key.
+- [ ] Confirm repeated identical thumbnail failures are deduplicated within the app process and do not create one non-fatal issue per media tile.
+
 ## Build and automated verification
 
 - [ ] Run `bash ci/build-apk-codespaces.sh` on the latest main and confirm both the JVM test phase and `:app:assembleDebug` pass.

@@ -34,6 +34,18 @@ internal const val NEXO_DEBUGGABLE_APPLICATION_FLAG = 0x00000002
 internal fun isNexoDebuggableBuild(applicationFlags: Int): Boolean =
     applicationFlags and NEXO_DEBUGGABLE_APPLICATION_FLAG != 0
 
+private val NEXO_CRASHLYTICS_SCREEN_PATTERN =
+    Regex("""(?:^|[\\s;])screen=([A-Za-z][A-Za-z0-9_]{0,39})(?=$|[\\s;])""")
+
+/** Extracts only a static screen label; route arguments and arbitrary values are rejected. */
+internal fun resolveNexoCrashlyticsScreen(event: String, detail: String): String? {
+    if (event != "screen_visible") return null
+    return NEXO_CRASHLYTICS_SCREEN_PATTERN.find(detail)
+        ?.groupValues
+        ?.getOrNull(1)
+        ?.takeUnless { it.equals("unknown", ignoreCase = true) }
+}
+
 object NexoDiagnostics {
     private const val TAG = "NEXO_DIAGNOSTICS"
     private const val PREFS = "nexo_diagnostics"
@@ -98,9 +110,14 @@ object NexoDiagnostics {
         // diagnostics must remain best-effort and never replace the original result.
         runCatching { Log.i(TAG, line) }
         runCatching {
-            FirebaseCrashlytics.getInstance().log(line)
+            val crashlytics = FirebaseCrashlytics.getInstance()
+            resolveNexoCrashlyticsScreen(event, safeDetail)?.let { screen ->
+                // Static labels add useful crash context without recording IDs or route arguments.
+                runCatching { crashlytics.setCustomKey("nexo_current_screen", screen) }
+            }
+            crashlytics.log(line)
             if (error != null || event.endsWith("_failed") || event.endsWith("_error")) {
-                FirebaseCrashlytics.getInstance().recordException(
+                crashlytics.recordException(
                     IllegalStateException("NEXO diagnostic [$event]: $safeDetail", error)
                 )
             }

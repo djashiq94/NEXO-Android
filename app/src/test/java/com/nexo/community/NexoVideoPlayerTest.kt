@@ -86,4 +86,35 @@ class NexoVideoPlayerTest {
             calculateNexoVideoThumbnailSize(width = 640, height = 360, maxEdge = 0)
         }
     }
+
+    @Test
+    fun videoFailureDiagnosticsDoNotIncludePrivateMediaUrls() {
+        val detail = buildNexoVideoDiagnosticDetail(
+            phase = "frame_extract",
+            source = "https://storage.example/private/video.mp4?token=private-value",
+            errorType = "java.io.IOException"
+        )
+
+        assertEquals(
+            "phase=frame_extract; source_scheme=https; error_type=IOException",
+            detail
+        )
+        assertFalse(detail.contains("storage.example"))
+        assertFalse(detail.contains("private-value"))
+    }
+
+    @Test
+    fun videoFailureDiagnosticNormalizesDynamicMetadata() {
+        val detail = buildNexoVideoDiagnosticDetail(
+            phase = "frame extract/secret",
+            source = "not-a-media-uri?token=secret",
+            errorType = "java.lang.IllegalStateException"
+        )
+
+        assertEquals(
+            "phase=frameextractsecret; source_scheme=unknown; error_type=IllegalStateException",
+            detail
+        )
+        assertFalse(detail.contains("secret"))
+    }
 }
