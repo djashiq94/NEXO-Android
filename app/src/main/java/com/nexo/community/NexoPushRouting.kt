@@ -1,10 +1,30 @@
 package com.nexo.community
 
-internal fun nexoPushNotificationTag(notificationId: String?): String? =
-    notificationId
+internal fun nexoPushNotificationTag(
+    notificationId: String?,
+    eventType: String?,
+    targetType: String?,
+    targetId: String?
+): String? {
+    val event = eventType?.trim()?.lowercase()
+    val type = targetType?.trim()?.lowercase()
+    val target = targetId?.trim()?.takeIf { it.isNotEmpty() }
+
+    // These match the exact unread grouping keys in the database triggers:
+    // post_reaction:<post_id> and post_comment:<post_id>.
+    if (
+        event in setOf("post_reaction", "post_comment") &&
+        type == "post" &&
+        target != null
+    ) {
+        return "nexo:group:$event:$target"
+    }
+
+    return notificationId
         ?.trim()
         ?.takeIf { it.isNotEmpty() }
-        ?.let { "nexo:$it" }
+        ?.let { "nexo:push:$it" }
+}
 
 internal sealed interface NexoPushDestination {
     data class Conversation(val conversationId: String) : NexoPushDestination
