@@ -1030,25 +1030,34 @@ fun NexoStoryViewerDialog(
                                     shape = RoundedCornerShape(18.dp)
                                 )
                             } else if (!mediaUrl.isNullOrBlank()) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Icon(
-                                        Icons.Default.PlayCircleOutline,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(64.dp)
+                                key(mediaRetryToken) {
+                                    NexoVideoPlayer(
+                                        url = mediaUrl,
+                                        modifier = Modifier.fillMaxSize(),
+                                        shouldPlay = true,
+                                        repeat = false,
+                                        muted = false,
+                                        showControls = true,
+                                        contentScale = ContentScale.Fit,
+                                        onFirstFrame = { error = null },
+                                        onError = { error = "This story video couldn't be played. Check your connection and retry." }
                                     )
-                                    NexoTextButton(onClick = {
-                                        runCatching {
-                                            context.startActivity(
-                                                Intent(Intent.ACTION_VIEW).apply {
-                                                    setDataAndType(Uri.parse(mediaUrl), "video/mp4")
-                                                }
-                                            )
-                                        }.onFailure {
-                                            error = "No compatible video player is available."
+                                }
+                                if (error != null) {
+                                    Column(
+                                        modifier = Modifier.align(Alignment.BottomCenter)
+                                            .fillMaxWidth()
+                                            .background(Color.Black.copy(alpha = 0.74f))
+                                            .padding(NexoSpacing.sm),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        NexoInlineError(error.orEmpty())
+                                        NexoTextButton(onClick = {
+                                            error = null
+                                            mediaRetryToken++
+                                        }) {
+                                            Text("Retry video", color = Color.White)
                                         }
-                                    }) {
-                                        Text("Play video", color = Color.White)
                                     }
                                 }
                             } else {
