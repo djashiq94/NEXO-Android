@@ -1883,3 +1883,11 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 
 - Simplified the five upload retry JVM tests to use direct suspend execution and explicit exception identity assertions rather than nested `runBlocking` calls inside JUnit exception assertions. Behavior under test is unchanged.
 - Source/test commit: 315d2b702ebd2cebffa1f2f2bbb01aa541c69a26. A push workflow lookup returned no workflow run for this test-only commit; no compilation/test result is available.
+
+## 7 December 2026 — Retryable FCM device registration
+
+- Generalized the existing bounded transient retry helper so safe, idempotent backend operations can use the same retry rules as media uploads. It retries only `IOException` and HTTP 408/429/5xx responses, uses capped exponential backoff, validates attempt/delay bounds, and rethrows coroutine cancellation and permanent failures immediately. Kept the existing resumable-upload helper as a compatibility wrapper so post/comment, Story, Messenger and conversation-album call sites remain unchanged.
+- Applied the generic policy to `nexo_push_register_device`. Inspection of the checked-in migration `20261204005000_nexo_per_session_management_and_revocation.sql` confirmed that the function upserts on the unique `device_token`, updates the same row and returns its stable device ID; retrying the same token is therefore idempotent. The client records sanitized retry-attempt diagnostics without recording the token or exception message.
+- Added a JVM regression test proving that an idempotent non-upload operation recovers after a transient I/O error and reports the next attempt number. Existing retry tests continue to cover permanent failures, configured attempt exhaustion, cancellation and invalid bounds.
+- Source commits: shared retry-policy extraction `d5df59ead8328631f0287257ca0aaa68962571ab`; push-device registration retry `927806cc942430362957ce816c4e31852fae218e`; JVM regression test `736b36cf09b9d12871324c688d1540766f0aeaea`.
+- Android Actions Build #1547 / run `47738983888` for the test commit ended with job `build` failed before any steps were returned (`steps=null`, no job log URL). No Kotlin compilation or JVM test ran. This is not evidence of a source failure or a pass; current-main Codespaces build remains required.
