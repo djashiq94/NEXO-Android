@@ -2060,3 +2060,12 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - Added `switchingAlbumsClearsPreviousPrivatePhotosBeforeLoadingNewAlbum`: load Album one, open Album two with its item fetch suspended, verify zero items/loading and absence of the prior photo, return an error and verify no stale media or false empty state, then retry and verify Album two's photo appears.
 - Source/test commit: `de7b5efa73d633cd9010b5696a76c272b3ebebfd`.
 - **Verification pending:** Android Actions Build #1644 / run `47774563362` for this commit failed before any build step was created (`steps=null`). No Gradle/compiler/Compose output is available. The owner-reported Codespaces success predates this change; rerun `./gradlew :app:testDebugUnitTest :app:assembleDebug` on current `main`. No device or private-media acceptance is claimed.
+
+## 7 December 2026 — Independent Groups and Invitations loading/retry
+
+- Replaced the all-or-nothing Groups screen refresh with independent `loadGroupsNow` and `loadInvitationsNow` reads. Each section now owns its loading flag, read error, retry callback and empty-state eligibility in compact and two-pane layouts.
+- A failed groups read leaves successful invitations usable; a failed invitations read leaves the groups list usable. Existing rows remain visible with an inline retryable error if a refresh fails after data has already loaded. A failed empty first load never renders a misleading `No groups` or `No pending invitations` state.
+- Moved create/leave/accept/decline failures to a separate inline action-error state so mutation failures no longer replace both read sections. Cancellation is still rethrown from the two independent read coroutines and all existing mutation handlers.
+- Added injectable default-preserving load functions and two Compose regressions covering groups-success/invitations-failure and invitations-success/groups-failure, including each section's retry recovery.
+- Source/test commit: `ce09229fbe2ec36a8c64682a2cc9b98cb80f9233`; test selector correction `cb67a15a8d3fd4588d760e1970eae8d0a6c4230e`; action-error reset wiring `b96746d01adad3bea3a1d0262f6fc6035ca90a2a`.
+- **Verification pending:** Build #1647 / run `47775093617` for the current source failed before any workflow step was created (`steps=null`). No Gradle or Compose output is available. The last owner-reported successful Codespaces build predates these changes; run `./gradlew :app:testDebugUnitTest :app:assembleDebug` on current `main`. No device acceptance is claimed.
