@@ -39,9 +39,28 @@ Deno.test("rejects missing, empty and multi-value Cloudflare IP headers", () => 
   );
 });
 
-Deno.test("accepts a single IPv6 client address", () => {
+Deno.test("accepts canonical IPv4 and rejects malformed IPv4 or hostnames", () => {
   assert(
-    getTrustedNexoClientIp(new Headers({ "cf-connecting-ip": "2001:db8::1" })) === "2001:db8::1",
-    "A valid single IPv6 address was rejected.",
+    getTrustedNexoClientIp(new Headers({ "cf-connecting-ip": "198.51.100.42" })) === "198.51.100.42",
+    "A valid IPv4 address was rejected.",
   );
+  for (const invalid of ["198.51.100", "198.051.100.42", "256.51.100.42", "client.example"]) {
+    assert(
+      getTrustedNexoClientIp(new Headers({ "cf-connecting-ip": invalid })) === null,
+      `An invalid client IP was accepted: ${invalid}`,
+    );
+  }
+});
+
+Deno.test("validates and canonicalizes a single IPv6 client address", () => {
+  assert(
+    getTrustedNexoClientIp(new Headers({ "cf-connecting-ip": "2001:0DB8:0:0:0:0:0:1" })) === "2001:db8::1",
+    "A valid IPv6 address was not normalized.",
+  );
+  for (const invalid of ["2001:db8:::1", "not:an:ip", "2001:db8::1%eth0"]) {
+    assert(
+      getTrustedNexoClientIp(new Headers({ "cf-connecting-ip": invalid })) === null,
+      `An invalid IPv6 address was accepted: ${invalid}`,
+    );
+  }
 });
