@@ -218,14 +218,11 @@ internal fun NexoInlineVideoPreview(
             }
         )
     } else {
-        Column(
-            modifier = modifier,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
+        Box(modifier.clip(RoundedCornerShape(12.dp)).background(Color.Black)) {
             androidx.compose.runtime.key(retryCount) {
                 NexoVideoPlayer(
                     url = source,
-                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                    modifier = Modifier.fillMaxSize(),
                     shouldPlay = true,
                     repeat = false,
                     muted = false,
@@ -235,20 +232,33 @@ internal fun NexoInlineVideoPreview(
                     onError = { playbackError = true }
                 )
             }
+
             if (playbackError) {
-                NexoInlineError("This video couldn't be played. Check the connection and try again.")
-                TextButtonRetryVideo(onClick = {
-                    playbackError = false
-                    retryCount++
-                })
+                Column(
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .background(Color.Black.copy(alpha = 0.82f))
+                        .padding(NexoSpacing.sm),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    NexoInlineError("This video couldn't be played. Check the connection and retry.")
+                    TextButtonRetryVideo(onClick = {
+                        playbackError = false
+                        retryCount++
+                    })
+                }
             }
+
             IconButton(
                 onClick = {
                     showPlayer = false
                     playbackError = false
-                }
+                },
+                modifier = Modifier.align(Alignment.TopEnd)
+                    .padding(NexoSpacing.xxs)
+                    .background(Color.Black.copy(alpha = 0.58f), CircleShape)
             ) {
-                Icon(Icons.Default.Close, contentDescription = "Close video preview")
+                Icon(Icons.Default.Close, contentDescription = "Close video preview", tint = Color.White)
             }
         }
     }
