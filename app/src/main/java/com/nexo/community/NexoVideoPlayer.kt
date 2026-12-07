@@ -307,13 +307,16 @@ internal fun NexoVideoPlayer(
     val shouldPlayState by rememberUpdatedState(shouldPlay)
     val onFirstFrameState by rememberUpdatedState(onFirstFrame)
     val onErrorState by rememberUpdatedState(onError)
+    var userPaused by remember(url) { mutableStateOf(false) }
+    val userPausedState by rememberUpdatedState(userPaused)
+    var firstFrameRendered by remember(url) { mutableStateOf(false) }
+    var playbackFailed by remember(url) { mutableStateOf(false) }
+    val playbackFailedState by rememberUpdatedState(playbackFailed)
 
     // Attach listeners before prepare() so the first rendered-frame callback
     // cannot be missed on fast local videos.
     val player = remember(url) { ExoPlayer.Builder(context).build() }
 
-    var firstFrameRendered by remember(url) { mutableStateOf(false) }
-    var playbackFailed by remember(url) { mutableStateOf(false) }
     var playing by remember(url) { mutableStateOf(false) }
     var positionMs by remember(url) { mutableLongStateOf(0L) }
     var durationMs by remember(url) { mutableLongStateOf(0L) }
@@ -343,7 +346,7 @@ internal fun NexoVideoPlayer(
                 Lifecycle.Event.ON_PAUSE,
                 Lifecycle.Event.ON_STOP -> player.pause()
                 Lifecycle.Event.ON_RESUME -> {
-                    if (shouldPlayState && !playbackFailed) player.play()
+                    if (shouldPlayState && !userPausedState && !playbackFailedState) player.play()
                 }
                 else -> Unit
             }
@@ -363,9 +366,11 @@ internal fun NexoVideoPlayer(
         }
     }
 
-    LaunchedEffect(player, shouldPlay) {
-        if (!playbackFailed) {
-            if (shouldPlay) player.play() else player.pause()
+    LaunchedEffect(player, shouldPlay, userPaused, playbackFailed) {
+        if (!playbackFailed && shouldPlay && !userPaused) {
+            player.play()
+        } else {
+            player.pause()
         }
     }
 
@@ -411,9 +416,11 @@ internal fun NexoVideoPlayer(
         if (showControls && !playbackFailed) {
             IconButton(
                 onClick = {
-                    if (player.isPlaying) {
+                    if (player.isPlaying || (player.playWhenReady && !userPaused)) {
+                        userPaused = true
                         player.pause()
                     } else {
+                        userPaused = false
                         if (player.playbackState == Player.STATE_ENDED) player.seekTo(0L)
                         player.play()
                     }
