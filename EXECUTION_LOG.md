@@ -2807,3 +2807,7 @@ No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest 
 - Build #1712 / run 47882300807 for the registration IP test source failed before workflow steps. Job 146849995089 returned steps=null.
 - No Deno, Gradle/JUnit, Android compile, emulator or APK step executed. The Node helper-equivalent 16/16 assertions do not replace the pending Deno suite.
 - Updated docs/ACTIONS_RUNNER_DIAGNOSTICS.md. No retry, runner purchase/configuration, deployment, migration or APK publication was initiated.
+
+## 7 December 2026 — Registration IP helper commit reference correction
+
+- Corrected the source provenance in docs/EDGE_FUNCTION_SOURCE_AUDIT.md: final helper commit is c52618e547ed8bb53efe6d62de07f5195bd502f8, final test commit is 59b9fcd02712b633e3614e8a8f58440de18e4f9f, current helper blob is b28f4f2b12d36ae472c365d81cea0854a65b022c and test blob is e5cb223a5cdfed6c845b26c3045cae6838169fea. Earlier helper commits are explicitly identified as superseded.
