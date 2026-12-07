@@ -33,6 +33,48 @@ class NexoPushRoutingTest {
     }
 
     @Test
+    fun mentionOpensMentionedPost() {
+        assertEquals(
+            NexoPushDestination.Post("mentioned-post-123"),
+            resolveNexoPushDestination(
+                eventType = "mention",
+                conversationId = null,
+                targetType = "post",
+                targetId = "mentioned-post-123",
+                notificationId = "queue-job-mention"
+            )
+        )
+    }
+
+    @Test
+    fun friendBirthdayOpensBirthdayMembersProfile() {
+        assertEquals(
+            NexoPushDestination.Profile("birthday-member-123"),
+            resolveNexoPushDestination(
+                eventType = "friend_birthday",
+                conversationId = null,
+                targetType = "profile",
+                targetId = "birthday-member-123",
+                notificationId = "queue-job-birthday"
+            )
+        )
+    }
+
+    @Test
+    fun incomingCallOpensItsConversationWithoutAutoAnswering() {
+        assertEquals(
+            NexoPushDestination.Conversation("conversation-incoming-call"),
+            resolveNexoPushDestination(
+                eventType = "incoming_call",
+                conversationId = "conversation-incoming-call",
+                targetType = null,
+                targetId = null,
+                notificationId = "queue-job-incoming-call"
+            )
+        )
+    }
+
+    @Test
     fun postReactionUsesDatabaseGroupingIdentityInsteadOfQueueJobId() {
         val firstEvent = nexoPushNotificationTag(
             "queue-job-1", "post_reaction", "post", "post-123"
