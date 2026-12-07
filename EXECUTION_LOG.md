@@ -2628,3 +2628,13 @@ No database, Storage, Auth, Edge Function, update manifest or APK was modified.
 - Fix commit: `52e5e5469b919dde66b934ba80a9817a3bb4251d`. README runner/checksum refresh: `952f9a4a5f44cb611fc5095ce50fa9afd418225c`.
 - Refreshed Actions evidence: builds #1687 (run `47804667092`), #1688 (`47804692518`) and #1689 (`47804937749`) were directly queried. Their job step fields are all null/empty; #1689 has job ID `146580303394`. They still fail before checkout or any build step. No Gradle or Kotlin output is available from those runs.
 - No Gradle distribution was downloaded, no APK was built, and no update manifest was published in this session. The local checksum test validates only the shell formatting, not the official archive checksum or Android build.
+
+
+## 7 December 2026 — Bounded fallback for video poster extraction
+
+- Reviewed the shared poster extraction path in `NexoVideoPlayer.kt` while preparing the owner's next Codespaces build and device acceptance. On API 27+, the loader previously relied exclusively on `getScaledFrameAtTime`; some vendor retrievers can return no frame or throw even when ordinary frame extraction is supported. API 26 already used full-frame extraction directly, without a source-dimension guard.
+- Added a fallback to ordinary frame extraction when scaled extraction returns null or throws. To avoid unbounded allocations on high-resolution media, the fallback is attempted only when both metadata dimensions are known, positive and no greater than 1,920 px on the longest edge. Unknown or larger sources skip the memory-heavier fallback; video playback is unaffected.
+- Added two JVM tests covering eligible landscape/portrait/small dimensions and rejection of 4K/8K, unknown, invalid and disabled limits. Updated `docs/VIDEO_PLAYBACK_ACCEPTANCE.md` to describe the fallback and retain all physical-device checks as pending.
+- Source commit: `0985d0524b470fd852df31ec44e4b5a786505e6d`; test commit: `2416eeb524bccec82d01ac788e82b28d7da76494`; acceptance doc: `75bf61904df890b814fedeec69541f45e2cadd51`; README: `b82dbc43bb60355144a4181cff58c8e83147d2da`.
+- **CI evidence:** Android Builds #1690 / run `47805299191` and #1691 / run `47805320340` both failed before any workflow step; direct job queries returned `steps=null`. Therefore the new JVM tests, Gradle compilation, Compose tests and APK assembly have not run. No APK or in-app update manifest was produced.
+- **Device verification pending:** first-frame rendering, real vendor codec behavior, remote signed URLs, local Photo Picker URIs, decoder memory and playback lifecycle must still be checked on the owner's Codespaces-built APK and test devices. The fallback is source-level hardening, not a claim that the reported black-screen issue is fully resolved.
