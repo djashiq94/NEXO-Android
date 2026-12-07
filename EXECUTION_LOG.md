@@ -2657,3 +2657,12 @@ No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest 
 - Source commit: `c6f803eb74d36cbd71c2663cf5ae552c8c126fc6`. README source/test status refresh: `fdecfa21fb0a16c0704d06bac13c8aa3750920ea`.
 - Android Build #1692 / run `47805500775` was triggered by the source update. Its job (`146582278944`) completed as failure with `steps=null`; no runner was allocated and no Gradle/JVM/APK step executed. No APK or update manifest was produced.
 - Current video poster test source contains 14 JVM test methods, including the two new bounded-fallback eligibility cases. Actual Gradle/JUnit execution and physical-device video verification remain pending the owner's Codespaces build.
+
+
+## 7 December 2026 — Propagate synchronous video player failures to hosting screens
+
+- Reviewed the shared `NexoVideoPlayer` and immersive `NexoMediaViewer` error lifecycle after the recent poster fallback work.
+- Found a real stuck-loading path: if `ExoPlayer.Builder` returned no player, or `setMediaItem`/`prepare` threw synchronously, the player rendered its own local retry/error state but did not notify the parent viewer. The parent therefore continued drawing its full-screen loading placeholder over the player indefinitely.
+- Changed the player error callback to a no-argument notification and invoke it for player-construction failure (through a keyed `LaunchedEffect`, avoiding state mutation during composition), synchronous preparation failure, and normal Media3 playback errors. Existing inline preview, immersive viewer and Reels hosts can now switch to their existing error/retry UI for all three failure paths.
+- Source commit: `385fa0e8d9018216f707817fb654f8a150d63762`.
+- **Verification pending:** source read-back, current-main Gradle/JUnit/Compose compilation, and physical-device tests are still required. No build or APK success is claimed. No database, Storage, Auth, Edge Function, update manifest, or production service was changed.
