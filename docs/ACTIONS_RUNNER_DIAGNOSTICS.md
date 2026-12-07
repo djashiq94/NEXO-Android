@@ -63,6 +63,19 @@ Seven more consecutive push-triggered jobs reproduced the same pre-step failure.
 
 The #1682 job (ID `146563438846`) was queried directly and returned `steps=null`; no workflow step ran. The Deno integration suite now includes new legacy-feed profile-lock/block assertions, but they have not executed. The failure is still before checkout, Deno and Gradle. No conclusion about source correctness or test results can be drawn from these runs.
 
+## Crashlytics source-fix runner check — builds #1683–#1686 (7 December 2026)
+
+Four consecutive builds were triggered by the call-launch exception sanitization and its unit-test changes. Each failed before the first workflow step. The job-step endpoint was queried for all four runs and returned an empty step list.
+
+| Build | Run ID | Head commit | Job ID | Result |
+|---|---:|---|---:|---|
+| #1683 | 47801717899 | `73ad5a61038ecc835f76e73f7699fbe534eb97c6` | 146569182126 | No steps |
+| #1684 | 47802023055 | `16604608f44831485835267f416c9bc3e1f14a81` | 146570231318 | No steps |
+| #1685 | 47802031123 | `37232279f567b15902e5cecc9ec431e11e642c99` | 146570257177 | No steps |
+| #1686 | 47802044825 | `89b5394e44fdaaba746ec628ef261f38b87dd607` | 146570306460 | No steps |
+
+The #1686 job was separately queried; `steps=[]`. No checkout, Gradle, JVM test, Compose test or APK task ran. The Crashlytics sanitization JVM test remains source-only.
+
 ## Current status interpretation
 
 - The GitHub Status page checked on 5 December 2026 showed Actions operational and no incident reported for 5 December. It listed a resolved Actions incident on 4 December. The NEXO failed jobs above occurred on 5 December after that incident's reported resolution, so the public incident timeline alone does not establish their cause.
