@@ -38,6 +38,22 @@ internal fun isNexoDebuggableBuild(applicationFlags: Int): Boolean =
 internal fun shouldReportNexoCrashlyticsNonFatal(error: Throwable?): Boolean =
     error != null
 
+/** Produces a fixed, allowlisted call-failure label without exception messages or request data. */
+internal fun buildNexoCallLaunchFailureDetail(
+    callType: String,
+    error: Throwable
+): String {
+    val safeCallType = when (callType) {
+        "audio", "video" -> callType
+        else -> "unknown"
+    }
+    val rawExceptionType = error.javaClass.simpleName
+    val safeExceptionType = rawExceptionType
+        .takeIf { it.matches(Regex("[A-Za-z][A-Za-z0-9_]{0,79}")) }
+        ?: "Exception"
+    return "call_type=$safeCallType; exception_type=$safeExceptionType"
+}
+
 private val NEXO_CRASHLYTICS_SCREEN_PATTERN =
     Regex("""(?:^|[\s;])screen=([A-Za-z][A-Za-z0-9_]{0,39})(?=$|[\s;])""")
 
