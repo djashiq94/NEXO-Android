@@ -127,7 +127,7 @@ internal fun NexoVideoPoster(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
     description: String = "Video preview",
-    onClick: () -> Unit
+    onClick: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     var thumbnail by remember(source) { mutableStateOf<Bitmap?>(null) }
@@ -152,12 +152,17 @@ internal fun NexoVideoPoster(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
             .background(Color(0xFF111827))
-            .clickable(
-                onClickLabel = "Play $description",
-                role = Role.Button,
-                onClick = onClick
-            )
-            .semantics { contentDescription = description },
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(
+                        onClickLabel = "Play $description",
+                        role = Role.Button,
+                        onClick = onClick
+                    ).semantics { contentDescription = description }
+                } else {
+                    Modifier.semantics { contentDescription = description }
+                }
+            ),
         contentAlignment = Alignment.Center
     ) {
         thumbnail?.let { bitmap ->
