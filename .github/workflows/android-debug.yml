@@ -84,6 +84,9 @@ jobs:
       - name: Run push payload privacy and delivery contract tests
         run: deno test supabase/functions/_shared/nexo_push_payload_test.ts
 
+      - name: Run registration rate-limit client IP trust tests
+        run: deno test supabase/functions/_shared/nexo_registration_client_ip_test.ts
+
       - name: Run destructive integration-test target safety tests
         run: deno test supabase/tests/integration_test_safety_test.ts
 
