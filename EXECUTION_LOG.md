@@ -2403,3 +2403,46 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - [ ] Verify with Account A/Account B that locked-profile, blocked, shared-post and ordinary-public visibility all behave correctly.
 
 **M0 remains IN PROGRESS.** No function grant, live RPC definition, production table, Storage policy or Auth setting was changed.
+
+
+## 7 December 2026 — Scheduled worker and queue operational snapshot
+
+**Window:** Rolling 24 hours ending at the live read-only query time on 7 December 2026. No queues were claimed or modified.
+
+### Cron scheduler
+
+All seven active cron jobs had successful run records during the inspected window:
+
+| Job | Expected interval | Runs | Succeeded | Failed |
+|---|---:|---:|---:|---:|
+| `nexo-push-worker-every-minute` | 1 minute | 1,440 | 1,440 | 0 |
+| `nexo-push-stale-recovery-every-five-minutes` | 5 minutes | 288 | 288 | 0 |
+| `nexo-message-expiry-cleanup-every-five-minutes` | 5 minutes | 288 | 288 | 0 |
+| `nexo-call-expiry-every-minute` | 1 minute | 1,440 | 1,440 | 0 |
+| `nexo-call-provider-cleanup-every-minute` | 1 minute | 1,440 | 1,440 | 0 |
+| `nexo-stories-expiry-every-five-minutes` | 5 minutes | 288 | 288 | 0 |
+| `nexo-daily-birthday-notifications` | Daily | 1 | 1 | 0 |
+
+### Queue state
+
+- `push_notification_queue`: 35 rows are marked `delivered`; 27 are `cancelled`; no rows were returned in pending/processing/failed status groups. A server-side `delivered` marker means the worker recorded successful FCM API delivery acceptance, not that an Android device displayed or received the notification.
+- `call_provider_cleanup_jobs`: 61 jobs are `completed`, each with at most one attempt; zero are pending/processing, zero are failed, and none reached the attempt limit.
+- No queue row was read beyond aggregate state and no queue data was modified.
+
+### Edge Function response summary
+
+In the available Edge request log window, the worker endpoints responded HTTP 200: `nexo-push-worker` 1,434 requests, `nexo-call-cleanup-worker` 1,434, `nexo-message-expiry-worker` 282 and `nexo-stories-expiry-worker` 285. `nexo-call-session` had two HTTP 200 requests. The app-update publisher had eight HTTP 200 responses and one HTTP 400 response. These are endpoint response codes and timing data only; they do not replace queue-level or device-level acceptance tests.
+- No `nexo-registration-check` or `nexo-realtimekit-webhook` requests appeared in the inspected 24-hour Edge log window. This means no request was observed in that time slice, not that the endpoints are unreachable or disabled.
+
+### M0 conclusion
+
+- The scheduled workers are currently running without recorded cron-job failures in the inspected 24-hour window.
+- Push and provider-cleanup queues have no outstanding failures in the current aggregate snapshot.
+- Live push delivery remains device-unverified. The deployed push worker is still v9 with the older FCM notification-block source, while tracked `main` contains the newer data-only implementation. Do not treat a clean cron record as proof that this source drift or notification-display acceptance is resolved.
+- [x] Inspect active cron schedules and rolling 24-hour run results.
+- [x] Inspect push and call-provider-cleanup aggregate queue state without touching queue rows.
+- [x] Summarize recent Edge Function HTTP response counts.
+- [ ] Verify push notification receipt/display on dedicated test Android devices after the live worker source is aligned.
+- [ ] Run two-account call and missed-call device acceptance.
+
+No production data, database objects, cron jobs, Edge Functions or user-device registrations were modified.
