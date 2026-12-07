@@ -2465,3 +2465,40 @@ No production data, database objects, cron jobs, Edge Functions or user-device r
 - [ ] Run current-main JVM/Compose tests and debug/four-ABI APK build.
 
 **Milestone 0 remains IN PROGRESS.** This is auxiliary local evidence only; no official Deno, Android build, live integration or device acceptance is claimed.
+
+
+## 7 December 2026 — Public function grants and invoker-wrapper authorization review
+
+### Current function-grant inventory
+
+A fresh catalog query across all 277 public functions returned:
+
+- 277 public functions total.
+- 226 executable by `authenticated`: 219 SECURITY DEFINER functions and 7 SECURITY INVOKER functions.
+- One public/anon-executable function: `nexo_set_updated_at()`, SECURITY INVOKER, returns `trigger`. Its four call sites are BEFORE UPDATE triggers on `account_settings`, `member_private`, `profile_privacy` and `profiles`; it only assigns `NEW.updated_at := now()`. No callable anonymous data API was found through this grant.
+- Zero anon-executable SECURITY DEFINER functions.
+- Zero public-executable SECURITY DEFINER functions.
+- The only function available to anon is the same simple timestamp trigger function; PostgreSQL does not expose trigger-returning routines as ordinary PostgREST RPC endpoints.
+
+### Authenticated SECURITY INVOKER functions
+
+Reviewed the seven authenticated-executable invoker routines:
+
+1. `nexo_messaging_get_my_conversation_memberships`: requires `auth.uid()`, active profile and bounded pagination; filters to the caller's own active membership rows.
+2. `nexo_messaging_get_my_inbox_summaries`: requires `auth.uid()`, active profile and bounded pagination; filters to the caller's own active conversation memberships, and returns the most recent non-deleted/non-expired message metadata only for those conversations.
+3. `nexo_messaging_mark_conversation_unread`: updates only the caller's active membership row and fails if no such membership exists.
+4. `nexo_messaging_set_conversation_archived`: updates only the caller's active membership row and fails if no such membership exists.
+5. `nexo_notifications_publish_system(integer)`: an invoker overload that delegates to the smallint SECURITY DEFINER overload. The target function requires `auth.uid()` and `nexo_notifications_can_publish_system()`, which performs the active platform-admin authorization check before publishing.
+6. `nexo_posts_get_comments`: an invoker wrapper into `nexo_internal.nexo_posts_get_comments`. The internal SECURITY DEFINER function requires `auth.uid()` and calls `nexo_posts_can_view_post(p_post_id)` before selecting comment text.
+7. `nexo_set_updated_at()`: trigger-only timestamp helper described above.
+
+The `nexo_internal` schema has USAGE granted to `authenticated` and not `anon`; authenticated callers can therefore reach the internal comment helper directly, but that helper repeats the authentication and post-visibility checks. The function itself is not granted to anon. This was reviewed as a defense-in-depth path, not a general approval for every routine in that schema.
+
+### Supabase advisor references
+
+- Leaked-password protection disabled: [Supabase password strength and leaked-password protection](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection).
+- 219 authenticated-executable SECURITY DEFINER warnings: [Database linter 0029](https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable). This lint warns about callable SECURITY DEFINER routines in exposed API schemas; it does not by itself prove the routines are vulnerable. The live function set needs per-function owner/auth/authorization review before changes.
+- 19 auth/RLS initplan warnings: [Database linter 0003](https://supabase.com/docs/guides/database/database-linter?lint=0003_auth_rls_initplan), which recommends wrapping stable auth helper calls in a SELECT to avoid per-row repeated evaluation.
+- One duplicate index warning: [Database linter 0009](https://supabase.com/docs/guides/database/database-linter?lint=0009_duplicate_index). The live index pair on `message_reports` was previously identified as `idx_message_reports_status` and `idx_nexo_message_reports_review`.
+
+No permissions, schemas, functions, RLS policies or Auth settings were modified.
