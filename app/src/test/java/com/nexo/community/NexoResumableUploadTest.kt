@@ -10,6 +10,24 @@ import org.junit.Test
 
 class NexoResumableUploadTest {
     @Test
+    fun retriesIdempotentNonUploadOperationAndReportsNextAttempt() = runBlocking {
+        var attempts = 0
+        val retryEvents = mutableListOf<Int>()
+        val result = retryNexoTransientOperation(
+            initialDelayMillis = 0L,
+            onRetry = { nextAttempt, _ -> retryEvents += nextAttempt }
+        ) {
+            attempts += 1
+            if (attempts == 1) throw IOException("temporary RPC network interruption")
+            "registered-device-id"
+        }
+
+        assertEquals("registered-device-id", result)
+        assertEquals(2, attempts)
+        assertEquals(listOf(2), retryEvents)
+    }
+
+    @Test
     fun retriesIoFailureAndReturnsSuccessfulResult() = runBlocking {
         var attempts = 0
         val result = retryNexoResumableUpload(initialDelayMillis = 0L) {
