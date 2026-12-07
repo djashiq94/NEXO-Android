@@ -153,6 +153,17 @@ internal suspend fun loadNexoVideoThumbnail(
     }
 }
 
+internal fun isNexoVideoPosterVisibleInViewport(
+    left: Float,
+    top: Float,
+    right: Float,
+    bottom: Float,
+    viewportWidth: Float,
+    viewportHeight: Float
+): Boolean = viewportWidth > 0f && viewportHeight > 0f &&
+    right > 0f && bottom > 0f &&
+    left < viewportWidth && top < viewportHeight
+
 internal data class NexoVideoThumbnailSize(
     val width: Int,
     val height: Int
@@ -198,6 +209,9 @@ internal fun NexoVideoPoster(
 
     LaunchedEffect(source, isVisibleInViewport) {
         if (!isVisibleInViewport) {
+            // Eager profile layouts keep off-screen composables alive. Drop their
+            // local Bitmap reference so only the bounded shared cache retains it.
+            thumbnail = null
             loading = false
             return@LaunchedEffect
         }
@@ -219,9 +233,14 @@ internal fun NexoVideoPoster(
                 val bounds = coordinates.boundsInRoot()
                 val viewportWidth = view.width.toFloat()
                 val viewportHeight = view.height.toFloat()
-                val visible = viewportWidth > 0f && viewportHeight > 0f &&
-                    bounds.right > 0f && bounds.bottom > 0f &&
-                    bounds.left < viewportWidth && bounds.top < viewportHeight
+                val visible = isNexoVideoPosterVisibleInViewport(
+                    left = bounds.left,
+                    top = bounds.top,
+                    right = bounds.right,
+                    bottom = bounds.bottom,
+                    viewportWidth = viewportWidth,
+                    viewportHeight = viewportHeight
+                )
                 if (isVisibleInViewport != visible) {
                     isVisibleInViewport = visible
                 }
