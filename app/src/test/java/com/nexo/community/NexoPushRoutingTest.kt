@@ -33,6 +33,51 @@ class NexoPushRoutingTest {
     }
 
     @Test
+    fun directMessagePreviewIsGenericEvenWhenSenderProvidesBodyText() {
+        assertEquals(
+            NexoPushDisplayText(
+                title = "New message",
+                body = "You have a new message."
+            ),
+            resolveNexoPushDisplayText(
+                notificationType = "message",
+                title = "Private message title",
+                body = "Private message body"
+            )
+        )
+    }
+
+    @Test
+    fun groupMessagePreviewIsGenericEvenWhenSenderProvidesBodyText() {
+        assertEquals(
+            NexoPushDisplayText(
+                title = "New message",
+                body = "You have a new message."
+            ),
+            resolveNexoPushDisplayText(
+                notificationType = "group_message",
+                title = "Private group message title",
+                body = "Private group message body"
+            )
+        )
+    }
+
+    @Test
+    fun nonMessageNotificationKeepsItsTitleAndBody() {
+        assertEquals(
+            NexoPushDisplayText(
+                title = "Friend request",
+                body = "Someone sent you a friend request."
+            ),
+            resolveNexoPushDisplayText(
+                notificationType = "friend_request",
+                title = "Friend request",
+                body = "Someone sent you a friend request."
+            )
+        )
+    }
+
+    @Test
     fun mentionOpensMentionedPost() {
         assertEquals(
             NexoPushDestination.Post("mentioned-post-123"),
