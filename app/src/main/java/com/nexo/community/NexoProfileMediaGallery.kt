@@ -265,20 +265,27 @@ fun NexoProfileMediaGallery(
                                     }
                                 }
                             )
+                        } else if (item.mediaType == "video" && !item.signedUrl.isNullOrBlank()) {
+                            NexoVideoPoster(
+                                source = item.signedUrl,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop,
+                                description = "Video: ${item.fileName}"
+                            )
                         } else {
                             Icon(
                                 Icons.Default.PlayCircleOutline,
-                                contentDescription = "Play video",
+                                contentDescription = "Video preview unavailable",
                                 modifier = Modifier.align(Alignment.Center).size(40.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        if (item.mediaType == "video") {
+                        if (item.mediaType == "video" && !item.signedUrl.isNullOrBlank()) {
                             Icon(
                                 Icons.Default.PlayCircleOutline,
                                 contentDescription = "Video",
                                 modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp).size(22.dp),
-                                tint = MaterialTheme.colorScheme.onSurface
+                                tint = Color.White
                             )
                         }
                     }
