@@ -2155,3 +2155,12 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - Added three Compose regressions for TextLink button role/action label/callback, radio option role/selection callback, and country option button role/action label/callback. Source readback confirms no duplicate imports and no raw RadioButton child or direct `.clickable` remains in the main AuthScreen form after extraction (the country helper owns the single labelled clickable).
 - Source/test commit: `7d737574fa3da9d3943e8168123a1fb23002f500`.
 - **Verification pending:** Build #1660 / run `47778328119` failed before the build job created any steps (`steps=null`). No Gradle/compiler/Compose output is available. The three tests are source-present but unexecuted. Physical-device screen-reader acceptance remains open.
+
+## 7 December 2026 — Messenger inbox and call-history accessibility
+
+- Added a named `Role.Button` action to each inbox conversation row: `Open conversation with [member]`. The existing open-conversation callback and unread/preview rendering remain unchanged.
+- Converted message-request report reasons to one `selectable` parent with `Role.RadioButton`; the visual `RadioButton` child is non-clickable, preventing duplicate TalkBack actions. The report error now uses `NexoInlineError` so async submission failures are announced politely.
+- Added a labelled `Role.Button` action to call-history rows: `Open conversation with [name]`; the callback continues opening the conversation and closing the history dialog.
+- Added a Compose test for conversation row role/action label/callback and strengthened existing report/call-history tests to assert radio/button roles and click labels.
+- Source/test commit: `56135c7c94486bd343c964cfe31eaee13a1b87b3`.
+- **Verification pending:** Build #1661 / run `47778693987` failed before the build job created any steps (`steps=null`). No Gradle/compiler/Compose output is available. The new test source has not executed, and no device TalkBack acceptance is claimed.
