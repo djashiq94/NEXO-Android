@@ -2836,3 +2836,11 @@ No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest 
 - The CSV contains 113 tracked SQL-file rows plus one explicit live-only ledger row; the live ledger currently contains 112 records. Of the tracked files, 35 have exact version-and-name matches, 76 map by canonical migration name but have a version mismatch, and two tracked files have no live ledger row: `20261201120000_posts_foundation.sql` and the pending `20261207090000_nexo_friend_request_group_invitation_push.sql`.
 - The sole live-only ledger entry remains `20261202052806 / nexo_call_lifecycle_reliability`. This reconciles the inventory arithmetic (35 + 76 + 2 = 113 tracked files; 111 name-mapped files + one live-only record = 112 live records) without treating filename timestamps as authoritative migration history.
 - The CSV already represents these categories correctly; no speculative version repair, migration insertion/deletion, baseline change or production mutation was made. Trusted CLI/backup provenance and a reproducible local replay remain required before any DDL.
+
+
+## 8 December 2026 — Legacy feed forward-fix contract recheck
+
+- Re-read the live catalog definitions for `nexo_posts_get_feed(integer,integer)` and `nexo_posts_can_view_post(uuid)`. Both are STABLE SECURITY DEFINER functions with an empty `search_path`; both remain executable by authenticated and service_role, but not anon or PUBLIC.
+- The shared visibility helper returns a boolean and enforces active/non-deleted post and active author, profile-lock visibility, bidirectional blocks, public/friends/followers audience rules, and recursive visibility of a shared source post. Its authenticated EXECUTE grant is present, so the existing legacy feed can call it without changing its signature or return columns.
+- The live legacy feed still filters by audience visibility but omits this helper. This confirms the previously documented compatibility-preserving forward-fix shape; it does not authorize applying it before migration-history reconciliation and non-production two-account verification.
+- Read-only inspection only. No function definition, grant, production row or migration history was changed.
