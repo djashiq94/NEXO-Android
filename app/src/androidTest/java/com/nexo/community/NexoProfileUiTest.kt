@@ -23,6 +23,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
+import kotlinx.coroutines.CompletableDeferred
+import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -757,6 +759,109 @@ class NexoProfileUiTest {
         assertEquals("Play video", video.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
         video.performClick()
         composeRule.onNodeWithText("This media is temporarily unavailable.").assertIsDisplayed()
+    }
+
+    @Test
+    fun switchingAlbumsClearsPreviousPrivatePhotosBeforeLoadingNewAlbum() {
+        val albums = listOf(
+            NexoProfileAlbum(
+                albumId = "album-one",
+                ownerId = "owner-id",
+                title = "Album one",
+                visibility = "friends",
+                createdAt = "2026-12-01T10:00:00Z",
+                updatedAt = "2026-12-01T10:00:00Z",
+                itemCount = 1
+            ),
+            NexoProfileAlbum(
+                albumId = "album-two",
+                ownerId = "owner-id",
+                title = "Album two",
+                visibility = "friends",
+                createdAt = "2026-12-02T10:00:00Z",
+                updatedAt = "2026-12-02T10:00:00Z",
+                itemCount = 0
+            )
+        )
+        val oldPhoto = NexoProfileAlbumItem(
+            itemId = "old-item",
+            albumId = "album-one",
+            storageBucket = "nexo-profile-album-media",
+            storagePath = "owner/old-photo.jpg",
+            fileName = "old-photo.jpg",
+            mimeType = "image/jpeg",
+            fileSizeBytes = 1024L,
+            sortOrder = 0,
+            createdAt = "2026-12-01T10:01:00Z",
+            signedUrl = "https://example.invalid/old-photo.jpg"
+        )
+        val newPhoto = oldPhoto.copy(
+            itemId = "new-item",
+            albumId = "album-two",
+            storagePath = "owner/new-photo.jpg",
+            fileName = "new-photo.jpg",
+            createdAt = "2026-12-02T10:01:00Z",
+            signedUrl = "https://example.invalid/new-photo.jpg"
+        )
+        val secondAlbumGate = CompletableDeferred<Result<List<NexoProfileAlbumItem>>>()
+        val secondAlbumStarted = AtomicBoolean(false)
+        var secondAlbumAttempts = 0
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoProfileAlbumsScreen(
+                    memberUserId = "owner-id",
+                    isOwnProfile = true,
+                    loadAlbums = { Result.success(albums) },
+                    loadAlbumItems = { albumId ->
+                        when (albumId) {
+                            "album-one" -> Result.success(listOf(oldPhoto))
+                            "album-two" -> {
+                                secondAlbumAttempts++
+                                if (secondAlbumAttempts == 1) {
+                                    secondAlbumStarted.set(true)
+                                    secondAlbumGate.await()
+                                } else {
+                                    Result.success(listOf(newPhoto))
+                                }
+                            }
+                            else -> Result.success(emptyList())
+                        }
+                    }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Album one").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("1 photos · friends").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("old-photo.jpg").assertExists()
+
+        composeRule.onNodeWithContentDescription("Back to albums").performClick()
+        composeRule.onNodeWithText("Album two").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) { secondAlbumStarted.get() }
+
+        // The new album shows its own empty/loading state; the prior photo must
+        // not remain visible while the private item query is unresolved.
+        composeRule.onNodeWithText("0 photos · friends").assertIsDisplayed()
+        composeRule.onNodeWithText("Loading album photos…").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("old-photo.jpg").assertDoesNotExist()
+
+        secondAlbumGate.complete(
+            Result.failure(IllegalStateException("Album two is temporarily unavailable."))
+        )
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Album two is temporarily unavailable.").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("old-photo.jpg").assertDoesNotExist()
+        composeRule.onNodeWithText("No photos in this album").assertDoesNotExist()
+
+        composeRule.onNodeWithText("Try again").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("1 photos · friends").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("new-photo.jpg").assertExists()
+        composeRule.onNodeWithContentDescription("old-photo.jpg").assertDoesNotExist()
+        assertEquals(2, secondAlbumAttempts)
     }
 
     @Test

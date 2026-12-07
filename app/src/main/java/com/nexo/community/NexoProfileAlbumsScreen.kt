@@ -115,7 +115,13 @@ private suspend fun copyProfileAlbumPhotoToCache(
 fun NexoProfileAlbumsScreen(
     memberUserId: String,
     isOwnProfile: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    loadAlbums: suspend (String) -> Result<List<NexoProfileAlbum>> = { id ->
+        ProfileAlbumsRepository.loadAlbums(id)
+    },
+    loadAlbumItems: suspend (String) -> Result<List<NexoProfileAlbumItem>> = { albumId ->
+        ProfileAlbumsRepository.loadItems(albumId)
+    }
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -144,7 +150,7 @@ fun NexoProfileAlbumsScreen(
         isLoading = true
         loadErrorMessage = null
         try {
-            val result = ProfileAlbumsRepository.loadAlbums(memberUserId)
+            val result = loadAlbums(memberUserId)
             if (result.isSuccess) {
                 albums = result.getOrDefault(emptyList())
                 loadErrorMessage = null
@@ -162,10 +168,16 @@ fun NexoProfileAlbumsScreen(
         }
     }
 
-    suspend fun refreshItems(albumId: String) {
+    suspend fun refreshItems(albumId: String, clearBeforeLoad: Boolean = false) {
+        if (clearBeforeLoad) {
+            // Do not carry the previous album's private media into the newly
+            // selected album while its own authorized item list is loading.
+            albumItems = emptyList()
+            loadErrorMessage = null
+        }
         itemsLoading = true
         try {
-            val result = ProfileAlbumsRepository.loadItems(albumId)
+            val result = loadAlbumItems(albumId)
             if (result.isSuccess) {
                 albumItems = result.getOrDefault(emptyList())
                 loadErrorMessage = null
@@ -210,7 +222,12 @@ fun NexoProfileAlbumsScreen(
     LaunchedEffect(memberUserId) { refreshAlbums() }
     LaunchedEffect(selectedAlbumId) {
         val id = selectedAlbumId
-        if (id != null) refreshItems(id) else albumItems = emptyList()
+        if (id != null) {
+            refreshItems(id, clearBeforeLoad = true)
+        } else {
+            albumItems = emptyList()
+            itemsLoading = false
+        }
     }
 
     val photoPicker = rememberLauncherForActivityResult(
@@ -336,6 +353,10 @@ fun NexoProfileAlbumsScreen(
                         role = Role.Button
                     ) {
                         selectedAlbumId = album.albumId
+                        // Clear the previous selection immediately in this tap
+                        // handler, before the new LaunchedEffect starts its RPC.
+                        albumItems = emptyList()
+                        itemsLoading = true
                         statusMessage = null
                         loadErrorMessage = null
                         actionErrorMessage = null
@@ -383,6 +404,8 @@ fun NexoProfileAlbumsScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = {
                     selectedAlbumId = null
+                    albumItems = emptyList()
+                    itemsLoading = false
                     statusMessage = null
                     loadErrorMessage = null
                     actionErrorMessage = null

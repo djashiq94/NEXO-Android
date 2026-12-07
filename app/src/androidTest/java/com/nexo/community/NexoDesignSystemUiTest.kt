@@ -6,7 +6,6 @@ import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.ui.unit.dp
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.LaunchedEffect
@@ -29,13 +28,11 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.testTag
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.onNodeWithTag
@@ -49,56 +46,6 @@ import org.junit.runner.RunWith
 class NexoDesignSystemUiTest {
     @get:Rule
     val composeRule = createComposeRule()
-
-    @Test
-    fun textLinkExposesButtonRoleAndExplicitActionLabel() {
-        var opened = false
-
-        composeRule.setContent {
-            NexoTheme(darkMode = false) {
-                NexoTextLink(
-                    text = "View Terms & Conditions",
-                    actionLabel = "Open Terms & Conditions",
-                    onClick = { opened = true }
-                )
-            }
-        }
-
-        val link = composeRule.onNodeWithText("View Terms & Conditions")
-        link.assertIsDisplayed()
-        link.assertHasClickAction()
-        link.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
-        assertEquals(
-            "Open Terms & Conditions",
-            link.fetchSemanticsNode().config[SemanticsActions.OnClick].label
-        )
-        link.performClick()
-        assertTrue(opened)
-    }
-
-    @Test
-    fun settingsNavigationRowExposesLabeledButtonAction() {
-        var opened = false
-
-        composeRule.setContent {
-            NexoTheme(darkMode = false) {
-                NexoSettingsItem(
-                    icon = Icons.Default.Edit,
-                    title = "Privacy settings",
-                    description = "Manage who can see your profile.",
-                    onClick = { opened = true }
-                )
-            }
-        }
-
-        val action = composeRule.onNodeWithText("Privacy settings")
-        action.assertIsDisplayed()
-        action.assertHasClickAction()
-        action.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
-        assertEquals("Open Privacy settings", action.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
-        action.performClick()
-        assertTrue(opened)
-    }
 
     @Test
     fun avatarUsesInitialsWhenNoPrivatePhotoIsAvailable() {

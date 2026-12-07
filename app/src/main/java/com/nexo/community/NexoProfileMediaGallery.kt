@@ -31,7 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.ContentScale
@@ -236,20 +235,11 @@ fun NexoProfileMediaGallery(
                 horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 rowItems.forEach { item ->
-                    val openActionLabel = when (item.mediaType) {
-                        "image" -> "Open photo"
-                        "video" -> "Play video"
-                        else -> "Open media"
-                    }
                     Box(
                         modifier = Modifier.weight(1f).aspectRatio(1f)
                             .clip(RoundedCornerShape(10.dp))
                             .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .clickable(
-                                onClickLabel = openActionLabel,
-                                role = Role.Button,
-                                onClick = { openMedia(item) }
-                            )
+                            .clickable { openMedia(item) }
                     ) {
                         if (item.mediaType == "image" && !item.signedUrl.isNullOrBlank()) {
                             SubcomposeAsyncImage(
@@ -286,11 +276,7 @@ fun NexoProfileMediaGallery(
                         } else {
                             Icon(
                                 Icons.Default.PlayCircleOutline,
-                                contentDescription = when (item.mediaType) {
-                                    "image" -> "Photo preview unavailable"
-                                    "video" -> "Video preview unavailable"
-                                    else -> "Media preview unavailable"
-                                },
+                                contentDescription = "Video preview unavailable",
                                 modifier = Modifier.align(Alignment.Center).size(40.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )

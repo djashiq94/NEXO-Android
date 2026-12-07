@@ -1,14 +1,12 @@
 package com.nexo.community
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.material3.AlertDialog
@@ -49,7 +47,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.size
@@ -943,27 +940,6 @@ fun NexoTextButton(
         contentPadding = contentPadding,
         interactionSource = interactionSource,
         content = content
-    )
-}
-
-/** Underlined text link with an explicit accessible action label and button role. */
-@Composable
-fun NexoTextLink(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    actionLabel: String = "Open $text"
-) {
-    Text(
-        text = text,
-        modifier = modifier.clickable(
-            onClickLabel = actionLabel,
-            role = Role.Button,
-            onClick = onClick
-        ),
-        color = MaterialTheme.colorScheme.primary,
-        textDecoration = TextDecoration.Underline,
-        style = MaterialTheme.typography.bodyMedium
     )
 }
 

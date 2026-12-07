@@ -31,7 +31,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.semantics.Role
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -1043,17 +1042,17 @@ fun OtherUserProfileScreen(
                                         modifier = Modifier.fillMaxWidth().padding(vertical = 17.dp),
                                         horizontalArrangement = Arrangement.SpaceEvenly
                                     ) {
-                                        NexoProfileCount(
+                                        ProfileCount(
                                             value = member.friendsCount,
                                             label = "Friends",
                                             onClick = { openMemberRelationshipList("friends") }
                                         )
-                                        NexoProfileCount(
+                                        ProfileCount(
                                             value = member.followersCount,
                                             label = "Followers",
                                             onClick = { openMemberRelationshipList("followers") }
                                         )
-                                        NexoProfileCount(
+                                        ProfileCount(
                                             value = member.followingCount,
                                             label = "Following",
                                             onClick = { openMemberRelationshipList("following") }
@@ -1618,17 +1617,13 @@ internal fun NexoMemberProfilePrivacyGate(
 }
 
 @Composable
-internal fun NexoProfileCount(
+private fun ProfileCount(
     value: Long?,
     label: String,
     onClick: (() -> Unit)? = null
 ) {
     Column(
-        modifier = Modifier.clickable(
-            enabled = onClick != null,
-            onClickLabel = onClick?.let { "Open $label list" },
-            role = if (onClick != null) Role.Button else null
-        ) {
+        modifier = Modifier.clickable(enabled = onClick != null) {
             onClick?.invoke()
         },
         horizontalAlignment = Alignment.CenterHorizontally

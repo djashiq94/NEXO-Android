@@ -24,7 +24,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -157,7 +156,7 @@ fun SettingsScreen(
         }
 
         SettingsSection(title = "Calling diagnostics") {
-            NexoSettingsItem(
+            SettingsItem(
                 icon = Icons.Default.BugReport,
                 title = "RealtimeKit diagnostics",
                 description = "View app actions, database activity, realtime events, errors and calling diagnostics.",
@@ -177,13 +176,13 @@ fun SettingsScreen(
         NexoDeviceSecuritySection()
 
         SettingsSection(title = "Account") {
-            NexoSettingsItem(
+            SettingsItem(
                 icon = Icons.Default.Person,
                 title = "Account information",
                 description = "Edit your profile information and photos.",
                 onClick = onOpenAccountInformation
             )
-            NexoSettingsItem(
+            SettingsItem(
                 icon = Icons.Default.People,
                 title = "Switch accounts",
                 description = "Add another account or switch between saved accounts on this device.",
@@ -192,14 +191,14 @@ fun SettingsScreen(
         }
 
         SettingsSection(title = "Privacy & Security") {
-            NexoSettingsItem(
+            SettingsItem(
                 icon = Icons.Default.Security,
                 title = "Privacy settings",
                 description = "Manage your privacy preferences.",
                 onClick = onOpenPrivacySettings
             )
 
-            NexoSettingsItem(
+            SettingsItem(
                 icon = Icons.Default.PhonelinkSetup,
                 title = "Device permissions",
                 description = "Manage NEXO permissions in Android settings.",
@@ -214,13 +213,13 @@ fun SettingsScreen(
 
         if (canModerateComments) {
             SettingsSection(title = "Administration") {
-                NexoSettingsItem(
+                SettingsItem(
                     icon = Icons.Default.Security,
                     title = "Comment moderation",
                     description = "Review reports submitted about comments.",
                     onClick = { showCommentModeration = true }
                 )
-                NexoSettingsItem(
+                SettingsItem(
                     icon = Icons.Default.Report,
                     title = "Content moderation",
                     description = "Review reports about posts and attached media, including videos and Reels.",
@@ -230,7 +229,7 @@ fun SettingsScreen(
         }
 
         SettingsSection(title = "Legal & Privacy") {
-            NexoSettingsItem(
+            SettingsItem(
                 icon = Icons.Default.Description,
                 title = "Terms & Conditions",
                 description = "Read the NEXO Terms & Conditions.",
@@ -239,7 +238,7 @@ fun SettingsScreen(
 
             NexoDivider()
 
-            NexoSettingsItem(
+            SettingsItem(
                 icon = Icons.Default.PrivacyTip,
                 title = "Privacy Policy",
                 description = "Learn how NEXO handles your information.",
@@ -248,7 +247,7 @@ fun SettingsScreen(
         }
 
         SettingsSection(title = "About NEXO") {
-            NexoSettingsItem(
+            SettingsItem(
                 icon = Icons.Default.Info,
                 title = "About NEXO",
                 description = "Your World. Your People.",
@@ -264,7 +263,7 @@ fun SettingsScreen(
         }
 
         SettingsSection(title = "Account Actions") {
-            NexoSettingsItem(
+            SettingsItem(
                 icon = Icons.Default.Logout,
                 title = "Log out",
                 description = "Sign out of your NEXO account on this device.",
@@ -1051,7 +1050,7 @@ private fun SettingsSection(
 }
 
 @Composable
-internal fun NexoSettingsItem(
+private fun SettingsItem(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
     description: String,
@@ -1060,11 +1059,7 @@ internal fun NexoSettingsItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(
-                onClickLabel = "Open $title",
-                role = Role.Button,
-                onClick = onClick
-            )
+            .clickable(onClick = onClick)
             .padding(vertical = NexoSpacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1091,7 +1086,7 @@ internal fun NexoSettingsItem(
 
         Icon(
             Icons.Default.ChevronRight,
-            contentDescription = null
+            contentDescription = "Open"
         )
     }
 }
