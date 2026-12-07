@@ -457,7 +457,7 @@ fun NexoProfileFeaturedSection(
                     if (featuredItems.size >= 6) {
                         Text("You have reached the six-item limit.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    actionErrorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    actionErrorMessage?.let { NexoInlineError(it) }
                 }
             },
             confirmButton = {
