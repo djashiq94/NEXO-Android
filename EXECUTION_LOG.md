@@ -2070,3 +2070,9 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - Added NexoTextLink with a fixed action label and Button role for signup Terms & Conditions and Privacy Policy links. Converted message-request report reasons to a single selectable Role.RadioButton with a non-clickable RadioButton child; preserved the submission lock and selected value. Added Compose coverage for the legal link and report-reason role.
 - Source commits: profile media `7f2aba04558e432022bd5953062814e7a921700a`; Settings/profile count `4c31ad7ea2e990c6cab5907d57d374bb3177040e`; signup link/report-choice accessibility `cdefa49b3c79f7014c3cbc7aeb4f2eef5994aa2e`.
 - **Verification pending:** Compose/JVM test source is committed, but GitHub Actions currently fails before build steps are created; no Gradle execution or physical-device TalkBack acceptance is claimed.
+
+## 7 December 2026 — Accessibility audit follow-up and build status
+
+- Static source audit confirms the inspected profile album cards, Featured cards, Story-strip tiles, Reels creator actions and Chat attachment/album/message gestures already expose action labels and/or roles. Remaining unlabelled high-value controls were updated in the recent accessibility commits; full-screen TalkBack/focus traversal remains a device acceptance item.
+- GitHub Actions Build #1643 / run 47773936207 for source cdefa49b3c79f7014c3cbc7aeb4f2eef5994aa2e failed before any workflow step was created (`steps=null`). Builds #1641 and #1642 for the preceding accessibility commits ended the same way. The workflow log endpoint does not provide a compiler/test log, so this is not evidence of source failure and no test result is claimed.
+- The owner-reported successful Codespaces build is still for an earlier source snapshot. All current-main JVM/Compose tests and APK build remain pending; no device TalkBack, profile-media, signup or Messenger reporting acceptance is claimed.
