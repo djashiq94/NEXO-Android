@@ -2096,3 +2096,10 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - Added `storyPublishFailureIsAnnouncedAndCanBeRetriedWithoutLosingDraft`: first Story submit fails, the message is visible and exposes `LiveRegionMode.Polite`, the caption remains present, and the second submit succeeds and dismisses the dialog.
 - Source/test/docs commits: error-label consistency `c93740293b6dafbea436480711885fa4afe1d88c`; duplicate import cleanup `4c1394446672229c49a6bf91ec336e4801d5afe2`.
 - **Verification pending:** Build #1651 / run `47776061144` failed before any workflow step was created (`steps=null`). No Gradle/compiler/Compose output is available. The latest owner-reported successful Codespaces build predates these changes; run `./gradlew :app:testDebugUnitTest :app:assembleDebug` on current `main`. No live media publish or device TalkBack acceptance is claimed.
+
+## 7 December 2026 — Home feed dialog error announcement consistency
+
+- Updated the Home feed's Share to your feed (repost), Share post to conversation, Edit post and Comments dialogs to use `NexoInlineError` for their existing request/read errors. Comment initial-load, older-page, edit, add/refresh and delete errors continue to use the existing `commentsError` recovery behavior, but now receive the common polite live-region announcement.
+- Existing repost/share/edit/comment callbacks, retry/same-cursor behavior, dialog visibility, audience settings and mutation guards were left unchanged. No repository or backend contract changed.
+- Source commit: `d4008c055c09bdb03614653f7270eea0e85019aa`.
+- **Verification pending:** Build #1652 / run `47776229953` failed before the build job created any steps (`steps=null`). No Gradle/compiler/test output is available. The latest owner-reported successful Codespaces build predates these changes; run `./gradlew :app:testDebugUnitTest :app:assembleDebug` on current `main`. No device TalkBack acceptance is claimed.
