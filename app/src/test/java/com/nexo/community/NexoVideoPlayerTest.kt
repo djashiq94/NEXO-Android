@@ -1,7 +1,9 @@
 package com.nexo.community
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NexoVideoPlayerTest {
@@ -21,6 +23,34 @@ class NexoVideoPlayerTest {
     @Test
     fun keepsMinutesUnboundedForLongVideos() {
         assertEquals("61:01", formatNexoVideoTime(3_661_000L))
+    }
+
+    @Test
+    fun posterThumbnailLoadsOnlyWhenTileIntersectsViewport() {
+        assertTrue(
+            isNexoVideoPosterVisibleInViewport(
+                left = 10f, top = 20f, right = 110f, bottom = 120f,
+                viewportWidth = 400f, viewportHeight = 800f
+            )
+        )
+        assertTrue(
+            isNexoVideoPosterVisibleInViewport(
+                left = -40f, top = 760f, right = 40f, bottom = 840f,
+                viewportWidth = 400f, viewportHeight = 800f
+            )
+        )
+        assertFalse(
+            isNexoVideoPosterVisibleInViewport(
+                left = 10f, top = 810f, right = 110f, bottom = 900f,
+                viewportWidth = 400f, viewportHeight = 800f
+            )
+        )
+        assertFalse(
+            isNexoVideoPosterVisibleInViewport(
+                left = 10f, top = 20f, right = 110f, bottom = 120f,
+                viewportWidth = 0f, viewportHeight = 800f
+            )
+        )
     }
 
     @Test
