@@ -1,11 +1,17 @@
 package com.nexo.community
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.LaunchedEffect
@@ -14,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -21,12 +28,15 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -43,6 +53,56 @@ import org.junit.runner.RunWith
 class NexoDesignSystemUiTest {
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    fun sharedActionControlsFollowForwardAndReverseKeyboardFocusOrder() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    NexoTextActionButton(
+                        text = "First action",
+                        onClick = {}
+                    )
+                    NexoSettingsItem(
+                        icon = Icons.Default.Edit,
+                        title = "Privacy settings",
+                        description = "Manage who can see your profile.",
+                        onClick = {}
+                    )
+                    NexoPrimaryButton(
+                        text = "Third action",
+                        onClick = {}
+                    )
+                }
+            }
+        }
+
+        val first = composeRule.onNodeWithText("First action")
+        val settings = composeRule.onNodeWithText("Privacy settings")
+        val third = composeRule.onNodeWithText("Third action")
+
+        first.performClick()
+        first.assertIsFocused()
+        first.performKeyInput { pressKey(Key.Tab) }
+        settings.assertIsFocused()
+        settings.assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+        )
+        assertEquals(
+            "Open Privacy settings",
+            settings.fetchSemanticsNode().config[SemanticsActions.OnClick].label
+        )
+
+        settings.performKeyInput { pressKey(Key.Tab) }
+        third.assertIsFocused()
+        third.performKeyInput {
+            withKeyDown(Key.ShiftLeft) { pressKey(Key.Tab) }
+        }
+        settings.assertIsFocused()
+    }
 
     @Test
     fun avatarUsesInitialsWhenNoPrivatePhotoIsAvailable() {
