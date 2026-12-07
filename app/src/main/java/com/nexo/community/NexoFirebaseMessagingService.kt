@@ -118,6 +118,12 @@ class NexoFirebaseMessagingService : FirebaseMessagingService() {
         val launchIntent =
             packageManager.getLaunchIntentForPackage(packageName)?.apply {
                 addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                notificationId?.let { id ->
+                    // PendingIntent identity ignores extras; use a stable action as
+                    // well as the request code so distinct notification rows cannot
+                    // accidentally share the same hashCode-based PendingIntent.
+                    action = "$packageName.PUSH_NOTIFICATION.$id"
+                }
                 conversationId?.let { putExtra("conversation_id", it) }
                 eventType?.let { putExtra("event_type", it) }
                 eventId?.let { putExtra("event_id", it) }
@@ -181,7 +187,7 @@ class NexoFirebaseMessagingService : FirebaseMessagingService() {
         }
         NexoDiagnostics.record(
             "push_display_requested",
-            "event_type=${eventType ?: "unknown"}; notification_id_present=${!notificationId.isNullOrBlank()}"
+            "event_type=${eventType ?: "unknown"}; notification_id_present=${!notificationId.isNullOrBlank()}; stable_notification_tag_used=${notificationTag != null}"
         )
     }
 }
