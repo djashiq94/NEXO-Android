@@ -29,6 +29,11 @@ internal fun removeExpectedTimeoutIfCurrent(
     }
 }
 
+internal const val NEXO_DEBUGGABLE_APPLICATION_FLAG = 0x00000002
+
+internal fun isNexoDebuggableBuild(applicationFlags: Int): Boolean =
+    applicationFlags and NEXO_DEBUGGABLE_APPLICATION_FLAG != 0
+
 object NexoDiagnostics {
     private const val TAG = "NEXO_DIAGNOSTICS"
     private const val PREFS = "nexo_diagnostics"
@@ -115,6 +120,45 @@ object NexoDiagnostics {
 
     fun attachContext(context: Context) {
         appContext = context.applicationContext
+    }
+
+    /**
+     * Records one explicit, non-fatal Crashlytics verification event.
+     *
+     * This is deliberately restricted to debuggable builds and does not force
+     * a process crash, enable collection, or attach account/user content.
+     * Crashlytics uploads non-fatal reports on a subsequent app launch.
+     */
+    fun queueCrashlyticsVerificationReport(): Boolean {
+        val context = appContext
+        if (context == null || !isNexoDebuggableBuild(context.applicationInfo.flags)) {
+            record("crashlytics_verification_blocked", "reason=debug_build_required")
+            return false
+        }
+
+        return try {
+            val crashlytics = FirebaseCrashlytics.getInstance()
+            crashlytics.setCustomKey("nexo_report_type", "debug_verification")
+            crashlytics.setCustomKey("nexo_build_type", "debug")
+            crashlytics.setCustomKey("nexo_app_version", appVersion.take(80))
+            crashlytics.log("NEXO Crashlytics debug verification: non-fatal test report.")
+            crashlytics.recordException(
+                IllegalStateException("NEXO Crashlytics verification test (debug build).")
+            )
+            record(
+                "crashlytics_verification_report_queued",
+                "build_type=debug; report_type=non_fatal; user_data_attached=false"
+            )
+            true
+        } catch (error: Exception) {
+            // Avoid recursively reporting a Crashlytics SDK failure back to the
+            // same SDK. Keep only a safe local diagnostic marker.
+            record(
+                "crashlytics_verification_sdk_error",
+                "exception_type=" + (error.javaClass.simpleName.ifBlank { "Unknown" })
+            )
+            false
+        }
     }
 
     fun beginAction(screen: String, control: String, detail: String = ""): String {
