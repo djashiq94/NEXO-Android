@@ -38,6 +38,15 @@ internal fun isNexoDebuggableBuild(applicationFlags: Int): Boolean =
 internal fun shouldReportNexoCrashlyticsNonFatal(error: Throwable?): Boolean =
     error != null
 
+/** Keeps provider SDK error details out of logcat and Crashlytics payloads. */
+internal fun buildNexoCallSdkFailureDetail(stage: String): String {
+    val safeStage = when (stage) {
+        "initialization", "room_join" -> stage
+        else -> "unknown"
+    }
+    return "stage=$safeStage; provider_error_details=omitted"
+}
+
 /** Produces a fixed, allowlisted call-failure label without exception messages or request data. */
 internal fun buildNexoCallLaunchFailureDetail(
     callType: String,
