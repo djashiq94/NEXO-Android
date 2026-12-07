@@ -132,31 +132,15 @@ internal fun NexoReelDeleteDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = { if (!isDeleting) onDismiss() },
-        title = { Text("Delete Reel?") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)) {
-                Text("This permanently deletes the Reel post and its video from the feed and profile. This can't be undone.")
-                if (errorMessage != null) {
-                    Text(errorMessage, color = androidx.compose.material3.MaterialTheme.colorScheme.error)
-                }
-            }
-        },
-        confirmButton = {
-            NexoPrimaryButton(
-                text = if (isDeleting) "Deleting…" else "Delete Reel",
-                loading = isDeleting,
-                enabled = !isDeleting,
-                containerColor = androidx.compose.material3.MaterialTheme.colorScheme.error,
-                contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onError,
-                onClick = onConfirm
-            )
-        },
-        dismissButton = {
-            NexoTextButton(onClick = onDismiss, enabled = !isDeleting) {
-                Text("Cancel")
-            }
-        }
+    NexoConfirmationDialog(
+        visible = true,
+        onDismiss = onDismiss,
+        title = "Delete Reel?",
+        message = "This permanently deletes the Reel post and its video from the feed and profile. This can't be undone.",
+        onConfirm = onConfirm,
+        confirmLabel = if (isDeleting) "Deleting…" else "Delete Reel",
+        destructive = true,
+        loading = isDeleting,
+        errorMessage = errorMessage
     )
 }
