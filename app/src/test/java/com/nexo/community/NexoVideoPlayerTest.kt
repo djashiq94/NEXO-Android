@@ -112,9 +112,24 @@ class NexoVideoPlayerTest {
         )
 
         assertEquals(
-            "phase=frameextractsecret; source_scheme=unknown; error_type=IllegalStateException",
+            "phase=unknown; source_scheme=unknown; error_type=IllegalStateException",
             detail
         )
         assertFalse(detail.contains("secret"))
+    }
+
+    @Test
+    fun unrecognizedVideoDiagnosticExceptionTypeIsNotCopiedIntoDetail() {
+        val detail = buildNexoVideoDiagnosticDetail(
+            phase = "frame_extract",
+            source = "content://media/private/video",
+            errorType = "com.example.SecretException"
+        )
+
+        assertEquals(
+            "phase=frame_extract; source_scheme=content; error_type=OtherException",
+            detail
+        )
+        assertFalse(detail.contains("Secret"))
     }
 }

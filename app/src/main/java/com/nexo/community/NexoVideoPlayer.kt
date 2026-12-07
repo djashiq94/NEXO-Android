@@ -73,24 +73,40 @@ import kotlinx.coroutines.sync.withPermit
 private const val NEXO_VIDEO_THUMBNAIL_MAX_EDGE = 720
 private const val NEXO_VIDEO_THUMBNAIL_CACHE_SIZE_BYTES = 12 * 1024 * 1024
 
-/** Returns allowlisted metadata only; never includes a media URL, path or query parameter. */
+/** Diagnostic values are mapped to fixed allowlists; raw caller metadata is never copied. */
 internal fun buildNexoVideoDiagnosticDetail(
     phase: String,
     source: String,
     errorType: String
 ): String {
-    fun safeTag(value: String): String =
-        value.filter { it.isLetterOrDigit() || it == '_' || it == '-' }
-            .take(40)
-            .ifBlank { "unknown" }
+    val safePhase = phase.takeIf {
+        it == "retriever_create" || it == "frame_extract"
+    } ?: "unknown"
 
-    val scheme = Regex("""^([A-Za-z][A-Za-z0-9+.-]{0,15}):""")
+    val sourceScheme = Regex("""^([A-Za-z][A-Za-z0-9+.-]{0,15}):""")
         .find(source)
         ?.groupValues
         ?.getOrNull(1)
         ?.lowercase()
+        ?.takeIf {
+            it == "https" ||
+                it == "http" ||
+                it == "content" ||
+                it == "file" ||
+                it == "android.resource"
+        }
         ?: "unknown"
-    return "phase=${safeTag(phase)}; source_scheme=$scheme; error_type=${safeTag(errorType.substringAfterLast('.'))}"
+
+    val simpleErrorType = errorType.substringAfterLast('.')
+    val safeErrorType = simpleErrorType.takeIf {
+        it == "IOException" ||
+            it == "IllegalStateException" ||
+            it == "IllegalArgumentException" ||
+            it == "SecurityException" ||
+            it == "RuntimeException"
+    } ?: "OtherException"
+
+    return "phase=$safePhase; source_scheme=$sourceScheme; error_type=$safeErrorType"
 }
 
 private val nexoVideoThumbnailFailureLock = Any()
