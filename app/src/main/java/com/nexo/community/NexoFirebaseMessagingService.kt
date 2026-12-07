@@ -144,6 +144,7 @@ class NexoFirebaseMessagingService : FirebaseMessagingService() {
                 .setStyle(
                     android.app.Notification.BigTextStyle().bigText(body)
                 )
+                .setOnlyAlertOnce(true)
                 .setAutoCancel(true)
                 .apply {
                     if (pendingIntent != null) {
@@ -157,6 +158,7 @@ class NexoFirebaseMessagingService : FirebaseMessagingService() {
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setContentTitle(title)
                 .setContentText(body)
+                .setOnlyAlertOnce(true)
                 .setAutoCancel(true)
                 .apply {
                     if (pendingIntent != null) {
@@ -166,10 +168,17 @@ class NexoFirebaseMessagingService : FirebaseMessagingService() {
                 .build()
         }
 
-        manager.notify(
-            (System.currentTimeMillis() % Int.MAX_VALUE).toInt(),
-            notification
-        )
+        val notificationTag = nexoPushNotificationTag(notificationId)
+        if (notificationTag != null) {
+            // The server groups notification events into a stable member_notifications
+            // row. Reuse its ID so a later push replaces the existing shade entry.
+            manager.notify(notificationTag, 0, notification)
+        } else {
+            manager.notify(
+                (System.currentTimeMillis() % Int.MAX_VALUE).toInt(),
+                notification
+            )
+        }
         NexoDiagnostics.record(
             "push_display_requested",
             "event_type=${eventType ?: "unknown"}; notification_id_present=${!notificationId.isNullOrBlank()}"
