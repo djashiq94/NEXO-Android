@@ -482,11 +482,7 @@ fun DiscoverScreen(
         Spacer(modifier = Modifier.height(NexoSpacing.sm))
 
         errorMessage?.let {
-            Text(
-                text = it,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium
-            )
+            NexoInlineError(it, modifier = Modifier.fillMaxWidth())
             Spacer(modifier = Modifier.height(NexoSpacing.xs))
         }
 
