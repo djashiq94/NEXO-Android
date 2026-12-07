@@ -2551,3 +2551,15 @@ No permissions, schemas, functions, RLS policies or Auth settings were modified.
 - [ ] Confirm debug non-fatal report appears in the Firebase Crashlytics dashboard after app relaunch.
 
 No Firebase project settings, Crashlytics collection settings, Edge Functions or production services were changed.
+
+
+## 7 December 2026 — Milestone 0 current checkpoint after Crashlytics source fix
+
+- Latest application-source commit is `89b5394e44fdaaba746ec628ef261f38b87dd607` (call-launch safe detail formatter integration). Associated helper and JVM test commits are `16604608f44831485835267f416c9bc3e1f14a81` and `37232279f567b15902e5cecc9ec431e11e642c99`.
+- Latest repository HEAD after documentation-only updates: `b1ea0d320421516417a9d876a7b52c918ffdc0d5`.
+- Latest Actions run: Build #1686 / `47802044825`, for source commit `89b5394e44fdaaba746ec628ef261f38b87dd607`. Its job ID `146570306460` was directly queried; `steps=[]`. The prior three runs #1683–#1685 were also directly queried and each had an empty step list. No test or build command ran.
+- The call-launch exception is now sent only through `CallDiagnostics.record` and the tested-in-source `buildNexoCallLaunchFailureDetail` allowlist. A raw message containing URL/access-token/message-like text is used by the new JVM test to assert that the diagnostic output includes only call type and exception class. The JVM test has not executed.
+- Crashlytics source configuration is present and the project/package match `nexo-community-e94ab` / `com.nexo.community`; the call-launch privacy bypass was fixed in source. Firebase Dashboard ingestion is still unverified and must remain unchecked until a current debug APK queues the report and a subsequent online launch produces the matching non-fatal issue.
+- No source edits have been made after the above Crashlytics integration commit; subsequent current-main changes were documentation-only.
+
+**M0 remains IN PROGRESS.** The next external execution dependencies remain: a working current-main Android build runner, a linked Supabase CLI workspace for migration reconciliation, and a separate disposable Supabase project/accounts for live Deno integration. No paid project/branch was created; no live Edge Function was deployed; no production DDL/Auth/Storage/grant change was applied.
