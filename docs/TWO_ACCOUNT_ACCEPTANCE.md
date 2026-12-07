@@ -38,7 +38,7 @@ Without the project-ref and mutation-approval secrets, both live suites are igno
 
 **Important:** These must be two separate, verified, active, non-production test users dedicated to this suite—not personal or production accounts. The suite deliberately resets the friendship, follow, block and restriction relationship between the two users, creates a direct conversation if one does not exist, and deletes test messages for both participants during cleanup. Do not configure ordinary users as test accounts.
 
-The automated suite checks friend request/acceptance from both account views, follow state, direct-message delivery, a message reaction, reply linkage, edit synchronization, delete-for-everyone visibility, disappearing-message expiry scheduling, block enforcement and restricted-message enforcement. It does not verify push-notification delivery, group-chat behavior or Android UI/device behavior; retain the corresponding manual checks below.
+The automated suite checks friend request/acceptance from both account views, follow state, direct-message delivery, a message reaction, reply linkage, edit synchronization, delete-for-everyone visibility, disappearing-message expiry scheduling, block enforcement, restricted-message enforcement, profile-lock/block visibility through the legacy `nexo_posts_get_feed` RPC, and cleanup. The legacy RPC regression is expected to fail against the current live definition until its visibility helper is added or authenticated access is retired through a reviewed migration. The suite does not verify push-notification delivery, group-chat behavior or Android UI/device behavior; retain the corresponding manual checks below.
 
 ## 2. Build and app-shell sanity
 
