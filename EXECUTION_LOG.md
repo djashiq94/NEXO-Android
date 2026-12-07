@@ -2828,3 +2828,11 @@ No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest 
 - Rechecked `public.nexo_registration_check_limits`: columns are `ip_hash` (primary key), `window_started_at` (default `now()`), and `request_count` (default 0); RLS is enabled with no policies and no direct `anon`/`authenticated` table privileges. The only index is the primary key on `ip_hash`.
 - Current row count is 2; both rows are older than seven days and both windows expired more than one minute ago. Oldest window: `2026-11-28 09:18:15.003261+00`; newest: `2026-11-28 10:40:36.876669+00`. No registration cleanup job was found in `cron.job`. The RPC does not remove expired hashes, so the table can grow with unique IPs.
 - Updated `docs/EDGE_FUNCTION_SOURCE_AUDIT.md` with this exact live evidence (commit `f0496c59e259c3fe2dde846559394440aa944ae0`). No production rows were deleted, no cron job or migration was added, and no function was deployed. A bounded cleanup remains gated on trusted migration-history reconciliation and isolated testing.
+
+
+## 8 December 2026 — Migration reconciliation inventory revalidation
+
+- Re-read the current tracked `docs/MIGRATION_RECONCILIATION.csv` and independently compared its canonical migration names against the live Supabase migration listing.
+- The CSV contains 113 tracked SQL-file rows plus one explicit live-only ledger row; the live ledger currently contains 112 records. Of the tracked files, 35 have exact version-and-name matches, 76 map by canonical migration name but have a version mismatch, and two tracked files have no live ledger row: `20261201120000_posts_foundation.sql` and the pending `20261207090000_nexo_friend_request_group_invitation_push.sql`.
+- The sole live-only ledger entry remains `20261202052806 / nexo_call_lifecycle_reliability`. This reconciles the inventory arithmetic (35 + 76 + 2 = 113 tracked files; 111 name-mapped files + one live-only record = 112 live records) without treating filename timestamps as authoritative migration history.
+- The CSV already represents these categories correctly; no speculative version repair, migration insertion/deletion, baseline change or production mutation was made. Trusted CLI/backup provenance and a reproducible local replay remain required before any DDL.
