@@ -1,8 +1,5 @@
 package com.nexo.community
 
-import android.media.MediaPlayer
-import android.net.Uri
-import android.widget.VideoView
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,14 +30,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -53,10 +48,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -781,60 +772,16 @@ private fun NexoShortVideoPlayer(
     onReady: () -> Unit,
     onError: () -> Unit
 ) {
-    val lifecycleOwner = LocalLifecycleOwner.current
-    val activeState by rememberUpdatedState(isActive)
-    val pausedState by rememberUpdatedState(isPaused)
-    val mutedState by rememberUpdatedState(isMuted)
-    var videoView by remember(url) { mutableStateOf<VideoView?>(null) }
-    var mediaPlayer by remember(url) { mutableStateOf<MediaPlayer?>(null) }
-
-    DisposableEffect(lifecycleOwner, url) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_STOP, Lifecycle.Event.ON_PAUSE -> videoView?.pause()
-                Lifecycle.Event.ON_RESUME -> {
-                    if (activeState && !pausedState) videoView?.start()
-                }
-                else -> Unit
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-            videoView?.stopPlayback()
-            videoView = null
-            mediaPlayer = null
-        }
-    }
-
-    AndroidView(
+    NexoVideoPlayer(
+        url = url,
         modifier = Modifier.fillMaxSize(),
-        factory = { context ->
-            VideoView(context).apply {
-                setBackgroundColor(android.graphics.Color.BLACK)
-                setOnPreparedListener { player ->
-                    mediaPlayer = player
-                    player.isLooping = true
-                    player.setVolume(if (mutedState) 0f else 1f, if (mutedState) 0f else 1f)
-                    onReady()
-                    if (activeState && !pausedState) start()
-                }
-                setOnErrorListener { _, _, _ ->
-                    onError()
-                    true
-                }
-                setVideoURI(Uri.parse(url))
-                videoView = this
-            }
-        },
-        update = { view ->
-            mediaPlayer?.setVolume(if (mutedState) 0f else 1f, if (mutedState) 0f else 1f)
-            if (activeState && !pausedState && mediaPlayer != null && !view.isPlaying) {
-                view.start()
-            } else if ((!activeState || pausedState) && view.isPlaying) {
-                view.pause()
-            }
-        }
+        shouldPlay = isActive && !isPaused,
+        repeat = true,
+        muted = isMuted,
+        showControls = false,
+        contentScale = ContentScale.Crop,
+        onFirstFrame = onReady,
+        onError = { onError() }
     )
 }
 
