@@ -2078,3 +2078,12 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - Added `groupCreationFailureIsShownInsideDialogAndCanBeRetried`: the first create request fails, the error remains visible with the dialog open, and the second submission succeeds and closes the dialog.
 - Source/test commit: `684e8e81e728b5f37e4f6cc83d890e5dab634c71`.
 - **Verification pending:** Build #1648 / run `47775423126` failed before any workflow step was created (`steps=null`). No Gradle/compiler/Compose output is available. The latest owner-reported Codespaces success predates these changes; run `./gradlew :app:testDebugUnitTest :app:assembleDebug` on current `main`. No live group creation or device acceptance is claimed.
+
+## 7 December 2026 — Channel creation dialog error recovery
+
+- Added default-preserving injectable channel discovery and creation actions to `ChannelsScreen` for deterministic UI tests. Production defaults remain `ChannelRepository.discover` and `ChannelRepository.create`.
+- Routed channel creation failures into `createError` inside the open Create a public channel dialog, rendered through `NexoInlineError` so assistive technologies receive the polite live-region announcement. The parent discovery/leave/follow error state is not used for the modal request failure.
+- Preserved the channel name and description after a failed create. Editing either field clears the stale request error, and Create channel remains available for retry. Successful retry closes the dialog, refreshes discovery and opens the created channel with its trimmed title.
+- Added `channelCreationFailureIsShownInsideDialogAndCanBeRetried`, which verifies the first request error appears inside the still-open dialog and the second submission routes to the new channel.
+- Source/test commit: `e41a75d76b027d1c54d3851dd8c7a4d565f2eb99`.
+- **Verification pending:** Build #1649 / run `47775639464` failed before the build job created any steps (`steps=null`). No Gradle/compiler/Compose output is available. The latest owner-reported successful Codespaces build predates this work; run `./gradlew :app:testDebugUnitTest :app:assembleDebug` on current `main`. No live channel creation or device acceptance is claimed.
