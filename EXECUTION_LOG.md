@@ -2125,3 +2125,16 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - Earlier same-session commits converted Settings logout/quiet-hours/update/announcement failures; Messaging Privacy audience/read-receipt errors; MFA factor/challenge/device errors; Discover member-action errors; Home feed/story/media errors; Contact QR action errors; and profile timeline/Featured errors. These edits only standardize announcement semantics; the underlying callbacks, authorization, retries and success states remain unchanged.
 - Source commits: Settings/Messaging Privacy/MFA `e02990b3b4d3d64d3d5be04a84133b8a23253d63`; feed/story/profile/QR `d86244bd8d0776ed9678ba826c6df3ed188eccdd`; Discover `a6b014724b41144dcd6ec3a8f8b8b175db656de7`; Group/Channel/Profile/Notifications `aaf182ae87f506a03708d69114ac42e4e65093c`.
 - **Verification pending:** Build #1656 / run `47776956089` failed before any workflow step was created (`steps=null`). No Gradle/compiler/test output is available. No tests were added in this source-only pass; existing test inventory remains at least 119 methods (delta-based). The last owner-reported successful Codespaces build predates these changes; run `./gradlew :app:testDebugUnitTest :app:assembleDebug` on current `main`. No physical-device TalkBack acceptance is claimed.
+
+## 7 December 2026 — Shared inline-error presentation and profile/chat announcements
+
+- Extended `NexoInlineError` with optional `color` and `textAlign` parameters (defaults preserve existing call sites), while retaining `LiveRegionMode.Polite` and the existing body-small type scale.
+- Updated the signed-in owner's initial profile-load error card to use the shared error semantics while preserving its `onErrorContainer` colour, centered alignment, error-container surface and existing Try again button.
+- Updated Chat's "No app is available to open this image" state to use the shared live-region error.
+- Added a Compose regression proving a custom-surface colour/alignment NexoInlineError remains visible and exposes the polite live-region semantic.
+- Source/test commit: `49b1d16e50ea37b30715f99a1cff9d704a507664`.
+
+### Test source maintenance
+- Removed three duplicate imports from `NexoDesignSystemUiTest.kt` in `a1c8a06dedcb985aaebb392f56d238676e91311c`. No test logic changed.
+- Test-source inventory is at least 120 methods across 15 classes (39 Compose, 81 JVM) by known delta from the previous 103-method baseline; this is not a fresh per-file recount.
+- **Verification pending:** Build #1658 / run `47777327810` failed before the build job created any steps (`steps=null`). No Gradle/compiler/Compose output is available. The last owner-reported successful Codespaces build predates these changes; run `./gradlew :app:testDebugUnitTest :app:assembleDebug` on current `main`. No device, TalkBack or Firebase Console receipt is claimed.
