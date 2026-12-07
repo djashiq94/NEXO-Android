@@ -30,6 +30,23 @@ The current workflow uses `ubuntu-latest` and retains `workflow_dispatch`. Do no
 4. Check [GitHub Status](https://www.githubstatus.com/) for Actions incidents at the exact UTC failure time. A current green status does not prove that a particular account or repository is permitted to start a job.
 5. If billing/usage and Actions policy look normal and GitHub still rejects the job before runner assignment, contact [GitHub Support](https://support.github.com/contact) and include the repository name, run IDs, job IDs, UTC timestamps and the `runner_id=0` / zero-step evidence. Do not include secrets or credentials.
 
+## Fresh runner check — 7 December 2026
+
+The same pre-runner failure recurred after the Milestone 0 integration-test safety changes. The following consecutive push-triggered builds all completed as `failure` before any workflow steps:
+
+| Build | Run ID | Head commit | Result |
+|---|---:|---|---|
+| #1670 | 47795615385 | `e9945b2917b88405494de162e68503431b2be97f` | No steps |
+| #1671 | 47795622380 | `4d0373facaf6e5140b4010c30e335cdc7abb27b0` | No steps |
+| #1672 | 47795644094 | `c8751c4fd33bafcbaf1446cbab17f92753acfff8` | No steps |
+| #1673 | 47795670488 | `20dd899157ca462161ec287cb9ed7dae04b3c716` | No steps |
+| #1674 | 47795980015 | `da0440b435d7af2972651263ba34a7c913d45a05` | No steps |
+| #1675 | 47795997734 | `7fae06907e9d41a48dfd5bbcdb84d0f17208ca49` | No steps |
+
+The latest job (#1675, job ID `146549761737`) was checked using the workflow job step endpoint and returned an empty array. The same was confirmed for #1673 (job ID `146548692547`). The job-log download for #1673 returned `BlobNotFound`. The commits in this batch changed only the Deno integration-test safety guard, its tests, and the workflow wiring; they did not modify Android Kotlin source.
+
+The new `integration_test_safety_test.ts` step is present in the current workflow, but no evidence exists that it ran. The failure remains at runner allocation/startup, before Deno, Gradle or checkout. It is not a test failure.
+
 ## Current status interpretation
 
 - The GitHub Status page checked on 5 December 2026 showed Actions operational and no incident reported for 5 December. It listed a resolved Actions incident on 4 December. The NEXO failed jobs above occurred on 5 December after that incident's reported resolution, so the public incident timeline alone does not establish their cause.
