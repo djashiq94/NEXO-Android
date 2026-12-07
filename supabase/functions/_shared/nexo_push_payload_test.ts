@@ -10,6 +10,8 @@ Deno.test("builds data-only Android messages for custom notification handling", 
     {
       id: "queue-job-1",
       notification_type: "post_comment",
+      title: "New comment",
+      body: "Someone commented on your post.",
       payload: {
         event_id: "comment-1",
         event_type: "post_comment",
@@ -17,8 +19,6 @@ Deno.test("builds data-only Android messages for custom notification handling", 
         target_type: "post",
       },
     },
-    "New comment",
-    "Someone commented on your post.",
   );
 
   assert(!("notification" in request.message), "FCM must not auto-display a background notification.");
@@ -36,6 +36,8 @@ Deno.test("forwards only the explicit push payload allowlist", () => {
     {
       id: "queue-job-2",
       notification_type: "message",
+      title: "Private message preview",
+      body: "must not be forwarded",
       payload: {
         event_id: "message-1",
         event_type: "message",
@@ -47,8 +49,6 @@ Deno.test("forwards only the explicit push payload allowlist", () => {
         service_role_secret: "must not be forwarded",
       },
     },
-    "New message",
-    "You have a new message.",
   );
 
   const keys = Object.keys(request.message.data).sort();
@@ -74,18 +74,47 @@ Deno.test("forwards only the explicit push payload allowlist", () => {
   );
 });
 
+Deno.test("keeps encrypted message previews out of the FCM data payload", () => {
+  const request = buildNexoFcmRequest(
+    "fcm-token",
+    {
+      id: "queue-job-encrypted",
+      notification_type: "message",
+      title: "Sensitive title",
+      body: "Sensitive message preview",
+      payload: {
+        encrypted: true,
+        event_type: "message",
+        conversation_id: "conversation-2",
+      },
+    },
+  );
+
+  assert(request.message.data.title === "New message", "Encrypted messages must use a generic title.");
+  assert(
+    request.message.data.body === "You have a new message.",
+    "Encrypted message body must not reveal its preview.",
+  );
+});
+
 Deno.test("retains the short TTL for incoming calls only", () => {
   const incomingCall = buildNexoFcmRequest(
     "fcm-token",
-    { id: "queue-call", notification_type: "incoming_call" },
-    "Incoming NEXO call",
-    "Incoming audio call",
+    {
+      id: "queue-call",
+      notification_type: "incoming_call",
+      title: "Incoming NEXO call",
+      body: "Incoming audio call",
+    },
   );
   const ordinary = buildNexoFcmRequest(
     "fcm-token",
-    { id: "queue-message", notification_type: "message" },
-    "New message",
-    "You have a new message.",
+    {
+      id: "queue-message",
+      notification_type: "message",
+      title: "New message",
+      body: "You have a new message.",
+    },
   );
 
   assert(incomingCall.message.android.ttl === "90s", "Incoming calls must retain the 90-second TTL.");
