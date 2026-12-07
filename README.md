@@ -343,7 +343,7 @@ This roadmap is the approved sequence for Phase 5. Existing source work is not r
 - [ ] Recover/reconstruct the live-only call-lifecycle migration source or safely baseline it.
 - [ ] Determine the status/history of tracked posts_foundation without blindly replaying it.
 - [ ] Reconcile the 76 mapped version-drift entries using the supported CLI workflow.
-- [ ] Resolve the pending tracked friend-request/group-invitation push migration. Live trigger definitions confirm it is not fully deployed: friend-request creation and group invitations do not enqueue push events; acceptance still uses the legacy payload shape.
+- [ ] Resolve the pending tracked friend-request/group-invitation push migration. Live trigger definitions show friend-request creation and group invitations already enqueue through separate enabled legacy push-only triggers, but use old `sender_id`/`invited_by` payload fields; friend-request acceptance also enqueues with legacy route metadata. The tracked migration now unifies enqueueing in the central inbox trigger functions and explicitly drops the two legacy push-only triggers. A read-only catalog check confirmed a unique `(recipient_id, device_id, notification_type, payload.event_id)` queue index and PostgreSQL's alphabetical trigger order, which previously prevented duplicate queue rows; no migration is applied until history reconciliation and isolated push tests pass.
 - [ ] Rebuild a reproducible local migration baseline and verify replay.
 - [x] Run database advisors and initial read-only RLS/table-grant invariants; record outstanding warnings.
 - [ ] Record the final reconciliation result in docs/MIGRATION_RECONCILIATION.csv.
