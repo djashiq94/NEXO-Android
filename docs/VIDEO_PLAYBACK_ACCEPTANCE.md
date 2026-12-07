@@ -7,7 +7,7 @@ This checklist covers the shared Media3 video player and transient poster-frame 
 - One lifecycle-aware Media3 ExoPlayer component renders inside Compose with a TextureView surface.
 - The viewer reports readiness only after the first rendered video frame, not merely after player preparation.
 - Loading, playback failure, retry, play/pause, seeking, repeat and mute are handled by the shared player; the app lifecycle pauses playback and resumes only when playback was intended and the user did not manually pause.
-- Local picker URIs and the existing authorized short-lived signed media URLs are supported. Poster extraction is best-effort and runs on the I/O dispatcher. Poster frames are in-memory only and capped to a 720 px longest edge.
+- Local picker URIs and the existing authorized short-lived signed media URLs are supported. Poster extraction is best-effort and runs on the I/O dispatcher. Poster frames are in-memory only and capped to a 720 px longest edge. If a device/vendor retriever cannot return a scaled frame, a full-frame fallback is attempted only when source dimensions are known and no edge exceeds 1,920 px; unknown or larger sources skip that memory-heavier fallback while playback remains available.
 - No public Storage bucket, public URL, direct object-path display, new database field, migration or upload contract was introduced.
 
 ## Android device acceptance
