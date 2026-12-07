@@ -15,7 +15,7 @@
 - Latest feature schema audit/documentation commit: `f0c8b3ced9b72d3d0a380a7ec623fbe219f6fa1f` (read-only refresh found 112 live migration rows versus 113 tracked migration files; 35 exact version/name matches, 76 mapped version-drift entries, two tracked migrations without ledger rows (`posts_foundation` and `nexo_friend_request_group_invitation_push`) and one live-only migration (`nexo_call_lifecycle_reliability`); also confirms no persistent thumbnail metadata contract). No schema or Storage policy changes were deployed.
 - Latest README/documentation update: Phase 4 consolidation followed by the approved Phase 5/Milestone 0 stabilization audit (7 December 2026).
 - Product parity, UI/UX specification and seven-milestone roadmap: Sections 3–5 of this README.
-- Phase 5/Milestone 0 status (7 December 2026): owner approval received; current-main build verification is blocked by GitHub Actions jobs failing before any step/runner and no Codespaces terminal is exposed to this session. The connected execution environment has Java 21 but no Android SDK or Gradle. Live Supabase read-only audit: 112 migration rows, 65/65 public tables with RLS enabled, no direct `anon` grants, and 19 tables with direct `authenticated` table privileges. The 46 RLS/no-policy tables have no direct `anon`/`authenticated` table privileges. Advisors report 219 authenticated-executable `SECURITY DEFINER` functions and disabled leaked-password protection; performance findings include 44 unindexed foreign keys, 19 auth RLS initplan findings, 32 unused-index findings and one duplicate-index finding. See `EXECUTION_LOG.md`; no source, schema, Storage, or Auth configuration was changed.
+- Phase 5/Milestone 0 status (7 December 2026): owner approval received; current-main build verification is blocked by GitHub Actions jobs failing before any step/runner and no Codespaces terminal is exposed to this session. The connected execution environment has Java 21 but no Android SDK or Gradle. Live Supabase read-only audit: 112 migration rows, 65/65 public tables with RLS enabled, no direct `anon` grants, and 19 tables with direct `authenticated` table privileges. The 46 RLS/no-policy tables have no direct `anon`/`authenticated` table privileges. Of 269 public `SECURITY DEFINER` functions, 219 are executable by `authenticated`, none by `anon` or `PUBLIC`, and all have an explicit `search_path`; 13 authenticated-executable functions have no direct `auth.uid()` reference but delegate to reviewed membership/profile/admin authorization helpers. Leaked-password protection is disabled. Performance findings include 44 unindexed foreign keys, 19 auth RLS initplan findings, 32 unused-index findings and one duplicate-index finding. A fail-closed non-production target guard with six pure Deno tests was added to both destructive live integration suites and CI; it requires explicit mutation approval and rejects the connected production project. See `EXECUTION_LOG.md`; no Android app source, production schema, Storage or Auth configuration was changed.
 - Running engineering record: [EXECUTION_LOG.md](EXECUTION_LOG.md).
 - Two-account device acceptance: [docs/TWO_ACCOUNT_ACCEPTANCE.md](docs/TWO_ACCOUNT_ACCEPTANCE.md).
 - Video preview/playback acceptance: [docs/VIDEO_PLAYBACK_ACCEPTANCE.md](docs/VIDEO_PLAYBACK_ACCEPTANCE.md).
@@ -333,7 +333,7 @@ This roadmap is the approved sequence for Phase 5. Existing source work is not r
 - [ ] Recover/reconstruct the live-only call-lifecycle migration source or safely baseline it.
 - [ ] Determine the status/history of tracked posts_foundation without blindly replaying it.
 - [ ] Reconcile the 76 mapped version-drift entries using the supported CLI workflow.
-- [ ] Resolve the pending tracked friend-request/group-invitation push migration.
+- [ ] Resolve the pending tracked friend-request/group-invitation push migration. Live trigger definitions confirm it is not fully deployed: friend-request creation and group invitations do not enqueue push events; acceptance still uses the legacy payload shape.
 - [ ] Rebuild a reproducible local migration baseline and verify replay.
 - [x] Run database advisors and initial read-only RLS/table-grant invariants; record outstanding warnings.
 - [ ] Record the final reconciliation result in docs/MIGRATION_RECONCILIATION.csv.
@@ -342,8 +342,9 @@ This roadmap is the approved sequence for Phase 5. Existing source work is not r
 
 - [ ] Configure two dedicated non-production security-test accounts.
 - [ ] Configure two separate disposable social/messaging test accounts.
-- [ ] Enable the existing live Deno tests in CI.
-- [ ] Verify test cleanup, isolation and sanitized evidence.
+- [ ] Enable the existing live Deno tests in CI after dedicated non-production project/account secrets are provisioned.
+- [x] Add a fail-closed non-production project-ref/explicit-mutation-approval guard to both live integration suites and wire six pure safety tests into CI.
+- [ ] Verify test cleanup, isolation and sanitized evidence by executing the suites against the dedicated test project.
 - [ ] Ensure no production or personal account is used by destructive test suites.
 
 **Frontend:** no new feature UI; only build/test defects proven by failures.  
