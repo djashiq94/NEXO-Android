@@ -2608,3 +2608,13 @@ No repository file or Android build configuration was modified by this local com
 - This is an isolated pure-helper check only. The app's actual Gradle/JUnit test task, Compose compilation, Media3 playback and physical-device first-frame rendering remain unverified pending the owner's Codespaces build and device acceptance.
 
 No database, Storage, Auth, Edge Function, update manifest or APK was modified.
+
+
+## 7 December 2026 — Gradle distribution and wrapper integrity checks
+
+- Reviewed the current Codespaces setup path before the owner's planned next APK build. The repository already pinned Gradle 9.5.0, but the wrapper did not pin the distribution SHA-256; the standalone Gradle ZIP installed by `.devcontainer/setup-android.sh` was also extracted without verifying its checksum, and the Codespaces build script did not validate the checked-in Wrapper JAR before executing it.
+- Added the official Gradle 9.5.0 binary ZIP SHA-256 `553c78f50dafcd54d65b9a444649057857469edf836431389695608536d6b746` as `distributionSha256Sum` in `gradle/wrapper/gradle-wrapper.properties`.
+- Added the same pinned checksum verification to the standalone Gradle installer in `.devcontainer/setup-android.sh`, and ensured `coreutils` (which provides `sha256sum`) is installed as a prerequisite.
+- Added a pre-execution SHA-256 check for the official Gradle 9.5.0 Wrapper JAR in `ci/build-apk-codespaces.sh`; the builder now refuses to execute a missing or checksum-mismatched wrapper. Added `sha256sum` to its required command checks.
+- Official checksum sources: [Gradle release checksums](https://gradle.org/release-checksums/) and [Gradle build-tool security guidance](https://docs.gradle.org/current/userguide/securing_build_tool.html). Relevant commits: `e5eb2fbcb70ffa992c8b64cd99fe39cd263840f7` (wrapper distribution pin), `099c623004a6deea0eea56baa1bf0e2e075c6f4b` (installer checksum), `fb27ca13d8e5e2e93b5b50bd8245812dd90aefa8` (Codespaces wrapper JAR verification), `d04b9bfdb6b3c1bcdea6ed8408537f2ae10c489a` (checksum utility prerequisite), and `0e62986fd7b075b6172ebdc9ba988667e1f9f2c1` (README).
+- **Verification pending:** source files were read back from `main`, but this session has no Codespaces terminal. The next Codespaces run must prove that the repository's Wrapper JAR matches the pinned official checksum, the Gradle distribution passes checksum validation, JVM tests pass, and debug APK assembly succeeds. No APK or update manifest was published by this change.
