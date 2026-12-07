@@ -2,6 +2,7 @@
 package com.nexo.community
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,6 +31,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -277,7 +279,7 @@ fun PrivacySettingsScreen(
                 style = MaterialTheme.typography.titleLarge
             )
 
-            PrivacyChoice(
+            NexoPrivacyChoice(
                 title = "Profile visibility",
                 description = "Controls who can view your profile details.",
                 selectedValue = current.profileVisibility,
@@ -302,7 +304,7 @@ fun PrivacySettingsScreen(
                 }
             )
 
-            PrivacyChoice(
+            NexoPrivacyChoice(
                 title = "Date of birth visibility",
                 description = "Controls who can see your date of birth.",
                 selectedValue = current.dobVisibility,
@@ -317,7 +319,7 @@ fun PrivacySettingsScreen(
                 }
             )
 
-            PrivacyChoice(
+            NexoPrivacyChoice(
                 title = "Friend-list visibility",
                 description = "Controls who can see your friends.",
                 selectedValue = current.friendListVisibility,
@@ -418,7 +420,7 @@ fun PrivacySettingsScreen(
                 style = MaterialTheme.typography.titleLarge
             )
 
-            PrivacyChoice(
+            NexoPrivacyChoice(
                 title = "Online status",
                 description = "Choose who can see when you are online.",
                 selectedValue = current.onlineStatusVisibility,
@@ -433,7 +435,7 @@ fun PrivacySettingsScreen(
                 }
             )
 
-            PrivacyChoice(
+            NexoPrivacyChoice(
                 title = "Last active",
                 description = "Choose who can see when you were last active.",
                 selectedValue = current.lastActiveVisibility,
@@ -455,7 +457,7 @@ fun PrivacySettingsScreen(
                 style = MaterialTheme.typography.titleLarge
             )
 
-            PrivacyChoice(
+            NexoPrivacyChoice(
                 title = "Who can send you friend requests?",
                 description = "Choose who is allowed to send you a friend request.",
                 selectedValue = current.friendRequestPermission,
@@ -470,7 +472,7 @@ fun PrivacySettingsScreen(
                 }
             )
 
-            PrivacyChoice(
+            NexoPrivacyChoice(
                 title = "Who can follow you?",
                 description = "Choose who is allowed to follow your account.",
                 selectedValue = current.followingPermission,
@@ -734,7 +736,7 @@ private fun SwitchSetting(
 }
 
 @Composable
-private fun PrivacyChoice(
+internal fun NexoPrivacyChoice(
     title: String,
     description: String,
     selectedValue: String,
@@ -751,7 +753,11 @@ private fun PrivacyChoice(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 5.dp)
-            .clickable { showDialog = true }
+            .clickable(
+                onClickLabel = "Choose $title",
+                role = Role.Button,
+                onClick = { showDialog = true }
+            )
     ) {
         Column(
             modifier = Modifier.padding(14.dp)
@@ -786,19 +792,20 @@ private fun PrivacyChoice(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
-                                    onSelect(option.first)
-                                    showDialog = false
-                                }
+                                .selectable(
+                                    selected = selectedValue == option.first,
+                                    role = Role.RadioButton,
+                                    onClick = {
+                                        onSelect(option.first)
+                                        showDialog = false
+                                    }
+                                )
                                 .padding(vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             RadioButton(
                                 selected = selectedValue == option.first,
-                                onClick = {
-                                    onSelect(option.first)
-                                    showDialog = false
-                                }
+                                onClick = null
                             )
 
                             Text(

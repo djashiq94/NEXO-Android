@@ -34,6 +34,47 @@ class NexoProfileUiTest {
     val composeRule = createComposeRule()
 
     @Test
+    fun privacyChoiceCardAndOptionsExposeSingleAccessibleActions() {
+        var selected by mutableStateOf("friends")
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoPrivacyChoice(
+                    title = "Who can see your friends list?",
+                    description = "Choose who can view this list.",
+                    selectedValue = selected,
+                    options = listOf(
+                        "everyone" to "Everyone",
+                        "friends" to "Friends",
+                        "only_me" to "Only me"
+                    ),
+                    onSelect = { selected = it }
+                )
+            }
+        }
+
+        val card = composeRule.onNodeWithText("Who can see your friends list?")
+        card.assertIsDisplayed()
+        card.assertHasClickAction()
+        card.assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+        )
+        assertEquals(
+            "Choose Who can see your friends list?",
+            card.fetchSemanticsNode().config[SemanticsActions.OnClick].label
+        )
+        card.performClick()
+
+        val everyone = composeRule.onNodeWithText("Everyone")
+        everyone.assertIsDisplayed()
+        everyone.assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+        )
+        everyone.performClick()
+        assertEquals("everyone", selected)
+        composeRule.onNodeWithText("Who can see your friends list?").assertIsDisplayed()
+    }
+
+    @Test
     fun interactiveProfileCountsExposeLabeledButtonActions() {
         var opened = 0
 
