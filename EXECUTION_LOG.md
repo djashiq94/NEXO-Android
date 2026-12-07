@@ -2705,3 +2705,12 @@ No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest 
 - Commits: sanitizer `de9a39f503b9fd79284fa7e7da5c6bbddc0d647b`, regex correction `aac6ad78c24a0094312f0ea2a0111eff7fde6713`, regression test `1c22bf64fba2cac47ce14c9a1406dca0287b1e54`, Crashlytics documentation `3a9d152cf77d0af38aa684655e7e2922d0c1f7dc`, README `4b85563566f4385144ab21f75db030271ddd7ea4`.
 - **Verification pending:** current-main Gradle/JUnit, Android compilation, dashboard delivery and device acceptance remain unverified. No CI build success or Crashlytics upload is claimed.
 - No Firebase configuration/collection setting, production database, Edge Function, Storage, Auth, APK or update manifest was changed.
+
+
+## 7 December 2026 — Shared diagnostics URL and private-identifier redaction
+
+- Continued the Milestone 0 diagnostics privacy audit. The existing shared `NexoDiagnostics.record` sanitizer removed several credential and personal-value patterns, but did not reliably remove complete HTTP/HTTPS/WebSocket URLs or common private resource identifiers from arbitrary detail strings before local persistence and Crashlytics breadcrumbs.
+- Added `sanitizeNexoDiagnosticDetail` as the single shared detail-sanitization path. It removes complete HTTP/HTTPS/WS/WSS URLs, redacts URL/URI/host/path values, Storage object paths, and room/participant/profile/post/group/device/conversation/call/user/member identifiers, while retaining the existing credential, personal-value and JWT redaction. `NexoDiagnostics.record` now delegates to this helper.
+- Added a JVM regression test containing a signed-media URL and representative private resource identifiers. Source commits: initial helper `4ab11c5e7236494dfe22fdea7a3d5197795f5b3a`, raw-regex correction `20e0ca8992c07cde8592b4350cf6106e770f37e4`; test commit `81d7d56dccb12a92d7d26a9f341647ca494a9cd2`; Crashlytics verification doc `f97c5726f2f81d103f9b676da979237a84f6a47b`; README `5318ed6317795599198206aa10fb55452e9d4684`.
+- A standalone Kotlin/JVM harness compiled the exact pure sanitizer logic and passed **10/10 assertions**. This is isolated helper verification only, not the actual Gradle/JUnit task, Android compilation, APK assembly or Firebase dashboard delivery.
+- No production database, Storage, Auth, Edge Function, Firebase configuration, paid infrastructure, APK or in-app update manifest was changed. Current-main full build and device acceptance remain pending.
