@@ -28,9 +28,11 @@ Configure these GitHub Actions repository secrets to enable it:
 - `NEXO_SECURITY_TEST_SUPABASE_URL` and `NEXO_SECURITY_TEST_PUBLISHABLE_KEY` — the dedicated non-production Supabase project URL and publishable key shared by both suites.
 - `NEXO_TEST_SUPABASE_PROJECT_REF` — the exact 20-character ref for that non-production project. It must match the Supabase URL host and must not be `ruerfdxpbywfyqtgzopi`.
 - `NEXO_TEST_ALLOW_MUTATIONS` — set to the exact value `true` only after verifying the project is a disposable test environment. This is an explicit opt-in because these suites mutate test-account state.
-- `NEXO_SECURITY_TEST_EMAIL` and `NEXO_SECURITY_TEST_PASSWORD` — a separate disposable test account for TOTP enrollment/removal and session-revocation acceptance.
-- `NEXO_SOCIAL_TEST_ACCOUNT_A_EMAIL` and `NEXO_SOCIAL_TEST_ACCOUNT_A_PASSWORD`.
-- `NEXO_SOCIAL_TEST_ACCOUNT_B_EMAIL` and `NEXO_SOCIAL_TEST_ACCOUNT_B_PASSWORD`.
+- `NEXO_SECURITY_TEST_EMAIL`, `NEXO_SECURITY_TEST_PASSWORD` and `NEXO_SECURITY_TEST_USER_ID` — a separate disposable test account for TOTP enrollment/removal and session-revocation acceptance.
+- `NEXO_SOCIAL_TEST_ACCOUNT_A_EMAIL`, `NEXO_SOCIAL_TEST_ACCOUNT_A_PASSWORD` and `NEXO_SOCIAL_TEST_ACCOUNT_A_USER_ID`.
+- `NEXO_SOCIAL_TEST_ACCOUNT_B_EMAIL`, `NEXO_SOCIAL_TEST_ACCOUNT_B_PASSWORD` and `NEXO_SOCIAL_TEST_ACCOUNT_B_USER_ID`.
+
+Each suite verifies the authenticated Supabase user ID against the configured allowlist before performing any mutation. A credential that signs in as a different account fails before TOTP enrollment or relationship/content cleanup.
 
 Without the project-ref and mutation-approval secrets, both live suites are ignored. The shared safety guard rejects the connected production project even if the opt-in secret is accidentally set. The security suite no longer falls back to generic `SUPABASE_URL` or `SUPABASE_PUBLISHABLE_KEY` environment variables.
 
