@@ -258,13 +258,7 @@ internal fun NexoShortVideoCommentsDialog(
                         }
                     )
                 }
-                commentActionError?.let { message ->
-                    Text(
-                        message,
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.error,
-                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall
-                    )
-                }
+                commentActionError?.let { message -> NexoInlineError(message) }
                 when {
                     olderCommentsLoadError != null -> {
                         NexoErrorState(
@@ -533,7 +527,7 @@ internal fun NexoShortVideoShareDialog(
                         style = androidx.compose.material3.MaterialTheme.typography.bodySmall
                     )
                 }
-                errorMessage?.let { Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
+                errorMessage?.let { NexoInlineError(it) }
                 statusMessage?.let { Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.primary) }
             }
         },
@@ -635,7 +629,7 @@ internal fun NexoShortVideoReportDialog(
                     minLines = 2,
                     maxLines = 4
                 )
-                errorMessage?.let { Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
+                errorMessage?.let { NexoInlineError(it) }
                 statusMessage?.let { Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.primary) }
             }
         },
@@ -737,9 +731,7 @@ internal fun NexoCommentReportDialog(
                     maxLines = 4,
                     enabled = !isSending && statusMessage == null
                 )
-                errorMessage?.let {
-                    Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error)
-                }
+                errorMessage?.let { NexoInlineError(it) }
                 statusMessage?.let {
                     Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.primary)
                 }
