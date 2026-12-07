@@ -360,19 +360,6 @@ async function sendFCM(
   invalidToken: boolean;
   error?: string;
 }> {
-  const payload = notification.payload || {};
-  const encrypted = payload.encrypted === true;
-
-  const title = encrypted
-    ? "New message"
-    : String(notification.title || "NEXO");
-
-  const body = encrypted
-    ? "You have a new message."
-    : String(
-        notification.body || "You have a notification.",
-      );
-
   const response = await fetch(
     `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`,
     {
@@ -382,7 +369,7 @@ async function sendFCM(
         "Content-Type": "application/json",
       },
       body: JSON.stringify(
-        buildNexoFcmRequest(token, notification, title, body),
+        buildNexoFcmRequest(token, notification),
       ),
     },
   );
