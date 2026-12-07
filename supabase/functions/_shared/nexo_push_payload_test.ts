@@ -74,6 +74,37 @@ Deno.test("forwards only the explicit push payload allowlist", () => {
   );
 });
 
+Deno.test("keeps direct and group message text out of push previews", () => {
+  const direct = buildNexoFcmRequest(
+    "fcm-token",
+    {
+      id: "queue-job-direct",
+      notification_type: "message",
+      title: "A private direct-message title",
+      body: "A private direct-message body",
+      payload: { event_type: "message", conversation_id: "conversation-direct" },
+    },
+  );
+  const group = buildNexoFcmRequest(
+    "fcm-token",
+    {
+      id: "queue-job-group",
+      notification_type: "group_message",
+      title: "A private group-message title",
+      body: "A private group-message body",
+      payload: { event_type: "group_message", conversation_id: "conversation-group" },
+    },
+  );
+
+  for (const request of [direct, group]) {
+    assert(request.message.data.title === "New message", "Message notifications must use a generic title.");
+    assert(
+      request.message.data.body === "You have a new message.",
+      "Message notifications must not expose message text.",
+    );
+  }
+});
+
 Deno.test("keeps encrypted message previews out of the FCM data payload", () => {
   const request = buildNexoFcmRequest(
     "fcm-token",
