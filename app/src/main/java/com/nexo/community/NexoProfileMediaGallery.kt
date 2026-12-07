@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
@@ -267,7 +268,7 @@ fun NexoProfileMediaGallery(
                             )
                         } else if (item.mediaType == "video" && !item.signedUrl.isNullOrBlank()) {
                             NexoVideoPoster(
-                                source = item.signedUrl,
+                                source = item.signedUrl.orEmpty(),
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop,
                                 description = "Video: ${item.fileName}"
