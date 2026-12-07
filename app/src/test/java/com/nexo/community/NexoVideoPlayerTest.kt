@@ -132,4 +132,32 @@ class NexoVideoPlayerTest {
         )
         assertFalse(detail.contains("Secret"))
     }
+    @Test
+    fun preservesAllowlistedPlayerLifecycleDiagnosticPhases() {
+        assertEquals(
+            "phase=player_create; source_scheme=https; error_type=IllegalStateException",
+            buildNexoVideoDiagnosticDetail(
+                phase = "player_create",
+                source = "https://media.example/video.mp4?token=private",
+                errorType = "java.lang.IllegalStateException"
+            )
+        )
+        assertEquals(
+            "phase=player_prepare; source_scheme=content; error_type=IOException",
+            buildNexoVideoDiagnosticDetail(
+                phase = "player_prepare",
+                source = "content://media/private/video",
+                errorType = "java.io.IOException"
+            )
+        )
+        assertEquals(
+            "phase=player_release; source_scheme=unknown; error_type=OtherException",
+            buildNexoVideoDiagnosticDetail(
+                phase = "player_release",
+                source = "private-media-reference",
+                errorType = "com.example.PrivateFailure"
+            )
+        )
+    }
+
 }
