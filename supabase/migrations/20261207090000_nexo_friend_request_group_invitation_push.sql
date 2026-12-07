@@ -182,6 +182,12 @@ begin
 end;
 $function$;
 
+-- Older deployments also have dedicated push-only insert triggers. The unified
+-- notification triggers above now enqueue the normalized route payload after
+-- the central inbox writer accepts the event, so remove the legacy enqueue path.
+drop trigger if exists nexo_push_friend_request_insert on public.friend_requests;
+drop trigger if exists nexo_push_group_invitation_insert on public.group_invitations;
+
 revoke all on function public.nexo_notifications_on_friend_request()
     from public, anon, authenticated;
 revoke all on function public.nexo_notifications_on_group_invitation()
