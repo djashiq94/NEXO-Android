@@ -1,14 +1,25 @@
 package com.nexo.community
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.os.Build
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
@@ -26,9 +37,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -40,7 +56,208 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.compose.ContentFrame
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+
+private const val NEXO_VIDEO_THUMBNAIL_MAX_EDGE = 720
+
+/**
+ * Extracts a lightweight local poster from a content URI or private signed URL.
+ * Retrieval runs off the UI thread and is best-effort: playback remains available
+ * when a device or remote server cannot supply a thumbnail.
+ */
+internal suspend fun loadNexoVideoThumbnail(
+    context: Context,
+    source: String
+): Bitmap? = withContext(Dispatchers.IO) {
+    val retriever = MediaMetadataRetriever()
+    try {
+        currentCoroutineContext().ensureActive()
+        val uri = Uri.parse(source)
+        when (uri.scheme?.lowercase()) {
+            "content", "android.resource", "file" -> retriever.setDataSource(context, uri)
+            "http", "https" -> retriever.setDataSource(source, emptyMap())
+            else -> return@withContext null
+        }
+        currentCoroutineContext().ensureActive()
+
+        val frame = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            retriever.getScaledFrameAtTime(
+                -1L,
+                MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                NEXO_VIDEO_THUMBNAIL_MAX_EDGE,
+                NEXO_VIDEO_THUMBNAIL_MAX_EDGE
+            )
+        } else {
+            retriever.getFrameAtTime(-1L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                ?.let(::scaleNexoVideoThumbnail)
+        }
+        currentCoroutineContext().ensureActive()
+        frame
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    } finally {
+        runCatching { retriever.release() }
+    }
+}
+
+private fun scaleNexoVideoThumbnail(source: Bitmap): Bitmap {
+    val longest = maxOf(source.width, source.height)
+    if (longest <= NEXO_VIDEO_THUMBNAIL_MAX_EDGE) return source
+    val ratio = NEXO_VIDEO_THUMBNAIL_MAX_EDGE.toFloat() / longest
+    val scaled = Bitmap.createScaledBitmap(
+        source,
+        (source.width * ratio).toInt().coerceAtLeast(1),
+        (source.height * ratio).toInt().coerceAtLeast(1),
+        true
+    )
+    if (scaled !== source) source.recycle()
+    return scaled
+}
+
+@Composable
+internal fun NexoVideoPoster(
+    source: String,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop,
+    description: String = "Video preview",
+    onClick: () -> Unit
+) {
+    val context = LocalContext.current
+    var thumbnail by remember(source) { mutableStateOf<Bitmap?>(null) }
+    var loading by remember(source) { mutableStateOf(true) }
+
+    LaunchedEffect(source) {
+        thumbnail = null
+        loading = true
+        thumbnail = loadNexoVideoThumbnail(context, source)
+        loading = false
+    }
+
+    DisposableEffect(thumbnail) {
+        onDispose {
+            thumbnail?.let { bitmap ->
+                if (!bitmap.isRecycled) bitmap.recycle()
+            }
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0xFF111827))
+            .clickable(
+                onClickLabel = "Play $description",
+                role = Role.Button,
+                onClick = onClick
+            )
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center
+    ) {
+        thumbnail?.let { bitmap ->
+            Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = description,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = contentScale
+            )
+        } ?: run {
+            if (loading) {
+                NexoMediaLoadingPlaceholder(
+                    modifier = Modifier.fillMaxSize(),
+                    description = "Loading $description thumbnail",
+                    containerColor = Color(0xFF111827),
+                    indicatorColor = Color.White,
+                    shape = RoundedCornerShape(12.dp)
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier.size(58.dp)
+                .background(Color.Black.copy(alpha = 0.58f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Default.PlayArrow,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(42.dp)
+            )
+        }
+    }
+}
+
+/** Displays a real frame thumbnail first, then starts the shared in-app player on tap. */
+@Composable
+internal fun NexoInlineVideoPreview(
+    source: String,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Fit,
+    description: String = "Video preview"
+) {
+    var showPlayer by remember(source) { mutableStateOf(false) }
+    var retryCount by remember(source) { mutableStateOf(0) }
+    var playbackError by remember(source) { mutableStateOf(false) }
+
+    if (!showPlayer) {
+        NexoVideoPoster(
+            source = source,
+            modifier = modifier,
+            contentScale = contentScale,
+            description = description,
+            onClick = {
+                playbackError = false
+                showPlayer = true
+            }
+        )
+    } else {
+        Column(
+            modifier = modifier,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            androidx.compose.runtime.key(retryCount) {
+                NexoVideoPlayer(
+                    url = source,
+                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                    shouldPlay = true,
+                    repeat = false,
+                    muted = false,
+                    showControls = true,
+                    contentScale = contentScale,
+                    onFirstFrame = { playbackError = false },
+                    onError = { playbackError = true }
+                )
+            }
+            if (playbackError) {
+                NexoInlineError("This video couldn't be played. Check the connection and try again.")
+                TextButtonRetryVideo(onClick = {
+                    playbackError = false
+                    retryCount++
+                })
+            }
+            IconButton(
+                onClick = {
+                    showPlayer = false
+                    playbackError = false
+                }
+            ) {
+                Icon(Icons.Default.Close, contentDescription = "Close video preview")
+            }
+        }
+    }
+}
+
+@Composable
+private fun TextButtonRetryVideo(onClick: () -> Unit) {
+    NexoTextButton(onClick = onClick) { Text("Retry video") }
+}
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -55,23 +272,15 @@ internal fun NexoVideoPlayer(
     onFirstFrame: () -> Unit = {},
     onError: (PlaybackException) -> Unit = {}
 ) {
-    val context = LocalContext.current
+    val context = LocalContext.current.applicationContext
     val lifecycleOwner = LocalLifecycleOwner.current
     val shouldPlayState by rememberUpdatedState(shouldPlay)
     val onFirstFrameState by rememberUpdatedState(onFirstFrame)
     val onErrorState by rememberUpdatedState(onError)
 
-    val player = remember(url) {
-        ExoPlayer.Builder(context)
-            .build()
-            .apply {
-                repeatMode = if (repeat) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
-                volume = if (muted) 0f else 1f
-                setMediaItem(MediaItem.fromUri(url))
-                prepare()
-                playWhenReady = shouldPlay
-            }
-    }
+    // Attach listeners before prepare() so the first rendered-frame callback
+    // cannot be missed on fast local videos.
+    val player = remember(url) { ExoPlayer.Builder(context).build() }
 
     var firstFrameRendered by remember(url) { mutableStateOf(false) }
     var playbackFailed by remember(url) { mutableStateOf(false) }
@@ -79,7 +288,7 @@ internal fun NexoVideoPlayer(
     var positionMs by remember(url) { mutableLongStateOf(0L) }
     var durationMs by remember(url) { mutableLongStateOf(0L) }
 
-    DisposableEffect(player, lifecycleOwner) {
+    DisposableEffect(player, lifecycleOwner, url) {
         val listener = object : Player.Listener {
             override fun onRenderedFirstFrame() {
                 firstFrameRendered = true
@@ -111,6 +320,12 @@ internal fun NexoVideoPlayer(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
 
+        player.repeatMode = if (repeat) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+        player.volume = if (muted) 0f else 1f
+        player.setMediaItem(MediaItem.fromUri(url))
+        player.prepare()
+        player.playWhenReady = shouldPlay
+
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
             player.removeListener(listener)
@@ -128,6 +343,10 @@ internal fun NexoVideoPlayer(
         player.volume = if (muted) 0f else 1f
     }
 
+    LaunchedEffect(player, repeat) {
+        player.repeatMode = if (repeat) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+    }
+
     LaunchedEffect(player) {
         while (true) {
             positionMs = player.currentPosition.coerceAtLeast(0L)
@@ -138,8 +357,6 @@ internal fun NexoVideoPlayer(
     }
 
     Box(modifier.background(Color.Black)) {
-        // TextureView is intentional here: it composes within the Compose layer
-        // instead of relying on a legacy VideoView/SurfaceView overlay window.
         ContentFrame(
             player = player,
             modifier = Modifier.fillMaxSize(),
@@ -162,73 +379,55 @@ internal fun NexoVideoPlayer(
         )
 
         if (showControls && !playbackFailed) {
-            if (!firstFrameRendered && !shouldPlay) {
-                IconButton(
-                    onClick = {
+            IconButton(
+                onClick = {
+                    if (player.isPlaying) {
+                        player.pause()
+                    } else {
                         if (player.playbackState == Player.STATE_ENDED) player.seekTo(0L)
                         player.play()
-                    },
-                    modifier = Modifier.align(Alignment.Center)
-                        .background(Color.Black.copy(alpha = 0.52f), androidx.compose.foundation.shape.CircleShape)
+                    }
+                },
+                modifier = Modifier.align(Alignment.Center)
+                    .background(Color.Black.copy(alpha = 0.52f), CircleShape)
+            ) {
+                Icon(
+                    if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = if (playing) "Pause video" else "Play video",
+                    tint = Color.White,
+                    modifier = Modifier.size(38.dp)
+                )
+            }
+            if (durationMs > 0L) {
+                Column(
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .background(Color.Black.copy(alpha = 0.58f))
+                        .padding(horizontal = NexoSpacing.sm, vertical = NexoSpacing.xxs)
                 ) {
-                    Icon(
-                        Icons.Default.PlayArrow,
-                        contentDescription = "Play video preview",
-                        tint = Color.White,
-                        modifier = Modifier.size(42.dp)
+                    Slider(
+                        value = positionMs.coerceIn(0L, durationMs).toFloat(),
+                        onValueChange = { positionMs = it.toLong() },
+                        onValueChangeFinished = {
+                            player.seekTo(positionMs.coerceIn(0L, durationMs))
+                        },
+                        valueRange = 0f..durationMs.toFloat()
                     )
-                }
-            } else {
-                IconButton(
-                    onClick = {
-                        if (player.isPlaying) {
-                            player.pause()
-                        } else {
-                            if (player.playbackState == Player.STATE_ENDED) player.seekTo(0L)
-                            player.play()
-                        }
-                    },
-                    modifier = Modifier.align(Alignment.Center)
-                        .background(Color.Black.copy(alpha = 0.52f), androidx.compose.foundation.shape.CircleShape)
-                ) {
-                    Icon(
-                        if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription = if (playing) "Pause video" else "Play video",
-                        tint = Color.White,
-                        modifier = Modifier.size(38.dp)
-                    )
-                }
-                if (durationMs > 0L) {
-                    Column(
-                        modifier = Modifier.align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .background(Color.Black.copy(alpha = 0.58f))
-                            .padding(horizontal = NexoSpacing.sm, vertical = NexoSpacing.xxs)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Slider(
-                            value = positionMs.coerceIn(0L, durationMs).toFloat(),
-                            onValueChange = { positionMs = it.toLong() },
-                            onValueChangeFinished = {
-                                player.seekTo(positionMs.coerceIn(0L, durationMs))
-                            },
-                            valueRange = 0f..durationMs.toFloat()
+                        Text(
+                            formatNexoVideoTime(positionMs),
+                            color = Color.White,
+                            style = androidx.compose.material3.MaterialTheme.typography.labelSmall
                         )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                formatNexoVideoTime(positionMs),
-                                color = Color.White,
-                                style = androidx.compose.material3.MaterialTheme.typography.labelSmall
-                            )
-                            androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-                            Text(
-                                formatNexoVideoTime(durationMs),
-                                color = Color.White,
-                                style = androidx.compose.material3.MaterialTheme.typography.labelSmall
-                            )
-                        }
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            formatNexoVideoTime(durationMs),
+                            color = Color.White,
+                            style = androidx.compose.material3.MaterialTheme.typography.labelSmall
+                        )
                     }
                 }
             }
