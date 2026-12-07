@@ -2138,3 +2138,11 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - Removed three duplicate imports from `NexoDesignSystemUiTest.kt` in `a1c8a06dedcb985aaebb392f56d238676e91311c`. No test logic changed.
 - Test-source inventory is at least 120 methods across 15 classes (39 Compose, 81 JVM) by known delta from the previous 103-method baseline; this is not a fresh per-file recount.
 - **Verification pending:** Build #1658 / run `47777327810` failed before the build job created any steps (`steps=null`). No Gradle/compiler/Compose output is available. The last owner-reported successful Codespaces build predates these changes; run `./gradlew :app:testDebugUnitTest :app:assembleDebug` on current `main`. No device, TalkBack or Firebase Console receipt is claimed.
+
+## 7 December 2026 — Settings navigation and shared keyboard focus order
+
+- Renamed the reusable Settings navigation row to `NexoSettingsItem` and made it internal for shared UI testing. All Settings entries now expose one `Role.Button` action with `onClickLabel = "Open [title]"`; the trailing chevron is decorative so it does not create a duplicate spoken action.
+- Added `sharedActionControlsFollowForwardAndReverseKeyboardFocusOrder` to `NexoDesignSystemUiTest`: it starts from a shared text action, presses Tab to the Settings row, then Tab to the primary action, and Shift+Tab back to the Settings row. The same test asserts the Settings row role and click action label.
+- The work follows the Android Compose focus-navigation testing guidance: Tab/Shift+Tab can be injected with Compose UI tests and focus state verified with `assertIsFocused()`. Reference: https://developer.android.com/develop/ui/compose/touch-input/focus/testing-focus.
+- Source/test commit: `1bac2f777a6f7908eaf1013a60dd4fa8f4e18bcd`.
+- **Verification pending:** Build #1659 / run `47777820232` failed before any build step was created (`steps=null`). No Gradle/compiler/Compose output is available. Test source is committed but has not executed. Physical keyboard, D-pad, TalkBack and real-device traversal remain unchecked; run the current-main JVM/Compose suite when Codespaces build execution is available.
