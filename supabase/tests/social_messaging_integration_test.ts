@@ -125,6 +125,8 @@ const accountAEmail = Deno.env.get("NEXO_SOCIAL_TEST_ACCOUNT_A_EMAIL");
 const accountAPassword = Deno.env.get("NEXO_SOCIAL_TEST_ACCOUNT_A_PASSWORD");
 const accountBEmail = Deno.env.get("NEXO_SOCIAL_TEST_ACCOUNT_B_EMAIL");
 const accountBPassword = Deno.env.get("NEXO_SOCIAL_TEST_ACCOUNT_B_PASSWORD");
+const expectedAccountAUserId = Deno.env.get("NEXO_SOCIAL_TEST_ACCOUNT_A_USER_ID");
+const expectedAccountBUserId = Deno.env.get("NEXO_SOCIAL_TEST_ACCOUNT_B_USER_ID");
 const safeTarget = isSafeNexoIntegrationTestTarget({
   url: supabaseUrl,
   projectRef: Deno.env.get("NEXO_TEST_SUPABASE_PROJECT_REF"),
@@ -132,7 +134,8 @@ const safeTarget = isSafeNexoIntegrationTestTarget({
 });
 const enabled = Boolean(
   supabaseUrl && publishableKey && accountAEmail && accountAPassword &&
-    accountBEmail && accountBPassword && safeTarget,
+    accountBEmail && accountBPassword && expectedAccountAUserId &&
+    expectedAccountBUserId && safeTarget,
 );
 if (
   (supabaseUrl || publishableKey || accountAEmail || accountAPassword ||
@@ -167,6 +170,10 @@ Deno.test({
       const b = await signIn(accountBEmail!, accountBPassword!, "Account B");
       accountB = b;
 
+      assert(
+        a.userId === expectedAccountAUserId && b.userId === expectedAccountBUserId,
+        "Social integration credentials did not match the explicitly allowed test-account IDs.",
+      );
       assert(a.userId !== b.userId, "The two integration-test credentials must belong to different users.");
       await resetPair(a, b);
 
