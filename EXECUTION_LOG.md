@@ -2638,3 +2638,14 @@ No database, Storage, Auth, Edge Function, update manifest or APK was modified.
 - Source commit: `0985d0524b470fd852df31ec44e4b5a786505e6d`; test commit: `2416eeb524bccec82d01ac788e82b28d7da76494`; acceptance doc: `75bf61904df890b814fedeec69541f45e2cadd51`; README: `b82dbc43bb60355144a4181cff58c8e83147d2da`.
 - **CI evidence:** Android Builds #1690 / run `47805299191` and #1691 / run `47805320340` both failed before any workflow step; direct job queries returned `steps=null`. Therefore the new JVM tests, Gradle compilation, Compose tests and APK assembly have not run. No APK or in-app update manifest was produced.
 - **Device verification pending:** first-frame rendering, real vendor codec behavior, remote signed URLs, local Photo Picker URIs, decoder memory and playback lifecycle must still be checked on the owner's Codespaces-built APK and test devices. The fallback is source-level hardening, not a claim that the reported black-screen issue is fully resolved.
+
+
+## 7 December 2026 — Bounded video poster fallback review
+
+- Reviewed the newly added fallback for vendor/device implementations where getScaledFrameAtTime returns null or throws. The fallback first reads source dimensions and attempts full-frame extraction only when both dimensions are known, positive and no larger than 1,920 px; 4K/8K and unknown-dimension media skip this memory-heavier path. Playback remains independent of poster extraction.
+- Added two JVM test methods for allowed 1080p/portrait/small sources and rejection of 4K/8K, missing/zero dimensions and invalid bounds. Test commit: 2416eeb524bccec82d01ac788e82b28d7da76494; source fallback commit: 0985d0524b470fd852df31ec44e4b5a786505e6d.
+- Further review found the scaled-frame fallback used runCatching, which catches Throwable and could swallow coroutine cancellation or fatal VM errors. Replaced it with explicit exception handling that rethrows CancellationException, permits ordinary vendor Exception fallback, and does not catch fatal Error types. Fix commit: c6f803eb74d36cbd71c2663cf5ae552c8c126fc6.
+- Local Kotlin/JVM harness compiled the exact pure eligibility helper and passed 9/9 checks. Together with the earlier video diagnostic formatter harness (5/5 checks), 14 isolated helper assertions pass. These are not Gradle/JUnit results; no Android source/Compose build or hardware decoder test ran.
+- Updated README and docs/VIDEO_PLAYBACK_ACCEPTANCE.md to reflect 14 JVM test methods and the bounded fallback contract. README commit: fdecfa21fb0a16c0704d06bac13c8aa3750920ea; acceptance-doc commit: 836a33765d25c8571fb992d2b6611ea68dc1b2eb.
+
+No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest change was made.
