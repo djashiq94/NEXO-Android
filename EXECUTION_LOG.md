@@ -2563,3 +2563,14 @@ No Firebase project settings, Crashlytics collection settings, Edge Functions or
 - No source edits have been made after the above Crashlytics integration commit; subsequent current-main changes were documentation-only.
 
 **M0 remains IN PROGRESS.** The next external execution dependencies remain: a working current-main Android build runner, a linked Supabase CLI workspace for migration reconciliation, and a separate disposable Supabase project/accounts for live Deno integration. No paid project/branch was created; no live Edge Function was deployed; no production DDL/Auth/Storage/grant change was applied.
+
+
+## 7 December 2026 — Standalone Kotlin verification of call failure formatter
+
+- Found standalone Kotlin compiler `kotlinc` in the connected container even though Gradle/Android SDK are unavailable.
+- Compiled an isolated file containing the exact committed `buildNexoCallLaunchFailureDetail` function body with Kotlin/JVM.
+- Ran four assertions: expected audio detail, secret/URL/message text absent, untrusted call-type rejected to `unknown`, and video + ordinary exception class behavior.
+- Result: **Kotlin compile succeeded; 4/4 helper assertions passed.**
+- This is a standalone pure-helper check from a temporary file, not `NexoCrashlyticsVerificationTest` under JUnit and not the app module/Compose/Gradle build. The exact source commits remain awaiting full runner verification.
+
+No repository file or Android build configuration was modified by this local compiler check.
