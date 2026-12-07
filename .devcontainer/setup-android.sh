@@ -9,7 +9,7 @@ CMDLINE_TOOLS_URL="https://dl.google.com/android/repository/commandlinetools-lin
 
 echo "Installing system prerequisites..."
 sudo apt-get update
-sudo apt-get install -y --no-install-recommends curl unzip zip
+sudo apt-get install -y --no-install-recommends coreutils curl unzip zip
 
 mkdir -p "$ANDROID_HOME/cmdline-tools" "$HOME/.local/gradle"
 
