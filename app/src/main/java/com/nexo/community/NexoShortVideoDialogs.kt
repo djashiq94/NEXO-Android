@@ -195,6 +195,13 @@ internal fun NexoShortVideoCommentsDialog(
                                     modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp),
                                     contentScale = androidx.compose.ui.layout.ContentScale.Fit
                                 )
+                            } else if (attachment.mediaType == "video" && !mediaUrl.isNullOrBlank()) {
+                                NexoInlineVideoPreview(
+                                    source = mediaUrl,
+                                    modifier = Modifier.fillMaxWidth().height(200.dp),
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                                    description = "Comment video: ${attachment.fileName}"
+                                )
                             }
                         }
                         Row(
