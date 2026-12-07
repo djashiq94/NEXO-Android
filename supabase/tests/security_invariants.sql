@@ -158,6 +158,62 @@ begin
         raise exception 'Post reaction/comment notification triggers are missing or disabled';
     end if;
 
+    -- Friend-request and group-invitation pushes use one normalized enqueue path.
+    -- The legacy push-only triggers must be absent after the forward migration,
+    -- while the inbox triggers remain enabled. The legacy SECURITY DEFINER trigger
+    -- functions stay private even though PostgreSQL no longer invokes them.
+    if not exists (
+        select 1 from pg_trigger t
+        where t.tgrelid = 'public.friend_requests'::regclass
+          and t.tgname = 'nexo_notifications_friend_request_insert'
+          and not t.tgisinternal and t.tgenabled <> 'D'
+    ) or not exists (
+        select 1 from pg_trigger t
+        where t.tgrelid = 'public.group_invitations'::regclass
+          and t.tgname = 'nexo_notifications_group_invitation_insert'
+          and not t.tgisinternal and t.tgenabled <> 'D'
+    ) then
+        raise exception 'Friend-request/group-invitation inbox triggers are missing or disabled';
+    end if;
+
+    if exists (
+        select 1 from pg_trigger t
+        where not t.tgisinternal
+          and (
+            (t.tgrelid = 'public.friend_requests'::regclass
+             and t.tgname = 'nexo_push_friend_request_insert')
+            or
+            (t.tgrelid = 'public.group_invitations'::regclass
+             and t.tgname = 'nexo_push_group_invitation_insert')
+          )
+    ) then
+        raise exception 'Legacy friend-request/group-invitation push-only triggers remain attached';
+    end if;
+
+    if to_regclass('public.uq_nexo_push_event_device') is null then
+        raise exception 'Per-device push event idempotency index is missing';
+    end if;
+
+    if has_function_privilege(
+        'anon',
+        'public.nexo_push_on_friend_request()',
+        'EXECUTE'
+    ) or has_function_privilege(
+        'authenticated',
+        'public.nexo_push_on_friend_request()',
+        'EXECUTE'
+    ) or has_function_privilege(
+        'anon',
+        'public.nexo_push_on_group_invitation()',
+        'EXECUTE'
+    ) or has_function_privilege(
+        'authenticated',
+        'public.nexo_push_on_group_invitation()',
+        'EXECUTE'
+    ) then
+        raise exception 'Legacy push-only SECURITY DEFINER functions are exposed to client roles';
+    end if;
+
     select pg_get_functiondef('public.nexo_notifications_on_friend_request_accepted()'::regprocedure)
       into v_definition;
     if position('nexo_notifications_record' in v_definition) = 0
