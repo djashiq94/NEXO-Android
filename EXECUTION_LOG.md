@@ -2784,3 +2784,10 @@ No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest 
 - Requeried the active database trigger catalog for `friend_requests` and `group_invitations`. Both normalized inbox triggers are enabled; both legacy push-only triggers are also still enabled in production, confirming the pending migration's exact drop targets and that the new post-migration SQL invariants will intentionally fail until that migration is applied in a reconciled test environment.
 - Rechecked the live push queue indexes: `uq_nexo_push_event_device` enforces recipient/device/notification-type/event-ID idempotency; the pending migration's group-invitation payload uses the invitation row ID as `event_id`, with `event_type=group_invitation` and a conversation target. The integer-priority `nexo_notifications_record` wrapper is present and delegates to the smallint implementation.
 - No trigger, function, index, queue row, migration ledger or production setting was changed. This is a read-only catalog recheck; SQL invariant execution remains pending in a disposable project after migration reconciliation.
+
+
+## 7 December 2026 — CI runner recheck for social push SQL invariants
+
+- Builds #1704 (`47873997188`, commit `7eccdc2940ff859d35b24aedfd77bfbedf117f11`) and #1705 (`47874041560`, commit `f51d4a24267a48327b68540a4ff6437a9e99bd3f`) both completed as failures before workflow steps. Job IDs `146820701053` and `146820851650` were queried; both returned empty step arrays.
+- Neither run executed checkout, Deno, SQL, Gradle, JVM/JUnit, Android compilation, emulator tests or APK assembly. The new security-invariant source remains unexecuted; the failure provides no evidence about SQL correctness.
+- Updated `docs/ACTIONS_RUNNER_DIAGNOSTICS.md`. No CI rerun, paid runner change or production operation was initiated.
