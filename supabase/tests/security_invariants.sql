@@ -158,6 +158,20 @@ begin
         raise exception 'Post reaction/comment notification triggers are missing or disabled';
     end if;
 
+    select pg_get_functiondef('public.nexo_notifications_on_friend_request_accepted()'::regprocedure)
+      into v_definition;
+    if position('nexo_notifications_record' in v_definition) = 0
+       or position('nexo_push_enqueue_to_active_devices' in v_definition) = 0
+       or position('v_notification_id is not null' in lower(v_definition)) = 0
+       or position(chr(39) || 'event_type' || chr(39) in v_definition) = 0
+       or position(chr(39) || 'friend_request_accepted' || chr(39) in v_definition) = 0
+       or position(chr(39) || 'target_type' || chr(39) in v_definition) = 0
+       or position(chr(39) || 'profile' || chr(39) in v_definition) = 0
+       or position(chr(39) || 'target_id' || chr(39) in v_definition) = 0
+       or position('new.receiver_id::text' in v_definition) = 0 then
+        raise exception 'Accepted friend request push target contract changed unexpectedly';
+    end if;
+
     select pg_get_functiondef('public.nexo_notifications_on_friend_request()'::regprocedure)
       into v_definition;
     if position('nexo_notifications_record' in v_definition) = 0
