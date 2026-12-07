@@ -436,11 +436,7 @@ private fun MessageImageAttachment(
         )
     }
     if (openError) {
-        Text(
-            "No app is available to open this image.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error
-        )
+        NexoInlineError("No app is available to open this image.")
     }
 }
 

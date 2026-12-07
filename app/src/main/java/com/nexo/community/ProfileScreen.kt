@@ -154,8 +154,9 @@ fun ProfileScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
                     ) {
-                        Text(
+                        NexoInlineError(
                             errorMessage.orEmpty(),
+                            modifier = Modifier.fillMaxWidth(),
                             color = MaterialTheme.colorScheme.onErrorContainer,
                             textAlign = TextAlign.Center
                         )

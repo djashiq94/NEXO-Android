@@ -522,7 +522,9 @@ fun NexoConfirmationDialog(
 @Composable
 fun NexoInlineError(
     message: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.error,
+    textAlign: TextAlign = TextAlign.Start
 ) {
     if (message.isBlank()) return
     Text(
@@ -530,8 +532,9 @@ fun NexoInlineError(
         modifier = modifier.semantics {
             liveRegion = LiveRegionMode.Polite
         },
-        color = MaterialTheme.colorScheme.error,
-        style = MaterialTheme.typography.bodySmall
+        color = color,
+        style = MaterialTheme.typography.bodySmall,
+        textAlign = textAlign
     )
 }
 

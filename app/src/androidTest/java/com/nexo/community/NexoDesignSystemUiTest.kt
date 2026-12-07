@@ -697,6 +697,28 @@ class NexoDesignSystemUiTest {
     }
 
     @Test
+    fun sharedInlineErrorSupportsCustomSurfaceColorAndAlignmentWithoutLosingAnnouncement() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoInlineError(
+                    message = "Profile could not be loaded.",
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+
+        val error = composeRule.onNodeWithText("Profile could not be loaded.")
+        error.assertIsDisplayed()
+        error.assert(
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.LiveRegion,
+                LiveRegionMode.Polite
+            )
+        )
+    }
+
+    @Test
     fun sharedInlineErrorIsAnnouncedAsPoliteLiveRegion() {
         composeRule.setContent {
             NexoTheme(darkMode = false) {
