@@ -619,6 +619,10 @@ Work chronologically through these phases. Existing implementation is checked on
   - [x] Add selectable-range video trim with Media3 Transformer export, original/full-length bypass, MP4 output validation and cancellation-safe temporary-file cleanup.
   - [x] Extend Create Reel with centered Original/Square/Portrait/Landscape crop presets, Monochrome/Invert/Warm/Cool color looks and brightness/contrast sliders using the shared Media3 Transformer pipeline; preserve original picker media, validate output and clean temporary files.
   - [ ] Add custom thumbnail generation, licensed audio catalog/tracks, creator moderation workflow and richer draft management.
+  - [x] Audit the existing Reel draft contract: authenticated `nexo_posts_create_draft`, `nexo_posts_publish_draft` and `nexo_posts_discard_draft` exist, but no owner-scoped list/get/update-draft RPC exists. Direct `public.posts` privileges are revoked for authenticated and anon clients; do not implement draft discovery with direct table SELECT. A richer saved-drafts manager requires a reviewed owner-scoped RPC migration after the migration-history reconciliation gate is cleared.
+  - [ ] Add persistent/custom thumbnail metadata only after a supported private-media metadata contract and owner/viewer authorization are migrated and tested.
+  - [ ] Integrate an actual licensed audio provider/catalog only after provider contract, regional rights, credentials, attribution and playback/upload rules are approved; do not ship an invented or unlicensed track list.
+  - [ ] Complete the creator-side moderation/appeal lifecycle after the existing admin content-report queue is extended with an authenticated, author-scoped status/decision contract.
 - [ ] Add group content feed, announcements, rules, join questions, admin/moderator tools and content moderation queue.
 - [ ] Add Facebook-style Pages for business/creator identities, roles, followers/likes, Page feed, publishing and inbox automation.
 - [ ] Add Page insights and analytics with privacy-aware aggregate metrics.
