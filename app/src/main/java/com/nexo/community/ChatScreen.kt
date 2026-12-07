@@ -445,6 +445,56 @@ private fun MessageImageAttachment(
 }
 
 @Composable
+private fun ConversationAlbumVideoAttachment(
+    item: NexoConversationAlbumItemRow
+) {
+    var signedUrl by remember(item.id) { mutableStateOf<String?>(null) }
+    var failed by remember(item.id) { mutableStateOf(false) }
+    var retryCount by remember(item.id) { mutableIntStateOf(0) }
+
+    LaunchedEffect(item.id, retryCount) {
+        signedUrl = null
+        failed = false
+        val result = MessagingRepository.getConversationAlbumItemSignedUrl(item)
+        if (result.success && !result.data.isNullOrBlank()) {
+            signedUrl = result.data
+        } else {
+            failed = true
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(vertical = NexoSpacing.xs),
+        verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
+    ) {
+        Text(item.fileName, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+        Text(
+            "${item.mimeType} · ${android.text.format.Formatter.formatShortFileSize(LocalContext.current, item.fileSizeBytes)}",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        when {
+            !signedUrl.isNullOrBlank() -> NexoInlineVideoPreview(
+                source = signedUrl.orEmpty(),
+                modifier = Modifier.fillMaxWidth().height(180.dp),
+                contentScale = ContentScale.Fit,
+                description = "Album video: ${item.fileName}"
+            )
+            failed -> NexoErrorState(
+                message = "Album video preview could not be loaded.",
+                onRetry = { retryCount++ }
+            )
+            else -> NexoMediaLoadingPlaceholder(
+                modifier = Modifier.fillMaxWidth().height(150.dp),
+                description = "Loading album video preview",
+                shape = RoundedCornerShape(12.dp)
+            )
+        }
+    }
+    NexoDivider(color = MaterialTheme.colorScheme.outlineVariant)
+}
+
+@Composable
 private fun MessageVideoAttachment(
     attachment: NexoMessageAttachmentRow
 ) {
@@ -3810,24 +3860,28 @@ fun ChatScreen(
                         selectedAlbumItems.isEmpty() -> Text("This album is empty.")
                         else -> LazyColumn(modifier = Modifier.heightIn(max = 300.dp)) {
                             items(selectedAlbumItems, key = { it.id }) { item ->
-                                ListItem(
-                                    headlineContent = { Text(item.fileName, maxLines = 1) },
-                                    supportingContent = { Text("${item.mimeType} · ${android.text.format.Formatter.formatShortFileSize(context, item.fileSizeBytes)}") },
-                                    trailingContent = {
-                                        NexoTextButton(onClick = {
-                                            scope.launch {
-                                                val signed = MessagingRepository.getConversationAlbumItemSignedUrl(item)
-                                                if (signed.success && !signed.data.isNullOrBlank()) {
-                                                    try {
-                                                        context.startActivity(Intent(Intent.ACTION_VIEW).apply {
-                                                            setDataAndType(Uri.parse(signed.data), item.mimeType)
-                                                        })
-                                                    } catch (_: Exception) { errorMessage = "No app is available to open this media." }
-                                                } else errorMessage = "Album media could not be opened."
-                                            }
-                                        }) { Text("Open") }
-                                    }
-                                )
+                                if (item.mimeType.startsWith("video/")) {
+                                    ConversationAlbumVideoAttachment(item = item)
+                                } else {
+                                    ListItem(
+                                        headlineContent = { Text(item.fileName, maxLines = 1) },
+                                        supportingContent = { Text("${item.mimeType} · ${android.text.format.Formatter.formatShortFileSize(context, item.fileSizeBytes)}") },
+                                        trailingContent = {
+                                            NexoTextButton(onClick = {
+                                                scope.launch {
+                                                    val signed = MessagingRepository.getConversationAlbumItemSignedUrl(item)
+                                                    if (signed.success && !signed.data.isNullOrBlank()) {
+                                                        try {
+                                                            context.startActivity(Intent(Intent.ACTION_VIEW).apply {
+                                                                setDataAndType(Uri.parse(signed.data), item.mimeType)
+                                                            })
+                                                        } catch (_: Exception) { errorMessage = "No app is available to open this media." }
+                                                    } else errorMessage = "Album media could not be opened."
+                                                }
+                                            }) { Text("Open") }
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
