@@ -26,8 +26,10 @@ Three functions have Gateway JWT verification disabled because they implement th
 - The endpoint validates the app's public Supabase API key, validates email/mobile input, hashes a request IP and calls `nexo_check_registration_availability` using the service-role client. The database function has `SECURITY DEFINER`, an empty search path and EXECUTE granted only to `service_role`; `anon` and `authenticated` cannot execute it directly.
 - Live table `public.nexo_registration_check_limits` has `ip_hash` as its primary key, RLS enabled, no policies and no direct `anon` or `authenticated` table privileges. The RPC permits 12 checks per IP-hash window per minute.
 - The deployed function originally trusted the first `X-Forwarded-For` element before `CF-Connecting-IP`. Cloudflare documents `CF-Connecting-IP` as the consistent origin-facing visitor-IP header and warns that `X-Forwarded-For` can contain multiple proxy-provided values; the first value is not a safe trust anchor when callers can supply an initial header. See [Cloudflare HTTP headers](https://developers.cloudflare.com/fundamentals/reference/http-headers/) and [Supabase Edge Function logging](https://supabase.com/docs/guides/functions/logging).
-- Updated the tracked function to use only `CF-Connecting-IP` for the IP hash and return 503 when it is absent/empty/multi-valued. It does not fall back to `X-Forwarded-For` or `X-Real-IP`.
-- Added `supabase/functions/_shared/nexo_registration_client_ip.ts` and four Deno tests. Added the test step to `.github/workflows/android-debug.yml`.
+- Updated the tracked function to use only `CF-Connecting-IP` for the IP hash and return 503 when it is absent or malformed. It does not fall back to `X-Forwarded-For` or `X-Real-IP`.
+- Hardened `supabase/functions/_shared/nexo_registration_client_ip.ts` to validate dotted-decimal IPv4, reject hostnames/shorthand/octal-looking/out-of-range addresses, validate IPv6 including IPv4-mapped IPv6, and canonicalize IPv6 before hashing so equivalent textual addresses share one rate-limit bucket.
+- Expanded the Deno test file to five test groups covering trusted-header precedence, no fallback, missing/empty/multi-value rejection, malformed IPv4/hostnames, IPv6 normalization and malformed IPv6 rejection. The CI workflow already invokes this test file.
+- The latest helper-equivalent Node harness passed 16/16 representative assertions, but this is not a Deno test run or an Edge Function runtime test. Deno execution remains pending on a working CI runner.
 - **Pending deployment:** Active version 4 has not been updated. The tracked change is not live until a reviewed deployment is performed and verified. No Edge Function was deployed as part of this audit.
 - **Missing database source:** No registration-named SQL migration or matching registration RPC/table source was found in the tracked migration inventory/repository code search. The live table/RPC are not yet represented by a reproducible, ordered migration source. Do not invent a migration timestamp or apply a reconstructed migration before linked CLI history/local replay reconciliation.
 - **Cleanup gap:** No registration rate-limit cleanup cron job exists. The live table had two rows and both were older than seven days at audit time. Each new IP hash can add another row; stale rows are not globally deleted by the RPC. Add a bounded retention cleanup only through a reviewed migration after migration history is reconciled.
@@ -45,7 +47,7 @@ Three functions have Gateway JWT verification disabled because they implement th
 
 - [x] Compare all eight active Edge Function deployments with current `main`.
 - [x] Recover the original deployed registration-check source to the repository.
-- [x] Add a tested-in-source Cloudflare client-IP extraction helper and CI step.
+- [x] Add a source-tested Cloudflare client-IP extraction helper and CI step; IPv4/IPv6 canonicalization source is present, but actual Deno execution remains pending.
 - [x] Identify the deployed push-worker drift from the tracked data-only implementation.
 - [ ] Execute registration IP and push-payload Deno tests on a working runner.
 - [ ] Reconcile/recover the registration RPC and rate-limit table migration source through the linked Supabase CLI workflow.
