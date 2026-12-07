@@ -48,6 +48,7 @@ The current `main` source was inspected without sending a test report:
 - The `nexo_current_screen` custom key is updated only from a `screen_visible` event with a static screen label. Dynamic route arguments, member IDs, paths and URLs are rejected.
 - Video thumbnail extraction failures are recorded as deduplicated breadcrumbs using only phase, URI scheme and exception class. A missing poster does not create a separate non-fatal issue for every tile.
 - Media3 player initialization, preparation, release and playback failures are reported with safe error codes/types. Signed URLs, query strings, message contents and account identifiers are not attached.
+- Filtered RealtimeKit/network logcat lines redact complete HTTP/WebSocket URLs, JWTs, bearer credentials, API keys, email/phone values and user/member/conversation/call identifiers before diagnostic export.
 - These breadcrumbs improve diagnosis but do not replace Android system crash logs for native crashes, process termination or ANRs.
 
 ## Interpretation
