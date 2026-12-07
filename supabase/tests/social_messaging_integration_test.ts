@@ -274,6 +274,20 @@ Deno.test({
         "A non-friend could read a public profile timeline post while profile lock was enabled.",
       );
 
+      // The deprecated offset feed RPC is still granted to authenticated
+      // users. It must not bypass the shared block/profile-lock visibility
+      // contract, even though the current Home UI uses the cursor RPC.
+      const lockedLegacyFeed = await b.client.rpc("nexo_posts_get_feed", {
+        p_limit: 50,
+        p_offset: 0,
+      });
+      assert(
+        Boolean(lockedLegacyFeed.error) ||
+          !((lockedLegacyFeed.data as Array<{ post_id: string }> | null) ?? [])
+            .some((post) => post.post_id === profileLockPostId),
+        "The legacy offset feed RPC exposed a public post from a profile-locked member.",
+      );
+
       if (pinnedPostSnapshot) {
         await rpc(a.client, "nexo_profile_pin_post", { p_post_id: pinnedPostSnapshot });
       } else {
@@ -361,6 +375,17 @@ Deno.test({
       assert(
         !blockedTimeline.some((post) => post.post_id === blockedProfilePostId),
         "A blocked account could read a public profile timeline post.",
+      );
+
+      const blockedLegacyFeed = await b.client.rpc("nexo_posts_get_feed", {
+        p_limit: 50,
+        p_offset: 0,
+      });
+      assert(
+        Boolean(blockedLegacyFeed.error) ||
+          !((blockedLegacyFeed.data as Array<{ post_id: string }> | null) ?? [])
+            .some((post) => post.post_id === blockedProfilePostId),
+        "The legacy offset feed RPC exposed a public post after the author blocked the viewer.",
       );
       const blockedBackgroundStyles = await rpc<Array<{ post_id: string; background_style: string }>>(
         b.client,
