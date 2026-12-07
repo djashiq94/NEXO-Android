@@ -3,6 +3,7 @@ set -euo pipefail
 
 ANDROID_HOME="${ANDROID_HOME:-$HOME/android-sdk}"
 GRADLE_VERSION="9.5.0"
+GRADLE_DISTRIBUTION_SHA256="553c78f50dafcd54d65b9a444649057857469edf836431389695608536d6b746"
 GRADLE_HOME="$HOME/.local/gradle/gradle-$GRADLE_VERSION"
 CMDLINE_TOOLS_URL="https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip"
 
@@ -41,6 +42,11 @@ if [[ ! -x "$GRADLE_HOME/bin/gradle" ]]; then
   echo "Installing Gradle $GRADLE_VERSION..."
   TMP_DIR="$(mktemp -d)"
   curl -fsSL "https://services.gradle.org/distributions/gradle-$GRADLE_VERSION-bin.zip" -o "$TMP_DIR/gradle.zip"
+  printf '%s  %s\\n' "$GRADLE_DISTRIBUTION_SHA256" "$TMP_DIR/gradle.zip" | sha256sum --check --status || {
+    echo "Gradle $GRADLE_VERSION archive checksum verification failed." >&2
+    exit 1
+  }
+  echo "Verified the official Gradle $GRADLE_VERSION binary distribution checksum."
   unzip -q "$TMP_DIR/gradle.zip" -d "$TMP_DIR"
   mkdir -p "$HOME/.local/gradle"
   rm -rf "$GRADLE_HOME"
