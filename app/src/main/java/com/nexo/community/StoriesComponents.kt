@@ -1,6 +1,5 @@
 package com.nexo.community
 
-import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -243,7 +242,7 @@ fun NexoStoriesStrip(
                             )
                         } else if (latest.storyType == "video" && !previewUrl.isNullOrBlank()) {
                             NexoVideoPoster(
-                                source = previewUrl,
+                                source = previewUrl.orEmpty(),
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop,
                                 description = "$ownerName video story preview"
