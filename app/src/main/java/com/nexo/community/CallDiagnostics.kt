@@ -145,6 +145,11 @@ object NexoDiagnostics {
             crashlytics.recordException(
                 IllegalStateException("NEXO Crashlytics verification test (debug build).")
             )
+            // Custom keys are process-wide. Clear them immediately after the
+            // test event is queued so later real crashes are not mislabelled.
+            crashlytics.setCustomKey("nexo_report_type", "")
+            crashlytics.setCustomKey("nexo_build_type", "")
+            crashlytics.setCustomKey("nexo_app_version", "")
             record(
                 "crashlytics_verification_report_queued",
                 "build_type=debug; report_type=non_fatal; user_data_attached=false"
@@ -154,7 +159,7 @@ object NexoDiagnostics {
             // Avoid recursively reporting a Crashlytics SDK failure back to the
             // same SDK. Keep only a safe local diagnostic marker.
             record(
-                "crashlytics_verification_sdk_error",
+                "crashlytics_verification_sdk_unavailable",
                 "exception_type=" + (error.javaClass.simpleName.ifBlank { "Unknown" })
             )
             false
