@@ -518,6 +518,23 @@ fun NexoConfirmationDialog(
     )
 }
 
+/** Inline action error that is announced politely when it appears. */
+@Composable
+fun NexoInlineError(
+    message: String,
+    modifier: Modifier = Modifier
+) {
+    if (message.isBlank()) return
+    Text(
+        text = message,
+        modifier = modifier.semantics {
+            liveRegion = LiveRegionMode.Polite
+        },
+        color = MaterialTheme.colorScheme.error,
+        style = MaterialTheme.typography.bodySmall
+    )
+}
+
 /** Shared app-shell Snackbar styling and placement. */
 @Composable
 fun NexoSnackbarHost(
