@@ -160,4 +160,21 @@ class NexoVideoPlayerTest {
         )
     }
 
+    @Test
+    fun allowsBoundedFullResolutionPosterFallback() {
+        assertTrue(shouldAttemptNexoVideoThumbnailFallback(1920, 1080))
+        assertTrue(shouldAttemptNexoVideoThumbnailFallback(1080, 1920))
+        assertTrue(shouldAttemptNexoVideoThumbnailFallback(640, 360))
+    }
+
+    @Test
+    fun rejectsLargeOrUnknownPosterFallbackDimensions() {
+        assertFalse(shouldAttemptNexoVideoThumbnailFallback(3840, 2160))
+        assertFalse(shouldAttemptNexoVideoThumbnailFallback(7680, 4320))
+        assertFalse(shouldAttemptNexoVideoThumbnailFallback(null, 1080))
+        assertFalse(shouldAttemptNexoVideoThumbnailFallback(1920, null))
+        assertFalse(shouldAttemptNexoVideoThumbnailFallback(0, 1080))
+        assertFalse(shouldAttemptNexoVideoThumbnailFallback(1920, 1080, maxSourceEdge = 0))
+    }
+
 }
