@@ -80,7 +80,11 @@ internal fun buildNexoVideoDiagnosticDetail(
     errorType: String
 ): String {
     val safePhase = phase.takeIf {
-        it == "retriever_create" || it == "frame_extract"
+        it == "retriever_create" ||
+            it == "frame_extract" ||
+            it == "player_create" ||
+            it == "player_prepare" ||
+            it == "player_release"
     } ?: "unknown"
 
     val sourceScheme = Regex("""^([A-Za-z][A-Za-z0-9+.-]{0,15}):""")
