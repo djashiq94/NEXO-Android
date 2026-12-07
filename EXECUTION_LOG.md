@@ -2502,3 +2502,35 @@ The `nexo_internal` schema has USAGE granted to `authenticated` and not `anon`; 
 - One duplicate index warning: [Database linter 0009](https://supabase.com/docs/guides/database/database-linter?lint=0009_duplicate_index). The live index pair on `message_reports` was previously identified as `idx_message_reports_status` and `idx_nexo_message_reports_review`.
 
 No permissions, schemas, functions, RLS policies or Auth settings were modified.
+
+
+## 7 December 2026 — Crashlytics source wiring and privacy review
+
+### Static configuration confirmed
+
+- Root `build.gradle.kts` declares Google Services plugin `4.4.2` and Firebase Crashlytics Gradle plugin `3.0.8`; `app/build.gradle.kts` applies both.
+- Firebase BoM `34.0.0`, Firebase Messaging and `firebase-crashlytics` dependencies are present.
+- `app/google-services.json` declares Firebase project `nexo-community-e94ab`, project number `822099385043`, the Android package `com.nexo.community` and Firebase app ID `1:822099385043:android:ea8d34d4fa306aaae4d226`.
+- The manifest does not set `firebase_crashlytics_collection_enabled=false`; `NexoApplication` and repository source search contain no call to `setCrashlyticsCollectionEnabled(false)`.
+- `app/build.gradle.kts` has no custom buildTypes/R8 minification configuration. The current release configuration therefore does not establish an obfuscation mapping-file upload path; revisit if minification is turned on.
+- The project already has a debug-only verification action, guarded by application debuggable flags and an independent method check. The report uses a fixed non-fatal `IllegalStateException`, no forced app crash and no user/account/message content.
+
+### Raw exception privacy issue fixed
+
+- Found a direct path in `ChatScreen.openCallUi` that passed the raw provider launch exception to `Log.e(..., error)` and `FirebaseCrashlytics.recordException(error)`, bypassing `NexoDiagnostics` sanitization.
+- Replaced it with `CallDiagnostics.record("call_ui_launch_failed", "call_type=$type", error)`, which records sanitized metadata and wraps the throwable with a fixed exception-class label while preserving its stack trace. The logcat line now contains only call type and exception class, not the raw exception object/message.
+- Source commit: `73ad5a61038ecc835f76e73f7699fbe534eb97c6`.
+- Updated `docs/CRASHLYTICS_VERIFICATION.md` with the static wiring evidence and the new source fix.
+- Direct Firebase dashboard delivery was not tested. The guide's debug verification control must queue the non-fatal event, the app must relaunch online, and the matching issue must be visible in Firebase project `nexo-community-e94ab`.
+- Current-main unit/Compose tests and APK build remain unexecuted because Build #1683 / run `47801717899` failed before any workflow step (job ID `146569182126`, `steps=null`).
+
+### M0 status
+
+- [x] Verify Gradle plugin/dependency declarations and Google Services project/package match.
+- [x] Verify no source/manifest setting disables Crashlytics collection.
+- [x] Route the previously raw call-launch exception through the common privacy sanitizer.
+- [ ] Run current-main JVM/Compose tests and build a new debug APK.
+- [ ] Send the debug-only verification non-fatal, relaunch online and verify the matching Firebase dashboard issue.
+- [ ] Revisit mapping-file upload if/when R8/minification is enabled.
+
+**Status:** Firebase Crashlytics is configured at source level; end-to-end Firebase delivery remains unverified. No Firebase setting or service configuration was changed.
