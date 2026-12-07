@@ -6,6 +6,16 @@ ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 REPO="djashiq94/NEXO-Android"
 cd "$ROOT_DIR"
 
+# Verify the checked-in Gradle Wrapper JAR before executing repository build logic.
+GRADLE_WRAPPER_JAR="$ROOT_DIR/gradle/wrapper/gradle-wrapper.jar"
+GRADLE_WRAPPER_JAR_SHA256="497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7"
+if [[ ! -s "$GRADLE_WRAPPER_JAR" ]] || ! printf '%s  %s\n' "$GRADLE_WRAPPER_JAR_SHA256" "$GRADLE_WRAPPER_JAR" | sha256sum --check --status; then
+  echo "The Gradle Wrapper JAR is missing or does not match the official Gradle 9.5.0 checksum." >&2
+  echo "Refusing to execute an unverified build wrapper." >&2
+  exit 1
+fi
+echo "Verified the official Gradle 9.5.0 Wrapper JAR checksum."
+
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/android-sdk}"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
 GRADLE="$ROOT_DIR/gradlew"
@@ -36,7 +46,7 @@ fi
 source "$ROOT_DIR/ci/ensure-gh.sh"
 export PATH="$HOME/.local/bin:$PATH"
 
-for command_name in curl python3 keytool base64; do
+for command_name in curl python3 keytool base64 sha256sum; do
   command -v "$command_name" >/dev/null 2>&1 || {
     echo "Required command not found: $command_name" >&2
     exit 1
