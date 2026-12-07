@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
+import { isSafeNexoIntegrationTestTarget } from "./_shared/integration_test_safety.ts";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -115,16 +116,32 @@ async function readMessage(
   return data as Record<string, unknown>;
 }
 
+// This suite resets relationships, privacy settings, posts and messages
+// between its two test accounts. It must only run against a dedicated,
+// explicitly approved non-production Supabase project.
 const supabaseUrl = Deno.env.get("NEXO_SOCIAL_TEST_SUPABASE_URL");
 const publishableKey = Deno.env.get("NEXO_SOCIAL_TEST_PUBLISHABLE_KEY");
 const accountAEmail = Deno.env.get("NEXO_SOCIAL_TEST_ACCOUNT_A_EMAIL");
 const accountAPassword = Deno.env.get("NEXO_SOCIAL_TEST_ACCOUNT_A_PASSWORD");
 const accountBEmail = Deno.env.get("NEXO_SOCIAL_TEST_ACCOUNT_B_EMAIL");
 const accountBPassword = Deno.env.get("NEXO_SOCIAL_TEST_ACCOUNT_B_PASSWORD");
+const safeTarget = isSafeNexoIntegrationTestTarget({
+  url: supabaseUrl,
+  projectRef: Deno.env.get("NEXO_TEST_SUPABASE_PROJECT_REF"),
+  allowMutations: Deno.env.get("NEXO_TEST_ALLOW_MUTATIONS"),
+});
 const enabled = Boolean(
   supabaseUrl && publishableKey && accountAEmail && accountAPassword &&
-    accountBEmail && accountBPassword,
+    accountBEmail && accountBPassword && safeTarget,
 );
+if (
+  (supabaseUrl || publishableKey || accountAEmail || accountAPassword ||
+    accountBEmail || accountBPassword) && !enabled
+) {
+  console.warn(
+    "Live social/messaging integration test ignored: configure two dedicated non-production accounts, the matching project ref and NEXO_TEST_ALLOW_MUTATIONS=true.",
+  );
+}
 
 Deno.test({
   name: "live two-account friend, notification, follow, direct-message and privacy integration",
