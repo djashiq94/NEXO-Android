@@ -2196,3 +2196,10 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - Updated the dynamic-metadata regression to expect safe fallback values and added `unrecognizedVideoDiagnosticExceptionTypeIsNotCopiedIntoDetail` to cover hostile/custom exception names.
 - Source/test commit: `a2a756dd7ae88ff774de12a23a74f7c7ccf08e78`.
 - **Verification pending:** GitHub Actions Build #1667 / run `47783402436` failed before the build job created any steps (`steps=null`). The Codespaces run above predates the fix; rerun `bash ci/build-apk-codespaces.sh` on current `main`. No APK has been produced by the reported run and no test is yet claimed to pass after the fix.
+
+## 7 December 2026 — Deterministic keyboard focus test setup
+
+- Updated `sharedActionControlsFollowForwardAndReverseKeyboardFocusOrder` to use `FocusRequester` and `LaunchedEffect` to establish the first control's input focus explicitly. Removed the preliminary pointer click, which should not be relied on to create keyboard focus on Android.
+- The test continues to assert forward Tab traversal, reverse Shift+Tab traversal, the Settings row's Button role and its spoken action label. No additional test method was added.
+- Source/test commit: `36af70bd6350aa25ad7772dd430555817f00e5dd`.
+- **Verification pending:** Build #1668 / run `47783643765` failed before any build step was created (`steps=null`). The keyboard focus test remains source-present but unexecuted; the prior Codespaces run is for source `87f50712…` and stopped at one video-diagnostic privacy-test failure before APK assembly.
