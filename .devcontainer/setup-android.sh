@@ -42,7 +42,7 @@ if [[ ! -x "$GRADLE_HOME/bin/gradle" ]]; then
   echo "Installing Gradle $GRADLE_VERSION..."
   TMP_DIR="$(mktemp -d)"
   curl -fsSL "https://services.gradle.org/distributions/gradle-$GRADLE_VERSION-bin.zip" -o "$TMP_DIR/gradle.zip"
-  printf '%s  %s\\n' "$GRADLE_DISTRIBUTION_SHA256" "$TMP_DIR/gradle.zip" | sha256sum --check --status || {
+  printf '%s  %s\n' "$GRADLE_DISTRIBUTION_SHA256" "$TMP_DIR/gradle.zip" | sha256sum --check --status || {
     echo "Gradle $GRADLE_VERSION archive checksum verification failed." >&2
     exit 1
   }
