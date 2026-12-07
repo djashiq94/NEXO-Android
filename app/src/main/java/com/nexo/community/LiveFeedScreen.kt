@@ -1469,23 +1469,22 @@ fun LivePostCard(
                             }
                         )
                     } else if (media.mediaType == "video") {
-                        Row(
-                            modifier = Modifier.fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .clickable(
-                                    onClickLabel = "Play video ${media.fileName}",
-                                    role = Role.Button
-                                ) { openPostMedia(media) }
-                                .padding(NexoSpacing.md),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.PlayCircleOutline, contentDescription = "Play video", modifier = Modifier.size(42.dp))
-                            Spacer(Modifier.width(NexoSpacing.sm))
-                            Column(Modifier.weight(1f)) {
-                                Text("Video", fontWeight = FontWeight.SemiBold)
-                                Text(media.fileName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                                Text("Tap to play", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        if (!media.signedUrl.isNullOrBlank()) {
+                            NexoVideoPoster(
+                                source = media.signedUrl,
+                                modifier = Modifier.fillMaxWidth()
+                                    .heightIn(min = 180.dp, max = 360.dp),
+                                contentScale = ContentScale.Crop,
+                                description = "Video: ${media.fileName}",
+                                onClick = { openPostMedia(media) }
+                            )
+                        } else {
+                            NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    "Video preview unavailable",
+                                    modifier = Modifier.padding(NexoSpacing.md),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                     }
@@ -2084,22 +2083,11 @@ fun LivePostCard(
                                                 contentScale = ContentScale.Fit
                                             )
                                         } else if (attachment.mediaType == "video" && !mediaUrl.isNullOrBlank()) {
-                                            NexoOutlinedActionButton(
-                                                text = "Open video",
-                                                onClick = {
-                                                    try {
-                                                        context.startActivity(
-                                                            Intent(Intent.ACTION_VIEW, Uri.parse(mediaUrl)).apply {
-                                                                setDataAndType(Uri.parse(mediaUrl), attachment.mimeType)
-                                                            }
-                                                        )
-                                                    } catch (_: Exception) {
-                                                        commentsError = "No app is available to play this video."
-                                                    }
-                                                },
-                                                leadingIcon = {
-                                                    Icon(Icons.Default.PlayCircleOutline, contentDescription = null)
-                                                }
+                                            NexoInlineVideoPreview(
+                                                source = mediaUrl,
+                                                modifier = Modifier.fillMaxWidth().height(220.dp),
+                                                contentScale = ContentScale.Fit,
+                                                description = "Comment video: ${attachment.fileName}"
                                             )
                                         } else {
                                             Text(
