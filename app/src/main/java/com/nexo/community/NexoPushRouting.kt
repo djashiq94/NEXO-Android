@@ -91,3 +91,31 @@ internal fun resolveNexoPushDestination(
 
     return NexoPushDestination.None
 }
+
+internal data class NexoPushDisplayText(
+    val title: String,
+    val body: String
+)
+
+/**
+ * Client-side defense-in-depth: message previews stay generic even if a
+ * legacy/misconfigured sender supplies message text in FCM title/body fields.
+ */
+internal fun resolveNexoPushDisplayText(
+    notificationType: String?,
+    title: String?,
+    body: String?
+): NexoPushDisplayText {
+    val type = notificationType?.trim()?.lowercase()
+    if (type == "message" || type == "group_message") {
+        return NexoPushDisplayText(
+            title = "New message",
+            body = "You have a new message."
+        )
+    }
+
+    return NexoPushDisplayText(
+        title = title?.takeIf { it.isNotBlank() } ?: "NEXO",
+        body = body?.takeIf { it.isNotBlank() } ?: "You have a new notification."
+    )
+}
