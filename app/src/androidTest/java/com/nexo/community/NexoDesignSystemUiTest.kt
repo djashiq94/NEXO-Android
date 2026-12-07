@@ -302,6 +302,37 @@ class NexoDesignSystemUiTest {
     }
 
     @Test
+    fun emptyStateTitleExposesHeadingSemantics() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoEmptyState(
+                    title = "No groups yet",
+                    message = "Create a group to get started."
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("No groups yet")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Heading, Unit))
+    }
+
+    @Test
+    fun sectionHeaderTitleExposesHeadingSemantics() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoSectionHeader(
+                    title = "Privacy settings",
+                    subtitle = "Choose who can see your profile."
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Privacy settings")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Heading, Unit))
+        composeRule.onNodeWithText("Choose who can see your profile.").assertIsDisplayed()
+    }
+
+    @Test
     fun emptyStateKeepsTitleAndExplanationAccessible() {
         composeRule.setContent {
             NexoTheme(darkMode = false) {
