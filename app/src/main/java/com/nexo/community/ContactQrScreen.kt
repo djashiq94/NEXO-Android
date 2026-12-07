@@ -282,11 +282,7 @@ fun ContactQrActions(
             )
 
             actionError?.let {
-                Text(
-                    text = it,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall
-                )
+                NexoInlineError(it, modifier = Modifier.fillMaxWidth())
             }
             actionMessage?.let {
                 Text(

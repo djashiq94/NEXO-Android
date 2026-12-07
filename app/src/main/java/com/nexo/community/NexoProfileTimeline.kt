@@ -172,11 +172,9 @@ fun NexoProfileTimeline(
             }
         }
         actionErrorMessage?.let { message ->
-            Text(
+            NexoInlineError(
                 message,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = NexoSpacing.xs),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall
+                modifier = Modifier.fillMaxWidth().padding(horizontal = NexoSpacing.xs)
             )
         }
 

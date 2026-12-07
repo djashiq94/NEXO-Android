@@ -565,11 +565,7 @@ fun LiveFeedScreen(
         }
         if (storiesError != null) {
             item {
-                Text(
-                    storiesError.orEmpty(),
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall
-                )
+                NexoInlineError(storiesError.orEmpty(), modifier = Modifier.fillMaxWidth())
             }
         }
         item {
@@ -881,7 +877,7 @@ fun LiveFeedScreen(
         }
 
         if (error != null) {
-            item { Text(error.orEmpty(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(NexoSpacing.xs)) }
+            item { NexoInlineError(error.orEmpty(), modifier = Modifier.fillMaxWidth().padding(NexoSpacing.xs)) }
         }
     }
 
@@ -1490,7 +1486,7 @@ fun LivePostCard(
                 }
             }
             if (mediaError != null) {
-                Text(mediaError.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                NexoInlineError(mediaError.orEmpty(), modifier = Modifier.fillMaxWidth())
             }
             NexoDivider(Modifier.padding(top = 13.dp, bottom = 5.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
             Row(

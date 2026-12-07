@@ -296,11 +296,7 @@ fun NexoProfileFeaturedSection(
             )
         }
         actionErrorMessage?.takeIf { !isManaging }?.let { message ->
-            Text(
-                message,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall
-            )
+            NexoInlineError(message, modifier = Modifier.fillMaxWidth())
         }
     }
 
