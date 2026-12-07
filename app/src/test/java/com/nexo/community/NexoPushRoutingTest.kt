@@ -5,27 +5,55 @@ import org.junit.Test
 
 class NexoPushRoutingTest {
     @Test
-    fun notificationTagIsStableForSameDatabaseNotificationId() {
-        val firstPost = nexoPushNotificationTag("notification-123")
-        val updatedPost = nexoPushNotificationTag("notification-123")
+    fun postReactionUsesDatabaseGroupingIdentityInsteadOfQueueJobId() {
+        val firstEvent = nexoPushNotificationTag(
+            "queue-job-1", "post_reaction", "post", "post-123"
+        )
+        val groupedEvent = nexoPushNotificationTag(
+            "queue-job-2", "post_reaction", "post", "post-123"
+        )
 
-        assertEquals("nexo:notification-123", firstPost)
-        assertEquals(firstPost, updatedPost)
+        assertEquals("nexo:group:post_reaction:post-123", firstEvent)
+        assertEquals(firstEvent, groupedEvent)
     }
 
     @Test
-    fun notificationTagTrimsWhitespaceAndRejectsBlankIds() {
-        assertEquals("nexo:notification-123", nexoPushNotificationTag("  notification-123  "))
-        assertEquals(null, nexoPushNotificationTag(null))
-        assertEquals(null, nexoPushNotificationTag("   "))
-    }
-
-    @Test
-    fun differentNotificationRowsReceiveDifferentTags() {
+    fun postCommentUsesItsOwnDatabaseGroupingIdentity() {
         assertEquals(
-            false,
-            nexoPushNotificationTag("notification-123") ==
-                nexoPushNotificationTag("notification-456")
+            "nexo:group:post_comment:post-123",
+            nexoPushNotificationTag("queue-job-1", "post_comment", "post", "post-123")
+        )
+    }
+
+    @Test
+    fun differentPostGroupsAndEventTypesReceiveDifferentTags() {
+        val first = nexoPushNotificationTag("queue-1", "post_reaction", "post", "post-123")
+        val otherPost = nexoPushNotificationTag("queue-2", "post_reaction", "post", "post-456")
+        val otherEvent = nexoPushNotificationTag("queue-3", "post_comment", "post", "post-123")
+
+        assertEquals(false, first == otherPost)
+        assertEquals(false, first == otherEvent)
+    }
+
+    @Test
+    fun unverifiedGroupingContractsRetainUniqueQueueIdentity() {
+        assertEquals(
+            "nexo:push:queue-1",
+            nexoPushNotificationTag("queue-1", "new_follower", "profile", "member-123")
+        )
+        assertEquals(
+            "nexo:push:queue-2",
+            nexoPushNotificationTag("queue-2", "group_message", "group", "group-123")
+        )
+    }
+
+    @Test
+    fun notificationTagRejectsBlankQueueAndTargetIds() {
+        assertEquals(null, nexoPushNotificationTag(null, "new_follower", "profile", "member-123"))
+        assertEquals(null, nexoPushNotificationTag("   ", "new_follower", "profile", "member-123"))
+        assertEquals(
+            "nexo:push:queue-3",
+            nexoPushNotificationTag("queue-3", "post_reaction", "post", "  ")
         )
     }
 
