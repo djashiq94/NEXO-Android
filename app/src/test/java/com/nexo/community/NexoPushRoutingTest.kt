@@ -5,6 +5,30 @@ import org.junit.Test
 
 class NexoPushRoutingTest {
     @Test
+    fun notificationTagIsStableForSameDatabaseNotificationId() {
+        assertEquals(
+            nexoPushNotificationTag("notification-123"),
+            nexoPushNotificationTag("notification-123")
+        )
+    }
+
+    @Test
+    fun notificationTagTrimsWhitespaceAndRejectsBlankIds() {
+        assertEquals("nexo:notification-123", nexoPushNotificationTag("  notification-123  "))
+        assertEquals(null, nexoPushNotificationTag(null))
+        assertEquals(null, nexoPushNotificationTag("   "))
+    }
+
+    @Test
+    fun differentNotificationRowsReceiveDifferentTags() {
+        assertEquals(
+            false,
+            nexoPushNotificationTag("notification-123") ==
+                nexoPushNotificationTag("notification-456")
+        )
+    }
+
+    @Test
     fun postTargetOpensHighlightedHomePost() {
         assertEquals(
             NexoPushDestination.Post("post-123"),
