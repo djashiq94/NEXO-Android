@@ -2061,3 +2061,12 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - Added a JVM policy test in NexoCrashlyticsVerificationTest.kt and documented the policy in docs/CRASHLYTICS_VERIFICATION.md.
 - Source commit: ddfe6a789a82aee2179d3358ff2d109bd6ac584f.
 - Verification pending: GitHub Actions Build #1640 / run 47766688943 ended three seconds after starting with the build job returning steps=null and no step logs. The latest owner-reported Codespaces build predates these Crashlytics changes. Run ./gradlew :app:testDebugUnitTest :app:assembleDebug on current main; no build, device or Firebase Console receipt is claimed.
+
+## 7 December 2026 — Profile, Settings and Messenger accessibility actions
+
+- Updated profile Photos/Videos gallery tiles to expose a single labelled Button action: Open photo or Play video. Unavailable preview labels now distinguish photo from video. Added Compose assertions for role, click label, callback path and the existing privacy-safe unavailable-media state.
+- Converted the tappable member profile Friends/Followers/Following counts into labelled Button actions (Open [label] list); non-interactive counts stay disabled and do not advertise an action. Added a Compose regression for the Friends list callback.
+- Extracted shared NexoSettingsItem and applied a title-derived button label to every Settings navigation row. The trailing chevron is decorative because the row itself is the single accessible action. Added Compose coverage for role, click label and callback.
+- Added NexoTextLink with a fixed action label and Button role for signup Terms & Conditions and Privacy Policy links. Converted message-request report reasons to a single selectable Role.RadioButton with a non-clickable RadioButton child; preserved the submission lock and selected value. Added Compose coverage for the legal link and report-reason role.
+- Source commits: profile media `7f2aba04558e432022bd5953062814e7a921700a`; Settings/profile count `4c31ad7ea2e990c6cab5907d57d374bb3177040e`; signup link/report-choice accessibility `cdefa49b3c79f7014c3cbc7aeb4f2eef5994aa2e`.
+- **Verification pending:** Compose/JVM test source is committed, but GitHub Actions currently fails before build steps are created; no Gradle execution or physical-device TalkBack acceptance is claimed.
