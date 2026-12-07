@@ -53,6 +53,7 @@ import androidx.media3.effect.Brightness
 import androidx.media3.effect.Contrast
 import androidx.media3.effect.Crop
 import androidx.media3.effect.RgbFilter
+import androidx.media3.effect.RgbAdjustment
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.ExportException
@@ -60,6 +61,30 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
 
 private const val NEXO_REEL_MAX_BYTES = 25 * 1024 * 1024
+
+internal data class NexoVideoRgbScales(
+    val red: Float,
+    val green: Float,
+    val blue: Float
+)
+
+internal val NEXO_VIDEO_FILTER_OPTIONS = listOf(
+    "original" to "Original",
+    "monochrome" to "Monochrome",
+    "invert" to "Invert",
+    "warm" to "Warm",
+    "cool" to "Cool"
+)
+
+internal fun isNexoSupportedVideoFilter(filter: String): Boolean =
+    filter in setOf("original", "monochrome", "invert", "warm", "cool")
+
+internal fun buildNexoVideoRgbScales(filter: String): NexoVideoRgbScales? =
+    when (filter) {
+        "warm" -> NexoVideoRgbScales(red = 1.12f, green = 1.02f, blue = 0.88f)
+        "cool" -> NexoVideoRgbScales(red = 0.88f, green = 1.02f, blue = 1.12f)
+        else -> null
+    }
 
 internal fun validateNexoReelMedia(mimeType: String?, byteCount: Long) {
     require(mimeType?.lowercase() == "video/mp4") {
@@ -216,6 +241,17 @@ internal suspend fun exportNexoReelClip(
             "original" -> Unit
             "monochrome" -> add(RgbFilter.createGrayscaleFilter())
             "invert" -> add(RgbFilter.createInvertedFilter())
+            "warm", "cool" -> {
+                val scales = buildNexoVideoRgbScales(filter)
+                    ?: throw IllegalArgumentException("Choose a supported Story video effect.")
+                add(
+                    RgbAdjustment.Builder()
+                        .setRedScale(scales.red)
+                        .setGreenScale(scales.green)
+                        .setBlueScale(scales.blue)
+                        .build()
+                )
+            }
             else -> throw IllegalArgumentException("Choose a supported Story video effect.")
         }
         if (brightness != 0f) add(Brightness(brightness))
@@ -521,11 +557,7 @@ fun NexoReelCreatorDialog(
                             }
                             Text("Video effects", style = MaterialTheme.typography.labelMedium)
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
-                                listOf(
-                                    "original" to "Original",
-                                    "monochrome" to "Monochrome",
-                                    "invert" to "Invert"
-                                ).forEach { (value, label) ->
+                                NEXO_VIDEO_FILTER_OPTIONS.forEach { (value, label) ->
                                     item {
                                         FilterChip(
                                             selected = videoFilter == value,
