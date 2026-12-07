@@ -416,21 +416,28 @@ internal fun NexoVideoPlayer(
         if (showControls && !playbackFailed) {
             IconButton(
                 onClick = {
-                    if (player.isPlaying || (player.playWhenReady && !userPaused)) {
-                        userPaused = true
-                        player.pause()
-                    } else {
-                        userPaused = false
-                        if (player.playbackState == Player.STATE_ENDED) player.seekTo(0L)
-                        player.play()
+                    when {
+                        player.playbackState == Player.STATE_ENDED -> {
+                            userPaused = false
+                            player.seekTo(0L)
+                            player.play()
+                        }
+                        player.isPlaying || (player.playWhenReady && !userPaused) -> {
+                            userPaused = true
+                            player.pause()
+                        }
+                        else -> {
+                            userPaused = false
+                            player.play()
+                        }
                     }
                 },
                 modifier = Modifier.align(Alignment.Center)
                     .background(Color.Black.copy(alpha = 0.52f), CircleShape)
             ) {
                 Icon(
-                    if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = if (playing) "Pause video" else "Play video",
+                    if (playing || (player.playWhenReady && !userPaused)) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = if (playing || (player.playWhenReady && !userPaused)) "Pause video" else "Play video",
                     tint = Color.White,
                     modifier = Modifier.size(38.dp)
                 )
