@@ -2180,3 +2180,10 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - Added `privacyChoiceCardAndOptionsExposeSingleAccessibleActions`, which verifies the card action label/role, the radio option role and selected-value callback.
 - Source/test commit: `251e18d5431617fc5fad1c74e77cb7ca29a79e38`. Current profile UI test file contains 24 methods; current design-system UI test file contains 38 methods. The new regression increments the delta-based minimum inventory to at least 126 methods (45 Compose, 81 JVM).
 - **Verification pending:** Build #1664 / run `47779526838` failed before the build job created any steps (`steps=null`). No Gradle/compiler/Compose output is available. No live privacy settings or device TalkBack acceptance is claimed.
+
+## 7 December 2026 — MFA challenge factor selection accessibility
+
+- Replaced the MFA challenge screen's standalone clickable Material RadioButtons with the shared `NexoRadioOption` component. Each authenticator factor is now one selectable `Role.RadioButton` action with a non-clickable visual RadioButton child, eliminating duplicate actions and providing a consistent selection target.
+- Factor selection is disabled while the verification request is busy. Selected factor state and the existing challenge/verify calls remain unchanged.
+- Source commit: `d773f73c2b58a791ae588f186b8516c7d3818a74`. No new test method was added; the shared component's role/selection/callback is covered by the Compose design-system test.
+- **Verification pending:** Build #1665 / run `47779904274` failed before the build job created any steps (`steps=null`). No Gradle/compiler/Compose output is available. The current shared-radio component tests are source-present but unexecuted; no device MFA/TalkBack acceptance is claimed.
