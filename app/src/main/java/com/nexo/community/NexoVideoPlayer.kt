@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
+import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -41,7 +42,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -62,48 +66,90 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 private const val NEXO_VIDEO_THUMBNAIL_MAX_EDGE = 720
+private const val NEXO_VIDEO_THUMBNAIL_CACHE_SIZE_BYTES = 12 * 1024 * 1024
+
+// Profile pages can compose many poster tiles at once. Keep decoded frames in a
+// small shared cache and serialize native extraction so each tile cannot create
+// another concurrent MediaMetadataRetriever decoder.
+private val nexoVideoThumbnailCache =
+    object : LruCache<String, Bitmap>(NEXO_VIDEO_THUMBNAIL_CACHE_SIZE_BYTES) {
+        override fun sizeOf(key: String, value: Bitmap): Int =
+            value.byteCount.coerceAtLeast(1)
+    }
+
+private val nexoVideoThumbnailDecodeSemaphore = Semaphore(permits = 1)
 
 /**
  * Extracts a lightweight local poster from a content URI or private signed URL.
- * Retrieval runs off the UI thread and is best-effort: playback remains available
- * when a device or remote server cannot supply a thumbnail.
+ * Retrieval runs off the UI thread, one decoder at a time, and reuses cached frames.
+ * Playback remains available when a device or remote server cannot supply a thumbnail.
  */
 internal suspend fun loadNexoVideoThumbnail(
     context: Context,
     source: String
-): Bitmap? = withContext(Dispatchers.IO) {
-    val retriever = MediaMetadataRetriever()
-    try {
-        currentCoroutineContext().ensureActive()
-        val uri = Uri.parse(source)
-        when (uri.scheme?.lowercase()) {
-            "content", "android.resource", "file" -> retriever.setDataSource(context, uri)
-            "http", "https" -> retriever.setDataSource(source, emptyMap())
-            else -> return@withContext null
-        }
-        currentCoroutineContext().ensureActive()
+): Bitmap? {
+    if (source.isBlank()) return null
 
-        val frame = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            retriever.getScaledFrameAtTime(
-                -1L,
-                MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-                NEXO_VIDEO_THUMBNAIL_MAX_EDGE,
-                NEXO_VIDEO_THUMBNAIL_MAX_EDGE
-            )
-        } else {
-            retriever.getFrameAtTime(-1L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                ?.let(::scaleNexoVideoThumbnail)
+    nexoVideoThumbnailCache.get(source)
+        ?.takeUnless { it.isRecycled }
+        ?.let { return it }
+
+    return nexoVideoThumbnailDecodeSemaphore.withPermit {
+        // Another visible tile may have decoded this same URL while this caller
+        // was waiting for the single native-decoder permit.
+        nexoVideoThumbnailCache.get(source)
+            ?.takeUnless { it.isRecycled }
+            ?.let { return@withPermit it }
+
+        val frame = withContext(Dispatchers.IO) {
+            val retriever = try {
+                MediaMetadataRetriever()
+            } catch (_: Exception) {
+                return@withContext null
+            }
+
+            try {
+                currentCoroutineContext().ensureActive()
+                val uri = Uri.parse(source)
+                when (uri.scheme?.lowercase()) {
+                    "content", "android.resource", "file" -> retriever.setDataSource(context, uri)
+                    "http", "https" -> retriever.setDataSource(source, emptyMap())
+                    else -> return@withContext null
+                }
+                currentCoroutineContext().ensureActive()
+
+                val extracted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                    retriever.getScaledFrameAtTime(
+                        -1L,
+                        MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                        NEXO_VIDEO_THUMBNAIL_MAX_EDGE,
+                        NEXO_VIDEO_THUMBNAIL_MAX_EDGE
+                    )
+                } else {
+                    retriever.getFrameAtTime(-1L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                        ?.let(::scaleNexoVideoThumbnail)
+                }
+                currentCoroutineContext().ensureActive()
+                extracted
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            } finally {
+                runCatching { retriever.release() }
+            }
         }
-        currentCoroutineContext().ensureActive()
+
+        if (frame != null && !frame.isRecycled) {
+            // Do not recycle on composable disposal: other visible tiles may share
+            // this cached Bitmap. LruCache bounds retained decoded memory instead.
+            nexoVideoThumbnailCache.put(source, frame)
+        }
         frame
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (_: Exception) {
-        null
-    } finally {
-        runCatching { retriever.release() }
     }
 }
 
@@ -145,26 +191,41 @@ internal fun NexoVideoPoster(
     onClick: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val view = LocalView.current
     var thumbnail by remember(source) { mutableStateOf<Bitmap?>(null) }
     var loading by remember(source) { mutableStateOf(true) }
+    var isVisibleInViewport by remember { mutableStateOf(false) }
 
-    LaunchedEffect(source) {
-        thumbnail = null
+    LaunchedEffect(source, isVisibleInViewport) {
+        if (!isVisibleInViewport) {
+            loading = false
+            return@LaunchedEffect
+        }
+
         loading = true
-        thumbnail = loadNexoVideoThumbnail(context, source)
-        loading = false
-    }
-
-    DisposableEffect(thumbnail) {
-        onDispose {
-            thumbnail?.let { bitmap ->
-                if (!bitmap.isRecycled) bitmap.recycle()
-            }
+        try {
+            thumbnail = loadNexoVideoThumbnail(context, source)
+        } finally {
+            loading = false
         }
     }
 
     Box(
         modifier = modifier
+            .onGloballyPositioned { coordinates ->
+                // The profile screen is hosted inside a vertically scrolling
+                // parent. Its non-lazy gallery composes off-screen rows too, so
+                // only decode a poster while its tile intersects the app viewport.
+                val bounds = coordinates.boundsInRoot()
+                val viewportWidth = view.width.toFloat()
+                val viewportHeight = view.height.toFloat()
+                val visible = viewportWidth > 0f && viewportHeight > 0f &&
+                    bounds.right > 0f && bounds.bottom > 0f &&
+                    bounds.left < viewportWidth && bounds.top < viewportHeight
+                if (isVisibleInViewport != visible) {
+                    isVisibleInViewport = visible
+                }
+            }
             .clip(RoundedCornerShape(12.dp))
             .background(Color(0xFF111827))
             .then(
