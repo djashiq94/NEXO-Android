@@ -121,6 +121,9 @@ Use Account A on Device 1 and Account B on Device 2.
 - [ ] Generate a pending friend request from A to B. Confirm B receives both the in-app entry and push; tap the push and confirm it opens A's profile/request context.
 - [ ] Accept that request from B. Confirm A receives the accepted-request push, and tapping it opens B's profile.
 - [ ] Create a group invitation from A to B. Confirm B receives the in-app entry and push, and tapping the push opens Groups → Invitations.
+- [ ] Mention B in a visible post/comment from A. Confirm B's notification tap opens the mentioned post, subject to the same post visibility rules.
+- [ ] Generate a birthday notification for a friend with DOB visibility that permits it. Confirm the push tap opens that friend's profile.
+- [ ] Send an incoming call. Confirm its push tap opens the associated conversation and does not auto-answer the call; verify a missed-call push opens Call History.
 - [ ] Generate post reactions and comments on one post from multiple test actions. Confirm each event type updates one shade card for that post; events for a different post and the other event type remain separate cards.
 - [ ] Generate a missed call and confirm its push opens Messages → Call History with the Missed filter selected.
 - [ ] Confirm each notification event is handled through NEXO's data-only FCM path while foregrounded and backgrounded; verify title/body, target metadata and tap destination are consistent.
