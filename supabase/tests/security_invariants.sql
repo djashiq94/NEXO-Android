@@ -247,6 +247,9 @@ begin
     if position('nexo_notifications_record' in v_definition) = 0
        or position('nexo_push_enqueue_to_active_devices' in v_definition) = 0
        or position('v_notification_id is not null' in lower(v_definition)) = 0
+       or position('group_notifications_enabled' in v_definition) = 0
+       or position(chr(39) || 'event_id' || chr(39) in v_definition) = 0
+       or position('new.id::text' in v_definition) = 0
        or position(chr(39) || 'event_type' || chr(39) in v_definition) = 0
        or position(chr(39) || 'group_invitation' || chr(39) in v_definition) = 0
        or position(chr(39) || 'target_type' || chr(39) in v_definition) = 0
