@@ -7,8 +7,8 @@
 - Package: com.nexo.community
 - Product direction: Facebook-inspired community/social experience + Messenger-inspired communications, implemented as NEXO (not a copy of Meta branding or proprietary assets).
 - Owner's execution instruction: continue autonomously through the complete work plan. Do not ask what the next stage is, do not request routine permission or intermediate testing. The owner will test the consolidated application after the planned implementation pass.
-- Latest source implementation commit: `d4008c055c09bdb03614653f7270eea0e85019aa` (uses the shared polite live-region error component for Home feed repost, conversation share, post edit and comment read/action failures). Previous media/dialog consistency commit `c93740293b6dafbea436480711885fa4afe1d88c` standardizes Story share/create, Reel create and profile-album errors; duplicate-import cleanup `4c1394446672229c49a6bf91ec336e4801d5afe2` follows it. Channel and group creation dialog retry improvements remain in `e41a75d76b027d1c54d3851dd8c7a4d565f2eb99` and `684e8e81e728b5f37e4f6cc83d890e5dab634c71`.
-- Latest Android Actions run: Build #1652 / run `47776229953` for source `d4008c055c09bdb03614653f7270eea0e85019aa` failed before the build job created any steps (`steps=null`). Builds #1641–#1652 for recent source changes share this zero-step failure; no Gradle/compiler/test output exists, so no application compile result is established. Current-main Codespaces verification is required.
+- Latest source implementation commit: `d86244bd8d0776ed9678ba826c6df3ed188eccdd` (standardizes feed/story/media, QR, profile timeline and Featured action errors through NexoInlineError). It follows Settings/Messaging Privacy/MFA `e02990b3b4d3d64d3d5be04a84133b8a23253d63`, Home feed dialog errors `d4008c055c09bdb03614653f7270eea0e85019aa`, and media/dialog error announcements `c93740293b6dafbea436480711885fa4afe1d88c`.
+- Latest Android Actions run: Build #1654 / run `47776651717` for source `d86244bd8d0776ed9678ba826c6df3ed188eccdd` failed before the build job created any steps (`steps=null`). Builds #1641–#1654 for recent source changes share this zero-step failure; no Gradle/compiler/test output exists, so no application compile result is established. Current-main Codespaces verification is required.
 - Latest owner-reported Codespaces verification: on 7 December 2026, `./gradlew :app:testDebugUnitTest :app:assembleDebug` completed successfully in 2m54s for an earlier video-thumbnail source state, before the Crashlytics, accessibility and profile-album fixes. The current `main` source and added JVM/Compose tests are **not yet build-verified**. This earlier success does not imply Compose emulator, Firebase Console receipt or device acceptance.
 - Latest architecture/audit documentation commit: c16d9c9dcdf2befc7168f43c0f96d77f6f518b6e
 - Latest feature schema audit/documentation commit: `f0c8b3ced9b72d3d0a380a7ec623fbe219f6fa1f` (read-only refresh found 112 live migration rows versus 113 tracked migration files; 35 exact version/name matches, 76 mapped version-drift entries, one live-only migration and one tracked base migration without a ledger row; also confirms no persistent thumbnail metadata contract). No schema or Storage policy changes were deployed.
@@ -421,6 +421,8 @@ Work chronologically through these phases. Existing implementation is checked on
 - [x] Add the caller's loading message as the shared `NexoLoadingState` progress-bar accessibility description; assert both the visible message and progress semantics in Compose.
 - [x] Mark shared app-shell snackbars as polite live regions and add a Compose assertion that snackbar messages expose the LiveRegion semantic.
 - [ ] Extend the shared loading/empty/error/retry/confirmation/Snackbar patterns to every remaining screen and verify cancel/loading states.
+  - [x] Replace Settings logout, quiet-hours, app-update and announcement errors; Messaging Privacy audience/read-receipt errors; and MFA factor/challenge/device errors with the shared polite live-region error component.
+  - [x] Replace Home feed/story/media, Contact QR, profile timeline and Featured action errors with `NexoInlineError`, preserving existing operation and retry behavior.
   - [x] Convert Home feed repost, post-to-conversation share, post-edit and comment read/page/action error labels to `NexoInlineError`, so asynchronous failures are announced as polite live-region updates without changing existing recovery callbacks.
   - [x] Use the shared polite live-region error component for Story-share, Story-create, Reel-create and profile-album mutation failures; add a Story publish failure → retry → success Compose regression that asserts the announcement and preserves the caption.
   - [x] Show channel-creation request failures inside the still-open dialog as polite inline errors, preserve the channel name/description draft, clear the request error on edit and allow a retry; add a Compose failure → retry → open-channel regression.
@@ -1637,3 +1639,17 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 - Existing repost/share/edit/comment callbacks, retry/same-cursor behavior, dialog visibility, audience settings and mutation guards were left unchanged. No repository or backend contract changed.
 - Source commit: `d4008c055c09bdb03614653f7270eea0e85019aa`.
 - **Verification pending:** Build #1652 / run `47776229953` failed before the build job created any steps (`steps=null`). No Gradle/compiler/test output is available. The latest owner-reported successful Codespaces build predates these changes; run `./gradlew :app:testDebugUnitTest :app:assembleDebug` on current `main`. No device TalkBack acceptance is claimed.
+
+## 7 December 2026 — Settings, security and shared action-error announcements
+
+- Updated Settings logout failure, quiet-hours save, app-update check and announcement publication errors to `NexoInlineError`; success messages remain unchanged. The logout error stays in its existing dismissible dialog.
+- Updated Messaging Privacy audience and read-receipt load/save errors to polite live-region announcements without changing RPC calls, selection rollback, loading state or privacy defaults.
+- Updated MFA factor enrollment, challenge and registered-device/security refresh errors to the shared error component. Authentication, AAL2 gates, factor removal and session management behavior are unchanged.
+- Source commit: `e02990b3b4d3d64d3d5be04a84133b8a23253d63`.
+
+## 7 December 2026 — Home feed, QR and profile action-error announcements
+
+- Updated Home feed/story refresh and post/feed action errors, Contact QR mutation errors, profile timeline mutations and Featured actions outside the manager dialog to `NexoInlineError`.
+- These changes affect announcement semantics only; existing retry targets, authorization, privacy filters, mutation callbacks and success states remain unchanged.
+- Source commit: `d86244bd8d0776ed9678ba826c6df3ed188eccdd`.
+- **Verification pending:** Build #1654 / run `47776651717` failed before any workflow step was created (`steps=null`). No Gradle/compiler/test output is available. No new test method was added in this source-only accessibility batch. The last owner-reported successful Codespaces build predates this work; run `./gradlew :app:testDebugUnitTest :app:assembleDebug` on current `main`. No physical-device TalkBack acceptance is claimed.

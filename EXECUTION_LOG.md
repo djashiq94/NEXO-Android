@@ -2103,3 +2103,17 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - Existing repost/share/edit/comment callbacks, retry/same-cursor behavior, dialog visibility, audience settings and mutation guards were left unchanged. No repository or backend contract changed.
 - Source commit: `d4008c055c09bdb03614653f7270eea0e85019aa`.
 - **Verification pending:** Build #1652 / run `47776229953` failed before the build job created any steps (`steps=null`). No Gradle/compiler/test output is available. The latest owner-reported successful Codespaces build predates these changes; run `./gradlew :app:testDebugUnitTest :app:assembleDebug` on current `main`. No device TalkBack acceptance is claimed.
+
+## 7 December 2026 — Settings, security and shared action-error announcements
+
+- Updated Settings logout failure, quiet-hours save, app-update check and announcement publication errors to `NexoInlineError`; success messages remain unchanged. The logout error stays in its existing dismissible dialog.
+- Updated Messaging Privacy audience and read-receipt load/save errors to polite live-region announcements without changing RPC calls, selection rollback, loading state or privacy defaults.
+- Updated MFA factor enrollment, challenge and registered-device/security refresh errors to the shared error component. Authentication, AAL2 gates, factor removal and session management behavior are unchanged.
+- Source commit: `e02990b3b4d3d64d3d5be04a84133b8a23253d63`.
+
+## 7 December 2026 — Home feed, QR and profile action-error announcements
+
+- Updated Home feed/story refresh and post/feed action errors, Contact QR mutation errors, profile timeline mutations and Featured actions outside the manager dialog to `NexoInlineError`.
+- These changes affect announcement semantics only; existing retry targets, authorization, privacy filters, mutation callbacks and success states remain unchanged.
+- Source commit: `d86244bd8d0776ed9678ba826c6df3ed188eccdd`.
+- **Verification pending:** Build #1654 / run `47776651717` failed before any workflow step was created (`steps=null`). No Gradle/compiler/test output is available. No new test method was added in this source-only accessibility batch. The last owner-reported successful Codespaces build predates this work; run `./gradlew :app:testDebugUnitTest :app:assembleDebug` on current `main`. No physical-device TalkBack acceptance is claimed.
