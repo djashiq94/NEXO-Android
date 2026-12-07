@@ -1,5 +1,11 @@
 package com.nexo.community
 
+internal fun nexoPushNotificationTag(notificationId: String?): String? =
+    notificationId
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+        ?.let { "nexo:$it" }
+
 internal sealed interface NexoPushDestination {
     data class Conversation(val conversationId: String) : NexoPushDestination
     data class Profile(val userId: String) : NexoPushDestination
