@@ -2164,3 +2164,11 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - Added a Compose test for conversation row role/action label/callback and strengthened existing report/call-history tests to assert radio/button roles and click labels.
 - Source/test commit: `56135c7c94486bd343c964cfe31eaee13a1b87b3`.
 - **Verification pending:** Build #1661 / run `47778693987` failed before the build job created any steps (`steps=null`). No Gradle/compiler/Compose output is available. The new test source has not executed, and no device TalkBack acceptance is claimed.
+
+## 7 December 2026 — Profile accessibility regression recovery
+
+- Restored the profile Photos/Videos gallery tile action semantics to the existing UI contract: image tiles announce `Open photo`, video tiles announce `Play video`, both expose `Role.Button`, and fallback poster descriptions distinguish unavailable photos from videos. This also restores alignment with `profileMediaTilesExposeLabeledButtonActionsForPhotosAndVideos`.
+- Restored the member profile statistic helper as `internal fun NexoProfileCount`, used by the existing count-action Compose test. Interactive counts expose `Role.Button` and `Open [label] list`; non-interactive counts remain disabled and do not advertise an action.
+- No new test methods were added; this fixes production source drift against existing tests. Both changed files were checked for duplicate imports.
+- Source commits: profile gallery `deda4feb1f4e9bcf65aaa9ffb72580201dc50029`; member-profile counts `9245630d37b2b0fc2bacf0216d3e8ba8dd0f123d`.
+- **Verification pending:** Build #1663 / run `47779075040` failed before the build job created any steps (`steps=null`). No Gradle/compiler/Compose output is available. Existing tests are source-present but unexecuted; no device TalkBack acceptance is claimed.
