@@ -2158,3 +2158,7 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 - [ ] Execute the Deno tests on a working runner; the 16/16 Node helper-equivalent checks are not a substitute for Deno execution.
 - [ ] Deploy registration-check only after Deno verification and migration-source reconciliation.
 - [ ] Keep push-worker v9 unchanged until the tracked data-only implementation passes isolated integration and two-device delivery acceptance.
+
+### 7 December 2026 — Latest CI runner result
+- Build #1712 / run 47882300807 failed before workflow steps (job 146849995089, steps=null); the new Deno tests did not execute.
+- [ ] Re-run Deno, Gradle/JUnit and Android verification when a working runner is available; no APK acceptance is claimed.
