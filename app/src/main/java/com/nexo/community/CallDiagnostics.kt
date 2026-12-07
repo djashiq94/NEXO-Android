@@ -75,6 +75,26 @@ internal fun resolveNexoCrashlyticsScreen(event: String, detail: String): String
         ?.takeUnless { it.equals("unknown", ignoreCase = true) }
 }
 
+private val NEXO_SDK_LOG_URL_PATTERN =
+    Regex("""(?i)\\b(?:https?|wss?)://[^\\s"'<>]+""")
+private val NEXO_SDK_LOG_JWT_PATTERN =
+    Regex("""[A-Za-z0-9_-]{12,}\\.[A-Za-z0-9_-]{12,}\\.[A-Za-z0-9_-]{12,}""")
+private val NEXO_SDK_LOG_SENSITIVE_PATTERN = Regex(
+    """(?i)\\b(authorization|auth[_-]?token|access[_-]?token|token|password|secret|api[_-]?key|email|phone|user_id|member_id|conversation_id|call_id)\\s*[:=]\\s*(?:Bearer\\s+)?[^\\s,;}"']+"""
+)
+private val NEXO_SDK_LOG_BEARER_PATTERN = Regex("""(?i)\\bBearer\\s+[A-Za-z0-9._~+/=-]+""")
+
+/** Redacts URLs and identity/credential fields before SDK log lines leave the device. */
+internal fun sanitizeNexoSdkLogLine(line: String): String {
+    val withoutUrls = NEXO_SDK_LOG_URL_PATTERN.replace(line, "[REDACTED_URL]")
+    val withoutJwt = NEXO_SDK_LOG_JWT_PATTERN.replace(withoutUrls, "[REDACTED_JWT]")
+    val withoutBearer = NEXO_SDK_LOG_BEARER_PATTERN.replace(withoutJwt, "Bearer [REDACTED]")
+    val withoutSensitiveValues = NEXO_SDK_LOG_SENSITIVE_PATTERN.replace(withoutBearer) {
+        "${it.groupValues[1]}=[REDACTED]"
+    }
+    return withoutSensitiveValues.replace(Regex("[\\r\\n]+"), " ").take(500)
+}
+
 object NexoDiagnostics {
     private const val TAG = "NEXO_DIAGNOSTICS"
     private const val PREFS = "nexo_diagnostics"
@@ -304,18 +324,9 @@ object NexoDiagnostics {
         val relevant = Regex(
             "(?i)(realtimekit|cloudflare|\\\\bdyte\\\\b|nexo_call|websocket|socket|ktor|okhttp|meetinginit)"
         )
-        val jwt = Regex("[A-Za-z0-9_-]{12,}\\\\.[A-Za-z0-9_-]{12,}\\\\.[A-Za-z0-9_-]{12,}")
-        val sensitive = Regex(
-            "(?i)(authorization|auth[_-]?token|access[_-]?token|token|password|secret)\\\\s*[:=]\\\\s*[^\\\\s,;]+"
-        )
         lines.filter { relevant.containsMatchIn(it) }
             .takeLast(120)
-            .map { line ->
-                sensitive.replace(jwt.replace(line) { "[REDACTED_JWT]" }) {
-                    "${it.groupValues[1]}=[REDACTED]"
-                }.take(500)
-            }
-            .toList()
+            .map(::sanitizeNexoSdkLogLine)
     }.getOrElse {
         record("sdk_logcat_unavailable", "Android did not provide filtered SDK/network logcat access.")
         emptyList()
