@@ -2367,3 +2367,39 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - [ ] Deploy and verify the push data-only implementation after isolated push/device acceptance.
 
 **Milestone 0 remains IN PROGRESS.** No Edge Function deployment, production DDL, migration-ledger edit, Storage change, Auth change or APK publication was performed.
+
+
+## 7 December 2026 — Legacy post-feed RPC authorization review
+
+### Live finding
+
+- Retrieved the live definitions and execute ACLs for `nexo_posts_get_feed`, `nexo_posts_get_feed_cursor`, `nexo_posts_get_feed_recommended`, `nexo_posts_get_feed_favorites`, `nexo_posts_get_feed_scoped`, and their internal base functions.
+- `nexo_posts_get_feed(integer,integer)` remains `SECURITY DEFINER` with `search_path TO ''`; EXECUTE is granted to `authenticated` (and service_role), not anon/PUBLIC.
+- The legacy function's filter enforces only the individual post visibility field and owner identity. It does **not** call `nexo_posts_can_view_post`, check `user_blocks`, enforce the author's profile lock, or recursively validate a shared post's visibility. It returns post text and author identity fields.
+- Direct table SELECT is denied to authenticated users for `posts`, `post_reactions` and `post_comments`, so the issue is specifically the exposed SECURITY DEFINER RPC.
+- The current Home UI in `LiveFeedScreen` calls `PostsRepository.loadFeedCursor` → `nexo_posts_get_feed_cursor`. The cursor function calls `nexo_posts_can_view_post` and filters blocks. The recommended/favorites/scoped wrappers delegate to service-role-only base functions which also use the shared visibility helper and block checks. No current Android call site for the exact legacy `nexo_posts_get_feed` RPC was found by source search; the old RPC remains directly callable outside the shipped app code.
+- The current legacy offset method in `PostsRepository.loadFeed` calls the recommended/favorites/scoped wrappers, not the exact `nexo_posts_get_feed` function. No source call site of `PostsRepository.loadFeed` was found by search.
+
+### Regression test changes
+
+- Added two guarded assertions to `supabase/tests/social_messaging_integration_test.ts`: while Account A's public profile is locked, Account B must not receive A's temporary public post through the legacy RPC; after A blocks B, the same post must not be returned by that legacy RPC.
+- The assertions accept either a permission-denied response (if the RPC is eventually retired) or a successful response without the protected post.
+- Updated `docs/TWO_ACCOUNT_ACCEPTANCE.md`, `docs/LEGACY_POST_FEED_RPC_REMEDIATION.md`, `docs/MIGRATION_RECONCILIATION.csv` and README to record the issue and fix gate.
+- **Execution status:** the assertions are source-only and unexecuted. Build #1682 / run `47800043146`, triggered by test commit `c70e8f276af7b2d68df54fbbab912f5cfc7add2a`, failed before any workflow step. The queried job (ID `146563438846`) returned `steps=null`; no Deno integration code ran.
+
+### Required remediation after migration reconciliation
+
+- Keep the old RPC signature/return columns for compatibility, but add `and public.nexo_posts_can_view_post(p.id)` to its candidate filter. The shared helper checks the active author, audience rules, bidirectional block, profile lock and shared-source visibility. Retain the current function's owner, volatility, empty search_path and exact execute ACL unless a separate compatibility review supports retiring the RPC.
+- Add the fix as a forward CLI-generated migration after the tracked/live migration history has been reconciled and locally replayed. Do not rewrite the historical `posts_foundation` migration or execute a direct production SQL patch in the meantime.
+
+### Milestone 0 status
+
+- [x] Confirm legacy RPC SECURITY DEFINER mode and authenticated EXECUTE grant.
+- [x] Confirm missing block/profile-lock/shared-post checks in the legacy RPC definition.
+- [x] Confirm the current Home cursor and wrapped offset feed functions use the shared visibility helper.
+- [x] Add two-account regression assertions for profile lock and block behavior.
+- [ ] Execute the guarded integration tests on a dedicated non-production project.
+- [ ] Add and replay an ordered forward migration that adds the shared visibility check while preserving the old RPC contract.
+- [ ] Verify with Account A/Account B that locked-profile, blocked, shared-post and ordinary-public visibility all behave correctly.
+
+**M0 remains IN PROGRESS.** No function grant, live RPC definition, production table, Storage policy or Auth setting was changed.
