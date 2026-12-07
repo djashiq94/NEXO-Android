@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
 import { Secret, TOTP } from "npm:otpauth@9.3.6";
+import { isSafeNexoIntegrationTestTarget } from "./_shared/integration_test_safety.ts";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -48,11 +49,23 @@ function totpCode(secret: string, email: string): string {
   return totp.generate();
 }
 
-const url = Deno.env.get("NEXO_SECURITY_TEST_SUPABASE_URL") ?? Deno.env.get("SUPABASE_URL");
-const key = Deno.env.get("NEXO_SECURITY_TEST_PUBLISHABLE_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+// Never fall back to generic Supabase environment variables: this suite
+// enrolls/removes a TOTP factor and revokes a session on its test account.
+const url = Deno.env.get("NEXO_SECURITY_TEST_SUPABASE_URL");
+const key = Deno.env.get("NEXO_SECURITY_TEST_PUBLISHABLE_KEY");
 const email = Deno.env.get("NEXO_SECURITY_TEST_EMAIL");
 const password = Deno.env.get("NEXO_SECURITY_TEST_PASSWORD");
-const enabled = Boolean(url && key && email && password);
+const safeTarget = isSafeNexoIntegrationTestTarget({
+  url,
+  projectRef: Deno.env.get("NEXO_TEST_SUPABASE_PROJECT_REF"),
+  allowMutations: Deno.env.get("NEXO_TEST_ALLOW_MUTATIONS"),
+});
+const enabled = Boolean(url && key && email && password && safeTarget);
+if ((url || key || email || password) && !enabled) {
+  console.warn(
+    "Live security integration test ignored: configure a dedicated non-production project, matching project ref, dedicated test account and NEXO_TEST_ALLOW_MUTATIONS=true.",
+  );
+}
 
 Deno.test({
   name: "live Supabase MFA, storage, calling and per-session revocation integration",
