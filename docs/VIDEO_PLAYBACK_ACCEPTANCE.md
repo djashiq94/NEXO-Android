@@ -26,6 +26,8 @@ This checklist covers the shared Media3 video player and transient poster-frame 
 - [ ] Rotate the device and background/foreground the app during playback; confirm player release/resume, screen composition, seek controls and audio focus remain correct.
 - [ ] Verify both light/dark themes, TalkBack labels, Android notification/call interruptions and memory/decoder behavior after opening and closing several videos.
 
+- Synchronous player construction or media preparation failures must transition the host viewer out of its loading overlay and display its existing retry/error state; verify both failure paths with a test-only invalid media source or injected player failure where available.
+
 ## Crash diagnostics
 
 - [ ] Trigger a preview extraction failure with an unavailable test-only media URL; verify diagnostics show only phase, URI scheme and exception type, with no host, path or token.
