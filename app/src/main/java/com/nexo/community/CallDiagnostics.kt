@@ -35,7 +35,7 @@ internal fun isNexoDebuggableBuild(applicationFlags: Int): Boolean =
     applicationFlags and NEXO_DEBUGGABLE_APPLICATION_FLAG != 0
 
 private val NEXO_CRASHLYTICS_SCREEN_PATTERN =
-    Regex("""(?:^|[\\s;])screen=([A-Za-z][A-Za-z0-9_]{0,39})(?=$|[\\s;])""")
+    Regex("""(?:^|[\s;])screen=([A-Za-z][A-Za-z0-9_]{0,39})(?=$|[\s;])""")
 
 /** Extracts only a static screen label; route arguments and arbitrary values are rejected. */
 internal fun resolveNexoCrashlyticsScreen(event: String, detail: String): String? {
