@@ -2446,3 +2446,22 @@ In the available Edge request log window, the worker endpoints responded HTTP 20
 - [ ] Run two-account call and missed-call device acceptance.
 
 No production data, database objects, cron jobs, Edge Functions or user-device registrations were modified.
+
+
+## 7 December 2026 — Local pure TypeScript contract harness
+
+- The connected container has Node.js `v22.16.0` and TypeScript `5.8.3`, but no Deno, Gradle, Android SDK or adb.
+- Built a temporary local harness for the pure helper cases mirrored from the checked-in tests. TypeScript strict compilation succeeded for the local modules, and Node executed 21 test cases through a minimal `Deno.test` registration shim:
+  - 6 integration-test target safety cases.
+  - 4 registration CF-Connecting-IP parsing/spoofed-forwarding-header cases.
+  - 5 data-only FCM payload allowlist/privacy/TTL cases.
+  - 6 call-session MFA and active-session gate cases.
+- Result: **21/21 local pure contract cases passed**. These checks exercise the helper logic but are not the actual `deno test` runner. The local copies were assembled as an auxiliary harness; do not treat them as a substitute for compiling/running the exact repository modules in Deno CI.
+- No Supabase client, credentials, live data, network calls, Android source, Gradle or device behavior were involved.
+- [x] Strict local TypeScript compilation of the pure helper/test modules.
+- [x] Execute 21 mirrored pure helper cases in the Node harness.
+- [ ] Run the exact checked-in Deno tests with `deno test` on a functioning Actions/Codespaces runner.
+- [ ] Run live non-production Supabase integration tests and verify cleanup.
+- [ ] Run current-main JVM/Compose tests and debug/four-ABI APK build.
+
+**Milestone 0 remains IN PROGRESS.** This is auxiliary local evidence only; no official Deno, Android build, live integration or device acceptance is claimed.
