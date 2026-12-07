@@ -126,16 +126,24 @@ object NexoDiagnostics {
         record("diagnostics_initialized", "version=$versionName; persistent_event_store=ready")
     }
 
-    private fun sanitize(value: String): String {
+    private fun sanitize(value: String): String =
+        sanitizeNexoDiagnosticDetail(value)
+
+    internal fun sanitizeNexoDiagnosticDetail(value: String): String {
         var safe = value
+        // URLs are removed before key/value redaction so query strings and private
+        // object paths cannot survive under otherwise innocuous "url=" fields.
+        safe = Regex("""(?i)\\b(?:https?|wss?)://[^\\s"'<>]+""")
+            .replace(safe, "[REDACTED_URL]")
         val patterns = listOf(
             Regex("(?i)(authorization|access[_-]?token|auth[_-]?token|token|password|secret|api[_-]?key)\\s*[:=]\\s*[^\\s,;]+"),
             Regex("(?i)(email|phone|mobile|date_of_birth|dob|message_body|content)\\s*[:=]\\s*[^,;]+"),
+            Regex("(?i)(url|uri|host|path|storage_path|object_path|signed_url|media_url|room_id|participant_id|profile_id|post_id|group_id|device_id|conversation_id|call_id|user_id|member_id)\\s*[:=]\\s*[^\\s,;]+"),
             Regex("[A-Za-z0-9_-]{20,}\\.[A-Za-z0-9_-]{20,}\\.[A-Za-z0-9_-]{20,}")
         )
         patterns.forEachIndexed { index, regex ->
             safe = regex.replace(safe) { match ->
-                if (index == 2) "[REDACTED_TOKEN]" else "${match.groupValues[1]}=[REDACTED]"
+                if (index == 3) "[REDACTED_TOKEN]" else "${match.groupValues[1]}=[REDACTED]"
             }
         }
         return safe.replace(Regex("[\\r\\n]+"), " ").take(700)
