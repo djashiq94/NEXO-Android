@@ -329,17 +329,30 @@ object NexoPushManager {
                         null
                     }
     
-                    val deviceId = client.postgrest.rpc(
-                        function = "nexo_push_register_device",
-                        parameters = buildJsonObject {
-                            put("p_device_token", token)
-                            put("p_platform", "android")
-                            put("p_device_name", deviceName)
-                            if (appVersion != null) {
-                                put("p_app_version", appVersion)
-                            }
+                    // The server upserts on the unique device_token, so retrying
+                    // this exact token is idempotent when a response is lost or the
+                    // network briefly drops. Authorization/validation failures are
+                    // not retryable; cancellation is always propagated.
+                    val deviceId = retryNexoTransientOperation(
+                        onRetry = { nextAttempt, error ->
+                            NexoDiagnostics.record(
+                                "push_device_registration_retry",
+                                "next_attempt=$nextAttempt; reason=${error::class.simpleName}"
+                            )
                         }
-                    ).decodeAs<String>()
+                    ) {
+                        client.postgrest.rpc(
+                            function = "nexo_push_register_device",
+                            parameters = buildJsonObject {
+                                put("p_device_token", token)
+                                put("p_platform", "android")
+                                put("p_device_name", deviceName)
+                                if (appVersion != null) {
+                                    put("p_app_version", appVersion)
+                                }
+                            }
+                        ).decodeAs<String>()
+                    }
     
                     context.getSharedPreferences(
                         NEXO_PUSH_PREFS,
