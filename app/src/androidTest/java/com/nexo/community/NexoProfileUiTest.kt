@@ -32,6 +32,34 @@ class NexoProfileUiTest {
     val composeRule = createComposeRule()
 
     @Test
+    fun interactiveProfileCountsExposeLabeledButtonActions() {
+        var opened = 0
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoProfileCount(
+                    value = 12L,
+                    label = "Friends",
+                    onClick = { opened++ }
+                )
+            }
+        }
+
+        val action = composeRule.onNodeWithText("Friends")
+        action.assertIsDisplayed()
+        action.assertHasClickAction()
+        action.assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+        )
+        assertEquals(
+            "Open Friends list",
+            action.fetchSemanticsNode().config[SemanticsActions.OnClick].label
+        )
+        action.performClick()
+        assertEquals(1, opened)
+    }
+
+    @Test
     fun ownerCanPinAndUnpinOwnProfilePost() {
         var requestedPinState: Boolean? = null
 
