@@ -4,7 +4,7 @@
 
 **Status as of 7 December 2026:** Prepared; not yet executed. The owner-reported Codespaces build completed successfully on 6 December 2026 for source baseline `6ec633b6bf648ec47a9d113a82830ca40f46c963`; the newer push-routing, data-only FCM and notification-trigger changes in current `main` remain unbuilt and unverified. Record the exact installed APK version and source SHA before starting device acceptance.
 
-**Automated-test safety gate (7 December 2026):** Both live integration suites now use `supabase/tests/_shared/integration_test_safety.ts`. They run only when `NEXO_TEST_ALLOW_MUTATIONS=true`, `NEXO_TEST_SUPABASE_PROJECT_REF` is a valid non-production 20-character project ref, and the configured HTTPS URL host exactly matches that ref (`<project-ref>.supabase.co`). The connected production project ref `ruerfdxpbywfyqtgzopi`, custom domains, HTTP URLs, mismatched refs and generic `SUPABASE_URL` fallback are rejected. The guard has six pure Deno tests in `supabase/tests/integration_test_safety_test.ts`, wired into the Android Actions workflow. The Deno tests have not yet been executed because current Actions jobs are failing before any steps run.
+**Automated-test safety gate (7 December 2026):** Both live integration suites now use `supabase/tests/_shared/integration_test_safety.ts`. They run only when `NEXO_TEST_ALLOW_MUTATIONS=true`, `NEXO_TEST_SUPABASE_PROJECT_REF` is a valid non-production 20-character project ref, and the configured HTTPS URL host exactly matches that ref (`<project-ref>.supabase.co`). The connected live project ref `ruerfdxpbywfyqtgzopi`, custom domains, HTTP URLs, mismatched refs and generic `SUPABASE_URL` fallback are rejected. The guard has six pure Deno tests in `supabase/tests/integration_test_safety_test.ts`, wired into the Android Actions workflow. The Deno tests have not yet been executed because current Actions jobs are failing before any steps run.
 
 ## 1. Safe test setup
 
@@ -34,7 +34,7 @@ Configure these GitHub Actions repository secrets to enable it:
 
 Each suite verifies the authenticated Supabase user ID against the configured allowlist before performing any mutation. A credential that signs in as a different account fails before TOTP enrollment or relationship/content cleanup.
 
-Without the project-ref and mutation-approval secrets, both live suites are ignored. The shared safety guard rejects the connected production project even if the opt-in secret is accidentally set. The security suite no longer falls back to generic `SUPABASE_URL` or `SUPABASE_PUBLISHABLE_KEY` environment variables.
+Without the project-ref and mutation-approval secrets, both live suites are ignored. The shared safety guard rejects the connected live project even if the opt-in secret is accidentally set. The security suite no longer falls back to generic `SUPABASE_URL` or `SUPABASE_PUBLISHABLE_KEY` environment variables.
 
 **Important:** These must be two separate, verified, active, non-production test users dedicated to this suite—not personal or production accounts. The suite deliberately resets the friendship, follow, block and restriction relationship between the two users, creates a direct conversation if one does not exist, and deletes test messages for both participants during cleanup. Do not configure ordinary users as test accounts.
 
