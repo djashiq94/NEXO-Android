@@ -76,13 +76,13 @@ internal fun resolveNexoCrashlyticsScreen(event: String, detail: String): String
 }
 
 private val NEXO_SDK_LOG_URL_PATTERN =
-    Regex("""(?i)\\b(?:https?|wss?)://[^\\s"'<>]+""")
+    Regex("""(?i)\b(?:https?|wss?)://[^\s"'<>]+""")
 private val NEXO_SDK_LOG_JWT_PATTERN =
-    Regex("""[A-Za-z0-9_-]{12,}\\.[A-Za-z0-9_-]{12,}\\.[A-Za-z0-9_-]{12,}""")
+    Regex("""[A-Za-z0-9_-]{12,}\.[A-Za-z0-9_-]{12,}\.[A-Za-z0-9_-]{12,}""")
 private val NEXO_SDK_LOG_SENSITIVE_PATTERN = Regex(
-    """(?i)\\b(authorization|auth[_-]?token|access[_-]?token|token|password|secret|api[_-]?key|email|phone|user_id|member_id|conversation_id|call_id)\\s*[:=]\\s*(?:Bearer\\s+)?[^\\s,;}"']+"""
+    """(?i)\b(authorization|auth[_-]?token|access[_-]?token|token|password|secret|api[_-]?key|email|phone|user_id|member_id|conversation_id|call_id)\s*[:=]\s*(?:Bearer\s+)?[^\s,;}"']+"""
 )
-private val NEXO_SDK_LOG_BEARER_PATTERN = Regex("""(?i)\\bBearer\\s+[A-Za-z0-9._~+/=-]+""")
+private val NEXO_SDK_LOG_BEARER_PATTERN = Regex("""(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+""")
 
 /** Redacts URLs and identity/credential fields before SDK log lines leave the device. */
 internal fun sanitizeNexoSdkLogLine(line: String): String {
