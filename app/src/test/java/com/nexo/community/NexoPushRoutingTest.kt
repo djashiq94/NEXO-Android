@@ -5,6 +5,19 @@ import org.junit.Test
 
 class NexoPushRoutingTest {
     @Test
+    fun friendRequestOpensRequesterProfile() {
+        assertEquals(
+            NexoPushDestination.Profile("requester-123"),
+            resolveNexoPushDestination(
+                eventType = "friend_request",
+                conversationId = null,
+                targetType = "profile",
+                targetId = "requester-123",
+                notificationId = "queue-job-friend-request"
+            )
+        )
+    }
+    @Test
     fun postReactionUsesDatabaseGroupingIdentityInsteadOfQueueJobId() {
         val firstEvent = nexoPushNotificationTag(
             "queue-job-1", "post_reaction", "post", "post-123"
