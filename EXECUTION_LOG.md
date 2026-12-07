@@ -1987,3 +1987,11 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - The change follows the Android Developers Compose semantics guidance for marking section titles with `Modifier.semantics { heading() }`: https://developer.android.com/develop/ui/compose/accessibility/semantics.
 - README checklist/status updated in `2f45cf7ad65d9a99f1017000f875a5ccb4d306fc`. The previous documented 96-method test inventory now has at least two additional Compose methods; a full per-file recount is not claimed.
 - No workflow run was returned for commits `d0fdcff` or `d66f61e`. The most recent Actions run available remains #1590 / `47743163965` (source `86db23c`), which failed before steps/logs were created. No current-main Gradle build, Compose test execution or device/TalkBack acceptance is claimed.
+
+### Shared destructive confirmation migration — Reel deletion
+
+- Extended `NexoConfirmationDialog` with an optional `errorMessage` slot. The error is styled with the theme error color and marked as a polite live region, while the original confirmation message remains intact. Existing call sites are source-compatible because the new parameter is optional and appended to the signature.
+- Replaced the bespoke `AlertDialog` in `NexoReelDeleteDialog` with `NexoConfirmationDialog`. Preserved the title, irreversible-delete warning, destructive action colors, Delete/Deleting labels, loading/dismissal lock, cancel behavior and existing retry error text.
+- Updated the existing Reel management Compose test to assert that the delete failure message is exposed as `LiveRegionMode.Polite` while the existing explicit-confirm and in-flight-disabled checks remain.
+- Commits: shared dialog extension `0e8704dbe854a226888fc01537ba3de116d6c088`; Reel migration `c0b96d2e7dd2f0cd267227f26208a1e1117e0c60`; Compose assertion `6c720e9a8334d7c9a083390457ef6336703adde5`; README checklist `72ac12183411372f335ff7e4a9f915a2047eb33b`.
+- Actions Build #1595 / `47743940314` for the latest source/test commit failed before any workflow steps were returned (`steps=null`, no job log URL). No Gradle or Compose UI test execution is claimed. Current-main Codespaces and device acceptance remain pending.
