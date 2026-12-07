@@ -107,16 +107,31 @@ internal suspend fun loadNexoVideoThumbnail(
     }
 }
 
-private fun scaleNexoVideoThumbnail(source: Bitmap): Bitmap {
-    val longest = maxOf(source.width, source.height)
-    if (longest <= NEXO_VIDEO_THUMBNAIL_MAX_EDGE) return source
-    val ratio = NEXO_VIDEO_THUMBNAIL_MAX_EDGE.toFloat() / longest
-    val scaled = Bitmap.createScaledBitmap(
-        source,
-        (source.width * ratio).toInt().coerceAtLeast(1),
-        (source.height * ratio).toInt().coerceAtLeast(1),
-        true
+internal data class NexoVideoThumbnailSize(
+    val width: Int,
+    val height: Int
+)
+
+internal fun calculateNexoVideoThumbnailSize(
+    width: Int,
+    height: Int,
+    maxEdge: Int = NEXO_VIDEO_THUMBNAIL_MAX_EDGE
+): NexoVideoThumbnailSize {
+    require(width > 0 && height > 0) { "Video dimensions must be positive." }
+    require(maxEdge > 0) { "Thumbnail edge limit must be positive." }
+    val longest = maxOf(width, height)
+    if (longest <= maxEdge) return NexoVideoThumbnailSize(width, height)
+    val ratio = maxEdge.toFloat() / longest
+    return NexoVideoThumbnailSize(
+        width = (width * ratio).toInt().coerceAtLeast(1),
+        height = (height * ratio).toInt().coerceAtLeast(1)
     )
+}
+
+private fun scaleNexoVideoThumbnail(source: Bitmap): Bitmap {
+    val size = calculateNexoVideoThumbnailSize(source.width, source.height)
+    if (size.width == source.width && size.height == source.height) return source
+    val scaled = Bitmap.createScaledBitmap(source, size.width, size.height, true)
     if (scaled !== source) source.recycle()
     return scaled
 }
