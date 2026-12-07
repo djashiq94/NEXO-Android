@@ -2733,3 +2733,9 @@ No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest 
 
 
 - Additional read-only compatibility check: the live catalog contains both `nexo_notifications_record(..., integer, ...)` and `nexo_notifications_record(..., smallint, ...)` overloads; the integer wrapper delegates to the smallint implementation. The integer-priority signature used by the pending friend/group migration therefore exists in the current live schema. This catalog result does not prove all migration content is applied or reconcile its missing ledger row.
+
+
+## 7 December 2026 — Follow-up CI runner check for social push migration source
+
+- Build #1703 / run `47871270544`, triggered by migration source commit `0f97a1bd5bbafcecf359750a4f8d669d025a8f1d`, completed as failure before a workflow step was created. Job `146811083156` returned `steps=null`; no SQL, Deno, Gradle, JVM/JUnit, Android compilation or APK step ran.
+- README now records Build #1703 as the latest observed runner-allocation failure. This provides no evidence of a SQL syntax or source regression; migration replay remains blocked on ledger reconciliation.
