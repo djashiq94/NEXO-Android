@@ -2172,3 +2172,11 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - No new test methods were added; this fixes production source drift against existing tests. Both changed files were checked for duplicate imports.
 - Source commits: profile gallery `deda4feb1f4e9bcf65aaa9ffb72580201dc50029`; member-profile counts `9245630d37b2b0fc2bacf0216d3e8ba8dd0f123d`.
 - **Verification pending:** Build #1663 / run `47779075040` failed before the build job created any steps (`steps=null`). No Gradle/compiler/Compose output is available. Existing tests are source-present but unexecuted; no device TalkBack acceptance is claimed.
+
+## 7 December 2026 — Profile Privacy Settings accessibility
+
+- Extracted `NexoPrivacyChoice` as an internal reusable/testable component and updated its seven production call sites without changing the underlying privacy values, RPCs or save behavior.
+- Each privacy choice card exposes one `Role.Button` action with the label `Choose [setting title]`. Inside the dialog, every audience option is a single `selectable` parent with `Role.RadioButton`; its Material RadioButton child is non-clickable to avoid duplicate actions.
+- Added `privacyChoiceCardAndOptionsExposeSingleAccessibleActions`, which verifies the card action label/role, the radio option role and selected-value callback.
+- Source/test commit: `251e18d5431617fc5fad1c74e77cb7ca29a79e38`. Current profile UI test file contains 24 methods; current design-system UI test file contains 38 methods. The new regression increments the delta-based minimum inventory to at least 126 methods (45 Compose, 81 JVM).
+- **Verification pending:** Build #1664 / run `47779526838` failed before the build job created any steps (`steps=null`). No Gradle/compiler/Compose output is available. No live privacy settings or device TalkBack acceptance is claimed.
