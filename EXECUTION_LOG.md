@@ -2777,3 +2777,10 @@ No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest 
 - Extended `supabase/tests/security_invariants.sql` for the pending friend-request/group-invitation push migration. The post-migration invariant now requires both normalized inbox triggers to remain enabled, rejects any remaining legacy push-only triggers, requires the per-device event idempotency index, and verifies the legacy SECURITY DEFINER trigger helper functions are not executable by `anon` or `authenticated`.
 - Strengthened the group-invitation function contract assertion to require the group-notification preference gate and normalized event ID/type/target payload fields. Commits: `7eccdc2940ff859d35b24aedfd77bfbedf117f11` and `f51d4a24267a48327b68540a4ff6437a9e99bd3f`.
 - Fetched the resulting SQL test file and confirmed the new assertions are present. This is source inspection only: no SQL was executed against the production or non-production database, the migration remains unapplied, and no Deno/Gradle test is claimed as passed.
+
+
+## 7 December 2026 — Live social push trigger baseline recheck
+
+- Requeried the active database trigger catalog for `friend_requests` and `group_invitations`. Both normalized inbox triggers are enabled; both legacy push-only triggers are also still enabled in production, confirming the pending migration's exact drop targets and that the new post-migration SQL invariants will intentionally fail until that migration is applied in a reconciled test environment.
+- Rechecked the live push queue indexes: `uq_nexo_push_event_device` enforces recipient/device/notification-type/event-ID idempotency; the pending migration's group-invitation payload uses the invitation row ID as `event_id`, with `event_type=group_invitation` and a conversation target. The integer-priority `nexo_notifications_record` wrapper is present and delegates to the smallint implementation.
+- No trigger, function, index, queue row, migration ledger or production setting was changed. This is a read-only catalog recheck; SQL invariant execution remains pending in a disposable project after migration reconciliation.
