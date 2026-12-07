@@ -466,7 +466,8 @@ fun NexoConfirmationDialog(
     confirmLabel: String = "Confirm",
     dismissLabel: String = "Cancel",
     destructive: Boolean = false,
-    loading: Boolean = false
+    loading: Boolean = false,
+    errorMessage: String? = null
 ) {
     if (!visible) return
     val containerColor = if (destructive) {
@@ -482,7 +483,21 @@ fun NexoConfirmationDialog(
     AlertDialog(
         onDismissRequest = { if (!loading) onDismiss() },
         title = { Text(title) },
-        text = { Text(message) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
+                Text(message)
+                errorMessage?.takeIf { it.isNotBlank() }?.let { error ->
+                    Text(
+                        text = error,
+                        modifier = Modifier.semantics {
+                            liveRegion = LiveRegionMode.Polite
+                        },
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        },
         confirmButton = {
             NexoPrimaryButton(
                 text = confirmLabel,
