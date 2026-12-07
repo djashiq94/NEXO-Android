@@ -127,7 +127,7 @@ const enabled = Boolean(
 );
 
 Deno.test({
-  name: "live two-account friend, follow, direct-message and privacy integration",
+  name: "live two-account friend, notification, follow, direct-message and privacy integration",
   ignore: !enabled,
   fn: async () => {
     let accountA: TestAccount | null = null;
