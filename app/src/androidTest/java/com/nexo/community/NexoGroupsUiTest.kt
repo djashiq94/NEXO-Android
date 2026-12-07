@@ -58,7 +58,7 @@ class NexoGroupsUiTest {
         composeRule.onNodeWithText("NEXO Study").assertIsDisplayed()
         composeRule.onNodeWithText("No groups yet").assertDoesNotExist()
 
-        composeRule.onNodeWithText("Invitations (0)").performClick()
+        composeRule.onNodeWithText("Invitations (1)").performClick()
         composeRule.onNodeWithText("Invitations are temporarily unavailable.").assertIsDisplayed()
         composeRule.onNodeWithText("No pending invitations").assertDoesNotExist()
         composeRule.onNodeWithText("Try again").performClick()
