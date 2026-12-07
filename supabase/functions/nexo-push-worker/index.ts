@@ -353,12 +353,19 @@ async function cancelNotification(
 function buildData(
   payload: any,
   notification: any,
+  title: string,
+  body: string,
 ): Record<string, string> {
+  // This is intentionally a data-only FCM payload. Android must run
+  // NexoFirebaseMessagingService in foreground and background so it can
+  // apply target routing and stable notification grouping consistently.
   const data: Record<string, string> = {
     notification_id: String(notification.id),
     notification_type: String(
       notification.notification_type || "general",
     ),
+    title,
+    body,
   };
 
   if (
@@ -425,16 +432,12 @@ async function sendFCM(
       body: JSON.stringify({
         message: {
           token,
-          notification: { title, body },
-          data: buildData(payload, notification),
+          data: buildData(payload, notification, title, body),
           android: {
             priority: "HIGH",
             ...(String(notification.notification_type || "").startsWith("incoming_call")
               ? { ttl: "90s" }
               : {}),
-            notification: {
-              channel_id: "nexo_notifications",
-            },
           },
         },
       }),
