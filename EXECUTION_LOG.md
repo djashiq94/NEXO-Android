@@ -2253,3 +2253,46 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - [ ] Dedicated non-production project and disposable test accounts/secrets; execute and validate test cleanup.
 
 **Milestone 0 remains IN PROGRESS.** No later milestone is started and no acceptance tests are marked complete without execution evidence.
+
+
+## 7 December 2026 — Milestone 0 test safety and migration-definition follow-up
+
+### Non-production test safety
+
+- Reviewed both live Deno integration suites. The security suite enrolls/removes a TOTP factor and revokes a session; the two-account social suite resets friendship/follow/block/restriction state, changes/restores profile privacy and pinned posts, creates/deletes posts/stories/comments/messages, changes disappearing-message timers and withdraws test reports. A credentials-only enable check was insufficient to guarantee that these mutations could not target production.
+- Added `supabase/tests/_shared/integration_test_safety.ts` and `supabase/tests/integration_test_safety_test.ts`. The shared guard requires the exact `NEXO_TEST_ALLOW_MUTATIONS=true` opt-in, a valid 20-character `NEXO_TEST_SUPABASE_PROJECT_REF`, HTTPS, a matching `<ref>.supabase.co` hostname, and no custom path, query, fragment or embedded URL credentials. It hard-rejects the connected production project ref `ruerfdxpbywfyqtgzopi`.
+- Updated `security_integration_test.ts` and `social_messaging_integration_test.ts` to use the guard. The security suite no longer falls back to generic `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` variables. Both suites now ignore themselves when the isolated target and explicit mutation opt-in are absent, and print a sanitized warning when partial configuration is present.
+- Updated `.github/workflows/android-debug.yml` to pass the two safety secrets to both live suites and run the six pure guard tests before live integration tests. Updated `docs/TWO_ACCOUNT_ACCEPTANCE.md` with the safe secret configuration requirements.
+- **Execution status:** Deno is not installed in the connected container, GitHub Actions has been failing before the first workflow step, and no Codespaces terminal is exposed here. These source tests and the new Deno step are not yet executed. The guard is source-present and workflow-wired, not test-verified.
+
+### Notification push migration definition comparison
+
+- Compared the pending source `20261207090000_nexo_friend_request_group_invitation_push.sql` with live `pg_get_functiondef`, trigger definitions and function ACLs.
+- The live `nexo_notifications_on_friend_request()` only calls `nexo_notifications_record`; it does not call `nexo_push_enqueue_to_active_devices`, unlike the pending source migration.
+- The live `nexo_notifications_on_group_invitation()` similarly records only the in-app notification and does not enqueue a device push.
+- The live `nexo_notifications_on_friend_request_accepted()` enqueues a push but its JSON payload uses `sender_id`; the pending source migration expects `target_id` and `target_type` alongside the event fields.
+- Therefore the pending migration is not fully represented by the live function definitions, even though all three trigger functions/triggers and the writer/enqueue helpers exist. Updated `docs/MIGRATION_RECONCILIATION.csv` and README to mark it as genuinely unapplied/incomplete. It remains pending; no remote SQL was applied.
+
+### Call lifecycle migration evidence
+
+- The active cron inventory includes `nexo-call-expiry-every-minute`, scheduled every minute with command `select public.nexo_calls_expire_stale_invitations();`.
+- The current `nexo_calls_expire_stale_invitations()` definition matches the later tracked source `20261202080000_nexo_call_expiry_tracks_historical_join.sql`; that tracked file does not define the cron job. The cron schedule therefore remains an unexplained live object pending recovery of the live-only `nexo_call_lifecycle_reliability` source. No SQL file was fabricated from prose or current state.
+- Later tracked call migrations define the participant-leave RPC, atomic `nexo_call_transition` RPC and provider-cleanup queue. The current Edge Function calls the atomic transition RPC. Existing trigger and cron objects are recorded as evidence only, not proof that the migration chain can be replayed.
+
+### Expanded security-definer invariant review
+
+- Catalog query counted 269 public `SECURITY DEFINER` functions: 219 executable by `authenticated`, zero executable by `anon`, zero with PUBLIC execute, and zero without an explicit `search_path` setting.
+- Thirteen authenticated-executable functions do not reference `auth.uid()` directly. Their definitions delegate to membership, post-visibility, presence-visibility, profile-album-visibility or platform-admin helpers; the inspected helper bodies apply authenticated-user or active-admin checks. This is a review classification, not a blanket security sign-off for every RPC body.
+- The Supabase advisor's 219 warning count is therefore an inventory for per-function authorization review, not evidence that all 219 are exploitable. No grants, functions or policies were changed.
+
+### Updated Milestone 0 checklist
+
+- [x] Add a fail-closed non-production project-ref and explicit mutation-approval gate to both live integration suites.
+- [x] Add six pure Deno tests for the target-safety guard and wire them into CI.
+- [x] Compare pending friend/group push migration definitions against the live trigger bodies and record the incomplete implementation.
+- [ ] Execute the new Deno guard tests and all live suites on a working CI/Codespaces runner.
+- [ ] Provision/verify the separate non-production test project and disposable test accounts/secrets.
+- [ ] Reconcile full migration history, recover/baseline the call-lifecycle cron migration, and verify fresh local replay.
+- [ ] Fresh current-main JVM/Compose tests and debug/ABI APK assembly.
+
+**Milestone 0 remains IN PROGRESS.** No production DDL, Auth setting, Storage policy, Edge Function or APK publication was changed.
