@@ -2052,3 +2052,12 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - No DDL, migration repair, Storage bucket, policy, row or object was changed. Schema-dependent persistent thumbnail generation and other new schema features remain gated until the missing source/history is reconciled and the pending forward migration is tested in a non-production project.
 - Rebuilt `docs/MIGRATION_RECONCILIATION.csv` from the current live ledger and Git tree. The matrix preserves live versions/names and labels name-mapped timestamp differences as version drift; it does not claim the SQL content hashes are identical.
 - No Android build/device test was performed as part of this database audit.
+
+## 7 December 2026 — Crashlytics non-fatal accuracy and privacy
+
+- Changed NexoDiagnostics so an event-name suffix such as _failed or _error no longer creates a synthetic Crashlytics non-fatal issue by itself. Ordinary diagnostics still enter local history and Crashlytics log breadcrumbs.
+- A non-fatal issue is now recorded only when a caller supplies an actual Throwable. The diagnostic wrapper retains the original stack trace but replaces the exception message/cause with a safe exception-class label, preventing signed URLs, query parameters and backend response text from leaking through exception messages.
+- Updated Media3 player initialization, playback, preparation and release failure call sites to pass their real Throwable, so those failures remain eligible for non-fatal reporting. Thumbnail extraction failures remain deduplicated breadcrumbs because poster extraction is best-effort.
+- Added a JVM policy test in NexoCrashlyticsVerificationTest.kt and documented the policy in docs/CRASHLYTICS_VERIFICATION.md.
+- Source commit: ddfe6a789a82aee2179d3358ff2d109bd6ac584f.
+- Verification pending: GitHub Actions Build #1640 / run 47766688943 ended three seconds after starting with the build job returning steps=null and no step logs. The latest owner-reported Codespaces build predates these Crashlytics changes. Run ./gradlew :app:testDebugUnitTest :app:assembleDebug on current main; no build, device or Firebase Console receipt is claimed.
