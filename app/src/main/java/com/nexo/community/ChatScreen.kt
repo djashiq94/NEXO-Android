@@ -469,68 +469,47 @@ private fun MessageVideoAttachment(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
     ) {
-        if (!showPlayer || signedUrl.isNullOrBlank()) {
-            Surface(
-                modifier = Modifier.fillMaxWidth()
-                    .height(176.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable(
-                        enabled = signedUrl != null,
-                        onClickLabel = "Preview video ${attachment.fileName ?: "attachment"}",
-                        role = Role.Button
-                    ) {
+        when {
+            showPlayer && !signedUrl.isNullOrBlank() -> {
+                key(retryCount) {
+                    NexoVideoPlayer(
+                        url = signedUrl.orEmpty(),
+                        modifier = Modifier.fillMaxWidth()
+                            .height(220.dp)
+                            .clip(RoundedCornerShape(12.dp)),
+                        shouldPlay = true,
+                        repeat = false,
+                        muted = false,
+                        showControls = true,
+                        contentScale = ContentScale.Fit,
+                        onFirstFrame = { playbackError = false },
+                        onError = { playbackError = true }
+                    )
+                }
+                NexoTextButton(onClick = {
+                    showPlayer = false
+                    playbackError = false
+                }) { Text("Close video preview") }
+            }
+            !signedUrl.isNullOrBlank() -> {
+                NexoVideoPoster(
+                    source = signedUrl.orEmpty(),
+                    modifier = Modifier.fillMaxWidth().height(176.dp),
+                    contentScale = ContentScale.Crop,
+                    description = "Video attachment: ${attachment.fileName ?: "video"}",
+                    onClick = {
                         playbackError = false
                         showPlayer = true
-                    },
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
-                    ) {
-                        Icon(
-                            Icons.Default.PlayArrow,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(48.dp)
-                        )
-                        Text(
-                            attachment.fileName ?: "Video attachment",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            if (signedUrl == null && !previewFailed) "Loading video preview…"
-                            else if (previewFailed) "Video preview unavailable"
-                            else "Tap to play video",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
-                }
-            }
-        } else {
-            key(retryCount) {
-                NexoVideoPlayer(
-                    url = signedUrl.orEmpty(),
-                    modifier = Modifier.fillMaxWidth()
-                        .height(220.dp)
-                        .clip(RoundedCornerShape(12.dp)),
-                    shouldPlay = true,
-                    repeat = false,
-                    muted = false,
-                    showControls = true,
-                    contentScale = ContentScale.Fit,
-                    onFirstFrame = { playbackError = false },
-                    onError = { playbackError = true }
                 )
             }
-            NexoTextButton(onClick = {
-                showPlayer = false
-                playbackError = false
-            }) { Text("Close video preview") }
+            !previewFailed -> {
+                NexoMediaLoadingPlaceholder(
+                    modifier = Modifier.fillMaxWidth().height(176.dp),
+                    description = "Loading video attachment preview",
+                    shape = RoundedCornerShape(12.dp)
+                )
+            }
         }
 
         if (previewFailed) {
