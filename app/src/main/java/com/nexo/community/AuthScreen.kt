@@ -41,7 +41,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.google.i18n.phonenumbers.PhoneNumberUtil
@@ -1311,26 +1310,18 @@ fun AuthScreen(
 
                                     Spacer(modifier = Modifier.height(NexoSpacing.sm))
 
-                                    Text(
+                                    NexoTextLink(
                                         text = "View Terms & Conditions",
-                                        color = MaterialTheme.colorScheme.primary,
-                                        textDecoration = TextDecoration.Underline,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        modifier = Modifier.clickable {
-                                            legalDocument = "Terms & Conditions"
-                                        }
+                                        actionLabel = "Open Terms & Conditions",
+                                        onClick = { legalDocument = "Terms & Conditions" }
                                     )
 
                                     Spacer(modifier = Modifier.height(NexoSpacing.xs))
 
-                                    Text(
+                                    NexoTextLink(
                                         text = "View Privacy Policy",
-                                        color = MaterialTheme.colorScheme.primary,
-                                        textDecoration = TextDecoration.Underline,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        modifier = Modifier.clickable {
-                                            legalDocument = "Privacy Policy"
-                                        }
+                                        actionLabel = "Open Privacy Policy",
+                                        onClick = { legalDocument = "Privacy Policy" }
                                     )
                                 }
                             }

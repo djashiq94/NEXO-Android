@@ -1,6 +1,11 @@
 package com.nexo.community
 
 import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -188,7 +193,13 @@ class NexoMessagesInboxUiTest {
         composeRule.onNodeWithText("Request sender").assertIsDisplayed()
         composeRule.onNodeWithText("Report").performClick()
         composeRule.onNodeWithText("Report message request").assertIsDisplayed()
-        composeRule.onNodeWithText("Spam or scam").performClick()
+        val spamReason = composeRule.onNodeWithText("Spam or scam")
+        spamReason.assertIsDisplayed()
+        spamReason.assertHasClickAction()
+        spamReason.assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+        )
+        spamReason.performClick()
         composeRule.onNodeWithText("Submit report").performClick()
         composeRule.waitForIdle()
 

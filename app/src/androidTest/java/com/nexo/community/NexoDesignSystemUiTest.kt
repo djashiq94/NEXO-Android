@@ -51,6 +51,32 @@ class NexoDesignSystemUiTest {
     val composeRule = createComposeRule()
 
     @Test
+    fun textLinkExposesButtonRoleAndExplicitActionLabel() {
+        var opened = false
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoTextLink(
+                    text = "View Terms & Conditions",
+                    actionLabel = "Open Terms & Conditions",
+                    onClick = { opened = true }
+                )
+            }
+        }
+
+        val link = composeRule.onNodeWithText("View Terms & Conditions")
+        link.assertIsDisplayed()
+        link.assertHasClickAction()
+        link.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        assertEquals(
+            "Open Terms & Conditions",
+            link.fetchSemanticsNode().config[SemanticsActions.OnClick].label
+        )
+        link.performClick()
+        assertTrue(opened)
+    }
+
+    @Test
     fun settingsNavigationRowExposesLabeledButtonAction() {
         var opened = false
 
