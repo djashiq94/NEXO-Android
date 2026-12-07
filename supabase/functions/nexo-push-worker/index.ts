@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { buildNexoFcmRequest } from "../_shared/nexo_push_payload.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -349,55 +350,6 @@ async function cancelNotification(
   });
 }
 
-// Strict allowlist: arbitrary queue payload fields are never forwarded.
-function buildData(
-  payload: any,
-  notification: any,
-  title: string,
-  body: string,
-): Record<string, string> {
-  // This is intentionally a data-only FCM payload. Android must run
-  // NexoFirebaseMessagingService in foreground and background so it can
-  // apply target routing and stable notification grouping consistently.
-  const data: Record<string, string> = {
-    notification_id: String(notification.id),
-    notification_type: String(
-      notification.notification_type || "general",
-    ),
-    title,
-    body,
-  };
-
-  if (
-    !payload ||
-    typeof payload !== "object" ||
-    Array.isArray(payload)
-  ) {
-    return data;
-  }
-
-  const allowedFields = [
-    "event_id",
-    "event_type",
-    "conversation_id",
-    "target_id",
-    "target_type",
-  ];
-
-  for (const key of allowedFields) {
-    const value = payload[key];
-
-    if (
-      typeof value === "string" ||
-      typeof value === "number"
-    ) {
-      data[key] = String(value);
-    }
-  }
-
-  return data;
-}
-
 async function sendFCM(
   token: string,
   notification: any,
@@ -429,18 +381,9 @@ async function sendFCM(
         Authorization: `Bearer ${accessToken}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        message: {
-          token,
-          data: buildData(payload, notification, title, body),
-          android: {
-            priority: "HIGH",
-            ...(String(notification.notification_type || "").startsWith("incoming_call")
-              ? { ttl: "90s" }
-              : {}),
-          },
-        },
-      }),
+      body: JSON.stringify(
+        buildNexoFcmRequest(token, notification, title, body),
+      ),
     },
   );
 
