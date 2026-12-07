@@ -30,7 +30,7 @@ internal fun resolveNexoPushDestination(
 
     if (
         event == "group_invitation" &&
-        type in setOf("group", "conversation")
+        (type == "group" || type == "conversation")
     ) {
         return NexoPushDestination.GroupInvitations
     }
@@ -47,16 +47,17 @@ internal fun resolveNexoPushDestination(
         return NexoPushDestination.Conversation(conversation)
     }
 
+    val isKnownNotificationEvent =
+        event == "friend_request" ||
+            event == "friend_request_accepted" ||
+            event == "group_invitation" ||
+            event == "post_comment" ||
+            event == "post_reaction" ||
+            event == "new_follower" ||
+            event == "system_announcement"
+
     if (
-        event in setOf(
-            "friend_request",
-            "friend_request_accepted",
-            "group_invitation",
-            "post_comment",
-            "post_reaction",
-            "new_follower",
-            "system_announcement"
-        ) ||
+        isKnownNotificationEvent ||
         (!notificationId.isNullOrBlank() && event != "incoming_call")
     ) {
         return NexoPushDestination.Notifications
