@@ -1469,7 +1469,7 @@ fun LivePostCard(
                     } else if (media.mediaType == "video") {
                         if (!media.signedUrl.isNullOrBlank()) {
                             NexoVideoPoster(
-                                source = media.signedUrl,
+                                source = media.signedUrl.orEmpty(),
                                 modifier = Modifier.fillMaxWidth()
                                     .heightIn(min = 180.dp, max = 360.dp),
                                 contentScale = ContentScale.Crop,
