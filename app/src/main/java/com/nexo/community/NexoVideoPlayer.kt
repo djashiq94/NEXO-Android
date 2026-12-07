@@ -480,7 +480,7 @@ internal fun NexoVideoPlayer(
     showControls: Boolean = false,
     contentScale: ContentScale = ContentScale.Fit,
     onFirstFrame: () -> Unit = {},
-    onError: (PlaybackException) -> Unit = {}
+    onError: () -> Unit = {}
 ) {
     val context = LocalContext.current.applicationContext
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -508,6 +508,10 @@ internal fun NexoVideoPlayer(
             )
             null
         }
+    }
+
+    LaunchedEffect(player, playerGeneration) {
+        if (player == null) onErrorState()
     }
 
     if (player == null) {
@@ -548,7 +552,7 @@ internal fun NexoVideoPlayer(
                         "cause_type=${error.cause?.javaClass?.simpleName ?: "none"}",
                     error
                 )
-                onErrorState(error)
+                onErrorState()
             }
         }
         player.addListener(listener)
@@ -574,6 +578,7 @@ internal fun NexoVideoPlayer(
         } catch (error: Exception) {
             preparationFailed = true
             playbackFailed = true
+            onErrorState()
             NexoDiagnostics.record(
                 "video_player_prepare_failed",
                 buildNexoVideoDiagnosticDetail("player_prepare", url, error.javaClass.simpleName),
