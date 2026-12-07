@@ -2770,3 +2770,10 @@ No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest 
 - Updated `docs/MIGRATION_RECONCILIATION.csv` with exact Git history evidence. No production DB or repository migration SQL was applied or rewritten. No tests or builds were run in this read-only provenance check.
 
 - Follow-up: expanded `docs/LEGACY_POST_FEED_RPC_REMEDIATION.md` with the exact source-history commit and explicit distinction between no current repository caller, the still-present legacy method, direct RPC exposure and older-APK compatibility. Documentation commit `ceabbd52d9f3695bc5039eca8e7abcd0aa92bb14`; fetched the updated file afterward and confirmed the section is present.
+
+
+## 7 December 2026 — Social push migration security-invariant coverage
+
+- Extended `supabase/tests/security_invariants.sql` for the pending friend-request/group-invitation push migration. The post-migration invariant now requires both normalized inbox triggers to remain enabled, rejects any remaining legacy push-only triggers, requires the per-device event idempotency index, and verifies the legacy SECURITY DEFINER trigger helper functions are not executable by `anon` or `authenticated`.
+- Strengthened the group-invitation function contract assertion to require the group-notification preference gate and normalized event ID/type/target payload fields. Commits: `7eccdc2940ff859d35b24aedfd77bfbedf117f11` and `f51d4a24267a48327b68540a4ff6437a9e99bd3f`.
+- Fetched the resulting SQL test file and confirmed the new assertions are present. This is source inspection only: no SQL was executed against the production or non-production database, the migration remains unapplied, and no Deno/Gradle test is claimed as passed.
