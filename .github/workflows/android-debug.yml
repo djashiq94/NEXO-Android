@@ -2,6 +2,12 @@ name: Build NEXO Android APK
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_update:
+        description: "Publish the verified APK to the NEXO in-app update channel"
+        required: false
+        type: boolean
+        default: false
   push:
     branches:
       - main
@@ -279,7 +285,7 @@ jobs:
 
       - name: Publish APK for in-app updates
         id: publish_update
-        if: steps.build.outcome == 'success' && steps.prepare_apks.outcome == 'success' && github.ref == 'refs/heads/main'
+        if: steps.build.outcome == 'success' && steps.prepare_apks.outcome == 'success' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.publish_update == true)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SUPABASE_URL: https://ruerfdxpbywfyqtgzopi.supabase.co
@@ -375,6 +381,14 @@ jobs:
           if [ "${{ steps.prepare_apks.outcome }}" != "success" ]; then
             echo "APK compilation succeeded, but ABI-specific release APKs could not be prepared."
             exit 1
+          fi
+          if [ "$GITHUB_REF" = "refs/heads/main" ] && [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ] && [ "${{ steps.publish_update.outcome }}" != "success" ]; then
+            echo "APK compiled and prepared; manual workflow_dispatch runs do not publish unless publish_update=true."
+            exit 0
+          fi
+          if [ "$GITHUB_REF" = "refs/heads/main" ] && [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "${{ inputs.publish_update }}" != "true" ]; then
+            echo "APK build and validation completed. Publication was intentionally skipped for this manual run."
+            exit 0
           fi
           if [ "$GITHUB_REF" = "refs/heads/main" ] && [ "${{ steps.publish_update.outcome }}" != "success" ]; then
             echo "APK compiled, but in-app update publication failed. Inspect the publish step."
