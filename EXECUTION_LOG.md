@@ -2311,3 +2311,16 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - [ ] Execute the pure guard tests on a functioning Deno runner.
 
 **M0 remains IN PROGRESS.** No live Supabase data, account configuration, production schema, Auth settings or Storage policies were changed.
+
+
+## 7 December 2026 — Exposed database views and Storage policy audit
+
+- Queried `pg_class` for public views/materialized views; none were found, so there are no current public-schema view definitions bypassing table RLS to review.
+- Queried Storage bucket configuration: seven media buckets are private (`nexo-comment-media`, `nexo-group-media`, `nexo-message-media`, `nexo-post-media`, `nexo-profile-album-media`, `nexo-profile-media`, `nexo-story-media`). `nexo-app-updates` is the only public bucket; it is limited to Android APK and JSON MIME types and is the existing in-app updater distribution path.
+- `storage.objects` has RLS enabled. The catalog shows 27 Storage object policies, all scoped to `authenticated` and none to `anon`. A global `nexo_require_aal2_for_enrolled_users` policy applies across Storage operations for MFA-enrolled accounts. The `anon` database role has table-level privileges on `storage.objects`, but with RLS enabled and no `anon` policies, direct anonymous object-table access has no matching policy; public bucket retrieval remains intentionally available for the updater bucket.
+- No Storage bucket, policy, grant, object, or public/private setting was changed. This is a catalog inventory, not a full object-by-object authorization test; signed-URL and two-account Storage acceptance remains pending.
+- [x] Check public-schema views/materialized views.
+- [x] Inventory Storage bucket visibility, object-table RLS and policy role targeting.
+- [ ] Execute Storage policy boundary tests with dedicated non-production accounts.
+
+**M0 remains IN PROGRESS.** Production schema, Storage and Auth configuration remain unchanged.
