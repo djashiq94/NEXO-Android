@@ -2212,3 +2212,44 @@ Commit `253d8ac60c9b223dad1c44d9527142a47702a68d` on the existing `main` branch:
 - Static source audit of the remaining social/media/legal/editor screens found the inspected clickable and selectable controls carry action labels/roles; IconButton children inspected in Chat, Stories, image/video viewer, Friends, Messages, MainActivity, Groups, Notifications and Profile albums have descriptive content descriptions. The Chat sticker action was the identified exception and is now fixed.
 - Source/test commit: `1d78a13b719b3d9f0380781a5fb4f348bd81bf65`.
 - **Verification pending:** Build #1669 / run `47784112153` failed before any workflow step was created (`steps=null`). The prior Codespaces result is for pre-fix source `87f50712…`, where 198 of 199 JVM tests passed and the video diagnostic privacy test failed. The fix and new Compose test require a fresh Codespaces run; no APK or device TalkBack acceptance is claimed.
+
+
+## 7 December 2026 — Phase 5 approval and Milestone 0 platform stabilization audit
+
+**Owner gate:** Phase 4 was explicitly approved and Phase 5 was authorized on 7 December 2026. Work is restricted to Milestone 0 until its acceptance gate is met. No Milestone 1 feature implementation has started.
+
+### Repository and build baseline
+
+- Verified repository default branch `main` at documentation commit `3dd28103b0560f8fa61f33553092686452fcc18e`; its only changed file was `README.md`. The latest Android source implementation remains `1d78a13b719b3d9f0380781a5fb4f348bd81bf65`.
+- Inspected GitHub Actions Build #1669 / run `47784112153` for source `1d78a13b719b3d9f0380781a5fb4f348bd81bf65`. The sole `build` job started at 08:50:35Z and completed at 08:50:36Z with failure, blank runner name, and an empty `steps` array. It did not reach checkout, Gradle, Deno, compilation or tests. Runs #1641–#1669 share this pre-step failure pattern. The connected GitHub integration does not expose Actions billing/quota administration, so the exact runner-allocation cause is unknown.
+- The existing Codespaces report is not a current-main pass: it ran on pre-fix commit `87f50712f92e1e662f92d90323085945957f380b`, with 198/199 JVM tests passing and the video-diagnostic privacy test failing. The fix and regression are present in `a2a756dd7ae88ff774de12a23a74f7c7ccf08e78`; no rerun after that fix is evidenced.
+- The execution container has Java 21 but no `ANDROID_HOME`, `ANDROID_SDK_ROOT`, Android SDK or Gradle installation. No local Gradle test/build was run. No interactive Codespaces terminal is available through the connected tools.
+
+### Supabase live read-only audit
+
+- Live migration ledger contains 112 rows. Repository contains 113 tracked migration SQL files. `docs/MIGRATION_RECONCILIATION.csv` records 35 exact version/name matches, 76 migrations mapped by canonical name with version drift, two tracked source files without live ledger rows, and one live-only ledger entry.
+- The two source-only entries are `20261201120000_posts_foundation.sql` and `20261207090000_nexo_friend_request_group_invitation_push.sql`. The live-only entry is `nexo_call_lifecycle_reliability`; its source still needs restoration/explanation and definition comparison.
+- The `posts`, `post_reactions` and `post_comments` tables and the base `nexo_posts_*` RPC family exist in the live catalog. Live tables also include later fields such as `post_comments.parent_comment_id` and `posts.shared_post_id`. This proves schema presence, not migration-ledger provenance or full definition equality. The base migration must not be replayed blindly.
+- The friend-request-accepted, friend-request-created and group-invitation trigger functions and their triggers exist. The catalog contains both integer- and smallint-priority `nexo_notifications_record` overloads and `nexo_push_enqueue_to_active_devices`. Their exact bodies have not yet been compared against the pending source migration; do not assume the pending migration is fully deployed or apply it blindly.
+- The public schema has 65 tables, all with RLS enabled. Forty-six have no RLS policies; none of those 46 has direct `anon` or `authenticated` table privileges. No direct `anon` table privileges were found across all 65 tables; 19 tables have direct `authenticated` privileges. The no-policy tables therefore remain default-deny for direct role access in this catalog check.
+- Security advisors: 46 INFO findings for RLS-enabled tables without policies; 219 WARN findings for public `SECURITY DEFINER` functions executable by `authenticated`; and one WARN that leaked-password protection is disabled. The 219 function warnings are not individually adjudicated vulnerabilities: each RPC requires review of its grants, auth checks and search path before any revocation or conversion.
+- Performance advisors: 44 unindexed foreign keys, 19 auth/RLS initialization-plan findings, 32 unused-index findings, and one duplicate-index finding (`message_reports.idx_message_reports_status` / `idx_nexo_message_reports_review`). No index was dropped or added; low-volume usage can make an index appear unused.
+- Eight Supabase Edge Functions are currently listed as ACTIVE. No function was deployed or changed.
+
+### Test foundation and safety
+
+- `docs/TWO_ACCOUNT_ACCEPTANCE.md` is prepared but not executed. Its automated suite deliberately resets the two test accounts' friendship/follow/block/restriction state and removes the test messages it creates. No live two-account test was run because this connection exposes only the active project and does not establish a separate non-production project or dedicated disposable credentials.
+- The optional social/messaging Deno suite is wired into the workflow through repository secrets, but secret presence/configuration cannot be inspected through the connected GitHub tools. The failed Actions jobs ran zero steps, so there is no CI evidence that these tests executed.
+- No production DDL, migration application, migration-ledger edit, Storage policy, Auth configuration, Edge Function, Android source or workflow change was made. Documentation changes only.
+
+### Milestone 0 status
+
+- [x] Capture current repository head, latest Android source commit and Actions runner-start failure evidence.
+- [x] Run Supabase database advisors and initial read-only RLS/table-grant/function-contract checks.
+- [x] Update unmatched migration CSV notes with observed live catalog evidence.
+- [ ] Fresh current-main JVM tests, Compose tests, Deno tests and debug/ABI APK assembly.
+- [ ] Full tracked/live migration reconciliation, live-only call migration source recovery and reproducible replay proof.
+- [ ] Definition-level comparison of the unmatched posts and friend/group notification migrations.
+- [ ] Dedicated non-production project and disposable test accounts/secrets; execute and validate test cleanup.
+
+**Milestone 0 remains IN PROGRESS.** No later milestone is started and no acceptance tests are marked complete without execution evidence.
