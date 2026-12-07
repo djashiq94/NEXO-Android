@@ -158,6 +158,34 @@ begin
         raise exception 'Post reaction/comment notification triggers are missing or disabled';
     end if;
 
+    select pg_get_functiondef('public.nexo_notifications_on_friend_request()'::regprocedure)
+      into v_definition;
+    if position('nexo_notifications_record' in v_definition) = 0
+       or position('nexo_push_enqueue_to_active_devices' in v_definition) = 0
+       or position('v_notification_id is not null' in lower(v_definition)) = 0
+       or position(chr(39) || 'event_type' || chr(39) in v_definition) = 0
+       or position(chr(39) || 'friend_request' || chr(39) in v_definition) = 0
+       or position(chr(39) || 'target_type' || chr(39) in v_definition) = 0
+       or position(chr(39) || 'profile' || chr(39) in v_definition) = 0
+       or position(chr(39) || 'target_id' || chr(39) in v_definition) = 0
+       or position('new.sender_id::text' in v_definition) = 0 then
+        raise exception 'Friend request notification/push target contract changed unexpectedly';
+    end if;
+
+    select pg_get_functiondef('public.nexo_notifications_on_group_invitation()'::regprocedure)
+      into v_definition;
+    if position('nexo_notifications_record' in v_definition) = 0
+       or position('nexo_push_enqueue_to_active_devices' in v_definition) = 0
+       or position('v_notification_id is not null' in lower(v_definition)) = 0
+       or position(chr(39) || 'event_type' || chr(39) in v_definition) = 0
+       or position(chr(39) || 'group_invitation' || chr(39) in v_definition) = 0
+       or position(chr(39) || 'target_type' || chr(39) in v_definition) = 0
+       or position(chr(39) || 'conversation' || chr(39) in v_definition) = 0
+       or position(chr(39) || 'target_id' || chr(39) in v_definition) = 0
+       or position('new.conversation_id::text' in v_definition) = 0 then
+        raise exception 'Group invitation notification/push target contract changed unexpectedly';
+    end if;
+
     select pg_get_functiondef('public.nexo_notifications_on_post_reaction()'::regprocedure)
       into v_definition;
     if position('nexo_notifications_record' in v_definition) = 0
