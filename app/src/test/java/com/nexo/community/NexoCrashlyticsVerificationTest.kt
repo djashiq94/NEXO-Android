@@ -52,6 +52,23 @@ class NexoCrashlyticsVerificationTest {
     }
 
     @Test
+    fun sdkLogSanitizerRemovesUrlsCredentialsAndMemberIdentifiers() {
+        val raw = "RealtimeKit request https://realtime.cloudflare.com/v1/rooms/private-id?token=secret " +
+            "Authorization=Bearer private.jwt.value user_id=member-123 email=person@example.invalid"
+        val safe = sanitizeNexoSdkLogLine(raw)
+
+        assertTrue(safe.contains("[REDACTED_URL]"))
+        assertTrue(safe.contains("Authorization=[REDACTED]"))
+        assertTrue(safe.contains("user_id=[REDACTED]"))
+        assertTrue(safe.contains("email=[REDACTED]"))
+        assertFalse(safe.contains("realtime.cloudflare.com"))
+        assertFalse(safe.contains("private-id"))
+        assertFalse(safe.contains("secret"))
+        assertFalse(safe.contains("member-123"))
+        assertFalse(safe.contains("person@example.invalid"))
+    }
+
+    @Test
     fun allowsCrashlyticsVerificationOnlyForDebuggableBuilds() {
         assertTrue(isNexoDebuggableBuild(NEXO_DEBUGGABLE_APPLICATION_FLAG))
         assertTrue(isNexoDebuggableBuild(NEXO_DEBUGGABLE_APPLICATION_FLAG or 0x80))
