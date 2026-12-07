@@ -82,6 +82,25 @@ async function resetPair(a: TestAccount, b: TestAccount): Promise<void> {
   await cancelOutgoingRequest(b.client, a.userId);
 }
 
+type NotificationFeedTestRow = {
+  notification_id: string;
+  notification_type: string;
+  actor_id: string | null;
+  target_type: string | null;
+  target_id: string | null;
+  last_event_at: string;
+};
+
+async function readSocialNotifications(
+  client: TestClient,
+): Promise<NotificationFeedTestRow[]> {
+  return await rpc<NotificationFeedTestRow[]>(
+    client,
+    "nexo_notifications_get_feed",
+    { p_limit: 100, p_offset: 0, p_category: "social" },
+  );
+}
+
 async function readMessage(
   client: TestClient,
   messageId: string,
@@ -118,6 +137,7 @@ Deno.test({
     let pinnedPostSnapshot: string | null = null;
     let pinnedPostSnapshotCaptured = false;
     const ownedMessages: Array<{ client: TestClient; id: string }> = [];
+    const ownedNotifications: Array<{ client: TestClient; id: string }> = [];
     const ownedPosts: Array<{ client: TestClient; id: string }> = [];
     const ownedStories: Array<{ client: TestClient; id: string }> = [];
     const ownedCommentMedia: Array<{ client: TestClient; path: string }> = [];
@@ -340,6 +360,11 @@ Deno.test({
       assert(!restoredAfterBlock.error && restoredAfterBlock.data, "Could not restore profile privacy after block acceptance.");
       profilePrivacySnapshot = null;
 
+      const bNotificationsBeforeRequest = await readSocialNotifications(b.client);
+      const bNotificationIdsBeforeRequest = new Set(
+        bNotificationsBeforeRequest.map((row) => row.notification_id),
+      );
+
       const sentRequest = await rpc<RelationshipAction>(
         a.client,
         "nexo_send_friend_request",
@@ -355,12 +380,51 @@ Deno.test({
       const requestId = sentRequest.request_id ?? outgoing?.[0]?.request_id;
       assert(typeof requestId === "string" && requestId.length > 0, "The outgoing friend-request ID was not returned.");
 
+      const pendingRequestNotification = (await readSocialNotifications(b.client)).find(
+        (row) =>
+          !bNotificationIdsBeforeRequest.has(row.notification_id) &&
+          row.notification_type === "friend_request" &&
+          row.actor_id === a.userId &&
+          row.target_type === "profile" &&
+          row.target_id === a.userId,
+      );
+      assert(
+        pendingRequestNotification,
+        "Account B did not receive the friend-request inbox notification with Account A's profile target.",
+      );
+      ownedNotifications.push({
+        client: b.client,
+        id: pendingRequestNotification.notification_id,
+      });
+
+      const aNotificationsBeforeAcceptance = await readSocialNotifications(a.client);
+      const aNotificationIdsBeforeAcceptance = new Set(
+        aNotificationsBeforeAcceptance.map((row) => row.notification_id),
+      );
+
       const accepted = await rpc<RelationshipAction>(
         b.client,
         "nexo_respond_friend_request",
         { p_request_id: requestId, p_decision: "accepted" },
       );
       assert(accepted?.success === true, "Account B could not accept Account A's friend request.");
+
+      const acceptedRequestNotification = (await readSocialNotifications(a.client)).find(
+        (row) =>
+          !aNotificationIdsBeforeAcceptance.has(row.notification_id) &&
+          row.notification_type === "friend_request_accepted" &&
+          row.actor_id === b.userId &&
+          row.target_type === "profile" &&
+          row.target_id === b.userId,
+      );
+      assert(
+        acceptedRequestNotification,
+        "Account A did not receive the accepted-friend inbox notification with Account B's profile target.",
+      );
+      ownedNotifications.push({
+        client: a.client,
+        id: acceptedRequestNotification.notification_id,
+      });
 
       const aFriendState = await rpc<RelationshipStatus>(
         a.client,
@@ -1282,6 +1346,11 @@ Deno.test({
           await media.client.storage.from("nexo-comment-media").remove([media.path]).catch(() => undefined);
         }
         await resetPair(accountA, accountB);
+        for (const notification of ownedNotifications) {
+          await safeRpc(notification.client, "nexo_notifications_delete", {
+            p_notification_id: notification.id,
+          });
+        }
       }
       await Promise.all([
         accountA?.client.auth.signOut().catch(() => undefined),
