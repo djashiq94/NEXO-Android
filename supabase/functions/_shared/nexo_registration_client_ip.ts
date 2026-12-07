@@ -8,7 +8,7 @@
  */
 export function getTrustedNexoClientIp(headers: Headers): string | null {
   const value = headers.get("cf-connecting-ip")?.trim() ?? "";
-  if (!value || value.includes(",") || /\\s/.test(value)) return null;
+  if (!value || value.includes(",") || /\s/.test(value)) return null;
 
   // Require ordinary dotted-decimal IPv4; reject shorthand, octal-looking,
   // out-of-range and hostname values rather than hashing arbitrary strings.
@@ -17,7 +17,7 @@ export function getTrustedNexoClientIp(headers: Headers): string | null {
     if (
       octets.length !== 4 ||
       octets.some((part) =>
-        !/^(0|[1-9]\\d{0,2})$/.test(part) ||
+        !/^(0|[1-9]\d{0,2})$/.test(part) ||
         Number(part) > 255
       )
     ) {
@@ -31,7 +31,7 @@ export function getTrustedNexoClientIp(headers: Headers): string | null {
   if (!value.includes(":")) return null;
 
   try {
-    const hostname = new URL(`http://[${value}]/`).hostname;
+    const hostname = new URL(\`http://[\${value}]/\`).hostname;
     if (!hostname.startsWith("[") || !hostname.endsWith("]")) return null;
     return hostname.slice(1, -1).toLowerCase();
   } catch {
