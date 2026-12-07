@@ -331,7 +331,7 @@ fun GroupsScreen(
             onCreate = { title, description ->
                 scope.launch {
                     working = true
-                    error = null
+                    actionError = null
                     try {
                         GroupRepository.createGroup(title, description)
                         createDialog = false
@@ -369,7 +369,7 @@ fun GroupsScreen(
                 if (!working) {
                     scope.launch {
                         working = true
-                        error = null
+                        actionError = null
                         try {
                             GroupRepository.leaveGroup(group.conversation.id)
                             leaveTarget = null
