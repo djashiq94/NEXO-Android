@@ -2760,3 +2760,11 @@ No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest 
 
 
 - Additional read-only privilege check for the friend/group push migration: both legacy push-only trigger functions (`nexo_push_on_friend_request` and `nexo_push_on_group_invitation`) are SECURITY DEFINER, but EXECUTE is revoked from `authenticated`, `anon` and `PUBLIC`. Dropping their triggers in the forward migration therefore does not leave those helper functions directly callable through PostgREST by ordinary users. The unified notification trigger functions also have EXECUTE revoked from all three roles. Updated the migration reconciliation CSV; no grants or functions were changed in the live project. CSV commit `3138ac00c24005eeea7ae723641d6e1db543be55`.
+
+
+## 7 December 2026 — Migration source-history provenance check
+
+- Queried GitHub commit history for the exact tracked `20261201120000_posts_foundation.sql` path. It has one introducing commit, `a5b0127273f1788e76589a774f78f5454b913650` (2026-12-01); this confirms repository provenance but does not explain why the live ledger lacks the migration row.
+- Queried GitHub commit history for the expected `20261202052806_nexo_call_lifecycle_reliability.sql` path. No commits exist for that path, confirming the original live-only migration source cannot be recovered from the current repository's path history. The prior catalog comparison remains partial evidence only; trusted deployment backups/CLI artifacts or a complete object-and-side-effect inventory are needed before baselining it.
+- Reconfirmed current Android `PostsRepository.loadFeedCursor` calls `nexo_posts_get_feed_cursor`; the legacy `loadFeed` method remains but no current UI caller was found. This does not eliminate compatibility risk from older installed APKs or direct authenticated RPC callers.
+- Updated `docs/MIGRATION_RECONCILIATION.csv` with exact Git history evidence. No production DB or repository migration SQL was applied or rewritten. No tests or builds were run in this read-only provenance check.
