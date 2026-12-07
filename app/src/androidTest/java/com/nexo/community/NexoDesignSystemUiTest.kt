@@ -118,6 +118,8 @@ class NexoDesignSystemUiTest {
         }
         val link = composeRule.onNodeWithText("View Terms & Conditions")
         link.assertIsDisplayed()
+        link.assertWidthIsAtLeast(48.dp)
+        link.assertHeightIsAtLeast(48.dp)
         link.assert(
             SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
         )

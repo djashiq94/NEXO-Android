@@ -961,11 +961,13 @@ fun NexoTextLink(
 ) {
     Text(
         text = text,
-        modifier = modifier.clickable(
-            onClickLabel = actionLabel,
-            role = Role.Button,
-            onClick = onClick
-        ),
+        modifier = modifier
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .clickable(
+                onClickLabel = actionLabel,
+                role = Role.Button,
+                onClick = onClick
+            ),
         color = MaterialTheme.colorScheme.primary,
         textDecoration = TextDecoration.Underline,
         style = MaterialTheme.typography.bodyMedium
