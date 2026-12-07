@@ -69,7 +69,10 @@ class NexoFirebaseMessagingService : FirebaseMessagingService() {
             title = title,
             body = body,
             conversationId = message.data["conversation_id"],
-            eventType = message.data["event_type"],
+            eventType = message.data["event_type"] ?: message.data["notification_type"],
+            eventId = message.data["event_id"],
+            targetId = message.data["target_id"],
+            targetType = message.data["target_type"],
             notificationId = message.data["notification_id"]
         )
     }
@@ -79,6 +82,9 @@ class NexoFirebaseMessagingService : FirebaseMessagingService() {
         body: String,
         conversationId: String?,
         eventType: String?,
+        eventId: String?,
+        targetId: String?,
+        targetType: String?,
         notificationId: String?
     ) {
         if (
@@ -114,6 +120,9 @@ class NexoFirebaseMessagingService : FirebaseMessagingService() {
                 addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 conversationId?.let { putExtra("conversation_id", it) }
                 eventType?.let { putExtra("event_type", it) }
+                eventId?.let { putExtra("event_id", it) }
+                targetId?.let { putExtra("target_id", it) }
+                targetType?.let { putExtra("target_type", it) }
                 notificationId?.let { putExtra("notification_id", it) }
             }
 
