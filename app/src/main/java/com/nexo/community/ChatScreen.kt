@@ -445,11 +445,120 @@ private fun MessageImageAttachment(
 }
 
 @Composable
+private fun MessageVideoAttachment(
+    attachment: NexoMessageAttachmentRow
+) {
+    var signedUrl by remember(attachment.id) { mutableStateOf<String?>(null) }
+    var previewFailed by remember(attachment.id) { mutableStateOf(false) }
+    var showPlayer by remember(attachment.id) { mutableStateOf(false) }
+    var playbackError by remember(attachment.id) { mutableStateOf(false) }
+    var retryCount by remember(attachment.id) { mutableIntStateOf(0) }
+
+    LaunchedEffect(attachment.id, retryCount) {
+        signedUrl = null
+        previewFailed = false
+        val result = MessagingRepository.getAttachmentSignedUrl(attachment)
+        if (result.success && !result.data.isNullOrBlank()) {
+            signedUrl = result.data
+        } else {
+            previewFailed = true
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
+    ) {
+        if (!showPlayer || signedUrl.isNullOrBlank()) {
+            Surface(
+                modifier = Modifier.fillMaxWidth()
+                    .height(176.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(
+                        enabled = signedUrl != null,
+                        onClickLabel = "Preview video \${attachment.fileName ?: "attachment"}",
+                        role = Role.Button
+                    ) {
+                        playbackError = false
+                        showPlayer = true
+                    },
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
+                    ) {
+                        Icon(
+                            Icons.Default.PlayArrow,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(48.dp)
+                        )
+                        Text(
+                            attachment.fileName ?: "Video attachment",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            if (signedUrl == null && !previewFailed) "Loading video preview…"
+                            else if (previewFailed) "Video preview unavailable"
+                            else "Tap to play video",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        } else {
+            key(retryCount) {
+                NexoVideoPlayer(
+                    url = signedUrl.orEmpty(),
+                    modifier = Modifier.fillMaxWidth()
+                        .height(220.dp)
+                        .clip(RoundedCornerShape(12.dp)),
+                    shouldPlay = true,
+                    repeat = false,
+                    muted = false,
+                    showControls = true,
+                    contentScale = ContentScale.Fit,
+                    onFirstFrame = { playbackError = false },
+                    onError = { playbackError = true }
+                )
+            }
+            NexoTextButton(onClick = {
+                showPlayer = false
+                playbackError = false
+            }) { Text("Close video preview") }
+        }
+
+        if (previewFailed) {
+            NexoInlineError("Video preview could not be loaded.")
+            NexoTextButton(onClick = { retryCount++ }) { Text("Retry") }
+        }
+        if (playbackError) {
+            NexoInlineError("This video couldn't be decoded or played.")
+            NexoTextButton(onClick = {
+                playbackError = false
+                retryCount++
+            }) { Text("Retry video") }
+        }
+    }
+}
+
+@Composable
 private fun MessageGalleryItem(
     attachment: NexoMessageAttachmentRow,
     imageLoader: ImageLoader,
     onOpen: () -> Unit
 ) {
+    if (attachment.mimeType.orEmpty().startsWith("video/")) {
+        MessageVideoAttachment(attachment = attachment)
+        NexoDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        return
+    }
+
     val context = LocalContext.current
     var signedUrl by remember(attachment.id) { mutableStateOf<String?>(null) }
     var failed by remember(attachment.id) { mutableStateOf(false) }
@@ -466,7 +575,7 @@ private fun MessageGalleryItem(
     Row(
         modifier = Modifier.fillMaxWidth().clickable(
             enabled = signedUrl != null,
-            onClickLabel = "Open shared attachment ${attachment.fileName ?: "file"}",
+            onClickLabel = "Open shared attachment \${attachment.fileName ?: "file"}",
             role = Role.Button,
             onClick = onOpen
         ).padding(vertical = 7.dp),
@@ -488,7 +597,7 @@ private fun MessageGalleryItem(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        if (attachment.mimeType.orEmpty().startsWith("video/")) Icons.Default.PlayArrow else Icons.Default.AttachFile,
+                        Icons.Default.AttachFile,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary
                     )
@@ -2951,6 +3060,8 @@ fun ChatScreen(
                                                     attachment = attachment,
                                                     isMine = isMine
                                                 )
+                                            } else if (attachment.mimeType.orEmpty().startsWith("video/")) {
+                                                MessageVideoAttachment(attachment = attachment)
                                             } else {
                                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                                     Text(
