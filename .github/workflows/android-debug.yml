@@ -81,6 +81,9 @@ jobs:
       - name: Run Edge Function security gate tests
         run: deno test supabase/functions/nexo-call-session/security_test.ts
 
+      - name: Run push payload privacy and delivery contract tests
+        run: deno test supabase/functions/_shared/nexo_push_payload_test.ts
+
       - name: Run live Supabase security integration tests when test credentials are configured
         env:
           NEXO_SECURITY_TEST_SUPABASE_URL: ${{ secrets.NEXO_SECURITY_TEST_SUPABASE_URL }}
