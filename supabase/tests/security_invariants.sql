@@ -163,7 +163,31 @@ begin
     if position('nexo_notifications_record' in v_definition) = 0
        or position('nexo_push_enqueue_to_active_devices' in v_definition) = 0
        or position('v_notification_id is not null' in lower(v_definition)) = 0
-       or position($needle
+       or position(chr(39) || 'post_reaction:' || chr(39) in v_definition) = 0
+       or position(chr(39) || 'event_type' || chr(39) in v_definition) = 0
+       or position(chr(39) || 'post_reaction' || chr(39) in v_definition) = 0
+       or position(chr(39) || 'target_type' || chr(39) in v_definition) = 0
+       or position(chr(39) || 'post' || chr(39) in v_definition) = 0
+       or position(chr(39) || 'target_id' || chr(39) in v_definition) = 0
+       or position('new.post_id::text' in v_definition) = 0 then
+        raise exception 'Post reaction notification/push grouping contract changed unexpectedly';
+    end if;
+
+    select pg_get_functiondef('public.nexo_notifications_on_post_comment()'::regprocedure)
+      into v_definition;
+    if position('nexo_notifications_record' in v_definition) = 0
+       or position('nexo_push_enqueue_to_active_devices' in v_definition) = 0
+       or position('v_notification_id is not null' in lower(v_definition)) = 0
+       or position(chr(39) || 'post_comment:' || chr(39) in v_definition) = 0
+       or position(chr(39) || 'event_type' || chr(39) in v_definition) = 0
+       or position(chr(39) || 'post_comment' || chr(39) in v_definition) = 0
+       or position(chr(39) || 'target_type' || chr(39) in v_definition) = 0
+       or position(chr(39) || 'post' || chr(39) in v_definition) = 0
+       or position(chr(39) || 'target_id' || chr(39) in v_definition) = 0
+       or position('new.post_id::text' in v_definition) = 0 then
+        raise exception 'Post comment notification/push grouping contract changed unexpectedly';
+    end if;
+
     -- Internal security hooks and trigger functions must not be exposed as client RPCs.
     if has_function_privilege('anon', 'public.nexo_mfa_pre_request()', 'EXECUTE')
        or not has_function_privilege('authenticated', 'public.nexo_mfa_pre_request()', 'EXECUTE')
