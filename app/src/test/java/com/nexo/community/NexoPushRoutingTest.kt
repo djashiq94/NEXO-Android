@@ -17,6 +17,21 @@ class NexoPushRoutingTest {
             )
         )
     }
+
+
+    @Test
+    fun acceptedFriendRequestOpensAcceptingMemberProfile() {
+        assertEquals(
+            NexoPushDestination.Profile("accepting-member-123"),
+            resolveNexoPushDestination(
+                eventType = "friend_request_accepted",
+                conversationId = null,
+                targetType = "profile",
+                targetId = "accepting-member-123",
+                notificationId = "queue-job-friend-request-accepted"
+            )
+        )
+    }
     @Test
     fun postReactionUsesDatabaseGroupingIdentityInsteadOfQueueJobId() {
         val firstEvent = nexoPushNotificationTag(
