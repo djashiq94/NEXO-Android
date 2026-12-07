@@ -72,6 +72,14 @@ import kotlinx.coroutines.sync.withPermit
 
 private const val NEXO_VIDEO_THUMBNAIL_MAX_EDGE = 720
 private const val NEXO_VIDEO_THUMBNAIL_CACHE_SIZE_BYTES = 12 * 1024 * 1024
+private const val NEXO_VIDEO_THUMBNAIL_FALLBACK_MAX_SOURCE_EDGE = 1920
+
+internal fun shouldAttemptNexoVideoThumbnailFallback(
+    width: Int?,
+    height: Int?,
+    maxSourceEdge: Int = NEXO_VIDEO_THUMBNAIL_FALLBACK_MAX_SOURCE_EDGE
+): Boolean = width != null && height != null && width > 0 && height > 0 &&
+    maxSourceEdge > 0 && maxOf(width, height) <= maxSourceEdge
 
 /** Diagnostic values are mapped to fixed allowlists; raw caller metadata is never copied. */
 internal fun buildNexoVideoDiagnosticDetail(
@@ -185,16 +193,37 @@ internal suspend fun loadNexoVideoThumbnail(
                 }
                 currentCoroutineContext().ensureActive()
 
-                val extracted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-                    retriever.getScaledFrameAtTime(
-                        -1L,
-                        MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-                        NEXO_VIDEO_THUMBNAIL_MAX_EDGE,
-                        NEXO_VIDEO_THUMBNAIL_MAX_EDGE
-                    )
+                val sourceWidth = retriever.extractMetadata(
+                    MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH
+                )?.toIntOrNull()
+                val sourceHeight = retriever.extractMetadata(
+                    MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT
+                )?.toIntOrNull()
+                val scaledFrame = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                    // Some vendor retrievers return null or throw for scaled extraction
+                    // even when ordinary frame extraction is supported.
+                    runCatching {
+                        retriever.getScaledFrameAtTime(
+                            -1L,
+                            MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                            NEXO_VIDEO_THUMBNAIL_MAX_EDGE,
+                            NEXO_VIDEO_THUMBNAIL_MAX_EDGE
+                        )
+                    }.getOrNull()
                 } else {
-                    retriever.getFrameAtTime(-1L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                        ?.let(::scaleNexoVideoThumbnail)
+                    null
+                }
+                val extracted = scaledFrame ?: if (
+                    shouldAttemptNexoVideoThumbnailFallback(sourceWidth, sourceHeight)
+                ) {
+                    // Bound full-resolution fallback decoding to 1080p-class sources to
+                    // avoid allocating an unbounded 4K/8K bitmap on older/vendor codecs.
+                    retriever.getFrameAtTime(
+                        -1L,
+                        MediaMetadataRetriever.OPTION_CLOSEST_SYNC
+                    )?.let(::scaleNexoVideoThumbnail)
+                } else {
+                    null
                 }
                 currentCoroutineContext().ensureActive()
                 extracted
