@@ -74,7 +74,14 @@ class NexoReelManagementUiTest {
         }
 
         composeRule.onNodeWithText("Edit Reel").assertIsDisplayed()
-        composeRule.onNodeWithText("A previous save could not be completed.").assertIsDisplayed()
+        composeRule.onNodeWithText("A previous save could not be completed.")
+            .assertIsDisplayed()
+            .assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.LiveRegion,
+                    LiveRegionMode.Polite
+                )
+            )
         composeRule.onNodeWithText("Saving…").assertIsNotEnabled()
         composeRule.onNodeWithText("Existing caption").assertIsNotEnabled()
         composeRule.onNodeWithText("Audience: Friends").assertIsNotEnabled()
