@@ -2574,3 +2574,16 @@ No Firebase project settings, Crashlytics collection settings, Edge Functions or
 - This is a standalone pure-helper check from a temporary file, not `NexoCrashlyticsVerificationTest` under JUnit and not the app module/Compose/Gradle build. The exact source commits remain awaiting full runner verification.
 
 No repository file or Android build configuration was modified by this local compiler check.
+
+
+## 7 December 2026 — Local Kotlin execution of Crashlytics verification tests
+
+- Kotlin/JVM compiler is available in the connected container. Used a temporary local harness containing the exact pure helper function bodies from current `CallDiagnostics.kt` and the current `NexoCrashlyticsVerificationTest.kt` test methods, with a minimal local JUnit assertion shim because JUnit/Gradle dependencies are not present.
+- The first harness attempt had a transcription error in the copied screen-label regex and failed one assertion. Corrected the harness to match the committed source regex and reran; this was a harness-only correction, not an app-source change.
+- Result: **Kotlin compilation succeeded and 5/5 methods passed**:
+  - non-null Throwable is required for a non-fatal report,
+  - call-launch diagnostic omits URL/access-token/message text and rejects untrusted call-type strings,
+  - debug-only verification gate,
+  - static screen-label extraction,
+  - rejection of dynamic screen values and unrelated event types.
+- This is a local Kotlin/JVM helper/test-harness run, not the Gradle/JUnit task in the app build. It does not compile Android/Compose code or prove Firebase SDK delivery. Keep current-main Gradle/Compose build and Firebase dashboard acceptance unchecked.
