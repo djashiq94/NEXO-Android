@@ -696,4 +696,22 @@ class NexoDesignSystemUiTest {
         assertTrue("A 560dp flat layout should remain stacked", flatPrimary.top > flatSecondary.top)
     }
 
+    @Test
+    fun sharedInlineErrorIsAnnouncedAsPoliteLiveRegion() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoInlineError("The update could not be saved.")
+            }
+        }
+
+        composeRule.onNodeWithText("The update could not be saved.")
+            .assertIsDisplayed()
+            .assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.LiveRegion,
+                    LiveRegionMode.Polite
+                )
+            )
+    }
+
 }
