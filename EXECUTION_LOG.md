@@ -3143,3 +3143,13 @@ This is owner-provided terminal evidence; the connected assistant session did no
   ```
   A listed `emulator-5554 device` plus output `1` from the boot property confirms Android finished booting. If no device is listed, inspect `tail -n 100 build/nexo-codespaces-emulator.log`.
 - The port configuration applies when Codespaces reloads/rebuilds its dev-container configuration; stop any existing forwarded-port entry manually for the current session. This does not change Android app code or backend/database state.
+
+
+## 8 December 2026 — Android Emulator 37.3 TCG compatibility diagnosis and pin
+
+- Reviewed the owner-provided latest helper output. Android Emulator 37.3.10 initialized SwiftShader, emitted TCG CPU-feature warnings, entered full startup, and shut down before `sys.boot_completed`. The owner separately confirmed 4.1 GiB available host memory and no cgroup OOM events or kills. The crash database could not be opened as SQLite, and kernel logs were unavailable, so the output did not establish an OOM or a SwiftShader crash.
+- Root cause found by checking compatibility reports for the exact emulator line: Emulator 37.3.x requires hardware acceleration for x86_64 guest images; version 37.2.13 could still fall back to TCG on a no-KVM Linux host. The helper had explicitly forced `-accel off` while installing latest 37.3.10, which made the x86_64/API 35 AVD incompatible with this Codespaces mode. See Mozilla Bugzilla #2095683: https://bugzilla.mozilla.org/show_bug.cgi?id=2095683.
+- Updated `ci/run-compose-ui-tests-codespaces.sh` to install platform-tools and the API 35 Google APIs image without installing latest Emulator, then download Linux x86_64 Emulator 37.2.13 directly from Google's redirector. The archive SHA-256 is pinned and checked before extraction. This version is only for the disposable UI-test AVD; it does not affect NEXO APK build dependencies or production app runtime.
+- Added explicit launcher exit-status reporting when the emulator process exits before boot. SwiftShader graphics, the X11 library fallback, no-snapshot cold boot, and separation from the regular APK builder are preserved.
+- Emulator archive metadata/checksum source: https://www.androiddevtools.cn/android-emulator (the listing identifies the download as a redirect to Google's `redirector.gvt1.com` host). Android VM acceleration reference: https://developer.android.com/studio/run/emulator-acceleration.
+- Helper commit: `c1d98699f3cd59e20a2e03c865a278a644674089`. **Verification pending:** pull latest `main` and rerun `bash ci/run-compose-ui-tests-codespaces.sh`. No emulator boot or Compose test execution is claimed yet. M0 remains open and M1 remains gated. No app feature, Supabase schema, migration or production data was changed.
