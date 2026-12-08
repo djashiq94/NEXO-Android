@@ -302,15 +302,12 @@ fun FriendsScreen(
                 )
             }
 
-            IconButton(
+            NexoIconActionButton(
+                image = Icons.Default.Refresh,
+                contentDescription = "Refresh friends",
                 onClick = { loadFriends(refresh = true) },
                 enabled = !isLoading && !isLoadingMore
-            ) {
-                Icon(
-                    Icons.Default.Refresh,
-                    contentDescription = "Refresh friends"
-                )
-            }
+            )
         }
 
         if (errorMessage != null) {
