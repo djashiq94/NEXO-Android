@@ -3084,3 +3084,11 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Added opt-in `ci/run-compose-ui-tests-codespaces.sh` (commit `2833293763c75fca8a75b7a722b144a33286061b`). It installs emulator + API 35 Google APIs system image when no ADB device is already online, creates a disposable Pixel 6 AVD, boots it headlessly using `-accel off`/TCG software emulation, waits for `sys.boot_completed`, runs the instrumentation suite, and shuts down the emulator via an EXIT trap. The normal APK builder and post-create Codespaces setup are unchanged; the extra emulator download occurs only when the owner explicitly runs this helper.
 - The script passed `bash -n` in the assistant execution environment and was fetched back from current `main`. The assistant environment cannot run the owner's Codespaces emulator or test device, so no Compose test pass is claimed.
 - **Next action:** after pulling latest `main`, run `bash ci/run-compose-ui-tests-codespaces.sh`. The Compose source-compilation gate is complete for the reported run; the emulator execution gate remains open pending actual test results. Overall M0 remains open and M1 remains gated. No production data, migrations, functions or backend settings were changed.
+
+
+## 8 December 2026 — Codespaces emulator helper portability follow-up
+
+- Refined `ci/run-compose-ui-tests-codespaces.sh` to target the supported packaged Linux x86_64 Android Emulator host. It now fails explicitly on Linux ARM64 rather than requesting an ARM64 guest image from an unavailable Linux ARM64 host SDK package.
+- Switched to the current documented `-gpu software` mode and increased the default software-emulator boot deadline to 900 seconds. The helper sets `ANDROID_I_WANT_MY_TCG=yes` and launches with `-accel off`, as required for TCG emulation without a hypervisor.
+- Commit: `559edc24d2c3b7456608eec2a78f5d544b26eb28`. The adjusted script passed a local `bash -n` check. No emulator was booted in the assistant environment; actual Codespaces performance and test results remain to be confirmed.
+- References: https://developer.android.com/studio/run/emulator-commandline and https://developer.android.com/studio/run/emulator-acceleration. No production app or backend behavior was changed.
