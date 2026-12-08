@@ -154,3 +154,10 @@ This repeated evidence confirms that these five failures are upstream of the rep
 - The non-empty avatar accessibility-label change triggered APK Build #1850 / run `48035583631` and Compose UI run #105 / `48035583411`.
 - Their jobs `147371385567` (`build`) and `147371384501` (`Compose instrumentation (KVM)`) completed as failures with `steps=null`; separate job-step lookups returned empty arrays for both jobs. Neither job supplied a log URL.
 - Neither workflow reached checkout, Gradle, Kotlin compilation, emulator boot or Compose test execution. This run pair provides no source-level pass/failure result; the owner Codespaces pipeline remains required.
+
+
+## 8 December 2026 — Normalized avatar label runs #1852 and #107
+
+- The explicit avatar accessibility-label normalization and Compose regression triggered APK Build #1852 / run `48035776334` and Compose UI run #107 / `48035776171`.
+- Jobs `147372041769` (`build`) and `147372042033` (`Compose instrumentation (KVM)`) completed as failures with `steps=null`; independent step lookups returned empty arrays for both jobs.
+- No checkout, Gradle, Android compilation, emulator startup or Compose test executed. These runs do not provide a test result for the changes; current-main Codespaces verification is still required.
