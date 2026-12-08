@@ -2897,3 +2897,11 @@ No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest 
 - Source commits: checker `b1346b6a42225aab396df7ba85e5b2b6dd72d3f9`, fixture tests `096da61d667f1da3b36acef88a68a322a2691334`, workflow wiring `ed295768158260a86c5f4367ddb0c74a9e897c47`, Codespaces wiring `2e60f44a089fa759524bb82ca3de1abf9e65c6e6`. Follow-up documentation is recorded in this commit.
 - The CI workflow's path filters intentionally ignore documentation and `ci/**`-only pushes, so this wiring change does not itself launch the Android build. It will run on manual dispatch or the next source-triggered workflow. The Codespaces builder will run the guard on the owner's next APK assembly.
 - No historical migration was renamed, no database DDL/ledger row was changed, and no production migration was applied.
+
+
+## 8 December 2026 — Migration filename guard allowlist mutation test
+
+- Extended `ci/test-migration-filenames.sh` to verify that adding an extra file to one of the documented legacy duplicate-prefix groups is rejected, in addition to rejecting new duplicate timestamps, malformed filenames and removal of a historical group member.
+- Re-ran `bash -n` for both guard scripts and the fixture harness; all checks passed, including the new extra-member case.
+- Updated the migration-order report. Test commit: `30b4897ebbf9ada1d8e8a111052ab2d4b8d9a105`; report update: `e43018df0a8f7706d30770289145ec1ee7dfddc6`.
+- The CI and Codespaces invocation points are unchanged; the full checked-out repository check still awaits the next working runner/Codespaces execution.
