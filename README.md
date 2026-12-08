@@ -2,6 +2,8 @@
 
 **Single source of truth for product scope, approved UI/UX specification, architecture, seven-milestone roadmap, implementation status and owner-gated engineering continuation.**
 
+- Search entry-point UX (8 December 2026): the top-bar Search action now opens Discover and focuses the member-search field through a one-shot FocusRequester handoff. Reuses `nexo_discover_members`, preserving existing server privacy filters, result paging and retry behavior; a Compose regression test asserts focus handoff. This does not claim cross-entity post/group/Page/Marketplace/hashtag search.
+
 - Shared icon-action migration (8 December 2026): migrated standard toolbar, refresh, notification, delete/leave, story navigation, media viewer, album, and Chat actions to `NexoIconActionButton`. The component now also supports accessible in-place loading (disabled duplicate taps, loading state description and progress indicator), used by Chat search, attachment upload and send actions. Special sticker/audio/video playback controls remain specialized. Added a Compose assertion for loading semantics.
 
 - Shared component migration continuation (8 December 2026): converted the last two direct Material Card usages in comment/content moderation queues to `NexoSurfaceCard`, explicitly preserving medium shape, surfaceVariant color and 1dp elevation. Together with the Messages/Stories `NexoTextButton` migration, source searches now find raw Card/Button/OutlinedButton/TextButton/HorizontalDivider implementations in the shared `NexoDesignSystem.kt` only. Runtime build and tests remain pending.
@@ -1044,6 +1046,7 @@ The following task-level checklists are retained from the previous master plan t
 - [x] Implement privacy settings, custom friend audiences, block/restrict lists and read receipt privacy.
 - [x] Implement diagnostics, app update checks and publication workflow.
 - [ ] Build unified global search across people, posts, groups, Pages, Marketplace and hashtags with indexed, paginated results.
+- [x] Route the top-bar Search action to Discover and focus the existing authenticated member-search field automatically; clear the one-shot focus request after use and preserve Discover's existing privacy-filtered results, paging and retry behavior. This is the first search destination only; the full people/posts/groups/Pages/Marketplace/hashtag index remains incomplete.
 - [ ] Add Saved/Bookmarks collections and Memories/on-this-day with hide controls and secure sharing.
 - [ ] Complete notification routing for every new feature, grouping/deduplication, quiet hours, delivery diagnostics and token cleanup.
   - [x] Read-only audit confirms the post-reaction and post-comment database triggers are enabled and their secure trigger functions call the internal inbox writer and push enqueue helper; add rollback-only SQL invariants to keep both trigger contracts present.
