@@ -127,7 +127,7 @@ fun DiscoverScreen(
 
     fun searchMembers(loadMore: Boolean = false) {
         if (isLoading || isLoadingMore) return
-        val requestedQuery = searchText.trim()
+        val requestedQuery = if (loadMore) activeSearchQuery else searchText.trim()
         if (requestedQuery.isBlank()) return
 
         scope.launch {
