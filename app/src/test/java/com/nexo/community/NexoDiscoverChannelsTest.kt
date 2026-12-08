@@ -9,7 +9,7 @@ class NexoDiscoverChannelsTest {
         conversationId = id,
         title = "Channel $id",
         description = null,
-        subscriberCount = 0,
+        subscriberCount = 0L,
         isSubscribed = false,
         isPublisher = false
     )
