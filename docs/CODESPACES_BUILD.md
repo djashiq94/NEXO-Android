@@ -214,3 +214,17 @@ Official references: https://developer.android.com/studio/releases/emulator and 
 
 
 The helper selects launch flags by executable: `emulator-headless` is inherently headless and does not receive `-no-window`; the standard `emulator` fallback receives `-no-window`. This adjustment is in commit `3396523ac944231001b0dd50923815ea8e63acef` and still needs a Codespaces boot/test run.
+
+
+### Emulator graphics backend follow-up — SwiftShader
+
+The next owner-supplied run cleared the direct `libX11.so.6` dependency, but Android Emulator 37.3.10 still exited during EGL/GLES initialization: `-gpu software` selected the ANGLE/`swangle` GLES backend, whose library attempted to load `libXext.so.6`. The helper now explicitly starts with `-gpu swiftshader` and exports `ANDROID_EMU_VK_ICD=swiftshader` so both software graphics paths use SwiftShader. This avoids selecting the ANGLE backend that caused the reported crash. The standard emulator's direct `libX11.so.6` host dependency check remains in place.
+
+Pull the latest `main` and retry:
+
+```bash
+git pull --ff-only origin main
+bash ci/run-compose-ui-tests-codespaces.sh
+```
+
+This adjustment is not yet boot-tested. Keep the Compose instrumentation gate open until the AVD boots and Gradle reports all instrumentation tests complete. Android's official guidance lists `swiftshader` as a software graphics mode and describes it as suitable for headless servers without host GPU/OpenGL libraries.
