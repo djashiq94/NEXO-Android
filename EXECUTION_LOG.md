@@ -3275,3 +3275,11 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Added Compose test source for title/description matching and no-match state. Commits: GroupsScreen `6eb5f46e089618ac2c2a5877c41b8d60b37f8902`; UI tests `5f1c1c03795537c684b8f943341b9b17fad32eec`; removed the invalid top-level `assertDoesNotExist` import in `ea85880a1ba7fb55a6cad4af7e690dcac900f728`.
 - No backend or database change. The unified global search across people, posts, groups, Pages, Marketplace and hashtags remains incomplete; this feature searches only groups the current member already belongs to.
 - **Verification boundary:** source and test source were read back from current `main`; Gradle/Compose execution remains pending the current runner/device blocker. No runtime test pass is claimed.
+
+## 8 December 2026 — Local friend search in group management invitations
+
+- Added a search field to the admin/member-authorized `Invite friends` section in `GroupManagementDialog`. It filters only the already-loaded `FriendsRepository.loadMyFriends(limit = 100)` result and matches first name, last name, combined full name and username case-insensitively.
+- The invite candidate helper first excludes existing group members and pending invitees, then applies the text query. The source is still the authenticated member's own friend list; the search does not expose non-friends or issue another network request. Existing `GroupRepository.inviteMember` RPC and all current confirmation/action flows are unchanged.
+- Shows `No friends match that search.` separately when friends exist but the local query has no result. Search control disables while a group operation/reload is in progress.
+- Added `NexoGroupInviteSearchTest` with three JVM tests for eligibility exclusions, full-name/username matching and no-match results. Commits: GroupsScreen `3eee59bbd6e8cec342372ac4967dbe85894f0c0a`; helper `4c26b031ca488352d38e2711ea5c0c348f166b82`; tests `7d264935ddd1244d697d23d565bab57ceb3b1edc`.
+- **Verification boundary:** source and test sources have been read back from current `main`, but the JVM suite has not been run for these commits. No backend schema/RPC or production data changed.
