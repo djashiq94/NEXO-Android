@@ -168,3 +168,10 @@ This repeated evidence confirms that these five failures are upstream of the rep
 - The Home Feed failure-reporting changes triggered APK Build #1857 / run `48036347405` and Compose UI run #112 / `48036347358`.
 - Jobs `147373979222` (`build`) and `147373979513` (`Compose instrumentation (KVM)`) completed as failures with `steps=null`; independent job-step lookups returned empty arrays for both.
 - Neither run reached checkout, Gradle, JVM tests, Android compilation, emulator startup or Compose instrumentation. They do not test or reject the new diagnostics code. The current source still requires the owner Codespaces build/test run.
+
+
+## 8 December 2026 — Discover public-channel search runs #1870 and #125
+
+- The Discover public-channel search source/test push triggered APK Build #1870 / run `48042181780` and Compose UI run #125 / `48042181824`.
+- Jobs `147394054187` (`build`) and `147394054124` (`Compose instrumentation (KVM)`) completed as failures with `steps=null`; independent job-step lookups returned empty arrays for both.
+- Neither workflow reached checkout, Gradle, JVM tests, Android compilation, emulator startup or Compose test execution. These results do not compile or reject the new channel-search code. The owner Codespaces build and current-main Compose instrumentation remain pending.
