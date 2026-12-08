@@ -3382,3 +3382,11 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Both workflow jobs returned `steps=null`, and the separate step endpoint returned empty arrays. Job log download returned `BlobNotFound`; there is no runner annotation to identify the precise cause.
 - Neither workflow reached source checkout or any Gradle, JVM, Android compile, emulator or Compose test command. These runs do not test or reject the Discover changes.
 - Diagnostics added to `docs/ACTIONS_RUNNER_DIAGNOSTICS.md`. Codespaces build/phone verification is still pending for the new source snapshot.
+
+
+## 8 December 2026 — Accessible avatar fallback names
+
+- Updated NexoAvatar so a member's supplied display name is exposed to accessibility services when the avatar displays initials rather than a photo. The same label is applied to the fallback icon and to initials shown while a remote image is loading or after it fails; the visible circular initials/photo treatment is unchanged.
+- Extended the existing shared design-system Compose test to assert that a photo-less avatar exposes the full display name while retaining the visible initials and stable test tag.
+- Commits: implementation `3d6b19fa3c84b36bdaa27c913144eb302e32b6dd`; Compose assertion `66373b933e0a12f617a102b16b03b45260fbd606`; formatting follow-up `ca64ab2e065fcdfe07356127bee7b8e90662a7cd`.
+- **Verification boundary:** source/test read-back only. The Android compiler, Compose test suite and physical TalkBack behavior have not been run for this change. No profile-photo URL, Storage authorization, backend query or privacy behavior changed.
