@@ -3,6 +3,8 @@ package com.nexo.community
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +40,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -59,6 +63,7 @@ fun DiscoverScreen(
 
     val scope = rememberCoroutineScope()
     val searchFocusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     var searchText by remember { mutableStateOf("") }
 
@@ -482,6 +487,15 @@ fun DiscoverScreen(
                 Text("Search by name or username")
             },
             singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(
+                onSearch = {
+                    if (searchText.isNotBlank() && !isLoading && !isLoadingMore) {
+                        searchMembers(loadMore = false)
+                    }
+                    keyboardController?.hide()
+                }
+            ),
             shape = RoundedCornerShape(12.dp)
         )
 
