@@ -161,3 +161,10 @@ The owner pasted the complete successful terminal output in the development conv
 The owner supplied an emulator-test log from `./gradlew connectedDebugAndroidTest --stacktrace --console=plain`. Gradle reached `:app:compileDebugAndroidTestKotlin`, but Android-test Kotlin compilation failed; no test methods ran. The reported source issues were corrected in 16 test files on the existing `main` branch, through commit `6662318ad4e6845dc0cfd4b746aaf48e07cc7d65`. Changes are confined to `app/src/androidTest`: import/API corrections, Compose state delegate imports, separate text-field actions, and the missing photo-filter arguments/assertions for the Story overlay test. No production Android source or backend/production data was changed.
 
 **Next required validation:** pull the latest `main` and rerun `./gradlew connectedDebugAndroidTest --stacktrace --console=plain` on the Codespaces emulator. Do not mark the Compose instrumentation gate complete until Android-test Kotlin compilation and all instrumentation tests succeed. The successful Deno/JVM/APK run recorded above remains attached to source `6229b47164a87c972698f0f35039a75f82158e6f`, not this newer repair head.
+
+
+## 8 December 2026 — Compose test dependency resolution follow-up
+
+A second owner-supplied `connectedDebugAndroidTest` run showed `androidx.compose.ui:ui-test-junit4` unresolved with an empty version in `debugAndroidTestRuntimeClasspath`, plus an invalid top-level `onNode` import. The app Compose BOM was not constraining the Android-test dependency configuration. Added the same `2024.12.01` Compose BOM to `androidTestImplementation`, and removed the top-level `onNode` import because it is provided as a Compose test-rule member. Commits: `93523e7f6f501ae92c0f9334656e62a1c79b55df` and `773cb2a183370465fd78f06a49533e133f3e80bb`.
+
+The push-triggered Actions run `47994090249` failed before any workflow step (`steps=null`), so it did not compile or execute the tests. **The Codespaces dependency-resolution and instrumentation run still needs to be repeated on latest `main`.** Do not treat this source correction as test-pass evidence.
