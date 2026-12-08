@@ -3036,3 +3036,20 @@ No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest 
 - Updated README with the supplemental-test evidence, current CI limitation and the latest verified successful Codespaces source SHA. Updated runner diagnostics with the five current zero-step runs.
 - **M0 remains open:** execute the pinned Deno suite on Codespaces; rebuild/test the latest `main` (later than successful source `15c60783f433851d477ef91d5629368d34be89f8)); run Compose tests on an emulator; provision and use dedicated non-production test accounts/project for SQL and social/security integration; reconcile the migration order and provenance before any DDL; complete two-device and video/Crashlytics device acceptance.
 - No source Kotlin, SQL migration, deployed Edge Function, production database object, Auth/Storage setting, user data or APK update channel was changed in this verification pass.
+
+## 8 December 2026 — Owner-reported current-main Codespaces build, tests and APK publication
+
+**Accepted source:** `6229b47164a87c972698f0f35039a75f82158e6f`  
+**Published app:** `0.2.3+cs.6229b471`, version code `2026120801`
+
+- Migration filename baseline and fixture guards passed: 113 tracked migrations; only the four documented legacy collision groups remain. The fixture suite accepted the baseline and rejected new duplicates, malformed names and changes to the documented collision groups.
+- Official Gradle 9.5.0 Wrapper JAR checksum verified.
+- Pinned Deno 2.9.8 installed from the checksum-verified release. All four pure NEXO Edge Function/security suites executed on the actual Deno runtime: call-session guards 6/6, FCM payload privacy 5/5, trusted registration IP validation 7/7, and destructive-integration safety 6/6. **Total: 24 passed, 0 failed.**
+- Android JVM task `:app:testDebugUnitTest` completed successfully. JUnit XML summary: **207 executed, 0 failures, 0 errors, 0 skipped; 32 suites across 32 XML reports.**
+- `:app:assembleDebug` completed successfully and produced the universal debug APK. The build emitted Kotlin deprecation/redundant-nullability warnings in LiveFeedScreen, NexoProfileAlbumsScreen and OtherUserProfileScreen; these did not fail compilation. Native libraries that could not be stripped were packaged unchanged.
+- The builder produced, uploaded and verified four ABI APKs (arm64-v8a, armeabi-v7a, x86, x86_64), then published and read back `latest.json`. Publication reported `Published and verified NEXO update 0.2.3+cs.6229b471 with 4 ABI APKs`. The build output also listed the local universal APK at `artifacts/nexo-universal-debug.apk` (61 MB).
+- README acceptance records were updated to mark the current-main pinned Deno, JVM, APK assembly/publication, and exact evidence gates complete.
+- **Still open:** Compose instrumentation on an emulator; isolated non-production SQL/security/social integration and dedicated two-account execution; migration source/ledger/order reconciliation (113 tracked files versus 112 ledger rows, including the unresolved live-only call-lifecycle side effect and version drift); production registration-check/push-worker deployment; physical-device video/call/push acceptance; and actual Crashlytics dashboard receipt. A successful debug APK build does not prove these runtime/backend gates.
+- No production database schema, migration ledger, Auth/Storage configuration or Edge Function deployment was changed by this build. No production integration suite was run.
+
+This is owner-provided terminal evidence; the connected assistant session did not independently operate the Codespaces shell or Android emulator.
