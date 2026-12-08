@@ -3009,3 +3009,10 @@ No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest 
 - Read back 12 changed Android source/test files. Confirmed zero remaining old `Icons.Default.Send`, `Icons.Default.ArrowBack`, `Icons.Default.ArrowForward`, `Icons.Default.VolumeOff`, or `Icons.Default.VolumeUp` references; zero Media3 `UnstableApi` opt-in wrappers/imports in the reviewed modules; zero redundant `uploadAttachment = { _, _ -> Unit }` lambdas. The remaining `AudioManager.isSpeakerphoneOn` occurrence is deliberately guarded and suppressed as the pre-Android-12 diagnostic fallback.
 - Commits: Home feed `7e69055738aa2c06f3420508c4429405acab1af0` / remaining Send replacement `e1f7c8e6d8b0daa6d59613563e4579caea6a4019`; Legal `09093cf4b20ef9090735291f558bd5f0e2aa9b9e`; Profile Albums `741bb5c373b5ee16fd1648b1dc0d685aa909c591`; Other User Profile `6dfccd97f3de9011385cb837d0df7e97fce4caf6`; Reel export `8cfe3385250485dc996fcef25ec32d7620eca095`; Reel tests `37b81c9a329a66de091d384dbd97d25ad51b48a8`.
 - README update: `e40255870d5eeeadddf567d126821eec894b744c`. No Gradle/Compose build was run; all these source edits postdate the previously successful Codespaces build. The current-main Codespaces/JVM/APK gates remain unchecked until a fresh build succeeds.
+
+
+## 8 December 2026 — Codespaces JVM test-count reporting
+
+- Added a post-`:app:testDebugUnitTest` JUnit XML summary step to `ci/build-apk-codespaces.sh`. It aggregates tests, failures, errors and skips from every `TEST-*.xml` report, prints suite/report counts, and fails if reports are absent, malformed, empty, or contain failures/errors.
+- Exercised the aggregation logic against two synthetic JUnit XML reports. It returned 5 tests, 1 skipped, 0 failures, 0 errors, 2 suites and 2 report files. This tests the summary logic only; it is not an actual Android/JVM test run.
+- Updated README (`04cff61a659ddf77cd2b4e7767cee0a2c3e8ca64`) and `docs/CODESPACES_BUILD.md` (`7e3e32e52df005b8bbb352e06a0911a403eb19f5`). The actual latest-main JVM test count and successful build are still pending a fresh Codespaces run.
