@@ -359,9 +359,11 @@ fun NotificationsScreen(
                     }
                 )
             }
-            IconButton(onClick = { scope.launch { loadFirstPage() } }) {
-                Icon(Icons.Default.Refresh, contentDescription = "Refresh notifications")
-            }
+            NexoIconActionButton(
+                image = Icons.Default.Refresh,
+                contentDescription = "Refresh notifications",
+                onClick = { scope.launch { loadFirstPage() } }
+            )
         }
 
         Row(
@@ -615,20 +617,18 @@ private fun NotificationCard(
                         .background(MaterialTheme.colorScheme.primary)
                 )
             }
-            IconButton(onClick = onToggleRead) {
-                Icon(
-                    if (unread) Icons.Default.TaskAlt else Icons.Default.NotificationsNone,
-                    contentDescription = if (unread) "Mark notification as read" else "Mark notification as unread",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            IconButton(onClick = onDelete) {
-                Icon(
-                    Icons.Default.DeleteOutline,
-                    contentDescription = "Delete notification",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            NexoIconActionButton(
+                image = if (unread) Icons.Default.TaskAlt else Icons.Default.NotificationsNone,
+                contentDescription = if (unread) "Mark notification as read" else "Mark notification as unread",
+                onClick = onToggleRead,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            NexoIconActionButton(
+                image = Icons.Default.DeleteOutline,
+                contentDescription = "Delete notification",
+                onClick = onDelete,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
