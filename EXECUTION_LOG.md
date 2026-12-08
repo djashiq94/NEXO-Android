@@ -3267,3 +3267,11 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Added `NexoDiscoverUiTest.topBarSearchRequestMovesFocusToDiscoverMemberSearch` using injected local load/search callbacks; no Supabase requests or mutations are introduced by this test.
 - Commits: Discover screen `f3658fbea21bdfdcad157b1cf38bc092ad4c6d6b`; MainActivity `fcbe3d71e52e1b3cb8f012d1a021ea8253e1d782`; Compose test `b772c2807a532f100653838a0fc2dcfb48565045`.
 - This is an entry-point usability improvement to existing member search, not completion of the planned global search index across posts/groups/Pages/Marketplace/hashtags. No schema or backend contract changed. Compose execution remains pending.
+
+## 8 December 2026 — Membership-scoped group search
+
+- Added a live local filter to the My groups list using only the `GroupRepository.loadMyGroups()` results already visible to the authenticated member. Match is case-insensitive across group title and description; no new network query, search index, table, RPC or membership broadening is introduced.
+- Added the same search field to the wide split My groups pane and the compact My groups view. The Invitations pane remains separate and is not filtered by the group query. Wide layout reports matching/total counts; an empty filtered result shows `No matching groups` rather than the no-groups onboarding state.
+- Added Compose test source for title/description matching and no-match state. Commits: GroupsScreen `6eb5f46e089618ac2c2a5877c41b8d60b37f8902`; UI tests `5f1c1c03795537c684b8f943341b9b17fad32eec`; removed the invalid top-level `assertDoesNotExist` import in `ea85880a1ba7fb55a6cad4af7e690dcac900f728`.
+- No backend or database change. The unified global search across people, posts, groups, Pages, Marketplace and hashtags remains incomplete; this feature searches only groups the current member already belongs to.
+- **Verification boundary:** source and test source were read back from current `main`; Gradle/Compose execution remains pending the current runner/device blocker. No runtime test pass is claimed.
