@@ -2,7 +2,9 @@ package com.nexo.community
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.isEditable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNode
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
@@ -44,9 +46,8 @@ class NexoReelManagementUiTest {
             }
         }
 
-        composeRule.onNodeWithText("Original caption")
-            .performTextClearance()
-            .performTextInput("Updated caption")
+        composeRule.onNode(isEditable()).performTextClearance()
+        composeRule.onNode(isEditable()).performTextInput("Updated caption")
         composeRule.onNodeWithText("Audience: Friends").performClick()
         composeRule.onNodeWithText("Public").performClick()
         composeRule.onNodeWithText("Save changes").performClick()
