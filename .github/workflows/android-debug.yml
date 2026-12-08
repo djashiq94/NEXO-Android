@@ -89,7 +89,7 @@ jobs:
       - name: Set up Deno for Edge Function security tests
         uses: denoland/setup-deno@v2
         with:
-          deno-version: v2.x
+          deno-version: v2.9.8
 
       - name: Run Edge Function security gate tests
         run: deno test supabase/functions/nexo-call-session/security_test.ts
