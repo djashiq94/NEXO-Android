@@ -143,6 +143,8 @@ Use Account A on Device 1 and Account B on Device 2.
 - [ ] Repeat a push-delivery check with the app foregrounded and verify the in-app notification state stays consistent.
 - [ ] Verify Android notification permission/channel disabled behavior is graceful and does not crash or leak message text.
 
+**Build baseline (8 December 2026):** Current-main Codespaces build passed on `6229b47164a87c972698f0f35039a75f82158e6f`; pinned Deno pure security suites passed 24/24 and Android JVM tests passed 207/207. This is not two-account/live integration acceptance.
+
 **Prerequisite:** Apply `supabase/migrations/20261207090000_nexo_friend_request_group_invitation_push.sql` to the dedicated test project before testing new friend-request/group-invitation pushes. The migration has only been committed to source and has not been applied to the live project. Run `deno test supabase/functions/_shared/nexo_push_payload_test.ts` and the current Android JVM suite as part of the build gate before recording a full pass.
 
 ## 7. Result recording
