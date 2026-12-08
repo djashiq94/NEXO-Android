@@ -412,13 +412,19 @@ fun MessagesScreen(
 
         if (!showArchived) {
             requestActionMessage?.let { message ->
-                Text(
-                    message,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = NexoSpacing.md),
-                    color = if (requestActionIsError) MaterialTheme.colorScheme.error
-                    else MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.bodySmall
-                )
+                if (requestActionIsError) {
+                    NexoInlineError(
+                        message,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = NexoSpacing.md)
+                    )
+                } else {
+                    Text(
+                        message,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = NexoSpacing.md),
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
             }
         }
 
