@@ -245,3 +245,19 @@ The package is documented by Debian as the Xlib/XCB interface library and provid
 
 
 The subsequent helper refinement in commit `aa6cb7574cd061010eb5cd1167b103d0585cca45` makes the `ldconfig` probe read the full output rather than exiting early on the first grep match; this avoids an unnecessary upstream SIGPIPE with `pipefail` enabled.
+
+
+### Android emulator ports are not browser previews
+
+The emulator helper uses Android's console/ADB TCP ports, not an HTTP server. In particular, port 5554 is the emulator console and 5555 is its ADB transport; port 5037 is the local ADB server. A browser URL ending in `-5554.app.github.dev` that returns HTTP 502 is therefore not a valid emulator health check.
+
+The dev-container configuration now ignores automatic forwarding for port 5037 and emulator ports 5554–5585. If port 5554 is already forwarded in the current Codespaces session, open the **Ports** panel and choose **Stop Forwarding Port** for that row, then close the browser tab. This does not stop the emulator itself. The updated port attributes take effect when Codespaces applies/reloads the dev-container configuration.
+
+Check the emulator in the terminal:
+
+```bash
+adb devices -l
+adb -s emulator-5554 shell getprop sys.boot_completed
+```
+
+If ADB does not list `emulator-5554 device`, inspect `build/nexo-codespaces-emulator.log`. The browser 502 alone says nothing about whether the AVD booted.
