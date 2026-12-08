@@ -3221,3 +3221,8 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Added `NexoNavigationStateUiTest` using `StateRestorationTester` to verify that selecting Messages is retained after saved-state restoration, plus explicit stable-label assertions for primary destinations. API reference: https://developer.android.com/reference/kotlin/androidx/compose/ui/test/junit4/StateRestorationTester.
 - Commits: MainActivity `95871886907c0608259a2bf8a8ba8a7ac2557c39`; enum `c2f4dad2c1df3fea3dbf14fe261d6bd3b3321d57`; test `e496289f50b860886616c8ae885869eebdb99038`; explicit assertion cleanup `b78d439b1ad583da56b1504654a6fcf3475dcb04`; final test-name cleanup `e7318925aada82c3337139500dd1a8127b534cd4`.
 - **Verification boundary:** Compose source is present, but Gradle/Android test execution is blocked by the no-KVM Codespaces emulator and GitHub Actions runner allocation failure. `StateRestorationTester` only simulates local Compose saved-state restoration; real Activity/process recreation, rotation and fold posture checks still require a working device/runner. No milestone acceptance is claimed.
+
+## 8 December 2026 — Messages drawer unread badge
+
+- Added the same `formatNexoUnreadBadgeCount(messageUnreadCount)` badge to the navigation drawer's Messages item. It shares the top-bar total, shows no badge when there are no unread messages, and caps the visible label at `99+`.
+- MainActivity commit: `0caf474f4715d74753e9ad6959a8c36e5c102b2a`. Reuses the existing authenticated RPC/realtime state; no additional backend request or schema change. Runtime UI verification remains pending.
