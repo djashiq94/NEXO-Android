@@ -175,3 +175,10 @@ This repeated evidence confirms that these five failures are upstream of the rep
 - The Discover public-channel search source/test push triggered APK Build #1870 / run `48042181780` and Compose UI run #125 / `48042181824`.
 - Jobs `147394054187` (`build`) and `147394054124` (`Compose instrumentation (KVM)`) completed as failures with `steps=null`; independent job-step lookups returned empty arrays for both.
 - Neither workflow reached checkout, Gradle, JVM tests, Android compilation, emulator startup or Compose test execution. These results do not compile or reject the new channel-search code. The owner Codespaces build and current-main Compose instrumentation remain pending.
+
+
+## 8 December 2026 — Discover category UX follow-up runs #1875 and #130
+
+- The category selector/People-only section changes triggered APK Build #1875 / run `48042723734` and Compose UI run #130 / `48042723636`.
+- Jobs `147395920501` (`build`) and `147395920472` (`Compose instrumentation (KVM)`) completed as failures with `steps=null`; independent step queries returned empty arrays for both.
+- Neither job reached checkout, Gradle, Kotlin compilation, emulator boot or Compose tests. This is another pre-step runner failure and leaves the category refinement uncompiled/unexecuted until Codespaces verification.
