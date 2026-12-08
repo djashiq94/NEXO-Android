@@ -2154,13 +2154,13 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 
 - Latest video-player reliability fix: player-construction and synchronous media-preparation failures now notify the hosting viewer, so the immersive media screen can leave its loading overlay and expose its retry state instead of remaining indefinitely on a spinner. Source commit: `385fa0e8d9018216f707817fb654f8a150d63762`; full Gradle/Compose and device verification remain pending.
 
-### 7 December 2026 — Registration IP rate-limit hardening follow-up
+### 8 December 2026 — Registration IP rate-limit hardening follow-up
 - [x] Validate and canonicalize trusted Cloudflare IPv4/IPv6 values before hashing; reject malformed values and do not trust X-Forwarded-For/X-Real-IP.
-- [x] Expand the Deno regression source to five test groups and retain the CI test step.
+- [x] Expand the Deno regression source to seven test groups and retain the CI test step.
 - [ ] Execute the Deno tests on a working runner; the supplemental 19/19 Node 22 IPv4/IPv6 vectors are not a substitute for Deno execution.
 - [ ] Deploy registration-check only after Deno verification and migration-source reconciliation.
 - [ ] Keep push-worker v9 unchanged until the tracked data-only implementation passes isolated integration and two-device delivery acceptance.
 
-### 7 December 2026 — Latest CI runner result
-- Build #1712 / run 47882300807 failed before workflow steps (job 146849995089, steps=null); the new Deno tests did not execute.
+### 8 December 2026 — Latest CI runner result
+- Build #1713 / run 47980094664 failed before workflow steps (job 147187022475, steps=[]); the seven registration IP Deno test groups did not execute.
 - [ ] Re-run Deno, Gradle/JUnit and Android verification when a working runner is available; no APK acceptance is claimed.
