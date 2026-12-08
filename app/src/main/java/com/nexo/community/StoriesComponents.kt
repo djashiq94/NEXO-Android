@@ -1341,10 +1341,10 @@ fun NexoStoryViewerDialog(
                     }
                 }
                 viewTrackingError?.let {
-                    Text(
+                    NexoInlineError(
                         it,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelSmall
+                        modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
