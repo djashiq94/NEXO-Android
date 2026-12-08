@@ -55,3 +55,12 @@ Do not:
 Next safe evidence sources are a trusted Supabase CLI/deployment working copy, version-controlled migration backups, or verified deployment artifacts that preserve the original migration files and exact applied order. Once recovered, reconcile the full ordered sequence in a disposable non-production project and run the security/integration suites before authoring forward fixes.
 
 **No live database object, ledger row, user data, Edge Function or repository migration SQL was changed during this audit.**
+
+
+## Supabase guidance cross-check
+
+The current Supabase troubleshooting guide states that migrations are applied sequentially, identifies timestamp conflicts as a migration-order problem, and says migration files should have unique timestamps; it also warns that later changes must receive later timestamps when they depend on earlier changes: [Supabase — Troubleshooting, “Migration order problems”](https://supabase.com/docs/guides/deployment/branching/troubleshooting#migration-order-problems). This independently supports treating the four duplicate-prefix groups and the measured relative-order drift as a replay blocker. The guidance's general rename/reset advice must not be applied blindly here because the live production ledger and historical deployment order are not yet reconciled.
+
+## Non-production environment availability
+
+A fresh read-only Supabase project inventory for the connected account returned one project, `NEXO` (`ruerfdxpbywfyqtgzopi`), and `list_branches` returned no development branches. This means no isolated non-production project or Supabase development branch is currently exposed by the connected account tools. It does not prove that an unrelated external project does not exist. Do not create a new project or branch as part of this audit; first settle the migration recovery path and obtain owner authorization for any new infrastructure or spend.
