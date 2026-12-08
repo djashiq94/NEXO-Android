@@ -102,6 +102,9 @@ fun OtherUserProfileScreen(
     var memberRelationshipListType by remember(userId) {
         mutableStateOf("friends")
     }
+    var memberFriendsSearchQuery by remember(userId) {
+        mutableStateOf("")
+    }
 
     var incomingRequestId by remember {
         mutableStateOf<String?>(null)
@@ -258,6 +261,7 @@ fun OtherUserProfileScreen(
     fun openMemberRelationshipList(listType: String) {
         if (listType !in setOf("friends", "followers", "following")) return
         memberRelationshipListType = listType
+        memberFriendsSearchQuery = ""
         memberFriends = emptyList()
         memberFriendsError = null
         memberFriendsHasMore = true
@@ -1201,20 +1205,39 @@ fun OtherUserProfileScreen(
         ).joinToString(" ").ifBlank {
             profile?.username ?: "Member"
         }
+        val relationshipLabel = when (memberRelationshipListType) {
+            "followers" -> "followers"
+            "following" -> "following"
+            else -> "friends"
+        }
+        val visibleMemberFriends = filterNexoFriends(memberFriends, memberFriendsSearchQuery)
 
         AlertDialog(
             onDismissRequest = { showMemberFriendsDialog = false },
-            title = {
-                Text(
-                    "$memberName's " + when (memberRelationshipListType) {
-                        "followers" -> "followers"
-                        "following" -> "following"
-                        else -> "friends"
-                    }
-                )
-            },
+            title = { Text("$memberName's $relationshipLabel") },
             text = {
                 Column {
+                    if (memberFriends.isNotEmpty()) {
+                        OutlinedTextField(
+                            value = memberFriendsSearchQuery,
+                            onValueChange = { memberFriendsSearchQuery = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("Search $relationshipLabel") },
+                            placeholder = { Text("Name, username, city or hometown") },
+                            supportingText = {
+                                Text(
+                                    if (memberFriendsHasMore) {
+                                        "Load more to search additional pages."
+                                    } else {
+                                        "Search all members currently loaded."
+                                    }
+                                )
+                            }
+                        )
+                        Spacer(Modifier.height(NexoSpacing.xs))
+                    }
+
                     when {
                         memberFriendsLoading && memberFriends.isEmpty() -> {
                             NexoLoadingState(
@@ -1236,7 +1259,7 @@ fun OtherUserProfileScreen(
                         }
 
                         memberFriends.isEmpty() -> {
-                            Text("No friends to show.")
+                            Text("No $relationshipLabel to show.")
                         }
 
                         else -> {
@@ -1245,8 +1268,21 @@ fun OtherUserProfileScreen(
                                     .fillMaxWidth()
                                     .heightIn(max = 380.dp)
                             ) {
+                                if (visibleMemberFriends.isEmpty() && memberFriendsSearchQuery.isNotBlank()) {
+                                    item(key = "member-relationship-search-empty") {
+                                        NexoEmptyState(
+                                            title = "No loaded $relationshipLabel match",
+                                            message = if (memberFriendsHasMore) {
+                                                "Load more to search the next page, or try another name."
+                                            } else {
+                                                "Try another name, username, city or hometown."
+                                            }
+                                        )
+                                    }
+                                }
+
                                 items(
-                                    items = memberFriends,
+                                    items = visibleMemberFriends,
                                     key = { it.userId }
                                 ) { friend ->
                                     val friendName = listOfNotNull(
@@ -1286,7 +1322,7 @@ fun OtherUserProfileScreen(
                                         ) {
                                             if (memberFriendsLoadingMore) {
                                                 NexoInlineProgressIndicator(
-                                                    description = "Loading more friends",
+                                                    description = "Loading more $relationshipLabel",
                                                     size = 18.dp
                                                 )
                                             } else {
