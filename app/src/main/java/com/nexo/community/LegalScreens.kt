@@ -29,12 +29,11 @@ fun LegalDocumentScreen(
             TopAppBar(
                 title = { Text(title) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Go back"
-                        )
-                    }
+                    NexoIconActionButton(
+                        image = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Go back",
+                        onClick = onBack
+                    )
                 }
             )
         }
