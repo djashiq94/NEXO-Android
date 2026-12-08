@@ -1248,7 +1248,7 @@ fun NexoStoryViewerDialog(
                                         reactionSaving = true
                                         interactionError = null
                                         try {
-                                            reactionSummary = StoriesRepository.setReaction(
+                                            reactionSummary = onSetReaction(
                                                 story.storyId,
                                                 if (selected) null else value
                                             )
@@ -1287,9 +1287,9 @@ fun NexoStoryViewerDialog(
                                     replySending = true
                                     interactionError = null
                                     try {
-                                        StoriesRepository.sendReply(story.storyId, replyDraft)
+                                        onSendReply(story.storyId, replyDraft)
                                         replyDraft = ""
-                                        storyReplies = StoriesRepository.loadReplies(story.storyId)
+                                        storyReplies = onLoadReplies(story.storyId)
                                     } catch (cancelled: CancellationException) {
                                         throw cancelled
                                     } catch (exception: Exception) {
