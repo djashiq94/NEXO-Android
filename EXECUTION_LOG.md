@@ -2955,3 +2955,14 @@ No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest 
 - The four ABI uploads and update-manifest readback are also recorded in `docs/CODESPACES_BUILD.md`.
 - Left emulator/Compose execution, Deno/SQL security tests, exact JVM test-count capture and all migration/test-account/device acceptance items unchecked. The pasted Gradle output did not include the JVM test count; no count is inferred.
 - README commit: `845ce45abf5a9a431dd619b4ff34bb9a4e057c57`. Milestone 0 remains open; no automatic transition to Milestone 1 is made until all acceptance gates are genuinely complete.
+
+
+## 8 December 2026 — Android API warning cleanup
+
+- Replaced deprecated directional Material icons in Chat send actions, Stories navigation and Reels mute controls with their AutoMirrored equivalents.
+- Switched NexoImageViewer to Compose's four-argument centroid-aware rememberTransformableState overload while intentionally retaining its current zoom/pan reduction behavior; no gesture behavior change is claimed.
+- Removed the ineffective @OptIn(UnstableApi::class) wrapper from NexoVideoPlayer (the current Media3 UnstableApi annotation is not a Kotlin RequiresOptIn marker in this project version).
+- Updated Android call-route diagnostics to derive speakerphone selection from AudioManager.communicationDevice on Android 12+ and retain AudioManager.isSpeakerphoneOn only as a suppressed compatibility fallback on Android 8–11.
+- Static read-back checks passed for imports, replacements, absence of stale directional icon references, current transform callback signature, ineffective annotation removal, and audio diagnostic string composition. This is not a Gradle/compiler test.
+- Source commits: CallRepository 43303293138b5a61f870ed854541c5ae5e0a3d56 plus formatting correction 37d4e03f63a9b08488f7c00905c8d0938ba1340e; ChatScreen cc02cccfce83f5b423ce2fcbd9bcc7582a705de6 and final icon replacement c69f8589b6e327fb7fc229b37765b2cbf5890845; NexoShortVideoScreen e5511e0e7346ad075a10f666675b675a58b83fd6; StoriesComponents 8640423e9ec7922035845e0ae7c23700df92d987; NexoVideoPlayer 2aaac66f737b3b3da33014825a5c22631233f4c2; NexoImageViewer 286073adfe879ced0b528fb7d09b681edd7e807e.
+- README updated in commit f52e2d52cec0665dae39d30e5e86e40516408754. The 8 December successful Codespaces APK predates these source commits; run the full Codespaces builder on the current main head before installing or publishing this newer snapshot.
