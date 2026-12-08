@@ -2862,3 +2862,11 @@ No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest 
 - Cross-checked the filename collisions and sequence reversals against current official Supabase guidance. Supabase states that migrations apply sequentially, migration files should have unique timestamps, timestamp conflicts are a migration-order problem, and later dependent migrations need later timestamps. Added the official reference to `docs/MIGRATION_ORDER_RECONCILIATION.md`. This corroborates the replay blocker but does not justify blindly renaming historical files or resetting production.
 - Queried the connected Supabase account's project inventory and development-branch list. Only the `NEXO` project (`ruerfdxpbywfyqtgzopi`) is exposed, and it has zero development branches. This confirms that the connected tools currently expose no isolated non-production project/branch for destructive two-account or migration integration tests; it does not establish whether an unrelated external project exists.
 - No project or branch was created, no paid capacity was enabled, and no production or migration state was changed.
+
+
+## 8 December 2026 — Registration IP parser regression coverage expansion
+
+- Expanded `supabase/functions/_shared/nexo_registration_client_ip_test.ts` from five to seven Deno test groups. Added cases for the all-zero IPv6 address, leading zero-run compression, deterministic leftmost tie-breaking between equal zero runs, embedded IPv4 tails, malformed IPv6 group counts, repeated compression markers, invalid embedded IPv4 octets and invalid hextets.
+- A local Node 22 harness using a source-equivalent copy of the helper logic passed 19/19 vectors (7 valid and 12 invalid). This is supplemental algorithm-level evidence only; the actual Deno test suite and deployed Edge Function behavior remain unverified.
+- Updated `docs/EDGE_FUNCTION_SOURCE_AUDIT.md` and README to reflect seven test groups and the latest harness result. Source commit: `0f433f89c760e135edb4f5b852534f4bf4a2a960`.
+- No runtime function was deployed, no production setting or data changed, and no migration was applied.
