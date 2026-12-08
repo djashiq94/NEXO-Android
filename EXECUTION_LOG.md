@@ -3452,3 +3452,11 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Commits: repository paging `318b4349721daec5488c7ecc7aab1cf865590671`; dedup helper `a86fb7eeda14cb358157622db222be8cc67c43dd`; JVM tests `eb25716712560d0ea1d900495ecf41178dfe19cd`, `e81c021820acb0bf37990534da11ae0cb0baea69`; Discover screen `56102fdc0b8b73f41feb92b742cabcd6f8ce8efd`; MainActivity route `eddde395d432d7a8dd710ec0cf76372a5de92297`; initial Compose coverage `af9641e840e99743c4b9950d5f8824f53c18febc`; Long literal test correction `32157efb833942d89eb85d6b762c5fe4505d437d`; offset cap `d82a1e8f18e74fd96d26b8dac41bb9c1c986b441`; scroll-to-sentinel correction `23734f197db00f74ba18d3534060ec9b70e09574`; compatibility labels `6531c6a6f19973df140d5be2789fa11fbb4c2060`, People test labels `04f539ab25642fd6ca0228dfddb23cf2939af10c`.
 - Documentation: `README.md` adds Discover People + Public Channels progress and retains the remaining entity types as open work; `docs/FEATURE_SCHEMA_GAPS.md` records the existing RPC's authorization boundary and the missing cross-entity contracts.
 - **Verification boundary:** source and test files were read back from `main`; no Gradle/JVM/Compose execution, APK build, emulator, physical device or two-account blocked-publisher acceptance was performed in this batch. All test cases remain source-only until the owner runs the Codespaces build and the instrumentation suite. No live Supabase data was queried or changed.
+
+
+## 8 December 2026 — Discover channel-search Actions runner recheck
+
+- Discover People + Public Channels commits triggered APK Build #1870 / run `48042181780` and Compose UI run #125 / `48042181824`.
+- Jobs `147394054187` and `147394054124` completed as failures with `steps=null`; independent step lookups returned empty arrays. No workflow command executed.
+- This is a pre-step hosted-runner failure; it does not provide a Kotlin compile or Compose test result. Run IDs and evidence boundary were added to `docs/ACTIONS_RUNNER_DIAGNOSTICS.md`.
+- The user plans to run the Codespaces build later; do not wait on that gate to continue safe source work, but keep all new features marked unverified until then.
