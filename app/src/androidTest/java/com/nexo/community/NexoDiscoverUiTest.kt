@@ -180,7 +180,7 @@ class NexoDiscoverUiTest {
                                 conversationId = "channel-1",
                                 title = "NEXO Creators",
                                 description = "Updates from NEXO creators",
-                                subscriberCount = 12,
+                                subscriberCount = 12L,
                                 isSubscribed = false,
                                 isPublisher = false
                             )
