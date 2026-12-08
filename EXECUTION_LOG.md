@@ -3374,3 +3374,11 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Added three JVM tests for within-page duplicates, overlap with already-loaded members and empty pages. Added Compose tests for keeping next-page requests on the original query/offset and for hiding stale pagination/resetting offset after the query changes.
 - Commits: Discover query pinning `00333b77bc08aa136edbd007a1ad30664bee7ccc`; pagination helper `aa9affb25a6f4f5e51df56dcd01b6a0c1187d2b3`; JVM tests `aa26e682ffee2a295a81822cab47f75ea26b8c04`; results-list test tag `c1fa670aebcd38f99ed595fadc514c407894535f`; active-query retry fix `a6188b3e6f0e25713debd9dc41cbf21c2edf28dc`; Compose tests `0506600391f9e05d07faf33d1dcfb2867f32c637` and `a1c1e95e30363a20c131d85a090e7f524a29e06a`.
 - **Verification boundary:** source and test files were read back from `main`. No Gradle/JVM/Compose suite, Codespaces APK build, emulator run or phone install has been performed for this batch. No Supabase schema, RPC, migration, privacy policy, production configuration or data changed.
+
+
+## 8 December 2026 — Discover change Actions runner recheck
+
+- APK Build #1845 / run `48034525095` failed in job `147367767246`; Compose UI run #100 / `48034525176` failed in job `147367768300`.
+- Both workflow jobs returned `steps=null`, and the separate step endpoint returned empty arrays. Job log download returned `BlobNotFound`; there is no runner annotation to identify the precise cause.
+- Neither workflow reached source checkout or any Gradle, JVM, Android compile, emulator or Compose test command. These runs do not test or reject the Discover changes.
+- Diagnostics added to `docs/ACTIONS_RUNNER_DIAGNOSTICS.md`. Codespaces build/phone verification is still pending for the new source snapshot.
