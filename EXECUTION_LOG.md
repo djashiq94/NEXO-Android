@@ -3415,3 +3415,11 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Jobs `147371385567` and `147371384501` completed as failures with `steps=null`; independent step lookups returned empty arrays. No job log URL was provided.
 - Neither workflow reached checkout, Gradle, compilation, emulator boot or Compose test execution. The run state does not test or reject the avatar changes.
 - Detailed evidence was added to `docs/ACTIONS_RUNNER_DIAGNOSTICS.md`. Build/JVM/Compose and device verification remain outstanding for the current `main` snapshot.
+
+
+## 8 December 2026 — Avatar custom-label normalization
+
+- Explicit non-empty `contentDescription` values passed to NexoAvatar are now trimmed before being exposed. The normalized custom label still takes precedence over displayName; blank custom labels fall through to the display-name/generic-label chain.
+- Added a Compose regression asserting whitespace around an explicit avatar label is removed and that the explicit label is available to accessibility services.
+- Commits: implementation `6adcfff94cc2108e97df8fd023deffd24c422a6f`; test `c531aeea1058068be667d60f401ec3dd3b1829a1`.
+- Verification remains source/test read-back only; Android compile, Compose execution and TalkBack/device checks are pending.
