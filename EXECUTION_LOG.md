@@ -2985,3 +2985,10 @@ No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest 
 - Verified source wiring: helper exists, builder calls it before the first Gradle task, workflow uses pinned Deno 2.9.8, test file inventory/count is 6+5+7+6. The current assistant execution environment does not have Deno; no Deno tests were executed in this turn. The next owner-run Codespaces command will execute and report them before Gradle.
 - Deno v2.9.8 official Linux release archive SHA-256 values were read from GitHub's immutable release API: x86_64 `e890975bc2549807bbcc0b584ffafda72cc7c93349dd99c80483dd784f6c4609`; AArch64 `d49596c20b9788cf8f5d8ddf644103d4bde56ed239753f0bdb92ba9361d51905`. Official references: https://github.com/denoland/deno/releases/tag/v2.9.8 and https://docs.deno.com/runtime/getting_started/installation/.
 - Updated README in commit `981eb3bb1a7c45854d139bf2dc8c638087b23595` and `docs/CODESPACES_BUILD.md` in commit `dbfd9b118d02090daa9fd054216fcdf6b9600ef7`. No Supabase secrets, production DB or live integration accounts were accessed or mutated.
+
+
+## 8 December 2026 — Deno runner shell syntax validation
+
+- Checked the checked-in Deno runner source with `bash -n` using a temporary mirror of its full current contents; Bash syntax validation passed.
+- The Codespaces builder now also runs `bash -n ci/test-deno-codespaces.sh` before invoking the helper. The current assistant execution container has no Deno binary installed, so the actual 24 Deno test cases were not run here and remain pending the next Codespaces build.
+- Updated README (commit `87afdb83424770ad1fa425cb73d20c0e848785dd`) and `docs/CODESPACES_BUILD.md` (commit `9cd160b2dc6828e482e8032e0d89c0745c6d10f4`). No Deno runtime was installed in the assistant environment and no production/DB actions occurred.
