@@ -1242,9 +1242,11 @@ fun LivePostCard(
                     }
                 }
                 Box {
-                    IconButton(onClick = { deleteMenu = true }) {
-                        Icon(Icons.Default.MoreVert, contentDescription = "Post options")
-                    }
+                    NexoIconActionButton(
+                        image = Icons.Default.MoreVert,
+                        contentDescription = "Post options",
+                        onClick = { deleteMenu = true }
+                    )
                     DropdownMenu(expanded = deleteMenu, onDismissRequest = { deleteMenu = false }) {
                         if (isOwnPost) {
                             NexoProfilePinMenuItem(
