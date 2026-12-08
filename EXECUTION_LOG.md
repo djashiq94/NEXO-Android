@@ -3390,3 +3390,11 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Extended the existing shared design-system Compose test to assert that a photo-less avatar exposes the full display name while retaining the visible initials and stable test tag.
 - Commits: implementation `3d6b19fa3c84b36bdaa27c913144eb302e32b6dd`; Compose assertion `66373b933e0a12f617a102b16b03b45260fbd606`; formatting follow-up `ca64ab2e065fcdfe07356127bee7b8e90662a7cd`.
 - **Verification boundary:** source/test read-back only. The Android compiler, Compose test suite and physical TalkBack behavior have not been run for this change. No profile-photo URL, Storage authorization, backend query or privacy behavior changed.
+
+
+## 8 December 2026 — Avatar accessibility Actions runner recheck
+
+- Avatar fallback source/test commits triggered APK Build #1848 / run `48034938462` and Compose UI run #103 / `48034938423`.
+- Jobs `147369198480` and `147369198370` both completed as failure with `steps=null`; separate step lookups returned `[]`. No job logs were supplied.
+- Neither workflow reached checkout, Gradle, Android compilation, emulator startup or Compose tests. This is another pre-step workflow failure and does not test/reject the avatar change.
+- Recorded the run IDs and evidence boundary in `docs/ACTIONS_RUNNER_DIAGNOSTICS.md`.
