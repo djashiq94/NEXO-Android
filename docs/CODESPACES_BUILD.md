@@ -140,7 +140,7 @@ The summarizer's aggregation logic was checked with synthetic JUnit XML fixtures
 
 ## Latest owner-reported build — 8 December 2026
 
-<badge> </badge>
+
 
 - **Source commit:** `6229b47164a87c972698f0f35039a75f82158e6f`
 - **App version:** `0.2.3+cs.6229b471`
