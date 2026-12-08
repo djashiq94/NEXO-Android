@@ -420,7 +420,7 @@ fun launchNexoRealtimeKitMeeting(
                 "android_audio_route",
                 "phase=$phase; audio_mode=${audioManager.mode}; " +
                     "system_microphone_muted=${audioManager.isMicrophoneMute}; " +
-                    "speakerphone_on=$speakerphoneOn; "
+                    "speakerphone_on=$speakerphoneOn; " +
                     "communication_device_type=$communicationDeviceType; " +
                     "voice_call_volume=${audioManager.getStreamVolume(AudioManager.STREAM_VOICE_CALL)}/${audioManager.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL)}; " +
                     "music_volume=${audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)}/${audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)}"
