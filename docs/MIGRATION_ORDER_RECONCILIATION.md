@@ -109,3 +109,12 @@ A deeper read-only comparison narrows the migration's surviving footprint but co
 **Interpretation:** several live lifecycle routines were replaced or extended by later tracked migrations, but the active call-expiry cron schedule remains a production side effect for which no tracked migration source has been found. This is enough to reject the claim that the live-only migration is fully superseded. Do not synthesize a migration, remove/unschedule the production job, baseline the row, or mark it reconciled. Its original source, precise introduction time/order and any remaining historical DDL/backfill effects remain unknown.
 
 No production database, cron job, migration ledger row, table, function, grant or user data was changed.
+
+
+### Expiry scheduler runtime evidence (read-only, 8 December 2026)
+
+The live cron.job row is not merely configured: the cron.job_run_details snapshot for job ID 4 reports **1,440 runs in the preceding 24 hours, all 1,440 succeeded and zero non-successful runs**. First inspected run: 2026-12-07 04:17:00.046525+00; latest inspected run: 2026-12-08 04:16:00.153515+00; average runtime approximately 0.0129 seconds; longest runtime approximately 0.371 seconds.
+
+This proves the live expiry scheduler is actively executing. It does not prove that any call rows were expired: pg_cron's return_message = '1 row' reports the single scalar function-result row, not the integer value returned by the expiry function. No call/session row contents were queried for this check.
+
+The scheduler's creator remains unknown. The missing live-only migration is temporally adjacent in the ledger, but absent tracked source alone cannot distinguish a migration-created job from a manual dashboard/SQL operation. Keep the scheduler as an unexplained live side effect and preserve the no-baseline/no-replay gate.
