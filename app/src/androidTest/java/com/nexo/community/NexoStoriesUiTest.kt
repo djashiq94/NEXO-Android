@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -39,6 +40,65 @@ class NexoStoriesUiTest {
         viewedByMe = false,
         viewCount = 0L
     )
+
+    @Test
+    fun storyReactionFailureIsAnnouncedAndCanBeRetried() {
+        var attempts = 0
+        val textStory = videoStory().copy(
+            storyType = "text",
+            caption = "A text-only story",
+            mediaPath = null,
+            mimeType = null
+        )
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoStoryViewerDialog(
+                    stories = listOf(textStory),
+                    currentUserId = "viewer-id",
+                    onDismiss = {},
+                    onMarkViewed = {},
+                    onDelete = {},
+                    onLoadReactionSummary = { emptyList() },
+                    onSetReaction = { _, _ ->
+                        attempts++
+                        if (attempts == 1) {
+                            throw IllegalStateException("Temporary reaction error")
+                        }
+                        listOf(
+                            NexoStoryReactionSummary(
+                                reaction = "like",
+                                reactionCount = 1,
+                                viewerReaction = "like"
+                            )
+                        )
+                    },
+                    onLoadReplies = { emptyList() },
+                    onSendReply = { _, _ -> "reply-id" }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Like reaction").performClick()
+        composeRule.waitForIdle()
+
+        val error = composeRule.onNodeWithText("Temporary reaction error")
+        error.assertIsDisplayed()
+        error.assert(
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.LiveRegion,
+                LiveRegionMode.Polite
+            )
+        )
+
+        composeRule.onNodeWithContentDescription("Like reaction").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Temporary reaction error").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Like reaction, 1 total").assertIsDisplayed()
+        assertEquals(2, attempts)
+    }
 
     @Test
     fun storyViewerNavigationAnnouncesPositionAndLabelsFinalCloseAction() {
