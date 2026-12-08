@@ -232,7 +232,7 @@ fun DiscoverScreen(
                 )
                 channels = appendUniqueNexoBroadcastChannels(channels, page)
                 channelOffset += page.size
-                hasMoreChannels = page.size == 20
+                hasMoreChannels = page.size == 20 && channelOffset < 5000
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
