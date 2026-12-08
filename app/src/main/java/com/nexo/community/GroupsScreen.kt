@@ -725,6 +725,7 @@ private fun GroupManagementDialog(
     var loadError by remember(group.conversation.id) { mutableStateOf<String?>(null) }
     var actionError by remember(group.conversation.id) { mutableStateOf<String?>(null) }
     var avatarPath by remember(group.conversation.id) { mutableStateOf(group.conversation.avatarPath) }
+    var inviteSearchText by remember(group.conversation.id) { mutableStateOf("") }
     var memberToRemove by remember(group.conversation.id) {
         mutableStateOf<NexoGroupMemberDetails?>(null)
     }
@@ -836,7 +837,18 @@ private fun GroupManagementDialog(
 
     val memberIds = members.map { it.membership.userId }.toSet()
     val pendingIds = pending.map { it.invitedUserId }.toSet()
-    val inviteCandidates = friends.filter { it.userId !in memberIds && it.userId !in pendingIds }
+    val inviteCandidates = filterNexoGroupInviteCandidates(
+        friends = friends,
+        memberUserIds = memberIds,
+        pendingInviteUserIds = pendingIds,
+        query = ""
+    )
+    val visibleInviteCandidates = filterNexoGroupInviteCandidates(
+        friends = inviteCandidates,
+        memberUserIds = emptySet(),
+        pendingInviteUserIds = emptySet(),
+        query = inviteSearchText
+    )
 
     AlertDialog(
         onDismissRequest = { if (!working) onDismiss() },
@@ -1032,7 +1044,24 @@ private fun GroupManagementDialog(
                                 style = MaterialTheme.typography.bodySmall
                             )
                         } else {
-                            inviteCandidates.forEach { friend ->
+                            OutlinedTextField(
+                                value = inviteSearchText,
+                                onValueChange = { inviteSearchText = it },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("group-invite-search"),
+                                singleLine = true,
+                                label = { Text("Search friends to invite") },
+                                enabled = !working && !loading
+                            )
+                            if (visibleInviteCandidates.isEmpty()) {
+                                Text(
+                                    "No friends match that search.",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            visibleInviteCandidates.forEach { friend ->
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     val name = listOfNotNull(friend.firstName, friend.lastName)
                                         .joinToString(" ")
