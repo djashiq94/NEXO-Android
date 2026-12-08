@@ -164,6 +164,52 @@ GRADLE_BUILD_ARGS=(--no-daemon --max-workers=2 --stacktrace --console=plain)
 echo "Running Android JVM unit tests..."
 "$GRADLE" "${GRADLE_BUILD_ARGS[@]}" testDebugUnitTest
 
+echo "Summarizing Android JVM unit-test results..."
+python3 - <<'PY'
+from pathlib import Path
+import sys
+import xml.etree.ElementTree as ET
+
+results_dir = Path("app/build/test-results/testDebugUnitTest")
+reports = sorted(results_dir.glob("TEST-*.xml"))
+if not reports:
+    raise SystemExit(f"No JUnit XML reports found in {results_dir}.")
+
+totals = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
+suite_count = 0
+for report in reports:
+    try:
+        root = ET.parse(report).getroot()
+    except (OSError, ET.ParseError) as error:
+        raise SystemExit(f"Could not parse JVM test report {report}: {error}") from error
+
+    suites = [root] if root.tag.rsplit("}", 1)[-1] == "testsuite" else [
+        node for node in root.iter() if node.tag.rsplit("}", 1)[-1] == "testsuite"
+    ]
+    if not suites:
+        raise SystemExit(f"No testsuite entries found in JVM test report {report}.")
+
+    for suite in suites:
+        suite_count += 1
+        for key in totals:
+            try:
+                totals[key] += int(suite.attrib.get(key, "0"))
+            except ValueError as error:
+                raise SystemExit(f"Invalid {key} count in JVM test report {report}.") from error
+
+if totals["tests"] <= 0:
+    raise SystemExit("Gradle produced JUnit reports but no JVM test cases were recorded.")
+
+print(
+    "JVM unit tests: "
+    f"{totals['tests']} executed; {totals['failures']} failures; "
+    f"{totals['errors']} errors; {totals['skipped']} skipped; "
+    f"{suite_count} test suites across {len(reports)} XML reports."
+)
+if totals["failures"] or totals["errors"]:
+    raise SystemExit("JVM unit-test report contains failures or errors.")
+PY
+
 echo "Building universal and ABI-specific APKs..."
 "$GRADLE" "${GRADLE_BUILD_ARGS[@]}" \
   -PnexoVersionCode="$VERSION_CODE" \
