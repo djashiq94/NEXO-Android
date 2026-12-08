@@ -338,9 +338,9 @@ This roadmap is the approved sequence for Phase 5. Existing source work is not r
 
 **Sprint 0.1 — Build and regression baseline**
 
-- [x] Run the Codespaces APK build on current main. Owner-reported full script success on source `15c60783f433851d477ef91d5629368d34be89f8`, app `0.2.3+cs.15c60783`.
-- [x] Pass app JVM unit tests. `:app:testDebugUnitTest` reported BUILD SUCCESSFUL in the 8 December Codespaces run.
-- [x] Pass app debug APK assembly. `:app:assembleDebug` reported BUILD SUCCESSFUL; universal and four ABI APKs were produced and the four-ABI update manifest was published/read back.
+- [ ] Run the Codespaces APK build on current main. The earlier owner-reported full script success is recorded in `docs/CODESPACES_BUILD.md`; subsequent Android API warning cleanup commits mean the latest `main` snapshot must be rebuilt. Owner-reported full script success on source `15c60783f433851d477ef91d5629368d34be89f8`, app `0.2.3+cs.15c60783`.
+- [ ] Pass app JVM unit tests on the latest `main`. The 8 December run passed on its earlier source snapshot; later Kotlin/test-source edits have not yet been recompiled. `:app:testDebugUnitTest` reported BUILD SUCCESSFUL in the 8 December Codespaces run.
+- [ ] Pass app debug APK assembly on the latest `main`. The earlier APK assembly and four-ABI publication succeeded; the newer source cleanup must be rebuilt before fresh installation or publication. `:app:assembleDebug` reported BUILD SUCCESSFUL; universal and four ABI APKs were produced and the four-ABI update manifest was published/read back.
 - [ ] Execute relevant Compose UI suites on an available emulator.
 - [ ] Run Deno Edge Function and SQL security tests.
 - [ ] Record exact source SHA, build output and test counts. Source SHA/build output are recorded in `docs/CODESPACES_BUILD.md`; the owner's pasted Gradle output did not print a JVM test count, so this count-specific record remains open.
