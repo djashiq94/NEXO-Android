@@ -130,3 +130,10 @@ Deno release provenance:
 ### Deno runner source validation
 
 On 8 December 2026, the checked-in `ci/test-deno-codespaces.sh` content was mirrored into a temporary shell file and `bash -n` completed successfully. The current assistant execution environment does not contain a Deno binary, so the four Deno suites were not run here. The Codespaces builder itself also executes `bash -n` against the checked-out helper before invoking it, then fails fast if any Deno test fails.
+
+
+## JVM test result summary
+
+After `:app:testDebugUnitTest` succeeds, the Codespaces builder parses all `app/build/test-results/testDebugUnitTest/TEST-*.xml` reports and prints the aggregate test count, failures, errors, skipped count, suite count and report count. It fails closed if no reports or no test cases are found, any report is malformed, or failures/errors are present. This makes the next build's JVM test count available for the README acceptance record.
+
+The summarizer's aggregation logic was checked with synthetic JUnit XML fixtures (two suites, five tests, one skipped, zero failures/errors). This is only a parser/aggregation check; it is not evidence that the NEXO JVM test suite has run after the latest source changes.
