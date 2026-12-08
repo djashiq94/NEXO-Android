@@ -74,7 +74,7 @@ class NexoReelPublishLifecycleTest {
                 caption = "Not published",
                 visibility = "friends",
                 createDraft = { _, _ -> "draft-3" },
-                uploadAttachment = { _, _ -> Unit },
+                uploadAttachment = { _, _ -> },
                 publishDraft = { false },
                 discardDraft = { deleted += it }
             )
@@ -95,7 +95,7 @@ class NexoReelPublishLifecycleTest {
                 caption = "Test",
                 visibility = "friends",
                 createDraft = { _, _ -> throw expected },
-                uploadAttachment = { _, _ -> Unit },
+                uploadAttachment = { _, _ -> },
                 publishDraft = { true },
                 discardDraft = { deleted += it }
             )
@@ -137,7 +137,7 @@ class NexoReelPublishLifecycleTest {
                 caption = "Test",
                 visibility = "friends",
                 createDraft = { _, _ -> "draft-5" },
-                uploadAttachment = { _, _ -> Unit },
+                uploadAttachment = { _, _ -> },
                 publishDraft = { throw expected },
                 discardDraft = { throw cleanupError }
             )
