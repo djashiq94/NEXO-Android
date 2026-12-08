@@ -177,18 +177,15 @@ fun NexoMediaViewer(
                 )
             }
 
-            IconButton(
+            NexoIconActionButton(
+                image = Icons.Default.Close,
+                contentDescription = "Close media viewer",
                 onClick = onDismiss,
                 modifier = Modifier.align(Alignment.TopEnd)
                     .padding(NexoSpacing.sm)
-                    .background(Color.Black.copy(alpha = 0.6f), MaterialTheme.shapes.extraLarge)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = "Close media viewer",
-                    tint = Color.White
-                )
-            }
+                    .background(Color.Black.copy(alpha = 0.6f), MaterialTheme.shapes.extraLarge),
+                tint = Color.White
+            )
         }
     }
 }
