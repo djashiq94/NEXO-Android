@@ -16,8 +16,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Image
@@ -1264,7 +1264,7 @@ fun NexoStoryViewerDialog(
                         onClick = { if (index > 0) index-- },
                         enabled = index > 0
                     ) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Previous story")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Previous story")
                     }
                     Text(
                         "${index + 1} of ${stories.size}",
@@ -1276,7 +1276,7 @@ fun NexoStoryViewerDialog(
                     IconButton(
                         onClick = { if (index < stories.lastIndex) index++ else onDismiss() },
                     ) {
-                        Icon(Icons.Default.ArrowForward, contentDescription = "Next story")
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next story")
                     }
                 }
                 error?.takeIf { story.storyType != "text" }?.let {
