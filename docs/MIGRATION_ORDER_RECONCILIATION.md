@@ -77,7 +77,7 @@ The GitHub Actions workflow runs the fixture test and repository check immediate
 
 Validation performed for this change:
 - `bash -n` passed for both scripts.
-- The fixture test passed: it accepted the documented baseline and rejected a new duplicate timestamp, a malformed filename and a modified legacy collision group.
+- The fixture test passed: it accepted the documented baseline and rejected a new duplicate timestamp, a malformed filename, a removed legacy group member and an extra file added to a legacy collision group.
 - The tracked reconciliation CSV was checked against the naming rule: all 113 tracked SQL filenames are well-formed, with 108 distinct prefixes and exactly the four documented duplicate groups.
 - The real GitHub-hosted workflow has not executed the new steps yet; Build #1713 failed before checkout. The next working CI or the owner's Codespaces assembly will run the checks against the checked-out tree.
 
