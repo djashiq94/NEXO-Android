@@ -89,3 +89,23 @@ This guard prevents future collisions but does not repair historical ledger orde
 The migration-order inventory above counts only tracked migration files and live migration-ledger records. A separate current-live schema review confirms `public.nexo_registration_check_limits` and `public.nexo_check_registration_availability(text,text,text)` exist, but no corresponding tracked migration source or named migration-ledger row has been recovered. A prior-session catalog export contains the full RPC definition and its normalized body was verified to match the live catalog exactly. The table's exact columns, primary key, RLS/policy state, table ACL, RPC ACL and later generic diagnostic trigger have also been documented in [EDGE_FUNCTION_SOURCE_AUDIT.md](EDGE_FUNCTION_SOURCE_AUDIT.md).
 
 This recovery narrows the unknowns to the original table/function migration and its deployment ordering/side effects; it does not resolve the migration history. It is deliberately excluded from the 113 tracked-file / 112 live-ledger arithmetic above because no source migration file or corresponding ledger record has been identified. Do not synthesize a historical migration or use this partial definition export as permission to apply DDL.
+
+
+## 8 December 2026 — Live-only call lifecycle migration residual scheduler
+
+A deeper read-only comparison narrows the migration's surviving footprint but confirms one concrete live-only side effect:
+
+**Active expiry cron job not represented in tracked migrations**
+- Live `cron.job` contains job ID `4`, owner `postgres`, name `nexo-call-expiry-every-minute`, schedule `* * * * *`, active `true`, command `select public.nexo_calls_expire_stale_invitations();`.
+- A repository-wide GitHub code search for the exact job name returned no match. Search for `cron.schedule` found only the tracked Stories expiry, call-provider cleanup, message-expiry and daily-birthday schedules; none creates the call-expiry job.
+- Tracked `20261202080000_nexo_call_expiry_tracks_historical_join.sql` defines/revokes/grants the expiry RPC but does **not** create or update a cron schedule. Therefore the live schedule cannot be reproduced from that tracked file.
+
+**What the deeper catalog comparison does establish**
+- Live `call_sessions` and `call_participants` columns, baseline constraints and indexes match `20261202040000_nexo_audio_video_calls.sql`.
+- Live `call_provider_cleanup_jobs`, its columns/constraints/index, service-role queue/claim/complete/fail functions, terminal-status enqueue trigger and provider-cleanup cron are explained by `20261202064100_nexo_call_provider_cleanup_queue.sql`, including that migration's terminal-call backfill.
+- The live bodies of `nexo_calls_expire_stale_invitations`, `nexo_call_participant_leave`, `nexo_call_transition` and `nexo_call_queue_provider_cleanup` match their corresponding tracked later migration definitions after whitespace normalization.
+- The additional `nexo_diagnostic_audit_trigger` overlays on the call tables are introduced by the tracked app-wide diagnostic audit migration. The missed-call notification function/trigger are introduced by tracked notification migrations. The AAL2 policy overlay is part of the later tracked MFA enforcement migration. These later overlays are not attributed to the live-only lifecycle row.
+
+**Interpretation:** several live lifecycle routines were replaced or extended by later tracked migrations, but the active call-expiry cron schedule remains a production side effect for which no tracked migration source has been found. This is enough to reject the claim that the live-only migration is fully superseded. Do not synthesize a migration, remove/unschedule the production job, baseline the row, or mark it reconciled. Its original source, precise introduction time/order and any remaining historical DDL/backfill effects remain unknown.
+
+No production database, cron job, migration ledger row, table, function, grant or user data was changed.
