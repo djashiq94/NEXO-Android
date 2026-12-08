@@ -2,6 +2,8 @@
 
 **Single source of truth for product scope, approved UI/UX specification, architecture, seven-milestone roadmap, implementation status and owner-gated engineering continuation.**
 
+- Discover keyboard search submission (8 December 2026): configured the member-search TextField with `ImeAction.Search`; its keyboard callback invokes the same existing paginated search handler as the Search Members button and dismisses the software keyboard. Added Compose source test verifying the query reaches the loader and the result state appears. Full multi-entity global search remains incomplete.
+
 - Groups search improvement (8 December 2026): added local, membership-scoped search over loaded joined groups by title and description. Search is available in both adaptive wide and compact group list panes, leaves invitations unchanged, shows filtered counts in the wide pane and reports a distinct no-match state. Added two Compose test cases. Global search across people/posts/groups/Pages/Marketplace/hashtags remains incomplete.
 
 - Search entry-point UX (8 December 2026): the top-bar Search action now opens Discover and focuses the member-search field through a one-shot FocusRequester handoff. Reuses `nexo_discover_members`, preserving existing server privacy filters, result paging and retry behavior; a Compose regression test asserts focus handoff. This does not claim cross-entity post/group/Page/Marketplace/hashtag search.
@@ -1051,6 +1053,7 @@ The following task-level checklists are retained from the previous master plan t
 - [ ] Build unified global search across people, posts, groups, Pages, Marketplace and hashtags with indexed, paginated results.
   - [x] Add local search over the current member's already-loaded joined groups by group name or description, in both wide and compact layouts, with a distinct no-match state. This does not search groups the member has not joined and does not complete global search.
 - [x] Route the top-bar Search action to Discover and focus the existing authenticated member-search field automatically; clear the one-shot focus request after use and preserve Discover's existing privacy-filtered results, paging and retry behavior. This is the first search destination only; the full people/posts/groups/Pages/Marketplace/hashtag index remains incomplete.
+- [x] Support the keyboard Search IME action in the same Discover member-search field and invoke the existing paginated search handler; hide the keyboard after submission. Added a Compose test for the submitted query/result state.
 - [ ] Add Saved/Bookmarks collections and Memories/on-this-day with hide controls and secure sharing.
 - [ ] Complete notification routing for every new feature, grouping/deduplication, quiet hours, delivery diagnostics and token cleanup.
   - [x] Read-only audit confirms the post-reaction and post-comment database triggers are enabled and their secure trigger functions call the internal inbox writer and push enqueue helper; add rollback-only SQL invariants to keep both trigger contracts present.
