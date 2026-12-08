@@ -2,6 +2,8 @@
 
 **Single source of truth for product scope, approved UI/UX specification, architecture, seven-milestone roadmap, implementation status and owner-gated engineering continuation.**
 
+- Navigation route contract (8 December 2026): centralized the five phone/rail primary routes and six drawer routes (with Profile intentionally shared), then wired both navigation bars and drawer items to those lists. Added JVM tests asserting exact membership, uniqueness and separation of primary vs secondary destinations. Compose/device navigation and Back/deep-link acceptance remain pending.
+
 - Messages drawer badge follow-up (8 December 2026): reused the same authenticated unread total and `99+` formatter on the navigation drawer's Messages item, matching the top-bar indicator. MainActivity commit: `0caf474f4715d74753e9ad6959a8c36e5c102b2a`. No backend changes; runtime UI verification remains pending.
 
 - Navigation state restoration source update (8 December 2026): `MainActivity` now stores the selected root destination with `rememberSaveable`; the root destination enum was extracted to internal `NexoTab` so its values are serializable/saveable. Added `NexoNavigationStateUiTest` using official Compose `StateRestorationTester` to verify Messages survives a saved-state restore, plus stable label assertions. Runtime execution and Activity/device lifecycle checks remain pending.
@@ -398,10 +400,12 @@ This roadmap is the approved sequence for Phase 5. Existing source work is not r
 
 - [x] Add the Messages unread count to the top-bar and navigation-drawer actions using the existing authenticated `nexo_messaging_get_unread_counts` RPC. Sum per-conversation counts, refresh on message inserts and the current user's membership/read-state updates, and retain a 45-second recovery refresh. Both badges share the same unread total and cap their visible label at `99+`; unit and Compose badge test sources are added. Runtime test execution remains pending the KVM/Actions runner blocker.
 - [x] Standardize the short-video navigation label as Reels in the phone bottom bar and wide-layout navigation rail; retain `NexoTab.Videos` internally and use “video” for generic media types.
-- [ ] Preserve five primary phone destinations.
-- [ ] Preserve drawer-only secondary destinations.
-- [ ] Preserve notification badges, push deep links and Back behavior.
+- [x] Preserve exactly five primary phone destinations (Home, Friends, Reels, Groups, Profile) from one shared route list used by both the bottom bar and wide navigation rail; added JVM route-contract tests.
+- [x] Preserve the secondary drawer destinations (Discover, Channels, Messages, Alerts, Settings) separately from the primary phone destinations; Profile remains intentionally shared in the drawer. Added JVM route-contract tests and wired drawer items to the shared destination sets.
+- [x] Keep existing Alerts badge, push-deep-link routing and chat Back behavior; Messages now shares its unread badge between top bar and drawer. Runtime push/Back acceptance remains pending a working device.
 - [ ] Complete navigation state-restoration tests.
+  - [x] Persist the selected root destination with `rememberSaveable`; extract saveable `NexoTab` enum and add `StateRestorationTester` coverage proving Messages survives a saved-state recreation. Source test is present; this is not an Activity/device lifecycle pass.
+  - [ ] Execute the state-restoration Compose test and verify Activity recreation/orientation behavior on a working emulator/device.
   - [x] Persist the selected root destination with `rememberSaveable`; extract saveable `NexoTab` enum and add `StateRestorationTester` coverage proving the Messages destination survives a saved-state recreation. Source test is present; this is not an Activity/device lifecycle pass.
   - [ ] Execute the state-restoration Compose test and verify Activity recreation/orientation behavior on a working emulator/device.
 
