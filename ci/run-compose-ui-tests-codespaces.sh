@@ -9,7 +9,7 @@ ANDROID_HOME="$(printenv ANDROID_HOME || printf '%s' "$HOME/android-sdk")"
 ANDROID_SDK_ROOT="$ANDROID_HOME"
 AVD_NAME="$(printenv NEXO_COMPOSE_AVD_NAME || printf '%s' 'nexo-compose-api35')"
 API_LEVEL="$(printenv NEXO_COMPOSE_API_LEVEL || printf '%s' '35')"
-BOOT_TIMEOUT_SECONDS="$(printenv NEXO_EMULATOR_BOOT_TIMEOUT_SECONDS || printf '%s' '600')"
+BOOT_TIMEOUT_SECONDS="$(printenv NEXO_EMULATOR_BOOT_TIMEOUT_SECONDS || printf '%s' '900')"
 
 export ANDROID_HOME ANDROID_SDK_ROOT
 export ANDROID_I_WANT_MY_TCG=yes
@@ -34,7 +34,11 @@ fi
 
 case "$(uname -m)" in
   x86_64|amd64) SYSTEM_IMAGE_ABI="x86_64" ;;
-  aarch64|arm64) SYSTEM_IMAGE_ABI="arm64-v8a" ;;
+  aarch64|arm64)
+    echo "The Android SDK Emulator does not currently provide a general Linux ARM64 host package." >&2
+    echo "Use an x86_64 Codespace or the configured GitHub Actions emulator runner." >&2
+    exit 1
+    ;;
   *) echo "Unsupported Codespaces host architecture: $(uname -m)" >&2; exit 1 ;;
 esac
 
@@ -78,7 +82,7 @@ if ! "$ADB" devices | awk 'NR > 1 && $2 == "device" { found = 1 } END { exit(fou
     -no-window \
     -no-audio \
     -no-boot-anim \
-    -gpu swiftshader_indirect \
+    -gpu software \
     -accel off \
     -no-snapshot-load \
     -no-snapshot-save \
