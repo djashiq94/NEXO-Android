@@ -1,0 +1,57 @@
+# Migration filename and live-ledger order reconciliation
+
+**Audit date:** 8 December 2026  
+**Scope:** Read-only comparison of `docs/MIGRATION_RECONCILIATION.csv`, tracked migration filename prefixes and the live Supabase migration ledger for project `ruerfdxpbywfyqtgzopi`.
+
+## Verified inventory
+
+- Tracked repository migration files: **113**.
+- Live Supabase migration ledger rows: **112**.
+- Tracked files mapped to a live ledger row by canonical migration name: **111**.
+- Exact version-and-name matches: **35**.
+- Name-mapped but version-mismatched tracked files: **76**.
+- Tracked files without a live ledger row: **2** — `20261201120000_posts_foundation.sql` and `20261207090000_nexo_friend_request_group_invitation_push.sql`.
+- Live-only ledger row: **1** — `20261202052806 / nexo_call_lifecycle_reliability`.
+
+These counts reconcile as 35 + 76 = 111 mapped tracked files, plus two tracked files absent from the ledger; the live ledger contains the 111 mapped rows plus one live-only row.
+
+## Additional filename-prefix collisions
+
+The 113 tracked SQL files contain only 108 distinct 14-digit filename prefixes. Four prefixes are reused by multiple files:
+
+| Prefix | Files sharing the prefix |
+|---|---|
+| `20261202100000` | `nexo_call_participant_leave_finalize`; `nexo_custom_friend_list_audience` |
+| `20261202120000` | `nexo_call_atomic_lifecycle_transitions`; `nexo_member_follow_list_view` |
+| `20261202130000` | `nexo_call_transition_preserve_historical_join`; `nexo_chat_theme_preferences`; `nexo_posts_comment_management` |
+| `20261202140000` | `nexo_conversation_shared_albums`; `nexo_read_receipt_privacy` |
+
+This is five excess files beyond one file per unique prefix. The shared prefixes do not provide a unique timestamp order between those files. The lexical filename tie-break used for the comparison below is analytical only; it is not a verified historical deployment order.
+
+## Relative-order comparison
+
+For the 111 name-mapped tracked migrations, the audit compared tracked filename order (14-digit prefix, then filename as a deterministic tie-break) with the order of the corresponding records in the live migration ledger.
+
+- **11 adjacent order descents** occur in the tracked-file sequence: a file that appears later by tracked filename prefix has an earlier position in the live ledger than the preceding mapped file.
+- Across all mapped file pairs, there are **203 relative-order disagreements** between tracked filename order and live-ledger order.
+- Representative examples:
+  - `20261201181149_nexo_message_gif_storage_mime_support.sql` maps to live version `20261201181149`, but the later tracked file `20261201211500_nexo_message_requests_foundation.sql` maps to earlier live version `20261201151722`.
+  - `20261202064100_nexo_call_provider_cleanup_queue.sql` maps to `20261202064310`, while the later tracked `20261202080000_nexo_call_expiry_tracks_historical_join.sql` maps to `20261202054049`.
+  - `20261203043614_nexo_public_app_update_bucket.sql` maps to `20261203043614`, while the later tracked `20261203050000_nexo_notification_push_block_guard.sql` maps to `20261203030816`.
+  - `20261203182102_nexo_posts_get_feed_favorites.sql` maps to `20261203182102`, while the later tracked `20261203190000_nexo_profile_photo_albums.sql` maps to `20261203170106`.
+
+The 203 figure counts pairs whose relative order differs; it is not a count of failed migrations or proof that a specific schema object is incorrect. The 11 adjacent descents are the sequence boundaries visible directly in the tracked-file order.
+
+## Safety interpretation and required next steps
+
+This is more than a uniform version-offset problem. The combination of 76 version mismatches, four duplicate local prefixes, 11 adjacent descents, 203 pairwise order disagreements, two missing tracked ledger entries and one live-only row means that bulk-renaming files, inserting guessed ledger rows, deleting ledger history, or replaying the current migration directory could change migration order or reapply historical DDL.
+
+Do not:
+- mass-renumber or rename migration files to make their prefixes resemble the live versions;
+- insert, delete or edit live migration-ledger rows;
+- replay either missing migration or the live-only migration based only on filename or partial catalog equivalence;
+- apply a new production migration until the historical sequence is reconciled.
+
+Next safe evidence sources are a trusted Supabase CLI/deployment working copy, version-controlled migration backups, or verified deployment artifacts that preserve the original migration files and exact applied order. Once recovered, reconcile the full ordered sequence in a disposable non-production project and run the security/integration suites before authoring forward fixes.
+
+**No live database object, ledger row, user data, Edge Function or repository migration SQL was changed during this audit.**
