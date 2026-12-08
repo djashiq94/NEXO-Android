@@ -32,14 +32,18 @@ object ChannelRepository {
         }
     }
 
-    suspend fun discover(search: String = "", limit: Int = 50): List<NexoBroadcastChannel> {
+    suspend fun discover(
+        search: String = "",
+        limit: Int = 50,
+        offset: Int = 0
+    ): List<NexoBroadcastChannel> {
         requireUser()
         return NexoSupabase.client.postgrest.rpc(
             "nexo_channels_discover",
             buildJsonObject {
                 put("p_search", search.trim())
                 put("p_limit", limit.coerceIn(1, 50))
-                put("p_offset", 0)
+                put("p_offset", offset.coerceIn(0, 5000))
             }
         ).decodeList<NexoBroadcastChannel>()
     }
