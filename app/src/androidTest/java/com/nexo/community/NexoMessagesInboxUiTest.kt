@@ -22,6 +22,48 @@ class NexoMessagesInboxUiTest {
     val composeRule = createComposeRule()
 
     @Test
+    fun conversationRowAnnouncesUnreadCountAndReadState() {
+        val unreadConversation = NexoConversationSummary(
+            conversationId = "conversation-unread-a11y",
+            conversationType = "direct",
+            otherUserId = "member-unread",
+            otherUserName = "Unread teammate",
+            lastMessage = "Please review this",
+            unreadCount = 4
+        )
+        val readConversation = NexoConversationSummary(
+            conversationId = "conversation-read-a11y",
+            conversationType = "direct",
+            otherUserId = "member-read",
+            otherUserName = "Read teammate",
+            lastMessage = "Thanks",
+            unreadCount = 0
+        )
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                MessagesScreen(
+                    onOpenConversation = {},
+                    loadFriendsPage = { NexoFriendsResult(success = true, friends = emptyList()) },
+                    loadUnreadCountsPage = { NexoMessagingResult(success = true, data = emptyList()) },
+                    loadConversationsPage = { _, _, _, _, _ ->
+                        NexoMessagingResult(success = true, data = listOf(unreadConversation, readConversation))
+                    },
+                    loadRequestsPage = { NexoMessagingResult(success = true, data = emptyList()) }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Unread teammate").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "4 unread messages")
+        )
+        composeRule.onNodeWithText("Read teammate").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "No unread messages")
+        )
+    }
+
+    @Test
     fun conversationRowExposesLabelledButtonAction() {
         var openedConversation: NexoConversationSummary? = null
         val conversation = NexoConversationSummary(
