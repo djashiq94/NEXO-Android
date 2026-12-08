@@ -81,7 +81,7 @@ if ! "$ADB" devices | awk 'NR > 1 && $2 == "device" { found = 1 } END { exit(fou
     fi
     if [[ -n "$MISSING_RUNTIME_LIBS" ]]; then
       echo "Android Emulator still has unresolved host libraries:" >&2
-      printf '%s\\n' "$MISSING_RUNTIME_LIBS" >&2
+      printf '%s\n' "$MISSING_RUNTIME_LIBS" >&2
       echo "Install the matching Debian/Ubuntu runtime packages, then rerun this helper." >&2
       exit 1
     fi
