@@ -2886,3 +2886,14 @@ No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest 
 - Read-only catalog comparison confirmed `message_reports.idx_message_reports_status` and `idx_nexo_message_reports_review` are identical non-unique B-tree indexes on `(status, created_at DESC)`. Neither is constraint-backed; each is 8 KB and both have zero recorded scans/reads/fetches in the current statistics snapshot.
 - Zero scans are not sufficient evidence to drop an index under future workload. Documented a forward-only cleanup candidate to retain one index after migration-history reconciliation and query/workload review. No production index was dropped and no SQL migration was applied.
 - Updated `docs/DATABASE_ACCESS_REVIEW.md`; commit: `aaa9cd462fe8d636e0a07197b951b1cef5105b11`.
+
+
+## 8 December 2026 — Migration filename uniqueness guard
+
+- Added `ci/check-migration-filenames.sh` to enforce the 14-digit timestamp/lowercase-snake-case filename format and reject all new duplicate migration prefixes. It preserves the four existing historical collision groups by exact filename membership; it fails if a member is removed/renamed or an extra file is added to any group.
+- Added `ci/test-migration-filenames.sh` fixture cases for valid baseline acceptance, a new duplicate timestamp, malformed filename rejection and mutation of a historical collision group.
+- Wired both scripts into `.github/workflows/android-debug.yml` after checkout and into `ci/build-apk-codespaces.sh` before Gradle/build setup.
+- Validation: `bash -n` passed for both scripts; the fixture harness passed all four outcomes; a separate comparison of the tracked reconciliation CSV validated all 113 existing SQL filenames, found zero malformed names, 108 unique prefixes and only the four explicitly allowlisted collision groups. This does not yet constitute a run of the scripts against a checked-out full repository tree; that check will execute in the next successful workflow or Codespaces build.
+- Source commits: checker `b1346b6a42225aab396df7ba85e5b2b6dd72d3f9`, fixture tests `096da61d667f1da3b36acef88a68a322a2691334`, workflow wiring `ed295768158260a86c5f4367ddb0c74a9e897c47`, Codespaces wiring `2e60f44a089fa759524bb82ca3de1abf9e65c6e6`. Follow-up documentation is recorded in this commit.
+- The CI workflow's path filters intentionally ignore documentation and `ci/**`-only pushes, so this wiring change does not itself launch the Android build. It will run on manual dispatch or the next source-triggered workflow. The Codespaces builder will run the guard on the owner's next APK assembly.
+- No historical migration was renamed, no database DDL/ledger row was changed, and no production migration was applied.
