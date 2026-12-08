@@ -33,6 +33,24 @@ Three functions have Gateway JWT verification disabled because they implement th
 - A standalone Node 22 harness using a source-equivalent copy of the helper logic passed 19/19 IPv4/IPv6 vectors (7 valid, 12 invalid); this is not a Deno test run or an Edge Function runtime test. Deno execution remains pending on a working CI runner.
 - **Pending deployment:** Active version 4 has not been updated. The tracked change is not live until a reviewed deployment is performed and verified. No Edge Function was deployed as part of this audit.
 - **Missing database source:** No registration-named SQL migration or matching registration RPC/table source was found in the tracked migration inventory/repository code search. The live table/RPC are not yet represented by a reproducible, ordered migration source. Do not invent a migration timestamp or apply a reconstructed migration before linked CLI history/local replay reconciliation.
+
+
+### Registration database function — partial historical source recovered (8 December 2026)
+
+A prior-session Library artifact, `Pasted text(3).txt`, contains a complete catalog-exported definition for `public.nexo_check_registration_availability(text,text,text)`. The saved 2,777-character definition was compared with a fresh live `pg_get_functiondef` result; after newline normalization, the definitions match exactly.
+
+A read-only live catalog snapshot confirms:
+
+- Table `public.nexo_registration_check_limits` has exactly three columns: `ip_hash text NOT NULL` (primary key), `window_started_at timestamptz NOT NULL DEFAULT now()`, and `request_count integer NOT NULL DEFAULT 0`.
+- RLS is enabled, RLS is not forced, and there are no policies.
+- The only index/constraint is the primary key on `ip_hash`.
+- Table ACLs expose privileges only to `postgres` and `service_role`; no direct `anon` or `authenticated` table privileges are present.
+- The RPC is `SECURITY DEFINER`, has an empty `search_path`, and its EXECUTE ACL contains only `postgres` and `service_role`; no `anon`, `authenticated` or PUBLIC execution grant exists.
+- The table currently has one generic `nexo_diagnostic_audit_trigger` AFTER INSERT/UPDATE/DELETE. Its audit function records column names/operation for authenticated actors and deliberately returns without writing a user-attributed audit row when `auth.uid()` is NULL, as is the case for service-role/background writes. This is a later diagnostics overlay, not evidence that it belonged to the original registration table creation.
+
+The saved function body itself validates non-null/maximum-length email, mobile and IP-hash values; enforces 12 requests per IP hash per minute; checks email in `auth.users`; and checks mobile in both Auth metadata and `member_private`. The live definition matches the saved artifact exactly after newline normalization.
+
+**What remains unrecovered:** the original SQL migration or deployment artifact that created the table/function, its exact historical version/name, the source sequence in which RLS/grants were configured, and any other DDL/data side effects from that deployment. The saved artifact is a definition export, not the original migration file. This is partial source recovery only; do not invent a migration timestamp, add it to `supabase/migrations`, or replay/apply reconstructed SQL before the complete migration-history and local replay gates are cleared.
 - **Cleanup gap (read-only recheck, 8 December 2026):** No registration-specific `cron.job` entry exists. `public.nexo_registration_check_limits` currently contains 2 rows; both are older than seven days and both windows expired more than one minute ago (oldest `2026-11-28 09:18:15.003261+00`, newest `2026-11-28 10:40:36.876669+00`). The table has only its `ip_hash` primary-key index. Each new IP hash can add another row; stale rows are not globally deleted by the RPC. Add a bounded retention cleanup only through a reviewed migration after migration history is reconciled; do not manually delete production rows as part of this audit.
 
 ## Push worker deployment drift
