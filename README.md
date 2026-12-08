@@ -2,6 +2,8 @@
 
 **Single source of truth for product scope, approved UI/UX specification, architecture, seven-milestone roadmap, implementation status and owner-gated engineering continuation.**
 
+- Groups search improvement (8 December 2026): added local, membership-scoped search over loaded joined groups by title and description. Search is available in both adaptive wide and compact group list panes, leaves invitations unchanged, shows filtered counts in the wide pane and reports a distinct no-match state. Added two Compose test cases. Global search across people/posts/groups/Pages/Marketplace/hashtags remains incomplete.
+
 - Search entry-point UX (8 December 2026): the top-bar Search action now opens Discover and focuses the member-search field through a one-shot FocusRequester handoff. Reuses `nexo_discover_members`, preserving existing server privacy filters, result paging and retry behavior; a Compose regression test asserts focus handoff. This does not claim cross-entity post/group/Page/Marketplace/hashtag search.
 
 - Shared icon-action migration (8 December 2026): migrated standard toolbar, refresh, notification, delete/leave, story navigation, media viewer, album, and Chat actions to `NexoIconActionButton`. The component now also supports accessible in-place loading (disabled duplicate taps, loading state description and progress indicator), used by Chat search, attachment upload and send actions. Special sticker/audio/video playback controls remain specialized. Added a Compose assertion for loading semantics.
@@ -1046,6 +1048,7 @@ The following task-level checklists are retained from the previous master plan t
 - [x] Implement privacy settings, custom friend audiences, block/restrict lists and read receipt privacy.
 - [x] Implement diagnostics, app update checks and publication workflow.
 - [ ] Build unified global search across people, posts, groups, Pages, Marketplace and hashtags with indexed, paginated results.
+  - [x] Add local search over the current member's already-loaded joined groups by group name or description, in both wide and compact layouts, with a distinct no-match state. This does not search groups the member has not joined and does not complete global search.
 - [x] Route the top-bar Search action to Discover and focus the existing authenticated member-search field automatically; clear the one-shot focus request after use and preserve Discover's existing privacy-filtered results, paging and retry behavior. This is the first search destination only; the full people/posts/groups/Pages/Marketplace/hashtag index remains incomplete.
 - [ ] Add Saved/Bookmarks collections and Memories/on-this-day with hide controls and secure sharing.
 - [ ] Complete notification routing for every new feature, grouping/deduplication, quiet hours, delivery diagnostics and token cleanup.
