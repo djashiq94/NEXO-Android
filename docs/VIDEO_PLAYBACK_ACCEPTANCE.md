@@ -40,7 +40,7 @@ The owner reported a successful Codespaces build on source commit `15c60783f4338
 
 ## Build and automated verification
 
-- [ ] Run `bash ci/build-apk-codespaces.sh` on the latest main and confirm both the JVM test phase and `:app:assembleDebug` pass.
+- [x] Run `bash ci/build-apk-codespaces.sh` on current `main` commit `6229b47164a87c972698f0f35039a75f82158e6f`; pinned Deno 2.9.8 passed 24/24, JVM tests passed 207/207, and `:app:assembleDebug` plus four-ABI update publication succeeded. This does not replace the Compose/emulator or physical-device checks below.
 - [ ] Run the Compose UI suite on an emulator/device and confirm the video viewer/player surfaces render first frames rather than only displaying placeholders.
 - [ ] Test authorized remote signed URLs and local Photo Picker content URIs on physical devices; confirm the poster extraction fallback never blocks playback.
 - [ ] Verify no regression in video upload, Story trimming/cropping/effects, Reel publishing, private Storage policy enforcement or signed URL expiry.
