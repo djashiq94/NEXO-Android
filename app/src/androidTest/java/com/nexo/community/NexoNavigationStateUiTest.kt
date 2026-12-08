@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,12 +51,12 @@ class NexoNavigationStateUiTest {
     }
 
     @Test
-    fun eachPrimaryDestinationHasStableUserFacingLabel() {
-        assert(NexoTab.Home.label == "Home")
-        assert(NexoTab.Friends.label == "Friends")
-        assert(NexoTab.Videos.label == "Reels")
-        assert(NexoTab.Groups.label == "Groups")
-        assert(NexoTab.Profile.label == "Profile")
-        assert(NexoTab.Messages.label == "Messages")
+    fun primaryDestinationLabelsRemainStable() {
+        assertEquals("Home", NexoTab.Home.label)
+        assertEquals("Friends", NexoTab.Friends.label)
+        assertEquals("Reels", NexoTab.Videos.label)
+        assertEquals("Groups", NexoTab.Groups.label)
+        assertEquals("Profile", NexoTab.Profile.label)
+        assertEquals("Messages", NexoTab.Messages.label)
     }
 }
