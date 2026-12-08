@@ -3630,7 +3630,7 @@ fun ChatScreen(
                     )
                 } else {
                     Icon(
-                        Icons.Default.Send,
+                        Icons.AutoMirrored.Filled.Send,
                         contentDescription = "Send message",
                         tint = MaterialTheme.colorScheme.primary
                     )
