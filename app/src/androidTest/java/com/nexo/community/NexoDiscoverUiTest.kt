@@ -94,7 +94,7 @@ class NexoDiscoverUiTest {
 
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("discover-member-search").performTextInput("Amina")
-        composeRule.onNodeWithText("Search Members").performClick()
+        composeRule.onNodeWithText("Search People").performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("discover-member-results").performScrollToIndex(20)
@@ -135,7 +135,7 @@ class NexoDiscoverUiTest {
 
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("discover-member-search").performTextInput("Amina")
-        composeRule.onNodeWithText("Search Members").performClick()
+        composeRule.onNodeWithText("Search People").performClick()
         composeRule.waitForIdle()
         assertEquals(listOf("Amina" to 0), requestedPages)
 
@@ -149,7 +149,7 @@ class NexoDiscoverUiTest {
         composeRule.onNodeWithTag("discover-member-results").performScrollToIndex(19)
         composeRule.onNodeWithText("Load more").assertDoesNotExist()
 
-        composeRule.onNodeWithText("Search Members").performClick()
+        composeRule.onNodeWithText("Search People").performClick()
         composeRule.waitForIdle()
 
         assertEquals(
@@ -290,7 +290,7 @@ class NexoDiscoverUiTest {
 
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("discover-member-search").performTextInput("community")
-        composeRule.onNodeWithText("Search Members").performClick()
+        composeRule.onNodeWithText("Search People").performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("Temporary discover search failure").assertIsDisplayed()
