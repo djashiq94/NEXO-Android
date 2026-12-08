@@ -58,7 +58,7 @@ SYSTEM_IMAGE="system-images;android-$API_LEVEL;google_apis;$SYSTEM_IMAGE_ABI"
 # connected target(s); this path creates a disposable AVD only when none exist.
 mkdir -p "$HOME/.android"
 if ! "$ADB" devices | awk 'NR > 1 && $2 == "device" { found = 1 } END { exit(found ? 0 : 1) }'; then
-  echo "Installing Android emulator and API $API_LEVEL Google APIs system image..."
+  echo "Installing Android platform tools and API $API_LEVEL Google APIs system image..."
   set +o pipefail
   yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null
   set -o pipefail
@@ -92,6 +92,11 @@ if ! "$ADB" devices | awk 'NR > 1 && $2 == "device" { found = 1 } END { exit(fou
     fi
     rm -rf "$ANDROID_HOME/emulator"
     mv "$TEMP_EMULATOR_DIR/unpacked/emulator" "$ANDROID_HOME/emulator"
+    ACTUAL_EMULATOR_VERSION="$(awk -F= '$1 == "Pkg.Revision" { gsub(/[[:space:]]/, "", $2); print $2; exit }' "$ANDROID_HOME/emulator/source.properties")"
+    if [[ "$ACTUAL_EMULATOR_VERSION" != "$PINNED_EMULATOR_VERSION" ]]; then
+      echo "Pinned emulator version check failed: expected $PINNED_EMULATOR_VERSION, found $ACTUAL_EMULATOR_VERSION." >&2
+      exit 1
+    fi
     echo "Installed checksum-verified Android Emulator $PINNED_EMULATOR_VERSION."
     rm -rf "$TEMP_EMULATOR_DIR"
     trap - EXIT
@@ -100,8 +105,8 @@ if ! "$ADB" devices | awk 'NR > 1 && $2 == "device" { found = 1 } END { exit(fou
   fi
 
 
-  # Select the headless binary only after sdkmanager has installed the package.
-  # Recent emulator builds provide a separate binary without X11/audio UI deps.
+  # Select the headless binary when the pinned emulator archive provides it.
+  # The dedicated binary avoids X11/audio UI dependencies.
   if [[ -x "$ANDROID_HOME/emulator/emulator-headless" ]]; then
     EMULATOR="$ANDROID_HOME/emulator/emulator-headless"
     NO_WINDOW_ARGS=()
@@ -143,7 +148,7 @@ if ! "$ADB" devices | awk 'NR > 1 && $2 == "device" { found = 1 } END { exit(fou
       exit 1
     fi
   else
-    echo "Android Emulator package was installed, but no emulator executable was found." >&2
+    echo "Pinned Android Emulator archive was installed, but no emulator executable was found." >&2
     exit 1
   fi
 
