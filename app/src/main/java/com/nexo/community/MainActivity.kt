@@ -238,7 +238,7 @@ class MainActivity : AppCompatActivity() {
 
 private enum class Tab(val label: String) {
     Home("Home"),
-    Videos("Videos"),
+    Videos("Reels"),
     Discover("Discover"),
     Friends("Friends"),
     Messages("Messages"),
