@@ -2855,3 +2855,10 @@ No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest 
 - This demonstrates that the mismatch cannot be treated as a single timestamp offset. The pairwise count is an order comparison metric, not a count of failed migrations or proof of a specific schema defect. Duplicate-prefix tie-breaking is analytical only and does not establish historical deployment order.
 - Added `docs/MIGRATION_ORDER_RECONCILIATION.md` (commit `efcd545257180646a6b723584822da2ba8644dc5`) with the counts, exact duplicate groups, representative reversals and safe recovery requirements. README summary updated in the follow-up documentation commit.
 - No migration file was renamed or rewritten; no migration ledger row, production object, user data, Edge Function or project setting was changed; no migration was applied. Recovery still requires trusted original CLI/deployment artifacts or backups, followed by ordered replay and security/integration testing in a disposable non-production project.
+
+
+## 8 December 2026 — Migration ordering guidance and test-environment inventory
+
+- Cross-checked the filename collisions and sequence reversals against current official Supabase guidance. Supabase states that migrations apply sequentially, migration files should have unique timestamps, timestamp conflicts are a migration-order problem, and later dependent migrations need later timestamps. Added the official reference to `docs/MIGRATION_ORDER_RECONCILIATION.md`. This corroborates the replay blocker but does not justify blindly renaming historical files or resetting production.
+- Queried the connected Supabase account's project inventory and development-branch list. Only the `NEXO` project (`ruerfdxpbywfyqtgzopi`) is exposed, and it has zero development branches. This confirms that the connected tools currently expose no isolated non-production project/branch for destructive two-account or migration integration tests; it does not establish whether an unrelated external project exists.
+- No project or branch was created, no paid capacity was enabled, and no production or migration state was changed.
