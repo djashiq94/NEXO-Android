@@ -219,13 +219,24 @@ fun LiveFeedScreen(
                     hasMorePosts = page.hasMore && page.nextCursor != null
                     error = null
                 } else {
-                    error = result.exceptionOrNull()?.message ?: "Unable to load the feed."
+                    val failure = result.exceptionOrNull()
+                    NexoDiagnostics.record(
+                        "feed_load_failed",
+                        "scope=$requestedScope; refresh=$refresh",
+                        failure
+                    )
+                    error = failure?.message ?: "Unable to load the feed."
                 }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (exception: Exception) {
             if (requestToken == feedRequestToken && requestedScope == feedScope) {
+                NexoDiagnostics.record(
+                    "feed_load_failed",
+                    "scope=$requestedScope; refresh=$refresh",
+                    exception
+                )
                 error = exception.message?.takeIf { it.isNotBlank() }
                     ?: "Unable to load the feed. Please try again."
             }
@@ -543,6 +554,11 @@ fun LiveFeedScreen(
                                     } catch (cancelled: CancellationException) {
                                         throw cancelled
                                     } catch (e: Exception) {
+                                        NexoDiagnostics.record(
+                                            "post_publish_failed",
+                                            "media_count=\${mediaToUpload.size}; background_selected=\${selectedBackground != null}",
+                                            e
+                                        )
                                         error = e.message ?: "Your post could not be published."
                                     } finally {
                                         posting = false
