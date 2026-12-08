@@ -3163,3 +3163,9 @@ This is owner-provided terminal evidence; the connected assistant session did no
 
 - Refined the pinned test helper to run `emulator -accel-check`, report whether KVM is usable, and launch with `-accel auto`. This prefers hardware acceleration when exposed by Codespaces while preserving the TCG fallback supported by pinned Emulator 37.2.13 when KVM is unavailable.
 - This avoids forcing software CPU emulation on a host that might expose KVM. It remains a tooling-only update; no emulator boot or Compose test execution is claimed.
+
+## 8 December 2026 — Correct no-KVM emulator acceleration mode
+
+- Owner-provided run on Emulator 37.2.13 showed `-accel-check` reporting `/dev/kvm is not found`, followed by `-accel auto` exiting with `x86_64 emulation currently requires hardware acceleration`. This is expected for `auto` when no KVM hypervisor exists; it did not test the documented software CPU mode.
+- Updated the helper to select `-accel auto` only when `-accel-check` succeeds. When KVM is unavailable, it now selects `-accel off` and retains `ANDROID_I_WANT_MY_TCG=yes`, as required by the Android Emulator command-line documentation. This is the specific no-KVM Codespaces configuration that the next run will test.
+- Source reference: https://developer.android.com/studio/run/emulator-commandline (the `-accel off` mode requires `ANDROID_I_WANT_MY_TCG=yes`). No emulator boot or Compose instrumentation pass is claimed yet.
