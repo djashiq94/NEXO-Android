@@ -67,3 +67,7 @@ The current `main` source was inspected without sending a test report:
 - The event is a non-fatal `IllegalStateException` with a fixed, non-identifying message.
 - Temporary custom keys identify the test report, build type and app version; they are cleared immediately after queuing so later real crash reports are not labelled as verification tests.
 - The feature does not alter Crashlytics collection settings or add Firebase Analytics.
+
+## Latest build baseline — 8 December 2026
+
+The owner reported a successful current-main Codespaces build on source `6229b47164a87c972698f0f35039a75f82158e6f`, app version `0.2.3+cs.6229b471`. Gradle executed the Crashlytics mapping/version-control injection tasks, the Android JVM suite passed 207/207, and the debug universal/four-ABI APKs were assembled and published. This confirms build-time plugin/resource wiring on that source snapshot; it does **not** confirm that the debug verification report was uploaded to Firebase. The matching non-fatal issue must still be observed in Firebase project `nexo-community-e94ab` after installing the build, tapping the verification action and relaunching online.
