@@ -211,3 +211,6 @@ bash ci/run-compose-ui-tests-codespaces.sh
 No boot or Compose instrumentation pass has yet been recorded for the latest helper revision. The script still uses the x86_64 host check, API 35 AVD, TCG/software CPU mode and 900-second boot timeout.
 
 Official references: https://developer.android.com/studio/releases/emulator and https://chromium.googlesource.com/chromium/src/+/HEAD/docs/android_emulator.md.
+
+
+The helper selects launch flags by executable: `emulator-headless` is inherently headless and does not receive `-no-window`; the standard `emulator` fallback receives `-no-window`. This adjustment is in commit `3396523ac944231001b0dd50923815ea8e63acef` and still needs a Codespaces boot/test run.
