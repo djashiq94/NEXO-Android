@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -799,7 +800,8 @@ fun NexoIconActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    tint: Color = MaterialTheme.colorScheme.onSurface
+    tint: Color = MaterialTheme.colorScheme.onSurface,
+    badgeLabel: String? = null
 ) {
     require(contentDescription.isNotBlank()) {
         "Icon actions must include an accessibility description."
@@ -809,11 +811,18 @@ fun NexoIconActionButton(
         modifier = modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
         enabled = enabled
     ) {
-        Icon(
-            imageVector = image,
-            contentDescription = contentDescription,
-            tint = tint
-        )
+        Box {
+            Icon(
+                imageVector = image,
+                contentDescription = contentDescription,
+                tint = tint
+            )
+            badgeLabel?.takeIf { it.isNotBlank() }?.let { label ->
+                Badge(modifier = Modifier.align(Alignment.TopEnd)) {
+                    Text(label)
+                }
+            }
+        }
     }
 }
 
