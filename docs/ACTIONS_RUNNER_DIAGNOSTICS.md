@@ -132,3 +132,11 @@ The GitHub Actions job endpoint was queried separately for all five runs. Each h
 This repeated evidence confirms that these five failures are upstream of the repository workflow. Do not interpret them as source-code, Deno or Gradle failures, and do not change application code to address this runner-startup symptom. The Codespaces path remains the available build/test path; the latest successful Codespaces build is still the earlier source snapshot documented in `docs/CODESPACES_BUILD.md`.
 
 **No rerun was triggered:** repeating a run with the same zero-runner condition would not produce useful code-test evidence. No paid runner capacity, billing setting, repository permission, migration, production function or APK publication was changed.
+
+
+## 8 December 2026 — Discover change push runs #1845 and #100
+
+- The Discover pagination commits triggered APK workflow Build #1845 / run `48034525095` and Compose workflow run #100 / run `48034525176`.
+- Their jobs were `build` (job `147367767246`) and `Compose instrumentation (KVM)` (job `147367768300`). Both jobs completed as failures with `steps=null`; a separate job-step lookup returned `steps=[]` for each.
+- The job log endpoint returned `BlobNotFound`, so no runner annotation or initialization diagnostic was available. Neither run reached checkout, Gradle, JVM tests, Android compilation, emulator startup or Compose test methods.
+- These runs therefore provide no build/test result for the Discover changes. Do not treat the failed job state as evidence of a Kotlin or Compose source failure. The owner Codespaces build remains required for source compilation and APK verification.
