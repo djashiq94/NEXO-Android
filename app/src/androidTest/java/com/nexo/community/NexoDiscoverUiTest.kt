@@ -65,6 +65,49 @@ class NexoDiscoverUiTest {
     }
 
     @Test
+    fun loadMoreUsesTheOriginalQueryAndNextServerOffset() {
+        val requestedPages = mutableListOf<Pair<String, Int>>()
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                DiscoverScreen(
+                    loadIncomingRequestsPage = { emptyList() },
+                    searchMembersPage = { query, _, offset ->
+                        requestedPages += query to offset
+                        val count = if (offset == 0) 20 else 1
+                        NexoDiscoverResult(
+                            success = true,
+                            members = (0 until count).map { index ->
+                                val memberNumber = offset + index
+                                NexoDiscoverMember(
+                                    userId = "member-$memberNumber",
+                                    memberId = memberNumber.toLong(),
+                                    firstName = "Member",
+                                    lastName = memberNumber.toString()
+                                )
+                            }
+                        )
+                    }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("discover-member-search").performTextInput("Amina")
+        composeRule.onNodeWithText("Search Members").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("discover-member-results").performScrollToIndex(20)
+        composeRule.onNodeWithText("Load more").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(
+            listOf("Amina" to 0, "Amina" to 20),
+            requestedPages
+        )
+    }
+
+    @Test
     fun editingSearchQueryHidesOldPaginationAndNextSearchStartsAtZero() {
         val requestedPages = mutableListOf<Pair<String, Int>>()
 
