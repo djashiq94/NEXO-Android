@@ -2870,3 +2870,11 @@ No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest 
 - A local Node 22 harness using a source-equivalent copy of the helper logic passed 19/19 vectors (7 valid and 12 invalid). This is supplemental algorithm-level evidence only; the actual Deno test suite and deployed Edge Function behavior remain unverified.
 - Updated `docs/EDGE_FUNCTION_SOURCE_AUDIT.md` and README to reflect seven test groups and the latest harness result. Source commit: `0f433f89c760e135edb4f5b852534f4bf4a2a960`.
 - No runtime function was deployed, no production setting or data changed, and no migration was applied.
+
+
+## 8 December 2026 — Build #1713 runner allocation recheck
+
+- Current registration IP regression-test commit `0f433f89c760e135edb4f5b852534f4bf4a2a960` triggered Build #1713 / run `47980094664`.
+- The build job `147187022475` returned `steps=[]`. No checkout, Deno, SQL, Gradle/JVM, Android compilation, emulator or APK task ran.
+- Updated `docs/ACTIONS_RUNNER_DIAGNOSTICS.md` and README with the precise failure evidence. This is another pre-step runner failure, not a test result or source-build diagnosis.
+- No retry, paid runner configuration, production migration, function deployment or APK publication was initiated.
