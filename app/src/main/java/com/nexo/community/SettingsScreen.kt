@@ -436,9 +436,12 @@ fun SettingsScreen(
                                 if (account.slotId != NexoSupabase.activeAccountSlotId()) {
                                     NexoTextButton(onClick = { onSwitchAccount(account.slotId) }) { Text("Switch") }
                                 }
-                                IconButton(onClick = { accountToRemove = account }) {
-                                    Icon(Icons.Default.DeleteOutline, contentDescription = "Remove saved account", tint = MaterialTheme.colorScheme.error)
-                                }
+                                NexoIconActionButton(
+                                    image = Icons.Default.DeleteOutline,
+                                    contentDescription = "Remove saved account",
+                                    onClick = { accountToRemove = account },
+                                    tint = MaterialTheme.colorScheme.error
+                                )
                             }
                         }
                     }
