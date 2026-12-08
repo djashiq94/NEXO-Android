@@ -3203,3 +3203,13 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Changed only the visible label on `Tab.Videos` to `Reels`. The internal enum route remains `Tab.Videos`, the destination screen is unchanged, and generic video-media terminology elsewhere is preserved.
 - Updated the README feature comparison/roadmap and the two-account and Home/Profile acceptance checklists to use the user-facing Reels label.
 - Source commit: `e3145ce8038da7f2623e797827e34ee8dee045ae`. This is a navigation-copy consistency change; runtime navigation acceptance remains pending a working Compose test runner/device.
+
+## 8 December 2026 — Adaptive two-pane Messages source implementation
+
+- Added `NexoAdaptiveMessagesLayout.kt` with a wide split layout (42% inbox / 58% conversation) and a compact single-surface path. The center gutter uses the hinge-aware gap supplied by existing foldable support.
+- Integrated it into `MainActivity`. The split activates only on the Messages tab at the tested 840dp default breakpoint, or 560dp for a separating book fold. The same `MessagesScreen` content lambda stays mounted in the left pane as a chat opens, preserving inbox state and its existing Realtime subscription; the right pane shows `ChatScreen` or an empty selection prompt.
+- Extracted the existing Messages inbox and selected Chat callbacks without changing their RPCs or destination resolution. Notification and call-history conversation IDs still flow through `MessagesScreen`'s privacy-filtered, paginated inbox resolver. Chat opened from other tabs (Friends, Groups, Channels or member profile) remains on the existing full-screen path. Compact phone navigation remains full-screen.
+- Added `NexoAdaptiveMessagesLayoutUiTest` with four Compose cases: wide selected conversation, wide empty selection, compact selected conversation and compact inbox. Removed an invalid top-level assertion import from the test source; member assertion calls remain.
+- Source commits: layout helper `4d60d4534aed4ca40dee3d7a6f0a88dfec574511`; layout import cleanup `89b756bc3c68acb8e8c34f02a6bac18562e6d64f`; MainActivity integration `393d7371963c47a08da5ac2c56387df67ce8faef`; UI test `18b5615c74f9c097f60fd660bc734c1426357c3d`; test import correction `3709875fe0a403f8f747ad0539b3c0bc445079c7`.
+- Updated the manual two-account acceptance checklist to include wide tablet/foldable split and phone Back behavior. No Supabase schema, migration, RPC, Edge Function, or production data changed.
+- **Verification boundary:** these changes have not been compiled or executed by Gradle since the Actions runner allocation failure. Four Compose tests are source-present only; no runtime pass is claimed. Keep device visual/accessibility acceptance unchecked.
