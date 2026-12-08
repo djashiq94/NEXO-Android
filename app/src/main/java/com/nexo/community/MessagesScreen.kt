@@ -343,18 +343,18 @@ fun MessagesScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            IconButton(
+            NexoIconActionButton(
+                image = Icons.Default.Call,
+                contentDescription = "Call history",
                 onClick = { showCallHistory = true },
                 enabled = !callHistoryLoading
-            ) {
-                Icon(Icons.Default.Call, contentDescription = "Call history")
-            }
-            IconButton(
+            )
+            NexoIconActionButton(
+                image = Icons.Default.Refresh,
+                contentDescription = "Refresh inbox",
                 onClick = { scope.launch { refreshInbox() } },
                 enabled = !isLoading && !isLoadingMore
-            ) {
-                Icon(Icons.Default.Refresh, contentDescription = "Refresh inbox")
-            }
+            )
         }
 
         Row(
@@ -696,12 +696,12 @@ fun MessagesScreen(
                             }
                         }
                         Box {
-                            IconButton(
+                            NexoIconActionButton(
+                                image = Icons.Default.MoreVert,
+                                contentDescription = "Conversation options",
                                 onClick = { menuExpanded = true },
                                 enabled = !isUpdating
-                            ) {
-                                Icon(Icons.Default.MoreVert, contentDescription = "Conversation options")
-                            }
+                            )
                             DropdownMenu(
                                 expanded = menuExpanded,
                                 onDismissRequest = { menuExpanded = false }
