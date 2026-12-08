@@ -763,9 +763,19 @@ fun NexoAvatar(
         if (imageUrl.isNullOrBlank()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 if (fallbackIcon != null) {
-                    Icon(fallbackIcon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(
+                        fallbackIcon,
+                        contentDescription = contentDescription ?: displayName,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 } else {
-                    Text(initials, style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        initials,
+                        modifier = Modifier.semantics {
+                            this.contentDescription = contentDescription ?: displayName
+                        },
+                        style = MaterialTheme.typography.labelLarge
+                    )
                 }
             }
         } else {
@@ -776,12 +786,24 @@ fun NexoAvatar(
                 contentScale = ContentScale.Crop,
                 loading = {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(initials, style = MaterialTheme.typography.labelLarge)
+                        Text(
+                        initials,
+                        modifier = Modifier.semantics {
+                            this.contentDescription = contentDescription ?: displayName
+                        },
+                        style = MaterialTheme.typography.labelLarge
+                    )
                     }
                 },
                 error = {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(initials, style = MaterialTheme.typography.labelLarge)
+                        Text(
+                        initials,
+                        modifier = Modifier.semantics {
+                            this.contentDescription = contentDescription ?: displayName
+                        },
+                        style = MaterialTheme.typography.labelLarge
+                    )
                     }
                 }
             )
