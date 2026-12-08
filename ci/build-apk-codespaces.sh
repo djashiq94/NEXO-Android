@@ -10,9 +10,6 @@ echo "Checking the migration filename baseline..."
 bash "$ROOT_DIR/ci/test-migration-filenames.sh"
 bash "$ROOT_DIR/ci/check-migration-filenames.sh"
 
-echo "Running pure Edge Function and security Deno tests..."
-bash "$ROOT_DIR/ci/test-deno-codespaces.sh"
-
 # Verify the checked-in Gradle Wrapper JAR before executing repository build logic.
 GRADLE_WRAPPER_JAR="$ROOT_DIR/gradle/wrapper/gradle-wrapper.jar"
 GRADLE_WRAPPER_JAR_SHA256="497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7"
@@ -59,6 +56,9 @@ for command_name in curl python3 keytool base64 sha256sum; do
     exit 1
   }
 done
+
+echo "Running pure Edge Function and security Deno tests..."
+bash "$ROOT_DIR/ci/test-deno-codespaces.sh"
 
 # Some slim Codespaces images ship /usr/bin/python3 without its standard
 # library package. Fail early and repair the distro package before any JSON
