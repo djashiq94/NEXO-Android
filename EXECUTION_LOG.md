@@ -2992,3 +2992,10 @@ No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest 
 - Checked the checked-in Deno runner source with `bash -n` using a temporary mirror of its full current contents; Bash syntax validation passed.
 - The Codespaces builder now also runs `bash -n ci/test-deno-codespaces.sh` before invoking the helper. The current assistant execution container has no Deno binary installed, so the actual 24 Deno test cases were not run here and remain pending the next Codespaces build.
 - Updated README (commit `87afdb83424770ad1fa425cb73d20c0e848785dd`) and `docs/CODESPACES_BUILD.md` (commit `9cd160b2dc6828e482e8032e0d89c0745c6d10f4`). No Deno runtime was installed in the assistant environment and no production/DB actions occurred.
+
+
+## 8 December 2026 — Split pure Deno and SQL acceptance gates
+
+- Split the Milestone 0 checklist entry for “Deno Edge Function and SQL security tests” into two independent gates: current-main pure Deno unit/security guard execution (24 tests), and SQL/live security/social integration execution against an isolated non-production project with dedicated accounts.
+- This avoids treating a passing local Deno parser/payload/security-guard suite as proof of database authorization, migration replay or two-account integration acceptance.
+- README update: `a069b71092651b3ec7a9fc6dd1c34ef4db6a96d1`. Both new gates remain unchecked until their respective execution evidence exists.
