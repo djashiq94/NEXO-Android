@@ -350,8 +350,9 @@ fun FriendsScreen(
                 elevation = NexoElevation.flat
             ) {
                 Column(Modifier.padding(NexoSpacing.sm)) {
-                    Text(
-                        errorMessage ?: "",
+                    NexoInlineError(
+                        errorMessage.orEmpty(),
+                        modifier = Modifier.fillMaxWidth(),
                         color = MaterialTheme.colorScheme.onErrorContainer
                     )
 
