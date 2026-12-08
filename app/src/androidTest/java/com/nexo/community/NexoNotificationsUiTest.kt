@@ -1,6 +1,9 @@
 package com.nexo.community
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -30,6 +33,39 @@ class NexoNotificationsUiTest {
         lastEventAt = "2026-12-05T10:00:00Z",
         readAt = readAt
     )
+
+    @Test
+    fun notificationRowAnnouncesReadStateToAccessibility() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NotificationsScreen(
+                    onOpenNotification = {},
+                    currentUserId = "test-user",
+                    enableRealtime = false,
+                    loadNotificationsPage = { _, _, _, _ ->
+                        NexoNotificationResult(
+                            success = true,
+                            data = listOf(
+                                notification("unread-1", "Unread update"),
+                                notification("read-1", "Read update", readAt = "2026-12-05T11:00:00Z")
+                            )
+                        )
+                    },
+                    loadUnreadCountPage = {
+                        NexoNotificationResult(success = true, data = 1L)
+                    }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Unread update").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Unread notification")
+        )
+        composeRule.onNodeWithText("Read update").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Read notification")
+        )
+    }
 
     @Test
     fun initialNotificationLoadFailureCanBeRetried() {
