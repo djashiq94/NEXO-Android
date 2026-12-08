@@ -1199,160 +1199,24 @@ fun OtherUserProfileScreen(
 
 
     if (showMemberFriendsDialog) {
-        val memberName = listOfNotNull(
-            profile?.firstName?.takeIf { it.isNotBlank() },
-            profile?.lastName?.takeIf { it.isNotBlank() }
-        ).joinToString(" ").ifBlank {
-            profile?.username ?: "Member"
-        }
-        val relationshipLabel = when (memberRelationshipListType) {
-            "followers" -> "followers"
-            "following" -> "following"
-            else -> "friends"
-        }
-        val visibleMemberFriends = filterNexoFriends(memberFriends, memberFriendsSearchQuery)
-
-        AlertDialog(
-            onDismissRequest = { showMemberFriendsDialog = false },
-            title = { Text("$memberName's $relationshipLabel") },
-            text = {
-                Column {
-                    if (memberFriends.isNotEmpty()) {
-                        OutlinedTextField(
-                            value = memberFriendsSearchQuery,
-                            onValueChange = { memberFriendsSearchQuery = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            label = { Text("Search $relationshipLabel") },
-                            placeholder = { Text("Name, username, city or hometown") },
-                            supportingText = {
-                                Text(
-                                    if (memberFriendsHasMore) {
-                                        "Load more to search additional pages."
-                                    } else {
-                                        "Search all members currently loaded."
-                                    }
-                                )
-                            }
-                        )
-                        Spacer(Modifier.height(NexoSpacing.xs))
-                    }
-
-                    when {
-                        memberFriendsLoading && memberFriends.isEmpty() -> {
-                            NexoLoadingState(
-                                message = "Loading member list…",
-                                modifier = Modifier.height(120.dp)
-                            )
-                        }
-
-                        memberFriendsError != null && memberFriends.isEmpty() -> {
-                            NexoErrorState(
-                                message = memberFriendsError ?: "Unable to load this member's list.",
-                                onRetry = {
-                                    loadMemberFriends(
-                                        refresh = true,
-                                        listType = memberRelationshipListType
-                                    )
-                                }
-                            )
-                        }
-
-                        memberFriends.isEmpty() -> {
-                            Text("No $relationshipLabel to show.")
-                        }
-
-                        else -> {
-                            LazyColumn(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(max = 380.dp)
-                            ) {
-                                if (visibleMemberFriends.isEmpty() && memberFriendsSearchQuery.isNotBlank()) {
-                                    item(key = "member-relationship-search-empty") {
-                                        NexoEmptyState(
-                                            title = "No loaded $relationshipLabel match",
-                                            message = if (memberFriendsHasMore) {
-                                                "Load more to search the next page, or try another name."
-                                            } else {
-                                                "Try another name, username, city or hometown."
-                                            }
-                                        )
-                                    }
-                                }
-
-                                items(
-                                    items = visibleMemberFriends,
-                                    key = { it.userId }
-                                ) { friend ->
-                                    val friendName = listOfNotNull(
-                                        friend.firstName?.takeIf { it.isNotBlank() },
-                                        friend.lastName?.takeIf { it.isNotBlank() }
-                                    ).joinToString(" ").ifBlank {
-                                        friend.username ?: "NEXO Member"
-                                    }
-
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 9.dp)
-                                    ) {
-                                        Text(
-                                            friendName,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                        friend.username?.takeIf { it.isNotBlank() }?.let {
-                                            Text(
-                                                "@$it",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                    NexoDivider()
-                                }
-
-                                if (memberFriendsHasMore) {
-                                    item {
-                                        NexoTextButton(
-                                            onClick = { loadMemberFriends(refresh = false) },
-                                            enabled = !memberFriendsLoadingMore,
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            if (memberFriendsLoadingMore) {
-                                                NexoInlineProgressIndicator(
-                                                    description = "Loading more $relationshipLabel",
-                                                    size = 18.dp
-                                                )
-                                            } else {
-                                                Text("Load more")
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    if (memberFriendsError != null && memberFriends.isNotEmpty()) {
-                        NexoErrorState(
-                            message = memberFriendsError ?: "Unable to load more members.",
-                            onRetry = {
-                                loadMemberFriends(
-                                    refresh = false,
-                                    listType = memberRelationshipListType
-                                )
-                            }
-                        )
-                    }
-                }
+        NexoMemberRelationshipListDialog(
+            memberName = memberNameForRelationshipDialog(profile),
+            listType = memberRelationshipListType,
+            members = memberFriends,
+            isLoading = memberFriendsLoading,
+            isLoadingMore = memberFriendsLoadingMore,
+            error = memberFriendsError,
+            hasMore = memberFriendsHasMore,
+            searchQuery = memberFriendsSearchQuery,
+            onSearchQueryChange = { memberFriendsSearchQuery = it },
+            onLoadMore = { loadMemberFriends(refresh = false) },
+            onRetry = {
+                loadMemberFriends(
+                    refresh = memberFriends.isEmpty(),
+                    listType = memberRelationshipListType
+                )
             },
-            confirmButton = {
-                NexoTextButton(onClick = { showMemberFriendsDialog = false }) {
-                    Text("Close")
-                }
-            }
+            onDismiss = { showMemberFriendsDialog = false }
         )
     }
 
