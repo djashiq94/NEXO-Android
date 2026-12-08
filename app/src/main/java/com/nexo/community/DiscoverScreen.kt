@@ -353,7 +353,7 @@ fun DiscoverScreen(
         Spacer(modifier = Modifier.height(6.dp))
 
         Text(
-            text = "Find people and connect with your community.",
+            text = if (searchCategory == "people") "Find people and connect with your community." else "Explore public broadcast channels and follow their updates.",
             style = MaterialTheme.typography.bodyMedium
         )
 
