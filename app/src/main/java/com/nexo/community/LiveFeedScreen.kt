@@ -556,7 +556,10 @@ fun LiveFeedScreen(
                                     } catch (e: Exception) {
                                         NexoDiagnostics.record(
                                             "post_publish_failed",
-                                            buildNexoPostPublishFailureDetail(mediaToUpload.size, selectedBackground != null),
+                                            buildNexoPostPublishFailureDetail(
+                                                mediaToUpload.size,
+                                                selectedBackground != null
+                                            ),
                                             e
                                         )
                                         error = e.message ?: "Your post could not be published."
