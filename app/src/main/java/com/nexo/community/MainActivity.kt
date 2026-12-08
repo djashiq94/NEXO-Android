@@ -330,6 +330,7 @@ private fun NexoApp(
     var selected by rememberNexoSelectedTab()
     var notificationUnreadCount by remember { mutableStateOf(0L) }
     var messageUnreadCount by remember { mutableStateOf(0L) }
+    var focusDiscoverSearch by remember { mutableStateOf(false) }
     var conversationToOpenFromNotification by remember { mutableStateOf(notificationConversationId) }
 
     var startupAppUpdate by remember { mutableStateOf<NexoAppUpdateManifest?>(null) }
@@ -1185,6 +1186,7 @@ private fun NexoApp(
                                         "destination=Discover"
                                     )
                                     selected = NexoTab.Discover
+                                    focusDiscoverSearch = true
                                     editingProfile = false
                                     editingPrivacySettings = false
                                     selectedMemberUserId = null
@@ -1367,6 +1369,8 @@ private fun NexoApp(
 
                                 NexoTab.Discover -> {
                                     DiscoverScreen(
+                                        focusSearchInitially = focusDiscoverSearch,
+                                        onSearchFocusHandled = { focusDiscoverSearch = false },
                                         onOpenMemberProfile = { memberUserId ->
                                             selectedMemberUserId = memberUserId
                                         }
