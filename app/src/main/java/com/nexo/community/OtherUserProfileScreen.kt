@@ -761,12 +761,11 @@ fun OtherUserProfileScreen(
                 .padding(horizontal = NexoSpacing.xs, vertical = NexoSpacing.xs),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back"
-                )
-            }
+            NexoIconActionButton(
+                image = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = "Back",
+                onClick = onBack
+            )
 
             Text(
                 "Member Profile",
