@@ -1373,6 +1373,14 @@ private fun NexoApp(
                                         onSearchFocusHandled = { focusDiscoverSearch = false },
                                         onOpenMemberProfile = { memberUserId ->
                                             selectedMemberUserId = memberUserId
+                                        },
+                                        onOpenChannel = { conversationId, channelTitle ->
+                                            selectedConversationId = conversationId
+                                            selectedConversationUserName = channelTitle
+                                            selectedConversationOtherUserId = null
+                                            selectedConversationIsGroup = true
+                                            selectedConversationIsChannel = true
+                                            selected = NexoTab.Messages
                                         }
                                     )
                                 }
