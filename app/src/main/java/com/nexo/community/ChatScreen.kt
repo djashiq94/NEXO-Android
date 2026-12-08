@@ -2567,7 +2567,9 @@ fun ChatScreen(
                     label = { Text("Search messages") },
                     enabled = !isSearching
                 )
-                IconButton(
+                NexoIconActionButton(
+                    image = Icons.Default.Search,
+                    contentDescription = "Run message search",
                     onClick = {
                         scope.launch {
                             isSearching = true
@@ -2588,17 +2590,10 @@ fun ChatScreen(
                             isSearching = false
                         }
                     },
-                    enabled = searchQuery.trim().length >= 2 && !isSearching
-                ) {
-                    if (isSearching) {
-                        NexoInlineProgressIndicator(
-                            description = "Searching messages",
-                            size = 20.dp
-                        )
-                    } else {
-                        Icon(Icons.Default.Search, contentDescription = "Run message search")
-                    }
-                }
+                    enabled = searchQuery.trim().length >= 2 && !isSearching,
+                    loading = isSearching,
+                    loadingDescription = "Searching messages"
+                )
                 NexoIconActionButton(
                     image = Icons.Default.Close,
                     contentDescription = "Close search",
@@ -3291,19 +3286,21 @@ fun ChatScreen(
                     Text("Voice message ready", style = MaterialTheme.typography.bodyMedium)
                     Text(formatVoiceDuration(voiceRecordingElapsedSeconds), style = MaterialTheme.typography.labelSmall)
                 }
-                IconButton(onClick = { discardVoiceRecording() }, enabled = !isSendingVoice) {
-                    Icon(Icons.Default.Delete, contentDescription = "Discard voice message")
-                }
-                IconButton(onClick = { sendVoiceRecording() }, enabled = !isSendingVoice && !isUploadingAttachment) {
-                    if (isSendingVoice) {
-                        NexoInlineProgressIndicator(
-                            description = "Sending voice message",
-                            size = 20.dp
-                        )
-                    } else {
-                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send voice message", tint = MaterialTheme.colorScheme.primary)
-                    }
-                }
+                NexoIconActionButton(
+                    image = Icons.Default.Delete,
+                    contentDescription = "Discard voice message",
+                    onClick = { discardVoiceRecording() },
+                    enabled = !isSendingVoice
+                )
+                NexoIconActionButton(
+                    image = Icons.AutoMirrored.Filled.Send,
+                    contentDescription = "Send voice message",
+                    onClick = { sendVoiceRecording() },
+                    enabled = !isSendingVoice && !isUploadingAttachment,
+                    loading = isSendingVoice,
+                    loadingDescription = "Sending voice message",
+                    tint = MaterialTheme.colorScheme.primary
+                )
             }
         }
 
@@ -3511,7 +3508,9 @@ fun ChatScreen(
                 ),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(
+            NexoIconActionButton(
+                image = Icons.Default.AttachFile,
+                contentDescription = "Attach file",
                 onClick = {
                     if (!isUploadingAttachment && !isSending) {
                         attachmentPicker.launch(
@@ -3523,19 +3522,14 @@ fun ChatScreen(
                         )
                     }
                 },
-                enabled = !isUploadingAttachment && !isSending
-            ) {
-                if (isUploadingAttachment) {
-                    NexoInlineProgressIndicator(
-                        description = "Uploading attachment",
-                        size = 20.dp
-                    )
-                } else {
-                    Icon(Icons.Default.AttachFile, contentDescription = "Attach file")
-                }
-            }
+                enabled = !isUploadingAttachment && !isSending,
+                loading = isUploadingAttachment,
+                loadingDescription = "Uploading attachment"
+            )
 
-            IconButton(
+            NexoIconActionButton(
+                image = if (isRecordingVoice) Icons.Default.Stop else Icons.Default.Mic,
+                contentDescription = if (isRecordingVoice) "Stop voice recording" else "Record voice message",
                 onClick = {
                     if (isRecordingVoice) {
                         stopVoiceRecording()
@@ -3557,14 +3551,9 @@ fun ChatScreen(
                     voiceRecordingFile == null &&
                     !isUploadingAttachment &&
                     !isSending
-                )
-            ) {
-                Icon(
-                    if (isRecordingVoice) Icons.Default.Stop else Icons.Default.Mic,
-                    contentDescription = if (isRecordingVoice) "Stop voice recording" else "Record voice message",
-                    tint = if (isRecordingVoice) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-                )
-            }
+                ),
+                tint = if (isRecordingVoice) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+            )
 
             NexoStickerPickerAction(
                 onClick = { showStickerPicker = true },
@@ -3603,23 +3592,15 @@ fun ChatScreen(
 
             Spacer(Modifier.width(8.dp))
 
-            IconButton(
+            NexoIconActionButton(
+                image = Icons.AutoMirrored.Filled.Send,
+                contentDescription = "Send message",
                 onClick = { sendDraftMessage() },
-                enabled = messageDraft.isNotBlank() && !isSending && !isUploadingAttachment
-            ) {
-                if (isSending) {
-                    NexoInlineProgressIndicator(
-                        description = "Sending message",
-                        size = 22.dp
-                    )
-                } else {
-                    Icon(
-                        Icons.AutoMirrored.Filled.Send,
-                        contentDescription = "Send message",
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
+                enabled = messageDraft.isNotBlank() && !isSending && !isUploadingAttachment,
+                loading = isSending,
+                loadingDescription = "Sending message",
+                tint = MaterialTheme.colorScheme.primary
+            )
         }
     }
 
