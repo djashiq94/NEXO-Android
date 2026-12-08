@@ -2,6 +2,8 @@
 
 **Single source of truth for product scope, approved UI/UX specification, architecture, seven-milestone roadmap, implementation status and owner-gated engineering continuation.**
 
+- Inbox search pagination (8 December 2026): kept the existing local conversation filter while fixing the page boundary. Search now identifies itself as applying to loaded conversations, retains Load more during queries and offers a Load more action from a no-match state when more server pages exist. Three JVM and two Compose test methods added; execution pending.
+
 - Member-profile relationship list search (8 December 2026): reused `filterNexoFriends` in the privacy-filtered Friends/Followers/Following dialog. Search resets when the user switches list type, leaves existing pagination/retry intact, and distinguishes no loaded matches from a genuinely empty list.
 
 - My Friends local search (8 December 2026): added in-memory filtering across the member's already-loaded paginated friend rows and clear empty-state messaging; no new RPC, table, search index or extra account visibility. Added four JVM and three Compose test sources. Your earlier successful build/install confirmation is recorded separately; this latest feature batch still needs its own build.
@@ -1059,6 +1061,7 @@ The following task-level checklists are retained from the previous master plan t
 - [x] Implement privacy settings, custom friend audiences, block/restrict lists and read receipt privacy.
 - [x] Implement diagnostics, app update checks and publication workflow.
 - [ ] Build unified global search across people, posts, groups, Pages, Marketplace and hashtags with indexed, paginated results.
+- [x] Improve the existing inbox-local search: match loaded conversation names, recent message previews and conversation type; keep Load more available while a query is active, and provide a page-aware no-match state so users can continue searching later pages. Three JVM tests and two new Compose UI tests are source-present; run the current-main suites before treating this as verified. This does not complete global cross-entity search.
   - [x] Add local search over the current member's already-loaded joined groups by group name or description, in both wide and compact layouts, with a distinct no-match state. This does not search groups the member has not joined and does not complete global search.
 - [x] Route the top-bar Search action to Discover and focus the existing authenticated member-search field automatically; clear the one-shot focus request after use and preserve Discover's existing privacy-filtered results, paging and retry behavior. This is the first search destination only; the full people/posts/groups/Pages/Marketplace/hashtag index remains incomplete.
 - [x] Support the keyboard Search IME action in the same Discover member-search field and invoke the existing paginated search handler; hide the keyboard after submission. Added a Compose test for the submitted query/result state.
