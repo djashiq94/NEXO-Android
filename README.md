@@ -2214,3 +2214,13 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 - Changed GPU rendering to the current `-gpu software` mode and increased the first-boot timeout default to 900 seconds for the slow TCG path. The script retains `ANDROID_I_WANT_MY_TCG=yes` plus `-accel off`, as required for software CPU emulation on hosts without KVM.
 - Follow-up commit: `559edc24d2c3b7456608eec2a78f5d544b26eb28`. A local shell syntax check passed after these edits; the actual Codespaces emulator boot and UI test run remain unverified.
 - Official references: https://developer.android.com/studio/run/emulator-commandline and https://developer.android.com/studio/run/emulator-acceleration.
+
+
+### 8 December 2026 — Codespaces emulator host-library startup failure and repair
+- Owner-reported run of `bash ci/run-compose-ui-tests-codespaces.sh` installed the Android Emulator and API 35 Google APIs system image successfully, but the emulator process exited before boot. The loader reported `libX11.so.6: cannot open shared object file`. The earlier SDK XML version-4 warnings were non-fatal; package installation reached 100% and completed.
+- Root cause: the helper selected the regular `emulator` executable, which requires a Linux X11 shared library absent from the minimal Java Codespaces container.
+- Updated `ci/run-compose-ui-tests-codespaces.sh` to select `emulator-headless` **after** `sdkmanager` installs the emulator package. Android Emulator release notes document that the Linux headless build removes X11 and PulseAudio dependencies. When an older emulator package has no separate headless executable, the helper checks `ldd`; if `libX11.so.6` is missing it installs Debian package `libx11-6`, then rechecks all unresolved shared libraries and stops with their names if any remain.
+- The helper is opt-in and still uses the disposable API 35 AVD, x86_64 host guard, TCG/software CPU mode, software graphics and 900-second boot timeout. Normal APK builds and production/backend configuration are unchanged.
+- Repair commits: headless/runtime selection `cd34f56073ede49015dc776de0d2dc077493620f`; diagnostic output correction is recorded in the latest helper commit following it. **No emulator boot or Compose test execution pass is yet claimed.**
+- Official reference: https://developer.android.com/studio/releases/emulator (Linux headless runtime dependency notes); headless invocation example: https://chromium.googlesource.com/chromium/src/+/HEAD/docs/android_emulator.md.
+- **Next action:** pull latest `main` and run `bash ci/run-compose-ui-tests-codespaces.sh` again. Compose execution and Milestone 0 remain open; Milestone 1 remains gated.
