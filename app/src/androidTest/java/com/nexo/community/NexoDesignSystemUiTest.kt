@@ -224,6 +224,7 @@ class NexoDesignSystemUiTest {
         }
 
         composeRule.onNodeWithText("AR").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Ashiqur Rahman").assertIsDisplayed()
         composeRule.onNodeWithTag("member-avatar").assertIsDisplayed()
     }
 
