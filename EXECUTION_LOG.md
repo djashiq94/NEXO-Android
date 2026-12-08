@@ -3104,3 +3104,9 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Source commits: headless-selection/runtime fallback `cd34f56073ede49015dc776de0d2dc077493620f`; diagnostic formatting correction is the following helper commit (latest commit recorded on `main`). The regular APK build path, application source and production backend were not changed.
 - **Verification pending:** this is a source fix only. The owner must rerun `bash ci/run-compose-ui-tests-codespaces.sh`; no emulator boot and no Compose test methods are yet confirmed. No database, migration, Edge Function or user data was changed.
 - References: https://developer.android.com/studio/releases/emulator and https://chromium.googlesource.com/chromium/src/+/HEAD/docs/android_emulator.md.
+
+
+## 8 December 2026 — Headless emulator launch flag compatibility
+
+- Made the launch arguments conditional: the dedicated `emulator-headless` executable is invoked without `-no-window`; the standard `emulator` fallback receives `-no-window`. This avoids passing a UI-mode option to a binary whose purpose is to be headless.
+- Commit: `3396523ac944231001b0dd50923815ea8e63acef`. No emulator boot or instrumentation run is claimed for this last source adjustment.
