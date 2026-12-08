@@ -118,3 +118,10 @@ The live cron.job row is not merely configured: the cron.job_run_details snapsho
 This proves the live expiry scheduler is actively executing. It does not prove that any call rows were expired: pg_cron's return_message = '1 row' reports the single scalar function-result row, not the integer value returned by the expiry function. No call/session row contents were queried for this check.
 
 The scheduler's creator remains unknown. The missing live-only migration is temporally adjacent in the ledger, but absent tracked source alone cannot distinguish a migration-created job from a manual dashboard/SQL operation. Keep the scheduler as an unexplained live side effect and preserve the no-baseline/no-replay gate.
+
+
+## GitHub pull-request history check — live-only call migration
+
+A search of all pull requests in the current repository for `call`, `calling`, `RealtimeKit`, `audio video`, `expiry`, `cron`, `provider cleanup`, `missed call` and `nexo_call_lifecycle_reliability` found only PR #2 (“Add app-wide diagnostics and improve call/realtime tracing”) for call/RealtimeKit terms. Its merged diff contains the app-wide diagnostics/audit migration and Android tracing changes, but no `nexo-call-expiry-every-minute` cron definition and no `nexo_call_lifecycle_reliability` source file. No call-expiry/provider-cleanup PR was found in the repository's available PR search results.
+
+This confirms the currently accessible PR record does not recover the missing migration, but does not exclude a manually applied SQL script, a deleted branch/commit outside the PR search index, or a deployment artifact not stored in GitHub. Keep the live-only migration unresolved.
