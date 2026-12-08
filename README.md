@@ -2,6 +2,8 @@
 
 **Single source of truth for product scope, approved UI/UX specification, architecture, seven-milestone roadmap, implementation status and owner-gated engineering continuation.**
 
+- Discover pagination reliability (8 December 2026): result pages remain bound to the query that created them; editing the field now prompts a fresh search and hides the old result set's Load more action. Server offsets advance by fetched row count, while overlapping pages are de-duplicated by user ID to protect stable Compose list keys. Added three JVM de-duplication tests and two Compose pagination/query-reset tests. Source commits: `00333b77bc08aa136edbd007a1ad30664bee7ccc`, `aa9affb25a6f4f5e51df56dcd01b6a0c1187d2b3`, `aa26e682ffee2a295a81822cab47f75ea26b8c04`, `c1fa670aebcd38f99ed595fadc514c407894535f`, `a6188b3e6f0e25713debd9dc41cbf21c2edf28dc`, `a1c1e95e30363a20c131d85a090e7f524a29e06a`. **Verification pending:** source and test files were read back from current `main`; Gradle/JVM/Compose execution and APK/device acceptance have not yet run for this batch. No Supabase schema, RPC, migration, privacy policy or production data changed.
+
 - Additional transient error accessibility (8 December 2026): Friends list errors, message-request block outcomes and Story view-tracking failures now use the shared polite live-region component. Added screen-level Compose semantics assertions while preserving each surface's previous visual contrast and success state.
 
 - Story interaction error accessibility (8 December 2026): replaced non-announced red interaction text with `NexoInlineError` and added injectable wrappers (production-defaulted) for Story reaction/reply operations; Compose now tests reaction failure announcement followed by a successful retry.
