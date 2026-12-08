@@ -448,17 +448,18 @@ internal fun NexoInlineVideoPreview(
                 }
             }
 
-            IconButton(
+            NexoIconActionButton(
+                image = Icons.Default.Close,
+                contentDescription = "Close video preview",
                 onClick = {
                     showPlayer = false
                     playbackError = false
                 },
                 modifier = Modifier.align(Alignment.TopEnd)
                     .padding(NexoSpacing.xxs)
-                    .background(Color.Black.copy(alpha = 0.58f), CircleShape)
-            ) {
-                Icon(Icons.Default.Close, contentDescription = "Close video preview", tint = Color.White)
-            }
+                    .background(Color.Black.copy(alpha = 0.58f), CircleShape),
+                tint = Color.White
+            )
         }
     }
 }
