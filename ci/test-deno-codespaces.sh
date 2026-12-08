@@ -8,6 +8,13 @@ DENO_BIN_DIR="$HOME/.local/bin"
 DENO_BIN="$DENO_BIN_DIR/deno"
 DENO_CHECKSUM_FILE="$HOME/.local/share/nexo-deno-$DENO_VERSION.sha256"
 
+for command_name in curl sha256sum unzip install head awk; do
+  command -v "$command_name" >/dev/null 2>&1 || {
+    echo "Required command not found for the pinned Deno runner: $command_name" >&2
+    exit 1
+  }
+done
+
 case "$(uname -m)" in
   x86_64)
     DENO_TARGET="x86_64-unknown-linux-gnu"
