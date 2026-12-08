@@ -137,3 +137,20 @@ On 8 December 2026, the checked-in `ci/test-deno-codespaces.sh` content was mirr
 After `:app:testDebugUnitTest` succeeds, the Codespaces builder parses all `app/build/test-results/testDebugUnitTest/TEST-*.xml` reports and prints the aggregate test count, failures, errors, skipped count, suite count and report count. It fails closed if no reports or no test cases are found, any report is malformed, or failures/errors are present. This makes the next build's JVM test count available for the README acceptance record.
 
 The summarizer's aggregation logic was checked with synthetic JUnit XML fixtures (two suites, five tests, one skipped, zero failures/errors). This is only a parser/aggregation check; it is not evidence that the NEXO JVM test suite has run after the latest source changes.
+
+## Latest owner-reported build — 8 December 2026
+
+<badge> </badge>
+
+- **Source commit:** `6229b47164a87c972698f0f35039a75f82158e6f`
+- **App version:** `0.2.3+cs.6229b471`
+- **Version code:** `2026120801`
+- **Migration filename guard:** passed (113 files; four documented legacy collision groups only).
+- **Pinned Deno:** 2.9.8 installed and executed; all four pure suites passed **24/24**.
+- **Android JVM:** `:app:testDebugUnitTest` passed; **207 tests, 0 failures, 0 errors, 0 skipped; 32 suites / 32 XML reports**.
+- **APK:** `:app:assembleDebug` passed and produced `artifacts/nexo-universal-debug.apk` (reported 61 MB).
+- **Release publication:** all four ABI APKs (arm64-v8a, armeabi-v7a, x86, x86_64) uploaded; `latest.json` published and read back; publisher reported successful verification of all four ABI records.
+- **Warnings:** Kotlin API/deprecation/redundant-nullability warnings remain in LiveFeedScreen, NexoProfileAlbumsScreen and OtherUserProfileScreen. Native libraries that could not be stripped were packaged unchanged; Gradle still completed successfully.
+- **Scope boundary:** This command does not execute Compose instrumentation, SQL/live integration tests or physical-device acceptance. No production migration or Edge Function deployment was performed.
+
+The owner pasted the complete successful terminal output in the development conversation on 8 December. The connected assistant did not independently control the Codespaces terminal.
