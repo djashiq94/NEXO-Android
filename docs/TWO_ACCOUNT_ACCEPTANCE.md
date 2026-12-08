@@ -97,6 +97,7 @@ Use Account A on Device 1 and Account B on Device 2.
 ### Direct conversation
 
 - [ ] Start a direct conversation from A to B and verify the same conversation appears in both inboxes.
+- [ ] On a tablet or foldable in wide layout, verify the Messages inbox remains visible beside the selected conversation; confirm the phone layout still uses full-screen chat and Back returns to the inbox.
 - [ ] Send text in both directions. Confirm realtime delivery without manual screen refresh.
 - [ ] Verify the typing indicator appears and clears appropriately.
 - [ ] Verify sent/delivered/read receipts when the relevant privacy settings allow them; then disable read receipts and confirm the expected privacy behavior.
