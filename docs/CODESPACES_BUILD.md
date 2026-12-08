@@ -180,7 +180,7 @@ Use the opt-in helper from the repository root after pulling current `main`:
 bash ci/run-compose-ui-tests-codespaces.sh
 ```
 
-The helper checks for an already connected ADB device. When none is online, it installs the Android Emulator and API 35 Google APIs system image, creates a Pixel 6 AVD for the host architecture, starts it headlessly using software CPU emulation (`-accel off`), waits for Android boot completion, runs `./gradlew connectedDebugAndroidTest --stacktrace --console=plain`, and shuts down the disposable emulator when the command exits. First use downloads the emulator and system image; later uses reuse the installed SDK packages and AVD. It does not publish an APK or change any backend/production data. The boot timeout is 600 seconds by default and can be changed with `NEXO_EMULATOR_BOOT_TIMEOUT_SECONDS`.
+The helper checks for an already connected ADB device. When none is online, it installs the Android Emulator and API 35 Google APIs system image, creates a Pixel 6 AVD using the API 35 Google APIs x86_64 system image on an x86_64 Linux host, starts it headlessly using TCG software CPU emulation (`ANDROID_I_WANT_MY_TCG=yes`, `-accel off`) and the current `-gpu software` renderer, waits up to 900 seconds for Android boot completion, runs `./gradlew connectedDebugAndroidTest --stacktrace --console=plain`, and shuts down the disposable emulator when the command exits. First use downloads the emulator and system image; later uses reuse the installed SDK packages and AVD. It does not publish an APK or change any backend/production data. The boot timeout is 600 seconds by default and can be changed with `NEXO_EMULATOR_BOOT_TIMEOUT_SECONDS`.
 
 ### Latest owner-reported instrumentation result — 8 December 2026
 
@@ -189,3 +189,8 @@ The helper checks for an already connected ADB device. When none is online, it i
 - Remaining compiler output was deprecation warnings for the legacy `createComposeRule` API; they are not compilation errors.
 - `:app:connectedDebugAndroidTest` failed because ADB had **no connected devices**. No Compose test methods ran, so the emulator execution gate remains open.
 - The helper `ci/run-compose-ui-tests-codespaces.sh` was added in commit `2833293763c75fca8a75b7a722b144a33286061b`; its source passed `bash -n`. The assistant session cannot independently boot the owner's Codespace emulator, so actual test output is still required.
+
+
+### Emulator host compatibility
+
+The opt-in helper targets x86_64 Linux Codespaces. It exits with an explanatory message on Linux ARM64 instead of trying to run an SDK emulator host package that is not generally shipped for Linux ARM64. The emulator's software CPU mode is very slow compared with KVM and is intended as a best-effort fallback. The helper uses a 900-second boot timeout by default. See the Android Emulator command-line and acceleration documentation: https://developer.android.com/studio/run/emulator-commandline and https://developer.android.com/studio/run/emulator-acceleration.
