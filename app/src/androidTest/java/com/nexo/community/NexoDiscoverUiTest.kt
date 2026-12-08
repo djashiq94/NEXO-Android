@@ -1,6 +1,7 @@
 package com.nexo.community
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -159,6 +160,34 @@ class NexoDiscoverUiTest {
         composeRule.onNodeWithText(
             "Results are for \"Amina\". Search again to apply your updated query."
         ).assertDoesNotExist()
+    }
+
+    @Test
+    fun publicChannelCategoryHidesPeopleOnlyRequestSection() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                DiscoverScreen(
+                    loadIncomingRequestsPage = {
+                        listOf(
+                            NexoIncomingFriendRequest(
+                                requestId = "request-1",
+                                senderUserId = "member-1",
+                                senderMemberId = 101L,
+                                firstName = "Amina",
+                                lastName = "Rahman"
+                            )
+                        },
+                    searchMembersPage = { _, _, _ -> NexoDiscoverResult(success = true) },
+                    searchChannelsPage = { _, _, _ -> emptyList() }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Incoming Friend Requests").assertIsDisplayed()
+        composeRule.onNodeWithText("Public Channels").performClick()
+        composeRule.onNodeWithText("Incoming Friend Requests").assertDoesNotExist()
+        composeRule.onNodeWithText("Discover public channels").assertIsDisplayed()
     }
 
     @Test
