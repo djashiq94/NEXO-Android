@@ -18,7 +18,9 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -100,6 +102,93 @@ class NexoProfileUiTest {
         )
         action.performClick()
         assertEquals(1, opened)
+    }
+
+    @Test
+    fun memberRelationshipDialogFiltersLoadedRowsByNameAndLocation() {
+        val members = listOf(
+            NexoFriendListMember(
+                userId = "member-a",
+                memberId = 1,
+                firstName = "Amina",
+                lastName = "Rahman",
+                username = "amina.r",
+                city = "Dhaka"
+            ),
+            NexoFriendListMember(
+                userId = "member-b",
+                memberId = 2,
+                firstName = "Rafi",
+                lastName = "Hasan",
+                username = "rafi_h",
+                hometown = "Chattogram"
+            )
+        )
+        var query = ""
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoMemberRelationshipListDialog(
+                    memberName = "Test Member",
+                    listType = "friends",
+                    members = members,
+                    isLoading = false,
+                    isLoadingMore = false,
+                    error = null,
+                    hasMore = false,
+                    searchQuery = query,
+                    onSearchQueryChange = { query = it },
+                    onLoadMore = {},
+                    onRetry = {},
+                    onDismiss = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Amina Rahman").assertIsDisplayed()
+        composeRule.onNodeWithTag("member-relationship-search").performTextInput("CHATTOGRAM")
+        composeRule.onNodeWithText("Rafi Hasan").assertIsDisplayed()
+        composeRule.onNodeWithText("Amina Rahman").assertDoesNotExist()
+        composeRule.onNodeWithText("Search all members currently loaded.").assertIsDisplayed()
+    }
+
+    @Test
+    fun memberRelationshipDialogKeepsLoadMoreWhenCurrentPageHasNoSearchMatch() {
+        val members = listOf(
+            NexoFriendListMember(
+                userId = "member-a",
+                memberId = 1,
+                firstName = "Amina",
+                lastName = "Rahman",
+                username = "amina.r"
+            )
+        )
+        var query = ""
+        var loadMoreCalls = 0
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoMemberRelationshipListDialog(
+                    memberName = "Test Member",
+                    listType = "followers",
+                    members = members,
+                    isLoading = false,
+                    isLoadingMore = false,
+                    error = null,
+                    hasMore = true,
+                    searchQuery = query,
+                    onSearchQueryChange = { query = it },
+                    onLoadMore = { loadMoreCalls++ },
+                    onRetry = {},
+                    onDismiss = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("member-relationship-search").performTextInput("not-loaded-yet")
+        composeRule.onNodeWithText("No loaded followers match").assertIsDisplayed()
+        composeRule.onNodeWithText("Load more").assertIsDisplayed().performClick()
+        assertEquals(1, loadMoreCalls)
     }
 
     @Test
