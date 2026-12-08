@@ -81,3 +81,26 @@ When finished, open https://github.com/codespaces, open the menu for the NEXO co
 - The build script does not require or expose Supabase service-role credentials.
 - The APK is a debug build, not a production-signed release.
 - Codespaces quota and machine availability are controlled by GitHub and can change.
+
+
+## Verified Codespaces build — 8 December 2026
+
+The owner reported a successful run of `bash ci/build-apk-codespaces.sh` from the Codespaces terminal on the exact current `main` source commit:
+
+| Field | Result |
+|---|---|
+| Source commit | `15c60783f433851d477ef91d5629368d34be89f8` |
+| Version | `0.2.3+cs.15c60783` |
+| Version code | `2026120800` |
+| Migration filename fixture suite | Passed |
+| Full repository migration filename check | Passed: 113 files, only the four documented legacy collision groups |
+| Gradle JVM unit-test task | `:app:testDebugUnitTest` — BUILD SUCCESSFUL |
+| APK assembly | `:app:assembleDebug` — BUILD SUCCESSFUL |
+| Universal debug APK | `artifacts/nexo-universal-debug.apk` (61 MB) |
+| ABI APK publication | arm64-v8a (44,910,538 bytes); armeabi-v7a (43,097,536 bytes); x86 (44,829,336 bytes); x86_64 (46,252,719 bytes) |
+| Update manifest | `nexo-app-updates/latest.json` uploaded, read back and verified |
+| Final script result | `NEXO APK build and in-app update publication completed.` |
+
+The build completed despite non-fatal Kotlin/Java deprecation and Media3 annotation warnings. It did not run the Android emulator/Compose instrumentation suite or the Deno/SQL integration suites; those remain separate acceptance gates. The output reports the JVM test task as successful but does not include a test-count summary, so this record does not invent one.
+
+The four ABI artifacts and the update manifest were published through the existing authenticated app-update publisher. The universal APK remains in the Codespaces workspace at the path above. This was a debug build, not a production-signed release.
