@@ -3016,3 +3016,13 @@ No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest 
 - Added a post-`:app:testDebugUnitTest` JUnit XML summary step to `ci/build-apk-codespaces.sh`. It aggregates tests, failures, errors and skips from every `TEST-*.xml` report, prints suite/report counts, and fails if reports are absent, malformed, empty, or contain failures/errors.
 - Exercised the aggregation logic against two synthetic JUnit XML reports. It returned 5 tests, 1 skipped, 0 failures, 0 errors, 2 suites and 2 report files. This tests the summary logic only; it is not an actual Android/JVM test run.
 - Updated README (`04cff61a659ddf77cd2b4e7767cee0a2c3e8ca64`) and `docs/CODESPACES_BUILD.md` (`7e3e32e52df005b8bbb352e06a0911a403eb19f5`). The actual latest-main JVM test count and successful build are still pending a fresh Codespaces run.
+
+
+## 8 December 2026 — Acceptance-document baseline refresh and current-main handoff
+
+- Refreshed `docs/TWO_ACCOUNT_ACCEPTANCE.md` to identify the 8 December successful Codespaces APK baseline (source `15c60783f433851d477ef91f7b6f?`); it explicitly says the newer Android API cleanup/Deno/JUnit runner changes are not included and must be rebuilt before device acceptance. The exact commit SHA is taken from `docs/CODESPACES_BUILD.md`, not inferred from the short version.
+- Refreshed `docs/VIDEO_PLAYBACK_ACCEPTANCE.md` and `docs/CRASHLYTICS_VERIFICATION.md` to distinguish the earlier successful JVM/APK tasks from the outstanding physical-device playback, emulator/Compose and Firebase dashboard-delivery checks.
+- Final source wiring inspection confirms the Codespaces builder order is migration filename fixture/full-tree guard, pinned Deno 2.9.8 pure tests, Gradle `:app:testDebugUnitTest`, JUnit XML result summary, then `:app:assembleDebug` and the existing four-ABI update publication. GitHub Actions uses the same pinned Deno version.
+- The 24 Deno cases and current-main JVM/APK are still unexecuted after the latest source edits. The assistant execution environment lacks Deno/Android SDK/Gradle; the next Codespaces run is the valid execution point. No Deno or Gradle pass is inferred from source wiring.
+- Current M0 gates remain open: latest-main Codespaces/JVM/APK; Compose emulator tests; 24 Deno tests; SQL/integration tests on a dedicated non-production project; migration-history replay/provenance; and physical two-device acceptance.
+- No production Supabase schema, ledger, cron job, user data, Edge Function deployment or Auth/Storage settings were changed.
