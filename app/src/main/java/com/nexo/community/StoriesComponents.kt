@@ -1006,13 +1006,17 @@ fun NexoStoryViewerDialog(
                                 style = MaterialTheme.typography.labelSmall
                             )
                         }
-                        IconButton(onClick = { confirmDelete = true }) {
-                            Icon(Icons.Default.DeleteOutline, contentDescription = "Delete story")
-                        }
+                        NexoIconActionButton(
+                            image = Icons.Default.DeleteOutline,
+                            contentDescription = "Delete story",
+                            onClick = { confirmDelete = true }
+                        )
                     }
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Close story")
-                    }
+                    NexoIconActionButton(
+                        image = Icons.Default.Close,
+                        contentDescription = "Close story",
+                        onClick = onDismiss
+                    )
                 }
 
                 Box(
@@ -1260,12 +1264,12 @@ fun NexoStoryViewerDialog(
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
+                    NexoIconActionButton(
+                        image = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Previous story",
                         onClick = { if (index > 0) index-- },
                         enabled = index > 0
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Previous story")
-                    }
+                    )
                     Text(
                         "${index + 1} of ${stories.size}",
                         modifier = Modifier.weight(1f),
@@ -1273,11 +1277,11 @@ fun NexoStoryViewerDialog(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    IconButton(
-                        onClick = { if (index < stories.lastIndex) index++ else onDismiss() },
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next story")
-                    }
+                    NexoIconActionButton(
+                        image = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = "Next story",
+                        onClick = { if (index < stories.lastIndex) index++ else onDismiss() }
+                    )
                 }
                 error?.takeIf { story.storyType != "text" }?.let {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
