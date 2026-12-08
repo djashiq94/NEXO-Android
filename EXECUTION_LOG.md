@@ -2947,3 +2947,11 @@ No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest 
 - This confirms that the unmatched live expiry scheduler is actively executing. It does not prove that call rows were expired: pg_cron's return_message='1 row' denotes the single scalar function-result row, not the integer value returned by nexo_calls_expire_stale_invitations(). No call/session row contents were queried.
 - The scheduler's creator remains unproven. Its position in the ledger near the live-only call migration makes that migration a plausible historical source, but a manual SQL/dashboard action cannot be excluded with present evidence.
 - Updated the migration-order report (commit 8a0a566752f33514147dfa59d85a6df8796db944) and CSV (commit ee56bd6e05bd619f082306d804c09f6329eff657). No cron job, table, function, migration ledger row or production data was changed.
+
+
+## 8 December 2026 — Milestone 0 Codespaces acceptance gate update
+
+- Updated Sprint 0.1 checkboxes to reflect the owner-reported current-main Codespaces run on source `15c60783f433851d477ef91d5629368d34be89f8`: Codespaces APK build, `:app:testDebugUnitTest`, and `:app:assembleDebug` are now marked complete because the script reported each as successful.
+- The four ABI uploads and update-manifest readback are also recorded in `docs/CODESPACES_BUILD.md`.
+- Left emulator/Compose execution, Deno/SQL security tests, exact JVM test-count capture and all migration/test-account/device acceptance items unchecked. The pasted Gradle output did not include the JVM test count; no count is inferred.
+- README commit: `845ce45abf5a9a431dd619b4ff34bb9a4e057c57`. Milestone 0 remains open; no automatic transition to Milestone 1 is made until all acceptance gates are genuinely complete.
