@@ -222,7 +222,7 @@ fun LiveFeedScreen(
                     val failure = result.exceptionOrNull()
                     NexoDiagnostics.record(
                         "feed_load_failed",
-                        "scope=$requestedScope; refresh=$refresh",
+                        buildNexoFeedFailureDetail(requestedScope, refresh),
                         failure
                     )
                     error = failure?.message ?: "Unable to load the feed."
@@ -234,7 +234,7 @@ fun LiveFeedScreen(
             if (requestToken == feedRequestToken && requestedScope == feedScope) {
                 NexoDiagnostics.record(
                     "feed_load_failed",
-                    "scope=$requestedScope; refresh=$refresh",
+                    buildNexoFeedFailureDetail(requestedScope, refresh),
                     exception
                 )
                 error = exception.message?.takeIf { it.isNotBlank() }
@@ -556,7 +556,7 @@ fun LiveFeedScreen(
                                     } catch (e: Exception) {
                                         NexoDiagnostics.record(
                                             "post_publish_failed",
-                                            "media_count=${mediaToUpload.size}; background_selected=${selectedBackground != null}",
+                                            buildNexoPostPublishFailureDetail(mediaToUpload.size, selectedBackground != null),
                                             e
                                         )
                                         error = e.message ?: "Your post could not be published."
