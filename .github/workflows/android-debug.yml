@@ -41,6 +41,13 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v7
 
+      - name: Check migration filename uniqueness
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash ci/test-migration-filenames.sh
+          bash ci/check-migration-filenames.sh
+
       - name: Set up Java
         uses: actions/setup-java@v6
         with:
