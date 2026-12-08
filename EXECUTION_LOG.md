@@ -3226,3 +3226,11 @@ This is owner-provided terminal evidence; the connected assistant session did no
 
 - Added the same `formatNexoUnreadBadgeCount(messageUnreadCount)` badge to the navigation drawer's Messages item. It shares the top-bar total, shows no badge when there are no unread messages, and caps the visible label at `99+`.
 - MainActivity commit: `0caf474f4715d74753e9ad6959a8c36e5c102b2a`. Reuses the existing authenticated RPC/realtime state; no additional backend request or schema change. Runtime UI verification remains pending.
+
+## 8 December 2026 — Primary and drawer navigation route contract
+
+- Added `NexoPhonePrimaryDestinations` (Home, Friends, Reels, Groups, Profile), `NexoDrawerSecondaryDestinations` (Discover, Channels, Messages, Notifications, Settings) and the complete drawer route set (including the intentionally shared Profile entry) alongside `NexoTab`.
+- Replaced duplicated bottom-bar/navigation-rail route literals in MainActivity with the primary route list. Each drawer NavigationDrawerItem is now conditionally driven by the relevant drawer route set. This makes the five phone slots and drawer-only secondary routes explicit in one source file.
+- Added JVM tests asserting exactly five unique primary destinations, the exact secondary drawer set, the full drawer set, and no overlap between primary destinations and drawer-only secondary routes.
+- Source commits: navigation model `c2b91441c603f3120b9e68e8ba01f2872db58e85`; MainActivity wiring `3772b36acbd8054abe52e7a40ec72db51503e9a4`; formatting cleanup `31b8b6f675f7abd78cb6531d54297e31882894d4`; unit tests `14a7d68ca92314048873364aea56d3d67ecb879a`.
+- **Verification boundary:** route model and wiring were read back from current `main`; JVM test source is present but has not been executed for these commits. The M1 source items are implemented; runtime bottom-bar/drawer, deep-link and Back acceptance is still pending device/test execution.
