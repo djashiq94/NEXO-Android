@@ -125,3 +125,8 @@ GitHub Actions uses the same pinned Deno 2.9.8 version. The Codespaces runner is
 Deno release provenance:
 - [Official Deno v2.9.8 release](https://github.com/denoland/deno/releases/tag/v2.9.8)
 - [Deno manual installation and release-checksum guidance](https://docs.deno.com/runtime/getting_started/installation/)
+
+
+### Deno runner source validation
+
+On 8 December 2026, the checked-in `ci/test-deno-codespaces.sh` content was mirrored into a temporary shell file and `bash -n` completed successfully. The current assistant execution environment does not contain a Deno binary, so the four Deno suites were not run here. The Codespaces builder itself also executes `bash -n` against the checked-out helper before invoking it, then fails fast if any Deno test fails.
