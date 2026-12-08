@@ -3234,3 +3234,10 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Added JVM tests asserting exactly five unique primary destinations, the exact secondary drawer set, the full drawer set, and no overlap between primary destinations and drawer-only secondary routes.
 - Source commits: navigation model `c2b91441c603f3120b9e68e8ba01f2872db58e85`; MainActivity wiring `3772b36acbd8054abe52e7a40ec72db51503e9a4`; formatting cleanup `31b8b6f675f7abd78cb6531d54297e31882894d4`; unit tests `14a7d68ca92314048873364aea56d3d67ecb879a`.
 - **Verification boundary:** route model and wiring were read back from current `main`; JVM test source is present but has not been executed for these commits. The M1 source items are implemented; runtime bottom-bar/drawer, deep-link and Back acceptance is still pending device/test execution.
+
+## 8 December 2026 — Final raw Material TextButton migration in Messages and Stories
+
+- Source review found three remaining exact raw Material `TextButton` call sites in `MessagesScreen.kt` (call-history Refresh, per-call Chat navigation, and Close) and two in `StoriesComponents.kt` (Story reaction and owner-only view-count). Other search results were already `NexoTextButton` calls.
+- Replaced those five call sites with the shared `NexoTextButton`; kept call callbacks, enabled states, custom content padding (Story reactions 3dp / view count 6dp), reaction accessibility content/state descriptions, and labels unchanged.
+- Commits: `fc48b66c1a9209e458e6e11e5d1c387352354fc8` (MessagesScreen) and `ae41a6b887f5879338b35e9be0c1cb598787ad3a` (StoriesComponents).
+- No new test method was required for this wrapper migration: `NexoTextButton` already has design-system UI coverage; the screen-specific flows remain subject to the existing device/Compose acceptance suite. Current Gradle build and runtime verification remain pending.
