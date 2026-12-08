@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
@@ -18,6 +19,30 @@ import org.junit.runner.RunWith
 class NexoDiscoverUiTest {
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    fun memberSearchImeActionRunsSameSearchAndShowsResults() {
+        var searchedQuery: String? = null
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                DiscoverScreen(
+                    loadIncomingRequestsPage = { emptyList() },
+                    searchMembersPage = { query, _, _ ->
+                        searchedQuery = query
+                        NexoDiscoverResult(success = true, members = emptyList())
+                    }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("discover-member-search").performTextInput("Amina")
+        composeRule.onNodeWithTag("discover-member-search").performImeAction()
+        composeRule.waitForIdle()
+
+        assertEquals("Amina", searchedQuery)
+        composeRule.onNodeWithText("No members found").assertIsDisplayed()
+    }
 
     @Test
     fun topBarSearchRequestMovesFocusToDiscoverMemberSearch() {
