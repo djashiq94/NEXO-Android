@@ -229,6 +229,36 @@ class NexoDesignSystemUiTest {
     }
 
     @Test
+    fun avatarFallbackIconAnnouncesMemberName() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoAvatar(
+                    imageUrl = null,
+                    displayName = "Morgan Lee",
+                    fallbackIcon = Icons.Default.Edit
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Morgan Lee").assertIsDisplayed()
+    }
+
+    @Test
+    fun blankAvatarNameUsesNonEmptyAccessibleFallback() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoAvatar(
+                    imageUrl = null,
+                    displayName = " "
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("NEXO member").assertIsDisplayed()
+        composeRule.onNodeWithText("N").assertIsDisplayed()
+    }
+
+    @Test
     fun mediaLoadingPlaceholderExposesAccessibleProgressDescription() {
         composeRule.setContent {
             NexoTheme(darkMode = false) {
