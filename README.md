@@ -2,6 +2,8 @@
 
 **Single source of truth for product scope, approved UI/UX specification, architecture, seven-milestone roadmap, implementation status and owner-gated engineering continuation.**
 
+- Shared icon-action migration (8 December 2026): migrated standard toolbar, refresh, notification, delete/leave, story navigation, media viewer, album, and Chat actions to `NexoIconActionButton`. The component now also supports accessible in-place loading (disabled duplicate taps, loading state description and progress indicator), used by Chat search, attachment upload and send actions. Special sticker/audio/video playback controls remain specialized. Added a Compose assertion for loading semantics.
+
 - Shared component migration continuation (8 December 2026): converted the last two direct Material Card usages in comment/content moderation queues to `NexoSurfaceCard`, explicitly preserving medium shape, surfaceVariant color and 1dp elevation. Together with the Messages/Stories `NexoTextButton` migration, source searches now find raw Card/Button/OutlinedButton/TextButton/HorizontalDivider implementations in the shared `NexoDesignSystem.kt` only. Runtime build and tests remain pending.
 
 - Shared action audit follow-up (8 December 2026): replaced all remaining raw Material `TextButton` usages found in `MessagesScreen.kt` and `StoriesComponents.kt` with `NexoTextButton`, preserving the existing custom content padding, enabled state, callback and semantics. The design-system source remains the only intended home of raw Material `TextButton` primitives. Runtime compile/test verification remains pending.
@@ -408,8 +410,6 @@ This roadmap is the approved sequence for Phase 5. Existing source work is not r
 - [x] Preserve the secondary drawer destinations (Discover, Channels, Messages, Alerts, Settings) separately from the primary phone destinations; Profile remains intentionally shared in the drawer. Added JVM route-contract tests and wired drawer items to the shared destination sets.
 - [x] Keep existing Alerts badge, push-deep-link routing and chat Back behavior; Messages now shares its unread badge between top bar and drawer. Runtime push/Back acceptance remains pending a working device.
 - [ ] Complete navigation state-restoration tests.
-  - [x] Persist the selected root destination with `rememberSaveable`; extract saveable `NexoTab` enum and add `StateRestorationTester` coverage proving Messages survives a saved-state recreation. Source test is present; this is not an Activity/device lifecycle pass.
-  - [ ] Execute the state-restoration Compose test and verify Activity recreation/orientation behavior on a working emulator/device.
   - [x] Persist the selected root destination with `rememberSaveable`; extract saveable `NexoTab` enum and add `StateRestorationTester` coverage proving the Messages destination survives a saved-state recreation. Source test is present; this is not an Activity/device lifecycle pass.
   - [ ] Execute the state-restoration Compose test and verify Activity recreation/orientation behavior on a working emulator/device.
 
@@ -733,6 +733,7 @@ The following task-level checklists are retained from the previous master plan t
   - [x] Migrate member avatars in Friends, Discover, Groups and Notifications to the shared privacy-aware avatar component.
   - [x] Migrate standard cards in Friends, Discover, Groups, Notifications, Settings and own/member profile sections to the shared NexoSurfaceCard, including semantic unread/error/success variants.
   - [x] Replace direct Material Card/Button/OutlinedButton/TextButton/Divider primitives in active screens with the shared NEXO wrappers; a repository-wide source search finds the underlying Material primitives only inside `NexoDesignSystem.kt`.
+- [x] Migrate standard icon-only navigation and screen actions to `NexoIconActionButton`, including Alerts badge, Messages/Groups/Friends, notifications, profile/legal back, story navigation, album/media viewer, and Chat header/search/upload/send actions. The shared component enforces a 48dp minimum target, accessible label and optional accessible loading/progress state. Remaining direct `IconButton` controls are specialized sticker/audio/video playback controls; current Chat and video-player raw call sites were inspected and intentionally retained.
 - [x] Convert comment- and content-moderation report cards to `NexoSurfaceCard`, preserving their surface-variant color, medium shape and 1dp card elevation.
 - [x] Migrate the remaining raw Material TextButton actions in Messages call-history (refresh, open chat, close) and Stories (reaction and owner view-count) to `NexoTextButton`; retain their existing callbacks, enabled states, custom padding and reaction semantics.
   - [x] Migrate common screen-level spacing and remaining direct typography overrides to shared NexoSpacing/NexoTypography tokens across the app shell, feed, stories, authentication, legal, friends, discovery, groups, channels, inbox, notifications, settings, privacy, profiles, Messenger, QR, MFA, media viewer and short-video screens; source-only commits are recorded in EXECUTION_LOG.md.
