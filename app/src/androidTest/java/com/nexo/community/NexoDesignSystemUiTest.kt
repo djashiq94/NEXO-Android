@@ -583,6 +583,28 @@ class NexoDesignSystemUiTest {
     }
 
     @Test
+    fun iconActionButtonExposesLoadingStateAndDisablesDuplicateAction() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoIconActionButton(
+                    image = Icons.Default.Edit,
+                    contentDescription = "Send message",
+                    onClick = {},
+                    loading = true,
+                    loadingDescription = "Sending message"
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Send message")
+            .assertIsDisplayed()
+            .assertIsNotEnabled()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Sending message"))
+        composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+            .assertIsDisplayed()
+    }
+
+    @Test
     fun responsiveWidthKeepsOuterSurfaceAndCentersBoundedContent() {
         composeRule.setContent {
             NexoTheme(darkMode = false) {
