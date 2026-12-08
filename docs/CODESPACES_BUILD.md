@@ -194,3 +194,20 @@ The helper checks for an already connected ADB device. When none is online, it i
 ### Emulator host compatibility
 
 The opt-in helper targets x86_64 Linux Codespaces. It exits with an explanatory message on Linux ARM64 instead of trying to run an SDK emulator host package that is not generally shipped for Linux ARM64. The emulator's software CPU mode is very slow compared with KVM and is intended as a best-effort fallback. The helper uses a 900-second boot timeout by default. See the Android Emulator command-line and acceleration documentation: https://developer.android.com/studio/run/emulator-commandline and https://developer.android.com/studio/run/emulator-acceleration.
+
+
+## Emulator startup troubleshooting — X11 host library
+
+A Codespaces run reported that the emulator process exited before boot with `libX11.so.6: cannot open shared object file`. This is a Linux host shared-library issue, not a Compose/Kotlin source error. The SDK XML schema warnings printed by `sdkmanager` were non-fatal because it completed downloading/unzipping the packages.
+
+The opt-in helper now installs the emulator package before choosing the executable and prefers `emulator-headless` when present. Recent Android Emulator releases provide a Linux headless build without the X11/PulseAudio dependencies. When only the standard emulator binary is available, the helper checks its linked libraries with `ldd`, installs `libx11-6` if `libX11.so.6` is specifically missing, and reports any remaining missing libraries before attempting to boot.
+
+After pulling latest `main`, retry:
+
+```bash
+bash ci/run-compose-ui-tests-codespaces.sh
+```
+
+No boot or Compose instrumentation pass has yet been recorded for the latest helper revision. The script still uses the x86_64 host check, API 35 AVD, TCG/software CPU mode and 900-second boot timeout.
+
+Official references: https://developer.android.com/studio/releases/emulator and https://chromium.googlesource.com/chromium/src/+/HEAD/docs/android_emulator.md.
