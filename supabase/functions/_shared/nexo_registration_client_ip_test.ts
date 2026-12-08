@@ -72,3 +72,39 @@ Deno.test("validates and canonicalizes a single IPv6 client address", () => {
     );
   }
 });
+
+Deno.test("canonicalizes IPv6 zero runs and embedded IPv4 tails consistently", () => {
+  const validCases: Array<[string, string]> = [
+    ["::", "::"],
+    ["2001:db8:0:0:0:0:0:1", "2001:db8::1"],
+    ["2001:0:0:1:0:0:1:1", "2001::1:0:0:1:1"],
+    ["2001:db8::192.0.2.1", "2001:db8::c000:201"],
+    ["0:0:0:0:0:ffff:192.0.2.128", "::ffff:c000:280"],
+  ];
+
+  for (const [input, expected] of validCases) {
+    assert(
+      getTrustedNexoClientIp(new Headers({ "cf-connecting-ip": input })) === expected,
+      "IPv6 address was not normalized as expected: " + input,
+    );
+  }
+});
+
+Deno.test("rejects IPv6 addresses with invalid group counts or ambiguous compression", () => {
+  const invalidCases = [
+    "2001:db8:1:1:1:1:1",
+    "2001:db8:0:0:0:0:0:1:1",
+    "1:2:3:4:5:6:7:8::",
+    "1::2::3",
+    "2001:db8::192.0.2.999",
+    "2001:db8::192.0.2.01",
+    "2001:db8::gggg",
+  ];
+
+  for (const input of invalidCases) {
+    assert(
+      getTrustedNexoClientIp(new Headers({ "cf-connecting-ip": input })) === null,
+      "An invalid IPv6 address was accepted: " + input,
+    );
+  }
+});
