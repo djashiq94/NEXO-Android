@@ -21,6 +21,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -313,12 +314,7 @@ fun MessagesScreen(
         }
     }
 
-    val filteredConversations = conversations.filter { conversation ->
-        val query = searchQuery.trim()
-        query.isBlank() ||
-            conversation.otherUserName.contains(query, ignoreCase = true) ||
-            conversation.lastMessage.orEmpty().contains(query, ignoreCase = true)
-    }
+    val filteredConversations = filterNexoConversations(conversations, searchQuery)
 
     Column(
         modifier = Modifier
@@ -378,10 +374,22 @@ fun MessagesScreen(
         OutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = NexoSpacing.md, vertical = NexoSpacing.xs),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = NexoSpacing.md, vertical = NexoSpacing.xs)
+                .testTag("messages-search"),
             singleLine = true,
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            placeholder = { Text("Search conversations or recent messages") },
+            placeholder = { Text("Search loaded conversations or recent messages") },
+            supportingText = {
+                Text(
+                    if (hasMore) {
+                        "Load more to search additional conversation pages."
+                    } else {
+                        "Searches all conversations currently loaded."
+                    }
+                )
+            },
             trailingIcon = {
                 if (searchQuery.isNotEmpty()) {
                     NexoTextButton(onClick = { searchQuery = "" }) { Text("Clear") }
@@ -627,16 +635,41 @@ fun MessagesScreen(
                 }
             }
         } else if (filteredConversations.isEmpty()) {
-            NexoEmptyState(
-                title = if (searchQuery.isNotBlank()) "No matching conversations"
-                else if (showArchived) "No archived conversations"
-                else "No conversations yet",
-                message = if (searchQuery.isNotBlank()) "Try another name or search term."
-                else if (showArchived) "Conversations you archive will appear here."
-                else "Open a friend's profile, Groups or Channels to start connecting.",
-                icon = Icons.Default.Chat,
-                modifier = Modifier.fillMaxWidth().weight(1f)
-            )
+            Column(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                NexoEmptyState(
+                    title = when {
+                        searchQuery.isNotBlank() && hasMore -> "No loaded conversations match"
+                        searchQuery.isNotBlank() -> "No matching conversations"
+                        showArchived -> "No archived conversations"
+                        else -> "No conversations yet"
+                    },
+                    message = when {
+                        searchQuery.isNotBlank() && hasMore ->
+                            "Load more to search the next page, or try another name or message."
+                        searchQuery.isNotBlank() ->
+                            "Try another name or search term."
+                        showArchived ->
+                            "Conversations you archive will appear here."
+                        else ->
+                            "Open a friend's profile, Groups or Channels to start connecting."
+                    },
+                    icon = Icons.Default.Chat,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (searchQuery.isNotBlank() && hasMore) {
+                    NexoOutlinedActionButton(
+                        text = if (isLoadingMore) "Loading…" else "Load more conversations",
+                        onClick = { scope.launch { loadInboxPage(reset = false) } },
+                        enabled = !isLoadingMore,
+                        loading = isLoadingMore,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = NexoSpacing.md)
+                    )
+                }
+            }
         } else {
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -754,11 +787,11 @@ fun MessagesScreen(
                         color = MaterialTheme.colorScheme.outlineVariant
                     )
                 }
-                if (hasMore && searchQuery.isBlank()) {
+                if (hasMore) {
                     item(key = "load_more") {
                         Box(Modifier.fillMaxWidth().padding(NexoSpacing.md), contentAlignment = Alignment.Center) {
                             NexoOutlinedActionButton(
-                                text = if (isLoadingMore) "Loading…" else "Load more",
+                                text = if (isLoadingMore) "Loading…" else "Load more conversations",
                                 onClick = { scope.launch { loadInboxPage(reset = false) } },
                                 enabled = !isLoadingMore,
                                 loading = isLoadingMore
