@@ -52,7 +52,7 @@ fun NexoMediaViewer(
     var imageAttempt by remember(media.attachmentId) { mutableStateOf(0) }
     var imageScale by remember(media.attachmentId, imageAttempt) { mutableFloatStateOf(1f) }
     var imageOffset by remember(media.attachmentId, imageAttempt) { mutableStateOf(Offset.Zero) }
-    val imageTransformState = rememberTransformableState { zoomChange, panChange, _ ->
+    val imageTransformState = rememberTransformableState { _, zoomChange, panChange, _ ->
         val nextScale = (imageScale * zoomChange).coerceIn(1f, 5f)
         imageScale = nextScale
         imageOffset = if (nextScale <= 1f) Offset.Zero else imageOffset + panChange
