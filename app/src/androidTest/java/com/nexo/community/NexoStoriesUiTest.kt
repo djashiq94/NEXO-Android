@@ -339,7 +339,14 @@ class NexoStoriesUiTest {
 
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Play video").assertIsDisplayed()
-        composeRule.onNodeWithText("This story view could not be recorded.").assertIsDisplayed()
+        composeRule.onNodeWithText("This story view could not be recorded.")
+            .assertIsDisplayed()
+            .assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.LiveRegion,
+                    LiveRegionMode.Polite
+                )
+            )
     }
 
     @Test
