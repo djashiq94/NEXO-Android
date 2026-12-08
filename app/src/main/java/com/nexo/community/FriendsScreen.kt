@@ -330,7 +330,13 @@ fun FriendsScreen(
             label = { Text("Search loaded friends") },
             placeholder = { Text("Name, username, city or hometown") },
             supportingText = {
-                Text("Load more friends to search additional pages.")
+                Text(
+                    if (hasMore) {
+                        "Load more friends to search additional pages."
+                    } else {
+                        "Search all friends currently loaded."
+                    }
+                )
             }
         )
 
