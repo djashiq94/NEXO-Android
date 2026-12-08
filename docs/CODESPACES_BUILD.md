@@ -154,3 +154,10 @@ The summarizer's aggregation logic was checked with synthetic JUnit XML fixtures
 - **Scope boundary:** This command does not execute Compose instrumentation, SQL/live integration tests or physical-device acceptance. No production migration or Edge Function deployment was performed.
 
 The owner pasted the complete successful terminal output in the development conversation on 8 December. The connected assistant did not independently control the Codespaces terminal.
+
+
+## 8 December 2026 — Compose instrumentation compile repair awaiting rerun
+
+The owner supplied an emulator-test log from `./gradlew connectedDebugAndroidTest --stacktrace --console=plain`. Gradle reached `:app:compileDebugAndroidTestKotlin`, but Android-test Kotlin compilation failed; no test methods ran. The reported source issues were corrected in 16 test files on the existing `main` branch, through commit `6662318ad4e6845dc0cfd4b746aaf48e07cc7d65`. Changes are confined to `app/src/androidTest`: import/API corrections, Compose state delegate imports, separate text-field actions, and the missing photo-filter arguments/assertions for the Story overlay test. No production Android source or backend/production data was changed.
+
+**Next required validation:** pull the latest `main` and rerun `./gradlew connectedDebugAndroidTest --stacktrace --console=plain` on the Codespaces emulator. Do not mark the Compose instrumentation gate complete until Android-test Kotlin compilation and all instrumentation tests succeed. The successful Deno/JVM/APK run recorded above remains attached to source `6229b47164a87c972698f0f35039a75f82158e6f`, not this newer repair head.
