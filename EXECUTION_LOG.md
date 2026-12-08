@@ -2905,3 +2905,16 @@ No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest 
 - Re-ran `bash -n` for both guard scripts and the fixture harness; all checks passed, including the new extra-member case.
 - Updated the migration-order report. Test commit: `30b4897ebbf9ada1d8e8a111052ab2d4b8d9a105`; report update: `e43018df0a8f7706d30770289145ec1ee7dfddc6`.
 - The CI and Codespaces invocation points are unchanged; the full checked-out repository check still awaits the next working runner/Codespaces execution.
+
+
+## 8 December 2026 — Current-main Codespaces JVM tests and APK publication succeeded
+
+- Owner ran `bash ci/build-apk-codespaces.sh` in GitHub Codespaces against source commit `15c60783f433851d477ef91d5629368d34be89f8`, which is the current single-branch `main` HEAD.
+- Migration filename fixture tests passed, including rejection of a new duplicate timestamp, malformed filename and legacy-collision allowlist changes. The full repository guard then passed across all 113 SQL migration files, retaining only the four exact documented legacy collision groups.
+- Gradle reported `:app:testDebugUnitTest` as `BUILD SUCCESSFUL` (27 actionable tasks in the test invocation). The output did not print a test-count summary; no number of executed JVM tests is asserted here.
+- Gradle reported `:app:assembleDebug` as `BUILD SUCCESSFUL` (41 actionable tasks in the packaging invocation). Universal APK was produced at `artifacts/nexo-universal-debug.apk` (61 MB).
+- Built app version: `0.2.3+cs.15c60783`; version code `2026120800`.
+- The script uploaded four ABI-specific APKs through the existing authenticated publisher: arm64-v8a 44,910,538 bytes; armeabi-v7a 43,097,536 bytes; x86 44,829,336 bytes; x86_64 46,252,719 bytes. It also published `nexo-app-updates/latest.json`, read the manifest back and confirmed: `Published and verified NEXO update 0.2.3+cs.15c60783 with 4 ABI APKs`.
+- Non-fatal warnings remain for deprecated Android speakerphone API, AutoMirrored icon replacements, Compose transform-state API, and an ineffective Media3 `@OptIn` annotation. No compile/build errors occurred.
+- This closes the current-main Codespaces JVM unit-test and APK build/publication gate. It does **not** run Android emulator/Compose instrumentation, actual Deno runtime tests, SQL integration/security tests or physical two-device acceptance. GitHub-hosted Actions Build #1713 still failed before any steps; this does not negate the separate successful Codespaces run.
+- Updated `docs/CODESPACES_BUILD.md` (commit `5a9394dc7ae17e5e61279f69c6aedb5c652145c8`) and README (commit `13b5051154f4edc3ee660f6d2141d1dae503698c`) with the exact build evidence and remaining gates.
