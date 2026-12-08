@@ -8,6 +8,8 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -20,6 +22,92 @@ import org.junit.runner.RunWith
 class NexoMessagesInboxUiTest {
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    fun conversationSearchFiltersLoadedRowsByNameAndRecentMessage() {
+        val conversations = listOf(
+            NexoConversationSummary(
+                conversationId = "search-a",
+                conversationType = "direct",
+                otherUserName = "Amina Rahman",
+                lastMessage = "Ready for the meeting?"
+            ),
+            NexoConversationSummary(
+                conversationId = "search-b",
+                conversationType = "direct",
+                otherUserName = "Rafi Hasan",
+                lastMessage = "Please send the document"
+            )
+        )
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                MessagesScreen(
+                    onOpenConversation = {},
+                    loadFriendsPage = { NexoFriendsResult(success = true, friends = emptyList()) },
+                    loadUnreadCountsPage = { NexoMessagingResult(success = true, data = emptyList()) },
+                    loadConversationsPage = { _, _, _, _, _ ->
+                        NexoMessagingResult(success = true, data = conversations)
+                    },
+                    loadRequestsPage = { NexoMessagingResult(success = true, data = emptyList()) }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("messages-search").performTextInput("DOCUMENT")
+        composeRule.onNodeWithText("Rafi Hasan").assertIsDisplayed()
+        composeRule.onNodeWithText("Amina Rahman").assertDoesNotExist()
+        composeRule.onNodeWithText("1 unread messages").assertDoesNotExist()
+    }
+
+    @Test
+    fun inboxSearchKeepsLoadMoreAvailableAndAddsNextPageMatches() {
+        val firstPage = (1..30).map { index ->
+            NexoConversationSummary(
+                conversationId = "page-$index",
+                conversationType = "direct",
+                otherUserName = "Member $index",
+                lastMessage = "Message $index"
+            )
+        }
+        var requestedOffsets = emptyList<Int>()
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                MessagesScreen(
+                    onOpenConversation = {},
+                    loadFriendsPage = { NexoFriendsResult(success = true, friends = emptyList()) },
+                    loadUnreadCountsPage = { NexoMessagingResult(success = true, data = emptyList()) },
+                    loadConversationsPage = { _, _, _, offset, _ ->
+                        requestedOffsets = requestedOffsets + offset
+                        NexoMessagingResult(
+                            success = true,
+                            data = if (offset == 0) firstPage else listOf(
+                                NexoConversationSummary(
+                                    conversationId = "page-31",
+                                    conversationType = "direct",
+                                    otherUserName = "Amina Rahman",
+                                    lastMessage = "Found on page two"
+                                )
+                            )
+                        )
+                    },
+                    loadRequestsPage = { NexoMessagingResult(success = true, data = emptyList()) }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("messages-search").performTextInput("Amina")
+        composeRule.onNodeWithText("No loaded conversations match").assertIsDisplayed()
+        composeRule.onNodeWithText("Load more conversations").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Amina Rahman").assertIsDisplayed()
+        composeRule.onNodeWithText("No loaded conversations match").assertDoesNotExist()
+        assertEquals(listOf(0, 30), requestedOffsets)
+    }
 
     @Test
     fun conversationRowAnnouncesUnreadCountAndReadState() {
