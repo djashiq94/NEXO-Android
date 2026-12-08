@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,6 +26,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -94,6 +96,7 @@ fun GroupsScreen(
     var actionError by remember { mutableStateOf<String?>(null) }
     var createError by remember { mutableStateOf<String?>(null) }
     var showInvitations by remember { mutableStateOf(false) }
+    var groupSearchText by remember { mutableStateOf("") }
     var createDialog by remember { mutableStateOf(false) }
     var leaveTarget by remember { mutableStateOf<NexoGroupSummary?>(null) }
     var manageTarget by remember { mutableStateOf<NexoGroupSummary?>(null) }
@@ -136,6 +139,19 @@ fun GroupsScreen(
     }
 
     LaunchedEffect(Unit) { refresh() }
+
+    val normalizedGroupSearch = groupSearchText.trim()
+    val visibleGroups = remember(groups, normalizedGroupSearch) {
+        if (normalizedGroupSearch.isBlank()) {
+            groups
+        } else {
+            groups.filter { group ->
+                group.conversation.title.orEmpty().contains(normalizedGroupSearch, ignoreCase = true) ||
+                    group.conversation.description.orEmpty().contains(normalizedGroupSearch, ignoreCase = true)
+            }
+        }
+    }
+    val isFilteringGroups = normalizedGroupSearch.isNotBlank()
 
     // Group avatar paths are private. Resolve short-lived URLs only after the
     // member's active membership has been confirmed by GroupRepository.
@@ -228,14 +244,19 @@ fun GroupsScreen(
                             ) {
                                 Text("My groups", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    groups.size.toString(),
+                                    if (isFilteringGroups) "${visibleGroups.size} of ${groups.size}" else groups.size.toString(),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                            GroupSearchField(
+                                value = groupSearchText,
+                                onValueChange = { groupSearchText = it }
+                            )
                             GroupListSectionContent(
                                 modifier = Modifier.weight(1f),
-                                groups = groups,
+                                groups = visibleGroups,
+                                searchActive = isFilteringGroups,
                                 groupPhotoUrls = groupPhotoUrls,
                                 loading = groupsLoading,
                                 error = groupsError,
@@ -309,9 +330,14 @@ fun GroupsScreen(
                                 onDecline = { respondToInvitation(it, false) }
                             )
                         } else {
+                            GroupSearchField(
+                                value = groupSearchText,
+                                onValueChange = { groupSearchText = it }
+                            )
                             GroupListSectionContent(
                                 modifier = Modifier.weight(1f),
-                                groups = groups,
+                                groups = visibleGroups,
+                                searchActive = isFilteringGroups,
                                 groupPhotoUrls = groupPhotoUrls,
                                 loading = groupsLoading,
                                 error = groupsError,
@@ -403,9 +429,29 @@ fun GroupsScreen(
 
 
 @Composable
+private fun GroupSearchField(
+    value: String,
+    onValueChange: (String) -> Unit
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("groups-search"),
+        singleLine = true,
+        label = { Text("Search your groups") },
+        leadingIcon = {
+            Icon(Icons.Default.Search, contentDescription = null)
+        }
+    )
+}
+
+@Composable
 private fun GroupListSectionContent(
     modifier: Modifier = Modifier,
     groups: List<NexoGroupSummary>,
+    searchActive: Boolean = false,
     groupPhotoUrls: Map<String, String>,
     loading: Boolean,
     error: String?,
@@ -441,6 +487,7 @@ private fun GroupListSectionContent(
                 GroupListContent(
                     modifier = Modifier.weight(1f),
                     groups = groups,
+                    searchActive = searchActive,
                     groupPhotoUrls = groupPhotoUrls,
                     onLeave = onLeave,
                     onManage = onManage,
@@ -502,6 +549,7 @@ private fun GroupInvitationSectionContent(
 private fun GroupListContent(
     modifier: Modifier = Modifier,
     groups: List<NexoGroupSummary>,
+    searchActive: Boolean = false,
     groupPhotoUrls: Map<String, String>,
     onLeave: (NexoGroupSummary) -> Unit,
     onManage: (NexoGroupSummary) -> Unit,
@@ -509,9 +557,13 @@ private fun GroupListContent(
 ) {
     if (groups.isEmpty()) {
         NexoEmptyState(
-            "No groups yet",
-            "Create a group or accept an invitation to get started.",
-            Icons.Default.Groups
+            title = if (searchActive) "No matching groups" else "No groups yet",
+            message = if (searchActive) {
+                "Try another group name or description."
+            } else {
+                "Create a group or accept an invitation to get started."
+            },
+            icon = if (searchActive) Icons.Default.Search else Icons.Default.Groups
         )
     } else {
         LazyColumn(
