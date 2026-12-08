@@ -50,6 +50,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material.icons.filled.Call
@@ -560,11 +562,16 @@ private fun NotificationCard(
     }
 
     NexoSurfaceCard(
-        modifier = Modifier.fillMaxWidth().clickable(
-            onClickLabel = "Open notification: ${item.title}",
-            role = Role.Button,
-            onClick = onClick
-        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {
+                stateDescription = if (unread) "Unread notification" else "Read notification"
+            }
+            .clickable(
+                onClickLabel = "Open notification: ${item.title}",
+                role = Role.Button,
+                onClick = onClick
+            ),
         containerColor = if (unread) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.42f)
         else MaterialTheme.colorScheme.surface,
         elevation = if (unread) NexoElevation.card else NexoElevation.flat
