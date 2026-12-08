@@ -64,3 +64,21 @@ The current Supabase troubleshooting guide states that migrations are applied se
 ## Non-production environment availability
 
 A fresh read-only Supabase project inventory for the connected account returned one project, `NEXO` (`ruerfdxpbywfyqtgzopi`), and `list_branches` returned no development branches. This means no isolated non-production project or Supabase development branch is currently exposed by the connected account tools. It does not prove that an unrelated external project does not exist. Do not create a new project or branch as part of this audit; first settle the migration recovery path and obtain owner authorization for any new infrastructure or spend.
+
+
+## Preventing additional filename collisions
+
+Added `ci/check-migration-filenames.sh` and fixture regression coverage in `ci/test-migration-filenames.sh`. The guard:
+- validates every top-level migration filename against the 14-digit timestamp plus lowercase snake-case format;
+- permits only the exact four documented historical collision groups, and checks their exact membership so files cannot be added to or silently removed from those groups;
+- rejects any new duplicate timestamp prefix.
+
+The GitHub Actions workflow runs the fixture test and repository check immediately after checkout. The Codespaces APK builder runs the same checks before Gradle wrapper verification or Android build setup.
+
+Validation performed for this change:
+- `bash -n` passed for both scripts.
+- The fixture test passed: it accepted the documented baseline and rejected a new duplicate timestamp, a malformed filename and a modified legacy collision group.
+- The tracked reconciliation CSV was checked against the naming rule: all 113 tracked SQL filenames are well-formed, with 108 distinct prefixes and exactly the four documented duplicate groups.
+- The real GitHub-hosted workflow has not executed the new steps yet; Build #1713 failed before checkout. The next working CI or the owner's Codespaces assembly will run the checks against the checked-out tree.
+
+This guard prevents future collisions but does not repair historical ledger ordering, prove actual production deployment order, or authorize migration replay.
