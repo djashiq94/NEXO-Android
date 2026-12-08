@@ -921,6 +921,18 @@ fun NexoStoryViewerDialog(
     },
     onLoadViewers: suspend (String, Int, Int) -> List<NexoStoryViewer> = { storyId, limit, offset ->
         StoriesRepository.loadViewers(storyId, limit, offset)
+    },
+    onLoadReactionSummary: suspend (String) -> List<NexoStoryReactionSummary> = { storyId ->
+        StoriesRepository.loadReactionSummary(storyId)
+    },
+    onSetReaction: suspend (String, String?) -> List<NexoStoryReactionSummary> = { storyId, reaction ->
+        StoriesRepository.setReaction(storyId, reaction)
+    },
+    onLoadReplies: suspend (String) -> List<NexoStoryReply> = { storyId ->
+        StoriesRepository.loadReplies(storyId)
+    },
+    onSendReply: suspend (String, String) -> String = { storyId, body ->
+        StoriesRepository.sendReply(storyId, body)
     }
 ) {
     if (stories.isEmpty()) return
@@ -979,8 +991,8 @@ fun NexoStoryViewerDialog(
 
     LaunchedEffect(story.storyId) {
         try {
-            reactionSummary = StoriesRepository.loadReactionSummary(story.storyId)
-            storyReplies = StoriesRepository.loadReplies(story.storyId)
+            reactionSummary = onLoadReactionSummary(story.storyId)
+            storyReplies = onLoadReplies(story.storyId)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -1308,7 +1320,7 @@ fun NexoStoryViewerDialog(
                     }
                 }
                 interactionError?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                    NexoInlineError(it, modifier = Modifier.fillMaxWidth())
                 }
 
                 NexoStoryViewerNavigation(
