@@ -1019,6 +1019,7 @@ The following task-level checklists are retained from the previous master plan t
 
 - [x] Implement paginated vertical short-video viewing with mute/pause/lifecycle behavior, reactions, comments entry, sharing and reports.
 - [x] Implement group creation, invitations, member management, role changes, leave/remove and group avatars.
+  - [x] Add local search inside the group-management Invite friends section across the already-loaded friend list by full name or username. Existing current-member and pending-invitation exclusions are enforced before filtering; no non-friends or extra server-side results are exposed. Add JVM coverage for exclusions, case-insensitive name/username matches and no results.
 - [x] Implement broadcast channels with discovery, join/leave, members and publisher management.
 - [ ] Add full Reels creator workflow: upload, edit, delete, captions, thumbnails, audio tracks, draft/publish and moderation.
   - [x] Add a platform-admin Content moderation queue for reported posts and media, including MP4/Reels attachments, using the existing `nexo_moderation_get_content_reports` and `nexo_moderation_review_content_report` RPCs. Reuse the server-backed admin gate; no new moderation tables or client-side authorization substitutes added. The queue shows report snapshots and attachment filename/MIME metadata; it does not sign or stream reported media. The existing comment-specific queue remains available.
