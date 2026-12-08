@@ -2966,3 +2966,11 @@ No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest 
 - Static read-back checks passed for imports, replacements, absence of stale directional icon references, current transform callback signature, ineffective annotation removal, and audio diagnostic string composition. This is not a Gradle/compiler test.
 - Source commits: CallRepository 43303293138b5a61f870ed854541c5ae5e0a3d56 plus formatting correction 37d4e03f63a9b08488f7c00905c8d0938ba1340e; ChatScreen cc02cccfce83f5b423ce2fcbd9bcc7582a705de6 and final icon replacement c69f8589b6e327fb7fc229b37765b2cbf5890845; NexoShortVideoScreen e5511e0e7346ad075a10f666675b675a58b83fd6; StoriesComponents 8640423e9ec7922035845e0ae7c23700df92d987; NexoVideoPlayer 2aaac66f737b3b3da33014825a5c22631233f4c2; NexoImageViewer 286073adfe879ced0b528fb7d09b681edd7e807e.
 - README updated in commit f52e2d52cec0665dae39d30e5e86e40516408754. The 8 December successful Codespaces APK predates these source commits; run the full Codespaces builder on the current main head before installing or publishing this newer snapshot.
+
+
+## 8 December 2026 — Reopened current-main build gate after post-build source cleanup
+
+- The previously successful Codespaces build validated the source snapshot documented in `docs/CODESPACES_BUILD.md`. Subsequent Android/Kotlin source edits—AutoMirrored icons, the Compose transform callback, call-route diagnostics, Media3 annotation cleanup—and the Reel lifecycle test-lambda cleanup were committed after that build.
+- Because this newer source has not yet been compiled by Codespaces, reverted the README's three Sprint 0.1 current-main checkboxes (Codespaces build, JVM tests, APK assembly) to unchecked with explicit evidence notes. The earlier success remains valid for its exact snapshot; it is not validation of the newer source.
+- The next successful `bash ci/build-apk-codespaces.sh` on the latest `main` head can close those gates again if it completes all tasks.
+- README change: `aff4a5c92082648ce99088474ee35eea98590081`. No production changes were made during this bookkeeping update.
