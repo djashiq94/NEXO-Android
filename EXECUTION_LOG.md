@@ -3241,3 +3241,11 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Replaced those five call sites with the shared `NexoTextButton`; kept call callbacks, enabled states, custom content padding (Story reactions 3dp / view count 6dp), reaction accessibility content/state descriptions, and labels unchanged.
 - Commits: `fc48b66c1a9209e458e6e11e5d1c387352354fc8` (MessagesScreen) and `ae41a6b887f5879338b35e9be0c1cb598787ad3a` (StoriesComponents).
 - No new test method was required for this wrapper migration: `NexoTextButton` already has design-system UI coverage; the screen-specific flows remain subject to the existing device/Compose acceptance suite. Current Gradle build and runtime verification remain pending.
+
+## 8 December 2026 — Moderation report cards moved to NexoSurfaceCard
+
+- Repository source scan found two remaining exact raw Material `Card` usages outside the shared design system: the comment moderation report item and the content moderation report item.
+- Replaced both with `NexoSurfaceCard`, preserving `Modifier.fillMaxWidth()`, `MaterialTheme.shapes.medium`, `MaterialTheme.colorScheme.surfaceVariant`, and `NexoElevation.card` (1dp). Removed the now-unused direct `Card` and `CardDefaults` imports.
+- Commits: comment moderation `d09ab12514ff264e461a5374056727e1b4ca154a`; content moderation `7d13722c14c5505814669c83c0f2b53b288c8c4b`.
+- Together with the raw TextButton conversion in Messages/Stories, current source-search results put raw Material Card/Button/OutlinedButton/TextButton/HorizontalDivider implementations in `NexoDesignSystem.kt`; active screens use shared wrappers. No app logic, data access, Supabase RPC or backend behavior changed.
+- **Verification pending:** source changes have not been compiled or tested for this commit range because the Codespaces emulator/Actions runner remains unavailable.
