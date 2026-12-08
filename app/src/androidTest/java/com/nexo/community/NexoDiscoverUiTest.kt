@@ -1,6 +1,7 @@
 package com.nexo.community
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -8,6 +9,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -16,6 +18,24 @@ import org.junit.runner.RunWith
 class NexoDiscoverUiTest {
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    fun topBarSearchRequestMovesFocusToDiscoverMemberSearch() {
+        var focusHandled = false
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                DiscoverScreen(
+                    focusSearchInitially = true,
+                    onSearchFocusHandled = { focusHandled = true },
+                    loadIncomingRequestsPage = { emptyList() },
+                    searchMembersPage = { _, _, _ -> NexoDiscoverResult(success = true) }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("discover-member-search").assertIsFocused()
+        assertTrue(focusHandled)
+    }
 
     @Test
     fun failedMemberSearchShowsRetryInsteadOfNoResults() {
