@@ -2,6 +2,8 @@
 
 **Single source of truth for product scope, approved UI/UX specification, architecture, seven-milestone roadmap, implementation status and owner-gated engineering continuation.**
 
+- Shared component migration continuation (8 December 2026): converted the last two direct Material Card usages in comment/content moderation queues to `NexoSurfaceCard`, explicitly preserving medium shape, surfaceVariant color and 1dp elevation. Together with the Messages/Stories `NexoTextButton` migration, source searches now find raw Card/Button/OutlinedButton/TextButton/HorizontalDivider implementations in the shared `NexoDesignSystem.kt` only. Runtime build and tests remain pending.
+
 - Shared action audit follow-up (8 December 2026): replaced all remaining raw Material `TextButton` usages found in `MessagesScreen.kt` and `StoriesComponents.kt` with `NexoTextButton`, preserving the existing custom content padding, enabled state, callback and semantics. The design-system source remains the only intended home of raw Material `TextButton` primitives. Runtime compile/test verification remains pending.
 
 - Navigation route contract (8 December 2026): centralized the five phone/rail primary routes and six drawer routes (with Profile intentionally shared), then wired both navigation bars and drawer items to those lists. Added JVM tests asserting exact membership, uniqueness and separation of primary vs secondary destinations. Compose/device navigation and Back/deep-link acceptance remain pending.
@@ -731,6 +733,7 @@ The following task-level checklists are retained from the previous master plan t
   - [x] Migrate member avatars in Friends, Discover, Groups and Notifications to the shared privacy-aware avatar component.
   - [x] Migrate standard cards in Friends, Discover, Groups, Notifications, Settings and own/member profile sections to the shared NexoSurfaceCard, including semantic unread/error/success variants.
   - [x] Replace direct Material Card/Button/OutlinedButton/TextButton/Divider primitives in active screens with the shared NEXO wrappers; a repository-wide source search finds the underlying Material primitives only inside `NexoDesignSystem.kt`.
+- [x] Convert comment- and content-moderation report cards to `NexoSurfaceCard`, preserving their surface-variant color, medium shape and 1dp card elevation.
 - [x] Migrate the remaining raw Material TextButton actions in Messages call-history (refresh, open chat, close) and Stories (reaction and owner view-count) to `NexoTextButton`; retain their existing callbacks, enabled states, custom padding and reaction semantics.
   - [x] Migrate common screen-level spacing and remaining direct typography overrides to shared NexoSpacing/NexoTypography tokens across the app shell, feed, stories, authentication, legal, friends, discovery, groups, channels, inbox, notifications, settings, privacy, profiles, Messenger, QR, MFA, media viewer and short-video screens; source-only commits are recorded in EXECUTION_LOG.md.
   - [ ] Compile the consolidated source, run JVM and Compose UI suites, and complete the visual/accessibility re-audit of legal and contextual surfaces. Do not mark this verification complete until a real build/test result is available.
