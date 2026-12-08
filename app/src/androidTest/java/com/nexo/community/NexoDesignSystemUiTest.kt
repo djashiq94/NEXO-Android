@@ -600,7 +600,7 @@ class NexoDesignSystemUiTest {
             .assertIsDisplayed()
             .assertIsNotEnabled()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Sending message"))
-        composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+        composeRule.onNodeWithContentDescription("Sending message", useUnmergedTree = true)
             .assertIsDisplayed()
     }
 
