@@ -291,7 +291,15 @@ private fun NexoApp(
             onDismissAccountActionError()
         }
     }
-    val useNavigationRail = LocalConfiguration.current.screenWidthDp >= 600
+    val availableWindowWidth = LocalConfiguration.current.screenWidthDp.dp
+    val foldLayout = LocalNexoFoldLayoutInfo.current
+    val useNavigationRail = availableWindowWidth >= 600.dp
+    val useTwoPaneMessages = shouldUseNexoTwoPane(
+        availableWidth = availableWindowWidth,
+        defaultBreakpoint = 840.dp,
+        foldLayout = foldLayout
+    )
+    val messagesPaneGap = resolveNexoTwoPaneGap(1.dp, foldLayout)
     val lifecycleOwner = LocalLifecycleOwner.current
 
     // Track whether the app is currently in the foreground.
@@ -619,6 +627,75 @@ private fun NexoApp(
                 .putBoolean("dark_mode_$accountId", newDarkMode)
                 .apply()
         }
+    }
+
+    val showAdaptiveMessages = useTwoPaneMessages &&
+        selected == Tab.Messages &&
+        selectedMemberUserId == null &&
+        legalDocument == null &&
+        !editingPrivacySettings
+
+    val messagesInboxContent: @Composable () -> Unit = {
+        MessagesScreen(
+            openConversationId = conversationToOpenFromNotification,
+            openCallHistoryRequested = openCallHistoryRequested,
+            onCallHistoryRequestHandled = onCallHistoryRequestHandled,
+            onNotificationConversationHandled = {
+                conversationToOpenFromNotification = null
+                onNotificationConversationHandled()
+            },
+            onOpenConversation = { conversation ->
+                selectedConversationId = conversation.conversationId
+                selectedConversationUserName = conversation.otherUserName
+                selectedConversationIsGroup = conversation.conversationType != "direct"
+                selectedConversationIsChannel = conversation.conversationType == "channel"
+                selectedConversationOtherUserId =
+                    if (conversation.conversationType == "direct") conversation.otherUserId else null
+            },
+            onOpenConversationById = { conversationId ->
+                // Reuse the privacy-filtered, paginated inbox resolver so
+                // call-history entries never guess membership or conversation type.
+                conversationToOpenFromNotification = conversationId
+                selected = Tab.Messages
+            }
+        )
+    }
+
+    val selectedChatContent: @Composable () -> Unit = {
+        selectedConversationId?.let { conversationId ->
+            ChatScreen(
+                conversationId = conversationId,
+                otherUserName = selectedConversationUserName,
+                otherUserId = selectedConversationOtherUserId,
+                isGroupConversation = selectedConversationIsGroup,
+                isBroadcastChannel = selectedConversationIsChannel,
+                onOpenPost = { postId ->
+                    selectedConversationId = null
+                    selectedConversationUserName = ""
+                    selectedConversationOtherUserId = null
+                    selectedConversationIsGroup = false
+                    selectedConversationIsChannel = false
+                    selectedMemberUserId = null
+                    postNotificationTargetId = postId
+                    selected = Tab.Home
+                },
+                onBack = {
+                    selectedConversationId = null
+                    selectedConversationUserName = ""
+                    selectedConversationOtherUserId = null
+                    selectedConversationIsGroup = false
+                    selectedConversationIsChannel = false
+                }
+            )
+        }
+    }
+
+    val emptyMessagesSelectionContent: @Composable () -> Unit = {
+        NexoEmptyState(
+            title = "Your messages",
+            message = "Select a conversation from your inbox to open it here.",
+            icon = Icons.Default.Chat
+        )
     }
 
     var notificationPermissionRequested by remember {
@@ -1087,7 +1164,7 @@ private fun NexoApp(
                     containerColor = MaterialTheme.colorScheme.background,
                     topBar = {
                         if (
-                            selectedConversationId == null &&
+                            (selectedConversationId == null || showAdaptiveMessages) &&
                             selectedMemberUserId == null &&
                             legalDocument == null &&
                             !editingPrivacySettings
@@ -1160,7 +1237,7 @@ private fun NexoApp(
                         if (
                             useNavigationRail &&
                             selectedMemberUserId == null &&
-                            selectedConversationId == null &&
+                            (selectedConversationId == null || showAdaptiveMessages) &&
                             legalDocument == null &&
                             !editingPrivacySettings
                         ) {
@@ -1200,7 +1277,7 @@ private fun NexoApp(
                                 .weight(1f)
                                 .fillMaxSize()
                                 .padding(
-                                    if (selectedConversationId != null) {
+                                    if (selectedConversationId != null && !showAdaptiveMessages) {
                                         PaddingValues(0.dp)
                                     } else {
                                         padding
@@ -1208,33 +1285,22 @@ private fun NexoApp(
                                 )
                         ) {
 
-                        if (selectedConversationId != null) {
-
-                            ChatScreen(
-                                conversationId = selectedConversationId!!,
-                                otherUserName = selectedConversationUserName,
-                                otherUserId = selectedConversationOtherUserId,
-                                isGroupConversation = selectedConversationIsGroup,
-                                isBroadcastChannel = selectedConversationIsChannel,
-                                onOpenPost = { postId ->
-                                    selectedConversationId = null
-                                    selectedConversationUserName = ""
-                                    selectedConversationOtherUserId = null
-                                    selectedConversationIsGroup = false
-                                    selectedConversationIsChannel = false
-                                    selectedMemberUserId = null
-                                    postNotificationTargetId = postId
-                                    selected = Tab.Home
-                                },
-                                onBack = {
-                                    selectedConversationId = null
-                                    selectedConversationUserName = ""
-                                    selectedConversationOtherUserId = null
-                                    selectedConversationIsGroup = false
-                                            selectedConversationIsChannel = false
-                                }
+                        if (
+                            selected == Tab.Messages &&
+                            selectedMemberUserId == null &&
+                            legalDocument == null &&
+                            !editingPrivacySettings
+                        ) {
+                            NexoAdaptiveMessagesLayout(
+                                useTwoPane = useTwoPaneMessages,
+                                conversationSelected = selectedConversationId != null,
+                                paneGap = messagesPaneGap,
+                                inboxContent = messagesInboxContent,
+                                conversationContent = selectedChatContent,
+                                emptySelectionContent = emptyMessagesSelectionContent
                             )
-
+                        } else if (selectedConversationId != null) {
+                            selectedChatContent()
                         } else if (editingPrivacySettings) {
 
                             PrivacySettingsScreen(
@@ -1326,34 +1392,7 @@ private fun NexoApp(
                                     )
                                 }
 
-                                Tab.Messages -> {
-                                    MessagesScreen(
-                                        openConversationId = conversationToOpenFromNotification,
-                                        openCallHistoryRequested = openCallHistoryRequested,
-                                        onCallHistoryRequestHandled = onCallHistoryRequestHandled,
-                                        onNotificationConversationHandled = {
-                                            conversationToOpenFromNotification = null
-                                            onNotificationConversationHandled()
-                                        },
-                                        onOpenConversation = { conversation ->
-                                            selectedConversationId = conversation.conversationId
-                                            selectedConversationUserName = conversation.otherUserName
-                                            selectedConversationIsGroup =
-                                                conversation.conversationType != "direct"
-                                            selectedConversationIsChannel =
-                                                conversation.conversationType == "channel"
-                                            selectedConversationOtherUserId =
-                                                if (conversation.conversationType == "direct") conversation.otherUserId else null
-                                        },
-                                        onOpenConversationById = { conversationId ->
-                                            // Reuse the existing privacy-filtered, paginated inbox
-                                            // resolver so older call-history entries are not opened
-                                            // by guessing their membership or conversation type.
-                                            conversationToOpenFromNotification = conversationId
-                                            selected = Tab.Messages
-                                        }
-                                    )
-                                }
+                                Tab.Messages -> messagesInboxContent()
 
                                 Tab.Groups -> {
                                     GroupsScreen(
