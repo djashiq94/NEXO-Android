@@ -960,7 +960,7 @@ fun MessagesScreen(
                             label = { Text("Missed") }
                         )
                         Spacer(Modifier.weight(1f))
-                        TextButton(
+                        NexoTextButton(
                             onClick = { loadCallHistory(reset = true) },
                             enabled = !callHistoryLoading
                         ) { Text("Refresh") }
@@ -1055,7 +1055,7 @@ fun MessagesScreen(
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
                                             }
-                                            TextButton(onClick = {
+                                            NexoTextButton(onClick = {
                                                 onOpenConversationById(item.call.conversationId)
                                                 showCallHistory = false
                                             }) { Text("Chat") }
@@ -1093,7 +1093,7 @@ fun MessagesScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showCallHistory = false }) { Text("Close") }
+                NexoTextButton(onClick = { showCallHistory = false }) { Text("Close") }
             }
         )
     }
