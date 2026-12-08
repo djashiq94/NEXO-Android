@@ -3423,3 +3423,10 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Added a Compose regression asserting whitespace around an explicit avatar label is removed and that the explicit label is available to accessibility services.
 - Commits: implementation `6adcfff94cc2108e97df8fd023deffd24c422a6f`; test `c531aeea1058068be667d60f401ec3dd3b1829a1`.
 - Verification remains source/test read-back only; Android compile, Compose execution and TalkBack/device checks are pending.
+
+
+## 8 December 2026 — Normalized avatar label Actions recheck
+
+- Avatar label normalization triggered APK Build #1852 / run `48035776334` and Compose UI run #107 / `48035776171`.
+- Jobs `147372041769` and `147372042033` returned `steps=null`; separate step queries returned empty arrays. Neither run reached checkout, Gradle, compilation, emulator startup or Compose test execution.
+- The failures are pre-step workflow failures and do not test/reject the code. Evidence was added to `docs/ACTIONS_RUNNER_DIAGNOSTICS.md`; Codespaces build and device verification remain outstanding.
