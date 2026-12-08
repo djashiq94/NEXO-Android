@@ -11,6 +11,13 @@ AVD_NAME="$(printenv NEXO_COMPOSE_AVD_NAME || printf '%s' 'nexo-compose-api35')"
 API_LEVEL="$(printenv NEXO_COMPOSE_API_LEVEL || printf '%s' '35')"
 BOOT_TIMEOUT_SECONDS="$(printenv NEXO_EMULATOR_BOOT_TIMEOUT_SECONDS || printf '%s' '900')"
 
+# Emulator 37.3.x requires hardware acceleration for x86_64 guests. Codespaces
+# may not expose KVM, so pin the stable release that still supports TCG fallback.
+PINNED_EMULATOR_VERSION="37.2.13"
+PINNED_EMULATOR_BUILD="16740729"
+PINNED_EMULATOR_SHA256="cbc7c3cfb83220b8a0f9c513fdab557712e74d339ec19ddffa43f23350ae9bdd"
+PINNED_EMULATOR_URL="https://redirector.gvt1.com/edgedl/android/repository/emulator-linux_x64-${PINNED_EMULATOR_BUILD}.zip"
+
 # SwiftShader is the supported CPU-only renderer for headless Linux hosts.
 # Pin the Vulkan ICD too; -gpu software may select ANGLE/swangle and load X11 extensions.
 export ANDROID_EMU_VK_ICD=swiftshader
@@ -56,7 +63,42 @@ if ! "$ADB" devices | awk 'NR > 1 && $2 == "device" { found = 1 } END { exit(fou
   yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null
   set -o pipefail
   "$SDKMANAGER" --sdk_root="$ANDROID_HOME" \
-    "platform-tools" "emulator" "$SYSTEM_IMAGE"
+    "platform-tools" "$SYSTEM_IMAGE"
+
+  # Do not install sdkmanager's latest emulator: 37.3.x requires KVM for x86_64.
+  INSTALLED_EMULATOR_VERSION=""
+  if [[ -f "$ANDROID_HOME/emulator/source.properties" ]]; then
+    INSTALLED_EMULATOR_VERSION="$(awk -F= '$1 == "Pkg.Revision" { gsub(/[[:space:]]/, "", $2); print $2; exit }' "$ANDROID_HOME/emulator/source.properties")"
+  fi
+  if [[ "$INSTALLED_EMULATOR_VERSION" != "$PINNED_EMULATOR_VERSION" ]]; then
+    for command_name in curl sha256sum unzip; do
+      if ! command -v "$command_name" >/dev/null 2>&1; then
+        echo "Required command is missing for pinned emulator installation: $command_name" >&2
+        exit 1
+      fi
+    done
+    TEMP_EMULATOR_DIR="$(mktemp -d)"
+    trap 'rm -rf "$TEMP_EMULATOR_DIR"' EXIT
+    EMULATOR_ARCHIVE="$TEMP_EMULATOR_DIR/emulator-linux_x64-$PINNED_EMULATOR_BUILD.zip"
+    echo "Downloading Android Emulator $PINNED_EMULATOR_VERSION for the no-KVM x86_64 test AVD..."
+    curl --fail --location --retry 3 --connect-timeout 30 "$PINNED_EMULATOR_URL" --output "$EMULATOR_ARCHIVE"
+    printf '%s  %s\n' "$PINNED_EMULATOR_SHA256" "$EMULATOR_ARCHIVE" | sha256sum --check
+    mkdir -p "$TEMP_EMULATOR_DIR/unpacked"
+    unzip -q "$EMULATOR_ARCHIVE" -d "$TEMP_EMULATOR_DIR/unpacked"
+    if [[ ! -x "$TEMP_EMULATOR_DIR/unpacked/emulator/emulator" ]]; then
+      echo "Pinned emulator archive did not contain the expected emulator/ directory." >&2
+      find "$TEMP_EMULATOR_DIR/unpacked" -maxdepth 2 -type f | head -n 30 >&2 || true
+      exit 1
+    fi
+    rm -rf "$ANDROID_HOME/emulator"
+    mv "$TEMP_EMULATOR_DIR/unpacked/emulator" "$ANDROID_HOME/emulator"
+    echo "Installed checksum-verified Android Emulator $PINNED_EMULATOR_VERSION."
+    rm -rf "$TEMP_EMULATOR_DIR"
+    trap - EXIT
+  else
+    echo "Android Emulator $PINNED_EMULATOR_VERSION is already installed."
+  fi
+
 
   # Select the headless binary only after sdkmanager has installed the package.
   # Recent emulator builds provide a separate binary without X11/audio UI deps.
@@ -126,7 +168,7 @@ if ! "$ADB" devices | awk 'NR > 1 && $2 == "device" { found = 1 } END { exit(fou
   trap 'exit 130' INT
   trap 'exit 143' TERM
 
-  echo "Starting headless $AVD_NAME with software CPU emulation..."
+  echo "Starting headless $AVD_NAME with software CPU emulation on pinned Emulator $PINNED_EMULATOR_VERSION..."
   "$EMULATOR" -avd "$AVD_NAME" \
     -port 5554 \
     "${NO_WINDOW_ARGS[@]}" \
@@ -145,7 +187,13 @@ if ! "$ADB" devices | awk 'NR > 1 && $2 == "device" { found = 1 } END { exit(fou
   elapsed=0
   until [[ "$elapsed" -ge "$BOOT_TIMEOUT_SECONDS" ]]; do
     if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
-      echo "Android emulator exited before boot completed. Last emulator log lines:" >&2
+      set +e
+      wait "$EMULATOR_PID"
+      EMULATOR_EXIT_STATUS=$?
+      set -e
+      EMULATOR_PID=""
+      echo "Android emulator process exited before boot completed (exit status: $EMULATOR_EXIT_STATUS)." >&2
+      echo "Last emulator log lines:" >&2
       tail -n 100 "$EMULATOR_LOG" >&2 || true
       exit 1
     fi
