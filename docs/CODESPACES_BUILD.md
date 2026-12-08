@@ -168,3 +168,24 @@ The owner supplied an emulator-test log from `./gradlew connectedDebugAndroidTes
 A second owner-supplied `connectedDebugAndroidTest` run showed `androidx.compose.ui:ui-test-junit4` unresolved with an empty version in `debugAndroidTestRuntimeClasspath`, plus an invalid top-level `onNode` import. The app Compose BOM was not constraining the Android-test dependency configuration. Added the same `2024.12.01` Compose BOM to `androidTestImplementation`, and removed the top-level `onNode` import because it is provided as a Compose test-rule member. Commits: `93523e7f6f501ae92c0f9334656e62a1c79b55df` and `773cb2a183370465fd78f06a49533e133f3e80bb`.
 
 The push-triggered Actions run `47994090249` failed before any workflow step (`steps=null`), so it did not compile or execute the tests. **The Codespaces dependency-resolution and instrumentation run still needs to be repeated on latest `main`.** Do not treat this source correction as test-pass evidence.
+
+
+## Running Compose instrumentation from Codespaces
+
+The standard Codespaces setup installs Android platform tools, platform 37 and build-tools 37.0.0, but intentionally does not install an emulator or a large system image as part of every Codespace creation. Therefore, running `./gradlew connectedDebugAndroidTest` directly with no ADB target will compile/package the instrumentation APK and then stop with `DeviceException: No connected devices!`.
+
+Use the opt-in helper from the repository root after pulling current `main`:
+
+```bash
+bash ci/run-compose-ui-tests-codespaces.sh
+```
+
+The helper checks for an already connected ADB device. When none is online, it installs the Android Emulator and API 35 Google APIs system image, creates a Pixel 6 AVD for the host architecture, starts it headlessly using software CPU emulation (`-accel off`), waits for Android boot completion, runs `./gradlew connectedDebugAndroidTest --stacktrace --console=plain`, and shuts down the disposable emulator when the command exits. First use downloads the emulator and system image; later uses reuse the installed SDK packages and AVD. It does not publish an APK or change any backend/production data. The boot timeout is 600 seconds by default and can be changed with `NEXO_EMULATOR_BOOT_TIMEOUT_SECONDS`.
+
+### Latest owner-reported instrumentation result — 8 December 2026
+
+- `:app:compileDebugAndroidTestKotlin` completed successfully.
+- Android-test resource processing, Dex tasks and `:app:packageDebugAndroidTest` completed successfully.
+- Remaining compiler output was deprecation warnings for the legacy `createComposeRule` API; they are not compilation errors.
+- `:app:connectedDebugAndroidTest` failed because ADB had **no connected devices**. No Compose test methods ran, so the emulator execution gate remains open.
+- The helper `ci/run-compose-ui-tests-codespaces.sh` was added in commit `2833293763c75fca8a75b7a722b144a33286061b`; its source passed `bash -n`. The assistant session cannot independently boot the owner's Codespace emulator, so actual test output is still required.
