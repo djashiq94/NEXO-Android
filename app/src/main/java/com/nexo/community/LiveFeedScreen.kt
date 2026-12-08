@@ -428,12 +428,13 @@ fun LiveFeedScreen(
                                             description = "Selected post video"
                                         )
                                     }
-                                    IconButton(
+                                    NexoIconActionButton(
+                                        image = Icons.Default.Close,
+                                        contentDescription = "Remove media",
                                         onClick = { selectedMediaUris = selectedMediaUris.filterIndexed { i, _ -> i != index } },
-                                        modifier = Modifier.align(Alignment.TopEnd).size(28.dp)
-                                    ) {
-                                        Icon(Icons.Default.Close, contentDescription = "Remove media", tint = MaterialTheme.colorScheme.onSurface)
-                                    }
+                                        modifier = Modifier.align(Alignment.TopEnd),
+                                        tint = MaterialTheme.colorScheme.onSurface
+                                    )
                                 }
                             }
                         }
@@ -1982,12 +1983,11 @@ fun LivePostCard(
                                             style = MaterialTheme.typography.bodySmall
                                         )
                                         Box {
-                                            IconButton(
-                                                onClick = { commentActionMenuId = comment.commentId },
-                                                modifier = Modifier.size(32.dp)
-                                            ) {
-                                                Icon(Icons.Default.MoreVert, contentDescription = "Comment options")
-                                            }
+                                            NexoIconActionButton(
+                                                image = Icons.Default.MoreVert,
+                                                contentDescription = "Comment options",
+                                                onClick = { commentActionMenuId = comment.commentId }
+                                            )
                                             DropdownMenu(
                                                 expanded = commentActionMenuId == comment.commentId,
                                                 onDismissRequest = { commentActionMenuId = null }
@@ -2213,20 +2213,16 @@ fun LivePostCard(
                                 maxLines = 2,
                                 style = MaterialTheme.typography.bodySmall
                             )
-                            IconButton(
+                            NexoIconActionButton(
+                                image = Icons.Default.Close,
+                                contentDescription = "Remove selected comment media ${index + 1}",
                                 onClick = {
                                     selectedCommentMedia = selectedCommentMedia.filterIndexed { itemIndex, _ ->
                                         itemIndex != index
                                     }
                                 },
-                                enabled = !submittingComment && !loadingCommentMedia,
-                                modifier = Modifier.size(40.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.Close,
-                                    contentDescription = "Remove selected comment media ${index + 1}"
-                                )
-                            }
+                                enabled = !submittingComment && !loadingCommentMedia
+                            )
                         }
                     }
                     NexoOutlinedActionButton(
