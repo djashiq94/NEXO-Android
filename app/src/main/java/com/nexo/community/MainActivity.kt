@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -236,19 +237,6 @@ class MainActivity : AppCompatActivity() {
     }
 }
 
-private enum class Tab(val label: String) {
-    Home("Home"),
-    Videos("Reels"),
-    Discover("Discover"),
-    Friends("Friends"),
-    Messages("Messages"),
-    Groups("Groups"),
-    Channels("Channels"),
-    Notifications("Alerts"),
-    Profile("Profile"),
-    Settings("Settings"),
-}
-
 private enum class AuthUiState {
     Loading,
     SignedOut,
@@ -340,7 +328,7 @@ private fun NexoApp(
 
     val systemDark = isSystemInDarkTheme()
 
-    var selected by remember { mutableStateOf(Tab.Home) }
+    var selected by rememberSaveable { mutableStateOf(NexoTab.Home) }
     var notificationUnreadCount by remember { mutableStateOf(0L) }
     var messageUnreadCount by remember { mutableStateOf(0L) }
     var conversationToOpenFromNotification by remember { mutableStateOf(notificationConversationId) }
@@ -368,7 +356,7 @@ private fun NexoApp(
             confirmButton = {
                 NexoTextButton(onClick = {
                     startupAppUpdate = null
-                    selected = Tab.Settings
+                    selected = NexoTab.Settings
                 }) { Text("Open updater") }
             },
             dismissButton = {
@@ -382,19 +370,19 @@ private fun NexoApp(
     LaunchedEffect(notificationConversationId) {
         if (notificationConversationId != null) {
             conversationToOpenFromNotification = notificationConversationId
-            selected = Tab.Messages
+            selected = NexoTab.Messages
         }
     }
 
     LaunchedEffect(openNotificationsRequested) {
         if (openNotificationsRequested) {
-            selected = Tab.Notifications
+            selected = NexoTab.Notifications
             onNotificationTabRequestHandled()
         }
     }
 
     LaunchedEffect(openCallHistoryRequested) {
-        if (openCallHistoryRequested) selected = Tab.Messages
+        if (openCallHistoryRequested) selected = NexoTab.Messages
     }
 
 
@@ -457,18 +445,18 @@ private fun NexoApp(
             is NexoPushDestination.Profile -> selectedMemberUserId = destination.userId
             is NexoPushDestination.Post -> {
                 postNotificationTargetId = destination.postId
-                selected = Tab.Home
+                selected = NexoTab.Home
             }
             is NexoPushDestination.Conversation -> {
                 conversationToOpenFromNotification = destination.conversationId
-                selected = Tab.Messages
+                selected = NexoTab.Messages
             }
             NexoPushDestination.GroupInvitations -> {
                 openGroupInvitationsFromNotification = true
-                selected = Tab.Groups
+                selected = NexoTab.Groups
             }
-            NexoPushDestination.Notifications -> selected = Tab.Notifications
-            NexoPushDestination.CallHistory -> selected = Tab.Messages
+            NexoPushDestination.Notifications -> selected = NexoTab.Notifications
+            NexoPushDestination.CallHistory -> selected = NexoTab.Messages
             NexoPushDestination.None -> Unit
         }
         onNotificationTargetHandled()
@@ -602,7 +590,7 @@ private fun NexoApp(
         mutableStateOf<String?>(null)
     }
 
-    val navigateToTab: (Tab) -> Unit = { destination ->
+    val navigateToTab: (NexoTab) -> Unit = { destination ->
         val actionId = NexoDiagnostics.beginAction("Navigation", "Open tab")
         NexoDiagnostics.actionResult(actionId, "navigated", "destination=${destination.name}")
         selected = destination
@@ -630,7 +618,7 @@ private fun NexoApp(
     }
 
     val showAdaptiveMessages = useTwoPaneMessages &&
-        selected == Tab.Messages &&
+        selected == NexoTab.Messages &&
         selectedMemberUserId == null &&
         legalDocument == null &&
         !editingPrivacySettings
@@ -656,7 +644,7 @@ private fun NexoApp(
                 // Reuse the privacy-filtered, paginated inbox resolver so
                 // call-history entries never guess membership or conversation type.
                 conversationToOpenFromNotification = conversationId
-                selected = Tab.Messages
+                selected = NexoTab.Messages
             }
         )
     }
@@ -677,7 +665,7 @@ private fun NexoApp(
                     selectedConversationIsChannel = false
                     selectedMemberUserId = null
                     postNotificationTargetId = postId
-                    selected = Tab.Home
+                    selected = NexoTab.Home
                 },
                 onBack = {
                     selectedConversationId = null
@@ -815,7 +803,7 @@ private fun NexoApp(
                     themeOwnerId = null
                     dark = systemDark
 
-                    selected = Tab.Home
+                    selected = NexoTab.Home
                     editingProfile = false
                     editingPrivacySettings = false
                     selectedMemberUserId = null
@@ -904,7 +892,7 @@ private fun NexoApp(
                 editingPrivacySettings ||
                 legalDocument != null ||
                 editingProfile ||
-                selected != Tab.Home
+                selected != NexoTab.Home
             )
     ) {
         when {
@@ -925,8 +913,8 @@ private fun NexoApp(
                 editingProfile = false
             }
 
-            selected != Tab.Home -> {
-                selected = Tab.Home
+            selected != NexoTab.Home -> {
+                selected = NexoTab.Home
             }
         }
     }
@@ -947,7 +935,7 @@ private fun NexoApp(
             passwordRecoveryRequested -> {
                 PasswordRecoveryScreen(
                     onCompleted = {
-                        selected = Tab.Home
+                        selected = NexoTab.Home
                         editingProfile = false
                         editingPrivacySettings = false
                         selectedMemberUserId = null
@@ -959,7 +947,7 @@ private fun NexoApp(
 
             verificationCompleted -> {
                 EmailVerifiedScreen {
-                    selected = Tab.Home
+                    selected = NexoTab.Home
                     editingProfile = false
                     editingPrivacySettings = false
                     selectedMemberUserId = null
@@ -975,7 +963,7 @@ private fun NexoApp(
             authUiState == AuthUiState.SignedOut -> {
                 AuthScreen(
                     onAuthenticated = {
-                        selected = Tab.Home
+                        selected = NexoTab.Home
                         editingProfile = false
                         editingPrivacySettings = false
                         selectedMemberUserId = null
@@ -1078,16 +1066,16 @@ private fun NexoApp(
                             )
                             NavigationDrawerItem(
                                 label = { Text("Discover people") },
-                                selected = selected == Tab.Discover,
+                                selected = selected == NexoTab.Discover,
                                 icon = { Icon(Icons.Default.Explore, contentDescription = null) },
-                                onClick = { navigateToTab(Tab.Discover) },
+                                onClick = { navigateToTab(NexoTab.Discover) },
                                 modifier = Modifier.padding(horizontal = 12.dp)
                             )
                             NavigationDrawerItem(
                                 label = { Text("Broadcast channels") },
-                                selected = selected == Tab.Channels,
+                                selected = selected == NexoTab.Channels,
                                 icon = { Icon(Icons.Default.Groups, contentDescription = null) },
-                                onClick = { navigateToTab(Tab.Channels) },
+                                onClick = { navigateToTab(NexoTab.Channels) },
                                 modifier = Modifier.padding(horizontal = 12.dp)
                             )
 
@@ -1101,21 +1089,21 @@ private fun NexoApp(
                             )
                             NavigationDrawerItem(
                                 label = { Text("My profile") },
-                                selected = selected == Tab.Profile,
+                                selected = selected == NexoTab.Profile,
                                 icon = { Icon(Icons.Default.Person, contentDescription = null) },
-                                onClick = { navigateToTab(Tab.Profile) },
+                                onClick = { navigateToTab(NexoTab.Profile) },
                                 modifier = Modifier.padding(horizontal = 12.dp)
                             )
                             NavigationDrawerItem(
                                 label = { Text("Messages") },
-                                selected = selected == Tab.Messages,
+                                selected = selected == NexoTab.Messages,
                                 icon = { Icon(Icons.Default.Chat, contentDescription = null) },
-                                onClick = { navigateToTab(Tab.Messages) },
+                                onClick = { navigateToTab(NexoTab.Messages) },
                                 modifier = Modifier.padding(horizontal = 12.dp)
                             )
                             NavigationDrawerItem(
                                 label = { Text("Notifications") },
-                                selected = selected == Tab.Notifications,
+                                selected = selected == NexoTab.Notifications,
                                 icon = { Icon(Icons.Default.Notifications, contentDescription = null) },
                                 badge = {
                                     if (notificationUnreadCount > 0L) {
@@ -1124,7 +1112,7 @@ private fun NexoApp(
                                         }
                                     }
                                 },
-                                onClick = { navigateToTab(Tab.Notifications) },
+                                onClick = { navigateToTab(NexoTab.Notifications) },
                                 modifier = Modifier.padding(horizontal = 12.dp)
                             )
 
@@ -1138,9 +1126,9 @@ private fun NexoApp(
                             )
                             NavigationDrawerItem(
                                 label = { Text("Settings & privacy") },
-                                selected = selected == Tab.Settings,
+                                selected = selected == NexoTab.Settings,
                                 icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                                onClick = { navigateToTab(Tab.Settings) },
+                                onClick = { navigateToTab(NexoTab.Settings) },
                                 modifier = Modifier.padding(horizontal = 12.dp)
                             )
                             NavigationDrawerItem(
@@ -1180,7 +1168,7 @@ private fun NexoApp(
                                         "navigated",
                                         "destination=Discover"
                                     )
-                                    selected = Tab.Discover
+                                    selected = NexoTab.Discover
                                     editingProfile = false
                                     editingPrivacySettings = false
                                     selectedMemberUserId = null
@@ -1202,7 +1190,7 @@ private fun NexoApp(
                                 containerColor = MaterialTheme.colorScheme.surface,
                                 tonalElevation = NexoElevation.raised
                             ) {
-                                listOf(Tab.Home, Tab.Friends, Tab.Videos, Tab.Groups, Tab.Profile).forEach { tab ->
+                                listOf(NexoTab.Home, NexoTab.Friends, NexoTab.Videos, NexoTab.Groups, NexoTab.Profile).forEach { tab ->
                                     NavigationBarItem(
                                         selected = selected == tab,
                                         onClick = {
@@ -1211,16 +1199,16 @@ private fun NexoApp(
                                         icon = {
                                             Icon(
                                                 when (tab) {
-                                                    Tab.Home -> Icons.Default.Home
-                                                    Tab.Videos -> Icons.Default.PlayCircleOutline
-                                                    Tab.Discover -> Icons.Default.Explore
-                                                    Tab.Friends -> Icons.Default.People
-                                                    Tab.Messages -> Icons.Default.Chat
-                                                    Tab.Groups -> Icons.Default.Groups
-                                                     Tab.Channels -> Icons.Default.Groups
-                                                    Tab.Notifications -> Icons.Default.Notifications
-                                                    Tab.Profile -> Icons.Default.Person
-                                                    Tab.Settings -> Icons.Default.Settings
+                                                    NexoTab.Home -> Icons.Default.Home
+                                                    NexoTab.Videos -> Icons.Default.PlayCircleOutline
+                                                    NexoTab.Discover -> Icons.Default.Explore
+                                                    NexoTab.Friends -> Icons.Default.People
+                                                    NexoTab.Messages -> Icons.Default.Chat
+                                                    NexoTab.Groups -> Icons.Default.Groups
+                                                     NexoTab.Channels -> Icons.Default.Groups
+                                                    NexoTab.Notifications -> Icons.Default.Notifications
+                                                    NexoTab.Profile -> Icons.Default.Person
+                                                    NexoTab.Settings -> Icons.Default.Settings
                                                 },
                                                 contentDescription = tab.label
                                             )
@@ -1244,23 +1232,23 @@ private fun NexoApp(
                             NavigationRail(
                                 containerColor = MaterialTheme.colorScheme.surface
                             ) {
-                                listOf(Tab.Home, Tab.Friends, Tab.Videos, Tab.Groups, Tab.Profile).forEach { tab ->
+                                listOf(NexoTab.Home, NexoTab.Friends, NexoTab.Videos, NexoTab.Groups, NexoTab.Profile).forEach { tab ->
                                     NavigationRailItem(
                                         selected = selected == tab,
                                         onClick = { navigateToTab(tab) },
                                         icon = {
                                             Icon(
                                                 when (tab) {
-                                                    Tab.Home -> Icons.Default.Home
-                                                    Tab.Videos -> Icons.Default.PlayCircleOutline
-                                                    Tab.Discover -> Icons.Default.Explore
-                                                    Tab.Friends -> Icons.Default.People
-                                                    Tab.Messages -> Icons.Default.Chat
-                                                    Tab.Groups -> Icons.Default.Groups
-                                                    Tab.Channels -> Icons.Default.Groups
-                                                    Tab.Notifications -> Icons.Default.Notifications
-                                                    Tab.Profile -> Icons.Default.Person
-                                                    Tab.Settings -> Icons.Default.Settings
+                                                    NexoTab.Home -> Icons.Default.Home
+                                                    NexoTab.Videos -> Icons.Default.PlayCircleOutline
+                                                    NexoTab.Discover -> Icons.Default.Explore
+                                                    NexoTab.Friends -> Icons.Default.People
+                                                    NexoTab.Messages -> Icons.Default.Chat
+                                                    NexoTab.Groups -> Icons.Default.Groups
+                                                    NexoTab.Channels -> Icons.Default.Groups
+                                                    NexoTab.Notifications -> Icons.Default.Notifications
+                                                    NexoTab.Profile -> Icons.Default.Person
+                                                    NexoTab.Settings -> Icons.Default.Settings
                                                 },
                                                 contentDescription = tab.label
                                             )
@@ -1286,7 +1274,7 @@ private fun NexoApp(
                         ) {
 
                         if (
-                            selected == Tab.Messages &&
+                            selected == NexoTab.Messages &&
                             selectedMemberUserId == null &&
                             legalDocument == null &&
                             !editingPrivacySettings
@@ -1339,29 +1327,29 @@ private fun NexoApp(
 
                             when (selected) {
 
-                                Tab.Home -> {
+                                NexoTab.Home -> {
                                     LiveFeedScreen(
                                         onOpenMemberProfile = { selectedMemberUserId = it },
                                         highlightPostId = postNotificationTargetId,
                                         onNotificationPostHandled = { postNotificationTargetId = null },
                                         onOpenPost = { postId ->
                                             postNotificationTargetId = postId
-                                            selected = Tab.Home
+                                            selected = NexoTab.Home
                                         }
                                     )
                                 }
 
-                                Tab.Videos -> {
+                                NexoTab.Videos -> {
                                     NexoShortVideoScreen(
                                         onOpenMemberProfile = { selectedMemberUserId = it },
                                         onOpenPost = { postId ->
                                             postNotificationTargetId = postId
-                                            selected = Tab.Home
+                                            selected = NexoTab.Home
                                         }
                                     )
                                 }
 
-                                Tab.Discover -> {
+                                NexoTab.Discover -> {
                                     DiscoverScreen(
                                         onOpenMemberProfile = { memberUserId ->
                                             selectedMemberUserId = memberUserId
@@ -1369,7 +1357,7 @@ private fun NexoApp(
                                     )
                                 }
 
-                                Tab.Friends -> {
+                                NexoTab.Friends -> {
                                     FriendsScreen(
                                         onOpenMemberProfile = { memberUserId ->
                                             selectedMemberUserId = memberUserId
@@ -1392,9 +1380,9 @@ private fun NexoApp(
                                     )
                                 }
 
-                                Tab.Messages -> messagesInboxContent()
+                                NexoTab.Messages -> messagesInboxContent()
 
-                                Tab.Groups -> {
+                                NexoTab.Groups -> {
                                     GroupsScreen(
                                         openInvitationsInitially = openGroupInvitationsFromNotification,
                                         onInitialInvitationsShown = { openGroupInvitationsFromNotification = false },
@@ -1408,7 +1396,7 @@ private fun NexoApp(
                                     )
                                 }
 
-                                Tab.Channels -> {
+                                NexoTab.Channels -> {
 
 
                                     ChannelsScreen(
@@ -1442,12 +1430,12 @@ private fun NexoApp(
 
 
 
-                                Tab.Notifications -> {
+                                NexoTab.Notifications -> {
                                     NotificationsScreen(
                                         onOpenNotification = { notification ->
                                             if (notification.notificationType == "missed_call") {
                                                 onCallHistoryRequested()
-                                                selected = Tab.Messages
+                                                selected = NexoTab.Messages
                                             } else when (notification.targetType) {
                                                 "profile" -> {
                                                     notification.targetId?.let { selectedMemberUserId = it }
@@ -1455,17 +1443,17 @@ private fun NexoApp(
                                                 "conversation", "group" -> {
                                                     if (notification.notificationType == "group_invitation") {
                                                         openGroupInvitationsFromNotification = true
-                                                        selected = Tab.Groups
+                                                        selected = NexoTab.Groups
                                                     } else {
                                                         notification.targetId?.let {
                                                             conversationToOpenFromNotification = it
-                                                            selected = Tab.Messages
+                                                            selected = NexoTab.Messages
                                                         }
                                                     }
                                                 }
                                                 "post" -> {
                                                     postNotificationTargetId = notification.targetId
-                                                    selected = Tab.Home
+                                                    selected = NexoTab.Home
                                                 }
                                                 else -> Unit
                                             }
@@ -1473,7 +1461,7 @@ private fun NexoApp(
                                     )
                                 }
 
-                                Tab.Profile -> {
+                                NexoTab.Profile -> {
                                     if (editingProfile) {
                                         EditProfileScreen(
                                             onBack = {
@@ -1489,18 +1477,18 @@ private fun NexoApp(
                                                 editingProfile = true
                                             },
                                             onOpenFriends = {
-                                                selected = Tab.Friends
+                                                selected = NexoTab.Friends
                                                 selectedMemberUserId = null
                                             },
                                             onCreatePost = {
-                                                selected = Tab.Home
+                                                selected = NexoTab.Home
                                                 selectedMemberUserId = null
                                             }
                                         )
                                     }
                                 }
 
-                                Tab.Settings -> {
+                                NexoTab.Settings -> {
                                     SettingsScreen(
                                         onOpenTerms = {
                                             legalDocument = "Terms & Conditions"
@@ -1570,7 +1558,7 @@ private fun NexoApp(
                                             editingPrivacySettings = true
                                         },
                                         onOpenAccountInformation = {
-                                            selected = Tab.Profile
+                                            selected = NexoTab.Profile
                                             editingProfile = true
                                         },
                                         onAddAccount = onAddAccount,
@@ -1897,7 +1885,7 @@ private fun NexoTopBar(
     notificationUnreadCount: Long,
     messageUnreadCount: Long,
     onSearch: () -> Unit,
-    onNavigate: (Tab) -> Unit,
+    onNavigate: (NexoTab) -> Unit,
     onOpenMenu: () -> Unit
 ) {
     Column(
@@ -1946,12 +1934,12 @@ private fun NexoTopBar(
                 } else {
                     "Messages"
                 },
-                onClick = { onNavigate(Tab.Messages) },
+                onClick = { onNavigate(NexoTab.Messages) },
                 badgeLabel = formatNexoUnreadBadgeCount(messageUnreadCount)
             )
 
             Box {
-                IconButton(onClick = { onNavigate(Tab.Notifications) }) {
+                IconButton(onClick = { onNavigate(NexoTab.Notifications) }) {
                     Box {
                         Icon(
                             Icons.Default.Notifications,
