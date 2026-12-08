@@ -2878,3 +2878,11 @@ No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest 
 - The build job `147187022475` returned `steps=[]`. No checkout, Deno, SQL, Gradle/JVM, Android compilation, emulator or APK task ran.
 - Updated `docs/ACTIONS_RUNNER_DIAGNOSTICS.md` and README with the precise failure evidence. This is another pre-step runner failure, not a test result or source-build diagnosis.
 - No retry, paid runner configuration, production migration, function deployment or APK publication was initiated.
+
+
+## 8 December 2026 — Supabase advisor and duplicate-index evidence refresh
+
+- Refreshed the live Supabase security, performance and health advisors. Counts remain 46 RLS-enabled/no-policy tables, 219 authenticated-callable SECURITY DEFINER functions, one leaked-password-protection warning, 44 unindexed foreign keys, 19 RLS initplan findings, 32 unused indexes and one duplicate-index pair; health returned no findings. No critical-level advisor finding appeared in these responses.
+- Read-only catalog comparison confirmed `message_reports.idx_message_reports_status` and `idx_nexo_message_reports_review` are identical non-unique B-tree indexes on `(status, created_at DESC)`. Neither is constraint-backed; each is 8 KB and both have zero recorded scans/reads/fetches in the current statistics snapshot.
+- Zero scans are not sufficient evidence to drop an index under future workload. Documented a forward-only cleanup candidate to retain one index after migration-history reconciliation and query/workload review. No production index was dropped and no SQL migration was applied.
+- Updated `docs/DATABASE_ACCESS_REVIEW.md`; commit: `aaa9cd462fe8d636e0a07197b951b1cef5105b11`.
