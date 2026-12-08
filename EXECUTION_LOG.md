@@ -3460,3 +3460,12 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Jobs `147394054187` and `147394054124` completed as failures with `steps=null`; independent step lookups returned empty arrays. No workflow command executed.
 - This is a pre-step hosted-runner failure; it does not provide a Kotlin compile or Compose test result. Run IDs and evidence boundary were added to `docs/ACTIONS_RUNNER_DIAGNOSTICS.md`.
 - The user plans to run the Codespaces build later; do not wait on that gate to continue safe source work, but keep all new features marked unverified until then.
+
+
+## 8 December 2026 — Discover category-specific presentation follow-up
+
+- Moved the People/Public Channels category selector directly below the Discover introduction so a long friend-request list does not hide the category control.
+- Contact QR actions and incoming friend requests now render only while the People category is selected. The Public Channels category shows channel discovery without unrelated friend-management sections; the search title and introductory copy update with the selected category.
+- Added a Compose regression verifying the People request section is initially visible and disappears after switching to Public Channels. The fixture's missing list closure was caught during source read-back and fixed before handoff.
+- Commits: People-only section guard `9b0a7a05296d7ef417ddf0c9c32098db6e5c1dd0`; category UI test `5e90d628625a378589c24b4f8b1ebb8feb32d4a2`; fixture correction `2b6675cf97ad09b675b4095c375479b42b3632cb`; category-specific intro `87d423de49e269a731b5c321c1f6441f301b054e`; selector reposition `e7bc968117a39d2de69f1a4b1b3e07eb113b9f49`.
+- **Verification boundary:** source and test syntax/structural read-back only; Gradle/JVM/Compose execution, APK build and device behavior are still pending. No database or production state changed.
