@@ -228,3 +228,17 @@ bash ci/run-compose-ui-tests-codespaces.sh
 ```
 
 This adjustment is not yet boot-tested. Keep the Compose instrumentation gate open until the AVD boots and Gradle reports all instrumentation tests complete. Android's official guidance lists `swiftshader` as a software graphics mode and describes it as suitable for headless servers without host GPU/OpenGL libraries.
+
+
+### SwiftShader X11-XCB runtime dependency
+
+The latest headless boot attempt confirmed that both Vulkan and GLES selected SwiftShader, but the emulator then reported that it could not load `libX11-xcb.so.1`. This is a dynamically loaded library, so the earlier `ldd` check against the launcher does not list it. The helper now checks the host library cache and installs Debian's `libx11-xcb1` package if missing. The existing `libx11-6` fallback remains for the emulator launcher.
+
+The next run should use:
+
+```bash
+git pull --ff-only origin main
+bash ci/run-compose-ui-tests-codespaces.sh
+```
+
+The package is documented by Debian as the Xlib/XCB interface library and provides `libX11-xcb.so.1` on amd64. The helper change is a targeted host prerequisite only; it does not change NEXO runtime code or backend state. Emulator boot is still unverified.
