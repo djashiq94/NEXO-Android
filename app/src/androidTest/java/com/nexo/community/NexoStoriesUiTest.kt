@@ -41,6 +41,46 @@ class NexoStoriesUiTest {
     )
 
     @Test
+    fun storyViewerNavigationAnnouncesPositionAndLabelsFinalCloseAction() {
+        var nextCalls = 0
+        var dismissCalls = 0
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoStoryViewerNavigation(
+                    currentIndex = 1,
+                    storyCount = 3,
+                    onPrevious = {},
+                    onNext = { nextCalls++ },
+                    onDismiss = { dismissCalls++ }
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Story 2 of 3").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Next story").assertIsDisplayed().performClick()
+        assertEquals(1, nextCalls)
+        assertEquals(0, dismissCalls)
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoStoryViewerNavigation(
+                    currentIndex = 2,
+                    storyCount = 3,
+                    onPrevious = {},
+                    onNext = { nextCalls++ },
+                    onDismiss = { dismissCalls++ }
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Story 3 of 3").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Close story viewer").assertIsDisplayed().performClick()
+        assertEquals(1, nextCalls)
+        assertEquals(1, dismissCalls)
+    }
+
+    @Test
     fun storyReplySendButtonShowsDisabledAccessibleProgressWhileSending() {
         var sendCount = 0
 
