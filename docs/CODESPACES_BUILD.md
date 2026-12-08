@@ -261,3 +261,23 @@ adb -s emulator-5554 shell getprop sys.boot_completed
 ```
 
 If ADB does not list `emulator-5554 device`, inspect `build/nexo-codespaces-emulator.log`. The browser 502 alone says nothing about whether the AVD booted.
+
+
+### 8 December 2026 — Android Emulator 37.3.x does not fit no-KVM x86_64 Codespaces
+
+The owner-reported run showed Emulator 37.3.10 using the forced TCG path (`-accel off`) and stopping before Android boot completed. Host memory/cgroup diagnostics showed 4.1 GiB available and no OOM events or kills. This was not established as a memory problem or a SwiftShader/X11 dependency failure.
+
+The compatibility issue is the emulator CPU mode: Emulator 37.3.x requires hardware acceleration for x86_64 guest images. Mozilla's build-system report documents the change: Emulator 37.2.13 fell back to software emulation on a no-KVM Linux host, but 37.3.10 refused to run the x86_64 image without hardware acceleration ([Mozilla Bugzilla #2095683](https://bugzilla.mozilla.org/show_bug.cgi?id=2095683)). This helper deliberately runs without hardware acceleration in minimal Codespaces, so installing the latest emulator was incompatible.
+
+The helper now installs the API 35 Google APIs image and platform tools, then installs checksum-pinned **Android Emulator 37.2.13** from Google's official redirector (`emulator-linux_x64-16740729.zip`) rather than `sdkmanager`'s latest release. The SHA-256 is verified before replacing the SDK emulator folder. The helper retains `ANDROID_I_WANT_MY_TCG=yes`, `-accel off` and SwiftShader. It also reports the emulator process exit status if startup fails. This is a test-tool compatibility pin only; it does not affect the NEXO app's build toolchain or normal APK builder.
+
+Run after pulling current `main`:
+
+```bash
+git pull --ff-only origin main
+bash ci/run-compose-ui-tests-codespaces.sh 2>&1 | tee build/compose-ui-test-run.log
+```
+
+The first run downloads the pinned emulator archive (about 350 MB) and verifies its SHA-256. Emulator boot and Compose instrumentation execution still need owner-provided terminal evidence. Do not close the Compose/M0 gate until `sys.boot_completed=1` and Gradle reports the instrumentation result.
+
+Sources: [Android VM acceleration requirements](https://developer.android.com/studio/run/emulator-acceleration), [Mozilla report on Emulator 37.3.x x86_64 hardware-acceleration requirement](https://bugzilla.mozilla.org/show_bug.cgi?id=2095683), [Emulator archive listing with the 37.2.13 Linux package/checksum](https://www.androiddevtools.cn/android-emulator).
