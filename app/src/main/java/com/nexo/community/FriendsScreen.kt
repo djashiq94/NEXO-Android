@@ -32,13 +32,17 @@ private val NEXO_MESSAGE_TEAL = Color(0xFF16A6A1)
 @Composable
 fun FriendsScreen(
     onOpenMemberProfile: (String) -> Unit = {},
-    onOpenConversation: (String, NexoFriendListMember) -> Unit = { _, _ -> }
+    onOpenConversation: (String, NexoFriendListMember) -> Unit = { _, _ -> },
+    loadFriendsPage: suspend (Int, Int) -> NexoFriendsResult = { limit, offset ->
+        FriendsRepository.loadMyFriends(limit = limit, offset = offset)
+    }
 ) {
 
     var friends by remember {
         mutableStateOf<List<NexoFriendListMember>>(emptyList())
     }
     var friendPhotoUrls by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var searchQuery by remember { mutableStateOf("") }
 
     var isLoading by remember { mutableStateOf(true) }
     var isLoadingMore by remember { mutableStateOf(false) }
@@ -79,9 +83,9 @@ fun FriendsScreen(
             try {
                 val offset = if (refresh) 0 else friends.size
 
-                val result = FriendsRepository.loadMyFriends(
-                    limit = FRIENDS_PAGE_SIZE,
-                    offset = offset
+                val result = loadFriendsPage(
+                    FRIENDS_PAGE_SIZE,
+                    offset
                 )
 
                 if (result.success) {
@@ -275,6 +279,8 @@ fun FriendsScreen(
         }
     }
 
+    val visibleFriends = filterNexoFriends(friends, searchQuery)
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -296,7 +302,11 @@ fun FriendsScreen(
                 )
 
                 Text(
-                    "${friends.size} loaded",
+                    if (searchQuery.isBlank()) {
+                        "${friends.size} loaded"
+                    } else {
+                        "${visibleFriends.size} matches in ${friends.size} loaded"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -309,6 +319,22 @@ fun FriendsScreen(
                 enabled = !isLoading && !isLoadingMore
             )
         }
+
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("friends-search"),
+            singleLine = true,
+            label = { Text("Search loaded friends") },
+            placeholder = { Text("Name, username, city or hometown") },
+            supportingText = {
+                Text("Load more friends to search additional pages.")
+            }
+        )
+
+        Spacer(Modifier.height(NexoSpacing.sm))
 
         if (errorMessage != null) {
             NexoSurfaceCard(
@@ -405,9 +431,21 @@ fun FriendsScreen(
                     contentPadding = PaddingValues(bottom = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    if (visibleFriends.isEmpty() && searchQuery.isNotBlank()) {
+                        item(key = "friends-search-empty") {
+                            NexoEmptyState(
+                                title = "No loaded friends match",
+                                message = if (hasMore) {
+                                    "Load more friends to search the next page, or try another name."
+                                } else {
+                                    "Try another name, username, city or hometown."
+                                }
+                            )
+                        }
+                    }
 
                     items(
-                        items = friends,
+                        items = visibleFriends,
                         key = { it.userId }
                     ) { friend ->
 
@@ -445,7 +483,7 @@ fun FriendsScreen(
                                 loading = isLoadingMore
                             )
                         }
-                    } else if (friends.isNotEmpty()) {
+                    } else if (friends.isNotEmpty() && searchQuery.isBlank()) {
                         item {
                             Text(
                                 "You've reached the end of your friends list.",
