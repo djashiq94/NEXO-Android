@@ -1064,20 +1064,24 @@ private fun NexoApp(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontWeight = FontWeight.Bold
                             )
-                            NavigationDrawerItem(
-                                label = { Text("Discover people") },
-                                selected = selected == NexoTab.Discover,
-                                icon = { Icon(Icons.Default.Explore, contentDescription = null) },
-                                onClick = { navigateToTab(NexoTab.Discover) },
-                                modifier = Modifier.padding(horizontal = 12.dp)
-                            )
-                            NavigationDrawerItem(
-                                label = { Text("Broadcast channels") },
-                                selected = selected == NexoTab.Channels,
-                                icon = { Icon(Icons.Default.Groups, contentDescription = null) },
-                                onClick = { navigateToTab(NexoTab.Channels) },
-                                modifier = Modifier.padding(horizontal = 12.dp)
-                            )
+                            if (NexoDrawerSecondaryDestinations.contains(NexoTab.Discover)) {
+    NavigationDrawerItem(
+                                    label = { Text("Discover people") },
+                                    selected = selected == NexoTab.Discover,
+                                    icon = { Icon(Icons.Default.Explore, contentDescription = null) },
+                                    onClick = { navigateToTab(NexoTab.Discover) },
+                                    modifier = Modifier.padding(horizontal = 12.dp)
+                                )
+                            }
+                            if (NexoDrawerSecondaryDestinations.contains(NexoTab.Channels)) {
+    NavigationDrawerItem(
+                                    label = { Text("Broadcast channels") },
+                                    selected = selected == NexoTab.Channels,
+                                    icon = { Icon(Icons.Default.Groups, contentDescription = null) },
+                                    onClick = { navigateToTab(NexoTab.Channels) },
+                                    modifier = Modifier.padding(horizontal = 12.dp)
+                                )
+                            }
 
                             NexoDivider(modifier = Modifier.padding(vertical = 8.dp))
                             Text(
@@ -1087,39 +1091,45 @@ private fun NexoApp(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontWeight = FontWeight.Bold
                             )
-                            NavigationDrawerItem(
-                                label = { Text("My profile") },
-                                selected = selected == NexoTab.Profile,
-                                icon = { Icon(Icons.Default.Person, contentDescription = null) },
-                                onClick = { navigateToTab(NexoTab.Profile) },
-                                modifier = Modifier.padding(horizontal = 12.dp)
-                            )
-                            NavigationDrawerItem(
-                                label = { Text("Messages") },
-                                selected = selected == NexoTab.Messages,
-                                icon = { Icon(Icons.Default.Chat, contentDescription = null) },
-                                badge = {
-                                    formatNexoUnreadBadgeCount(messageUnreadCount)?.let { badgeLabel ->
-                                        Badge { Text(badgeLabel) }
-                                    }
-                                },
-                                onClick = { navigateToTab(NexoTab.Messages) },
-                                modifier = Modifier.padding(horizontal = 12.dp)
-                            )
-                            NavigationDrawerItem(
-                                label = { Text("Notifications") },
-                                selected = selected == NexoTab.Notifications,
-                                icon = { Icon(Icons.Default.Notifications, contentDescription = null) },
-                                badge = {
-                                    if (notificationUnreadCount > 0L) {
-                                        Badge {
-                                            Text(if (notificationUnreadCount > 99L) "99+" else notificationUnreadCount.toString())
+                            if (NexoDrawerDestinations.contains(NexoTab.Profile)) {
+    NavigationDrawerItem(
+                                    label = { Text("My profile") },
+                                    selected = selected == NexoTab.Profile,
+                                    icon = { Icon(Icons.Default.Person, contentDescription = null) },
+                                    onClick = { navigateToTab(NexoTab.Profile) },
+                                    modifier = Modifier.padding(horizontal = 12.dp)
+                                )
+                            }
+                            if (NexoDrawerSecondaryDestinations.contains(NexoTab.Messages)) {
+    NavigationDrawerItem(
+                                    label = { Text("Messages") },
+                                    selected = selected == NexoTab.Messages,
+                                    icon = { Icon(Icons.Default.Chat, contentDescription = null) },
+                                    badge = {
+                                        formatNexoUnreadBadgeCount(messageUnreadCount)?.let { badgeLabel ->
+                                            Badge { Text(badgeLabel) }
                                         }
-                                    }
-                                },
-                                onClick = { navigateToTab(NexoTab.Notifications) },
-                                modifier = Modifier.padding(horizontal = 12.dp)
-                            )
+                                    },
+                                    onClick = { navigateToTab(NexoTab.Messages) },
+                                    modifier = Modifier.padding(horizontal = 12.dp)
+                                )
+                            }
+                            if (NexoDrawerSecondaryDestinations.contains(NexoTab.Notifications)) {
+    NavigationDrawerItem(
+                                    label = { Text("Notifications") },
+                                    selected = selected == NexoTab.Notifications,
+                                    icon = { Icon(Icons.Default.Notifications, contentDescription = null) },
+                                    badge = {
+                                        if (notificationUnreadCount > 0L) {
+                                            Badge {
+                                                Text(if (notificationUnreadCount > 99L) "99+" else notificationUnreadCount.toString())
+                                            }
+                                        }
+                                    },
+                                    onClick = { navigateToTab(NexoTab.Notifications) },
+                                    modifier = Modifier.padding(horizontal = 12.dp)
+                                )
+                            }
 
                             NexoDivider(modifier = Modifier.padding(vertical = 8.dp))
                             Text(
@@ -1129,13 +1139,15 @@ private fun NexoApp(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontWeight = FontWeight.Bold
                             )
-                            NavigationDrawerItem(
-                                label = { Text("Settings & privacy") },
-                                selected = selected == NexoTab.Settings,
-                                icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                                onClick = { navigateToTab(NexoTab.Settings) },
-                                modifier = Modifier.padding(horizontal = 12.dp)
-                            )
+                            if (NexoDrawerSecondaryDestinations.contains(NexoTab.Settings)) {
+    NavigationDrawerItem(
+                                    label = { Text("Settings & privacy") },
+                                    selected = selected == NexoTab.Settings,
+                                    icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                                    onClick = { navigateToTab(NexoTab.Settings) },
+                                    modifier = Modifier.padding(horizontal = 12.dp)
+                                )
+                            }
                             NavigationDrawerItem(
                                 label = { Text(if (dark) "Switch to light mode" else "Switch to dark mode") },
                                 selected = false,
@@ -1195,7 +1207,7 @@ private fun NexoApp(
                                 containerColor = MaterialTheme.colorScheme.surface,
                                 tonalElevation = NexoElevation.raised
                             ) {
-                                listOf(NexoTab.Home, NexoTab.Friends, NexoTab.Videos, NexoTab.Groups, NexoTab.Profile).forEach { tab ->
+                                NexoPhonePrimaryDestinations.forEach { tab ->
                                     NavigationBarItem(
                                         selected = selected == tab,
                                         onClick = {
@@ -1237,7 +1249,7 @@ private fun NexoApp(
                             NavigationRail(
                                 containerColor = MaterialTheme.colorScheme.surface
                             ) {
-                                listOf(NexoTab.Home, NexoTab.Friends, NexoTab.Videos, NexoTab.Groups, NexoTab.Profile).forEach { tab ->
+                                NexoPhonePrimaryDestinations.forEach { tab ->
                                     NavigationRailItem(
                                         selected = selected == tab,
                                         onClick = { navigateToTab(tab) },
