@@ -541,9 +541,11 @@ private fun GroupListContent(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            IconButton(onClick = { onLeave(group) }) {
-                                Icon(Icons.Default.ExitToApp, "Leave group")
-                            }
+                            NexoIconActionButton(
+                                image = Icons.Default.ExitToApp,
+                                contentDescription = "Leave group",
+                                onClick = { onLeave(group) }
+                            )
                         }
                         group.conversation.description?.takeIf { it.isNotBlank() }?.let {
                             Text(
