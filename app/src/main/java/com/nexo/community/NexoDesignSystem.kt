@@ -754,7 +754,7 @@ fun NexoAvatar(
         .joinToString("")
         .uppercase()
         .ifBlank { "N" }
-    val accessibilityLabel = contentDescription?.takeIf { it.isNotBlank() }
+    val accessibilityLabel = contentDescription?.trim()?.takeIf { it.isNotEmpty() }
         ?: displayName.trim().ifBlank { "NEXO member" }
 
     Surface(
