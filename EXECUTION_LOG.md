@@ -3398,3 +3398,12 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Jobs `147369198480` and `147369198370` both completed as failure with `steps=null`; separate step lookups returned `[]`. No job logs were supplied.
 - Neither workflow reached checkout, Gradle, Android compilation, emulator startup or Compose tests. This is another pre-step workflow failure and does not test/reject the avatar change.
 - Recorded the run IDs and evidence boundary in `docs/ACTIONS_RUNNER_DIAGNOSTICS.md`.
+
+
+## 8 December 2026 — Avatar accessibility-label fallback hardening
+
+- Hardened the shared NexoAvatar accessibility label: an explicit `contentDescription` is used only when nonblank; otherwise the trimmed display name is used; if both are blank, the component announces `NEXO member`.
+- Applied the same resolved label to the remote image semantics, initials fallback, loading/error placeholders and fallback icon. This prevents empty screen-reader labels while retaining the visible `N` fallback for an empty display name.
+- Added Compose cases for fallback-icon labels and blank display-name fallback in addition to the existing initials label case.
+- Commits: implementation `8aaac08c87cad1969a90d4772a3ce9950985132b`; Compose tests `837bbb704e02339f20eb213a746badd6a080d187`.
+- **Verification boundary:** current-main source/test read-back only. Gradle, Compose test execution, and physical TalkBack acceptance have not run for this change. No backend, Storage, profile privacy or data behavior changed.
