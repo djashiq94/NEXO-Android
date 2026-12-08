@@ -2974,3 +2974,14 @@ No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest 
 - Because this newer source has not yet been compiled by Codespaces, reverted the README's three Sprint 0.1 current-main checkboxes (Codespaces build, JVM tests, APK assembly) to unchecked with explicit evidence notes. The earlier success remains valid for its exact snapshot; it is not validation of the newer source.
 - The next successful `bash ci/build-apk-codespaces.sh` on the latest `main` head can close those gates again if it completes all tasks.
 - README change: `aff4a5c92082648ce99088474ee35eea98590081`. No production changes were made during this bookkeeping update.
+
+
+## 8 December 2026 — Pinned Deno security test runner for Codespaces
+
+- Added `ci/test-deno-codespaces.sh`. It installs official Deno v2.9.8 for x86_64 or AArch64 from the immutable GitHub release, verifies the archive against the SHA-256 release digest, stores an installed-binary checksum and verifies that checksum when reusing the binary.
+- The Codespaces APK builder invokes the script after tool prerequisites and before Gradle tasks; it runs `bash -n` on the helper before execution. GitHub Actions `.github/workflows/android-debug.yml` is pinned to the same `v2.9.8` release via the existing `denoland/setup-deno@v2` action.
+- Four pure/local-only Deno test files are run, currently 24 cases total: six call-session MFA/session-gate tests, five push-payload privacy/shape tests, seven registration-IP parsing tests, and six destructive-integration target-safety tests. The tests require no environment secrets, network permission or database access.
+- Live security/social integration suites remain excluded from Codespaces and stay gated on dedicated non-production credentials and explicit mutation approval.
+- Verified source wiring: helper exists, builder calls it before the first Gradle task, workflow uses pinned Deno 2.9.8, test file inventory/count is 6+5+7+6. The current assistant execution environment does not have Deno; no Deno tests were executed in this turn. The next owner-run Codespaces command will execute and report them before Gradle.
+- Deno v2.9.8 official Linux release archive SHA-256 values were read from GitHub's immutable release API: x86_64 `e890975bc2549807bbcc0b584ffafda72cc7c93349dd99c80483dd784f6c4609`; AArch64 `d49596c20b9788cf8f5d8ddf644103d4bde56ed239753f0bdb92ba9361d51905`. Official references: https://github.com/denoland/deno/releases/tag/v2.9.8 and https://docs.deno.com/runtime/getting_started/installation/.
+- Updated README in commit `981eb3bb1a7c45854d139bf2dc8c638087b23595` and `docs/CODESPACES_BUILD.md` in commit `dbfd9b118d02090daa9fd054216fcdf6b9600ef7`. No Supabase secrets, production DB or live integration accounts were accessed or mutated.
