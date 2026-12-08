@@ -3469,3 +3469,10 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Added a Compose regression verifying the People request section is initially visible and disappears after switching to Public Channels. The fixture's missing list closure was caught during source read-back and fixed before handoff.
 - Commits: People-only section guard `9b0a7a05296d7ef417ddf0c9c32098db6e5c1dd0`; category UI test `5e90d628625a378589c24b4f8b1ebb8feb32d4a2`; fixture correction `2b6675cf97ad09b675b4095c375479b42b3632cb`; category-specific intro `87d423de49e269a731b5c321c1f6441f301b054e`; selector reposition `e7bc968117a39d2de69f1a4b1b3e07eb113b9f49`.
 - **Verification boundary:** source and test syntax/structural read-back only; Gradle/JVM/Compose execution, APK build and device behavior are still pending. No database or production state changed.
+
+
+## 8 December 2026 — Discover category UX Actions recheck
+
+- Category selector and People-only section changes triggered APK Build #1875 / run `48042723734` and Compose UI run #130 / `48042723636`.
+- Jobs `147395920501` and `147395920472` completed with `steps=null`; independent step lookups returned empty arrays. No workflow command ran.
+- These are pre-step hosted-runner failures, not source or Compose test results. The latest run pair and verification boundary are recorded in `docs/ACTIONS_RUNNER_DIAGNOSTICS.md`.
