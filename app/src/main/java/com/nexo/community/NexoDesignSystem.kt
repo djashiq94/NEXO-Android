@@ -754,6 +754,8 @@ fun NexoAvatar(
         .joinToString("")
         .uppercase()
         .ifBlank { "N" }
+    val accessibilityLabel = contentDescription?.takeIf { it.isNotBlank() }
+        ?: displayName.trim().ifBlank { "NEXO member" }
 
     Surface(
         modifier = modifier.size(size),
@@ -765,14 +767,14 @@ fun NexoAvatar(
                 if (fallbackIcon != null) {
                     Icon(
                         fallbackIcon,
-                        contentDescription = contentDescription ?: displayName,
+                        contentDescription = accessibilityLabel,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
                     Text(
                         initials,
                         modifier = Modifier.semantics {
-                            this.contentDescription = contentDescription ?: displayName
+                            this.contentDescription = accessibilityLabel
                         },
                         style = MaterialTheme.typography.labelLarge
                     )
@@ -781,7 +783,7 @@ fun NexoAvatar(
         } else {
             SubcomposeAsyncImage(
                 model = imageUrl,
-                contentDescription = contentDescription ?: displayName,
+                contentDescription = accessibilityLabel,
                 modifier = Modifier.fillMaxSize().clip(CircleShape),
                 contentScale = ContentScale.Crop,
                 loading = {
@@ -789,7 +791,7 @@ fun NexoAvatar(
                         Text(
                             initials,
                             modifier = Modifier.semantics {
-                                this.contentDescription = contentDescription ?: displayName
+                                this.contentDescription = accessibilityLabel
                             },
                             style = MaterialTheme.typography.labelLarge
                         )
@@ -800,7 +802,7 @@ fun NexoAvatar(
                         Text(
                             initials,
                             modifier = Modifier.semantics {
-                                this.contentDescription = contentDescription ?: displayName
+                                this.contentDescription = accessibilityLabel
                             },
                             style = MaterialTheme.typography.labelLarge
                         )
