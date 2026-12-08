@@ -162,6 +162,110 @@ class NexoDiscoverUiTest {
     }
 
     @Test
+    fun publicChannelSearchCanFollowAndOpenTheChannel() {
+        var searchedQuery: String? = null
+        var joinedConversationId: String? = null
+        var openedChannel: Pair<String, String>? = null
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                DiscoverScreen(
+                    loadIncomingRequestsPage = { emptyList() },
+                    searchMembersPage = { _, _, _ -> NexoDiscoverResult(success = true) },
+                    searchChannelsPage = { query, _, offset ->
+                        searchedQuery = query
+                        assertEquals(0, offset)
+                        listOf(
+                            NexoBroadcastChannel(
+                                conversationId = "channel-1",
+                                title = "NEXO Creators",
+                                description = "Updates from NEXO creators",
+                                subscriberCount = 12,
+                                isSubscribed = false,
+                                isPublisher = false
+                            )
+                        )
+                    },
+                    joinChannelAction = { conversationId ->
+                        joinedConversationId = conversationId
+                        true
+                    },
+                    onOpenChannel = { id, title -> openedChannel = id to title }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Public Channels").performClick()
+        composeRule.onNodeWithTag("discover-member-search").performTextInput("Creators")
+        composeRule.onNodeWithText("Search Channels").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals("Creators", searchedQuery)
+        composeRule.onNodeWithText("NEXO Creators").assertIsDisplayed()
+        composeRule.onNodeWithText("12 followers").assertIsDisplayed()
+        composeRule.onNodeWithText("Follow channel").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals("channel-1", joinedConversationId)
+        composeRule.onNodeWithText("Open channel").performClick()
+        assertEquals("channel-1" to "NEXO Creators", openedChannel)
+    }
+
+    @Test
+    fun channelPaginationStaysBoundToTheQueryThatProducedTheResults() {
+        val requestedPages = mutableListOf<Pair<String, Int>>()
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                DiscoverScreen(
+                    loadIncomingRequestsPage = { emptyList() },
+                    searchMembersPage = { _, _, _ -> NexoDiscoverResult(success = true) },
+                    searchChannelsPage = { query, _, offset ->
+                        requestedPages += query to offset
+                        val count = if (offset == 0) 20 else 1
+                        (0 until count).map { index ->
+                            val channelNumber = offset + index
+                            NexoBroadcastChannel(
+                                conversationId = "channel-$channelNumber",
+                                title = "Channel $channelNumber",
+                                subscriberCount = channelNumber.toLong(),
+                                isSubscribed = true
+                            )
+                        }
+                    }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Public Channels").performClick()
+        composeRule.onNodeWithTag("discover-member-search").performTextInput("News")
+        composeRule.onNodeWithText("Search Channels").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("discover-channel-results").performScrollToIndex(19)
+        composeRule.onNodeWithText("Load more channels").performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf("News" to 0, "News" to 20), requestedPages)
+
+        composeRule.onNodeWithTag("discover-member-search").performTextClearance()
+        composeRule.onNodeWithTag("discover-member-search").performTextInput("Music")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(
+            "Results are for \"News\". Search again to apply your updated query."
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText("Load more channels").assertDoesNotExist()
+
+        composeRule.onNodeWithText("Search Channels").performClick()
+        composeRule.waitForIdle()
+        assertEquals(
+            listOf("News" to 0, "News" to 20, "Music" to 0),
+            requestedPages
+        )
+    }
+
+    @Test
     fun failedMemberSearchShowsRetryInsteadOfNoResults() {
         var attempts = 0
 
