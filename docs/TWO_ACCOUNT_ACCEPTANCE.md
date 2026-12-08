@@ -45,6 +45,7 @@ The automated suite checks friend request/acceptance from both account views, fo
 - [ ] Confirm the installed package is `com.nexo.community` and record the exact version name/code.
 - [ ] Launch, background, foreground and restart the app. Verify the signed-in session restores without duplicate toolbars or a toolbar overlapping the Android status bar/notch.
 - [ ] Check Home, Friends, Reels, Groups and Profile bottom navigation, plus Search, Messages, Alerts and drawer navigation.
+- [ ] Rotate/recreate the app while on Home, Reels, Messages and Settings; verify the selected root destination is restored, while a stale conversation/member target is not reopened after process recreation or account switch.
 - [ ] Open Settings and verify the account/security, privacy, notification and app-update destinations are reachable.
 - [ ] Confirm light/dark mode and Android system font scaling do not make primary navigation or actions unusable.
 
