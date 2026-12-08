@@ -104,3 +104,24 @@ The owner reported a successful run of `bash ci/build-apk-codespaces.sh` from th
 The build completed despite non-fatal Kotlin/Java deprecation and Media3 annotation warnings. It did not run the Android emulator/Compose instrumentation suite or the Deno/SQL integration suites; those remain separate acceptance gates. The output reports the JVM test task as successful but does not include a test-count summary, so this record does not invent one.
 
 The four ABI artifacts and the update manifest were published through the existing authenticated app-update publisher. The universal APK remains in the Codespaces workspace at the path above. This was a debug build, not a production-signed release.
+
+
+## Pinned Deno security tests in Codespaces
+
+The Codespaces builder now invokes `ci/test-deno-codespaces.sh` after environment prerequisites and before Gradle/JVM/APK work. It installs the official Deno **2.9.8** Linux binary for x86_64 or AArch64 only when needed, verifies the archive SHA-256 from the immutable official GitHub release metadata, records/verifies the installed executable checksum on reuse, and runs:
+
+| Test file | Current Deno test cases |
+|---|---:|
+| `supabase/functions/nexo-call-session/security_test.ts` | 6 |
+| `supabase/functions/_shared/nexo_push_payload_test.ts` | 5 |
+| `supabase/functions/_shared/nexo_registration_client_ip_test.ts` | 7 |
+| `supabase/tests/integration_test_safety_test.ts` | 6 |
+| **Total** | **24** |
+
+These four suites import local source only and require no Supabase credentials, network permission, destructive-test approval or database access. The live security and social/messaging integration suites are deliberately excluded; they remain gated on dedicated non-production project/account credentials and the explicit mutation allowlist.
+
+GitHub Actions uses the same pinned Deno 2.9.8 version. The Codespaces runner is now wired in source but has not yet been executed; the next current-main Codespaces build must show the actual Deno test summary before this gate can be marked complete.
+
+Deno release provenance:
+- [Official Deno v2.9.8 release](https://github.com/denoland/deno/releases/tag/v2.9.8)
+- [Deno manual installation and release-checksum guidance](https://docs.deno.com/runtime/getting_started/installation/)
