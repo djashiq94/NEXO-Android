@@ -51,7 +51,7 @@ class NexoNavigationStateUiTest {
     }
 
     @Test
-    fun primaryDestinationLabelsRemainStable() {
+    fun navigationDestinationLabelsRemainStable() {
         assertEquals("Home", NexoTab.Home.label)
         assertEquals("Friends", NexoTab.Friends.label)
         assertEquals("Reels", NexoTab.Videos.label)
