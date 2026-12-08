@@ -3153,3 +3153,8 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Added explicit launcher exit-status reporting when the emulator process exits before boot. SwiftShader graphics, the X11 library fallback, no-snapshot cold boot, and separation from the regular APK builder are preserved.
 - Emulator archive metadata/checksum source: https://www.androiddevtools.cn/android-emulator (the listing identifies the download as a redirect to Google's `redirector.gvt1.com` host). Android VM acceleration reference: https://developer.android.com/studio/run/emulator-acceleration.
 - Helper commit: `c1d98699f3cd59e20a2e03c865a278a644674089`. **Verification pending:** pull latest `main` and rerun `bash ci/run-compose-ui-tests-codespaces.sh`. No emulator boot or Compose test execution is claimed yet. M0 remains open and M1 remains gated. No app feature, Supabase schema, migration or production data was changed.
+
+## 8 December 2026 — Pinned emulator installation verification
+
+- Follow-up commit `d1151d868d4612c5157ea93f0be18fe2c224cd26` corrects the helper's status messages to reflect that sdkmanager installs only platform-tools and the API 35 image, while the emulator is fetched separately from the pinned archive.
+- Added a post-extraction `Pkg.Revision` check so the helper confirms the installed emulator reports exactly `37.2.13` before launch. No emulator execution is claimed by this code change.
