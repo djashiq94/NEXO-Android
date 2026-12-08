@@ -242,3 +242,6 @@ bash ci/run-compose-ui-tests-codespaces.sh
 ```
 
 The package is documented by Debian as the Xlib/XCB interface library and provides `libX11-xcb.so.1` on amd64. The helper change is a targeted host prerequisite only; it does not change NEXO runtime code or backend state. Emulator boot is still unverified.
+
+
+The subsequent helper refinement in commit `aa6cb7574cd061010eb5cd1167b103d0585cca45` makes the `ldconfig` probe read the full output rather than exiting early on the first grep match; this avoids an unnecessary upstream SIGPIPE with `pipefail` enabled.
