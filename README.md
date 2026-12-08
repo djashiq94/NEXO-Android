@@ -343,7 +343,8 @@ This roadmap is the approved sequence for Phase 5. Existing source work is not r
 - [ ] Pass app JVM unit tests on the latest `main`. The 8 December run passed on its earlier source snapshot; later Kotlin/test-source edits have not yet been recompiled. `:app:testDebugUnitTest` reported BUILD SUCCESSFUL in the 8 December Codespaces run.
 - [ ] Pass app debug APK assembly on the latest `main`. The earlier APK assembly and four-ABI publication succeeded; the newer source cleanup must be rebuilt before fresh installation or publication. `:app:assembleDebug` reported BUILD SUCCESSFUL; universal and four ABI APKs were produced and the four-ABI update manifest was published/read back.
 - [ ] Execute relevant Compose UI suites on an available emulator.
-- [ ] Run Deno Edge Function and SQL security tests.
+- [ ] Execute the 24 pure Deno Edge Function/security guard tests on current `main`. `ci/test-deno-codespaces.sh` is now pinned to Deno 2.9.8 and wired into Codespaces before Gradle; no Deno test execution is claimed yet.
+- [ ] Execute SQL security invariants and live security/social integration suites on a dedicated non-production project with explicitly approved test accounts. Do not use the connected production NEXO project.
 - [ ] Record exact source SHA, build output and test counts. Source SHA/build output are recorded in `docs/CODESPACES_BUILD.md`; the owner's pasted Gradle output did not print a JVM test count, so this count-specific record remains open.
 - [ ] Resolve all current-main build/test regressions.
 
