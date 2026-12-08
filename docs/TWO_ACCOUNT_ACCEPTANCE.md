@@ -151,7 +151,7 @@ Fill this table during the test. Do not mark an item passed because its source c
 
 | Area | Result (Not run / Pass / Fail) | Notes / evidence reference |
 |---|---|---|
-| Build and app shell | Not run | |
+| Build and app shell | Pass | Codespaces current-main commit `6229b47164a87c972698f0f35039a75f82158e6f`; Deno 24/24, JVM 207/207, debug APK assembled and four ABI update manifest verified. Physical-device install/login still not performed. |
 | Signup, email verification and login | Not run | |
 | TOTP enrollment and challenge | Not run | |
 | Session revocation and device management | Not run | |
