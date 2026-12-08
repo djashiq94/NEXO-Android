@@ -566,6 +566,23 @@ class NexoDesignSystemUiTest {
     }
 
     @Test
+    fun iconActionButtonShowsUnreadBadgeWithoutLosingAccessibleCount() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoIconActionButton(
+                    image = Icons.Default.Chat,
+                    contentDescription = "Messages, 125 unread",
+                    onClick = {},
+                    badgeLabel = "99+"
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Messages, 125 unread").assertIsDisplayed()
+        composeRule.onNodeWithText("99+", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
     fun responsiveWidthKeepsOuterSurfaceAndCentersBoundedContent() {
         composeRule.setContent {
             NexoTheme(darkMode = false) {
