@@ -114,3 +114,21 @@ No checkout, Deno, SQL, Gradle, JVM/JUnit, Android compilation, emulator test or
 - The run's build job `147187022475` completed as failure with `steps=[]`. The job endpoint returned no workflow steps; no checkout, Deno, SQL, Gradle/JVM, Android compilation, emulator test or APK assembly ran.
 - This remains a pre-step GitHub-hosted runner allocation/startup failure. It does not indicate that the new Deno tests passed or failed, and it does not establish an Android/Gradle source failure.
 - No runner configuration, billing setting, paid capacity, production function, migration or APK publication was changed.
+
+## Latest runner check — builds #1724–#1728 (8 December 2026)
+
+Five consecutive Android workflow pushes were checked after the latest Android API-warning cleanup:
+
+| Build | Run ID | Job ID | Head commit | Result |
+|---|---:|---:|---|---|
+| #1724 | 47986884116 | 147209405631 | `09093cf4` | runner_id=0; zero steps |
+| #1725 | 47986892632 | 147209433694 | `741bb5c3` | runner_id=0; zero steps |
+| #1726 | 47986901540 | 147209463339 | `6dfccd97` | runner_id=0; zero steps |
+| #1727 | 47986910570 | 147209494765 | `8cfe3385` | runner_id=0; zero steps |
+| #1728 | 47986997079 | 147209777185 | `e1f7c8e6` | runner_id=0; zero steps |
+
+The GitHub Actions job endpoint was queried separately for all five runs. Each has one failed `build` job, an empty runner name, `runner_id=0`, and `steps=[]`; each job completed within approximately two seconds. None reached checkout, the Deno setup/test steps, Gradle, JVM tests, Android compilation, emulator tests or APK assembly.
+
+This repeated evidence confirms that these five failures are upstream of the repository workflow. Do not interpret them as source-code, Deno or Gradle failures, and do not change application code to address this runner-startup symptom. The Codespaces path remains the available build/test path; the latest successful Codespaces build is still the earlier source snapshot documented in `docs/CODESPACES_BUILD.md`.
+
+**No rerun was triggered:** repeating a run with the same zero-runner condition would not produce useful code-test evidence. No paid runner capacity, billing setting, repository permission, migration, production function or APK publication was changed.
