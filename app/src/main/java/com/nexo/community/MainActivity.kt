@@ -1098,6 +1098,11 @@ private fun NexoApp(
                                 label = { Text("Messages") },
                                 selected = selected == NexoTab.Messages,
                                 icon = { Icon(Icons.Default.Chat, contentDescription = null) },
+                                badge = {
+                                    formatNexoUnreadBadgeCount(messageUnreadCount)?.let { badgeLabel ->
+                                        Badge { Text(badgeLabel) }
+                                    }
+                                },
                                 onClick = { navigateToTab(NexoTab.Messages) },
                                 modifier = Modifier.padding(horizontal = 12.dp)
                             )
