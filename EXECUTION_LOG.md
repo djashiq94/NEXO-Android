@@ -3092,3 +3092,15 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Switched to the current documented `-gpu software` mode and increased the default software-emulator boot deadline to 900 seconds. The helper sets `ANDROID_I_WANT_MY_TCG=yes` and launches with `-accel off`, as required for TCG emulation without a hypervisor.
 - Commit: `559edc24d2c3b7456608eec2a78f5d544b26eb28`. The adjusted script passed a local `bash -n` check. No emulator was booted in the assistant environment; actual Codespaces performance and test results remain to be confirmed.
 - References: https://developer.android.com/studio/run/emulator-commandline and https://developer.android.com/studio/run/emulator-acceleration. No production app or backend behavior was changed.
+
+
+## 8 December 2026 — Codespaces emulator shared-library startup failure and repair
+
+- Owner supplied the next helper log. Android Emulator and API 35 Google APIs system-image installation completed, but the emulator exited immediately before boot with: `error while loading shared libraries: libX11.so.6: cannot open shared object file`.
+- The SDK XML version 4 versus version 3 warnings were non-fatal: sdkmanager completed installation. The actual process-start blocker was the missing host X11 runtime library.
+- The previous helper selected the standard `emulator` executable before checking whether the SDK package provided a dedicated headless executable and before `sdkmanager` had necessarily installed that package. Refactored the flow so the emulator package is installed first, then it prefers `$ANDROID_HOME/emulator/emulator-headless` when available. Android's emulator release notes say the Linux headless build no longer depends on libX11 or PulseAudio.
+- For older SDK emulator packages that do not ship `emulator-headless`, the helper uses `ldd` to inspect the standard executable. It installs Debian's `libx11-6` only if `libX11.so.6` is missing, then rechecks the full dependency list and fails with explicit names if unresolved libraries remain. This avoids a broad X11 desktop install.
+- Fixed the fallback diagnostic's `printf` format so unresolved library names print as normal separate lines.
+- Source commits: headless-selection/runtime fallback `cd34f56073ede49015dc776de0d2dc077493620f`; diagnostic formatting correction is the following helper commit (latest commit recorded on `main`). The regular APK build path, application source and production backend were not changed.
+- **Verification pending:** this is a source fix only. The owner must rerun `bash ci/run-compose-ui-tests-codespaces.sh`; no emulator boot and no Compose test methods are yet confirmed. No database, migration, Edge Function or user data was changed.
+- References: https://developer.android.com/studio/releases/emulator and https://chromium.googlesource.com/chromium/src/+/HEAD/docs/android_emulator.md.
