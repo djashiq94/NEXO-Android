@@ -652,7 +652,7 @@ fun DiscoverScreen(
                 errorMessage == null
             ) {
                 NexoEmptyState(
-                    title = "No people found",
+                    title = "No members found",
                     message = "Try another name or username.",
                     modifier = Modifier.height(110.dp)
                 )
@@ -862,7 +862,7 @@ fun DiscoverScreen(
                 if (hasMore && members.isNotEmpty() && searchError == null && searchText.trim() == activeSearchQuery) {
                     item {
                         NexoOutlinedActionButton(
-                            text = "Load more people",
+                            text = "Load more",
                             onClick = { searchMembers(true) },
                             modifier = Modifier.fillMaxWidth(),
                             loading = isLoadingMore
