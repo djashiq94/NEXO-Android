@@ -1,5 +1,10 @@
 package com.nexo.community
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+
 /**
  * App destinations used by the authenticated root navigation.
  *
@@ -46,3 +51,8 @@ internal val NexoDrawerDestinations = listOf(
     NexoTab.Notifications,
     NexoTab.Settings
 )
+
+/** Saveable holder shared by the authenticated app shell and navigation restoration tests. */
+@Composable
+internal fun rememberNexoSelectedTab(): MutableState<NexoTab> =
+    rememberSaveable { mutableStateOf(NexoTab.Home) }
