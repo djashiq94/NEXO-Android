@@ -2,6 +2,8 @@
 
 **Single source of truth for product scope, approved UI/UX specification, architecture, seven-milestone roadmap, implementation status and owner-gated engineering continuation.**
 
+- Member-profile relationship list search (8 December 2026): reused `filterNexoFriends` in the privacy-filtered Friends/Followers/Following dialog. Search resets when the user switches list type, leaves existing pagination/retry intact, and distinguishes no loaded matches from a genuinely empty list.
+
 - My Friends local search (8 December 2026): added in-memory filtering across the member's already-loaded paginated friend rows and clear empty-state messaging; no new RPC, table, search index or extra account visibility. Added four JVM and three Compose test sources. Your earlier successful build/install confirmation is recorded separately; this latest feature batch still needs its own build.
 
 - Read-state accessibility (8 December 2026): notification rows now announce “Unread notification” or “Read notification”; Messages inbox rows announce the exact unread-message count or “No unread messages”. Added Compose semantic assertions for both screens. Visual styling and nested row actions are unchanged.
@@ -726,7 +728,7 @@ The following task-level checklists are retained from the previous master plan t
 - [ ] Configure two dedicated non-production test users in GitHub Actions Secrets (`NEXO_SOCIAL_TEST_ACCOUNT_A_EMAIL`, `NEXO_SOCIAL_TEST_ACCOUNT_A_PASSWORD`, `NEXO_SOCIAL_TEST_ACCOUNT_B_EMAIL`, `NEXO_SOCIAL_TEST_ACCOUNT_B_PASSWORD`) alongside the existing security-test project URL/publishable-key secrets, then run both live integration suites in CI. The test resets the friendship/follow/block/restriction state between these two dedicated accounts, so never configure personal or production accounts.
 - [x] Implement own/member profile data, avatar/cover upload, edit profile and basic privacy settings.
 - [x] Implement friend/follower/following lists, profile timeline, media gallery, photo albums and featured profile items.
-  - [x] Add a privacy-scoped local search to My Friends. It filters only already-loaded/paginated friend rows by first name, last name, combined full name, username, city and hometown; Load more expands the searchable set. The UI distinguishes an empty friend list from no matches in the loaded pages. Four JVM and three Compose test methods are source-present; execution remains pending.
+  - [x] Add privacy-scoped local search to My Friends and the member-profile Friends/Followers/Following dialog. Both filter only already-loaded, privacy-authorized rows by first/last/full name, username, city and hometown; Load more expands the searchable set and switching member-list type clears its query. My Friends has four JVM and three Compose test methods in source; runtime execution remains pending.
 - [ ] Add profile lock, pinned posts and complete Friends/Photos/Videos/Reels/Details profile sections with consistent authorization.
   - [x] Add the profile-lock setting and enforce it across member profile details, friend lists, profile/cover media, timeline posts, albums, stories and Reels authorization.
   - [x] Complete the existing Friends, Photos, Videos, Albums and About sections for own and other-member profiles, respecting profile and friend-list visibility.
