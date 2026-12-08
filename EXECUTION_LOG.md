@@ -3430,3 +3430,13 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Avatar label normalization triggered APK Build #1852 / run `48035776334` and Compose UI run #107 / `48035776171`.
 - Jobs `147372041769` and `147372042033` returned `steps=null`; separate step queries returned empty arrays. Neither run reached checkout, Gradle, compilation, emulator startup or Compose test execution.
 - The failures are pre-step workflow failures and do not test/reject the code. Evidence was added to `docs/ACTIONS_RUNNER_DIAGNOSTICS.md`; Codespaces build and device verification remain outstanding.
+
+
+## 8 December 2026 — Home Feed failure reporting to Crashlytics
+
+- Instrumented both failure outcomes in `LiveFeedScreen.loadFeedPage`: repository `Result.failure` and thrown exceptions now call the shared diagnostic bridge with the actual Throwable. The detail is built by `buildNexoFeedFailureDetail`, which allowlists the five supported feed scopes and a refresh boolean.
+- Instrumented Home Feed post creation/draft upload/publish failures with `post_publish_failed`. Detail is built by `buildNexoPostPublishFailureDetail` and contains only media count (clamped to 0–10) and a background-selected boolean. No post body, filenames, URIs, signed URLs, storage paths, account identifiers or raw exception messages are added to diagnostic details.
+- The existing bridge sanitizes exception messages/causes while retaining stack traces, records a local event and Crashlytics breadcrumb, and issues a separate non-fatal only when an actual Throwable is supplied.
+- Added two JVM tests for feed-scope allowlisting and bounded post metadata. Commits: feed/post call-site changes `d10523647c62bc5ac5f5eb234102da340c96f1f8`, string interpolation repair `a60cbe7f109fffc91e343d5b6aa73465781eb9a9`; helper `f78bd8051d106bbf80a4c6d8370eff4ed2202c7f`; helper call-site wiring `9c02b628526c99087d6d384a9f125d803cb6fa9c`; JVM cases `12e87813fc3dad33967a3fb89966f8769ea4336c`; formatting `227fc6983cbf766dce39f1342cc212ace1f3d87d`.
+- Updated `docs/CRASHLYTICS_VERIFICATION.md` to distinguish breadcrumbs from non-fatal issue reporting. The Firebase project/app wiring remains source-configured; dashboard receipt is still owner-device verification and is not claimed here.
+- **Verification boundary:** GitHub source/test read-back only. The latest APK and Compose workflows failed before the first step (see runner diagnostics); Gradle/JVM/Compose tests and the in-app Crashlytics dashboard delivery check have not run for these commits. No Firebase project configuration, collection setting, backend schema, notification or production data changed.
