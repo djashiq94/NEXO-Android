@@ -1,6 +1,10 @@
 package com.nexo.community
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -33,6 +37,32 @@ class NexoFriendsSearchUiTest {
         city = city,
         hometown = hometown
     )
+
+    @Test
+    fun friendLoadFailureIsAnnouncedAsPoliteError() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                FriendsScreen(
+                    loadFriendsPage = { _, _ ->
+                        NexoFriendsResult(
+                            success = false,
+                            error = "Temporary friends load error"
+                        )
+                    }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Temporary friends load error")
+            .assertIsDisplayed()
+            .assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.LiveRegion,
+                    LiveRegionMode.Polite
+                )
+            )
+    }
 
     @Test
     fun searchFiltersLoadedFriendRowsByFullNameAndDoesNotChangeOtherCards() {
