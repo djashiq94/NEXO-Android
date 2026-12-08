@@ -3129,3 +3129,17 @@ This is owner-provided terminal evidence; the connected assistant session did no
 
 
 - Helper follow-up commit: `aa6cb7574cd061010eb5cd1167b103d0585cca45` changes the dynamic-library probe to consume the complete `ldconfig -p` output, avoiding an early-exit grep pipeline under the script's `pipefail` setting. No emulator execution is claimed for this refinement.
+
+
+## 8 December 2026 — Codespaces Android port forwarding
+
+- The owner shared a browser screenshot for `https://…-5554.app.github.dev` returning HTTP 502. Android Emulator uses TCP 5554 for its console and 5555 for the ADB transport; the ADB server uses 5037. These are control/protocol ports, not web servers, so opening 5554 as an HTTP browser page is not an emulator health check and does not establish whether the AVD booted.
+- Updated `.devcontainer/devcontainer.json` with `portsAttributes` rules that set `onAutoForward: ignore` for port 5037 and the emulator port range 5554–5585. This prevents Codespaces from automatically forwarding the internal ADB/emulator ports as browser links in newly applied dev-container configuration.
+- For an already-forwarded 5554 entry, the owner can open the **Ports** panel in the Codespaces VS Code window and choose **Stop Forwarding Port** for 5554. Close the 502 browser tab. This does not stop the emulator.
+- To verify emulator state from the Codespaces terminal (not Edge), use:
+  ```bash
+  adb devices -l
+  adb -s emulator-5554 shell getprop sys.boot_completed
+  ```
+  A listed `emulator-5554 device` plus output `1` from the boot property confirms Android finished booting. If no device is listed, inspect `tail -n 100 build/nexo-codespaces-emulator.log`.
+- The port configuration applies when Codespaces reloads/rebuilds its dev-container configuration; stop any existing forwarded-port entry manually for the current session. This does not change Android app code or backend/database state.
