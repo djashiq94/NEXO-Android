@@ -1,6 +1,7 @@
 package com.nexo.community
 
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -567,7 +568,12 @@ class NexoMessagesInboxUiTest {
 
         composeRule.onNodeWithText(
             "The request was declined, but the member could not be blocked. Block them from their profile."
-        ).assertIsDisplayed()
+        ).assertIsDisplayed().assert(
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.LiveRegion,
+                LiveRegionMode.Polite
+            )
+        )
         assertEquals(1, blockAttempts)
     }
 
