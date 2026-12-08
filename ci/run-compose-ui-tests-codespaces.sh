@@ -73,15 +73,25 @@ if ! "$ADB" devices | awk 'NR > 1 && $2 == "device" { found = 1 } END { exit(fou
       exit 1
     fi
     MISSING_RUNTIME_LIBS="$(ldd "$EMULATOR" 2>/dev/null | awk '/not found/ { print $1 }')"
+    NEED_X11_PACKAGES=()
     if grep -qx "libX11.so.6" <<< "$MISSING_RUNTIME_LIBS"; then
-      echo "Installing libX11 runtime required by this emulator build..."
+      NEED_X11_PACKAGES+=(libx11-6)
+    fi
+    # This dependency is loaded dynamically by the emulator graphics stack,
+    # so ldd on the launcher alone does not report it. The runtime log exposes
+    # it as libX11-xcb.so.1 when the Debian package is absent.
+    if ! ldconfig -p 2>/dev/null | grep -q "libX11-xcb.so.1"; then
+      NEED_X11_PACKAGES+=(libx11-xcb1)
+    fi
+    if (( ${#NEED_X11_PACKAGES[@]} > 0 )); then
+      echo "Installing missing Android Emulator X11 runtime packages: ${NEED_X11_PACKAGES[*]}"
       if [[ "$EUID" -eq 0 ]]; then
         APT_GET=(apt-get)
       else
         APT_GET=(sudo apt-get)
       fi
       "${APT_GET[@]}" update
-      "${APT_GET[@]}" install -y --no-install-recommends libx11-6
+      "${APT_GET[@]}" install -y --no-install-recommends "${NEED_X11_PACKAGES[@]}"
       MISSING_RUNTIME_LIBS="$(ldd "$EMULATOR" 2>/dev/null | awk '/not found/ { print $1 }')"
     fi
     if [[ -n "$MISSING_RUNTIME_LIBS" ]]; then
