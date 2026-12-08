@@ -19,6 +19,35 @@ AVDMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
 ADB="$ANDROID_HOME/platform-tools/adb"
 EMULATOR="$ANDROID_HOME/emulator/emulator"
 
+# Prefer the dedicated headless executable: recent emulator builds omit the
+# X11/audio UI dependencies from this binary, which suits Codespaces/CI.
+if [[ -x "$ANDROID_HOME/emulator/emulator-headless" ]]; then
+  EMULATOR="$ANDROID_HOME/emulator/emulator-headless"
+  echo "Using the dedicated headless Android Emulator binary."
+else
+  echo "This SDK package has no dedicated emulator-headless binary."
+  echo "Installing the X11 runtime required by the standard emulator binary..."
+  if [[ "$EUID" -eq 0 ]]; then
+    APT_GET=(apt-get)
+  else
+    APT_GET=(sudo apt-get)
+  fi
+  "${APT_GET[@]}" update
+  "${APT_GET[@]}" install -y --no-install-recommends libx11-6
+fi
+
+if ! command -v ldd >/dev/null 2>&1; then
+  echo "ldd is required to validate Android Emulator shared-library dependencies." >&2
+  exit 1
+fi
+MISSING_RUNTIME_LIBS="$(ldd "$EMULATOR" 2>/dev/null | awk '/not found/ { print $1 }')"
+if [[ -n "$MISSING_RUNTIME_LIBS" ]]; then
+  echo "Android Emulator still has unresolved host libraries:" >&2
+  printf '%s\n' "$MISSING_RUNTIME_LIBS" >&2
+  echo "Install the matching Debian/Ubuntu runtime packages, then rerun this helper." >&2
+  exit 1
+fi
+
 for tool in "$SDKMANAGER" "$AVDMANAGER" "$ADB"; do
   if [[ ! -x "$tool" ]]; then
     echo "Required Android SDK tool is missing: $tool" >&2
