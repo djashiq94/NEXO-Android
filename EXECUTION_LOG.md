@@ -2999,3 +2999,13 @@ No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest 
 - Split the Milestone 0 checklist entry for “Deno Edge Function and SQL security tests” into two independent gates: current-main pure Deno unit/security guard execution (24 tests), and SQL/live security/social integration execution against an isolated non-production project with dedicated accounts.
 - This avoids treating a passing local Deno parser/payload/security-guard suite as proof of database authorization, migration replay or two-account integration acceptance.
 - README update: `a069b71092651b3ec7a9fc6dd1c34ef4db6a96d1`. Both new gates remain unchecked until their respective execution evidence exists.
+
+
+## 8 December 2026 — Expanded Android API warning cleanup
+
+- Extended the AutoMirrored vector migration to the Home feed comment/share Send icons and the Legal, Profile Albums and Other User Profile back-navigation controls.
+- Removed the ineffective Media3 `@OptIn(UnstableApi::class)` annotation/import from the Reel export helper as well as the shared video player.
+- Removed three redundant `Unit` expressions in `NexoReelPublishLifecycleTest` no-op upload callbacks, addressing the unused-expression warnings from the 8 December build output.
+- Read back 12 changed Android source/test files. Confirmed zero remaining old `Icons.Default.Send`, `Icons.Default.ArrowBack`, `Icons.Default.ArrowForward`, `Icons.Default.VolumeOff`, or `Icons.Default.VolumeUp` references; zero Media3 `UnstableApi` opt-in wrappers/imports in the reviewed modules; zero redundant `uploadAttachment = { _, _ -> Unit }` lambdas. The remaining `AudioManager.isSpeakerphoneOn` occurrence is deliberately guarded and suppressed as the pre-Android-12 diagnostic fallback.
+- Commits: Home feed `7e69055738aa2c06f3420508c4429405acab1af0` / remaining Send replacement `e1f7c8e6d8b0daa6d59613563e4579caea6a4019`; Legal `09093cf4b20ef9090735291f558bd5f0e2aa9b9e`; Profile Albums `741bb5c373b5ee16fd1648b1dc0d685aa909c591`; Other User Profile `6dfccd97f3de9011385cb837d0df7e97fce4caf6`; Reel export `8cfe3385250485dc996fcef25ec32d7620eca095`; Reel tests `37b81c9a329a66de091d384dbd97d25ad51b48a8`.
+- README update: `e40255870d5eeeadddf567d126821eec894b744c`. No Gradle/Compose build was run; all these source edits postdate the previously successful Codespaces build. The current-main Codespaces/JVM/APK gates remain unchecked until a fresh build succeeds.
