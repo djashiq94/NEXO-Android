@@ -2190,3 +2190,11 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 - Repairs were committed only under `app/src/androidTest`, across 16 test files. No production Kotlin, SQL, Edge Function, Auth/Storage configuration or database object was changed. Changes were applied sequentially on the existing `main` branch; latest repair commit: `6662318ad4e6845dc0cfd4b746aaf48e07cc7d65`.
 - **Verification pending:** the corrected instrumentation source has not yet been compiled or executed by the owner's Codespaces emulator. Pull current `main` and rerun the instrumentation command; keep the Compose gate unchecked until Android-test compilation and the instrumentation suite both succeed.
 - **Milestone 0 remains open; Milestone 1 remains gated.**
+
+
+### 8 December 2026 — Compose Android-test dependency alignment follow-up
+- The next owner-supplied `connectedDebugAndroidTest` log reached Android-test resource merge and Kotlin compilation, but showed two concrete failures: `debugAndroidTestRuntimeClasspath` could not resolve `androidx.compose.ui:ui-test-junit4` because its version was empty, and `NexoReelManagementUiTest.kt` imported `onNode` as a top-level symbol even though it is a member of the Compose test rule.
+- Added `androidTestImplementation(platform("androidx.compose:compose-bom:2024.12.01"))`, matching the app implementation BOM so Compose test artifacts receive a managed version. Removed the invalid `androidx.compose.ui.test.onNode` import; the test still invokes `composeRule.onNode(isEditable())` through the rule API.
+- Commits: Gradle dependency alignment `93523e7f6f501ae92c0f9334656e62a1c79b55df`; invalid import removal `773cb2a183370465fd78f06a49533e133f3e80bb`.
+- A push-triggered GitHub Actions run `47994090249` failed before any workflow steps (`steps=null`); no source compilation ran in GitHub Actions.
+- **Verification pending:** rerun `./gradlew connectedDebugAndroidTest --stacktrace --console=plain` on Codespaces after pulling current `main`. The new BOM/import repair is not yet proven by Gradle compilation or emulator execution. Keep Compose and M0 open; M1 remains gated.
