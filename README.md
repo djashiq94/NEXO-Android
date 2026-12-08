@@ -412,7 +412,7 @@ This roadmap is the approved sequence for Phase 5. Existing source work is not r
 - [ ] Verify 48dp targets and accessible labels.
 - [ ] Verify 200% font scaling and keyboard focus restoration.
 - [ ] Verify portrait, landscape, split-screen and foldable postures.
-- [ ] Complete adaptive two-pane inbox/conversation behavior on wide layouts.
+- [x] Implement adaptive two-pane Messages on wide layouts: keep the privacy-filtered inbox mounted on the left while the selected conversation stays on the right, using the existing fold posture/hinge-aware breakpoint. Compact phone widths keep the prior full-screen Chat flow; Back returns to the inbox, and notification/call-history opening reuses the existing paginated conversation resolver. Added four Compose tests for wide/compact selected/unselected states. Execution and tablet/foldable visual acceptance remain pending the available test runner/device.
 
 **Database:** no schema change expected; reuse existing unread counts and notification contracts.  
 **Acceptance:** all main destinations, badges, deep links and Back actions behave consistently; visual/accessibility tests pass on supported configurations.
@@ -2243,3 +2243,11 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 ### 8 December 2026 — Reels navigation naming
 
 - The approved UX direction called for the short-video destination to be labeled Reels, but the primary phone bottom bar and wide-layout navigation rail displayed Videos. Changed the visible `Tab.Videos` label to Reels while preserving the internal route and generic video-media terminology. Updated the feature-comparison and navigation checklists. Source commit: `e3145ce8038da7f2623e797827e34ee8dee045ae`. Runtime navigation acceptance remains pending a working Compose test runner/device.
+
+
+### 8 December 2026 — Adaptive two-pane Messages source implementation
+
+- Added `NexoAdaptiveMessagesLayout` and integrated it into `MainActivity`: wide Messages layouts retain the `MessagesScreen` inbox in the left pane while showing the selected `ChatScreen` in the right pane; the right pane presents a selection prompt before a conversation is selected.
+- Uses `shouldUseNexoTwoPane` with an 840dp default threshold and the existing book-fold 560dp override; `resolveNexoTwoPaneGap` reserves the reported hinge width. The split remains selected only while the Messages tab is active and no profile/legal/privacy overlay is open.
+- Compact layouts preserve the previous full-screen chat behavior. Existing notification and call-history targets continue to resolve via `MessagesScreen`'s privacy-filtered inbox pagination; the split keeps the inbox composable mounted during conversation selection so its list state and realtime subscription are retained.
+- Four new Compose test methods cover wide selected/unselected states and compact selected/unselected behavior. The test sources are present; actual Gradle/Compose execution remains pending the KVM/Actions runner issue.
