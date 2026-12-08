@@ -123,3 +123,12 @@ On 5 December 2026, the connected project and repository each reported 110 migra
 - Confirmed the media gap audit still finds no persistent thumbnail path/metadata contract on `posts` or `post_attachments`. Server-generated/custom thumbnails need an owner/viewer-authorized private-media contract and retention rules before implementation.
 - Licensed audio tracks require a real provider contract and cleared usage rights; no local placeholder catalog or unlicensed media was added. Creator-side moderation/appeal is distinct from the existing platform-admin content-report queue and needs an authenticated author-scoped decision contract.
 - No source/schema/Storage changes were made in this audit. The README and `FEATURE_SCHEMA_GAPS.md` now record the exact dependencies.
+
+
+## 8 December 2026 — Discover search support boundary
+
+- Expanded the Android Discover screen to switch between member search and public broadcast-channel search. Member results continue to use `nexo_discover_members`; public channels use the existing `nexo_channels_discover` RPC from `20261202104816_nexo_broadcast_channels.sql`.
+- The channel RPC already enforces authenticated active-account access, only returns rows where `broadcast_channel_settings.is_public=true`, and excludes channels whose active publishers are blocked by the viewer. Discover does not query channel tables directly and does not surface private groups or subscriber identities.
+- Added channel pagination through the RPC's existing `p_limit`/`p_offset` parameters, stable conversation-ID de-duplication, follow through `nexo_channels_join`, and open through the existing channel conversation UI. No backend change or new privilege was required.
+- Posts, groups, Pages, Reels, Events, listings and hashtags remain outside unified Discover search: no matching viewer-authorized cross-entity search RPC was found in the tracked source audit. Do not substitute direct client table queries or loosen RLS. Revisit each only after migration reconciliation and an explicit per-content authorization contract.
+- Current batch is source/test only. Gradle, JVM, Compose and two-account channel visibility tests remain pending in the owner's Codespaces/device environment.
