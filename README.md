@@ -2224,3 +2224,8 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 - Repair commits: headless/runtime selection `cd34f56073ede49015dc776de0d2dc077493620f`; diagnostic output correction is recorded in the latest helper commit following it. **No emulator boot or Compose test execution pass is yet claimed.**
 - Official reference: https://developer.android.com/studio/releases/emulator (Linux headless runtime dependency notes); headless invocation example: https://chromium.googlesource.com/chromium/src/+/HEAD/docs/android_emulator.md.
 - **Next action:** pull latest `main` and run `bash ci/run-compose-ui-tests-codespaces.sh` again. Compose execution and Milestone 0 remain open; Milestone 1 remains gated.
+
+
+### 8 December 2026 — Dedicated headless emulator launch arguments
+- Updated `ci/run-compose-ui-tests-codespaces.sh` so the dedicated `emulator-headless` executable is launched without the regular binary's `-no-window` switch. The standard `emulator` fallback still receives `-no-window`. Both paths retain the same port, cold-start, software graphics and TCG CPU settings.
+- Commit: `3396523ac944231001b0dd50923815ea8e63acef`. This source adjustment has not yet been executed in the owner's Codespaces; emulator boot and Compose test execution remain pending.
