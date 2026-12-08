@@ -3290,3 +3290,11 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Added `NexoDiscoverUiTest.memberSearchImeActionRunsSameSearchAndShowsResults`, with an injected local search callback that verifies the exact entered query and resulting empty state. No Supabase call or mutation is added by the test.
 - Commits: DiscoverScreen `255388313cdc9aae3d944cc1185256ae17446b35`; test `d860dad22ee911a6d239a1e9c1ea8564bdc49570`.
 - This improves the existing privacy-filtered member search only; it does not complete global search across posts, groups, Pages, Marketplace and hashtags. Compose execution remains pending the runner/device blocker.
+
+## 8 December 2026 — Notification and conversation read-state accessibility
+
+- Added `stateDescription` to the clickable notification-card semantics: `Unread notification` or `Read notification`, derived from the current `readAt` state. Existing visual styling, notification-open action, nested mark-read/unread and delete buttons remain in place.
+- Added `stateDescription` to clickable Messages inbox rows: exact count such as `4 unread messages`, or `No unread messages` when read. The existing open-conversation click label/role and nested conversation-options button are retained.
+- Added Compose assertions to `NexoNotificationsUiTest.notificationRowAnnouncesReadStateToAccessibility` and `NexoMessagesInboxUiTest.conversationRowAnnouncesUnreadCountAndReadState`.
+- Source commits: NotificationsScreen `5f0cbb860eb01258e67c942aeac9f26f13617087`; MessagesScreen `acf47d5838151d1a9cdbd9462a382aa6e6515482`; notification UI test `14b63691ed65fce79be4febd1b8f481f730a5219`; inbox UI test `b20d24b5feec6dfa08d4d67e3e2fd5bb3d0d8282`.
+- **Verification boundary:** semantics and test sources were read back from `main`; Compose instrumentation has not executed because the Codespaces emulator/Actions runner blockers remain. No runtime pass is claimed.
