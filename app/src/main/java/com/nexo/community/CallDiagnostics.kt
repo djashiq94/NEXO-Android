@@ -38,6 +38,22 @@ internal fun isNexoDebuggableBuild(applicationFlags: Int): Boolean =
 internal fun shouldReportNexoCrashlyticsNonFatal(error: Throwable?): Boolean =
     error != null
 
+/** Builds a bounded feed diagnostic label without user-entered or server-provided text. */
+internal fun buildNexoFeedFailureDetail(scope: String, refresh: Boolean): String {
+    val safeScope = when (scope) {
+        "all", "latest", "friends", "following", "favorites" -> scope
+        else -> "unknown"
+    }
+    return "scope=$safeScope; refresh=$refresh"
+}
+
+/** Builds a minimal post-publish diagnostic label; never include post text or media paths. */
+internal fun buildNexoPostPublishFailureDetail(
+    mediaCount: Int,
+    backgroundSelected: Boolean
+): String =
+    "media_count=${mediaCount.coerceIn(0, 10)}; background_selected=$backgroundSelected"
+
 /** Keeps provider SDK error details out of logcat and Crashlytics payloads. */
 internal fun buildNexoCallSdkFailureDetail(stage: String): String {
     val safeStage = when (stage) {
