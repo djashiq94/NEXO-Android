@@ -80,7 +80,7 @@ if ! "$ADB" devices | awk 'NR > 1 && $2 == "device" { found = 1 } END { exit(fou
     # This dependency is loaded dynamically by the emulator graphics stack,
     # so ldd on the launcher alone does not report it. The runtime log exposes
     # it as libX11-xcb.so.1 when the Debian package is absent.
-    if ! ldconfig -p 2>/dev/null | grep -q "libX11-xcb.so.1"; then
+    if ! ldconfig -p 2>/dev/null | grep -F "libX11-xcb.so.1" >/dev/null; then
       NEED_X11_PACKAGES+=(libx11-xcb1)
     fi
     if (( ${#NEED_X11_PACKAGES[@]} > 0 )); then
