@@ -3053,3 +3053,12 @@ No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest 
 - No production database schema, migration ledger, Auth/Storage configuration or Edge Function deployment was changed by this build. No production integration suite was run.
 
 This is owner-provided terminal evidence; the connected assistant session did not independently operate the Codespaces shell or Android emulator.
+
+
+## 8 December 2026 — Compose instrumentation test compilation repair
+
+- Reviewed the owner-provided output from `./gradlew connectedDebugAndroidTest --stacktrace --console=plain`. Gradle reached `:app:compileDebugAndroidTestKotlin` and failed compiling Android-test Kotlin source. The run did not execute any Compose test methods and is not an emulator acceptance pass.
+- The compile diagnostics identified invalid imports for node-interaction member assertions, missing Compose test extensions, an incorrect `testTag` package, missing Compose state delegate operators, a text-action chain whose first action returns `Unit`, and the Story overlay test calling a newer composable signature without the required photo-filter arguments.
+- Fixed those test-only issues in 16 files under `app/src/androidTest/java/com/nexo/community`. The update removes invalid `assertDoesNotExist` / `assertExists` imports while retaining method calls; adds required assertion, click, keyboard and state-delegate imports; imports `testTag` from `androidx.compose.ui.platform`; makes Reel text clearing/input separate actions; and updates the Story photo-overlay test to exercise the current photo-filter callback and selected state.
+- Sequential commits were made on the existing `main` branch, with latest repair commit `6662318ad4e6845dc0cfd4b746aaf48e07cc7d65`. No production source, SQL migration, live Supabase object, Edge Function deployment, Auth/Storage configuration or user data was changed.
+- **Verification boundary:** the assistant session has no interactive access to the owner's Codespace/emulator, so corrected sources have not yet been compiled or run. The previous successful Deno/JVM/APK result remains valid only for its recorded source SHA `6229b47164a87c972698f0f35039a75f82158e6f`; rebuild current `main` and rerun `connectedDebugAndroidTest` before closing these gates. Compose and overall M0 remain open; M1 remains gated.
