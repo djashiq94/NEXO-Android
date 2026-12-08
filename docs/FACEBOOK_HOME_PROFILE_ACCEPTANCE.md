@@ -70,7 +70,7 @@ Use two ordinary test accounts on separate devices. Do not use platform-admin pr
 - [ ] Repost with and without commentary; confirm attribution and duplicate prevention.
 - [ ] Change the original post audience or block the source author; confirm repost previews and media stop exposing inaccessible content.
 - [ ] Test Albums create/edit/audience/cover/upload/reorder/remove and Featured add/remove/reorder with two accounts.
-- [ ] Test the vertical Videos feed: active-page playback, mute, scroll cleanup, reactions, comments, share, repost and report.
+- [ ] Test the vertical Reels feed: active-page playback, mute, scroll cleanup, reactions, comments, share, repost and report.
 
 ### Visual, navigation and accessibility
 
