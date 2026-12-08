@@ -140,3 +140,10 @@ This repeated evidence confirms that these five failures are upstream of the rep
 - Their jobs were `build` (job `147367767246`) and `Compose instrumentation (KVM)` (job `147367768300`). Both jobs completed as failures with `steps=null`; a separate job-step lookup returned `steps=[]` for each.
 - The job log endpoint returned `BlobNotFound`, so no runner annotation or initialization diagnostic was available. Neither run reached checkout, Gradle, JVM tests, Android compilation, emulator startup or Compose test methods.
 - These runs therefore provide no build/test result for the Discover changes. Do not treat the failed job state as evidence of a Kotlin or Compose source failure. The owner Codespaces build remains required for source compilation and APK verification.
+
+
+## 8 December 2026 — Avatar accessibility follow-up runs #1848 and #103
+
+- The avatar fallback accessibility change triggered APK Build #1848 / run `48034938462` and Compose instrumentation run #103 / `48034938423`.
+- Their jobs `147369198480` (`build`) and `147369198370` (`Compose instrumentation (KVM)`) completed as failures with `steps=null`; separate step lookups returned empty arrays. Job log URLs were not supplied.
+- Neither workflow reached checkout, Gradle, compilation, emulator startup or Compose tests. No source-level pass/failure conclusion can be drawn from these runs; the new source remains awaiting the owner's Codespaces build and emulator execution.
