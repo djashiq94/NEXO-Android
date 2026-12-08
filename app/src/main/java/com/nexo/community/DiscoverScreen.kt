@@ -359,6 +359,22 @@ fun DiscoverScreen(
 
         Spacer(modifier = Modifier.height(NexoSpacing.sm))
 
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
+        ) {
+            FilterChip(
+                selected = searchCategory == "people",
+                onClick = { searchCategory = "people" },
+                label = { Text("People") }
+            )
+            FilterChip(
+                selected = searchCategory == "channels",
+                onClick = { searchCategory = "channels" },
+                label = { Text("Public Channels") }
+            )
+        }
+
         if (searchCategory == "people") {
             ContactQrActions(
                 onOpenMemberProfile = onOpenMemberProfile
@@ -541,22 +557,6 @@ fun DiscoverScreen(
         // =================================================
         // DISCOVER SEARCH
         // =================================================
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
-        ) {
-            FilterChip(
-                selected = searchCategory == "people",
-                onClick = { searchCategory = "people" },
-                label = { Text("People") }
-            )
-            FilterChip(
-                selected = searchCategory == "channels",
-                onClick = { searchCategory = "channels" },
-                label = { Text("Public Channels") }
-            )
-        }
 
         Text(
             text = if (searchCategory == "people") "Find People" else "Discover Public Channels",
