@@ -2939,3 +2939,11 @@ No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest 
 - This establishes that the live-only migration is **not proven fully superseded**: at least one active live cron side effect lacks a tracked migration declaration. Original migration SQL, exact source version/order and any further DDL/backfill effects remain unknown. Do not create a guessed migration, remove the cron job, edit ledger history or baseline the row.
 - Updated `docs/MIGRATION_RECONCILIATION.csv` (commit `b6a1b81d8d560fa8b15cb812829d7dd4c457856e`), `docs/MIGRATION_ORDER_RECONCILIATION.md` (commit `91bc4da344f0c962369679191feec2257f053b15`) and README (commit `b284717fe1a819c72c3b83d987e27a3bf3be985f`).
 - Read-only catalog/source review only; no production cron/job, DDL, function, grant, table, migration ledger or user data was changed.
+
+
+## 8 December 2026 — Call expiry scheduler execution-history confirmation
+
+- Read-only query of cron.job_run_details for active job ID 4, nexo-call-expiry-every-minute, returned 1,440 runs in the preceding 24 hours: 1,440 succeeded, zero non-successful. First inspected run: 2026-12-07 04:17:00.046525+00; latest: 2026-12-08 04:16:00.153515+00; average duration approximately 0.0129 seconds, maximum approximately 0.371 seconds.
+- This confirms that the unmatched live expiry scheduler is actively executing. It does not prove that call rows were expired: pg_cron's return_message='1 row' denotes the single scalar function-result row, not the integer value returned by nexo_calls_expire_stale_invitations(). No call/session row contents were queried.
+- The scheduler's creator remains unproven. Its position in the ledger near the live-only call migration makes that migration a plausible historical source, but a manual SQL/dashboard action cannot be excluded with present evidence.
+- Updated the migration-order report (commit 8a0a566752f33514147dfa59d85a6df8796db944) and CSV (commit ee56bd6e05bd619f082306d804c09f6329eff657). No cron job, table, function, migration ledger row or production data was changed.
