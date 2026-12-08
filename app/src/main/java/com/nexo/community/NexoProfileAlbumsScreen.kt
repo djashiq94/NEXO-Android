@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material3.AlertDialog
@@ -410,7 +410,7 @@ fun NexoProfileAlbumsScreen(
                     loadErrorMessage = null
                     actionErrorMessage = null
                 }) {
-                    Icon(Icons.Default.ArrowBack, contentDescription = "Back to albums")
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to albums")
                 }
                 Column(Modifier.weight(1f)) {
                     Text(selectedAlbum.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
