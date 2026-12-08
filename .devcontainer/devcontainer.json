@@ -9,5 +9,15 @@
       }
     }
   },
-  "remoteUser": "vscode"
+  "remoteUser": "vscode",
+  "portsAttributes": {
+    "5037": {
+      "label": "Android ADB server (internal TCP; do not forward)",
+      "onAutoForward": "ignore"
+    },
+    "5554-5585": {
+      "label": "Android Emulator console and ADB ports (internal TCP; do not forward)",
+      "onAutoForward": "ignore"
+    }
+  }
 }
