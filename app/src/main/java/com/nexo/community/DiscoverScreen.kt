@@ -359,14 +359,15 @@ fun DiscoverScreen(
 
         Spacer(modifier = Modifier.height(NexoSpacing.sm))
 
-        ContactQrActions(
-            onOpenMemberProfile = onOpenMemberProfile
-        )
+        if (searchCategory == "people") {
+            ContactQrActions(
+                onOpenMemberProfile = onOpenMemberProfile
+            )
 
-        Spacer(modifier = Modifier.height(NexoSpacing.md))
+            Spacer(modifier = Modifier.height(NexoSpacing.md))
 
-        // =================================================
-        // INCOMING FRIEND REQUESTS
+            // =================================================
+            // INCOMING FRIEND REQUESTS
         // =================================================
 
         Row(
@@ -534,7 +535,8 @@ fun DiscoverScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(NexoSpacing.lg))
+            Spacer(modifier = Modifier.height(NexoSpacing.lg))
+        }
 
         // =================================================
         // DISCOVER SEARCH
