@@ -106,3 +106,11 @@ No checkout, Deno, SQL, Gradle, JVM/JUnit, Android compilation, emulator test or
 - Queried job 146849995089. The job completed as failure with steps=null; no checkout or workflow command ran. Therefore the new Deno tests, Gradle/JUnit, Android compilation, emulator tests and APK assembly were not executed.
 - This is another pre-step runner failure, not evidence of a source or test failure. The 16/16 Node helper-equivalent checks remain supplemental only; actual Deno execution is still pending.
 - No runner configuration, paid capacity, production function, database migration or APK publication was changed.
+
+
+## 8 December 2026 — Build #1713 runner allocation recheck
+
+- The registration IP IPv6 regression-coverage commit `0f433f89c760e135edb4f5b852534f4bf4a2a960` triggered Build #1713 / run `47980094664`.
+- The run's build job `147187022475` completed as failure with `steps=[]`. The job endpoint returned no workflow steps; no checkout, Deno, SQL, Gradle/JVM, Android compilation, emulator test or APK assembly ran.
+- This remains a pre-step GitHub-hosted runner allocation/startup failure. It does not indicate that the new Deno tests passed or failed, and it does not establish an Android/Gradle source failure.
+- No runner configuration, billing setting, paid capacity, production function, migration or APK publication was changed.
