@@ -3347,3 +3347,11 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Added `NexoStoriesUiTest.storyViewerNavigationAnnouncesPositionAndLabelsFinalCloseAction`, verifying the position, intermediate Next callback, final Close label and dismiss callback.
 - Commits: StoriesComponents `efc1dafe5b9856c7f5f45f390a2a0130297e7d8b`; Compose test `d828f84e722c85b997791492353f165c543a085b`.
 - **Verification boundary:** source and test source were read back from current `main`. Compose test execution and physical TalkBack review have not run. No story loading/view tracking or backend behavior changed.
+
+## 8 December 2026 — Story interaction failure live-region and retry coverage
+
+- Replaced the Story viewer's ordinary red `Text` for reaction/private-reply interaction failures with the shared `NexoInlineError`, ensuring the failure is announced through its polite live-region semantics.
+- Added optional dependency-injection callbacks to `NexoStoryViewerDialog` for reaction-summary load, reaction toggle, reply load and reply send. Defaults call the same existing `StoriesRepository` methods with the same arguments/return contracts; production behavior is unchanged. The callbacks allow the viewer's action state and failure recovery to be tested without Supabase credentials.
+- Added `NexoStoriesUiTest.storyReactionFailureIsAnnouncedAndCanBeRetried`: the injected action fails once, the rendered error is asserted as a polite live region, a second reaction succeeds, the error clears and the aggregate reaction semantics update.
+- Commits: initial shared-error/injection `19fb7c6c3f5fb14eb7911ed1e0155c84043e80ed`; corrected reaction/reply call-site wiring `82ed3660d35ae31f10198e7ba8a083b68f443d51`; Compose test `1084bf7581d2e55f9f48374e0743a24bf2ff231c`.
+- **Verification boundary:** source read-back confirms the default repository bindings, injected call sites and live-region test source. No Gradle/Compose run has occurred for this change. No RPC signature, SQL migration, security policy, production data or story payload changed.
