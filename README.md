@@ -2,6 +2,8 @@
 
 **Single source of truth for product scope, approved UI/UX specification, architecture, seven-milestone roadmap, implementation status and owner-gated engineering continuation.**
 
+- Story interaction error accessibility (8 December 2026): replaced non-announced red interaction text with `NexoInlineError` and added injectable wrappers (production-defaulted) for Story reaction/reply operations; Compose now tests reaction failure announcement followed by a successful retry.
+
 - Story viewer navigation accessibility (8 December 2026): added a spoken `Story X of Y` position and corrected the final forward action's label to `Close story viewer`, matching its dismiss behavior. Extracted `NexoStoryViewerNavigation` and added one Compose regression for Next versus final Close. Device TalkBack verification remains pending.
 
 - Extracted the other-member Friends/Followers/Following dialog into `NexoMemberRelationshipListDialog` and added two Compose tests for city/hometown matching and retaining Load more when the first loaded page has no match. The dialog continues to use the existing privacy-filtered RPC result/pagination callbacks; no additional backend access was added.
@@ -860,6 +862,7 @@ The following task-level checklists are retained from the previous master plan t
   - [x] Make the keyboard focus-order regression start from an explicit FocusRequester, then verify forward Tab and reverse Shift+Tab traversal across shared actions.
   - [x] Label Chat's sticker-picker action as `Open sticker picker` on a single merged Button node and add a Compose role/label/callback regression.
   - [x] Announce Story viewer media-load errors using the shared polite live-region error component.
+- [x] Announce Story reaction and private-reply failures with the shared `NexoInlineError` polite live region; inject the existing repository operations with production defaults and add a Compose failure → announcement → retry → success regression for reactions.
 - [x] Expose the Story viewer position as `Story X of Y` to TalkBack; label the final forward action `Close story viewer` because it dismisses the viewer rather than advancing. Add Compose coverage for an intermediate Next action and final Close action.
   - [x] Use the shared single-action `NexoRadioOption` for MFA challenge factor selection; keep the selection control disabled during challenge verification so one factor exposes one radio-button action.
   - [x] Make Profile Privacy Settings choice cards labelled `Role.Button` actions and each audience option one `Role.RadioButton` selectable with a non-clickable visual child; add a Compose regression for card label/role and option selection.
