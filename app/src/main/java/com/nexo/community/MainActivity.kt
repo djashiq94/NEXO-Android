@@ -1900,26 +1900,16 @@ private fun NexoTopBar(
                 onClick = onSearch
             )
 
-            Box {
-                IconButton(onClick = { onNavigate(Tab.Messages) }) {
-                    Box {
-                        Icon(
-                            Icons.Default.Chat,
-                            contentDescription = if (messageUnreadCount > 0L) {
-                                "Messages, $messageUnreadCount unread"
-                            } else {
-                                "Messages"
-                            },
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                        formatNexoUnreadBadgeCount(messageUnreadCount)?.let { badgeLabel ->
-                            Badge(modifier = Modifier.align(Alignment.TopEnd)) {
-                                Text(badgeLabel)
-                            }
-                        }
-                    }
-                }
-            }
+            NexoIconActionButton(
+                image = Icons.Default.Chat,
+                contentDescription = if (messageUnreadCount > 0L) {
+                    "Messages, $messageUnreadCount unread"
+                } else {
+                    "Messages"
+                },
+                onClick = { onNavigate(Tab.Messages) },
+                badgeLabel = formatNexoUnreadBadgeCount(messageUnreadCount)
+            )
 
             Box {
                 IconButton(onClick = { onNavigate(Tab.Notifications) }) {
