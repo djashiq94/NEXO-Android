@@ -3407,3 +3407,11 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Added Compose cases for fallback-icon labels and blank display-name fallback in addition to the existing initials label case.
 - Commits: implementation `8aaac08c87cad1969a90d4772a3ce9950985132b`; Compose tests `837bbb704e02339f20eb213a746badd6a080d187`.
 - **Verification boundary:** current-main source/test read-back only. Gradle, Compose test execution, and physical TalkBack acceptance have not run for this change. No backend, Storage, profile privacy or data behavior changed.
+
+
+## 8 December 2026 — Avatar accessibility-label runner recheck
+
+- The NexoAvatar non-empty accessibility-label hardening and its new Compose cases triggered APK Build #1850 / run `48035583631` and Compose instrumentation run #105 / `48035583411`.
+- Jobs `147371385567` and `147371384501` completed as failures with `steps=null`; independent step lookups returned empty arrays. No job log URL was provided.
+- Neither workflow reached checkout, Gradle, compilation, emulator boot or Compose test execution. The run state does not test or reject the avatar changes.
+- Detailed evidence was added to `docs/ACTIONS_RUNNER_DIAGNOSTICS.md`. Build/JVM/Compose and device verification remain outstanding for the current `main` snapshot.
