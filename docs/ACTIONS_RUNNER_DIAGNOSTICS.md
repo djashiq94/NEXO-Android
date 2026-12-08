@@ -161,3 +161,10 @@ This repeated evidence confirms that these five failures are upstream of the rep
 - The explicit avatar accessibility-label normalization and Compose regression triggered APK Build #1852 / run `48035776334` and Compose UI run #107 / `48035776171`.
 - Jobs `147372041769` (`build`) and `147372042033` (`Compose instrumentation (KVM)`) completed as failures with `steps=null`; independent step lookups returned empty arrays for both jobs.
 - No checkout, Gradle, Android compilation, emulator startup or Compose test executed. These runs do not provide a test result for the changes; current-main Codespaces verification is still required.
+
+
+## 8 December 2026 — Home Feed Crashlytics push runs #1857 and #112
+
+- The Home Feed failure-reporting changes triggered APK Build #1857 / run `48036347405` and Compose UI run #112 / `48036347358`.
+- Jobs `147373979222` (`build`) and `147373979513` (`Compose instrumentation (KVM)`) completed as failures with `steps=null`; independent job-step lookups returned empty arrays for both.
+- Neither run reached checkout, Gradle, JVM tests, Android compilation, emulator startup or Compose instrumentation. They do not test or reject the new diagnostics code. The current source still requires the owner Codespaces build/test run.
