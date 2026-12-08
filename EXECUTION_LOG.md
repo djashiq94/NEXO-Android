@@ -3298,3 +3298,19 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Added Compose assertions to `NexoNotificationsUiTest.notificationRowAnnouncesReadStateToAccessibility` and `NexoMessagesInboxUiTest.conversationRowAnnouncesUnreadCountAndReadState`.
 - Source commits: NotificationsScreen `5f0cbb860eb01258e67c942aeac9f26f13617087`; MessagesScreen `acf47d5838151d1a9cdbd9462a382aa6e6515482`; notification UI test `14b63691ed65fce79be4febd1b8f481f730a5219`; inbox UI test `b20d24b5feec6dfa08d4d67e3e2fd5bb3d0d8282`.
 - **Verification boundary:** semantics and test sources were read back from `main`; Compose instrumentation has not executed because the Codespaces emulator/Actions runner blockers remain. No runtime pass is claimed.
+
+## 8 December 2026 — Owner-reported Codespaces build and phone update checkpoint
+
+- The owner confirmed that the Codespaces build completed successfully and the app was updated on the phone.
+- The message did not include the exact source SHA, APK version/version code, build command output or APK artifact details. This is recorded as an owner-reported successful build/install checkpoint; the exact-version `Latest verified build` table is not advanced and no SHA/version is inferred.
+- This confirmation predates the subsequent My Friends local-search commits in this execution log. Those newer commits still require a fresh Codespaces build and test run before being considered compiled/installed.
+
+
+## 8 December 2026 — Privacy-scoped local search in My Friends
+
+- Added a search field to `FriendsScreen` with an injectable page loader for UI tests. Filtering is local and operates only on rows returned by the existing authenticated `FriendsRepository.loadMyFriends(limit, offset)` pagination.
+- Added `filterNexoFriends` to match first name, last name, combined full name, username, city and hometown case-insensitively, while preserving the server-provided row order. The screen shows the match count against loaded rows, distinguishes no loaded matches from the no-friends state, and keeps Load more available so users can extend the searchable set page by page.
+- The search does not issue a new search RPC, expose non-friends, change RLS/privacy filtering, or change any relationship/message actions. The search field's supporting text explicitly states whether more pages remain to search.
+- Added four JVM cases for blank-query ordering, first/last/full-name matching, username/city/hometown matching and no matches. Added three Compose cases for loaded-row filtering, hometown/city filtering and extending the search through the existing paginated loader.
+- Source/test commits: FriendsScreen `ac0e7bebd51704fc0bb7edd688bef19d15735957`; helper `68833b3939e253c01faf960421172572d3fd8eef`; JVM tests `77a0d4c595d73009af14c81138a094c2012c7531`; Compose tests `3e94601dc323b467658f07343018b9df27e0627f`; dynamic scope text `5016b4b8377ee9d507be49eba2811a91bfcce2a9`; Compose assertion/import cleanup `6bbc412f409b64ec5f99cc5139af039ff07661ce`; missing `testTag` import fix `a09774c9f56e76a113927f016dc09e9d390cd9fa`.
+- **Verification boundary:** current-main source read-back confirms the search helper, screen integration, loader injection and seven test methods. They have not been executed by Gradle/Compose. Your successful build confirmation occurred before these commits, so do not treat this batch as built or installed. No Supabase schema, migration, RPC, Edge Function, production configuration or data changed.
