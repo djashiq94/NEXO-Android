@@ -7,6 +7,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
@@ -60,6 +62,60 @@ class NexoDiscoverUiTest {
 
         composeRule.onNodeWithTag("discover-member-search").assertIsFocused()
         assertTrue(focusHandled)
+    }
+
+    @Test
+    fun editingSearchQueryHidesOldPaginationAndNextSearchStartsAtZero() {
+        val requestedPages = mutableListOf<Pair<String, Int>>()
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                DiscoverScreen(
+                    loadIncomingRequestsPage = { emptyList() },
+                    searchMembersPage = { query, _, offset ->
+                        requestedPages += query to offset
+                        NexoDiscoverResult(
+                            success = true,
+                            members = (0 until 20).map { index ->
+                                NexoDiscoverMember(
+                                    userId = "member-$index",
+                                    memberId = index.toLong(),
+                                    firstName = "Member",
+                                    lastName = index.toString()
+                                )
+                            }
+                        )
+                    }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("discover-member-search").performTextInput("Amina")
+        composeRule.onNodeWithText("Search Members").performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf("Amina" to 0), requestedPages)
+
+        composeRule.onNodeWithTag("discover-member-search").performTextClearance()
+        composeRule.onNodeWithTag("discover-member-search").performTextInput("Rafi")
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(
+            "Results are for \"Amina\". Search again to apply your updated query."
+        ).assertIsDisplayed()
+        composeRule.onNodeWithTag("discover-member-results").performScrollToIndex(19)
+        composeRule.onNodeWithText("Load more").assertDoesNotExist()
+
+        composeRule.onNodeWithText("Search Members").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(
+            listOf("Amina" to 0, "Rafi" to 0),
+            requestedPages
+        )
+        composeRule.onNodeWithText(
+            "Results are for \"Amina\". Search again to apply your updated query."
+        ).assertDoesNotExist()
     }
 
     @Test
