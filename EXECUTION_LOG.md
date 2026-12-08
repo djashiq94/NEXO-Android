@@ -3110,3 +3110,11 @@ This is owner-provided terminal evidence; the connected assistant session did no
 
 - Made the launch arguments conditional: the dedicated `emulator-headless` executable is invoked without `-no-window`; the standard `emulator` fallback receives `-no-window`. This avoids passing a UI-mode option to a binary whose purpose is to be headless.
 - Commit: `3396523ac944231001b0dd50923815ea8e63acef`. No emulator boot or instrumentation run is claimed for this last source adjustment.
+
+
+## 8 December 2026 — Headless emulator graphics backend
+
+- The next Codespaces run passed the initial `libX11.so.6` startup dependency after installing the fallback runtime package, but Android Emulator 37.3.10 then crashed during graphics initialization. Its log showed `-gpu software` selecting Lavapipe for Vulkan and ANGLE/`swangle` for GLES; the ANGLE GLES library attempted to load the absent `libXext.so.6` and the emulator process segfaulted.
+- Changed the opt-in Compose emulator helper to pin `-gpu swiftshader` and `ANDROID_EMU_VK_ICD=swiftshader`. This uses the emulator's CPU-only SwiftShader renderer rather than the ANGLE path that triggered the missing X11 extension. The existing standard-emulator `libX11.so.6` fallback remains for its launcher dependency.
+- Official Android documentation describes SwiftShader as software rendering for GLES/Vulkan and suitable for headless servers without a GPU/OpenGL host libraries; the command-line graphics modes list `swiftshader` as a supported mode.
+- Commit: 58710e0ffd296ca50f8782697b226a5f28f9ed8a. This is a source/configuration fix only. The emulator has not yet completed boot and no Compose instrumentation test execution is claimed. Milestone 0 remains open.
