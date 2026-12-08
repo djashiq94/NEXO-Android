@@ -41,5 +41,9 @@ rm "$FIXTURE/not_a_timestamp_migration.sql"
 
 rm "$FIXTURE/20261202130000_nexo_posts_comment_management.sql"
 expect_failure "changed legacy collision group" bash "$CHECKER" "$FIXTURE"
+touch "$FIXTURE/20261202130000_nexo_posts_comment_management.sql"
 
-echo "Migration filename guard tests passed: baseline accepted; new duplicate, malformed name and changed legacy allowlist rejected."
+touch "$FIXTURE/20261202130000_nexo_unapproved_fourth_file.sql"
+expect_failure "extra file in legacy collision group" bash "$CHECKER" "$FIXTURE"
+
+echo "Migration filename guard tests passed: baseline accepted; new duplicate, malformed name and legacy-group changes rejected."
