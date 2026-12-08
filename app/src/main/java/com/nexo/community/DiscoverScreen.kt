@@ -569,7 +569,9 @@ fun DiscoverScreen(
         }
 
         LazyColumn(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .testTag("discover-member-results"),
             verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
         ) {
 
