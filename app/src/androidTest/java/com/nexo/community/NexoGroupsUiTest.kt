@@ -2,6 +2,8 @@ package com.nexo.community
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -16,6 +18,86 @@ import org.junit.runner.RunWith
 class NexoGroupsUiTest {
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    fun groupSearchFiltersLoadedGroupsByTitleAndDescription() {
+        val groups = listOf(
+            NexoGroupSummary(
+                conversation = NexoGroupConversation(
+                    id = "group-study",
+                    conversationType = "group",
+                    title = "NEXO Study",
+                    description = "Weekly academic reading",
+                    createdAt = "2026-12-01T10:00:00Z"
+                ),
+                memberCount = 4,
+                myRole = "member"
+            ),
+            NexoGroupSummary(
+                conversation = NexoGroupConversation(
+                    id = "group-cycling",
+                    conversationType = "group",
+                    title = "NEXO Community",
+                    description = "Weekend cycling club",
+                    createdAt = "2026-12-02T10:00:00Z"
+                ),
+                memberCount = 8,
+                myRole = "admin"
+            )
+        )
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                GroupsScreen(
+                    onOpenGroup = { _, _ -> },
+                    loadGroups = { groups },
+                    loadInvitations = { emptyList() }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("NEXO Study").assertIsDisplayed()
+        composeRule.onNodeWithText("NEXO Community").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("groups-search").performTextInput("cycling")
+
+        composeRule.onNodeWithText("NEXO Community").assertIsDisplayed()
+        composeRule.onNodeWithText("Weekend cycling club").assertIsDisplayed()
+        composeRule.onNodeWithText("NEXO Study").assertDoesNotExist()
+    }
+
+    @Test
+    fun groupSearchShowsSpecificEmptyStateWhenNoJoinedGroupMatches() {
+        val group = NexoGroupSummary(
+            conversation = NexoGroupConversation(
+                id = "group-study",
+                conversationType = "group",
+                title = "NEXO Study",
+                description = "Weekly academic reading",
+                createdAt = "2026-12-01T10:00:00Z"
+            ),
+            memberCount = 4,
+            myRole = "member"
+        )
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                GroupsScreen(
+                    onOpenGroup = { _, _ -> },
+                    loadGroups = { listOf(group) },
+                    loadInvitations = { emptyList() }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("groups-search").performTextInput("unmatched query")
+
+        composeRule.onNodeWithText("No matching groups").assertIsDisplayed()
+        composeRule.onNodeWithText("No groups yet").assertDoesNotExist()
+        composeRule.onNodeWithText("NEXO Study").assertDoesNotExist()
+    }
 
     @Test
     fun groupsRemainVisibleWhenInvitationReadFailsAndCanRetry() {
