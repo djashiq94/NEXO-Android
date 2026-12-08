@@ -3283,3 +3283,10 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Shows `No friends match that search.` separately when friends exist but the local query has no result. Search control disables while a group operation/reload is in progress.
 - Added `NexoGroupInviteSearchTest` with three JVM tests for eligibility exclusions, full-name/username matching and no-match results. Commits: GroupsScreen `3eee59bbd6e8cec342372ac4967dbe85894f0c0a`; helper `4c26b031ca488352d38e2711ea5c0c348f166b82`; tests `7d264935ddd1244d697d23d565bab57ceb3b1edc`.
 - **Verification boundary:** source and test sources have been read back from current `main`, but the JVM suite has not been run for these commits. No backend schema/RPC or production data changed.
+
+## 8 December 2026 — Discover keyboard Search submission
+
+- Configured the Discover member-search `OutlinedTextField` with `KeyboardOptions(imeAction = ImeAction.Search)` and a `KeyboardActions.onSearch` callback. It invokes the same existing `searchMembers(loadMore = false)` path as the visible Search Members button, respecting empty/loading/loading-more guards, then hides the software keyboard.
+- Added `NexoDiscoverUiTest.memberSearchImeActionRunsSameSearchAndShowsResults`, with an injected local search callback that verifies the exact entered query and resulting empty state. No Supabase call or mutation is added by the test.
+- Commits: DiscoverScreen `255388313cdc9aae3d944cc1185256ae17446b35`; test `d860dad22ee911a6d239a1e9c1ea8564bdc49570`.
+- This improves the existing privacy-filtered member search only; it does not complete global search across posts, groups, Pages, Marketplace and hashtags. Compose execution remains pending the runner/device blocker.
