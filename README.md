@@ -2,6 +2,8 @@
 
 **Single source of truth for product scope, approved UI/UX specification, architecture, seven-milestone roadmap, implementation status and owner-gated engineering continuation.**
 
+- Additional transient error accessibility (8 December 2026): Friends list errors, message-request block outcomes and Story view-tracking failures now use the shared polite live-region component. Added screen-level Compose semantics assertions while preserving each surface's previous visual contrast and success state.
+
 - Story interaction error accessibility (8 December 2026): replaced non-announced red interaction text with `NexoInlineError` and added injectable wrappers (production-defaulted) for Story reaction/reply operations; Compose now tests reaction failure announcement followed by a successful retry.
 
 - Story viewer navigation accessibility (8 December 2026): added a spoken `Story X of Y` position and corrected the final forward action's label to `Close story viewer`, matching its dismiss behavior. Extracted `NexoStoryViewerNavigation` and added one Compose regression for Next versus final Close. Device TalkBack verification remains pending.
@@ -847,6 +849,7 @@ The following task-level checklists are retained from the previous master plan t
 - [x] Add the caller's loading message as the shared `NexoLoadingState` progress-bar accessibility description; assert both the visible message and progress semantics in Compose.
 - [x] Mark shared app-shell snackbars as polite live regions and add a Compose assertion that snackbar messages expose the LiveRegion semantic.
 - [ ] Extend the shared loading/empty/error/retry/confirmation/Snackbar patterns to every remaining screen and verify cancel/loading states.
+- [x] Route Friends list failures, message-request block/decline failures and non-blocking Story view-tracking failures through `NexoInlineError` polite live regions; preserve Friends error-container contrast, message-request success feedback and Story's secondary-color warning. Add Compose assertions for all three announcements.
   - [x] Convert the remaining Settings logout/quiet-hours/update/announcement, Messaging Privacy, MFA factor/device, Discover member-action, and Contact QR/Profile/Feed action error labels to `NexoInlineError` while preserving existing success states and recovery callbacks.
   - [x] Standardize Group Management, Channel Publisher management, Edit Profile, and Notifications mutation errors with `NexoInlineError`; preserve their existing dialog state, data refresh, and retry behavior.
   - [x] Replace Settings logout, quiet-hours, app-update and announcement errors; Messaging Privacy audience/read-receipt errors; and MFA factor/challenge/device errors with the shared polite live-region error component.
