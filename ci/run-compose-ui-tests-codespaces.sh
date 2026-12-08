@@ -3,6 +3,7 @@ set -euo pipefail
 
 # Build and run the local Compose instrumentation suite in a headless AVD.
 # This is opt-in: the regular Codespaces APK builder does not install an emulator.
+# A local AVD requires usable KVM on this x86_64 Codespaces host; TCG crashed here.
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 ANDROID_HOME="$(printenv ANDROID_HOME || printf '%s' "$HOME/android-sdk")"
@@ -22,7 +23,6 @@ PINNED_EMULATOR_URL="https://redirector.gvt1.com/edgedl/android/repository/emula
 # Pin the Vulkan ICD too; -gpu software may select ANGLE/swangle and load X11 extensions.
 export ANDROID_EMU_VK_ICD=swiftshader
 export ANDROID_HOME ANDROID_SDK_ROOT
-export ANDROID_I_WANT_MY_TCG=yes
 
 SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
 AVDMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
@@ -58,6 +58,17 @@ SYSTEM_IMAGE="system-images;android-$API_LEVEL;google_apis;$SYSTEM_IMAGE_ABI"
 # connected target(s); this path creates a disposable AVD only when none exist.
 mkdir -p "$HOME/.android"
 if ! "$ADB" devices | awk 'NR > 1 && $2 == "device" { found = 1 } END { exit(found ? 0 : 1) }'; then
+  if [[ ! -c /dev/kvm || ! -r /dev/kvm || ! -w /dev/kvm ]]; then
+    cat >&2 <<'EOF'
+This Codespaces host does not expose a usable /dev/kvm device.
+A software-only TCG attempt on this host was already tested and the Android
+Emulator process crashed with SIGSEGV (exit status 139) before Android boot.
+The local emulator helper now requires KVM instead of repeating that crash.
+Run Compose instrumentation from the dedicated KVM-enabled GitHub Actions
+workflow: .github/workflows/compose-ui-tests.yml
+EOF
+    exit 2
+  fi
   echo "Installing Android platform tools and API $API_LEVEL Google APIs system image..."
   set +o pipefail
   yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null
@@ -173,13 +184,12 @@ if ! "$ADB" devices | awk 'NR > 1 && $2 == "device" { found = 1 } END { exit(fou
   trap 'exit 130' INT
   trap 'exit 143' TERM
 
-  if "$EMULATOR" -accel-check; then
-    ACCEL_ARGS=(-accel auto)
-    echo "KVM acceleration is available; using automatic CPU acceleration."
-  else
-    ACCEL_ARGS=(-accel off)
-    echo "KVM acceleration is unavailable; using explicit TCG software emulation on Emulator $PINNED_EMULATOR_VERSION."
+  if ! "$EMULATOR" -accel-check; then
+    echo "KVM device exists but Android Emulator cannot use it; refusing unsupported TCG fallback." >&2
+    exit 2
   fi
+  ACCEL_ARGS=(-accel auto)
+  echo "KVM acceleration is available; using automatic CPU acceleration."
   echo "Starting headless $AVD_NAME on pinned Emulator $PINNED_EMULATOR_VERSION..."
   "$EMULATOR" -avd "$AVD_NAME" \
     -port 5554 \
