@@ -22,6 +22,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -648,6 +650,13 @@ fun MessagesScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .semantics(mergeDescendants = true) {
+                                stateDescription = if (conversation.unreadCount > 0) {
+                                    "${conversation.unreadCount} unread messages"
+                                } else {
+                                    "No unread messages"
+                                }
+                            }
                             .clickable(
                                 onClickLabel = "Open conversation with ${conversation.otherUserName}",
                                 role = Role.Button,
