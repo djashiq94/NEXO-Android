@@ -34,6 +34,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +47,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun DiscoverScreen(
     onOpenMemberProfile: (String) -> Unit = {},
+    focusSearchInitially: Boolean = false,
+    onSearchFocusHandled: () -> Unit = {},
     loadIncomingRequestsPage: suspend () -> List<NexoIncomingFriendRequest> = {
         ProfileRepository.loadIncomingFriendRequests()
     },
@@ -54,8 +58,16 @@ fun DiscoverScreen(
 ) {
 
     val scope = rememberCoroutineScope()
+    val searchFocusRequester = remember { FocusRequester() }
 
     var searchText by remember { mutableStateOf("") }
+
+    LaunchedEffect(focusSearchInitially) {
+        if (focusSearchInitially) {
+            searchFocusRequester.requestFocus()
+            onSearchFocusHandled()
+        }
+    }
     var isLoading by remember { mutableStateOf(false) }
     var isLoadingMore by remember { mutableStateOf(false) }
     var isLoadingRequests by remember { mutableStateOf(false) }
@@ -462,7 +474,10 @@ fun DiscoverScreen(
         OutlinedTextField(
             value = searchText,
             onValueChange = { searchText = it },
-            modifier = Modifier.fillMaxWidth().testTag("discover-member-search"),
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(searchFocusRequester)
+                .testTag("discover-member-search"),
             label = {
                 Text("Search by name or username")
             },
