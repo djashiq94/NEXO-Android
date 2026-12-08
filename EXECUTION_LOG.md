@@ -3126,3 +3126,6 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Added a targeted host-runtime check using `ldconfig -p` and installation of Debian `libx11-xcb1` when that dynamically loaded library is absent. The existing `ldd` check and `libx11-6` install remain for direct launcher dependencies. This specifically covers a library that cannot be discovered by running `ldd` only against the emulator launcher.
 - Debian Bookworm's `libx11-xcb1` package provides `/usr/lib/x86_64-linux-gnu/libX11-xcb.so.1` on amd64. No production app/backend/DB changes.
 - Helper commit: a16e4ad5f1678da149c2f74843260ffcb661b48c. A successful emulator boot is not yet established; keep the Compose test gate open until boot and `connectedDebugAndroidTest` both complete.
+
+
+- Helper follow-up commit: `aa6cb7574cd061010eb5cd1167b103d0585cca45` changes the dynamic-library probe to consume the complete `ldconfig -p` output, avoiding an early-exit grep pipeline under the script's `pipefail` setting. No emulator execution is claimed for this refinement.
