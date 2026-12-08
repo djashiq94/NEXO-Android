@@ -2,6 +2,8 @@
 
 **Single source of truth for product scope, approved UI/UX specification, architecture, seven-milestone roadmap, implementation status and owner-gated engineering continuation.**
 
+- Messages drawer badge follow-up (8 December 2026): reused the same authenticated unread total and `99+` formatter on the navigation drawer's Messages item, matching the top-bar indicator. MainActivity commit: `0caf474f4715d74753e9ad6959a8c36e5c102b2a`. No backend changes; runtime UI verification remains pending.
+
 - Navigation state restoration source update (8 December 2026): `MainActivity` now stores the selected root destination with `rememberSaveable`; the root destination enum was extracted to internal `NexoTab` so its values are serializable/saveable. Added `NexoNavigationStateUiTest` using official Compose `StateRestorationTester` to verify Messages survives a saved-state restore, plus stable label assertions. Runtime execution and Activity/device lifecycle checks remain pending.
 
 - Messages navigation unread badge (8 December 2026): added the top-bar badge from the authenticated `MessagingRepository.loadUnreadCounts()` RPC, with realtime message/member refreshes and a 45-second recovery poll; signed-out state clears the count. The shared accessible `NexoIconActionButton` now supports an optional badge and exposes the exact unread count to accessibility services. Added JVM formatting cases and a Compose UI assertion. Source/test commits: `a72ca13b54c471d19023c3c6271fe4e9f6eb11a0`, `53f68d1542f38605f71b16a94dfc6156d95eb09b`, `ec0b3cdc8ac4fa907cb6f6703542c94b2fc15895`, `4ef78c09a5a4ddba86c07e2f1544688f1c29727f`, `c7cabed3471ff2dbc8c29ff404c9f3e62d67a75a`, `202d0a910100688337bd60d9dca784e028b4a98f`. No migration or production backend change. Build/JVM/Compose execution remains pending; do not treat source presence as test acceptance.
@@ -394,7 +396,7 @@ This roadmap is the approved sequence for Phase 5. Existing source work is not r
 
 **Sprint 1.1 — Navigation**
 
-- [x] Add the Messages unread count to the top-bar action using the existing authenticated `nexo_messaging_get_unread_counts` RPC. Sum per-conversation counts, refresh on message inserts and the current user's membership/read-state updates, and retain a 45-second recovery refresh. The badge uses the shared accessible icon action and caps its visible label at `99+`; unit and Compose badge test sources are added. Runtime test execution remains pending the KVM/Actions runner blocker.
+- [x] Add the Messages unread count to the top-bar and navigation-drawer actions using the existing authenticated `nexo_messaging_get_unread_counts` RPC. Sum per-conversation counts, refresh on message inserts and the current user's membership/read-state updates, and retain a 45-second recovery refresh. Both badges share the same unread total and cap their visible label at `99+`; unit and Compose badge test sources are added. Runtime test execution remains pending the KVM/Actions runner blocker.
 - [x] Standardize the short-video navigation label as Reels in the phone bottom bar and wide-layout navigation rail; retain `NexoTab.Videos` internally and use “video” for generic media types.
 - [ ] Preserve five primary phone destinations.
 - [ ] Preserve drawer-only secondary destinations.
