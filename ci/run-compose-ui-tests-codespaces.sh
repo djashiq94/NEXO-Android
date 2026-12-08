@@ -11,6 +11,9 @@ AVD_NAME="$(printenv NEXO_COMPOSE_AVD_NAME || printf '%s' 'nexo-compose-api35')"
 API_LEVEL="$(printenv NEXO_COMPOSE_API_LEVEL || printf '%s' '35')"
 BOOT_TIMEOUT_SECONDS="$(printenv NEXO_EMULATOR_BOOT_TIMEOUT_SECONDS || printf '%s' '900')"
 
+# SwiftShader is the supported CPU-only renderer for headless Linux hosts.
+# Pin the Vulkan ICD too; -gpu software may select ANGLE/swangle and load X11 extensions.
+export ANDROID_EMU_VK_ICD=swiftshader
 export ANDROID_HOME ANDROID_SDK_ROOT
 export ANDROID_I_WANT_MY_TCG=yes
 
@@ -119,7 +122,7 @@ if ! "$ADB" devices | awk 'NR > 1 && $2 == "device" { found = 1 } END { exit(fou
     "${NO_WINDOW_ARGS[@]}" \
     -no-audio \
     -no-boot-anim \
-    -gpu software \
+    -gpu swiftshader \
     -accel off \
     -no-snapshot-load \
     -no-snapshot-save \
