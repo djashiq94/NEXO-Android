@@ -3118,3 +3118,11 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Changed the opt-in Compose emulator helper to pin `-gpu swiftshader` and `ANDROID_EMU_VK_ICD=swiftshader`. This uses the emulator's CPU-only SwiftShader renderer rather than the ANGLE path that triggered the missing X11 extension. The existing standard-emulator `libX11.so.6` fallback remains for its launcher dependency.
 - Official Android documentation describes SwiftShader as software rendering for GLES/Vulkan and suitable for headless servers without a GPU/OpenGL host libraries; the command-line graphics modes list `swiftshader` as a supported mode.
 - Commit: 58710e0ffd296ca50f8782697b226a5f28f9ed8a. This is a source/configuration fix only. The emulator has not yet completed boot and no Compose instrumentation test execution is claimed. Milestone 0 remains open.
+
+
+## 8 December 2026 — SwiftShader runtime dependency follow-up
+
+- The owner reran the opt-in emulator helper after the SwiftShader change. The emulator log confirms `vulkan_mode_selected:swiftshader` and `gles_mode_selected:swiftshader`, so the previous ANGLE/`libXext.so.6` graphics path is no longer selected. Startup then failed when the emulator dynamically requested `libX11-xcb.so.1`, which was not present in the Codespaces host.
+- Added a targeted host-runtime check using `ldconfig -p` and installation of Debian `libx11-xcb1` when that dynamically loaded library is absent. The existing `ldd` check and `libx11-6` install remain for direct launcher dependencies. This specifically covers a library that cannot be discovered by running `ldd` only against the emulator launcher.
+- Debian Bookworm's `libx11-xcb1` package provides `/usr/lib/x86_64-linux-gnu/libX11-xcb.so.1` on amd64. No production app/backend/DB changes.
+- Helper commit: a16e4ad5f1678da149c2f74843260ffcb661b48c. A successful emulator boot is not yet established; keep the Compose test gate open until boot and `connectedDebugAndroidTest` both complete.
