@@ -283,3 +283,14 @@ The first run downloads the pinned emulator archive (about 350 MB) and verifies 
 Sources: [Android VM acceleration requirements](https://developer.android.com/studio/run/emulator-acceleration), [Mozilla report on Emulator 37.3.x x86_64 hardware-acceleration requirement](https://bugzilla.mozilla.org/show_bug.cgi?id=2095683), [Emulator archive listing with the 37.2.13 Linux package/checksum](https://www.androiddevtools.cn/android-emulator).
 
 The helper runs `emulator -accel-check` before launch. When KVM is available it uses `-accel auto`; when KVM is absent it explicitly selects `-accel off`, while retaining `ANDROID_I_WANT_MY_TCG=yes`. Android's command-line documentation states that the opt-in environment variable is required for software CPU emulation. The latest owner run had `-accel auto` despite `/dev/kvm` being absent, which explains the exact `x86_64 emulation currently requires hardware acceleration` error. The helper now selects the documented TCG mode for this case and still captures the process exit status if another startup failure occurs.
+
+
+### 8 December 2026 — Local Codespaces emulator is blocked without KVM
+
+The latest owner run used pinned Emulator 37.2.13 with the explicit TCG mode (`-accel off` and `ANDROID_I_WANT_MY_TCG=yes`). SwiftShader initialized and both required X11/XCB libraries loaded. The emulator then segfaulted (exit status 139) during startup, before `sys.boot_completed`; the Compose instrumentation suite never started. The previous `-accel auto` attempt failed because `/dev/kvm` is absent. The `stop: Not implemented` line is present near the end of the log but does not prove the root cause by itself.
+
+The Codespaces local helper now requires a usable `/dev/kvm` when it must start an AVD. It exits early with a clear explanation on a no-KVM host rather than spending time re-running TCG, which already crashed in this environment. An already-connected ADB device can still be used by the script.
+
+A separate `.github/workflows/compose-ui-tests.yml` workflow has been added for the KVM-capable GitHub-hosted Linux runner. It installs the KVM udev permission rule, verifies `/dev/kvm` is present/readable/writable, starts an API 35 Google APIs x86_64 Pixel 6 emulator with hardware acceleration, and executes `connectedDebugAndroidTest`. It does not publish APKs or access Supabase. GitHub's hosted-runner KVM availability guidance: [hardware-accelerated Android virtualization for 2-vCPU Linux runners](https://blog.github.com/changelog/2024-04-02-github-actions-hardware-accelerated-android-virtualization-now-available/). Action usage: [ReactiveCircus Android Emulator Runner](https://github.com/ReactiveCircus/android-emulator-runner).
+
+The earlier TCG instructions in the preceding troubleshooting notes are historical and are **not** the recommended path for this particular Codespaces host. The Compose test gate remains open until the new workflow produces a completed Gradle test result.
