@@ -26,6 +26,14 @@ The current `main` source was inspected without sending a test report:
 
 **Verification status:** Gradle/Firebase wiring and source privacy paths are present. The actual Firebase dashboard delivery check remains **NOT VERIFIED** until a current debug APK queues the fixed non-fatal report, the app relaunches online and the matching non-fatal issue appears in the specified Firebase project.
 
+## Additional non-fatal sources — 8 December 2026
+
+- Home feed cursor-load failures now call `NexoDiagnostics.record("feed_load_failed", ..., throwable)` for both repository `Result.failure` and thrown exceptions. Diagnostic context is constructed from an allowlist of feed scopes (`all`, `latest`, `friends`, `following`, `favorites`) plus a refresh boolean.
+- Post creation/draft-media upload/publish failures now call `NexoDiagnostics.record("post_publish_failed", ..., throwable)`. The only event detail is a media count clamped to 0–10 and whether a text-background style was selected.
+- Both paths pass the actual exception to the shared NEXO Crashlytics bridge. The bridge keeps the stack trace but replaces exception messages/causes before upload. Post text, media URIs, filenames, storage paths, account identifiers and raw backend/provider messages are not included in these added diagnostic details.
+- Ordinary success events and failures without a supplied Throwable remain local-history/Crashlytics breadcrumbs rather than separate non-fatal issues. This is intentional; Crashlytics is an issue/crash reporting service, not a mirror of every NEXO diagnostic event.
+- Added JVM coverage for feed-scope allowlisting and bounded post-publish metadata. Source commits: `d10523647c62bc5ac5f5eb234102da340c96f1f8`, `a60cbe7f109fffc91e343d5b6aa73465781eb9a9`, `f78bd8051d106bbf80a4c6d8370eff4ed2202c7f`, `9c02b628526c99087d6d384a9f125d803cb6fa9c`, `12e87813fc3dad33967a3fb89966f8769ea4336c`, `227fc6983cbf766dce39f1342cc212ace1f3d87d`.
+
 ## In-app verification
 
 1. Build and install the current debug APK.
