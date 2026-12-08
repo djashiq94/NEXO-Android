@@ -2,6 +2,8 @@
 
 **Single source of truth for product scope, approved UI/UX specification, architecture, seven-milestone roadmap, implementation status and owner-gated engineering continuation.**
 
+- Story viewer navigation accessibility (8 December 2026): added a spoken `Story X of Y` position and corrected the final forward action's label to `Close story viewer`, matching its dismiss behavior. Extracted `NexoStoryViewerNavigation` and added one Compose regression for Next versus final Close. Device TalkBack verification remains pending.
+
 - Extracted the other-member Friends/Followers/Following dialog into `NexoMemberRelationshipListDialog` and added two Compose tests for city/hometown matching and retaining Load more when the first loaded page has no match. The dialog continues to use the existing privacy-filtered RPC result/pagination callbacks; no additional backend access was added.
 
 - Inbox search pagination (8 December 2026): kept the existing local conversation filter while fixing the page boundary. Search now identifies itself as applying to loaded conversations, retains Load more during queries and offers a Load more action from a no-match state when more server pages exist. Three JVM and two Compose test methods added; execution pending.
@@ -858,6 +860,7 @@ The following task-level checklists are retained from the previous master plan t
   - [x] Make the keyboard focus-order regression start from an explicit FocusRequester, then verify forward Tab and reverse Shift+Tab traversal across shared actions.
   - [x] Label Chat's sticker-picker action as `Open sticker picker` on a single merged Button node and add a Compose role/label/callback regression.
   - [x] Announce Story viewer media-load errors using the shared polite live-region error component.
+- [x] Expose the Story viewer position as `Story X of Y` to TalkBack; label the final forward action `Close story viewer` because it dismisses the viewer rather than advancing. Add Compose coverage for an intermediate Next action and final Close action.
   - [x] Use the shared single-action `NexoRadioOption` for MFA challenge factor selection; keep the selection control disabled during challenge verification so one factor exposes one radio-button action.
   - [x] Make Profile Privacy Settings choice cards labelled `Role.Button` actions and each audience option one `Role.RadioButton` selectable with a non-clickable visual child; add a Compose regression for card label/role and option selection.
   - [x] Restore the Photos/Videos gallery tile Button roles and photo/video-specific labels/fallback descriptions; restore the member-profile `NexoProfileCount` helper with `Open [label] list` action labels. Both match existing Compose regression coverage.
