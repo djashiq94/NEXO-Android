@@ -3196,3 +3196,10 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Source/test commits: `a72ca13b54c471d19023c3c6271fe4e9f6eb11a0`, `53f68d1542f38605f71b16a94dfc6156d95eb09b`, `ec0b3cdc8ac4fa907cb6f6703542c94b2fc15895`, `4ef78c09a5a4ddba86c07e2f1544688f1c29727f`, `c7cabed3471ff2dbc8c29ff404c9f3e62d67a75a`, `202d0a910100688337bd60d9dca784e028b4a98f`.
 - **Verification boundary:** source read-back confirms the RPC/realtime wiring, shared button extension and test cases exist. Gradle JVM and Compose tests have not been executed for these new commits because the local Codespaces emulator cannot boot without KVM and GitHub Actions jobs fail before runner assignment. Keep the new test methods source-present but unverified until a working runner/device executes them.
 - No Supabase migration, live database object, Edge Function, Auth/Storage setting, release publication or production user data was changed.
+
+## 8 December 2026 — Reels navigation naming
+
+- Reviewed the approved UX direction: the short-video destination is intended to be labeled Reels, while the phone bottom bar and wide-layout navigation rail used the generic label Videos.
+- Changed only the visible label on `Tab.Videos` to `Reels`. The internal enum route remains `Tab.Videos`, the destination screen is unchanged, and generic video-media terminology elsewhere is preserved.
+- Updated the README feature comparison/roadmap and the two-account and Home/Profile acceptance checklists to use the user-facing Reels label.
+- Source commit: `e3145ce8038da7f2623e797827e34ee8dee045ae`. This is a navigation-copy consistency change; runtime navigation acceptance remains pending a working Compose test runner/device.
