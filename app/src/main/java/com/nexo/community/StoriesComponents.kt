@@ -825,7 +825,7 @@ internal fun NexoStoryReactionButton(
     onClick: () -> Unit
 ) {
     val reactionDescription = if (count > 0L) "$label reaction, $count total" else "$label reaction"
-    TextButton(
+    NexoTextButton(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier.semantics {
@@ -992,7 +992,7 @@ fun NexoStoryViewerDialog(
                         )
                     }
                     if (isOwnStory) {
-                        TextButton(
+                        NexoTextButton(
                             onClick = {
                                 showViewerList = true
                                 if (storyViewers.isEmpty() && !viewerLoading) {
