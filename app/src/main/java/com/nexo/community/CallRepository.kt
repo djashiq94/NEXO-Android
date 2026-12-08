@@ -3,6 +3,7 @@ package com.nexo.community
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -409,11 +410,17 @@ fun launchNexoRealtimeKitMeeting(
             } else {
                 -1
             }
+            @Suppress("DEPRECATION")
+            val speakerphoneOn = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                communicationDeviceType == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+            } else {
+                audioManager.isSpeakerphoneOn
+            }
             CallDiagnostics.record(
                 "android_audio_route",
                 "phase=$phase; audio_mode=${audioManager.mode}; " +
                     "system_microphone_muted=${audioManager.isMicrophoneMute}; " +
-                    "speakerphone_on=${audioManager.isSpeakerphoneOn}; " +
+                    "speakerphone_on=$speakerphoneOn; "
                     "communication_device_type=$communicationDeviceType; " +
                     "voice_call_volume=${audioManager.getStreamVolume(AudioManager.STREAM_VOICE_CALL)}/${audioManager.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL)}; " +
                     "music_volume=${audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)}/${audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)}"
