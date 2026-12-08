@@ -3339,3 +3339,11 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Read-back caught two source wiring issues and fixed them before handoff: added a stable `member-relationship-search` test tag and the missing `foundation.layout.padding` import in the extracted component.
 - Commits: OtherUserProfileScreen extraction `a8510c82f192551eae51fd2586e534da57351d33`; new dialog component `55e3eb0c99d56648b69c358a2648766bb1a8f8a6`; profile Compose tests `a3a88fbf7d8d702297f14c374f47795dd1f542d0`; test-tag fix `4dce13bd71bbbcda27cce246a34b824faed7fe97`; missing `padding` import `cd241b4181958c1e906cb668749a423e67128057`.
 - **Verification boundary:** current-main source read-back confirms the extracted dialog, parent-state callbacks and two Compose tests are present. Gradle/Compose have not been run for these commits. The owner-reported successful Codespaces build/phone update occurred before this batch. No Supabase schema, migration, RPC, production configuration or data changed.
+
+## 8 December 2026 — Story viewer position and final action accessibility
+
+- Extracted `NexoStoryViewerNavigation` so the viewer's previous/next controls and position label share one semantics contract.
+- Added an explicit `contentDescription` of `Story X of Y` to the position text. The forward icon now announces `Next story` while another story exists, and `Close story viewer` on the final story because that action dismisses the viewer. Existing callbacks remain previous/index increment/final dismiss; first-story Previous remains disabled.
+- Added `NexoStoriesUiTest.storyViewerNavigationAnnouncesPositionAndLabelsFinalCloseAction`, verifying the position, intermediate Next callback, final Close label and dismiss callback.
+- Commits: StoriesComponents `efc1dafe5b9856c7f5f45f390a2a0130297e7d8b`; Compose test `d828f84e722c85b997791492353f165c543a085b`.
+- **Verification boundary:** source and test source were read back from current `main`. Compose test execution and physical TalkBack review have not run. No story loading/view tracking or backend behavior changed.
