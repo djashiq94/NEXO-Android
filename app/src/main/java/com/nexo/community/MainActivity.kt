@@ -334,6 +334,7 @@ private fun NexoApp(
 
     var selected by remember { mutableStateOf(Tab.Home) }
     var notificationUnreadCount by remember { mutableStateOf(0L) }
+    var messageUnreadCount by remember { mutableStateOf(0L) }
     var conversationToOpenFromNotification by remember { mutableStateOf(notificationConversationId) }
 
     var startupAppUpdate by remember { mutableStateOf<NexoAppUpdateManifest?>(null) }
@@ -515,6 +516,70 @@ private fun NexoApp(
             }
         }
     }
+    
+    // Keep the Messages badge current across tabs using the authenticated,
+    // privacy-filtered unread-count RPC. Realtime events trigger an immediate
+    // refresh; the periodic refresh recovers from missed/disconnected events.
+    LaunchedEffect(authUiState) {
+        if (authUiState != AuthUiState.SignedIn) {
+            messageUnreadCount = 0L
+            return@LaunchedEffect
+        }
+        val userId = MessagingRepository.currentUserId()
+        if (userId.isNullOrBlank()) {
+            messageUnreadCount = 0L
+            return@LaunchedEffect
+        }
+
+        suspend fun refreshMessageBadge() {
+            val result = MessagingRepository.loadUnreadCounts()
+            if (result.success) {
+                messageUnreadCount = result.data.orEmpty().sumOf { it.unreadCount.coerceAtLeast(0L) }
+            }
+        }
+
+        val channel = NexoSupabase.client.channel("nexo:messages-badge:$userId")
+        val newMessages = channel.postgresChangeFlow<PostgresAction.Insert>(schema = "public") {
+            table = "messages"
+        }
+        val membershipUpdates = channel.postgresChangeFlow<PostgresAction.Update>(schema = "public") {
+            table = "conversation_members"
+            filter("user_id", FilterOperator.EQ, userId)
+        }
+        val messageCollector = launch {
+            newMessages.collect { refreshMessageBadge() }
+        }
+        val membershipCollector = launch {
+            membershipUpdates.collect { refreshMessageBadge() }
+        }
+
+        try {
+            channel.subscribe(blockUntilSubscribed = true)
+            refreshMessageBadge()
+            while (true) {
+                delay(45_000)
+                refreshMessageBadge()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            while (true) {
+                delay(45_000)
+                refreshMessageBadge()
+            }
+        } finally {
+            messageCollector.cancel()
+            membershipCollector.cancel()
+            withContext(NonCancellable) {
+                try {
+                    NexoSupabase.client.realtime.removeChannel(channel)
+                } catch (_: Exception) {
+                    // Best-effort channel cleanup must not replace the effect's cancellation.
+                }
+            }
+        }
+    }
+
 
 
     var legalDocument by remember {
@@ -1029,6 +1094,7 @@ private fun NexoApp(
                         ) {
                             NexoTopBar(
                                 notificationUnreadCount = notificationUnreadCount,
+                                messageUnreadCount = messageUnreadCount,
                                 onOpenMenu = { coroutineScope.launch { drawerState.open() } },
                                 onSearch = {
                                     val actionId = NexoDiagnostics.beginAction("TopBar", "Search")
@@ -1790,6 +1856,7 @@ private fun VerificationErrorScreen(
 @Composable
 private fun NexoTopBar(
     notificationUnreadCount: Long,
+    messageUnreadCount: Long,
     onSearch: () -> Unit,
     onNavigate: (Tab) -> Unit,
     onOpenMenu: () -> Unit
@@ -1833,11 +1900,26 @@ private fun NexoTopBar(
                 onClick = onSearch
             )
 
-            NexoIconActionButton(
-                image = Icons.Default.Chat,
-                contentDescription = "Messages",
-                onClick = { onNavigate(Tab.Messages) }
-            )
+            Box {
+                IconButton(onClick = { onNavigate(Tab.Messages) }) {
+                    Box {
+                        Icon(
+                            Icons.Default.Chat,
+                            contentDescription = if (messageUnreadCount > 0L) {
+                                "Messages, $messageUnreadCount unread"
+                            } else {
+                                "Messages"
+                            },
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                        formatNexoUnreadBadgeCount(messageUnreadCount)?.let { badgeLabel ->
+                            Badge(modifier = Modifier.align(Alignment.TopEnd)) {
+                                Text(badgeLabel)
+                            }
+                        }
+                    }
+                }
+            }
 
             Box {
                 IconButton(onClick = { onNavigate(Tab.Notifications) }) {
