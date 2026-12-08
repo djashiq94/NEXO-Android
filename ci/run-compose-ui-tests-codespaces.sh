@@ -173,14 +173,19 @@ if ! "$ADB" devices | awk 'NR > 1 && $2 == "device" { found = 1 } END { exit(fou
   trap 'exit 130' INT
   trap 'exit 143' TERM
 
-  echo "Starting headless $AVD_NAME with software CPU emulation on pinned Emulator $PINNED_EMULATOR_VERSION..."
+  if "$EMULATOR" -accel-check; then
+    echo "KVM acceleration is available; using automatic CPU acceleration."
+  else
+    echo "KVM acceleration is unavailable; Emulator $PINNED_EMULATOR_VERSION will use its TCG fallback."
+  fi
+  echo "Starting headless $AVD_NAME with automatic CPU acceleration on pinned Emulator $PINNED_EMULATOR_VERSION..."
   "$EMULATOR" -avd "$AVD_NAME" \
     -port 5554 \
     "${NO_WINDOW_ARGS[@]}" \
     -no-audio \
     -no-boot-anim \
     -gpu swiftshader \
-    -accel off \
+    -accel auto \
     -no-snapshot-load \
     -no-snapshot-save \
     -wipe-data \
