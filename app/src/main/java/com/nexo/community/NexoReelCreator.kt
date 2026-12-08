@@ -48,7 +48,6 @@ import java.io.InputStream
 import java.io.File
 
 import androidx.media3.common.MediaItem
-import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Brightness
 import androidx.media3.effect.Contrast
 import androidx.media3.effect.Crop
@@ -211,7 +210,6 @@ internal fun inspectNexoReelSource(context: Context, uri: Uri): NexoReelSourceIn
     )
 }
 
-@OptIn(UnstableApi::class)
 internal suspend fun exportNexoReelClip(
     context: Context,
     sourceUri: Uri,
