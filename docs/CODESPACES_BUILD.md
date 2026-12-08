@@ -294,3 +294,14 @@ The Codespaces local helper now requires a usable `/dev/kvm` when it must start 
 A separate `.github/workflows/compose-ui-tests.yml` workflow has been added for the KVM-capable GitHub-hosted Linux runner. It installs the KVM udev permission rule, verifies `/dev/kvm` is present/readable/writable, starts an API 35 Google APIs x86_64 Pixel 6 emulator with hardware acceleration, and executes `connectedDebugAndroidTest`. It does not publish APKs or access Supabase. GitHub's hosted-runner KVM availability guidance: [hardware-accelerated Android virtualization for 2-vCPU Linux runners](https://blog.github.com/changelog/2024-04-02-github-actions-hardware-accelerated-android-virtualization-now-available/). Action usage: [ReactiveCircus Android Emulator Runner](https://github.com/ReactiveCircus/android-emulator-runner).
 
 The earlier TCG instructions in the preceding troubleshooting notes are historical and are **not** the recommended path for this particular Codespaces host. The Compose test gate remains open until the new workflow produces a completed Gradle test result.
+
+### 8 December 2026 — KVM-backed GitHub Actions workflow did not receive a runner
+
+The dedicated `.github/workflows/compose-ui-tests.yml` workflow was triggered on commit `18c5913b61187ff139fdfadce90dc565288de96f` as run `48012158880`. It was retried once. Both attempts terminated in about two seconds before any step ran:
+
+- Attempt 1: job `147292436674`, `runner_id=0`, empty `runner_name`, `steps=[]`, no logs.
+- Attempt 2: job `147292846058`, `runner_id=0`, empty `runner_name`, `steps=[]`, no logs.
+
+The workflow never reached checkout, KVM setup, emulator installation or Gradle. This is a runner assignment failure, not a Compose test failure or workflow-step error. For private repositories, GitHub Actions uses the account's included compute quota and additional usage is billable; check the run's summary annotation, **Settings → Billing and plans → Usage** (Actions minutes/spending limit), and **Settings → Actions → General** (hosted-runner policy). If those settings are valid and the zero-runner failure persists, send GitHub Support both job IDs and run ID `48012158880`. GitHub's documentation: [Actions billing and usage](https://docs.github.com/en/actions/concepts/billing-and-usage); [workflow troubleshooting](https://docs.github.com/en/actions/how-tos/troubleshoot-workflows).
+
+The Compose instrumentation gate remains open. No Android emulator started in this workflow, so it provides no test pass/fail data. The local Codespaces helper already exits early when `/dev/kvm` is unavailable.
