@@ -250,9 +250,9 @@ Feature availability in Facebook and Messenger changes by region, account, platf
 
 | Area | Facebook pattern | Messenger pattern | NEXO current design | Approved UX direction |
 |---|---|---|---|---|
-| Primary navigation | Frequent social destinations, commonly tabbed | Inbox-centered navigation | Home, Friends, Videos, Groups, Profile bottom bar | Retain five primary destinations; consistently label short-video destination Reels |
+| Primary navigation | Frequent social destinations, commonly tabbed | Inbox-centered navigation | Home, Friends, Reels, Groups, Profile bottom bar | Retain five primary destinations and use Reels for the short-video destination |
 | Search | Persistent discovery entry | Conversation search | Top-bar Search opens Discover people | Evolve to a unified search entry |
-| Messages | Prominent shortcut | Primary destination | Top-bar and drawer; no verified unread badge on top-bar Messages action | Keep persistent one-tap access and add unread indication |
+| Messages | Prominent shortcut | Primary destination | Top-bar and drawer; top-bar Messages action now shows the unread badge | Keep persistent one-tap access and add unread indication |
 | Notifications | Activity entry with badge | Message/call alerts | Top-bar and drawer with unread badge | Retain persistent Alerts badge and correct deep links |
 | Secondary destinations | Menu/drawer | Secondary inbox tools | Drawer contains Discover, Channels, Profile, Messages, Notifications and Settings | Keep lower-frequency tools in drawer |
 | Expanded screens | Adaptive navigation | Multi-pane inbox patterns | NavigationRail at 600dp+, responsive content and adaptive layouts | Preserve Rail; add two-pane inbox/conversation on wide layouts |
@@ -393,7 +393,7 @@ This roadmap is the approved sequence for Phase 5. Existing source work is not r
 **Sprint 1.1 — Navigation**
 
 - [x] Add the Messages unread count to the top-bar action using the existing authenticated `nexo_messaging_get_unread_counts` RPC. Sum per-conversation counts, refresh on message inserts and the current user's membership/read-state updates, and retain a 45-second recovery refresh. The badge uses the shared accessible icon action and caps its visible label at `99+`; unit and Compose badge test sources are added. Runtime test execution remains pending the KVM/Actions runner blocker.
-- [ ] Standardize Videos/Reels naming where appropriate.
+- [x] Standardize the short-video navigation label as Reels in the phone bottom bar and wide-layout navigation rail; retain `Tab.Videos` internally and use “video” for generic media types.
 - [ ] Preserve five primary phone destinations.
 - [ ] Preserve drawer-only secondary destinations.
 - [ ] Preserve notification badges, push deep links and Back behavior.
@@ -2238,3 +2238,8 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 ### 8 December 2026 — Dedicated headless emulator launch arguments
 - Updated `ci/run-compose-ui-tests-codespaces.sh` so the dedicated `emulator-headless` executable is launched without the regular binary's `-no-window` switch. The standard `emulator` fallback still receives `-no-window`. Both paths retain the same port, cold-start, software graphics and TCG CPU settings.
 - Commit: `3396523ac944231001b0dd50923815ea8e63acef`. This source adjustment has not yet been executed in the owner's Codespaces; emulator boot and Compose test execution remain pending.
+
+
+### 8 December 2026 — Reels navigation naming
+
+- The approved UX direction called for the short-video destination to be labeled Reels, but the primary phone bottom bar and wide-layout navigation rail displayed Videos. Changed the visible `Tab.Videos` label to Reels while preserving the internal route and generic video-media terminology. Updated the feature-comparison and navigation checklists. Source commit: `e3145ce8038da7f2623e797827e34ee8dee045ae`. Runtime navigation acceptance remains pending a working Compose test runner/device.
