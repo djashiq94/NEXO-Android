@@ -12,8 +12,8 @@ AVD_NAME="$(printenv NEXO_COMPOSE_AVD_NAME || printf '%s' 'nexo-compose-api35')"
 API_LEVEL="$(printenv NEXO_COMPOSE_API_LEVEL || printf '%s' '35')"
 BOOT_TIMEOUT_SECONDS="$(printenv NEXO_EMULATOR_BOOT_TIMEOUT_SECONDS || printf '%s' '900')"
 
-# Emulator 37.3.x changed TCG fallback behavior for x86_64 guests. Pin a stable
-# release with known TCG fallback, but use KVM automatically whenever available.
+# Pin a stable emulator package for reproducible KVM-backed local AVD runs.
+# This helper refuses the no-KVM TCG path because it segfaulted on this Codespace.
 PINNED_EMULATOR_VERSION="37.2.13"
 PINNED_EMULATOR_BUILD="16740729"
 PINNED_EMULATOR_SHA256="cbc7c3cfb83220b8a0f9c513fdab557712e74d339ec19ddffa43f23350ae9bdd"
@@ -76,7 +76,7 @@ EOF
   "$SDKMANAGER" --sdk_root="$ANDROID_HOME" \
     "platform-tools" "$SYSTEM_IMAGE"
 
-  # Avoid sdkmanager's latest emulator because its x86_64 TCG fallback behavior changed.
+  # Keep the local KVM-backed emulator package on the pinned stable version.
   INSTALLED_EMULATOR_VERSION=""
   if [[ -f "$ANDROID_HOME/emulator/source.properties" ]]; then
     INSTALLED_EMULATOR_VERSION="$(awk -F= '$1 == "Pkg.Revision" { gsub(/[[:space:]]/, "", $2); print $2; exit }' "$ANDROID_HOME/emulator/source.properties")"
@@ -91,7 +91,7 @@ EOF
     TEMP_EMULATOR_DIR="$(mktemp -d)"
     trap 'rm -rf "$TEMP_EMULATOR_DIR"' EXIT
     EMULATOR_ARCHIVE="$TEMP_EMULATOR_DIR/emulator-linux_x64-$PINNED_EMULATOR_BUILD.zip"
-    echo "Downloading Android Emulator $PINNED_EMULATOR_VERSION with known x86_64 TCG fallback..."
+    echo "Downloading Android Emulator $PINNED_EMULATOR_VERSION for a KVM-backed x86_64 test AVD..."
     curl --fail --location --retry 3 --connect-timeout 30 "$PINNED_EMULATOR_URL" --output "$EMULATOR_ARCHIVE"
     printf '%s  %s\n' "$PINNED_EMULATOR_SHA256" "$EMULATOR_ARCHIVE" | sha256sum --check
     mkdir -p "$TEMP_EMULATOR_DIR/unpacked"
