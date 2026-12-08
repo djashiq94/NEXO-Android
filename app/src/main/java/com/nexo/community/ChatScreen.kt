@@ -2406,14 +2406,11 @@ fun ChatScreen(
                 ),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(
+            NexoIconActionButton(
+                image = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = "Back",
                 onClick = onBack
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back"
-                )
-            }
+            )
 
             Column(
                 modifier = Modifier.weight(1f)
@@ -2443,30 +2440,27 @@ fun ChatScreen(
             }
 
             if (!isBroadcastChannel) {
-                IconButton(
+                NexoIconActionButton(
+                    image = Icons.Default.Call,
+                    contentDescription = "Start audio call",
                     onClick = { startCall("audio") },
                     enabled = !isLoading && !isStartingCall
-                ) {
-                    Icon(Icons.Default.Call, contentDescription = "Start audio call")
-                }
+                )
     
-                IconButton(
+                NexoIconActionButton(
+                    image = Icons.Default.Videocam,
+                    contentDescription = "Start video call",
                     onClick = { startCall("video") },
                     enabled = !isLoading && !isStartingCall
-                ) {
-                    Icon(Icons.Default.Videocam, contentDescription = "Start video call")
-                }
-            }
-
-            IconButton(
-                onClick = { isSearchVisible = !isSearchVisible },
-                enabled = !isLoading
-            ) {
-                Icon(
-                    Icons.Default.Search,
-                    contentDescription = "Search messages"
                 )
             }
+
+            NexoIconActionButton(
+                image = Icons.Default.Search,
+                contentDescription = "Search messages",
+                onClick = { isSearchVisible = !isSearchVisible },
+                enabled = !isLoading
+            )
 
             NexoTextButton(
                 onClick = {
@@ -2478,15 +2472,12 @@ fun ChatScreen(
             ) { Text("Media") }
 
             Box {
-                IconButton(
+                NexoIconActionButton(
+                    image = Icons.Default.MoreVert,
+                    contentDescription = "Conversation options",
                     onClick = { showConversationMenu = true },
                     enabled = !isUpdatingMute
-                ) {
-                    Icon(
-                        Icons.Default.MoreVert,
-                        contentDescription = "Conversation options"
-                    )
-                }
+                )
 
                 DropdownMenu(
                     expanded = showConversationMenu,
@@ -2552,19 +2543,12 @@ fun ChatScreen(
                 }
             }
 
-            IconButton(
-                onClick = {
-                    scope.launch {
-                        loadConversation()
-                    }
-                },
+            NexoIconActionButton(
+                image = Icons.Default.Refresh,
+                contentDescription = "Refresh messages",
+                onClick = { scope.launch { loadConversation() } },
                 enabled = !isLoading
-            ) {
-                Icon(
-                    Icons.Default.Refresh,
-                    contentDescription = "Refresh messages"
-                )
-            }
+            )
         }
 
         if (isSearchVisible) {
@@ -2615,15 +2599,15 @@ fun ChatScreen(
                         Icon(Icons.Default.Search, contentDescription = "Run message search")
                     }
                 }
-                IconButton(
+                NexoIconActionButton(
+                    image = Icons.Default.Close,
+                    contentDescription = "Close search",
                     onClick = {
                         isSearchVisible = false
                         searchQuery = ""
                         searchResults = emptyList()
                     }
-                ) {
-                    Icon(Icons.Default.Close, contentDescription = "Close search")
-                }
+                )
             }
 
             if (searchResults.isNotEmpty()) {
