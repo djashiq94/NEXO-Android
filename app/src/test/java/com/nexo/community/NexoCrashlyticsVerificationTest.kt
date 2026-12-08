@@ -14,6 +14,30 @@ class NexoCrashlyticsVerificationTest {
     }
 
     @Test
+    fun feedFailureDetailAllowListsScopeAndRefreshState() {
+        assertEquals(
+            "scope=favorites; refresh=true",
+            buildNexoFeedFailureDetail("favorites", true)
+        )
+        assertEquals(
+            "scope=unknown; refresh=false",
+            buildNexoFeedFailureDetail("favorites; token=private", false)
+        )
+    }
+
+    @Test
+    fun postPublishFailureDetailContainsOnlyBoundedMediaMetadata() {
+        assertEquals(
+            "media_count=3; background_selected=true",
+            buildNexoPostPublishFailureDetail(3, true)
+        )
+        assertEquals(
+            "media_count=10; background_selected=false",
+            buildNexoPostPublishFailureDetail(99, false)
+        )
+    }
+
+    @Test
     fun callLaunchFailureDetailOmitsExceptionMessagesAndRequestData() {
         val error = IllegalArgumentException(
             "https://example.invalid/call?access_token=private.jwt.value&message=private"
