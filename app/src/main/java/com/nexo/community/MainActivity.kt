@@ -1954,29 +1954,16 @@ private fun NexoTopBar(
                 badgeLabel = formatNexoUnreadBadgeCount(messageUnreadCount)
             )
 
-            Box {
-                IconButton(onClick = { onNavigate(NexoTab.Notifications) }) {
-                    Box {
-                        Icon(
-                            Icons.Default.Notifications,
-                            contentDescription = if (notificationUnreadCount > 0L) {
-                                "Notifications, $notificationUnreadCount unread"
-                            } else {
-                                "Notifications"
-                            },
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                        if (notificationUnreadCount > 0L) {
-                            Badge(modifier = Modifier.align(Alignment.TopEnd)) {
-                                Text(
-                                    if (notificationUnreadCount > 99L) "99+"
-                                    else notificationUnreadCount.toString()
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+            NexoIconActionButton(
+                image = Icons.Default.Notifications,
+                contentDescription = if (notificationUnreadCount > 0L) {
+                    "Notifications, $notificationUnreadCount unread"
+                } else {
+                    "Notifications"
+                },
+                onClick = { onNavigate(NexoTab.Notifications) },
+                badgeLabel = formatNexoUnreadBadgeCount(notificationUnreadCount)
+            )
 
             NexoIconActionButton(
                 image = Icons.Default.Menu,
