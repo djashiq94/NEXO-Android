@@ -2918,3 +2918,13 @@ No schema, Storage, Auth, Edge Function, paid infrastructure or update-manifest 
 - Non-fatal warnings remain for deprecated Android speakerphone API, AutoMirrored icon replacements, Compose transform-state API, and an ineffective Media3 `@OptIn` annotation. No compile/build errors occurred.
 - This closes the current-main Codespaces JVM unit-test and APK build/publication gate. It does **not** run Android emulator/Compose instrumentation, actual Deno runtime tests, SQL integration/security tests or physical two-device acceptance. GitHub-hosted Actions Build #1713 still failed before any steps; this does not negate the separate successful Codespaces run.
 - Updated `docs/CODESPACES_BUILD.md` (commit `5a9394dc7ae17e5e61279f69c6aedb5c652145c8`) and README (commit `13b5051154f4edc3ee660f6d2141d1dae503698c`) with the exact build evidence and remaining gates.
+
+
+## 8 December 2026 — Partial recovery of registration rate-limit RPC source
+
+- Searched prior project Library and conversation artifacts for the missing registration database source. Found `Pasted text(3).txt`, a prior-session catalog export containing the complete 2,777-character `pg_get_functiondef` output for `public.nexo_check_registration_availability(text,text,text)`.
+- Queried the live definition again and compared the saved/live function bodies after newline normalization: exact match. This recovers the live RPC body, not the original historical SQL migration file.
+- Queried the live table/function catalog read-only. Confirmed the exact three-column table shape, primary key, sole index, RLS enabled/no policies, no direct anon/authenticated table privileges, RPC SECURITY DEFINER with empty search_path and EXECUTE limited to postgres/service_role. Also found a later generic `nexo_diagnostic_audit_trigger` on the rate-limit table; its trigger function does not create a user-attributed audit entry when `auth.uid()` is null, including service-role/background writes.
+- Updated `docs/EDGE_FUNCTION_SOURCE_AUDIT.md` (commit `f5f9c5719201d419b4152deda4f8054d1b74c613`) and `docs/MIGRATION_ORDER_RECONCILIATION.md` (commit `5cb521629c81be65f78f9d64878847105079834b`) with the exact evidence and the remaining unknowns. README updated in commit `4bdcf669ffb0df7aded1d86ca523526a3cd59c49`.
+- The original table/function migration source, historical version/name/order, complete original DDL/grant sequence and any additional data side effects remain unknown. Do not manufacture a migration or apply catalog-reconstructed DDL before the full migration-history/local replay gate is resolved.
+- Read-only inspection only: no production function, table, grant, trigger, row, cron job, Edge Function or migration ledger record was changed.
