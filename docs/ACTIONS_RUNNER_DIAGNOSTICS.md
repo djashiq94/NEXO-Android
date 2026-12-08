@@ -147,3 +147,10 @@ This repeated evidence confirms that these five failures are upstream of the rep
 - The avatar fallback accessibility change triggered APK Build #1848 / run `48034938462` and Compose instrumentation run #103 / `48034938423`.
 - Their jobs `147369198480` (`build`) and `147369198370` (`Compose instrumentation (KVM)`) completed as failures with `steps=null`; separate step lookups returned empty arrays. Job log URLs were not supplied.
 - Neither workflow reached checkout, Gradle, compilation, emulator startup or Compose tests. No source-level pass/failure conclusion can be drawn from these runs; the new source remains awaiting the owner's Codespaces build and emulator execution.
+
+
+## 8 December 2026 — Avatar label hardening runs #1850 and #105
+
+- The non-empty avatar accessibility-label change triggered APK Build #1850 / run `48035583631` and Compose UI run #105 / `48035583411`.
+- Their jobs `147371385567` (`build`) and `147371384501` (`Compose instrumentation (KVM)`) completed as failures with `steps=null`; separate job-step lookups returned empty arrays for both jobs. Neither job supplied a log URL.
+- Neither workflow reached checkout, Gradle, Kotlin compilation, emulator boot or Compose test execution. This run pair provides no source-level pass/failure result; the owner Codespaces pipeline remains required.
