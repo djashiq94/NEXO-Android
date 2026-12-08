@@ -176,7 +176,8 @@ class NexoDiscoverUiTest {
                                 firstName = "Amina",
                                 lastName = "Rahman"
                             )
-                        },
+                        )
+                    },
                     searchMembersPage = { _, _, _ -> NexoDiscoverResult(success = true) },
                     searchChannelsPage = { _, _, _ -> emptyList() }
                 )
