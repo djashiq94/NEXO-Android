@@ -48,6 +48,54 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/**
+ * Accessible story position and navigation controls. The final forward action
+ * closes the viewer and is labelled accordingly for screen-reader users.
+ */
+@Composable
+internal fun NexoStoryViewerNavigation(
+    currentIndex: Int,
+    storyCount: Int,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (storyCount <= 0) return
+    val safeIndex = currentIndex.coerceIn(0, storyCount - 1)
+    val canMoveNext = safeIndex < storyCount - 1
+
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        NexoIconActionButton(
+            image = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = "Previous story",
+            onClick = onPrevious,
+            enabled = safeIndex > 0
+        )
+        Text(
+            "${safeIndex + 1} of $storyCount",
+            modifier = Modifier
+                .weight(1f)
+                .semantics {
+                    contentDescription = "Story ${safeIndex + 1} of $storyCount"
+                },
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        NexoIconActionButton(
+            image = Icons.AutoMirrored.Filled.ArrowForward,
+            contentDescription = if (canMoveNext) "Next story" else "Close story viewer",
+            onClick = {
+                if (canMoveNext) onNext() else onDismiss()
+            }
+        )
+    }
+}
+
 data class NexoStoryVideoEdits(
     val durationMs: Long,
     val startMs: Long,
@@ -1263,26 +1311,13 @@ fun NexoStoryViewerDialog(
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    NexoIconActionButton(
-                        image = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Previous story",
-                        onClick = { if (index > 0) index-- },
-                        enabled = index > 0
-                    )
-                    Text(
-                        "${index + 1} of ${stories.size}",
-                        modifier = Modifier.weight(1f),
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    NexoIconActionButton(
-                        image = Icons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = "Next story",
-                        onClick = { if (index < stories.lastIndex) index++ else onDismiss() }
-                    )
-                }
+                NexoStoryViewerNavigation(
+                    currentIndex = index,
+                    storyCount = stories.size,
+                    onPrevious = { if (index > 0) index-- },
+                    onNext = { if (index < stories.lastIndex) index++ else onDismiss() },
+                    onDismiss = onDismiss
+                )
                 error?.takeIf { story.storyType != "text" }?.let {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         NexoInlineError(it, modifier = Modifier.fillMaxWidth())
