@@ -59,9 +59,11 @@ if ! "$ADB" devices | awk 'NR > 1 && $2 == "device" { found = 1 } END { exit(fou
   # Recent emulator builds provide a separate binary without X11/audio UI deps.
   if [[ -x "$ANDROID_HOME/emulator/emulator-headless" ]]; then
     EMULATOR="$ANDROID_HOME/emulator/emulator-headless"
+    NO_WINDOW_ARGS=()
     echo "Using the dedicated headless Android Emulator binary."
   elif [[ -x "$ANDROID_HOME/emulator/emulator" ]]; then
     EMULATOR="$ANDROID_HOME/emulator/emulator"
+    NO_WINDOW_ARGS=(-no-window)
     echo "Dedicated headless binary unavailable; checking standard emulator runtime libraries."
     if ! command -v ldd >/dev/null 2>&1; then
       echo "ldd is required to validate Android Emulator shared-library dependencies." >&2
@@ -114,7 +116,7 @@ if ! "$ADB" devices | awk 'NR > 1 && $2 == "device" { found = 1 } END { exit(fou
   echo "Starting headless $AVD_NAME with software CPU emulation..."
   "$EMULATOR" -avd "$AVD_NAME" \
     -port 5554 \
-    -no-window \
+    "${NO_WINDOW_ARGS[@]}" \
     -no-audio \
     -no-boot-anim \
     -gpu software \
