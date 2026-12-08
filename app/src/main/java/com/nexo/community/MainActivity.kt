@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -328,7 +327,7 @@ private fun NexoApp(
 
     val systemDark = isSystemInDarkTheme()
 
-    var selected by rememberSaveable { mutableStateOf(NexoTab.Home) }
+    var selected by rememberNexoSelectedTab()
     var notificationUnreadCount by remember { mutableStateOf(0L) }
     var messageUnreadCount by remember { mutableStateOf(0L) }
     var conversationToOpenFromNotification by remember { mutableStateOf(notificationConversationId) }
