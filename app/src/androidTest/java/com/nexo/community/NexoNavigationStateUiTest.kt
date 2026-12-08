@@ -4,8 +4,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -29,7 +27,7 @@ class NexoNavigationStateUiTest {
 
         restorationTester.setContent {
             NexoTheme(darkMode = false) {
-                var selected by rememberSaveable { mutableStateOf(NexoTab.Home) }
+                var selected by rememberNexoSelectedTab()
                 Column {
                     Text("Current destination: ${selected.label}")
                     TextButton(onClick = { selected = NexoTab.Messages }) {
