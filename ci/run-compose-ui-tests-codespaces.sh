@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Build and run the local Compose instrumentation suite in a headless AVD.
+# This is opt-in: the regular Codespaces APK builder does not install an emulator.
+
+ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+ANDROID_HOME="$(printenv ANDROID_HOME || printf '%s' "$HOME/android-sdk")"
+ANDROID_SDK_ROOT="$ANDROID_HOME"
+AVD_NAME="$(printenv NEXO_COMPOSE_AVD_NAME || printf '%s' 'nexo-compose-api35')"
+API_LEVEL="$(printenv NEXO_COMPOSE_API_LEVEL || printf '%s' '35')"
+BOOT_TIMEOUT_SECONDS="$(printenv NEXO_EMULATOR_BOOT_TIMEOUT_SECONDS || printf '%s' '600')"
+
+export ANDROID_HOME ANDROID_SDK_ROOT
+export ANDROID_I_WANT_MY_TCG=yes
+
+SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+AVDMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
+ADB="$ANDROID_HOME/platform-tools/adb"
+EMULATOR="$ANDROID_HOME/emulator/emulator"
+
+for tool in "$SDKMANAGER" "$AVDMANAGER" "$ADB"; do
+  if [[ ! -x "$tool" ]]; then
+    echo "Required Android SDK tool is missing: $tool" >&2
+    echo "Run .devcontainer/setup-android.sh first, then retry." >&2
+    exit 1
+  fi
+done
+
+if [[ ! -f "$ROOT_DIR/gradlew" ]]; then
+  echo "Run this script from a NEXO repository checkout." >&2
+  exit 1
+fi
+
+case "$(uname -m)" in
+  x86_64|amd64) SYSTEM_IMAGE_ABI="x86_64" ;;
+  aarch64|arm64) SYSTEM_IMAGE_ABI="arm64-v8a" ;;
+  *) echo "Unsupported Codespaces host architecture: $(uname -m)" >&2; exit 1 ;;
+esac
+
+SYSTEM_IMAGE="system-images;android-$API_LEVEL;google_apis;$SYSTEM_IMAGE_ABI"
+
+# Do not modify an already available device. Gradle will run against the
+# connected target(s); this path creates a disposable AVD only when none exist.
+mkdir -p "$HOME/.android"
+if ! "$ADB" devices | awk 'NR > 1 && $2 == "device" { found = 1 } END { exit(found ? 0 : 1) }'; then
+  echo "Installing Android emulator and API $API_LEVEL Google APIs system image..."
+  set +o pipefail
+  yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null
+  set -o pipefail
+  "$SDKMANAGER" --sdk_root="$ANDROID_HOME" \
+    "platform-tools" "emulator" "$SYSTEM_IMAGE"
+
+  if ! "$AVDMANAGER" list avd | grep -Fq "Name: $AVD_NAME"; then
+    printf 'no\n' | "$AVDMANAGER" create avd \
+      --name "$AVD_NAME" \
+      --package "$SYSTEM_IMAGE" \
+      --device pixel_6 \
+      --force
+  fi
+
+  EMULATOR_LOG="$ROOT_DIR/build/nexo-codespaces-emulator.log"
+  mkdir -p "$(dirname "$EMULATOR_LOG")"
+  EMULATOR_PID=""
+  cleanup() {
+    if [[ -n "$EMULATOR_PID" ]] && kill -0 "$EMULATOR_PID" 2>/dev/null; then
+      "$ADB" -s emulator-5554 emu kill >/dev/null 2>&1 || kill "$EMULATOR_PID" 2>/dev/null || true
+      wait "$EMULATOR_PID" 2>/dev/null || true
+    fi
+  }
+  trap cleanup EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+
+  echo "Starting headless $AVD_NAME with software CPU emulation..."
+  "$EMULATOR" -avd "$AVD_NAME" \
+    -port 5554 \
+    -no-window \
+    -no-audio \
+    -no-boot-anim \
+    -gpu swiftshader_indirect \
+    -accel off \
+    -no-snapshot-load \
+    -no-snapshot-save \
+    -wipe-data \
+    >"$EMULATOR_LOG" 2>&1 &
+  EMULATOR_PID=$!
+
+  "$ADB" start-server >/dev/null
+  echo "Waiting up to $BOOT_TIMEOUT_SECONDS seconds for Android to finish booting..."
+  elapsed=0
+  until [[ "$elapsed" -ge "$BOOT_TIMEOUT_SECONDS" ]]; do
+    if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+      echo "Android emulator exited before boot completed. Last emulator log lines:" >&2
+      tail -n 100 "$EMULATOR_LOG" >&2 || true
+      exit 1
+    fi
+    if [[ "$("$ADB" -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]]; then
+      break
+    fi
+    sleep 5
+    elapsed=$((elapsed + 5))
+  done
+
+  if [[ "$("$ADB" -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != "1" ]]; then
+    echo "Android emulator did not finish booting within $BOOT_TIMEOUT_SECONDS seconds." >&2
+    echo "Last emulator log lines:" >&2
+    tail -n 100 "$EMULATOR_LOG" >&2 || true
+    exit 1
+  fi
+
+  "$ADB" -s emulator-5554 shell settings put global window_animation_scale 0
+  "$ADB" -s emulator-5554 shell settings put global transition_animation_scale 0
+  "$ADB" -s emulator-5554 shell settings put global animator_duration_scale 0
+  "$ADB" -s emulator-5554 shell input keyevent 82 >/dev/null 2>&1 || true
+  echo "Android emulator is ready: emulator-5554"
+else
+  echo "An Android device is already connected; using the existing ADB target(s)."
+fi
+
+cd "$ROOT_DIR"
+./gradlew connectedDebugAndroidTest --stacktrace --console=plain
