@@ -1065,7 +1065,7 @@ private fun NexoApp(
                                 fontWeight = FontWeight.Bold
                             )
                             if (NexoDrawerSecondaryDestinations.contains(NexoTab.Discover)) {
-    NavigationDrawerItem(
+                                NavigationDrawerItem(
                                     label = { Text("Discover people") },
                                     selected = selected == NexoTab.Discover,
                                     icon = { Icon(Icons.Default.Explore, contentDescription = null) },
@@ -1074,7 +1074,7 @@ private fun NexoApp(
                                 )
                             }
                             if (NexoDrawerSecondaryDestinations.contains(NexoTab.Channels)) {
-    NavigationDrawerItem(
+                                NavigationDrawerItem(
                                     label = { Text("Broadcast channels") },
                                     selected = selected == NexoTab.Channels,
                                     icon = { Icon(Icons.Default.Groups, contentDescription = null) },
@@ -1092,7 +1092,7 @@ private fun NexoApp(
                                 fontWeight = FontWeight.Bold
                             )
                             if (NexoDrawerDestinations.contains(NexoTab.Profile)) {
-    NavigationDrawerItem(
+                                NavigationDrawerItem(
                                     label = { Text("My profile") },
                                     selected = selected == NexoTab.Profile,
                                     icon = { Icon(Icons.Default.Person, contentDescription = null) },
@@ -1101,7 +1101,7 @@ private fun NexoApp(
                                 )
                             }
                             if (NexoDrawerSecondaryDestinations.contains(NexoTab.Messages)) {
-    NavigationDrawerItem(
+                                NavigationDrawerItem(
                                     label = { Text("Messages") },
                                     selected = selected == NexoTab.Messages,
                                     icon = { Icon(Icons.Default.Chat, contentDescription = null) },
@@ -1115,7 +1115,7 @@ private fun NexoApp(
                                 )
                             }
                             if (NexoDrawerSecondaryDestinations.contains(NexoTab.Notifications)) {
-    NavigationDrawerItem(
+                                NavigationDrawerItem(
                                     label = { Text("Notifications") },
                                     selected = selected == NexoTab.Notifications,
                                     icon = { Icon(Icons.Default.Notifications, contentDescription = null) },
@@ -1140,7 +1140,7 @@ private fun NexoApp(
                                 fontWeight = FontWeight.Bold
                             )
                             if (NexoDrawerSecondaryDestinations.contains(NexoTab.Settings)) {
-    NavigationDrawerItem(
+                                NavigationDrawerItem(
                                     label = { Text("Settings & privacy") },
                                     selected = selected == NexoTab.Settings,
                                     icon = { Icon(Icons.Default.Settings, contentDescription = null) },
