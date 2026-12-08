@@ -84,3 +84,28 @@ References:
 - No disposable non-production project/accounts are available, so destructive live integration suites remain disabled.
 - Migration history remains unreconciled (112 live ledger rows versus 113 source files; 35 exact version/name matches, 76 mapped version drifts, two source-only files and one live-only record). No schema or permission patch can be safely deployed until a linked CLI migration reconciliation/replay workflow is available.
 - No Auth setting, function grant, RLS policy, index, table, Storage object or Edge Function was modified during this audit.
+
+
+## 8 December 2026 — refreshed Supabase advisor and duplicate-index verification
+
+Read-only Supabase advisor refresh (observed at 2026-12-08 03:37 UTC):
+
+| Area | Finding | Count | Level |
+|---|---|---:|---|
+| Security | RLS enabled, no policy | 46 | INFO |
+| Security | Authenticated-callable SECURITY DEFINER functions | 219 | WARN |
+| Security | Leaked-password protection disabled | 1 | WARN |
+| Performance | Unindexed foreign keys | 44 | INFO |
+| Performance | Auth RLS initplan | 19 | WARN |
+| Performance | Unused indexes | 32 | INFO |
+| Performance | Duplicate indexes | 1 pair | WARN |
+| Health | Advisor findings | 0 | — |
+
+The detailed catalog recheck for the duplicate pair on `public.message_reports` confirms both are ordinary, non-unique B-tree indexes on exactly `(status, created_at DESC)`:
+
+- `idx_message_reports_status`
+- `idx_nexo_message_reports_review`
+
+Neither index backs a database constraint. The current `pg_stat_user_indexes` snapshot shows zero scans/reads/fetches for both and each occupies 8 KB. A zero scan count is not proof an index is unnecessary under future workload, so this audit does not drop either index. Once migration history is reconciled, a forward cleanup can retain one index and remove the redundant copy after workload/query-plan review. Do not issue direct production DDL.
+
+These advisor counts are a refreshed snapshot, not newly introduced defects. The RLS/no-policy findings and authenticated SECURITY DEFINER warnings require per-object interpretation; do not blanket-add policies or revoke all client-callable functions. No critical-level advisor finding appeared in the refreshed security/performance/health responses.
