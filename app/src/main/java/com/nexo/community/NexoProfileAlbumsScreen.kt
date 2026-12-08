@@ -402,16 +402,18 @@ fun NexoProfileAlbumsScreen(
             }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = {
-                    selectedAlbumId = null
-                    albumItems = emptyList()
-                    itemsLoading = false
-                    statusMessage = null
-                    loadErrorMessage = null
-                    actionErrorMessage = null
-                }) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to albums")
-                }
+                NexoIconActionButton(
+                    image = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back to albums",
+                    onClick = {
+                        selectedAlbumId = null
+                        albumItems = emptyList()
+                        itemsLoading = false
+                        statusMessage = null
+                        loadErrorMessage = null
+                        actionErrorMessage = null
+                    }
+                )
                 Column(Modifier.weight(1f)) {
                     Text(selectedAlbum.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text(
@@ -509,12 +511,12 @@ fun NexoProfileAlbumsScreen(
                             }
                             if (isOwnProfile) {
                                 Box(Modifier.align(Alignment.TopEnd)) {
-                                    IconButton(
+                                    NexoIconActionButton(
+                                        image = Icons.Default.MoreVert,
+                                        contentDescription = "Photo options",
                                         onClick = { menuExpanded = true },
                                         enabled = !isWorking && !isUploading
-                                    ) {
-                                        Icon(Icons.Default.MoreVert, contentDescription = "Photo options")
-                                    }
+                                    )
                                     DropdownMenu(
                                         expanded = menuExpanded,
                                         onDismissRequest = { menuExpanded = false }
