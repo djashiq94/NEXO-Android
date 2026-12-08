@@ -787,23 +787,23 @@ fun NexoAvatar(
                 loading = {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
-                        initials,
-                        modifier = Modifier.semantics {
-                            this.contentDescription = contentDescription ?: displayName
-                        },
-                        style = MaterialTheme.typography.labelLarge
-                    )
+                            initials,
+                            modifier = Modifier.semantics {
+                                this.contentDescription = contentDescription ?: displayName
+                            },
+                            style = MaterialTheme.typography.labelLarge
+                        )
                     }
                 },
                 error = {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
-                        initials,
-                        modifier = Modifier.semantics {
-                            this.contentDescription = contentDescription ?: displayName
-                        },
-                        style = MaterialTheme.typography.labelLarge
-                    )
+                            initials,
+                            modifier = Modifier.semantics {
+                                this.contentDescription = contentDescription ?: displayName
+                            },
+                            style = MaterialTheme.typography.labelLarge
+                        )
                     }
                 }
             )
