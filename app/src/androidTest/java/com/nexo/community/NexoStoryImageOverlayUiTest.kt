@@ -32,6 +32,7 @@ class NexoStoryImageOverlayUiTest {
         var sticker: String? = null
         var rotation = 0
         var cropMode = "original"
+        var photoFilter = "original"
         composeRule.setContent {
             NexoTheme(darkMode = false) {
                 NexoStoryOverlayEditor(
@@ -43,7 +44,9 @@ class NexoStoryImageOverlayUiTest {
                     rotationDegrees = rotation,
                     onRotate = { rotation = (rotation + 90) % 360 },
                     cropMode = cropMode,
-                    onCropModeChange = { cropMode = it }
+                    onCropModeChange = { cropMode = it },
+                    photoFilter = photoFilter,
+                    onPhotoFilterChange = { photoFilter = it }
                 )
             }
         }
@@ -51,16 +54,19 @@ class NexoStoryImageOverlayUiTest {
         composeRule.onNodeWithText("🎉").performClick()
         composeRule.onNodeWithText("Rotate 90° · 0°").performClick()
         composeRule.onNodeWithText("Square").performClick()
+        composeRule.onNodeWithText("Monochrome").performClick()
         composeRule.runOnIdle {
             assertEquals("A good day", text)
             assertEquals("🎉", sticker)
             assertEquals(90, rotation)
             assertEquals("square", cropMode)
+            assertEquals("monochrome", photoFilter)
         }
         composeRule.onNodeWithText("🎉").assertIsSelected()
         composeRule.onNodeWithText("🎉 A good day").assertIsDisplayed()
         composeRule.onNodeWithText("Rotate 90° · 90°").assertIsDisplayed()
         composeRule.onNodeWithText("Square").assertIsSelected()
+        composeRule.onNodeWithText("Monochrome").assertIsSelected()
         composeRule.onNodeWithContentDescription(
             "Story photo preview, square crop, rotated 90 degrees"
         ).assertIsDisplayed()
