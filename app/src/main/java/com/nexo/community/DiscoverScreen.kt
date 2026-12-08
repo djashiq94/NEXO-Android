@@ -80,6 +80,7 @@ fun DiscoverScreen(
     var searchError by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var hasSearched by remember { mutableStateOf(false) }
+    var activeSearchQuery by remember { mutableStateOf("") }
     var offset by remember { mutableStateOf(0) }
     var hasMore by remember { mutableStateOf(false) }
 
@@ -126,12 +127,15 @@ fun DiscoverScreen(
 
     fun searchMembers(loadMore: Boolean = false) {
         if (isLoading || isLoadingMore) return
+        val requestedQuery = searchText.trim()
+        if (requestedQuery.isBlank()) return
 
         scope.launch {
             if (loadMore) {
                 isLoadingMore = true
             } else {
                 isLoading = true
+                activeSearchQuery = requestedQuery
                 offset = 0
                 hasMore = false
                 members.clear()
@@ -143,15 +147,19 @@ fun DiscoverScreen(
             hasSearched = true
 
             try {
+                // Pagination always stays bound to the query that produced the
+                // current result set. Editing the field requires a fresh search.
                 val result = searchMembersPage(
-                    searchText,
+                    activeSearchQuery,
                     20,
                     if (loadMore) offset else 0
                 )
 
                 if (result.success) {
-                    members.addAll(result.members)
-                    offset = members.size
+                    members.addAll(appendUniqueNexoDiscoverMembers(members, result.members))
+                    // Advance by the server page size, not the displayed unique-row
+                    // count, so overlapping pages cannot stall pagination.
+                    offset += result.members.size
                     hasMore = result.members.size == 20
                     searchError = null
                 } else {
@@ -529,6 +537,15 @@ fun DiscoverScreen(
             )
         }
 
+        if (hasSearched && activeSearchQuery.isNotBlank() && searchText.trim() != activeSearchQuery) {
+            Text(
+                text = "Results are for \"$activeSearchQuery\". Search again to apply your updated query.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = NexoSpacing.xs)
+            )
+        }
+
         if (
             hasSearched &&
             !isLoading &&
@@ -692,7 +709,7 @@ fun DiscoverScreen(
                 )
             }
 
-            if (hasMore && members.isNotEmpty() && searchError == null) {
+            if (hasMore && members.isNotEmpty() && searchError == null && searchText.trim() == activeSearchQuery) {
                 item {
                     NexoOutlinedActionButton(
                         text = "Load more",
