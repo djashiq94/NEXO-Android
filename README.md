@@ -337,12 +337,12 @@ This roadmap is the approved sequence for Phase 5. Existing source work is not r
 
 **Sprint 0.1 — Build and regression baseline**
 
-- [ ] Run the Codespaces APK build on current main.
-- [ ] Pass app JVM unit tests.
-- [ ] Pass app debug APK assembly.
+- [x] Run the Codespaces APK build on current main. Owner-reported full script success on source `15c60783f433851d477ef91d5629368d34be89f8`, app `0.2.3+cs.15c60783`.
+- [x] Pass app JVM unit tests. `:app:testDebugUnitTest` reported BUILD SUCCESSFUL in the 8 December Codespaces run.
+- [x] Pass app debug APK assembly. `:app:assembleDebug` reported BUILD SUCCESSFUL; universal and four ABI APKs were produced and the four-ABI update manifest was published/read back.
 - [ ] Execute relevant Compose UI suites on an available emulator.
 - [ ] Run Deno Edge Function and SQL security tests.
-- [ ] Record exact source SHA, build output and test counts.
+- [ ] Record exact source SHA, build output and test counts. Source SHA/build output are recorded in `docs/CODESPACES_BUILD.md`; the owner's pasted Gradle output did not print a JVM test count, so this count-specific record remains open.
 - [ ] Resolve all current-main build/test regressions.
 
 **Sprint 0.2 — Supabase migration reconciliation**
