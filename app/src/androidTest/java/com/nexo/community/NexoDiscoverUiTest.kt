@@ -146,7 +146,7 @@ class NexoDiscoverUiTest {
         composeRule.onNodeWithText(
             "Results are for \"Amina\". Search again to apply your updated query."
         ).assertIsDisplayed()
-        composeRule.onNodeWithTag("discover-member-results").performScrollToIndex(19)
+        composeRule.onNodeWithTag("discover-member-results").performScrollToIndex(20)
         composeRule.onNodeWithText("Load more").assertDoesNotExist()
 
         composeRule.onNodeWithText("Search People").performClick()
@@ -244,7 +244,7 @@ class NexoDiscoverUiTest {
         composeRule.onNodeWithText("Search Channels").performClick()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("discover-channel-results").performScrollToIndex(19)
+        composeRule.onNodeWithTag("discover-channel-results").performScrollToIndex(20)
         composeRule.onNodeWithText("Load more channels").performClick()
         composeRule.waitForIdle()
         assertEquals(listOf("News" to 0, "News" to 20), requestedPages)
