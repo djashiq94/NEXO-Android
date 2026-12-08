@@ -800,23 +800,40 @@ fun NexoIconActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    loading: Boolean = false,
+    loadingDescription: String = "Loading",
     tint: Color = MaterialTheme.colorScheme.onSurface,
     badgeLabel: String? = null
 ) {
     require(contentDescription.isNotBlank()) {
         "Icon actions must include an accessibility description."
     }
+    require(loadingDescription.isNotBlank()) {
+        "Loading icon actions must include an accessibility description."
+    }
     IconButton(
         onClick = onClick,
-        modifier = modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
-        enabled = enabled
+        modifier = modifier
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .semantics(mergeDescendants = true) {
+                this.contentDescription = contentDescription
+                if (loading) stateDescription = loadingDescription
+            },
+        enabled = enabled && !loading
     ) {
         Box {
-            Icon(
-                imageVector = image,
-                contentDescription = contentDescription,
-                tint = tint
-            )
+            if (loading) {
+                NexoInlineProgressIndicator(
+                    description = loadingDescription,
+                    size = 18.dp
+                )
+            } else {
+                Icon(
+                    imageVector = image,
+                    contentDescription = null,
+                    tint = tint
+                )
+            }
             badgeLabel?.takeIf { it.isNotBlank() }?.let { label ->
                 Badge(modifier = Modifier.align(Alignment.TopEnd)) {
                     Text(label)
