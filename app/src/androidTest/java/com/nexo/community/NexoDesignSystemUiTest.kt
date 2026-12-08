@@ -244,6 +244,21 @@ class NexoDesignSystemUiTest {
     }
 
     @Test
+    fun explicitAvatarAccessibilityLabelIsTrimmedAndOverridesDisplayName() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoAvatar(
+                    imageUrl = null,
+                    displayName = "Morgan Lee",
+                    contentDescription = "  Member profile photo  "
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Member profile photo").assertIsDisplayed()
+    }
+
+    @Test
     fun blankAvatarNameUsesNonEmptyAccessibleFallback() {
         composeRule.setContent {
             NexoTheme(darkMode = false) {
