@@ -50,13 +50,15 @@ fi
 source "$ROOT_DIR/ci/ensure-gh.sh"
 export PATH="$HOME/.local/bin:$PATH"
 
-for command_name in curl python3 keytool base64 sha256sum; do
+for command_name in curl python3 keytool base64 sha256sum unzip; do
   command -v "$command_name" >/dev/null 2>&1 || {
     echo "Required command not found: $command_name" >&2
     exit 1
   }
 done
 
+echo "Checking the Deno test runner script syntax..."
+bash -n "$ROOT_DIR/ci/test-deno-codespaces.sh"
 echo "Running pure Edge Function and security Deno tests..."
 bash "$ROOT_DIR/ci/test-deno-codespaces.sh"
 
