@@ -1434,7 +1434,7 @@ fun LivePostCard(
                                 model = media.signedUrl,
                                 contentDescription = "Photo: ${media.fileName}",
                                 modifier = Modifier.weight(1f).aspectRatio(1f)
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(RoundedCornerShape(NexoRadii.small))
                                     .background(MaterialTheme.colorScheme.surfaceVariant)
                                     .clickable(
                                         onClickLabel = "Open photo ${media.fileName?.takeIf { it.isNotBlank() } ?: "attachment"}",
@@ -1465,7 +1465,7 @@ fun LivePostCard(
                             model = media.signedUrl,
                             contentDescription = "Photo: ${media.fileName}",
                             modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 360.dp)
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(NexoRadii.small))
                                 .background(MaterialTheme.colorScheme.surfaceVariant)
                                 .clickable(
                                     onClickLabel = "Open photo ${media.fileName?.takeIf { it.isNotBlank() } ?: "attachment"}",
@@ -2096,7 +2096,7 @@ fun LivePostCard(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .heightIn(max = 220.dp)
-                                                    .clip(RoundedCornerShape(12.dp)),
+                                                    .clip(RoundedCornerShape(NexoRadii.medium)),
                                                 contentScale = ContentScale.Fit
                                             )
                                         } else if (attachment.mediaType == "video" && !mediaUrl.isNullOrBlank()) {
@@ -2215,7 +2215,7 @@ fun LivePostCard(
                                 SubcomposeAsyncImage(
                                     model = media.uri,
                                     contentDescription = "Selected comment image preview ${index + 1}",
-                                    modifier = Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)),
+                                    modifier = Modifier.size(56.dp).clip(RoundedCornerShape(NexoRadii.small)),
                                     contentScale = ContentScale.Crop
                                 )
                             } else {
