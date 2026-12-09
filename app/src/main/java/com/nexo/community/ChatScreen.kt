@@ -165,12 +165,12 @@ private fun formatLastSeen(value: String?): String {
 }
 
 private fun chatThemePalette(theme: String): Triple<Color, Color, Color> = when (theme) {
-    "ocean" -> Triple(Color(0xFF176B87), Color(0xFFDDF4F7), Color(0xFFEAF7FA))
-    "forest" -> Triple(Color(0xFF2F6B4F), Color(0xFFE3F2E8), Color(0xFFF0F7F1))
-    "sunset" -> Triple(Color(0xFFC65D3A), Color(0xFFFBE8DF), Color(0xFFFFF5EF))
-    "lavender" -> Triple(NexoColors.Purple, Color(0xFFEEE8FF), Color(0xFFF7F4FF))
-    "midnight" -> Triple(Color(0xFF24324A), Color(0xFF3C4A63), Color(0xFF111827))
-    else -> Triple(Color(0xFF356AE6), Color(0xFFE8ECF4), Color.Transparent)
+    "ocean" -> Triple(NexoColors.ChatOutgoingOcean, Color(0xFFDDF4F7), Color(0xFFEAF7FA))
+    "forest" -> Triple(NexoColors.ChatOutgoingForest, Color(0xFFE3F2E8), Color(0xFFF0F7F1))
+    "sunset" -> Triple(NexoColors.ChatOutgoingSunset, Color(0xFFFBE8DF), Color(0xFFFFF5EF))
+    "lavender" -> Triple(NexoColors.ChatOutgoingLavender, Color(0xFFEEE8FF), Color(0xFFF7F4FF))
+    "midnight" -> Triple(NexoColors.ChatOutgoingMidnight, Color(0xFF3C4A63), Color(0xFF111827))
+    else -> Triple(NexoColors.ChatOutgoingDefault, Color(0xFFE8ECF4), Color.Transparent)
 }
 
 private fun formatMessageTime(createdAt: String?): String {
@@ -2857,7 +2857,7 @@ fun ChatScreen(
                             val receiptTextColor =
                                 when {
                                     receipt?.readAt != null ->
-                                        NexoColors.Teal
+                                        NexoColors.ChatReadReceipt
 
                                     receipt?.deliveredAt != null ->
                                         Color.White.copy(alpha = 0.9f)
