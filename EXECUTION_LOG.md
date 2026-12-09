@@ -4023,3 +4023,10 @@ Compose/emulator, isolated live Supabase integration, migration-history reconcil
 - All eight signatures are present, owned by `postgres`, marked `SECURITY DEFINER`, and their owner retains EXECUTE on `nexo_profile_lock_blocks_view(uuid,uuid)`.
 - The helper itself remains executable by `authenticated` and `service_role`; the production grant is therefore still pending narrow remediation. No evidence of exploitation was assessed by this catalog query.
 - This validates the owner-context predicate added to the source SQL regression and records the current grant state. No DDL, grant, migration, project setting or user data was changed.
+
+## 9 December 2026 — Exact helper ACL source-guard semantics
+
+- Tightened the Python SQL-source regression to match the entire profile-lock helper grant condition, not only the presence of three role names and a negated privilege check.
+- The expected expression now explicitly maps authenticated = denied, anon = denied, service_role = allowed; a swapped role or negation no longer satisfies the source assertion.
+- Commit: `a57d956f250d9100215a494caa5e5f01d2153f68`.
+- This is source-level guard hardening only. A fresh Codespaces run is required, PostgreSQL runtime execution remains pending an isolated project, and no production ACL changed.
