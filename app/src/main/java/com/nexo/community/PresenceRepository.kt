@@ -42,9 +42,12 @@ object PresenceRepository {
     private val heartbeatScope =
         CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    @Volatile
     private var activeChannel: RealtimeChannel? = null
+    @Volatile
     private var activeUserId: String? = null
     private var heartbeatJob: Job? = null
+    private var reconnectJob: Job? = null
 
     private suspend fun removeChannelSafely(channel: RealtimeChannel, message: String) {
         withContext(NonCancellable) {
@@ -52,6 +55,117 @@ object PresenceRepository {
                 NexoSupabase.client.realtime.removeChannel(channel)
             } catch (error: Exception) {
                 Log.w(TAG, message, error)
+            }
+        }
+    }
+
+    private suspend fun createTrackedPresenceChannel(userId: String): RealtimeChannel {
+        val channel = NexoSupabase.client.channel("nexo:presence:$userId") {
+            isPrivate = true
+        }
+
+        try {
+            channel.subscribe(blockUntilSubscribed = true)
+            channel.track(
+                buildJsonObject {
+                    put("userId", userId)
+                    put("onlineAt", System.currentTimeMillis())
+                }
+            )
+            return channel
+        } catch (cancelled: CancellationException) {
+            removeChannelSafely(
+                channel,
+                "Could not clean up cancelled presence channel."
+            )
+            throw cancelled
+        } catch (error: Exception) {
+            removeChannelSafely(
+                channel,
+                "Could not clean up failed presence channel."
+            )
+            throw error
+        }
+    }
+
+    private fun monitorPresenceConnection(
+        userId: String,
+        initialChannel: RealtimeChannel
+    ) {
+        reconnectJob?.cancel()
+        reconnectJob = heartbeatScope.launch {
+            val retryDelaysMs = listOf(1_000L, 2_000L, 4_000L, 8_000L, 16_000L)
+            var reconnectAttempt = 0
+            var channel = initialChannel
+
+            while (activeUserId == userId) {
+                val disconnectedSignal = CompletableDeferred<Unit>()
+                val statusCollector = launch {
+                    channel.status.collect { channelStatus ->
+                        if (
+                            shouldRestartNexoRealtimeChannel(
+                                hasEverSubscribed = true,
+                                isCurrentlySubscribed =
+                                    channelStatus == RealtimeChannel.Status.SUBSCRIBED
+                            )
+                        ) {
+                            disconnectedSignal.complete(Unit)
+                        }
+                    }
+                }
+
+                try {
+                    disconnectedSignal.await()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } finally {
+                    statusCollector.cancel()
+                }
+
+                if (activeUserId != userId) break
+                if (activeChannel === channel) activeChannel = null
+                removeChannelSafely(
+                    channel,
+                    "Could not remove disconnected presence publisher channel."
+                )
+
+                var replacement: RealtimeChannel? = null
+                while (activeUserId == userId && replacement == null) {
+                    val retryIndex =
+                        reconnectAttempt.coerceIn(0, retryDelaysMs.lastIndex)
+                    delay(retryDelaysMs[retryIndex])
+                    if (activeUserId != userId) break
+
+                    try {
+                        replacement = createTrackedPresenceChannel(userId)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        Log.w(
+                            TAG,
+                            "Presence publisher reconnect failed; retrying.",
+                            error
+                        )
+                        reconnectAttempt += 1
+                    }
+                }
+
+                if (activeUserId != userId) {
+                    replacement?.let {
+                        removeChannelSafely(
+                            it,
+                            "Could not remove presence channel after account change."
+                        )
+                    }
+                    break
+                }
+
+                val reconnected = replacement ?: break
+                activeChannel = reconnected
+                channel = reconnected
+                reconnectAttempt = 0
+                updateLastActiveSafely()
+                Log.d(TAG, "Presence tracking reconnected.")
             }
         }
     }
@@ -69,24 +183,11 @@ object PresenceRepository {
         // useful even when a transient websocket/subscription error occurs.
         updateLastActiveSafely()
 
-        val topic = "nexo:presence:$userId"
-
-        val channel = NexoSupabase.client.channel(topic) {
-            isPrivate = true
-        }
-
         try {
-            channel.subscribe(blockUntilSubscribed = true)
-
-            channel.track(
-                buildJsonObject {
-                    put("userId", userId)
-                    put("onlineAt", System.currentTimeMillis())
-                }
-            )
-
+            val channel = createTrackedPresenceChannel(userId)
             activeChannel = channel
             activeUserId = userId
+            monitorPresenceConnection(userId, channel)
 
             // Refresh last_active_at while the app remains in the foreground.
             // This also preserves a useful timestamp if Android kills the app
@@ -104,16 +205,21 @@ object PresenceRepository {
             Log.d(TAG, "Presence tracking started.")
 
         } catch (cancelled: CancellationException) {
-            removeChannelSafely(channel, "Could not clean up cancelled presence channel.")
             throw cancelled
-        } catch (e: Exception) {
-            removeChannelSafely(channel, "Could not clean up failed presence channel.")
-            Log.e(TAG, "Could not start presence tracking.", e)
-            throw e
+        } catch (error: Exception) {
+            activeUserId = null
+            activeChannel = null
+            reconnectJob?.cancel()
+            reconnectJob = null
+            Log.e(TAG, "Could not start online presence.", error)
+            throw error
         }
     }
 
     suspend fun stopTracking() {
+        activeUserId = null
+        reconnectJob?.cancel()
+        reconnectJob = null
         heartbeatJob?.cancel()
         heartbeatJob = null
 
