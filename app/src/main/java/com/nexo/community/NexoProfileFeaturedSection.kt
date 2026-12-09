@@ -401,7 +401,7 @@ fun NexoProfileFeaturedSection(
                         else -> {
                             candidates.forEach { candidate ->
                             Row(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(NexoRadii.medium))
                                     .background(MaterialTheme.colorScheme.surfaceVariant).padding(NexoSpacing.xs),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -409,12 +409,12 @@ fun NexoProfileFeaturedSection(
                                     AsyncImage(
                                         model = candidate.mediaUrl,
                                         contentDescription = candidate.fileName ?: candidate.title,
-                                        modifier = Modifier.size(46.dp).clip(RoundedCornerShape(8.dp)),
+                                        modifier = Modifier.size(46.dp).clip(RoundedCornerShape(NexoRadii.small)),
                                         contentScale = ContentScale.Crop
                                     )
                                 } else {
                                     Box(
-                                        Modifier.size(46.dp).clip(RoundedCornerShape(8.dp))
+                                        Modifier.size(46.dp).clip(RoundedCornerShape(NexoRadii.small))
                                             .background(MaterialTheme.colorScheme.surface),
                                         contentAlignment = Alignment.Center
                                     ) {
