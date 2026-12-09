@@ -666,7 +666,8 @@ fun LiveFeedScreen(
                         message = emptyDescription,
                         modifier = Modifier.fillMaxWidth(),
                         titleStyle = MaterialTheme.typography.bodyMedium,
-                        expandToFill = false
+                        expandToFill = false,
+                        titleWeight = FontWeight.SemiBold
                     )
                 }
             }
