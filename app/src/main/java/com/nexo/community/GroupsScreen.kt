@@ -433,7 +433,7 @@ private fun GroupSearchField(
     value: String,
     onValueChange: (String) -> Unit
 ) {
-    OutlinedTextField(
+    NexoOutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = Modifier
@@ -860,7 +860,7 @@ private fun GroupManagementDialog(
             ) {
                 Text(group.conversation.title ?: "NEXO Group", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 if (isAdmin) {
-                    OutlinedTextField(
+                    NexoOutlinedTextField(
                         value = title,
                         onValueChange = { title = it.take(80) },
                         label = { Text("Group name") },
@@ -868,7 +868,7 @@ private fun GroupManagementDialog(
                         modifier = Modifier.fillMaxWidth(),
                         enabled = !working && !loading
                     )
-                    OutlinedTextField(
+                    NexoOutlinedTextField(
                         value = description,
                         onValueChange = { description = it.take(500) },
                         label = { Text("Description") },
@@ -1044,7 +1044,7 @@ private fun GroupManagementDialog(
                                 style = MaterialTheme.typography.bodySmall
                             )
                         } else {
-                            OutlinedTextField(
+                            NexoOutlinedTextField(
                                 value = inviteSearchText,
                                 onValueChange = { inviteSearchText = it },
                                 modifier = Modifier
@@ -1187,7 +1187,7 @@ private fun CreateNexoGroupDialog(
         title = { Text("Create a group") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
+                NexoOutlinedTextField(
                     value = title,
                     onValueChange = { title = it.take(100); error = null; onClearError() },
                     label = { Text("Group name") },
@@ -1195,7 +1195,7 @@ private fun CreateNexoGroupDialog(
                     enabled = enabled,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                NexoOutlinedTextField(
                     value = description,
                     onValueChange = { description = it.take(1000); error = null; onClearError() },
                     label = { Text("Description (optional)") },
