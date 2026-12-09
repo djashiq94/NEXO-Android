@@ -2,6 +2,8 @@
 
 **Single source of truth for product scope, approved UI/UX specification, architecture, seven-milestone roadmap, implementation status and owner-gated engineering continuation.**
 
+- Shared text-field large-font accessibility coverage (9 December 2026): added a Compose regression rendering `NexoOutlinedTextField` at 200% system font scale, with label and supporting text, and verifying that the field remains visible, retains at least a 48dp height and accepts input. Test commit `891f89f6d4153eb3664888623f0984f239ae1ea8`. Compose #199 / run `48245758860` failed before steps (`steps=null`); Android Build #1944 / run `48245758907` was still queued with no runner or test result at inspection.
+
 - Shared dialog TalkBack heading semantics (9 December 2026): `NexoAlertDialog` now wraps supplied titles in a merged semantic heading, allowing TalkBack users to navigate the dialog title as a heading without changing the screen-owned title text or actions. Added an assertion to the shared alert-dialog Compose regression. Source commit `74974550e5afb5cb3928251dba8814fa0a82e444`, test commit `e1729ae8c20eaab896065bad11672a58a116601e`. Build #1943 / run `48245640977` and Compose #198 / run `48245640950` again failed before job steps (`steps=null`); the semantics test is source-only until a working emulator run.
 
 - Shared dialog consistency follow-up (9 December 2026): the specialized `NexoConfirmationDialog` now delegates to `NexoAlertDialog`, so both generic/custom and confirm/cancel flows use the same large NEXO shape default. A source read-back confirms the design-system file has exactly one direct Material `AlertDialog` call: the central wrapper. Source commit `4bcb8b7c85e7c560f95edec9666744967fe83a1d`. Build #1932 / run `48245182770` and Compose #187 / run `48245182751` failed before workflow steps (`steps=null`); no test result is available.
@@ -481,6 +483,7 @@ This roadmap is the approved sequence for Phase 5. Existing source work is not r
 - [x] Expose the shared NEXO alert-dialog title as a merged heading semantic and add Compose coverage asserting the title's heading property; full TalkBack workflow/device audit remains open.
 - [x] Enforce 48dp minimum heights in the six shared primary/outlined/custom-outlined/text/inline-text/icon action controls; icon actions also enforce 48dp width and text links already enforce both dimensions. Added Compose coverage; emulator execution remains pending.
 - [ ] Verify 200% font scaling and keyboard focus restoration.
+- [x] Add a Compose regression for `NexoOutlinedTextField` at 200% system font scale; assert visibility, minimum field height and successful text entry. Device-wide large-font and keyboard focus validation remains open.
 - [ ] Verify portrait, landscape, split-screen and foldable postures.
 - [x] Implement adaptive two-pane Messages on wide layouts: keep the privacy-filtered inbox mounted on the left while the selected conversation stays on the right, using the existing fold posture/hinge-aware breakpoint. Compact phone widths keep the prior full-screen Chat flow; Back returns to the inbox, and notification/call-history opening reuses the existing paginated conversation resolver. Added four Compose tests for wide/compact selected/unselected states. Execution and tablet/foldable visual acceptance remain pending the available test runner/device.
 
