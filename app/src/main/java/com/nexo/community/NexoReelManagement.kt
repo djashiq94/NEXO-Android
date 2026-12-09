@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
@@ -46,7 +45,7 @@ internal fun NexoReelEditDialog(
     var visibility by remember(postId) { mutableStateOf(initialVisibility) }
     var audienceExpanded by remember(postId) { mutableStateOf(false) }
 
-    AlertDialog(
+    NexoAlertDialog(
         onDismissRequest = { if (!isSaving) onDismiss() },
         title = { Text("Edit Reel") },
         text = {
