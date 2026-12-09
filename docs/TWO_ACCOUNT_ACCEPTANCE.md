@@ -101,6 +101,7 @@ Use Account A on Device 1 and Account B on Device 2.
 - [ ] On a tablet or foldable in wide layout, verify the Messages inbox remains visible beside the selected conversation; confirm the phone layout still uses full-screen chat and Back returns to the inbox.
 - [ ] Send text in both directions. Confirm realtime delivery without manual screen refresh.
 - [ ] Verify the typing indicator appears and clears appropriately.
+- [ ] While A is typing in the direct conversation, interrupt and restore A's network connection; verify B's typing indicator recovers without reopening Chat, does not remain stuck, and clears when A empties the composer.
 - [ ] Verify sent/delivered/read receipts when the relevant privacy settings allow them; then disable read receipts and confirm the expected privacy behavior.
 - [ ] React to a message and confirm the reaction is synchronized on both devices.
 - [ ] Reply/quote a prior message and verify the reply references the intended message.
