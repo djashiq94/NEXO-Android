@@ -11,8 +11,7 @@ internal data class NexoRealtimeReconnectState(
 ) {
     data class Transition(
         val state: NexoRealtimeReconnectState,
-        val shouldReconcile: Boolean,
-        val shouldRestartChannel: Boolean
+        val shouldReconcile: Boolean
     )
 
     fun onChannelSubscriptionChanged(isSubscribed: Boolean): Transition {
@@ -20,16 +19,18 @@ internal data class NexoRealtimeReconnectState(
             val reconcile = hasSubscribed && reconnectPending
             return Transition(
                 state = copy(hasSubscribed = true, reconnectPending = false),
-                shouldReconcile = reconcile,
-                shouldRestartChannel = false
+                shouldReconcile = reconcile
             )
         }
 
-        val shouldRestart = hasSubscribed && !reconnectPending
         return Transition(
             state = if (hasSubscribed) copy(reconnectPending = true) else this,
-            shouldReconcile = false,
-            shouldRestartChannel = shouldRestart
+            shouldReconcile = false
         )
     }
 }
+
+internal fun shouldRestartNexoRealtimeChannel(
+    hasEverSubscribed: Boolean,
+    isCurrentlySubscribed: Boolean
+): Boolean = hasEverSubscribed && !isCurrentlySubscribed
