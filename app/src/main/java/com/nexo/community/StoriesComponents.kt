@@ -190,7 +190,7 @@ fun NexoStoriesStrip(
                         modifier = Modifier
                             .width(108.dp)
                             .height(164.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(NexoRadii.medium))
                             .background(MaterialTheme.colorScheme.surface)
                             .clickable(
                                 onClickLabel = "Create a story",
@@ -265,7 +265,7 @@ fun NexoStoriesStrip(
                         modifier = Modifier
                             .width(108.dp)
                             .height(164.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(NexoRadii.medium))
                             .background(
                                 Brush.linearGradient(
                                     listOf(
@@ -504,7 +504,7 @@ internal fun NexoStoryOverlayEditor(
                         modifier = Modifier.align(Alignment.BottomCenter)
                             .fillMaxWidth()
                             .padding(NexoSpacing.sm)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(NexoRadii.medium))
                             .background(Color.Black.copy(alpha = 0.64f))
                             .padding(horizontal = NexoSpacing.md, vertical = NexoSpacing.sm),
                         color = Color.White,
@@ -1159,7 +1159,7 @@ fun NexoStoryViewerDialog(
                                 )
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(16.dp),
+                                    shape = RoundedCornerShape(NexoRadii.large),
                                     color = Color.White
                                 ) {
                                     Column(
