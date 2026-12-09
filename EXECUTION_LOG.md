@@ -3756,3 +3756,11 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Commits: shared component `73b01cb0ae0125cc4cb806a1c004415bdd0fea74`; Home feed call site `ec6f087a869d8f3058751a51a9ddcdb357b4f852`.
 - Source read-back confirms the feed title uses its previous size/weight while the body copy, scope selection, container and fetch behavior remain unchanged. Current-main build/Compose execution still pending.
 
+
+
+### Compact empty-state Compose coverage and hosted-runner result
+
+- Added `compactEmptyStateSupportsListItemLayoutAndOverrides` to `NexoDesignSystemUiTest`. It renders `NexoEmptyState(expandToFill=false)` with the feed title-style/weight overrides and asserts the title, heading semantics and explanation remain visible. Test source commit: `852d64490db4a144940ef78e5a0ac0702de0af0a`.
+- GitHub Android Build #1971 / run `48252233855` and Compose UI #226 / run `48252233884`, triggered by the Home empty-state change, both completed as failures before any job steps. Independent job inspection returned `steps=null` for each, confirming they did not reach checkout, Gradle or Compose. This is runner/job-start failure evidence, not a code-level test failure.
+- **Verification boundary:** the compact empty-state test is source-only until executed on an emulator; current-main APK/JVM and Compose checks remain required.
+
