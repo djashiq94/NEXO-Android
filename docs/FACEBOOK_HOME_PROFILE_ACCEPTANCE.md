@@ -1,6 +1,6 @@
 # Facebook-inspired Home and Profile — Acceptance Checklist
 
-Updated: 9 December 2026 — profile timeline pagination hardening (source; fresh build pending)  
+Updated: 9 December 2026 — profile, gallery and Reels pagination hardening (source; fresh build pending)  
 Repository: `djashiq94/NEXO-Android`  
 Branch: `main`
 
@@ -20,7 +20,7 @@ This checklist separates source implementation, CI compilation, backend authoriz
 | Own profile header, cover/avatar, introduction and counts | Implemented | #693 baseline | Profile-count and profile visibility RPCs reviewed earlier | Pending |
 | Other-member profile, relationship actions and privacy-filtered sections | Implemented | #693 baseline | Member-profile RPC and block/audience checks reviewed earlier | Pending |
 | Profile Posts timeline, pagination and shared post card | Implemented; server-row offset and overlapping-page de-duplication added with JVM/Compose regression sources | #693 baseline (new pagination change not yet built) | Existing post audience and block checks in profile RPC; unchanged | Pending |
-| Profile Photos gallery | Implemented; thumbnail loading/error fallback added | #693 | Member-media RPC authorizes before signing URLs | Pending |
+| Profile Photos gallery | Implemented; thumbnail loading/error fallback plus server-row offset and attachment-ID de-duplication added | #693 baseline (new pagination change not yet built) | Member-media RPC authorizes before signing URLs; unchanged | Pending |
 | Standalone profile Albums | Implemented | #667+ CI history | Private bucket, RLS and audience RPCs reviewed | Pending |
 | Curated Featured profile items | Implemented | #654+ CI history | Source-item audience and block checks reviewed | Pending |
 | Home For You / Latest / Friends / Following / Favorites | Implemented | #699 CI verified | Live feed RPCs checked; filtered pagination scans additional source batches; page 1/2 query returned no overlap in current small dataset | Pending |
@@ -32,7 +32,7 @@ This checklist separates source implementation, CI compilation, backend authoriz
 | Unified image/video viewer | Implemented; retry, image loading state, bounded pan and zoom refinements in latest source | #698 pending | Signed URLs supplied only after post/media authorization | Pending |
 | Multi-image feed grid and image placeholders | Implemented | #698 pending | Reuses existing post-media authorization | Pending |
 | Stories and notification-to-post navigation | Implemented | #596+ CI history | Existing audience and notification checks | Pending |
-| Short-video vertical feed and reporting | Implemented | #667+ CI history | Scoped feed and authenticated report submission/review | Pending |
+| Short-video vertical feed and reporting | Implemented; server-row offset and video-attachment-ID de-duplication added | #667+ CI history (new pagination change not yet built) | Scoped feed and authenticated report submission/review; unchanged | Pending |
 
 ## Two-account device test plan
 
@@ -43,6 +43,7 @@ Use two ordinary test accounts on separate devices. Do not use platform-admin pr
 - [ ] Open own profile; edit profile details and cover/avatar; confirm changes persist after app restart.
 - [ ] Open the other account's profile; test friend request send, accept, reject, cancel, unfriend, follow/unfollow and message navigation.
 - [ ] Load multiple pages on own and other-member timelines; verify pinned-post ordering, overlapping-page de-duplication, retry at the same offset, and no gaps/duplicates across more than 20 posts.
+- [ ] Load overlapping pages in profile Photos/Videos and Reels; confirm server offsets advance by rows returned, media/attachment IDs are unique, and a failed page retries at the same offset.
 - [ ] Test Public, Friends and Only me profile visibility.
 - [ ] Test friend-list and follower/following-list visibility settings.
 - [ ] Test discovery/name/username visibility settings.
