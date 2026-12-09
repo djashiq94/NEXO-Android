@@ -1,5 +1,7 @@
 # NEXO — Your World. Your People.
 
+- Exact profile-lock helper ACL confirmation (9 December 2026, read-only): `nexo_profile_lock_blocks_view(uuid,uuid)` is owned by `postgres`, SECURITY DEFINER with empty `search_path`; its ACL grants `authenticated` and `service_role`, not `anon` (`anon=false`, `authenticated=true`, `service_role=true`). This is a narrow authenticated RPC exposure; no production grant was changed. See `docs/DATABASE_ACCESS_REVIEW.md`.
+
 - Profile-lock helper live-catalog recheck (9 December 2026, read-only): all eight expected helper callers are still `SECURITY DEFINER`, owned by `postgres`, and their owner can execute `nexo_profile_lock_blocks_view(uuid,uuid)`. The helper remains executable by `authenticated` and `service_role` in production; the planned narrow authenticated revoke is not applied because migration provenance and isolated-test gates remain open. See `docs/DATABASE_ACCESS_REVIEW.md`.
 
 - Latest hosted runner check (9 December 2026): Android Build #2015 / run `48280677554`, triggered by SQL invariant commit `d94dee2cbab026339f4ce98029b468326c621990`, failed before its first workflow step (job `148222097732`; job record `steps=null`, independent step query returned `[]`). No checkout, test, Gradle or APK task ran. Follow-up Python guard commit `efc86ec69e49afb55e4844e0234cf5b5b6c7c54c` postdates that run. This is a hosted runner startup failure, not a source test result.
