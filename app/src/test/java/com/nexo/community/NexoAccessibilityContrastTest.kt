@@ -106,7 +106,7 @@ class NexoAccessibilityContrastTest {
         )
 
         outgoingBubbleColors.forEach { background ->
-            val ratio = contrastRatio(Color.White, background)
+            val ratio = contrastRatio(NexoColors.ChatOutgoingText, background)
             assertTrue(
                 "Outgoing chat text contrast was $ratio on $background; expected at least 4.5:1.",
                 ratio >= 4.5
