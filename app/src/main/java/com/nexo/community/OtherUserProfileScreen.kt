@@ -842,8 +842,8 @@ fun OtherUserProfileScreen(
                                     Brush.linearGradient(
                                         listOf(
                                             Color(0xFF356AE6),
-                                            Color(0xFF7652D6),
-                                            Color(0xFF16A6A1)
+                                            NexoColors.Purple,
+                                            NexoColors.Teal
                                         )
                                     )
                                 ),
@@ -1428,7 +1428,7 @@ internal fun NexoOtherMemberProfileActions(
             enabled = !isBlockedByMe && !isActionLoading,
             loading = isMessagingLoading,
             leadingIcon = { Icon(Icons.Default.Chat, contentDescription = null) },
-            containerColor = Color(0xFF16A6A1),
+            containerColor = NexoColors.Teal,
             contentColor = Color.White
         )
         NexoOutlinedActionButton(
