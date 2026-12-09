@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -52,7 +51,7 @@ internal fun NexoMemberRelationshipListDialog(
     }
     val visibleMembers = filterNexoFriends(members, searchQuery)
 
-    AlertDialog(
+    NexoAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("$memberName's $relationshipLabel") },
         text = {
