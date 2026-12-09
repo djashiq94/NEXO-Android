@@ -465,6 +465,30 @@ fun NexoMediaLoadingPlaceholder(
     }
 }
 
+/** Shared dialog surface for NEXO flows that need custom content and actions. */
+@Composable
+fun NexoAlertDialog(
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    dismissButton: (@Composable () -> Unit)? = null,
+    icon: (@Composable () -> Unit)? = null,
+    title: (@Composable () -> Unit)? = null,
+    text: (@Composable () -> Unit)? = null,
+    shape: Shape = MaterialTheme.shapes.large
+) {
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        confirmButton = confirmButton,
+        modifier = modifier,
+        dismissButton = dismissButton,
+        icon = icon,
+        title = title,
+        text = text,
+        shape = shape
+    )
+}
+
 /** Consistent confirmation dialog for destructive and non-destructive actions. */
 @Composable
 fun NexoConfirmationDialog(
