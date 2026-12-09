@@ -756,6 +756,58 @@ class NexoProfileUiTest {
     }
 
     @Test
+    fun profileTimelineDeduplicatesOverlappingPagesWithoutChangingServerOffset() {
+        val firstPage = (1..20).map { index ->
+            NexoPost(
+                postId = "timeline-post-$index",
+                authorId = "member-id",
+                authorName = "Timeline member",
+                content = "Timeline item $index",
+                visibility = "public",
+                createdAt = "2026-12-01T10:00:00Z"
+            )
+        }
+        val overlappingPage = (11..30).map { index ->
+            NexoPost(
+                postId = "timeline-post-$index",
+                authorId = "member-id",
+                authorName = "Timeline member",
+                content = "Timeline item $index",
+                visibility = "public",
+                createdAt = "2026-12-01T10:00:00Z"
+            )
+        }
+        val requestedOffsets = mutableListOf<Int>()
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoProfileTimeline(
+                    memberUserId = "member-id",
+                    isOwnProfile = false,
+                    loadMemberPostsPage = { _, _, offset ->
+                        requestedOffsets += offset
+                        when (offset) {
+                            0 -> NexoPostsResult(success = true, posts = firstPage)
+                            20 -> NexoPostsResult(success = true, posts = overlappingPage)
+                            else -> NexoPostsResult(success = true, posts = emptyList())
+                        }
+                    },
+                    loadPinnedPost = { Result.success(null) },
+                    currentUserIdProvider = { null }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Load more posts").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Timeline item 30").assertIsDisplayed()
+        composeRule.onNodeWithText("Timeline item 20").assertIsDisplayed()
+        assertEquals(listOf(0, 20), requestedOffsets)
+    }
+
+    @Test
     fun featuredLoadFailureDoesNotAppearAsAnEmptyProfileAndCanBeRetried() {
         var attempts = 0
 
