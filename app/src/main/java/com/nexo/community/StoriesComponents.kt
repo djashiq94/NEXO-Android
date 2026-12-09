@@ -406,7 +406,7 @@ internal fun NexoStoryOverlayEditor(
     val overlayContent = buildNexoStoryOverlayContent(overlayText, selectedSticker)
     Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
         Text("Photo text overlay", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-        OutlinedTextField(
+        NexoOutlinedTextField(
             value = overlayText,
             onValueChange = { onOverlayTextChange(it.take(160)) },
             modifier = Modifier.fillMaxWidth(),
@@ -604,7 +604,7 @@ fun NexoStoryCreateDialog(
                 modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedTextField(
+                NexoOutlinedTextField(
                     value = caption,
                     onValueChange = { caption = it.take(1000) },
                     modifier = Modifier.fillMaxWidth(),
@@ -1268,7 +1268,7 @@ fun NexoStoryViewerDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
                     ) {
-                        OutlinedTextField(
+                        NexoOutlinedTextField(
                             value = replyDraft,
                             onValueChange = { replyDraft = it.take(1000) },
                             modifier = Modifier.weight(1f),
