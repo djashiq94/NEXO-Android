@@ -61,11 +61,18 @@ The current audit confirms `post_comment_reactions`, `post_comment_attachments` 
 
 ## Current source work that can proceed without schema changes
 
-- Home-feed optimistic reactions/comments with conditional rollback and authoritative server reconciliation.
-- Visible “Why this post?” explanation using the existing recommendation-reason field and preference controls.
-- Retryable story media loading that does not block media when view tracking fails.
-- Searchable local sticker collections using the current text-message transport.
-- Basic Create Reel flow using an MP4 post attachment, selected audience and the existing draft/publish RPCs.
+The following Home feed capabilities are already present in Android source and are not outstanding implementation tasks:
+
+- Home-feed optimistic reactions and comments, with per-post in-flight guards, conditional rollback that preserves newer server state, authoritative reaction counts from the RPC, and server-confirmed comment-count retention. Pure-state regression coverage is in `NexoFeedOptimisticStateTest.kt`.
+- Visible “Why this post?” explanation using the existing recommendation-reason field and feed-preference actions in `LiveFeedScreen.kt`.
+
+Remaining no-schema implementation/acceptance work:
+
+- Retryable story media loading that does not block media when view tracking fails; verify failure/retry behavior on device.
+- Searchable local sticker collections using the current text-message transport; complete device acceptance.
+- Basic Create Reel flow using an MP4 post attachment, selected audience and the existing draft/publish RPCs; complete device acceptance.
+
+Profile timeline, Photos/Videos gallery and Reels pagination were also hardened on 9 December 2026: client page offsets now advance by raw server rows while stable IDs de-duplicate overlapping cards. This reused existing authorized RPCs and did not alter backend contracts or privacy rules. JVM and Compose regression sources are present; run them against the current source before marking the implementation CI-verified.
 
 
 ## Story Highlights design and migration gate
