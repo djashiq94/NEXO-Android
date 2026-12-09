@@ -2693,7 +2693,7 @@ fun ChatScreen(
                     .padding(horizontal = NexoSpacing.sm, vertical = NexoSpacing.xs),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                OutlinedTextField(
+                NexoOutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
                     modifier = Modifier.weight(1f),
@@ -3695,7 +3695,7 @@ fun ChatScreen(
                     voiceRecordingFile == null && editingMessage == null && replyingToMessage == null
             )
 
-            OutlinedTextField(
+            NexoOutlinedTextField(
                 value = messageDraft,
                 onValueChange = {
                     if (it.length <= 10000) {
@@ -3755,7 +3755,7 @@ fun ChatScreen(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
                 ) {
-                    OutlinedTextField(
+                    NexoOutlinedTextField(
                         value = stickerSearchQuery,
                         onValueChange = { stickerSearchQuery = it.take(40) },
                         modifier = Modifier.fillMaxWidth(),
@@ -3890,7 +3890,7 @@ fun ChatScreen(
             title = { Text("Shared albums") },
             text = {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    OutlinedTextField(
+                    NexoOutlinedTextField(
                         value = albumTitleDraft,
                         onValueChange = { albumTitleDraft = it.take(80) },
                         label = { Text("New album name") },
@@ -4149,7 +4149,7 @@ fun ChatScreen(
                         }
                     }
                     Spacer(Modifier.height(NexoSpacing.xs))
-                    OutlinedTextField(
+                    NexoOutlinedTextField(
                         value = reportDetails,
                         onValueChange = { if (it.length <= 2000) reportDetails = it },
                         label = { Text("Additional details (optional)") },
