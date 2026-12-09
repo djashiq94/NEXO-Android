@@ -3587,3 +3587,11 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Fix commit: `44e718ee8d93da30a2472c0e12e32c7a0b6dfd73`. GitHub Build #1907 / run `48242608797` and Compose run #162 / run `48242608858` both failed before their first job step (`steps=null`, no logs), so they provide no compile/test result. The targeted JVM test and full Codespaces build should be rerun on this commit.
 - No Supabase schema, RPC, grant, RLS, Storage, Edge Function, provider, dependency, or production data changed.
 - **Verification boundary:** this source correction is read back from GitHub but has not yet been executed by Gradle. Do not mark the JVM or APK build gate passed until the targeted test and full build complete.
+
+
+## 9 December 2026 — Owner-reported Codespaces build success and presence retry test hardening
+
+- The owner confirmed that the Codespaces APK build completed successfully after pulling the presence retry test-discovery correction (`44e718ee8d93da30a2472c0e12e32c7a0b6dfd73`). This is recorded as an owner-reported result. The confirmation did not include the exact source SHA, generated app version, Deno/JVM test totals, APK artifact inventory or signature/publication summary; no missing values are inferred.
+- The successful build report supersedes the earlier pending instruction to rerun the corrected test-discovery fix, but it does not establish Compose emulator execution, dedicated non-production SQL/social integration, migration-history provenance, two-device/video/push acceptance or Crashlytics dashboard delivery.
+- After that reported build, added two JVM cases to `NexoPresenceConnectionRetryTest`: successful initial connection must not invoke retry diagnostics or wait, and an ordinary exception in best-effort diagnostics must not interrupt a later successful connection. Source/test commit: `a21525cd896516ed8805cde145d8631f3e98b8bd`.
+- **Verification boundary:** the two new tests are committed on `main` but were added after the owner-reported successful build. Re-run `./gradlew :app:testDebugUnitTest --tests "com.nexo.community.NexoPresenceConnectionRetryTest" --console=plain` and `bash ci/build-apk-codespaces.sh` against the new main head. No Compose, backend, migration, production-data or device acceptance is claimed.
