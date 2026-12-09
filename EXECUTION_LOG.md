@@ -3740,3 +3740,11 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - The Friends empty-state migration is separately recorded above. Both Friends and Home now use the shared empty-state layout; no feed scope, fetch, pagination, privacy, post action, navigation or relationship behavior changed.
 - **Verification boundary:** these source changes postdate the owner-reported APK build. They have been read back from current `main`, but the current source has not been recompiled or exercised in Compose. No backend, dependency, schema, RLS, Storage or production data changed.
 
+
+
+### Shared outlined-field signature compatibility follow-up
+
+- Appended the new optional `trailingIcon` parameter after all existing `NexoOutlinedTextField` parameters, preserving the previous positional argument order. The wrapper still forwards the trailing slot to Material 3, and the Messages search Clear-action Compose test uses it by name.
+- Source commit: `62e17ae7463981ddb7054675b7780e78ebdf7920`.
+- This is an API compatibility correction only; no field values, validation, callbacks, visuals or screen behavior changed. The full current-main build and Compose test remain pending.
+
