@@ -182,3 +182,13 @@ This repeated evidence confirms that these five failures are upstream of the rep
 - The category selector/People-only section changes triggered APK Build #1875 / run `48042723734` and Compose UI run #130 / `48042723636`.
 - Jobs `147395920501` (`build`) and `147395920472` (`Compose instrumentation (KVM)`) completed as failures with `steps=null`; independent step queries returned empty arrays for both.
 - Neither job reached checkout, Gradle, Kotlin compilation, emulator boot or Compose tests. This is another pre-step runner failure and leaves the category refinement uncompiled/unexecuted until Codespaces verification.
+
+
+## 9 December 2026 — Latest Actions allocation check (source commit `70829460745f8fb303795556bc3f2b7f045668ad`)
+
+- The push for current Android/UI source commit `70829460745f8fb303795556bc3f2b7f045668ad` created Build **#2004** (run `48255442292`, job `148135891474`) and Compose **#259** (run `48255442218`, job `148135890216`).
+- Both runs ended in failure before creating a workflow step. The GitHub job summaries returned `steps=null`; the independent job-step lookup returned an empty array for both jobs. Neither run reached checkout, SDK setup, Deno, Gradle, Kotlin compilation, unit tests, emulator boot or APK assembly.
+- These are runner-startup/allocation failures, not a code compilation/test failure and not a successful verification. No source rollback or workflow-label workaround was made.
+- The Compose workflow is configured for `ubuntu-24.04` with an explicit KVM device check before launching its API 35 emulator. The workflow failure happened before that check could execute.
+- The owner-reported APK build after the keyboard import correction remains valid for the source snapshot that was built, but its exact SHA was not supplied; it does not certify source commit `7082946...` or the newer shared UI/test changes.
+- **Next build gate:** rerun `bash ci/build-apk-codespaces.sh` and `bash ci/run-compose-ui-tests-codespaces.sh` from the original Codespaces checkout after pulling latest `main`; keep the Compose gate open until the emulator test methods execute.
