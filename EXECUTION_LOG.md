@@ -3946,3 +3946,15 @@ Compose/emulator, isolated live Supabase integration, migration-history reconcil
 - The workflow job failed before the first step (`steps=null`); the separate job-step API returned `[]`. Therefore no checkout, Deno, Gradle, Kotlin, JVM test, APK build or publication command ran.
 - The result is the recurring hosted-runner allocation/startup blocker and gives no pass/fail verdict on the new non-standard-port regression. The Codespaces build after `7eeb37d` covers the previous commit only.
 - Next verification: after syncing latest main, run `bash ci/build-apk-codespaces.sh` so the updated Deno safety test is executed. Keep live integration tests and the migration-history gate separate.
+
+## 9 December 2026 — Owner-confirmed current-main Codespaces build
+
+- The owner confirmed the full Codespaces build completed successfully after pulling current `main` commit `f9f1973440bf49bd0fa1efe29ee4feeb22aa7c50`.
+- The requested `bash ci/build-apk-codespaces.sh` path runs the migration inventory Python regression and static CSV/file guard, the four pure Deno test files (25 test cases after the non-standard-port regression), and the JVM/Gradle/APK packaging and update-publication pipeline. Successful full-script completion therefore confirms those gates for this commit, as an owner report.
+- The user message did not include the built APK version, exact output SHA/hash list, JVM test count, APK signature report or latest.json readback. These details are not inferred.
+- The build does not execute the separate Compose instrumentation workflow or the live Supabase integration suites. No live database migration or production mutation was performed.
+
+### Compose workflow retry
+
+- Retried latest Android-source Compose workflow run #267, run `48262030674`, attempt 2; job `148208915765` again failed before the first workflow step (`steps=null`). Independent step lookup returned an empty array.
+- No checkout, emulator boot, instrumentation compilation or Compose test ran. The hosted runner allocation/startup issue remains separate from the successful Codespaces APK build.

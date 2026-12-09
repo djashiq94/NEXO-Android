@@ -433,10 +433,10 @@ This roadmap is the approved sequence for Phase 5. Existing source work is not r
 - [x] Pass app JVM unit tests on the latest `main`. `:app:testDebugUnitTest` passed on `6229b47164a87c972698f0f35039a75f82158e6f`: 207 executed, 0 failures, 0 errors, 0 skipped; 32 suites across 32 XML reports.
 - [x] Pass app debug APK assembly and update publication on latest `main`. `:app:assembleDebug` succeeded; the universal APK and four ABI APKs were built, uploaded and signature-checked, and `latest.json` was published/read back with four ABI records.
 - [ ] Execute relevant Compose UI suites on an available emulator.
-- [x] Execute the 24 pure Deno Edge Function/security guard tests on current `main`. Pinned Deno 2.9.8 ran all four suites: 24 passed, 0 failed. Live Supabase integration suites remain separately gated.
+- [x] Execute the 25 pure Deno Edge Function/security guard tests on current `main` (commit `f9f1973440bf49bd0fa1efe29ee4feeb22aa7c50`): 25 passed by owner-confirmed successful full Codespaces builder run. The added non-standard-port regression is included. Live Supabase integration suites remain separately gated.
 - [ ] Execute SQL security invariants and live security/social integration suites on a dedicated non-production project with explicitly approved test accounts. Do not use the connected production NEXO project.
 - [x] Record exact source SHA, build output and test counts in `docs/CODESPACES_BUILD.md` and `EXECUTION_LOG.md`.
-- [x] Owner-confirmed latest Codespaces release script success on `7eeb37ddd577bc4c657d61c17b0fc3da23652412`; detailed APK version/hash/test totals were not supplied.
+- [x] Owner-confirmed latest Codespaces release script success on `f9f1973440bf49bd0fa1efe29ee4feeb22aa7c50`; the Python migration inventory guard, Deno safety suites, JVM/Gradle/APK pipeline completed as part of the requested full script. Detailed APK version/hash/JVM totals were not supplied.
 - [x] Current-main Deno/JVM/Gradle compile and debug APK assembly gates passed for the reported source SHA. Remaining Compose/emulator and live backend/device checks are tracked independently below.
 
 **Sprint 0.2 — Supabase migration reconciliation**
@@ -467,6 +467,14 @@ This roadmap is the approved sequence for Phase 5. Existing source work is not r
 
 **Frontend:** no new feature UI; only build/test defects proven by failures.  
 **Backend/database:** read-only first; migration history is reconciled before any new DDL.  
+
+
+### 9 December 2026 — Current-main Codespaces verification
+
+The owner confirmed the full Codespaces build script succeeded after syncing commit `f9f1973440bf49bd0fa1efe29ee4feeb22aa7c50`. That script includes the 12-case migration-report guard, all 25 pure Deno security tests (including the new integration-target port regression), the Android JVM/build pipeline, APK preparation and update publication. Exact APK version, hashes, JVM totals, signature report and manifest readback were not included in the confirmation and remain undocumented. This confirms the repository build pipeline only; Compose instrumentation and live non-production Supabase tests remain independently open.
+
+Compose workflow run **#267** was retried as attempt 2 (run `48262030674`, job `148208915765`) but again completed with failure before any step: the job summary had `steps=null` and a separate step lookup returned an empty array. No emulator, Gradle instrumentation or test code ran. Keep the Compose acceptance gate open.
+
 **Acceptance:** current-main JVM/build pass, available Compose/Deno/SQL tests pass, local/live migration mapping is explainable and repeatable, and test accounts are isolated.
 
 ### Milestone 1 — App shell, navigation and UI/UX

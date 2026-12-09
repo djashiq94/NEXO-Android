@@ -384,3 +384,9 @@ The repository now includes ci/migration_reconciliation_guard.py and ci/test_mig
 The owner confirmed that `bash ci/build-apk-codespaces.sh` completed successfully after pulling main commit `7eeb37ddd577bc4c657d61c17b0fc3da23652412`. That script runs the new 12-test Python migration-report guard and checks the complete 113-file repository inventory before running the Deno/JVM/Gradle/APK pipeline. This is owner-reported script success for the named source commit; the message did not include APK version, hashes, JVM/Deno totals or manifest readback. Do not infer those details.
 
 A subsequent integration-target hardening commit rejects non-standard HTTPS ports on otherwise matching Supabase project URLs. It postdates this successful build and needs another current-main Codespaces run.
+
+## 9 December 2026 — Owner-confirmed current-main Codespaces run
+
+The owner confirmed the full Codespaces builder completed successfully after synchronizing source commit `f9f1973440bf49bd0fa1efe29ee4feeb22aa7c50`. The `ci/build-apk-codespaces.sh` script runs the migration inventory unit/regression guard, the current four pure Deno test files (25 cases, including the additional non-standard-port rejection), and the JVM/Gradle/APK artifact preparation and in-app update publication sequence. Record this as an owner-reported successful full-script run on the named commit. The owner did not include the APK version, ABI hashes, JVM count, signature details or manifest readback, so those particulars remain unspecified.
+
+Separate Compose instrumentation remains unverified: workflow #267 attempt 2 failed before any step (`steps=null`, independent step lookup empty). Live non-production Supabase integration and physical two-device acceptance also remain open.

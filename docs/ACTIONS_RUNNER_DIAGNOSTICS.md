@@ -215,3 +215,10 @@ This repeated evidence confirms that these five failures are upstream of the rep
 - The run completed as a failure before any workflow step. The job summary returned `steps=null`; an independent `fetch_workflow_job_steps` lookup returned an empty array. No checkout, Deno runtime, Kotlin/Gradle, JVM tests, APK assembly or publication ran.
 - This is another hosted-runner startup/allocation failure, not a Deno test or source failure. The new regression remains unexecuted until Codespaces runs the full build script or a hosted runner starts normally.
 - No rerun was triggered because the job had no runner and no step-level failure to retry. No billing, runner policy, project configuration, Supabase resource or production data was changed.
+
+## 9 December 2026 — Compose #267 retry attempt 2
+
+- Retried failed Compose instrumentation workflow run `48262030674` (workflow run #267) after the earlier fail-before-steps attempt.
+- Attempt 2 created job `148208915765`, which completed as failure with `steps=null`; a separate `fetch_workflow_job_steps` lookup returned `[]`.
+- No checkout, SDK setup, KVM check, emulator launch, Gradle instrumentation compile or Compose test method ran. This is still a hosted-runner allocation/startup failure and not an application test failure.
+- The owner independently confirmed a successful full Codespaces APK builder run on source commit `f9f1973440bf49bd0fa1efe29ee4feeb22aa7c50`; that does not close Compose emulator acceptance.
