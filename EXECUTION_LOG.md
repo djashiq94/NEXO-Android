@@ -3992,3 +3992,19 @@ Compose/emulator, isolated live Supabase integration, migration-history reconcil
 - `nexo_friend_list_custom_audience_save` binds ownership to `auth.uid()` and validates target IDs as active, unblocked friends; `nexo_messaging_can_send_private_message` checks `p_sender_id = auth.uid()`; `nexo_stories_can_view` requires `p_viewer_id = auth.uid()`.
 - `nexo_profile_lock_blocks_view` remains the outlier: it accepts caller-supplied `p_viewer_user_id` without the same binding. Its narrow helper grant remediation remains documented and un-deployed.
 - This sweep is a focused catalog review only; the remaining authenticated-callable SECURITY DEFINER routines still need function-by-function review. No live grant or schema change occurred.
+
+## 9 December 2026 — Codespaces confirmation and profile-lock helper invariant hardening
+
+### Owner-reported build evidence
+
+- The owner confirmed that the full `bash ci/build-apk-codespaces.sh` run completed successfully after the preceding instruction to sync the latest `main`.
+- The repository head inspected immediately before the follow-up source work was `cb6e40364aa2c271d492cafc0a5b5d20a000c7ed`. The exact SHA checked out in Codespaces, APK version/hash, JVM/Deno totals and update-manifest readback were not supplied; none are inferred.
+- The script's current pipeline runs migration filename checks, pure Deno security tests, migration reconciliation checks, `ci/test_security_invariants_structure.py`, Android JVM tests, Gradle APK assembly, signing verification and update publication. The owner-reported success therefore confirms the then-current full script, but it is not PostgreSQL execution or emulator/device acceptance.
+
+### Follow-up source hardening
+
+- Tightened `supabase/tests/security_invariants.sql` so the eight expected internal callers of `nexo_profile_lock_blocks_view(uuid,uuid)` must each remain `SECURITY DEFINER`, owned by the Supabase `postgres` role, and contain the helper call.
+- Expanded `ci/test_security_invariants_structure.py` to verify the exact ordered inventory of all eight caller signatures and the three intended helper grant checks (no direct `authenticated`/ `anon` execution, while `service_role` retains execution). This closes a gap where the previous static test checked only the aggregate count.
+- Source commits: SQL owner assertion `d94dee2cbab026339f4ce98029b468326c621990`; Python caller-inventory regression `efc86ec69e49afb55e4844e0234cf5b5b6c7c54c`.
+- **Verification pending:** the owner-reported build predates these two source commits. A fresh Codespaces run must execute the updated Python regression and compile/package the current tree. The SQL file is still only source-reviewed; it has not been parsed or executed by PostgreSQL.
+- No production grant, function, table, migration ledger, Auth setting, Edge Function, data or storage object was changed. The migration-history and isolated-test-environment gates remain open.
