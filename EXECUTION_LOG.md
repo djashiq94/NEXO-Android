@@ -3821,3 +3821,11 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - No text content, route, interaction, color, size or weight was changed. The heading role is an accessibility semantic addition.
 - **Verification boundary:** test source and source read-back only. KVM/Compose runtime, TalkBack traversal order and actual screen-reader announcement checks remain open.
 
+
+
+### Hosted workflow retry after page-heading migrations
+
+- Build #1998 / run `48254210605` and Compose #253 / run `48254210631`, triggered by the final MainActivity heading migration commit, both completed as failures before any workflow steps. Job read-back returned `steps=null` for both.
+- Compose #242 / run `48253930011`, triggered by the page-heading test commit, likewise failed before steps. These results do not indicate a compilation or test assertion failure.
+- No source rollback was made; the commits remain on `main`. A Codespaces build and emulator Compose execution are still required.
+
