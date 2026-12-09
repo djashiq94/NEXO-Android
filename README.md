@@ -566,6 +566,8 @@ This roadmap is the approved sequence for Phase 5. Existing source work is not r
 - [ ] Verify delivered/read privacy.
 - [ ] Recover missed changes after Realtime reconnect.
 - [ ] Verify typing and presence reconnect lifecycle.
+  - [x] Source reconnect repair: after a typing channel has reached SUBSCRIBED, a later non-subscribed status now releases the subscription loop, cleans up the old channel and enters bounded retry. Added JVM cases for initial connection, healthy subscription and post-subscription drop.
+  - [ ] Two-device acceptance: interrupt/restore network while the composer contains text; verify the typing indicator resumes and then clears when the draft is emptied.
 - [ ] Verify group membership, block/restrict and attachment authorization.
 - [ ] Improve inbox unread hierarchy and message virtualization.
 
