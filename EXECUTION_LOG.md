@@ -3567,3 +3567,13 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - No call-session RPC, call participant row, push payload, notification preference, token, SDK, permission or backend setting changed.
 - Source commit: `722c00f2528b42eb8c1cb0500562dd495652281a`. The shared pure restart predicate has JVM coverage in `NexoRealtimeReconnectStateTest` (commit `0ddd14dac30decb550f624804dddcaab2a96f4880`); this wiring still requires current-main compilation/test execution.
 - **Verification boundary:** GitHub Android Build #1901 (run `48231153738`) failed before its build job created any workflow steps (`steps=null`, no logs). This is not a compiler/test result. Codespaces build/JVM/Compose and two-device incoming-call interruption/recovery acceptance remain pending.
+
+## 9 December 2026 — Initial foreground-presence publisher connection retry
+
+- Read the current README, source tree and live/current execution record before changing code. PresenceRepository.startTracking(userId) previously attempted createTrackedPresenceChannel(userId) once. If the first private Realtime subscription failed, the method cleared its publisher state and threw; the MainActivity foreground/session effect logs the failure but has no retry loop until that effect is recreated.
+- Added connectNexoPresenceWithRetry, which retries initial connection failures with a capped 1/2/4/8/16-second delay sequence. The retry index saturates at the final delay; transient failures do not stop the app's foreground lifecycle effect. CancellationException is always rethrown immediately, allowing sign-out/background/account-change lifecycle cancellation to terminate retries.
+- Wired the helper only around the initial publisher-channel creation. A successful connect still uses the same private nexo:presence:<userId> topic and existing userId/onlineAt track payload. Existing established-channel reconnect monitoring, heartbeat, last-active update, and stop-on-background behavior are unchanged.
+- Added JVM tests asserting repeated failures move through the configured delays and cap at the final delay, and cancellation causes no retry callback or delay.
+- Source/helper/test commits: b854e5500f4fe11bb25023df201bd7a81aa70aa8, 352c644893971532549f6320c0db99ca6b4c6baa, df9f60b4f64a79e502c99b141ab7a4491980fbc5; documentation commit: COMMIT_PENDING.
+- No Supabase schema, RPC, grant, RLS, Storage, Realtime publication, Edge Function, dependency, or production data changed.
+- Verification boundary: source is committed on main; current-main Gradle/JVM/Compose execution and two-account foreground/offline/recovery acceptance remain pending. No Android build, emulator run, or device behavior is claimed.
