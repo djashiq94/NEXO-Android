@@ -1043,7 +1043,7 @@ private fun NexoApp(
                                     contentScale = ContentScale.Crop
                                 )
                                 Spacer(Modifier.height(10.dp))
-                                Text(
+                                NexoHeadingText(
                                     "NEXO",
                                     style = MaterialTheme.typography.headlineSmall,
                                     fontWeight = FontWeight.ExtraBold,
