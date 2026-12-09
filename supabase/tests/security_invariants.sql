@@ -346,6 +346,7 @@ begin
         'public.nexo_profile_pinned_post_get(uuid)'::regprocedure
     )
       and p.prosecdef
+      and pg_get_userbyid(p.proowner) = 'postgres'
       and position('nexo_profile_lock_blocks_view' in pg_get_functiondef(p.oid)) > 0;
     if v_policy_count <> 8 then
         raise exception 'Expected eight SECURITY DEFINER profile-lock helper callers; found %', v_policy_count;
