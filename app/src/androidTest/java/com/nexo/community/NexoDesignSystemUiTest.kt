@@ -802,6 +802,39 @@ class NexoDesignSystemUiTest {
     }
 
     @Test
+    fun discoverScreenExposesPageAndSectionHeadings() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                DiscoverScreen(
+                    loadIncomingRequestsPage = { emptyList() }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Discover NEXO")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Heading, Unit))
+        composeRule.onNodeWithText("Incoming Friend Requests")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Heading, Unit))
+        composeRule.onNodeWithText("Find People")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Heading, Unit))
+    }
+
+    @Test
+    fun discoverChannelSearchHeadingExposesHeadingSemantics() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                DiscoverScreen(
+                    loadIncomingRequestsPage = { emptyList() }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Public Channels").performClick()
+        composeRule.onNodeWithText("Discover Public Channels")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Heading, Unit))
+    }
+
+    @Test
     fun sectionHeaderTitleExposesHeadingSemantics() {
         composeRule.setContent {
             NexoTheme(darkMode = false) {
