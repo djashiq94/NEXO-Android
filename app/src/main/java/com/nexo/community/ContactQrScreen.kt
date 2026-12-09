@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
@@ -294,7 +293,7 @@ fun ContactQrActions(
     }
 
     if (showMyCodeDialog) {
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = { showMyCodeDialog = false },
             title = { Text("My NEXO QR code") },
             text = {
@@ -368,7 +367,7 @@ fun ContactQrActions(
     }
 
     if (showRotateDialog) {
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = { showRotateDialog = false },
             title = { Text("Replace this QR code?") },
             text = {
@@ -406,7 +405,7 @@ fun ContactQrActions(
     }
 
     if (showRevokeDialog) {
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = { showRevokeDialog = false },
             title = { Text("Disable your QR code?") },
             text = {
