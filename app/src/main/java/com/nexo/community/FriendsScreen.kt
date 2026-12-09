@@ -28,7 +28,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 private const val FRIENDS_PAGE_SIZE = 30
-private val NEXO_MESSAGE_TEAL = Color(0xFF16A6A1)
+private val NEXO_MESSAGE_TEAL = NexoColors.Teal
 
 @Composable
 fun FriendsScreen(
