@@ -3748,3 +3748,11 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Source commit: `62e17ae7463981ddb7054675b7780e78ebdf7920`.
 - This is an API compatibility correction only; no field values, validation, callbacks, visuals or screen behavior changed. The full current-main build and Compose test remain pending.
 
+
+
+### Home feed empty-state typography preservation
+
+- Added an optional `titleWeight` to `NexoEmptyState`, appended after the existing optional arguments to preserve call compatibility. The Friends empty-state keeps the shared bold default; the Home feed explicitly uses `FontWeight.SemiBold` and the former `bodyMedium` style to preserve its prior weight and size.
+- Commits: shared component `73b01cb0ae0125cc4cb806a1c004415bdd0fea74`; Home feed call site `ec6f087a869d8f3058751a51a9ddcdb357b4f852`.
+- Source read-back confirms the feed title uses its previous size/weight while the body copy, scope selection, container and fetch behavior remain unchanged. Current-main build/Compose execution still pending.
+
