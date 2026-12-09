@@ -70,6 +70,7 @@ fun NexoShortVideoScreen(
     var reelDeleteError by remember { mutableStateOf<String?>(null) }
     var feedScope by remember { mutableStateOf("all") }
     var videos by remember { mutableStateOf(emptyList<NexoShortVideoItem>()) }
+    var nextVideoOffset by remember(feedScope) { mutableStateOf(0) }
     var isLoading by remember { mutableStateOf(false) }
     var isLoadingMore by remember { mutableStateOf(false) }
     var hasMore by remember { mutableStateOf(true) }
@@ -100,16 +101,20 @@ fun NexoShortVideoScreen(
 
         try {
             if (reset) listState.scrollToItem(0)
-            val offset = if (reset) 0 else videos.size
+            val offset = if (reset) 0 else nextVideoOffset
             val result = ShortVideoRepository.loadVideos(
                 scope = feedScope,
                 limit = 20,
                 offset = offset
             )
             if (result.isSuccess) {
-                val page = result.getOrDefault(emptyList())
-                videos = if (reset) page else (videos + page).distinctBy { it.videoAttachmentId }
-                hasMore = page.size == 20
+                val serverPage = result.getOrDefault(emptyList())
+                videos = appendUniqueNexoItemsByKey(
+                    existing = if (reset) emptyList() else videos,
+                    incoming = serverPage
+                ) { it.videoAttachmentId }
+                nextVideoOffset = advanceNexoPageOffset(offset, serverPage.size)
+                hasMore = serverPage.size == 20
                 errorMessage = null
             } else {
                 val message = result.exceptionOrNull()?.message
