@@ -607,6 +607,42 @@ class NexoDesignSystemUiTest {
 
 
     @Test
+    fun sharedOutlinedTextFieldRemainsUsableAtTwoHundredPercentFontScale() {
+        lateinit var enteredValue: androidx.compose.runtime.MutableState<String>
+        composeRule.setContent {
+            val baseDensity = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(
+                    density = baseDensity.density,
+                    fontScale = 2f
+                )
+            ) {
+                NexoTheme(darkMode = false) {
+                    enteredValue = remember { androidx.compose.runtime.mutableStateOf("") }
+                    NexoOutlinedTextField(
+                        value = enteredValue.value,
+                        onValueChange = { enteredValue.value = it },
+                        modifier = Modifier.fillMaxWidth().testTag("large-font-shared-field"),
+                        label = { androidx.compose.material3.Text("Account email") },
+                        supportingText = {
+                            androidx.compose.material3.Text("Use the email linked to this NEXO account.")
+                        },
+                        singleLine = true
+                    )
+                }
+            }
+        }
+
+        val field = composeRule.onNodeWithTag("large-font-shared-field")
+        field.assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        field.performTextInput("member@example.test")
+        composeRule.runOnIdle {
+            assertEquals("member@example.test", enteredValue.value)
+        }
+    }
+
+
+    @Test
     fun sharedSurfaceCardRendersItsContent() {
         composeRule.setContent {
             NexoTheme(darkMode = true) {
