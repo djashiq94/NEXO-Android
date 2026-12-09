@@ -3892,3 +3892,14 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Android Build #2009 / run `48261789253`, job `148157223862`, and Compose #264 / run `48261788868`, job `148157222463`, were triggered by the regression-test commit `1a42aa65aac3b00391c2d5ede4e9cc97736b3faf`.
 - Both jobs failed before the first workflow step: the job API returned `steps=null`, and the independent step lookup returned an empty array for both jobs. No checkout, Kotlin compilation, JVM/JUnit execution, emulator startup or APK task ran.
 - **Next verification:** pull latest `main` in the owner's Codespace, run `bash ci/build-apk-codespaces.sh`, then run the Compose suite when a KVM-capable emulator/runner is available. Keep M0 open; these latest Actions failures do not indicate a code compile/test failure.
+
+
+## 9 December 2026 — Outgoing Chat metadata contrast follow-up
+
+- A second audit of every `Color.White.copy(alpha = ...)` use in `ChatScreen.kt` distinguished text from decorative surfaces. Voice duration, delivered/pending receipt symbols, reply context, deleted-message text, shared-post authors/details, the edited marker and message timestamps were all using partially transparent white on saturated outgoing message backgrounds.
+- Replaced those text foregrounds with the semantic `NexoColors.ChatOutgoingText` token (opaque white), while retaining alpha only for the decorative outgoing voice/reply/share-card surface fills. Font sizes and weights remain unchanged, so the existing visual hierarchy does not depend on low-contrast opacity.
+- The contrast regression now measures the semantic outgoing-text token against all six outgoing bubble tokens.
+- Source commits: `NexoColors.ChatOutgoingText` token `9b8bc9e1181cc6c13a6cd127109cc4aa2143b9b9`; Chat call-site changes `82892b91013aa48a57c4a163b05abbf9cae86183`; contrast assertion `9b59879dd1263c500559cc40f739d74ef5b49f4e`.
+- Current source read-back confirms no translucent white foreground remains in ChatScreen; the remaining `Color.White.copy(alpha)` occurrences are background container fills at 0.14 and 0.12.
+- Build #2012 / run `48262030726`, job `148158038610`, and Compose #267 / run `48262030674`, job `148158039001`, failed before the first workflow step (`steps=null`; independent lookups returned empty step arrays). Neither job compiled or ran tests.
+- **Verification pending:** run `bash ci/build-apk-codespaces.sh` on current `main`; this executes the JVM contrast tests. Continue to keep emulator Compose acceptance separate and open.
