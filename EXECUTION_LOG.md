@@ -3764,3 +3764,13 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - GitHub Android Build #1971 / run `48252233855` and Compose UI #226 / run `48252233884`, triggered by the Home empty-state change, both completed as failures before any job steps. Independent job inspection returned `steps=null` for each, confirming they did not reach checkout, Gradle or Compose. This is runner/job-start failure evidence, not a code-level test failure.
 - **Verification boundary:** the compact empty-state test is source-only until executed on an emulator; current-main APK/JVM and Compose checks remain required.
 
+
+
+## 9 December 2026 — Complete shared headline and label typography roles
+
+- The visual-system specification calls for a shared 30/26/20/16/14/12/11sp scale. Several high-traffic screens use `MaterialTheme.typography.headlineSmall`, but that role was previously inherited from Material defaults at 24sp rather than the NEXO scale.
+- Defined `headlineSmall` centrally at 20sp with 26sp line height and bold weight. Defined `labelMedium` explicitly at 12sp with 16sp line height and medium weight, rather than relying on Material's default role values.
+- Added `headlineAndLabelRolesUseApprovedNexoTypeScale` to `NexoDesignSystemUiTest`, asserting the effective NEXO role values are 20sp and 12sp. Source commits: typography `988c6e16040767114ed083c0c5872a22d37ac24a`; Compose test `668a3ebf6bcc4a56fa84ff9d2ac3d0b1478a27a4`.
+- GitHub Compose workflow #229 / run `48252721307` was queued at first inspection but then completed as a failure before steps; its job returned `steps=null`. It provides no Gradle or instrumentation result.
+- **Verification boundary:** this is source-only until the Compose workflow/device suite runs and a current-main APK build passes. Existing screen call sites continue using Material typography role names, so no individual screen layout/content logic changed.
+
