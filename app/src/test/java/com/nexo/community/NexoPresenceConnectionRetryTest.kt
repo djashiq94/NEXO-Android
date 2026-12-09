@@ -8,6 +8,23 @@ import org.junit.Test
 
 class NexoPresenceConnectionRetryTest {
     @Test
+    fun successfulInitialConnectionDoesNotWaitOrEmitRetry() = runBlocking {
+        val waits = mutableListOf<Long>()
+        var retryCallbackCount = 0
+
+        val result = connectNexoPresenceWithRetry(
+            retryDelaysMs = listOf(1_000L, 2_000L),
+            connect = { "connected-channel" },
+            onRetry = { _, _, _ -> retryCallbackCount += 1 },
+            pause = { waits += it }
+        )
+
+        assertEquals("connected-channel", result)
+        assertEquals(0, retryCallbackCount)
+        assertEquals(emptyList<Long>(), waits)
+    }
+
+    @Test
     fun initialConnectionRetriesWithIncreasingCappedDelaysUntilItSucceeds() = runBlocking {
         var attempts = 0
         val waits = mutableListOf<Long>()
@@ -33,6 +50,27 @@ class NexoPresenceConnectionRetryTest {
         assertEquals(listOf(1_000L, 2_000L, 4_000L, 4_000L, 4_000L), waits)
         assertEquals(listOf(1, 2, 3, 3, 3), reportedAttempts)
         assertEquals(waits, reportedDelays)
+    }
+
+    @Test
+    fun diagnosticsCallbackFailureDoesNotStopConnectionRecovery() = runBlocking {
+        var attempts = 0
+        val waits = mutableListOf<Long>()
+
+        val result = connectNexoPresenceWithRetry(
+            retryDelaysMs = listOf(1_000L, 2_000L),
+            connect = {
+                attempts += 1
+                if (attempts == 1) error("temporary connection failure")
+                "connected-channel"
+            },
+            onRetry = { _, _, _ -> error("diagnostics unavailable") },
+            pause = { waits += it }
+        )
+
+        assertEquals("connected-channel", result)
+        assertEquals(2, attempts)
+        assertEquals(listOf(1_000L), waits)
     }
 
     @Test
