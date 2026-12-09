@@ -102,6 +102,7 @@ Use Account A on Device 1 and Account B on Device 2.
 - [ ] Send text in both directions. Confirm realtime delivery without manual screen refresh.
 - [ ] Verify the typing indicator appears and clears appropriately.
 - [ ] While A is typing in the direct conversation, interrupt and restore A's network connection; verify B's typing indicator recovers without reopening Chat, does not remain stuck, and clears when A empties the composer.
+- [ ] With both accounts in the same direct conversation, interrupt and restore A's network; verify the message/receipt channel reconnects without reopening Chat, messages sent during the gap appear after recovery, and delivery/read state catches up only as allowed by the active receipt privacy setting.
 - [ ] Verify sent/delivered/read receipts when the relevant privacy settings allow them; then disable read receipts and confirm the expected privacy behavior.
 - [ ] React to a message and confirm the reaction is synchronized on both devices.
 - [ ] Reply/quote a prior message and verify the reply references the intended message.
