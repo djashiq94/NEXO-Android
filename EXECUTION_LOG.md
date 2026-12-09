@@ -4016,3 +4016,10 @@ Compose/emulator, isolated live Supabase integration, migration-history reconcil
 - This is a hosted runner startup/allocation failure, not a code or test failure. It does not execute or reject either the SQL invariant or Python structure guard.
 - The Python exact-caller inventory follow-up commit `efc86ec69e49afb55e4844e0234cf5b5b6c7c54c` was committed after this run and is also unverified by hosted CI.
 - No retry, paid runner setting, workflow-label change or production resource change was made. Current-main Codespaces execution remains the next verification gate.
+
+## 9 December 2026 — Read-only profile-lock helper live-catalog verification
+
+- Queried the eight audited helper callers directly from the connected NEXO production catalog using SELECT-only SQL.
+- All eight signatures are present, owned by `postgres`, marked `SECURITY DEFINER`, and their owner retains EXECUTE on `nexo_profile_lock_blocks_view(uuid,uuid)`.
+- The helper itself remains executable by `authenticated` and `service_role`; the production grant is therefore still pending narrow remediation. No evidence of exploitation was assessed by this catalog query.
+- This validates the owner-context predicate added to the source SQL regression and records the current grant state. No DDL, grant, migration, project setting or user data was changed.
