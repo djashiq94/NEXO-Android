@@ -350,3 +350,7 @@ The shared TalkBack heading wrapper, test and page migrations postdate the owner
 
 A full current-main APK/JVM build and Compose run are still required before these changes are marked verified. The code change adds TalkBack heading semantics only; UI text and typography are retained.
 
+
+
+Latest accessibility source workflows: Build #1998 / run `48254210605`, Compose #253 / run `48254210631`, and Compose #242 / run `48253930011` all failed before any job steps (`steps=null`). No Gradle compilation or emulator tests were executed for the heading changes. The owner-reported APK build remains valid for its reported SHA only; it does not cover subsequent UI commits.
+
