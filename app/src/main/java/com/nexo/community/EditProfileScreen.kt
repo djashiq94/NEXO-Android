@@ -287,7 +287,7 @@ private fun PhotoCropDialog(
     ) {
 
         Surface(
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(NexoRadii.extraLarge),
             color = MaterialTheme.colorScheme.surface
         ) {
 
@@ -326,7 +326,7 @@ private fun PhotoCropDialog(
                             if (isProfile) {
                                 CircleShape
                             } else {
-                                RoundedCornerShape(12.dp)
+                                RoundedCornerShape(NexoRadii.medium)
                             }
                         )
                         .onSizeChanged {
@@ -964,7 +964,7 @@ fun EditProfileScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(NexoRadii.medium))
                 )
 
             } else {
@@ -974,7 +974,7 @@ fun EditProfileScreen(
                         .fillMaxWidth()
                         .aspectRatio(16f / 9f),
                     color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(NexoRadii.medium)
                 ) {
 
                     Box(
