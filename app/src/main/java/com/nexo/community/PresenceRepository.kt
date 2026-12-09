@@ -12,7 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
@@ -26,6 +26,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
+import java.util.concurrent.atomic.AtomicBoolean
 
 @Serializable
 data class NexoPresencePayload(
@@ -141,32 +142,75 @@ object PresenceRepository {
             }
 
             val topic = "nexo:presence:$userId"
+            val retryDelaysMs = listOf(1_000L, 2_000L, 4_000L, 8_000L, 16_000L)
+            var reconnectAttempt = 0
 
-            val channel = NexoSupabase.client.channel(topic) {
-                isPrivate = true
-            }
+            while (true) {
+                val channel = NexoSupabase.client.channel(topic) {
+                    isPrivate = true
+                }
+                val everSubscribed = AtomicBoolean(false)
+                val disconnectedSignal = CompletableDeferred<Unit>()
+                val presenceFlow =
+                    channel.presenceDataFlow<NexoPresencePayload>()
 
-            val presenceFlow =
-                channel.presenceDataFlow<NexoPresencePayload>()
+                val presenceCollector = launch {
+                    presenceFlow.collect { presences ->
+                        send(
+                            presences.any { presence ->
+                                presence.userId == userId
+                            }
+                        )
+                    }
+                }
+                val statusCollector = launch {
+                    channel.status.collect { channelStatus ->
+                        val channelReady =
+                            channelStatus == RealtimeChannel.Status.SUBSCRIBED
+                        if (channelReady) everSubscribed.set(true)
 
-            val collector = launch {
-                presenceFlow.collect { presences ->
-                    send(
-                        presences.any { presence ->
-                            presence.userId == userId
+                        if (
+                            shouldRestartNexoRealtimeChannel(
+                                hasEverSubscribed = everSubscribed.get(),
+                                isCurrentlySubscribed = channelReady
+                            )
+                        ) {
+                            // A lost observer channel must not leave a stale
+                            // online indicator visible while the socket recovers.
+                            send(false)
+                            disconnectedSignal.complete(Unit)
                         }
+                    }
+                }
+
+                var shouldRetry = false
+                try {
+                    channel.subscribe(blockUntilSubscribed = true)
+                    everSubscribed.set(true)
+                    reconnectAttempt = 0
+                    disconnectedSignal.await()
+                    shouldRetry = true
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Log.w(TAG, "Presence observer channel failed; retrying.", error)
+                    send(false)
+                    shouldRetry = true
+                } finally {
+                    statusCollector.cancel()
+                    presenceCollector.cancel()
+                    removeChannelSafely(
+                        channel,
+                        "Could not remove presence viewer channel."
                     )
                 }
-            }
 
-            try {
-                channel.subscribe(blockUntilSubscribed = true)
-                awaitCancellation()
+                if (!shouldRetry) return@channelFlow
 
-            } finally {
-                collector.cancel()
-
-                removeChannelSafely(channel, "Could not remove presence viewer channel.")
+                reconnectAttempt += 1
+                val retryIndex =
+                    (reconnectAttempt - 1).coerceIn(0, retryDelaysMs.lastIndex)
+                delay(retryDelaysMs[retryIndex])
             }
         }
 
