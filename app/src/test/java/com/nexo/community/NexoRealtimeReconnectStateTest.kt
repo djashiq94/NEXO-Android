@@ -15,7 +15,6 @@ class NexoRealtimeReconnectStateTest {
         assertTrue(joined.state.hasSubscribed)
         assertFalse(joined.state.reconnectPending)
         assertFalse(joined.shouldReconcile)
-        assertFalse(joined.shouldRestartChannel)
     }
 
     @Test
@@ -28,9 +27,7 @@ class NexoRealtimeReconnectStateTest {
         val disconnected = disconnectedTransition.state
         val rejoined = disconnected.onChannelSubscriptionChanged(isSubscribed = true)
 
-        assertTrue(disconnectedTransition.shouldRestartChannel)
         assertTrue(rejoined.shouldReconcile)
-        assertFalse(rejoined.shouldRestartChannel)
         assertFalse(rejoined.state.reconnectPending)
         assertFalse(
             rejoined.state.onChannelSubscriptionChanged(isSubscribed = true).shouldReconcile
@@ -47,11 +44,31 @@ class NexoRealtimeReconnectStateTest {
 
         assertFalse(firstDisconnect.shouldReconcile)
         assertFalse(secondDisconnect.shouldReconcile)
-        assertTrue(firstDisconnect.shouldRestartChannel)
-        assertFalse(secondDisconnect.shouldRestartChannel)
         assertTrue(secondDisconnect.state.reconnectPending)
         assertTrue(
             secondDisconnect.state.onChannelSubscriptionChanged(isSubscribed = true).shouldReconcile
+        )
+    }
+
+    @Test
+    fun channelRestartRequiresAnEarlierSuccessfulSubscription() {
+        assertFalse(
+            shouldRestartNexoRealtimeChannel(
+                hasEverSubscribed = false,
+                isCurrentlySubscribed = false
+            )
+        )
+        assertTrue(
+            shouldRestartNexoRealtimeChannel(
+                hasEverSubscribed = true,
+                isCurrentlySubscribed = false
+            )
+        )
+        assertFalse(
+            shouldRestartNexoRealtimeChannel(
+                hasEverSubscribed = true,
+                isCurrentlySubscribed = true
+            )
         )
     }
 
@@ -66,6 +83,6 @@ class NexoRealtimeReconnectStateTest {
         assertFalse(state.hasSubscribed)
         assertFalse(state.reconnectPending)
         assertFalse(state.onChannelSubscriptionChanged(isSubscribed = true).shouldReconcile)
-        assertFalse(state.onChannelSubscriptionChanged(isSubscribed = false).shouldRestartChannel)
+        assertFalse(state.onChannelSubscriptionChanged(isSubscribed = false).shouldReconcile)
     }
 }
