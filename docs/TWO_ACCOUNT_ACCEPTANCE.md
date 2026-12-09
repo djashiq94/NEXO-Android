@@ -92,6 +92,8 @@ Use Account A on Device 1 and Account B on Device 2.
 - [ ] Unblock B and verify behavior returns according to the current relationship/privacy settings.
 - [ ] Restrict B from A. Verify the expected limited interaction behavior while keeping the restriction distinct from blocking; remove the restriction afterward.
 - [ ] Confirm no hidden/private profile media URL can be used to bypass the same privacy rules.
+- [ ] With B viewing A's online status in Home, Chat or Profile, interrupt and restore B's network; verify B receives A's current presence without reopening the screen.
+- [ ] With A online in the foreground, interrupt and restore A's network; verify A re-publishes presence and B sees the online state recover without reopening the screen. Then background A or sign it out and verify presence stops.
 
 ## 5. Direct and group messaging
 
