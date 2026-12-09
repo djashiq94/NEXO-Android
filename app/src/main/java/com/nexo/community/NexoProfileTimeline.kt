@@ -72,14 +72,19 @@ fun NexoProfileTimeline(
         }
 
         try {
-            val offset = if (refresh) 0 else posts.size
+            val offset = if (refresh) 0 else nextPageOffset
             val result = loadMemberPostsPage(memberUserId, 20, offset)
             pinnedPostId = loadPinnedPost(memberUserId).getOrNull()
 
             if (result.success) {
-                val page = result.posts.map { it.copy(isPinned = it.postId == pinnedPostId) }
-                posts = if (refresh) page else (posts + page).distinctBy { it.postId }
-                hasMore = page.size == 20
+                val serverPage = result.posts
+                val page = serverPage.map { it.copy(isPinned = it.postId == pinnedPostId) }
+                posts = appendUniqueNexoProfilePosts(
+                    existing = if (refresh) emptyList() else posts,
+                    incoming = page
+                )
+                nextPageOffset = advanceNexoProfileTimelineOffset(offset, serverPage.size)
+                hasMore = serverPage.size == 20
                 if (refresh) loadErrorMessage = null else loadMoreError = null
             } else {
                 val message = result.error ?: "Posts could not be loaded."
