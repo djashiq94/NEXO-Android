@@ -3682,3 +3682,20 @@ This is owner-provided terminal evidence; the connected assistant session did no
   bash ci/build-apk-codespaces.sh
   ```
 - No backend, database, dependency, migration, production-data or provider change was made.
+
+
+## 9 December 2026 — Owner-reported APK build success after the shared-field compile correction
+
+- The owner confirmed that the Codespaces APK build completed successfully after the `KeyboardOptions` and `KeyboardActions` imports were corrected in `NexoDesignSystem.kt` (source fix `f97af7323631461a88fc2c9725216fa2d82c51db`).
+- This supersedes the earlier owner log entry that showed the attempt stopping at the incorrect import. The owner did not include the exact commit SHA used by the successful run, generated app version, test counts, artifact inventory, signing-certificate result or publisher read-back; those details are not inferred.
+- At the start of this continuation, the latest inspected `main` head was `cbe9b5289a5e54e7d0e59f642afadb329ed2f0db`. The two source commits recorded in the next section were created after this build confirmation and are not covered by it.
+- Compose emulator execution, non-production live SQL/social integration, migration-history provenance, two-device/video/push acceptance and Crashlytics dashboard delivery remain open. No backend or production change was part of the owner-reported build.
+
+## 9 December 2026 — Centralize remaining Story display typography
+
+- Added `NexoTypographyTokens` to `NexoDesignSystem.kt` with named `storyAvatarInitials` and `storyTextCaption` styles. The tokens retain the previous 38sp Bold and 25sp SemiBold treatments.
+- Migrated the two corresponding `StoriesComponents.kt` Text call sites to the shared tokens and removed the now-unused `androidx.compose.ui.unit.sp` import from that screen. A current-source read-back confirms there are no remaining `fontSize =` assignments in `StoriesComponents.kt`; the raw size declarations now live in the shared design-system token file.
+- Commits: shared token `14cc5f2294122287e100ed9cc032b8f42c62a5c2`; Story usage migration `6ffb1b19ec7335e3a979320366229e552f10a6cd`.
+- This is a presentation-only centralization: displayed sizes, weights, color, alignment and story content are unchanged. No dependencies, app state, navigation, backend, schema, RLS, Storage or production data changed.
+- **Verification boundary:** the owner-reported APK build predates these two commits. The current source has been read back from `main`, but no Gradle build, JVM test or Compose execution is claimed for this typography change. Rebuild/test current `main` before treating it as verified.
+
