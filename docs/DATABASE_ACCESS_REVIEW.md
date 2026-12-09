@@ -175,3 +175,7 @@ A fresh read-only query against the connected production catalog returned all ei
 ### Exact helper ACL semantics in the source guard
 
 A final static-test review tightened `ci/test_security_invariants_structure.py` again: it now matches the complete SQL privilege expression, specifically requiring `authenticated` and `anon` to be denied helper EXECUTE while `service_role` retains it. Checking only that the three role names appeared somewhere in the block could allow an accidental role/negation swap to pass. Commit: `a57d956f250d9100215a494caa5e5f01d2153f68`. This is a source-only guard improvement and still requires a current-main Codespaces run; no production grant was changed.
+
+### Exact live helper ACL snapshot
+
+A direct `pg_proc`/ACL read of `public.nexo_profile_lock_blocks_view(uuid,uuid)` returned owner `postgres`, `prosecdef = true`, `proconfig = {search_path=""}`, and ACL `{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}`. Effective privilege checks returned `anon=false`, `authenticated=true`, `service_role=true`. This confirms the focused RPC exposure is authenticated-only (not anon/PUBLIC); the planned authenticated revoke is still pending migration reconciliation and isolated acceptance. SELECT-only; no ACL changes.
