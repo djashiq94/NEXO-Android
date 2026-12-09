@@ -87,7 +87,7 @@ fun ChannelsScreen(
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Broadcast channels", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                NexoHeadingText("Broadcast channels", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text(
                     "Follow public channels for updates from their publishers.",
                     style = MaterialTheme.typography.bodySmall,
