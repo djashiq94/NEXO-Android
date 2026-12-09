@@ -470,23 +470,42 @@ fun launchNexoRealtimeKitMeeting(
     }.onFailure { error ->
         CallDiagnostics.record("android_network_observer_registration_failed", "Network changes will not be observed during this call.", error)
     }.isSuccess
-    val meetingInfo = RtkMeetingInfo(
-        authToken = authToken,
-        // Pin the Cloudflare RealtimeKit endpoint explicitly. Core 2.x uses
-        // realtime.cloudflare.com; the legacy dyte.io domain is no longer valid.
-        baseDomain = "realtime.cloudflare.com",
-        enableAudio = true,
-        enableVideo = callType == "video"
-    )
-    val uiKitInfo = RealtimeKitUIInfo(
-        activity = activity,
-        rtkMeetingInfo = meetingInfo
-    )
+    val networkCallbackActive = AtomicBoolean(networkCallbackRegistered)
+    fun unregisterNetworkCallbackSafely() {
+        if (!networkCallbackActive.compareAndSet(true, false)) return
+        runCatching {
+            connectivityManager?.unregisterNetworkCallback(networkCallback)
+        }.onFailure { error ->
+            CallDiagnostics.record(
+                "android_network_observer_unregister_failed",
+                "Network callback cleanup failed.",
+                error
+            )
+        }
+    }
+
     val uiKit = try {
+        val meetingInfo = RtkMeetingInfo(
+            authToken = authToken,
+            // Pin the Cloudflare RealtimeKit endpoint explicitly. Core 2.x uses
+            // realtime.cloudflare.com; the legacy dyte.io domain is no longer valid.
+            baseDomain = "realtime.cloudflare.com",
+            enableAudio = true,
+            enableVideo = callType == "video"
+        )
+        val uiKitInfo = RealtimeKitUIInfo(
+            activity = activity,
+            rtkMeetingInfo = meetingInfo
+        )
         RealtimeKitUIBuilder.build(uiKitInfo)
     } catch (error: Exception) {
+        unregisterNetworkCallbackSafely()
         Log.e("NEXO_CALL", "RealtimeKit UI construction failed.")
-        CallDiagnostics.record("meeting_ui_build_failed", "RealtimeKit UI builder threw an exception.", error)
+        CallDiagnostics.record(
+            "meeting_ui_build_failed",
+            "RealtimeKit UI builder threw an exception.",
+            error
+        )
         throw error
     }
     // Enable the SDK's documented diagnostic output before initialization.
@@ -637,13 +656,7 @@ fun launchNexoRealtimeKitMeeting(
     val finishGate = NexoCallFinishGate {
         initializationFinished.set(true)
         initializationTimeoutRef.get()?.let(initializationHandler::removeCallbacks)
-        if (networkCallbackRegistered) {
-            runCatching {
-                connectivityManager?.unregisterNetworkCallback(networkCallback)
-            }.onFailure { error ->
-                CallDiagnostics.record("android_network_observer_unregister_failed", "Network callback cleanup failed.", error)
-            }
-        }
+        unregisterNetworkCallbackSafely()
         CallDiagnostics.record("call_local_cleanup_completed")
         runCatching { onCallEnded() }.onFailure { error ->
             CallDiagnostics.record("call_end_callback_failed", "Call end callback failed.", error)
