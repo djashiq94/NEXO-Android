@@ -548,6 +548,63 @@ class NexoDesignSystemUiTest {
 
 
     @Test
+    fun sharedActionButtonsMeetFortyEightDpMinimumTouchTargets() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                androidx.compose.foundation.layout.Column {
+                    NexoPrimaryButton(
+                        text = "Primary touch target",
+                        onClick = {},
+                        modifier = Modifier.testTag("primary-touch-target")
+                    )
+                    NexoOutlinedActionButton(
+                        text = "Outlined touch target",
+                        onClick = {},
+                        modifier = Modifier.testTag("outlined-touch-target")
+                    )
+                    NexoOutlinedButton(
+                        onClick = {},
+                        modifier = Modifier.testTag("custom-outlined-touch-target")
+                    ) {
+                        androidx.compose.material3.Text("Custom outlined")
+                    }
+                    NexoTextButton(
+                        onClick = {},
+                        modifier = Modifier.testTag("text-touch-target")
+                    ) {
+                        androidx.compose.material3.Text("Text action")
+                    }
+                    NexoTextActionButton(
+                        text = "Inline text action",
+                        onClick = {},
+                        modifier = Modifier.testTag("inline-text-touch-target")
+                    )
+                    NexoIconActionButton(
+                        image = Icons.Default.Edit,
+                        contentDescription = "Edit member",
+                        onClick = {},
+                        modifier = Modifier.testTag("icon-touch-target")
+                    )
+                }
+            }
+        }
+
+        listOf(
+            "primary-touch-target",
+            "outlined-touch-target",
+            "custom-outlined-touch-target",
+            "text-touch-target",
+            "inline-text-touch-target",
+            "icon-touch-target"
+        ).forEach { tag ->
+            composeRule.onNodeWithTag(tag).assertHeightIsAtLeast(48.dp)
+        }
+        composeRule.onNodeWithTag("icon-touch-target")
+            .assertWidthIsAtLeast(48.dp)
+    }
+
+
+    @Test
     fun sharedSurfaceCardRendersItsContent() {
         composeRule.setContent {
             NexoTheme(darkMode = true) {
