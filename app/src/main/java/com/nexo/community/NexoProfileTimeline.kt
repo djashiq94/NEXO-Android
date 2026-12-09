@@ -50,6 +50,7 @@ fun NexoProfileTimeline(
     val currentUserId = remember { currentUserIdProvider() }
 
     var posts by remember(memberUserId) { mutableStateOf(emptyList<NexoPost>()) }
+    var nextPageOffset by remember(memberUserId) { mutableStateOf(0) }
     var pinnedPostId by remember(memberUserId) { mutableStateOf<String?>(null) }
     var isLoading by remember(memberUserId) { mutableStateOf(false) }
     var isLoadingMore by remember(memberUserId) { mutableStateOf(false) }
