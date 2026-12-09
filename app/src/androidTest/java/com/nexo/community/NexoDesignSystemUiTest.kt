@@ -727,6 +727,22 @@ class NexoDesignSystemUiTest {
     }
 
     @Test
+    fun pageHeadingTextExposesHeadingSemantics() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoHeadingText(
+                    text = "Accessible page heading",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Accessible page heading")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Heading, Unit))
+    }
+
+    @Test
     fun sectionHeaderTitleExposesHeadingSemantics() {
         composeRule.setContent {
             NexoTheme(darkMode = false) {
