@@ -523,6 +523,31 @@ class NexoDesignSystemUiTest {
 
 
     @Test
+    fun sharedAlertDialogRendersContentAndKeepsConfirmAction() {
+        var confirmed = false
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoAlertDialog(
+                    onDismissRequest = {},
+                    title = { androidx.compose.material3.Text("NEXO shared dialog") },
+                    text = { androidx.compose.material3.Text("Dialog content remains visible.") },
+                    confirmButton = {
+                        NexoTextButton(onClick = { confirmed = true }) {
+                            androidx.compose.material3.Text("Confirm dialog")
+                        }
+                    }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("NEXO shared dialog").assertIsDisplayed()
+        composeRule.onNodeWithText("Dialog content remains visible.").assertIsDisplayed()
+        composeRule.onNodeWithText("Confirm dialog").performClick()
+        composeRule.runOnIdle { assertTrue(confirmed) }
+    }
+
+
+    @Test
     fun sharedSurfaceCardRendersItsContent() {
         composeRule.setContent {
             NexoTheme(darkMode = true) {
