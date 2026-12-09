@@ -200,3 +200,11 @@ This repeated evidence confirms that these five failures are upstream of the rep
 - Android Build #2009 / run `48261789253`, job `148157223862`, and Compose #264 / run `48261788868`, job `148157222463`, both completed as failures before the first workflow step.
 - Each job summary returned `steps=null`; independent step lookups returned empty arrays. No checkout, SDK install, Kotlin compilation, JVM/JUnit execution, emulator boot or APK assembly occurred.
 - These are hosted-runner startup failures and provide no verdict on the source changes. The owner's successful Codespaces build reported immediately before this batch predates the five source commits listed in the execution log.
+
+
+## 9 December 2026 — Build #2012 / Compose #267 runner allocation check
+
+- Triggering source commit: `9b59879dd1263c500559cc40f739d74ef5b49f4e` (outgoing Chat metadata contrast follow-up and expanded JVM assertions).
+- Android Build #2012 / run `48262030726`, job `148158038610`, and Compose #267 / run `48262030674`, job `148158039001`, both failed before the first workflow step.
+- Job summaries returned `steps=null`; separate step lookups returned empty arrays. No source checkout, SDK setup, Kotlin compilation, JVM/JUnit test, emulator or APK task executed.
+- This remains the same hosted-runner allocation/startup blocker and provides no source pass/fail result.
