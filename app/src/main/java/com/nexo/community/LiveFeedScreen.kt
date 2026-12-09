@@ -370,7 +370,7 @@ fun LiveFeedScreen(
                 Column(Modifier.padding(NexoSpacing.md)) {
                     Text("Create post", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(NexoSpacing.xs))
-                    OutlinedTextField(
+                    NexoOutlinedTextField(
                         value = draft,
                         onValueChange = {
                             draft = it.take(5000)
@@ -1619,7 +1619,7 @@ fun LivePostCard(
             title = { Text("Share to your story") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)) {
-                    OutlinedTextField(
+                    NexoOutlinedTextField(
                         value = storyShareCaption,
                         onValueChange = { storyShareCaption = it.take(1000) },
                         modifier = Modifier.fillMaxWidth(),
@@ -1715,7 +1715,7 @@ fun LivePostCard(
             title = { Text("Share to your feed") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
+                    NexoOutlinedTextField(
                         value = repostComment,
                         onValueChange = { repostComment = it.take(5000) },
                         modifier = Modifier.fillMaxWidth(),
@@ -1871,7 +1871,7 @@ fun LivePostCard(
             title = { Text("Edit post") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
+                    NexoOutlinedTextField(
                         value = editDraft,
                         onValueChange = { editDraft = it.take(5000) },
                         modifier = Modifier.fillMaxWidth(),
@@ -2046,7 +2046,7 @@ fun LivePostCard(
                                         }
                                     }
                                     if (editingCommentId == comment.commentId) {
-                                        OutlinedTextField(
+                                        NexoOutlinedTextField(
                                             value = editingCommentDraft,
                                             onValueChange = { editingCommentDraft = it.take(2000) },
                                             modifier = Modifier.fillMaxWidth(),
@@ -2272,7 +2272,7 @@ fun LivePostCard(
                             Text("Preparing attachment…", style = MaterialTheme.typography.labelSmall)
                         }
                     }
-                    OutlinedTextField(
+                    NexoOutlinedTextField(
                         value = commentDraft,
                         onValueChange = { commentDraft = it.take(2000) },
                         modifier = Modifier.fillMaxWidth(),
