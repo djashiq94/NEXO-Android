@@ -436,6 +436,7 @@ This roadmap is the approved sequence for Phase 5. Existing source work is not r
 - [x] Execute the 24 pure Deno Edge Function/security guard tests on current `main`. Pinned Deno 2.9.8 ran all four suites: 24 passed, 0 failed. Live Supabase integration suites remain separately gated.
 - [ ] Execute SQL security invariants and live security/social integration suites on a dedicated non-production project with explicitly approved test accounts. Do not use the connected production NEXO project.
 - [x] Record exact source SHA, build output and test counts in `docs/CODESPACES_BUILD.md` and `EXECUTION_LOG.md`.
+- [x] Owner-confirmed latest Codespaces release script success on `7eeb37ddd577bc4c657d61c17b0fc3da23652412`; detailed APK version/hash/test totals were not supplied.
 - [x] Current-main Deno/JVM/Gradle compile and debug APK assembly gates passed for the reported source SHA. Remaining Compose/emulator and live backend/device checks are tracked independently below.
 
 **Sprint 0.2 — Supabase migration reconciliation**
@@ -444,7 +445,7 @@ This roadmap is the approved sequence for Phase 5. Existing source work is not r
 - [ ] Recover the live-only call-lifecycle migration from a trusted deployment backup/CLI artifact, or prove its complete object and side-effect footprint before safely baselining it. GitHub history for the expected SQL path is empty; later routine matches alone do not prove full supersession.
 - [ ] Determine the status/history of tracked posts_foundation without blindly replaying it.
 - [ ] Reconcile the 76 mapped version-drift entries using the supported CLI workflow.
-- [ ] Run the static migration CSV/inventory guard on current main. It checks report/file consistency only; it does not prove live deployment history.
+- [x] Run the static migration CSV/inventory guard on current main. Owner-confirmed Codespaces builder success on `7eeb37ddd577bc4c657d61c17b0fc3da23652412` means the 12-test Python guard and the live 113-file CSV inventory check completed in the release script; this validates repository/report consistency only, not live deployment history.
 - [ ] Resolve the pending tracked friend-request/group-invitation push migration. Live trigger definitions show friend-request creation and group invitations already enqueue through separate enabled legacy push-only triggers, but use old `sender_id`/`invited_by` payload fields; friend-request acceptance also enqueues with legacy route metadata. The tracked migration now unifies enqueueing in the central inbox trigger functions and explicitly drops the two legacy push-only triggers. A read-only catalog check confirmed a unique `(recipient_id, device_id, notification_type, payload.event_id)` queue index and PostgreSQL's alphabetical trigger order, which previously prevented duplicate queue rows. The two legacy push-only trigger functions are SECURITY DEFINER but EXECUTE is revoked from authenticated, anon and PUBLIC; removing their triggers does not leave a direct RPC path. No migration is applied until history reconciliation and isolated push tests pass.
 - [ ] Rebuild a reproducible local migration baseline and verify replay.
 - [x] Run database advisors and initial read-only RLS/table-grant invariants; record outstanding warnings.

@@ -378,3 +378,9 @@ The owner confirmed a successful Codespaces build after the shared Chat contrast
 ### Static migration report validation added after that build report
 
 The repository now includes ci/migration_reconciliation_guard.py and ci/test_migration_reconciliation_guard.py. They validate the checked-in CSV against the local SQL filename inventory and verify its exact-match flags. Both the Codespaces build script and Android Actions workflow invoke them. The owner-reported build predates this guard, so the next current-main Codespaces run must execute it. The guard does not query Supabase or reconcile historical deployment state.
+
+## 9 December 2026 — Owner-confirmed build with migration inventory guard
+
+The owner confirmed that `bash ci/build-apk-codespaces.sh` completed successfully after pulling main commit `7eeb37ddd577bc4c657d61c17b0fc3da23652412`. That script runs the new 12-test Python migration-report guard and checks the complete 113-file repository inventory before running the Deno/JVM/Gradle/APK pipeline. This is owner-reported script success for the named source commit; the message did not include APK version, hashes, JVM/Deno totals or manifest readback. Do not infer those details.
+
+A subsequent integration-target hardening commit rejects non-standard HTTPS ports on otherwise matching Supabase project URLs. It postdates this successful build and needs another current-main Codespaces run.

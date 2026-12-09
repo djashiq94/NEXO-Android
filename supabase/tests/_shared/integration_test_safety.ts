@@ -27,6 +27,8 @@ export function isSafeNexoIntegrationTestTarget(
   try {
     const url = new URL(urlValue);
     if (url.protocol !== "https:") return false;
+    // Supabase project URLs use the standard HTTPS origin; reject custom ports.
+    if (url.port) return false;
     if (url.username || url.password) return false;
     if (url.search || url.hash) return false;
     if (url.pathname !== "/" && url.pathname !== "") return false;

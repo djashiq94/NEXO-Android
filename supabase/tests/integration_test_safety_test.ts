@@ -23,7 +23,7 @@ Deno.test("live integration tests are disabled without explicit mutation approva
   assert(!isSafeNexoIntegrationTestTarget({ ...safeTarget, allowMutations: "false" }), "A false approval value was accepted.");
 });
 
-Deno.test("the connected connected live project is always rejected", () => {
+Deno.test("the connected live project is always rejected", () => {
   assert(
     !isSafeNexoIntegrationTestTarget({
       url: `https://${NEXO_CONNECTED_LIVE_PROJECT_REF}.supabase.co`,
@@ -48,6 +48,16 @@ Deno.test("custom domains, insecure URLs and URL paths are rejected", () => {
   assert(!isSafeNexoIntegrationTestTarget({ ...safeTarget, url: "https://db.example.com" }), "A custom domain was accepted.");
   assert(!isSafeNexoIntegrationTestTarget({ ...safeTarget, url: `http://${nonProductionRef}.supabase.co` }), "An HTTP URL was accepted.");
   assert(!isSafeNexoIntegrationTestTarget({ ...safeTarget, url: `https://${nonProductionRef}.supabase.co/rest/v1` }), "A URL with a path was accepted.");
+});
+
+Deno.test("non-standard ports are rejected even when the project host matches", () => {
+  assert(
+    !isSafeNexoIntegrationTestTarget({
+      ...safeTarget,
+      url: `https://${nonProductionRef}.supabase.co:8443`,
+    }),
+    "A Supabase project URL with a non-standard port was accepted.",
+  );
 });
 
 Deno.test("malformed project refs and credential-bearing URLs are rejected", () => {

@@ -3923,3 +3923,19 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Next verification: pull latest main and run bash ci/build-apk-codespaces.sh. This executes the new repository-backed Python tests and static guard before the Android build. Keep all Milestone 0 migration/live-backend gates open until their own evidence is available.
 
 No production data, Supabase project, migration file, migration ledger row, RPC, trigger, cron job, RLS policy, Edge Function deployment, provider configuration or paid service was changed.
+
+## 9 December 2026 — Owner-confirmed build and integration target-origin hardening
+
+### Migration inventory guard verification
+
+- The owner confirmed a successful `bash ci/build-apk-codespaces.sh` run after pulling latest `main` at `7eeb37ddd577bc4c657d61c17b0fc3da23652412`.
+- The release script executes the new 12-test Python migration reconciliation guard and its repository-backed CSV/file inventory check before the Android build. The owner-reported successful script exit is therefore recorded as passing those checks on this commit.
+- The confirmation did not include APK version, artifact hashes, JVM/Deno totals, signature output or update-manifest readback. Do not infer those missing values. The latest fully traceable build details remain the older record in `docs/CODESPACES_BUILD.md`.
+
+### Non-production integration target origin
+
+- Hardened `isSafeNexoIntegrationTestTarget` to reject non-standard URL ports, even when the HTTPS hostname matches the explicitly supplied 20-character project ref. Default HTTPS origin remains accepted; query/hash/path and credential rejection remain unchanged.
+- Added a Deno regression asserting `https://<matching-project-ref>.supabase.co:8443` is not authorized for destructive integration tests, and corrected a duplicated word in the existing live-project rejection test name.
+- No third-party dependency, Supabase credential, project setting or production object changed. The new Deno regression is source-present but has not yet been executed; run the full Codespaces build script on the resulting commit.
+
+Compose/emulator, isolated live Supabase integration, migration-history reconciliation and physical-device acceptance remain open.
