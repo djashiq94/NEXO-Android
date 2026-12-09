@@ -3792,3 +3792,22 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Build #1975 / run `48253172329` and Compose #230 / run `48253172388` both failed before their first steps; independent job inspection returned `steps=null`. Neither workflow executed Gradle or Android instrumentation.
 - **Verification boundary:** test source only; runtime theme/surface visual review remains open until the Compose suite and emulator/device checks can run.
 
+
+
+## 9 December 2026 — Standard corner-radius token migration
+
+- Replaced **35 exact standard radius literals** with existing `NexoRadii` tokens, without changing their numeric values:
+  - Chat `89c603eaa01b85dfb978912522e2ecd9725f1411`: 10 (8dp × 3, 12dp × 7).
+  - Video player `88985d1411983fa8f993e7224506d221d30eec3f`: 4 (12dp).
+  - Contact QR `d1892d210d33da784bf770f98de62e9e38dad8c1`: 2 (12dp, 16dp).
+  - Stories `7a2a3141da9ac1acc124916fe74272a6b7f97315`: 4 (12dp × 3, 16dp).
+  - Edit Profile `75e82fc6dea1ca1a2c981d8ba077281a3a41293e`: 4 (12dp × 3, 20dp).
+  - Featured Profile `20270e2f30249ddbe065f494f55e95465868ca54`: 3 (8dp × 2, 12dp).
+  - Profile `2f55f4695190e94d4d4a551fc92f36f1e1ef41b9`: 1 (12dp).
+  - Home feed `3480c98bfce5cc77e0b0bdbb5e8108cfec06af68`: 4 (8dp × 3, 12dp).
+  - Discover `9ca2ee0bdc78b7623075a28aeaf2365ca94085bd`: 1 (12dp).
+  - Profile Albums `bf845c5330d40aca7a5163fe76c2127c20b0ce40`: 2 (12dp, 16dp).
+- Read-back of all ten current source files confirms 35 token uses and zero remaining exact `RoundedCornerShape(8.dp|12.dp|16.dp|20.dp)` literals. The values are unchanged; bespoke 10/14/15/18dp radii, media zero-radius shapes and asymmetric chat bubble corners were deliberately retained.
+- No layout size, color, elevation, clipping order, click behavior, app state, dependency or backend behavior changed.
+- **Verification boundary:** source read-back only; current-main Gradle/JVM/APK and Compose tests still need to run.
+
