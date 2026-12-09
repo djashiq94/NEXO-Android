@@ -85,4 +85,52 @@ class NexoAccessibilityContrastTest {
             contrastRatio(NexoColors.BrandBlueDark, NexoColors.DarkSurface) >= 4.5
         )
     }
+
+    @Test
+    fun messageActionTealMeetsNormalTextContrastWithWhiteLabels() {
+        assertTrue(
+            "White Message labels must remain readable on the action teal.",
+            contrastRatio(Color.White, NexoColors.TealAction) >= 4.5
+        )
+    }
+
+    @Test
+    fun outgoingChatBubblePalettesMeetWhiteBodyTextContrast() {
+        val outgoingBubbleColors = listOf(
+            NexoColors.ChatOutgoingDefault,
+            NexoColors.ChatOutgoingOcean,
+            NexoColors.ChatOutgoingForest,
+            NexoColors.ChatOutgoingSunset,
+            NexoColors.ChatOutgoingLavender,
+            NexoColors.ChatOutgoingMidnight
+        )
+
+        outgoingBubbleColors.forEach { background ->
+            val ratio = contrastRatio(Color.White, background)
+            assertTrue(
+                "Outgoing chat text contrast was $ratio on $background; expected at least 4.5:1.",
+                ratio >= 4.5
+            )
+        }
+    }
+
+    @Test
+    fun chatReadReceiptMeetsNormalTextContrastAcrossOutgoingBubblePalettes() {
+        val outgoingBubbleColors = listOf(
+            NexoColors.ChatOutgoingDefault,
+            NexoColors.ChatOutgoingOcean,
+            NexoColors.ChatOutgoingForest,
+            NexoColors.ChatOutgoingSunset,
+            NexoColors.ChatOutgoingLavender,
+            NexoColors.ChatOutgoingMidnight
+        )
+
+        outgoingBubbleColors.forEach { background ->
+            val ratio = contrastRatio(NexoColors.ChatReadReceipt, background)
+            assertTrue(
+                "Read-receipt contrast was $ratio on $background; expected at least 4.5:1.",
+                ratio >= 4.5
+            )
+        }
+    }
 }
