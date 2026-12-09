@@ -171,3 +171,7 @@ Source commits: SQL owner assertion `d94dee2cbab026339f4ce98029b468326c621990`; 
 ### Live catalog verification of the eight owner-context callers
 
 A fresh read-only query against the connected production catalog returned all eight expected signatures. Every row reports `function_owner = postgres`, `security_definer = true`, and `owner_can_execute_helper = true`. The helper privilege check reports `authenticated_can_execute_helper = true` and `service_role_can_execute_helper = true` for all eight rows (these two values describe the helper ACL, repeated per caller). This directly confirms the owner-context assumption used by the forward SQL invariant while also confirming that the client-facing grant has not yet been removed. The query was SELECT-only; no grant or other production state was changed.
+
+### Exact helper ACL semantics in the source guard
+
+A final static-test review tightened `ci/test_security_invariants_structure.py` again: it now matches the complete SQL privilege expression, specifically requiring `authenticated` and `anon` to be denied helper EXECUTE while `service_role` retains it. Checking only that the three role names appeared somewhere in the block could allow an accidental role/negation swap to pass. Commit: `a57d956f250d9100215a494caa5e5f01d2153f68`. This is a source-only guard improvement and still requires a current-main Codespaces run; no production grant was changed.
