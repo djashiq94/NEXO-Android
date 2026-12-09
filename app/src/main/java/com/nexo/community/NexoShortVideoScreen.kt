@@ -899,7 +899,7 @@ fun NexoProfileReelsSection(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text(
+        NexoHeadingText(
             if (isOwnProfile) "Your Reels" else "Reels",
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold
