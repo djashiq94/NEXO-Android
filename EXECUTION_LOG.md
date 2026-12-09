@@ -4069,3 +4069,12 @@ Compose/emulator, isolated live Supabase integration, migration-history reconcil
 - The owner reported a successful Codespaces build during this session without identifying the exact checked-out SHA or test totals. The current source changes were made after that report, so they must be verified by a fresh current-main run.
 - No database, migration, Supabase function, RLS/grant, Storage, production configuration or user data was changed.
 
+
+
+## 9 December 2026 — Hosted runner result for heading migration
+
+- Android Build #2026 / run `48283833508` and Compose #278 / run `48283833506` were triggered by the heading-migration source updates.
+- Queried both workflow job records and their independent job-step endpoints: Android job `148233120443` and Compose job `148233120210` each returned an empty step list. No checkout, Gradle/JVM task, Android-test Kotlin compilation, emulator boot or Compose test body ran.
+- This is a runner-before-step failure and is not evidence of a source build or test failure. The owner-reported successful Codespaces build was received earlier in the work session without an exact checked-out SHA; these later screen commits therefore still require a fresh current-main Codespaces build and Android-test compilation.
+- No workflow configuration, runner label, paid Actions setting or application behavior was changed to work around the external runner condition.
+
