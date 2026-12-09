@@ -228,7 +228,7 @@ fun ContactQrActions(
 
     NexoSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp)
+        shape = RoundedCornerShape(NexoRadii.large)
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -269,7 +269,7 @@ fun ContactQrActions(
                 label = { Text("Paste a NEXO contact code") },
                 placeholder = { Text("NEXO_CONTACT_V1:…") },
                 singleLine = true,
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(NexoRadii.medium)
             )
             NexoOutlinedActionButton(
                 text = if (resolvingCode) "Finding member…" else "Find by contact code",
