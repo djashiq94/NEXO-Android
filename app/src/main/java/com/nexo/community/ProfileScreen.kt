@@ -256,7 +256,7 @@ fun ProfileScreen(
                         .padding(horizontal = 18.dp)
                 ) {
                     Spacer(Modifier.height(10.dp))
-                    Text(
+                    NexoHeadingText(
                         fullName,
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.ExtraBold
