@@ -239,7 +239,7 @@ fun PrivacySettingsScreen(
         } else {
             val current = privacy!!
 
-            Text(
+            NexoHeadingText(
                 text = "Discovery",
                 style = MaterialTheme.typography.titleLarge
             )
@@ -273,7 +273,7 @@ fun PrivacySettingsScreen(
 
             Spacer(modifier = Modifier.height(NexoSpacing.lg))
 
-            Text(
+            NexoHeadingText(
                 text = "Profile Privacy",
                 style = MaterialTheme.typography.titleLarge
             )
@@ -414,7 +414,7 @@ fun PrivacySettingsScreen(
 
             Spacer(modifier = Modifier.height(NexoSpacing.lg))
 
-            Text(
+            NexoHeadingText(
                 text = "Activity Privacy",
                 style = MaterialTheme.typography.titleLarge
             )
@@ -451,7 +451,7 @@ fun PrivacySettingsScreen(
 
             Spacer(modifier = Modifier.height(NexoSpacing.lg))
 
-            Text(
+            NexoHeadingText(
                 text = "Friend & Follow Permissions",
                 style = MaterialTheme.typography.titleLarge
             )
@@ -490,7 +490,7 @@ fun PrivacySettingsScreen(
             Spacer(modifier = Modifier.height(NexoSpacing.lg))
 
             Spacer(modifier = Modifier.height(NexoSpacing.lg))
-            Text(text = "Restricted Members", style = MaterialTheme.typography.titleLarge)
+            NexoHeadingText(text = "Restricted Members", style = MaterialTheme.typography.titleLarge)
             Text(
                 text = "Restricting someone does not remove your friendship or follow relationship.",
                 style = MaterialTheme.typography.bodyMedium,
@@ -546,7 +546,7 @@ fun PrivacySettingsScreen(
                 }
             }
 
-            Text(
+            NexoHeadingText(
                 text = "Blocked Members",
                 style = MaterialTheme.typography.titleLarge
             )
