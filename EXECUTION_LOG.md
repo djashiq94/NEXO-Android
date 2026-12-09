@@ -3838,3 +3838,12 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Build #1999 / run `48254706309` and Compose #254 / run `48254706156` both failed before the first job step; independent job read-back returned `steps=null`. The new test was not compiled or executed.
 - **Verification boundary:** source regression only. Actual Android keyboard/IME behavior, Activity/orientation focus restoration and TalkBack device traversal remain open.
 
+
+
+### Shared text-field IME action regression
+
+- Added `sharedOutlinedTextFieldForwardsDoneImeAction` to the design-system Compose suite. The test supplies `KeyboardOptions(imeAction = ImeAction.Done)` and `KeyboardActions(onDone = ...)` through `NexoOutlinedTextField`, invokes the Compose IME action on the field and asserts the callback ran.
+- Test commit: `494cd0b58028ae85a6b0be54f7bff0a4834301b6`.
+- Build #2000 / run `48255110579` failed before the first job step; job read-back returned `steps=null`. No source checkout or Gradle compilation was executed, and no Compose workflow was returned for this test-only commit.
+- **Verification boundary:** source test only; keyboard/IME runtime behavior remains pending a working build/emulator run.
+
