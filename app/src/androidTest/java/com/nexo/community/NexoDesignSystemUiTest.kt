@@ -499,6 +499,23 @@ class NexoDesignSystemUiTest {
     }
 
     @Test
+    fun headlineAndLabelRolesUseApprovedNexoTypeScale() {
+        var headlineSmallSize = 0f
+        var labelMediumSize = 0f
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                headlineSmallSize = MaterialTheme.typography.headlineSmall.fontSize.value
+                labelMediumSize = MaterialTheme.typography.labelMedium.fontSize.value
+            }
+        }
+
+        composeRule.runOnIdle {
+            assertEquals(20f, headlineSmallSize, 0.01f)
+            assertEquals(12f, labelMediumSize, 0.01f)
+        }
+    }
+
+    @Test
     fun sharedOutlinedTextFieldUsesThemeAcceptsInputAndKeepsTrailingAction() {
         lateinit var enteredValue: androidx.compose.runtime.MutableState<String>
         var trailingActionCount = 0
