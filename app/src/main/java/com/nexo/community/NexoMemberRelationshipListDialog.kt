@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -58,7 +57,7 @@ internal fun NexoMemberRelationshipListDialog(
         title = { Text("$memberName's $relationshipLabel") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
-                OutlinedTextField(
+                NexoOutlinedTextField(
                     value = searchQuery,
                     onValueChange = onSearchQueryChange,
                     modifier = Modifier.fillMaxWidth().testTag("member-relationship-search"),
