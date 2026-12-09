@@ -29,13 +29,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.jan.supabase.realtime.PostgresAction
+import io.github.jan.supabase.realtime.RealtimeChannel
 import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.realtime
 import io.github.jan.supabase.postgrest.query.filter.FilterOperator
 import io.github.jan.supabase.realtime.postgresChangeFlow
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 @Composable
 fun MessagesScreen(
@@ -246,50 +249,94 @@ fun MessagesScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
-        val userId = MessagingRepository.currentUserId()
-            ?: return@LaunchedEffect
-        val inboxChannel = NexoSupabase.client.channel(
-            "nexo:inbox-updates:$userId"
-        )
-        val newMessages = inboxChannel.postgresChangeFlow<PostgresAction.Insert>(
-            schema = "public"
-        ) {
-            table = "messages"
-        }
-        val membershipUpdates = inboxChannel.postgresChangeFlow<PostgresAction.Update>(
-            schema = "public"
-        ) {
-            table = "conversation_members"
-            filter("user_id", FilterOperator.EQ, userId)
-        }
+    LaunchedEffect(currentUserId) {
+        val userId = currentUserId ?: return@LaunchedEffect
+        var reconnectAttempt = 0
+        val retryDelaysMs = listOf(1_000L, 2_000L, 4_000L, 8_000L, 16_000L)
+        val everSubscribed = AtomicBoolean(false)
 
-        val messageCollector = launch {
-            newMessages.collect {
-                loadInboxPage(reset = true)
+        while (true) {
+            val inboxChannel = NexoSupabase.client.channel(
+                "nexo:inbox-updates:$userId"
+            )
+            val wasPreviouslySubscribed = everSubscribed.get()
+            val disconnectedSignal = CompletableDeferred<Unit>()
+            val newMessages = inboxChannel.postgresChangeFlow<PostgresAction.Insert>(
+                schema = "public"
+            ) {
+                table = "messages"
             }
-        }
-        val membershipCollector = launch {
-            membershipUpdates.collect {
-                loadInboxPage(reset = true)
+            val membershipUpdates = inboxChannel.postgresChangeFlow<PostgresAction.Update>(
+                schema = "public"
+            ) {
+                table = "conversation_members"
+                filter("user_id", FilterOperator.EQ, userId)
             }
-        }
 
-        try {
-            inboxChannel.subscribe(blockUntilSubscribed = true)
-            awaitCancellation()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            errorMessage = "Live inbox updates are temporarily unavailable. Pull to refresh and try again."
-        } finally {
-            messageCollector.cancel()
-            membershipCollector.cancel()
+            val messageCollector = launch {
+                newMessages.collect {
+                    loadInboxPage(reset = true)
+                }
+            }
+            val membershipCollector = launch {
+                membershipUpdates.collect {
+                    loadInboxPage(reset = true)
+                }
+            }
+            val statusCollector = launch {
+                inboxChannel.status.collect { channelStatus ->
+                    val channelReady =
+                        channelStatus == RealtimeChannel.Status.SUBSCRIBED
+                    if (channelReady) everSubscribed.set(true)
+
+                    if (
+                        shouldRestartNexoRealtimeChannel(
+                            hasEverSubscribed = everSubscribed.get(),
+                            isCurrentlySubscribed = channelReady
+                        )
+                    ) {
+                        disconnectedSignal.complete(Unit)
+                    }
+                }
+            }
+
+            var shouldRetry = false
             try {
-                NexoSupabase.client.realtime.removeChannel(inboxChannel)
+                inboxChannel.subscribe(blockUntilSubscribed = true)
+                everSubscribed.set(true)
+                if (wasPreviouslySubscribed) {
+                    // Restore the current inbox snapshot after the outage so
+                    // messages/membership changes missed during the gap appear.
+                    loadInboxPage(reset = true)
+                }
+                reconnectAttempt = 0
+                errorMessage = null
+                disconnectedSignal.await()
+                errorMessage =
+                    "Live inbox updates are reconnecting. The inbox will refresh when the connection is restored."
+                shouldRetry = true
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
-                // Best-effort cleanup when leaving the inbox.
+                errorMessage =
+                    "Live inbox updates are temporarily unavailable. The inbox will retry automatically."
+                shouldRetry = true
+            } finally {
+                statusCollector.cancel()
+                messageCollector.cancel()
+                membershipCollector.cancel()
+                try {
+                    NexoSupabase.client.realtime.removeChannel(inboxChannel)
+                } catch (_: Exception) {
+                    // Best-effort cleanup when leaving the inbox or retrying.
+                }
             }
+
+            if (!shouldRetry) return@LaunchedEffect
+
+            reconnectAttempt += 1
+            val retryIndex = (reconnectAttempt - 1).coerceIn(0, retryDelaysMs.lastIndex)
+            delay(retryDelaysMs[retryIndex])
         }
     }
 
