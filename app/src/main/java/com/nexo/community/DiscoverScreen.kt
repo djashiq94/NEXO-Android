@@ -596,7 +596,7 @@ fun DiscoverScreen(
                     keyboardController?.hide()
                 }
             ),
-            shape = RoundedCornerShape(12.dp)
+            shape = RoundedCornerShape(NexoRadii.medium)
         )
 
         Spacer(modifier = Modifier.height(10.dp))
