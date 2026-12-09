@@ -25,7 +25,13 @@ internal suspend fun <T> connectNexoPresenceWithRetry(
             throw cancelled
         } catch (error: Exception) {
             val retryDelayMs = retryDelaysMs[retryIndex]
-            runCatching { onRetry(retryIndex + 1, retryDelayMs, error) }
+            try {
+                onRetry(retryIndex + 1, retryDelayMs, error)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Diagnostics are best-effort and must not stop presence recovery.
+            }
             pause(retryDelayMs)
             if (retryIndex < retryDelaysMs.lastIndex) retryIndex += 1
         }
