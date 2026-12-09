@@ -4058,3 +4058,14 @@ Compose/emulator, isolated live Supabase integration, migration-history reconcil
 - The owner reported a successful Codespaces build during this session, but did not provide the checked-out SHA or test totals. The current code/doc updates were committed afterward; therefore the reported build cannot be assumed to cover these commits.
 - No schema, Supabase function, RLS/grant, Storage policy, production configuration or user data was modified.
 
+
+
+## 9 December 2026 — Profile and privacy heading semantics audit
+
+- Continued the high-traffic TalkBack audit and migrated the Home Friends quick-connections section, own-profile Friends/About sections, member-profile toolbar/Friends/About sections, and the six major Privacy Settings groups (Discovery, Profile Privacy, Activity Privacy, Friend & Follow Permissions, Restricted Members and Blocked Members) to `NexoHeadingText`.
+- The earlier Discover, Settings, Home feed, Stories and profile Reels heading migrations remain intact. Existing text styles, font weights, spacing and layout modifiers were preserved.
+- Source commits: Home Friends strip `3717cc461c09dcc024a952f906926b79f9c04278`; own-profile sections `1dba454132230b29c3fefde2a6c417afb216ef0c`; member-profile sections `9a0696eb69800c88dc3b44579390d8c088bc672d`; Privacy Settings sections `851c3b10486e73b41ca98251ab1c666aed5a4acd`; README `edd49ed48f2f0f861b1db752fd84ca7e1921808a`.
+- These are UI semantics/source changes only. Three focused Compose regressions were added earlier in this work batch (Discover People, Discover Public Channels and Stories); no instrumentation run is claimed. The Home/profile/privacy changes still require compilation, screen-level Compose validation, TalkBack traversal and physical-device checks.
+- The owner reported a successful Codespaces build during this session without identifying the exact checked-out SHA or test totals. The current source changes were made after that report, so they must be verified by a fresh current-main run.
+- No database, migration, Supabase function, RLS/grant, Storage, production configuration or user data was changed.
+
