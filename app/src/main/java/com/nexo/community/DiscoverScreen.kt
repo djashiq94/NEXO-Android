@@ -23,7 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -566,7 +565,7 @@ fun DiscoverScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        OutlinedTextField(
+        NexoOutlinedTextField(
             value = searchText,
             onValueChange = { searchText = it },
             modifier = Modifier
