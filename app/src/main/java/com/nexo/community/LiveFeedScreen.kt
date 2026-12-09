@@ -602,7 +602,12 @@ fun LiveFeedScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Your feed", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    NexoHeadingText(
+                        "Your feed",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
                     NexoTextButton(onClick = { showResetFeedDialog = true }, enabled = !loading && !loadingMore) { Text("Reset") }
                     NexoTextButton(onClick = { refresh() }, enabled = !loading && !loadingMore) { Text("Refresh") }
                 }
