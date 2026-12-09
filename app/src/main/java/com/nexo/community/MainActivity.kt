@@ -1653,7 +1653,7 @@ private fun PasswordRecoveryScreen(
 
             Spacer(Modifier.height(20.dp))
 
-            Text(
+            NexoHeadingText(
                 "Create a New Password",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold
