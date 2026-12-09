@@ -41,6 +41,36 @@ class NexoTypingBroadcastStateTest {
     }
 
     @Test
+    fun connectingStateDoesNotTriggerReconnectBeforeFirstSubscription() {
+        assertFalse(
+            shouldReconnectNexoTypingChannel(
+                hasEverSubscribed = false,
+                isCurrentlySubscribed = false
+            )
+        )
+    }
+
+    @Test
+    fun channelDropAfterSuccessfulSubscriptionTriggersReconnect() {
+        assertTrue(
+            shouldReconnectNexoTypingChannel(
+                hasEverSubscribed = true,
+                isCurrentlySubscribed = false
+            )
+        )
+    }
+
+    @Test
+    fun healthySubscribedChannelDoesNotTriggerReconnect() {
+        assertFalse(
+            shouldReconnectNexoTypingChannel(
+                hasEverSubscribed = true,
+                isCurrentlySubscribed = true
+            )
+        )
+    }
+
+    @Test
     fun emptyDraftNeverBroadcastsEvenWhenChannelIsReady() {
         val state = NexoTypingBroadcastState()
             .onChannelReady(isReady = true)
