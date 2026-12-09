@@ -222,3 +222,9 @@ This repeated evidence confirms that these five failures are upstream of the rep
 - Attempt 2 created job `148208915765`, which completed as failure with `steps=null`; a separate `fetch_workflow_job_steps` lookup returned `[]`.
 - No checkout, SDK setup, KVM check, emulator launch, Gradle instrumentation compile or Compose test method ran. This is still a hosted-runner allocation/startup failure and not an application test failure.
 - The owner independently confirmed a successful full Codespaces APK builder run on source commit `f9f1973440bf49bd0fa1efe29ee4feeb22aa7c50`; that does not close Compose emulator acceptance.
+
+## 9 December 2026 — SQL security-invariant source integrity guard
+
+- The SQL invariant source was restored from the last structurally valid commit and the intended later push-privacy assertions were reapplied in one transaction/DO block.
+- Added `ci/test_security_invariants_structure.py` and wired it into the Codespaces and Android Actions build checks. It checks source structure only; it does not execute SQL or replace dedicated non-production database acceptance.
+- The future profile-lock helper grant is asserted by the SQL test, but no production permission has been changed. Live tests remain gated by the absence of a non-production project/branch.

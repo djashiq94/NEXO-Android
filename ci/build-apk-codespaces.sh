@@ -79,6 +79,8 @@ fi
 echo "Validating the checked-in migration reconciliation report..."
 python3 "$ROOT_DIR/ci/test_migration_reconciliation_guard.py"
 python3 "$ROOT_DIR/ci/migration_reconciliation_guard.py"
+echo "Checking the database security-invariant SQL structure..."
+python3 "$ROOT_DIR/ci/test_security_invariants_structure.py"
 
 if [[ "$(git branch --show-current)" != "main" ]]; then
   echo "Release builds must be created from the main branch." >&2

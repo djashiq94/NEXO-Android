@@ -142,3 +142,11 @@ The warning-level check returned completed security, performance and health chec
 ### No production remediation performed
 
 The following remain queued behind migration reconciliation and isolated acceptance: the helper grant restriction, the 19 policy performance rewrites, duplicate-index cleanup, any broader SECURITY DEFINER review, and the Auth leaked-password-protection setting. No production database or Auth configuration was changed.
+
+## 9 December 2026 — SQL security-invariant script integrity repair
+
+A history audit found the checked-in `supabase/tests/security_invariants.sql` first became malformed in commit `78b63b6259aa5eab8566a38f6b253900ad7656cd`. That change left multiple `ROLLBACK` statements inside one source file, duplicated the remaining PL/pgSQL body, and introduced unmatched `$needle$` fragments. Later test-assertion commits inherited the malformed tail. The test file was rebuilt from its last structurally valid revision, `88e71ed56a0a2eaae15c72b041adfcbbf417f890`, with the subsequent intended notification and push assertions reapplied in one continuous DO block.
+
+The restored source includes assertions for post reaction/comment, friend-request creation/acceptance, group invitations, mentions, birthdays, normalized push-trigger state, idempotency index and private legacy push-trigger functions. A new expected-grant assertion specifies that `nexo_profile_lock_blocks_view(uuid,uuid)` must not be directly executable by `authenticated` or `anon`, while `service_role` retains execution; it also verifies all eight existing SECURITY DEFINER callers remain present. This is a future remediation contract; no production ACL was modified.
+
+`ci/test_security_invariants_structure.py` is added and wired into the Codespaces builder and Android Actions. It is a source-structure test only, not a PostgreSQL syntax/runtime test. The actual SQL invariants still require execution in a disposable non-production project after migration reconciliation.

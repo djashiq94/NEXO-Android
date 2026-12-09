@@ -435,6 +435,7 @@ This roadmap is the approved sequence for Phase 5. Existing source work is not r
 - [ ] Execute relevant Compose UI suites on an available emulator.
 - [x] Execute the 25 pure Deno Edge Function/security guard tests on current `main` (commit `f9f1973440bf49bd0fa1efe29ee4feeb22aa7c50`): 25 passed by owner-confirmed successful full Codespaces builder run. The added non-standard-port regression is included. Live Supabase integration suites remain separately gated.
 - [ ] Execute SQL security invariants and live security/social integration suites on a dedicated non-production project with explicitly approved test accounts. Do not use the connected production NEXO project.
+- [x] Restore the malformed `supabase/tests/security_invariants.sql` transaction structure and preserve later push/privacy assertions; add a database-free structural regression to Codespaces/Actions. Actual SQL execution remains gated on a dedicated non-production project.
 - [x] Record exact source SHA, build output and test counts in `docs/CODESPACES_BUILD.md` and `EXECUTION_LOG.md`.
 - [x] Owner-confirmed latest Codespaces release script success on `f9f1973440bf49bd0fa1efe29ee4feeb22aa7c50`; the Python migration inventory guard, Deno safety suites, JVM/Gradle/APK pipeline completed as part of the requested full script. Detailed APK version/hash/JVM totals were not supplied.
 - [x] Current-main Deno/JVM/Gradle compile and debug APK assembly gates passed for the reported source SHA. Remaining Compose/emulator and live backend/device checks are tracked independently below.
