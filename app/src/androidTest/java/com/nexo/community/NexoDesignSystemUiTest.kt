@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.withKeyDown
@@ -576,6 +577,34 @@ class NexoDesignSystemUiTest {
         composeRule.onNodeWithTag("focusable-shared-field").performTextInput("focused input")
         composeRule.runOnIdle {
             assertEquals("focused input", enteredValue.value)
+        }
+    }
+
+    @Test
+    fun sharedOutlinedTextFieldForwardsDoneImeAction() {
+        var doneInvoked = false
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoOutlinedTextField(
+                    value = "",
+                    onValueChange = {},
+                    modifier = Modifier.testTag("ime-action-field"),
+                    label = { androidx.compose.material3.Text("IME action field") },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        imeAction = androidx.compose.ui.text.input.ImeAction.Done
+                    ),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                        onDone = { doneInvoked = true }
+                    ),
+                    singleLine = true
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("ime-action-field").performClick()
+        composeRule.onNodeWithTag("ime-action-field").performImeAction()
+        composeRule.runOnIdle {
+            assertTrue(doneInvoked)
         }
     }
 
