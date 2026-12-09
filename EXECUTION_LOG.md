@@ -3628,3 +3628,12 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - No API, business action, loading behavior, navigation, backend or dependency changed; only the minimum interactive layout constraint was added to the shared wrappers.
 - GitHub Android Build #1931 / run `48245080538` and Compose run #186 / run `48245080568` were inspected. Both jobs returned `steps=null`, so neither executed checkout, Gradle, compilation or Compose tests.
 - **Verification boundary:** this touch-target test is source-only pending actual emulator execution. The owner-reported Codespaces build predates all new design-system changes; current `main` still needs a fresh Codespaces build.
+
+
+## 9 December 2026 — Confirmation dialog centralization
+
+- Changed `NexoConfirmationDialog` to call `NexoAlertDialog` rather than Material 3 `AlertDialog` directly. Both custom and simple confirmation dialogs now share the `NexoAlertDialog` large NEXO shape by default.
+- Read back `NexoDesignSystem.kt`: there is now exactly one direct Material 3 `AlertDialog(` invocation, within the reusable wrapper.
+- Source commit: `4bcb8b7c85e7c560f95edec9666744967fe83a1d`.
+- No confirmation labels, loading/disabled behavior, error presentation or dismissal callback changed.
+- GitHub Build #1932 / run `48245182770` and Compose run #187 / run `48245182751` both failed before their first workflow step (`steps=null`); there is no Gradle or Compose output for this commit.
