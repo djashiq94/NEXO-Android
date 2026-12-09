@@ -4036,3 +4036,14 @@ Compose/emulator, isolated live Supabase integration, migration-history reconcil
 - A read-only catalog query returned owner `postgres`, `SECURITY DEFINER`, empty `search_path`, ACL `{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}`, and effective grants `anon=false`, `authenticated=true`, `service_role=true` for `nexo_profile_lock_blocks_view(uuid,uuid)`.
 - This confirms that the direct client RPC exposure applies to authenticated users, not anon/PUBLIC. The narrow authenticated revoke is not yet deployed.
 - No production ACL/schema/data changed; migration reconciliation and isolated test environment gates remain in force.
+
+
+## 9 December 2026 — Discover TalkBack heading coverage
+
+- Migrated the Discover page title (`Discover NEXO`), incoming-request heading (`Incoming Friend Requests`) and dynamic search section title (`Find People` / `Discover Public Channels`) to the existing `NexoHeadingText` component. Existing headline/title typography and visual weight are unchanged.
+- Added two Android Compose UI regressions: the People view asserts all three visible headings expose `SemanticsProperties.Heading`; the Public Channels view selects that filter and verifies the channel heading exposes the same semantic property. The friend-request loader is stubbed to an empty list, so these tests do not call the Supabase backend.
+- Source commits on the existing `main` branch: Discover implementation `4a092fd7404a487d91218e67bf37620957e76211`; Compose tests `5e33665de577a4039d68138379efc002186a7b9f`.
+- Read-back confirms the shared component is used at all three Discover heading sites and both regression methods are in the existing UI test class. This verifies source contents only; no Compose instrumentation test was run from this session.
+- Owner-reported Codespaces build success was received during this work session. The exact checked-out SHA, APK version/hash, Deno/JVM totals and publication readback were not supplied; do not claim that the run included either commit above until the owner checks the actual SHA in Codespaces. Compose test compilation/execution and TalkBack device acceptance remain open.
+- No Supabase RPC, database migration, Storage policy, production configuration or user data changed.
+
