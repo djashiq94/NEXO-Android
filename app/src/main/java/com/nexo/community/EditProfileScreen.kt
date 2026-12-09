@@ -1036,7 +1036,7 @@ fun EditProfileScreen(
                 fontWeight = FontWeight.Bold
             )
 
-            OutlinedTextField(
+            NexoOutlinedTextField(
                 value = firstName,
                 onValueChange = {
                     firstName = it
@@ -1048,7 +1048,7 @@ fun EditProfileScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            OutlinedTextField(
+            NexoOutlinedTextField(
                 value = lastName,
                 onValueChange = {
                     lastName = it
@@ -1060,7 +1060,7 @@ fun EditProfileScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            OutlinedTextField(
+            NexoOutlinedTextField(
                 value = username,
                 onValueChange = {
                     username = it.lowercase()
@@ -1077,7 +1077,7 @@ fun EditProfileScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            OutlinedTextField(
+            NexoOutlinedTextField(
                 value = bio,
                 onValueChange = {
                     bio = it
@@ -1090,7 +1090,7 @@ fun EditProfileScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            OutlinedTextField(
+            NexoOutlinedTextField(
                 value = city,
                 onValueChange = {
                     city = it
@@ -1102,7 +1102,7 @@ fun EditProfileScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            OutlinedTextField(
+            NexoOutlinedTextField(
                 value = hometown,
                 onValueChange = {
                     hometown = it
