@@ -338,3 +338,15 @@ The following NEXO radius-token commits were created after the owner's successfu
 
 This migration replaces only exact existing 8/12/16/20dp corner-radius literals with equal-valued `NexoRadii` tokens. It does not change visual dimensions. No successful build/test is claimed for these commits.
 
+
+
+## Page-heading semantics follow-up — current-main build required
+
+The shared TalkBack heading wrapper, test and page migrations postdate the owner-reported APK build:
+
+- Component: `f6f09c4a38b92ea879e34c14330a9272b16b9bb2`
+- Compose semantics test: `b074ec190fde425b8741fe2032eab907c2e45fd7`
+- Page migrations: `496d4a228c1eed39132fabd239d86566f53820f9`, `b088ab92c9680b3043e338a319cd24da43f01b46`, `7db033fbb01b38f22ba2ce441768e462d8c38ae1`, `9da0c85c68f9664b58750dabccddf61536df4bad`, `af40f6ec0dacdf13d48dc44fbcdf1fa7147f2b1e`, `9065dd39124463c76f092786b49b80ba3cd9568c`, `d5895fcc03d2f53a750ed897f6aa25fa2c851189`, `8423b4ef8ed2e4e00061c8be9d42ab7dfecc1f4f`, `b1e17bf621c752ee7d5e1c54aee1d2b0039e83a6`, `488aba758d8d5a7095b0c45c6261d30541aba5a0`, `1ea516235f55c730da053007d2cec27de476bad2`.
+
+A full current-main APK/JVM build and Compose run are still required before these changes are marked verified. The code change adds TalkBack heading semantics only; UI text and typography are retained.
+
