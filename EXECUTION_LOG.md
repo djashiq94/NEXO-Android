@@ -3618,3 +3618,13 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - No backend, database schema, dependency, production data, or service/provider configuration changed.
 - GitHub Android Build #1929 / run `48244925480` and Compose run #184 / run `48244925602` both completed as failures before the first step (`steps=null`). No checkout, Gradle, compilation, JVM tests, emulator or Compose test was executed.
 - **Verification boundary:** the previous owner-reported Codespaces build predates both the shared field and dialog batches. A fresh build of current `main` is required; do not treat the unavailable hosted runner as code verification or mark Sprint 1.2 complete.
+
+
+## 9 December 2026 — Shared action-control 48dp touch-target hardening
+
+- Updated the central NEXO controls so `NexoPrimaryButton`, `NexoOutlinedActionButton`, `NexoOutlinedButton`, `NexoTextButton` and `NexoTextActionButton` all add a 48dp minimum height. `NexoIconActionButton` already enforced 48dp width and height, and `NexoTextLink` already enforced both dimensions; those guarantees remain intact.
+- Added `sharedActionButtonsMeetFortyEightDpMinimumTouchTargets` to `NexoDesignSystemUiTest`. It checks all six action control variants for a 48dp height and the icon action for a 48dp width.
+- Source commit: `4f7ed4350eab6639d89da5a2c5349f160d881842`; Compose test commit: `8e8688d7c641dcd21d6ebc43ec466b7aec0c597e`.
+- No API, business action, loading behavior, navigation, backend or dependency changed; only the minimum interactive layout constraint was added to the shared wrappers.
+- GitHub Android Build #1931 / run `48245080538` and Compose run #186 / run `48245080568` were inspected. Both jobs returned `steps=null`, so neither executed checkout, Gradle, compilation or Compose tests.
+- **Verification boundary:** this touch-target test is source-only pending actual emulator execution. The owner-reported Codespaces build predates all new design-system changes; current `main` still needs a fresh Codespaces build.
