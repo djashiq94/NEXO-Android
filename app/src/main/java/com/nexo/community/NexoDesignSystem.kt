@@ -514,7 +514,7 @@ fun NexoConfirmationDialog(
     } else {
         MaterialTheme.colorScheme.onPrimary
     }
-    AlertDialog(
+    NexoAlertDialog(
         onDismissRequest = { if (!loading) onDismiss() },
         title = { Text(title) },
         text = {
