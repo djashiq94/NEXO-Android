@@ -25,7 +25,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.AddPhotoAlternate
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -634,7 +633,7 @@ fun NexoProfileAlbumsScreen(
     }
 
     if (showAlbumDialog) {
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = { if (!savingAlbum) showAlbumDialog = false },
             title = { Text(if (editingAlbum == null) "Create photo album" else "Edit photo album") },
             text = {
