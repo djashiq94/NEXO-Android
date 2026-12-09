@@ -3496,3 +3496,9 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Commits: shared helper 3a858edd3d83109c1b76daf7bff3a7e423b48094; Profile gallery 57232b3346552506aa0694c8c797dc73f2d3214d; Reels 817b112ebac6080f6d2bc488cda7c7ad3ac1b1fc; JVM coverage 6ed16a4dc0d14da318a06fc7342ce455ea8c2dc1.
 - Scope boundary: no SQL migration, RPC, RLS grant/policy, Storage bucket, profile privacy setting or production row changed. Existing member-media and Reels listing contracts remain in use.
 - Verification boundary: current source/test changes have not yet been compiled or executed. The successful Codespaces build supplied immediately before this development batch predates these commits; rerun the JVM/APK builder and Compose emulator script against current main. Device/two-account acceptance remains pending.
+
+### Profile Photos/Videos pagination UI regression — 9 December 2026
+
+- Added an Android Compose regression for an overlapping profile-media page: page one returns attachments 1–2, page two returns 2–3, and the gallery must keep Load more available and request the following page at offset 4 before ending on an empty page.
+- This complements the existing failure/retry test, which verifies a failed older-media page is retried at its original offset. The profile UI test source now contains 28 test methods; no Gradle/Compose execution is claimed for the new method.
+- Commit: `048e784e2c281a0460c74fea21883845f5f3bf19`. README was updated to record this additional coverage.
