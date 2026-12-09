@@ -1428,7 +1428,7 @@ internal fun NexoOtherMemberProfileActions(
             enabled = !isBlockedByMe && !isActionLoading,
             loading = isMessagingLoading,
             leadingIcon = { Icon(Icons.Default.Chat, contentDescription = null) },
-            containerColor = NexoColors.Teal,
+            containerColor = NexoColors.TealAction,
             contentColor = Color.White
         )
         NexoOutlinedActionButton(
