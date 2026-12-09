@@ -376,7 +376,7 @@ fun MessagesScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                NexoHeadingText(
                     if (showArchived) "Archived messages" else "Messages",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
