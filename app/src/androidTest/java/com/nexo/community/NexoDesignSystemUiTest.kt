@@ -670,16 +670,24 @@ class NexoDesignSystemUiTest {
 
 
     @Test
-    fun sharedSurfaceCardRendersItsContent() {
+    fun sharedSurfaceCardRendersContentInLightAndDarkThemes() {
         composeRule.setContent {
-            NexoTheme(darkMode = true) {
+            NexoTheme(darkMode = false) {
                 NexoSurfaceCard {
-                    androidx.compose.material3.Text("Shared NEXO surface")
+                    androidx.compose.material3.Text("Light NEXO surface")
                 }
             }
         }
+        composeRule.onNodeWithText("Light NEXO surface").assertIsDisplayed()
 
-        composeRule.onNodeWithText("Shared NEXO surface").assertIsDisplayed()
+        composeRule.setContent {
+            NexoTheme(darkMode = true) {
+                NexoSurfaceCard {
+                    androidx.compose.material3.Text("Dark NEXO surface")
+                }
+            }
+        }
+        composeRule.onNodeWithText("Dark NEXO surface").assertIsDisplayed()
     }
 
     @Test
