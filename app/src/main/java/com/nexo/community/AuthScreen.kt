@@ -24,7 +24,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Divider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -827,7 +826,7 @@ fun AuthScreen(
 
                     Spacer(modifier = Modifier.height(NexoSpacing.xl))
 
-                    OutlinedTextField(
+                    NexoOutlinedTextField(
                         value = loginEmail,
                         onValueChange = { loginEmail = it },
                         label = { Text("Email address") },
@@ -840,7 +839,7 @@ fun AuthScreen(
 
                     Spacer(modifier = Modifier.height(NexoSpacing.sm))
 
-                    OutlinedTextField(
+                    NexoOutlinedTextField(
                         value = loginPassword,
                         onValueChange = { loginPassword = it },
                         label = { Text("Password") },
@@ -988,7 +987,7 @@ fun AuthScreen(
 
                             Spacer(modifier = Modifier.height(NexoSpacing.md))
 
-                            OutlinedTextField(
+                            NexoOutlinedTextField(
                                 value = firstName,
                                 onValueChange = { firstName = it },
                                 label = { Text("First name *") },
@@ -998,7 +997,7 @@ fun AuthScreen(
 
                             Spacer(modifier = Modifier.height(NexoSpacing.sm))
 
-                            OutlinedTextField(
+                            NexoOutlinedTextField(
                                 value = lastName,
                                 onValueChange = { lastName = it },
                                 label = { Text("Last name *") },
@@ -1025,7 +1024,7 @@ fun AuthScreen(
                                 horizontalArrangement =
                                     Arrangement.spacedBy(NexoSpacing.xs)
                             ) {
-                                OutlinedTextField(
+                                NexoOutlinedTextField(
                                     value = birthYear,
                                     onValueChange = {
                                         birthYear = it
@@ -1041,7 +1040,7 @@ fun AuthScreen(
                                     )
                                 )
 
-                                OutlinedTextField(
+                                NexoOutlinedTextField(
                                     value = birthMonth,
                                     onValueChange = {
                                         birthMonth = it
@@ -1057,7 +1056,7 @@ fun AuthScreen(
                                     )
                                 )
 
-                                OutlinedTextField(
+                                NexoOutlinedTextField(
                                     value = birthDay,
                                     onValueChange = {
                                         birthDay = it
@@ -1091,7 +1090,7 @@ fun AuthScreen(
 
                             Spacer(modifier = Modifier.height(NexoSpacing.md))
 
-                            OutlinedTextField(
+                            NexoOutlinedTextField(
                                 value = email,
                                 onValueChange = { email = it },
                                 label = { Text("Email address *") },
@@ -1128,7 +1127,7 @@ fun AuthScreen(
 
                             Spacer(modifier = Modifier.height(NexoSpacing.sm))
 
-                            OutlinedTextField(
+                            NexoOutlinedTextField(
                                 value = phoneNumber,
                                 onValueChange = {
                                     phoneNumber = it.filter { character ->
@@ -1171,7 +1170,7 @@ fun AuthScreen(
 
                             Spacer(modifier = Modifier.height(NexoSpacing.md))
 
-                            OutlinedTextField(
+                            NexoOutlinedTextField(
                                 value = password,
                                 onValueChange = { password = it },
                                 label = { Text("Password *") },
@@ -1186,7 +1185,7 @@ fun AuthScreen(
 
                             Spacer(modifier = Modifier.height(NexoSpacing.sm))
 
-                            OutlinedTextField(
+                            NexoOutlinedTextField(
                                 value = confirmPassword,
                                 onValueChange = { confirmPassword = it },
                                 label = { Text("Confirm password *") },
@@ -1443,7 +1442,7 @@ fun AuthScreen(
 
                     Spacer(modifier = Modifier.height(NexoSpacing.sm))
 
-                    OutlinedTextField(
+                    NexoOutlinedTextField(
                         value = countrySearch,
                         onValueChange = { countrySearch = it },
                         label = {
@@ -1563,7 +1562,7 @@ private fun ForgotPasswordScreen(
 
             Spacer(modifier = Modifier.height(28.dp))
 
-            OutlinedTextField(
+            NexoOutlinedTextField(
                 value = identifier,
                 onValueChange = onIdentifierChange,
                 label = {
