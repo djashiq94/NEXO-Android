@@ -3783,3 +3783,12 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Direct `Surface` usages were reviewed in Auth, Edit Profile, Settings, Stories, Chat and Messages. They serve screen roots, selection/dialog surfaces, attachment/avatar elements, message/search results, channel composer notices and media/share overlays; these are not generic section cards and were not blanket-replaced with Card wrappers.
 - **Verification boundary:** this completes the static source audit only. Visual hierarchy, elevation and contrast still require high-traffic light/dark emulator/device review; no runtime screenshot/visual test is claimed. No backend/schema/dependency changes.
 
+
+
+### Shared surface light/dark Compose source coverage
+
+- Replaced the single dark-only `NexoSurfaceCard` rendering test with a test that composes and asserts card content in both `NexoTheme(darkMode=false)` and `NexoTheme(darkMode=true)`.
+- Test commit: `78b47a5a8eb019620bbcae5ca8a69a47a75f5cc2`.
+- Build #1975 / run `48253172329` and Compose #230 / run `48253172388` both failed before their first steps; independent job inspection returned `steps=null`. Neither workflow executed Gradle or Android instrumentation.
+- **Verification boundary:** test source only; runtime theme/surface visual review remains open until the Compose suite and emulator/device checks can run.
+
