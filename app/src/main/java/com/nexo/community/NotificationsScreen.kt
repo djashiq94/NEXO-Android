@@ -332,7 +332,7 @@ fun NotificationsScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                NexoHeadingText(
                     "Notifications",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
