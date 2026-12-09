@@ -280,7 +280,7 @@ private fun VoiceMessageAttachment(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(NexoRadii.medium))
             .background(
                 if (isMine) Color.White.copy(alpha = 0.14f)
                 else MaterialTheme.colorScheme.surface
@@ -413,7 +413,7 @@ private fun MessageImageAttachment(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = 280.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(NexoRadii.medium))
                 .clickable(
                     onClickLabel = "Open image attachment ${attachment.fileName ?: "image"}",
                     role = Role.Button
@@ -451,7 +451,7 @@ private fun MessageImageAttachment(
                 .fillMaxWidth()
                 .height(140.dp),
             description = "Loading image attachment",
-            shape = RoundedCornerShape(12.dp)
+            shape = RoundedCornerShape(NexoRadii.medium)
         )
     }
     if (openError) {
@@ -502,7 +502,7 @@ private fun ConversationAlbumVideoAttachment(
             else -> NexoMediaLoadingPlaceholder(
                 modifier = Modifier.fillMaxWidth().height(150.dp),
                 description = "Loading album video preview",
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(NexoRadii.medium)
             )
         }
     }
@@ -541,7 +541,7 @@ private fun MessageVideoAttachment(
                         url = signedUrl.orEmpty(),
                         modifier = Modifier.fillMaxWidth()
                             .height(220.dp)
-                            .clip(RoundedCornerShape(12.dp)),
+                            .clip(RoundedCornerShape(NexoRadii.medium)),
                         shouldPlay = true,
                         repeat = false,
                         muted = false,
@@ -572,7 +572,7 @@ private fun MessageVideoAttachment(
                 NexoMediaLoadingPlaceholder(
                     modifier = Modifier.fillMaxWidth().height(176.dp),
                     description = "Loading video attachment preview",
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(NexoRadii.medium)
                 )
             }
         }
@@ -631,12 +631,12 @@ private fun MessageGalleryItem(
                 imageLoader = imageLoader,
                 contentDescription = attachment.fileName ?: "Shared image",
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(8.dp))
+                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(NexoRadii.small))
             )
         } else {
             Surface(
                 modifier = Modifier.size(64.dp),
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(NexoRadii.small),
                 color = MaterialTheme.colorScheme.surfaceVariant
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -2753,7 +2753,7 @@ fun ChatScreen(
                                 .fillMaxWidth()
                                 .padding(vertical = 3.dp),
                             color = MaterialTheme.colorScheme.surface,
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(NexoRadii.small),
                             onClick = {
                                 val index = messages.indexOfFirst { it.id == item.messageId }
                                 if (index >= 0) {
@@ -4437,7 +4437,7 @@ fun ChatScreen(
                         val preview = chatThemePalette(value)
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(NexoRadii.medium),
                             color = if (selectedChatTheme == value) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface
                         ) {
                             Row(
