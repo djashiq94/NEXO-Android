@@ -70,12 +70,21 @@ class SecurityInvariantSqlStructureTests(unittest.TestCase):
         grant_block = self.sql[grant_start:caller_start]
         helper_signature = "'public.nexo_profile_lock_blocks_view(uuid,uuid)'"
 
+        expected_grant_check = """if has_function_privilege(
+        'authenticated',
+        'public.nexo_profile_lock_blocks_view(uuid,uuid)',
+        'EXECUTE'
+    ) or has_function_privilege(
+        'anon',
+        'public.nexo_profile_lock_blocks_view(uuid,uuid)',
+        'EXECUTE'
+    ) or not has_function_privilege(
+        'service_role',
+        'public.nexo_profile_lock_blocks_view(uuid,uuid)',
+        'EXECUTE'
+    ) then"""
         self.assertEqual(grant_block.count(helper_signature), 3)
-        for role in ("authenticated", "anon", "service_role"):
-            with self.subTest(role=role):
-                self.assertIn(f"'{role}'", grant_block)
-        self.assertIn("if has_function_privilege(", grant_block)
-        self.assertIn("or not has_function_privilege(", grant_block)
+        self.assertIn(expected_grant_check, grant_block)
 
     def test_profile_lock_helper_internal_caller_inventory_and_owner(self):
         caller_start = self.sql.index(
