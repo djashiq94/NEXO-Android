@@ -118,6 +118,7 @@ object NexoColors {
     // Darker teal is reserved for white-label actions; the bright brand teal
     // remains available for gradients and decorative accents.
     val TealAction = Color(0xFF0D7773)
+    val ChatOutgoingText = Color.White
     val ChatReadReceipt = Color(0xFFDAFFFA)
     val ChatOutgoingDefault = Color(0xFF356AE6)
     val ChatOutgoingOcean = Color(0xFF176B87)
