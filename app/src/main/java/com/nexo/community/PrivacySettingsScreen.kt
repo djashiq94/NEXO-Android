@@ -219,7 +219,7 @@ fun PrivacySettingsScreen(
                 Text("← Back")
             }
 
-            Text(
+            NexoHeadingText(
                 text = "Privacy Settings",
                 style = MaterialTheme.typography.headlineSmall
             )
