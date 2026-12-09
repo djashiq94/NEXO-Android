@@ -3829,3 +3829,12 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Compose #242 / run `48253930011`, triggered by the page-heading test commit, likewise failed before steps. These results do not indicate a compilation or test assertion failure.
 - No source rollback was made; the commits remain on `main`. A Codespaces build and emulator Compose execution are still required.
 
+
+
+## 9 December 2026 — Shared input keyboard-focus regression
+
+- Added `sharedOutlinedTextFieldAcceptsProgrammaticFocusAndKeyboardInput` to `NexoDesignSystemUiTest`. It requests focus through `FocusRequester` in `LaunchedEffect`, asserts the shared field receives focus, enters text through the Compose text-input action, and verifies the updated field value.
+- The existing shared-action test continues to cover forward Tab and reverse Shift+Tab focus traversal. Test commit: `f7f7ed94115eb75689664839e0f2ff53f875398a`.
+- Build #1999 / run `48254706309` and Compose #254 / run `48254706156` both failed before the first job step; independent job read-back returned `steps=null`. The new test was not compiled or executed.
+- **Verification boundary:** source regression only. Actual Android keyboard/IME behavior, Activity/orientation focus restoration and TalkBack device traversal remain open.
+
