@@ -9,7 +9,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,7 +56,7 @@ internal fun NexoReelEditDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
             ) {
-                OutlinedTextField(
+                NexoOutlinedTextField(
                     value = caption,
                     onValueChange = { caption = it.take(5000) },
                     modifier = Modifier.fillMaxWidth(),
