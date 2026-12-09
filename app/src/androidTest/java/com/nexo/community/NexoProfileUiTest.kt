@@ -705,6 +705,59 @@ class NexoProfileUiTest {
     }
 
     @Test
+    fun profileMediaOverlappingPagesAdvanceByServerRowsAndKeepLoadMoreAvailable() {
+        fun media(attachmentId: String) = NexoPostAttachment(
+            attachmentId = attachmentId,
+            postId = "media-post-$attachmentId",
+            mediaType = "video",
+            mimeType = "video/mp4",
+            storageBucket = "nexo-post-media",
+            storagePath = "member/$attachmentId.mp4",
+            fileName = "$attachmentId.mp4",
+            fileSizeBytes = 1024L,
+            sortOrder = 0,
+            createdAt = "2026-12-01T10:00:00Z"
+        )
+
+        val firstPage = listOf(media("attachment-1"), media("attachment-2"))
+        val overlappingPage = listOf(media("attachment-2"), media("attachment-3"))
+        val requestedOffsets = mutableListOf<Int>()
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    NexoProfileMediaGallery(
+                        memberUserId = "member-id",
+                        isOwnProfile = false,
+                        pageSize = 2,
+                        loadMediaPage = { _, _, offset ->
+                            requestedOffsets += offset
+                            when (offset) {
+                                0 -> Result.success(firstPage)
+                                2 -> Result.success(overlappingPage)
+                                else -> Result.success(emptyList())
+                            }
+                        }
+                    )
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Load more media").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        // A full server page arrived even though one row overlapped; the UI
+        // must retain pagination and request the next page at offset 4.
+        composeRule.onNodeWithText("Load more media").assertIsDisplayed()
+        composeRule.onNodeWithText("Load more media").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Load more media").assertDoesNotExist()
+        assertEquals(listOf(0, 2, 4), requestedOffsets)
+    }
+
+    @Test
     fun profileTimelinePaginationFailureKeepsExistingPostsAndRetriesSameOffset() {
         val pageOne = (1..20).map { index ->
             NexoPost(
