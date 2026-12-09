@@ -1973,7 +1973,12 @@ fun ChatScreen(
                         isSubscribed = channelReady
                     )
                     reconnectState = transition.state
-                    if (transition.shouldRestartChannel) {
+                    if (
+                        shouldRestartNexoRealtimeChannel(
+                            hasEverSubscribed = everSubscribed.get(),
+                            isCurrentlySubscribed = channelReady
+                        )
+                    ) {
                         // The existing bounded retry loop must also recover
                         // channels that disconnect after an initial successful JOIN.
                         disconnectedSignal.complete(Unit)
