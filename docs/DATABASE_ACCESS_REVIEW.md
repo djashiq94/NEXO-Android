@@ -161,3 +161,9 @@ A targeted live-catalog scan of authenticated-callable SECURITY DEFINER function
 - `nexo_profile_lock_blocks_view(p_owner_user_id, p_viewer_user_id)`: unlike the other three, does not require `p_viewer_user_id = auth.uid()` and remains directly executable by authenticated users in the live ACL.
 
 This is a narrow parameter-name-based review, not proof that all 219 routines are safe. Within this small caller-supplied viewer/actor set, it confirms why the profile-lock helper grant is the focused candidate for remediation rather than a reason to remove client EXECUTE from all access-check RPCs.
+
+## 9 December 2026 — Profile-lock helper caller-owner regression tightened
+
+The forward-only SQL security invariant now requires each of the eight specifically audited SECURITY DEFINER callers of `nexo_profile_lock_blocks_view(uuid,uuid)` to remain owned by the Supabase `postgres` role and to retain the helper reference. This records the owner-context assumption needed before revoking direct `authenticated` execution on the internal helper. The database-free Python guard now checks the exact eight caller signatures and the intended helper privilege assertions, rather than relying only on the aggregate count of eight.
+
+Source commits: SQL owner assertion `d94dee2cbab026339f4ce98029b468326c621990`; static caller-inventory test `efc86ec69e49afb55e4844e0234cf5b5b6c7c54c`. The last owner-reported Codespaces success preceded these changes, so a fresh builder run is required. This is test-source hardening only; no production grant/schema change was performed, and SQL runtime execution remains gated on migration reconciliation and an isolated non-production database.
