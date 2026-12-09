@@ -1,6 +1,6 @@
 # Facebook-inspired Home and Profile — Acceptance Checklist
 
-Updated: 4 December 2026 — implementation pass through build #699  
+Updated: 9 December 2026 — profile timeline pagination hardening (source; fresh build pending)  
 Repository: `djashiq94/NEXO-Android`  
 Branch: `main`
 
@@ -19,7 +19,7 @@ This checklist separates source implementation, CI compilation, backend authoriz
 |---|---|---|---|---|
 | Own profile header, cover/avatar, introduction and counts | Implemented | #693 baseline | Profile-count and profile visibility RPCs reviewed earlier | Pending |
 | Other-member profile, relationship actions and privacy-filtered sections | Implemented | #693 baseline | Member-profile RPC and block/audience checks reviewed earlier | Pending |
-| Profile Posts timeline, pagination and shared post card | Implemented | #693 baseline | Post audience and block checks in profile RPC | Pending |
+| Profile Posts timeline, pagination and shared post card | Implemented; server-row offset and overlapping-page de-duplication added with JVM/Compose regression sources | #693 baseline (new pagination change not yet built) | Existing post audience and block checks in profile RPC; unchanged | Pending |
 | Profile Photos gallery | Implemented; thumbnail loading/error fallback added | #693 | Member-media RPC authorizes before signing URLs | Pending |
 | Standalone profile Albums | Implemented | #667+ CI history | Private bucket, RLS and audience RPCs reviewed | Pending |
 | Curated Featured profile items | Implemented | #654+ CI history | Source-item audience and block checks reviewed | Pending |
@@ -42,6 +42,7 @@ Use two ordinary test accounts on separate devices. Do not use platform-admin pr
 
 - [ ] Open own profile; edit profile details and cover/avatar; confirm changes persist after app restart.
 - [ ] Open the other account's profile; test friend request send, accept, reject, cancel, unfriend, follow/unfollow and message navigation.
+- [ ] Load multiple pages on own and other-member timelines; verify pinned-post ordering, overlapping-page de-duplication, retry at the same offset, and no gaps/duplicates across more than 20 posts.
 - [ ] Test Public, Friends and Only me profile visibility.
 - [ ] Test friend-list and follower/following-list visibility settings.
 - [ ] Test discovery/name/username visibility settings.
