@@ -483,7 +483,17 @@ fun NexoAlertDialog(
         modifier = modifier,
         dismissButton = dismissButton,
         icon = icon,
-        title = title,
+        title = title?.let { titleContent ->
+            {
+                Box(
+                    modifier = Modifier.semantics(mergeDescendants = true) {
+                        heading()
+                    }
+                ) {
+                    titleContent()
+                }
+            }
+        },
         text = text,
         shape = shape
     )
