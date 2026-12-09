@@ -3811,3 +3811,13 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - No layout size, color, elevation, clipping order, click behavior, app state, dependency or backend behavior changed.
 - **Verification boundary:** source read-back only; current-main Gradle/JVM/APK and Compose tests still need to run.
 
+
+
+## 9 December 2026 — Page-level TalkBack heading semantics
+
+- Added `NexoHeadingText`, which preserves the caller's text/style/weight/color and exposes the text as a semantic heading for TalkBack navigation. Existing `NexoSectionHeader` already exposes heading semantics for Groups.
+- Migrated page-level titles in Friends, Messages, Notifications, Channels, Privacy Settings, own Profile, other-member Profile, MFA verification and password recovery. Both own-profile display name and other-member display name are marked as headings; the MFA recovery and password-recovery page titles are covered as well.
+- Added `pageHeadingTextExposesHeadingSemantics` Compose regression. Source commits: component `f6f09c4a38b92ea879e34c14330a9272b16b9bb2`; test `b074ec190fde425b8741fe2032eab907c2e45fd7`; Friends `496d4a228c1eed39132fabd239d86566f53820f9`; Messages `b088ab92c9680b3043e338a319cd24da43f01b46`; Notifications `7db033fbb01b38f22ba2ce441768e462d8c38ae1`; Channels `9da0c85c68f9664b58750dabccddf61536df4bad`; Privacy `af40f6ec0dacdf13d48dc44fbcdf1fa7147f2b1e`; Profile `9065dd39124463c76f092786b49b80ba3cd9568c` and `488aba758d8d5a7095b0c45c6261d30541aba5a0`; Other Profile `d5895fcc03d2f53a750ed897f6aa25fa2c851189`; MFA `8423b4ef8ed2e4e00061c8be9d42ab7dfecc1f4f`; MainActivity `b1e17bf621c752ee7d5e1c54aee1d2b0039e83a6` and `1ea516235f55c730da053007d2cec27de476bad2`.
+- No text content, route, interaction, color, size or weight was changed. The heading role is an accessibility semantic addition.
+- **Verification boundary:** test source and source read-back only. KVM/Compose runtime, TalkBack traversal order and actual screen-reader announcement checks remain open.
+
