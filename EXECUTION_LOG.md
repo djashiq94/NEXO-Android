@@ -4030,3 +4030,9 @@ Compose/emulator, isolated live Supabase integration, migration-history reconcil
 - The expected expression now explicitly maps authenticated = denied, anon = denied, service_role = allowed; a swapped role or negation no longer satisfies the source assertion.
 - Commit: `a57d956f250d9100215a494caa5e5f01d2153f68`.
 - This is source-level guard hardening only. A fresh Codespaces run is required, PostgreSQL runtime execution remains pending an isolated project, and no production ACL changed.
+
+## 9 December 2026 — Exact profile-lock helper ACL snapshot
+
+- A read-only catalog query returned owner `postgres`, `SECURITY DEFINER`, empty `search_path`, ACL `{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}`, and effective grants `anon=false`, `authenticated=true`, `service_role=true` for `nexo_profile_lock_blocks_view(uuid,uuid)`.
+- This confirms that the direct client RPC exposure applies to authenticated users, not anon/PUBLIC. The narrow authenticated revoke is not yet deployed.
+- No production ACL/schema/data changed; migration reconciliation and isolated test environment gates remain in force.
