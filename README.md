@@ -481,7 +481,7 @@ This roadmap is the approved sequence for Phase 5. Existing source work is not r
 - [x] Centralize the remaining Story-specific display typography: named `NexoTypographyTokens.storyAvatarInitials` and `storyTextCaption` replace the two screen-level raw 38sp/25sp overrides while preserving size and weight. Source commits: `14cc5f2294122287e100ed9cc032b8f42c62a5c2`, `6ffb1b19ec7335e3a979320366229e552f10a6cd`.
 - [ ] Finish the cross-screen card and surface-hierarchy consistency audit; retain the shared card/button/dialog wrappers and verify visual parity in light/dark themes.
 - [ ] Standardize loading/empty/error/retry states and action feedback.
-  - [x] Migrate the Friends empty state and Home feed scope empty state to `NexoEmptyState`; add an `expandToFill` option so list-item empty states use natural height while full-screen states retain fill behavior. Source commits: `3b9a4571ee45ef21e34df4fffc6af42a73739553`, `35061dda80fed43e815979e221781c8b056e015b`, `5a82f8311d3ab24ddaad5acfe9e5c5cd9bb3c36c`, `4f4329bd8b9e3a0e0eda669e2c156f9dc8c71d78`.
+  - [x] Migrate the Friends empty state and Home feed scope empty state to `NexoEmptyState`; add an `expandToFill` option so list-item empty states use natural height while full-screen states retain fill behavior. Source commits: `3b9a4571ee45ef21e34df4fffc6af42a73739553`, `35061dda80fed43e815979e221781c8b056e015b`, `5a82f8311d3ab24ddaad5acfe9e5c5cd9bb3c36c`, `4f4329bd8b9e3a0e0eda669e2c156f9dc8c71d78`, `73b01cb0ae0125cc4cb806a1c004415bdd0fea74`, `ec6f087a869d8f3058751a51a9ddcdb357b4f852`; the feed retains its previous bodyMedium/SemiBold title treatment.
 - [ ] Verify all high-traffic screens in light and dark mode.
 
 **Sprint 1.3 — Accessibility and adaptive layouts**
