@@ -16,7 +16,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -303,7 +302,7 @@ internal fun NexoShortVideoCommentsDialog(
                         }
                     }
                 }
-                OutlinedTextField(
+                NexoOutlinedTextField(
                     value = commentText,
                     onValueChange = { commentText = it.take(2000) },
                     modifier = Modifier.fillMaxWidth(),
@@ -500,7 +499,7 @@ internal fun NexoShortVideoShareDialog(
                     }
                 } else {
                     Text("Add a message (optional)")
-                    OutlinedTextField(
+                    NexoOutlinedTextField(
                         value = commentary,
                         onValueChange = { commentary = it.take(5000) },
                         modifier = Modifier.fillMaxWidth(),
@@ -628,7 +627,7 @@ internal fun NexoShortVideoReportDialog(
                         )
                     }
                 }
-                OutlinedTextField(
+                NexoOutlinedTextField(
                     value = details,
                     onValueChange = { details = it.take(1000) },
                     modifier = Modifier.fillMaxWidth(),
@@ -729,7 +728,7 @@ internal fun NexoCommentReportDialog(
                         )
                     }
                 }
-                OutlinedTextField(
+                NexoOutlinedTextField(
                     value = details,
                     onValueChange = { details = it.take(1000) },
                     modifier = Modifier.fillMaxWidth(),
