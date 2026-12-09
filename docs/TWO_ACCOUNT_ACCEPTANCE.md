@@ -100,6 +100,7 @@ Use Account A on Device 1 and Account B on Device 2.
 - [ ] Start a direct conversation from A to B and verify the same conversation appears in both inboxes.
 - [ ] On a tablet or foldable in wide layout, verify the Messages inbox remains visible beside the selected conversation; confirm the phone layout still uses full-screen chat and Back returns to the inbox.
 - [ ] Send text in both directions. Confirm realtime delivery without manual screen refresh.
+- [ ] While the Messages inbox is open on B, interrupt and restore B's network while A sends a message; verify the inbox reconnects without leaving the screen and the affected conversation preview/unread state refreshes.
 - [ ] Verify the typing indicator appears and clears appropriately.
 - [ ] While A is typing in the direct conversation, interrupt and restore A's network connection; verify B's typing indicator recovers without reopening Chat, does not remain stuck, and clears when A empties the composer.
 - [ ] With both accounts in the same direct conversation, interrupt and restore A's network; verify the message/receipt channel reconnects without reopening Chat, messages sent during the gap appear after recovery, and delivery/read state catches up only as allowed by the active receipt privacy setting.
