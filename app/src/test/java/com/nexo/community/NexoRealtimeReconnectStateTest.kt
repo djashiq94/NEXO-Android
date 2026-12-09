@@ -15,6 +15,7 @@ class NexoRealtimeReconnectStateTest {
         assertTrue(joined.state.hasSubscribed)
         assertFalse(joined.state.reconnectPending)
         assertFalse(joined.shouldReconcile)
+        assertFalse(joined.shouldRestartChannel)
     }
 
     @Test
@@ -22,10 +23,14 @@ class NexoRealtimeReconnectStateTest {
         val joined = NexoRealtimeReconnectState()
             .onChannelSubscriptionChanged(isSubscribed = true)
             .state
-        val disconnected = joined.onChannelSubscriptionChanged(isSubscribed = false).state
+        val disconnectedTransition =
+            joined.onChannelSubscriptionChanged(isSubscribed = false)
+        val disconnected = disconnectedTransition.state
         val rejoined = disconnected.onChannelSubscriptionChanged(isSubscribed = true)
 
+        assertTrue(disconnectedTransition.shouldRestartChannel)
         assertTrue(rejoined.shouldReconcile)
+        assertFalse(rejoined.shouldRestartChannel)
         assertFalse(rejoined.state.reconnectPending)
         assertFalse(
             rejoined.state.onChannelSubscriptionChanged(isSubscribed = true).shouldReconcile
@@ -42,6 +47,8 @@ class NexoRealtimeReconnectStateTest {
 
         assertFalse(firstDisconnect.shouldReconcile)
         assertFalse(secondDisconnect.shouldReconcile)
+        assertTrue(firstDisconnect.shouldRestartChannel)
+        assertFalse(secondDisconnect.shouldRestartChannel)
         assertTrue(secondDisconnect.state.reconnectPending)
         assertTrue(
             secondDisconnect.state.onChannelSubscriptionChanged(isSubscribed = true).shouldReconcile
@@ -59,5 +66,6 @@ class NexoRealtimeReconnectStateTest {
         assertFalse(state.hasSubscribed)
         assertFalse(state.reconnectPending)
         assertFalse(state.onChannelSubscriptionChanged(isSubscribed = true).shouldReconcile)
+        assertFalse(state.onChannelSubscriptionChanged(isSubscribed = false).shouldRestartChannel)
     }
 }
