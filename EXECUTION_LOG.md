@@ -3857,3 +3857,12 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Supabase CLI v3's 4 November 2026 breaking-change notice says `migration list` defaults to local; future remote inspection must explicitly use `supabase migration list --remote` after checking the installed version and linked project. This session did not run the CLI; the remote snapshot came from the connected read-only migration-list API.
 - No migration repair, pull, push, reset, DDL, ledger update, data change, cron change or repository migration SQL change was performed. The active call-expiry cron remains an unexplained production side effect, so the live-only migration is still unresolved.
 - References: [Supabase CLI v3 breaking-change notice](https://supabase.com/changelog?types=breaking-change); [Supabase migration list CLI reference](https://supabase.com/docs/reference/cli/supabase-migration-list).
+
+
+## 9 December 2026 — Current-main Android/Compose workflow result
+
+- Source commit `70829460745f8fb303795556bc3f2b7f045668ad` triggered Android Build #2004 / run `48255442292` (job `148135891474`) and Compose #259 / run `48255442218` (job `148135890216`).
+- Both jobs completed as failures before their first workflow step: the job summaries returned `steps=null`, and a separate job-step read returned an empty list for both. No checkout, SDK setup, Gradle, Kotlin compilation, JVM test, emulator or APK task ran.
+- This confirms the hosted runner-startup blocker persists for this commit; it does not indicate a source compile or test assertion failure. The Compose workflow's KVM preflight did not execute because the job never reached its first step.
+- No source rollback, runner-label workaround, production change or paid-infrastructure change was made. The Codespaces build reported successful by the owner after the earlier keyboard-import correction is not assumed to cover this later source SHA.
+- Continue with the original Codespaces checkout: pull latest `main`, run `bash ci/build-apk-codespaces.sh`, then run `bash ci/run-compose-ui-tests-codespaces.sh` on a KVM-capable host. Keep Milestone 0 open until the current source is built and relevant Compose tests actually execute.
