@@ -3847,3 +3847,13 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Build #2000 / run `48255110579` failed before the first job step; job read-back returned `steps=null`. No source checkout or Gradle compilation was executed, and no Compose workflow was returned for this test-only commit.
 - **Verification boundary:** source test only; keyboard/IME runtime behavior remains pending a working build/emulator run.
 
+
+
+## 9 December 2026 — CLI v3-safe read-only migration ledger recheck
+
+- Re-read the connected Supabase project: `ACTIVE_HEALTHY`, PostgreSQL `17.12.0.002`.
+- Read-only migration listing returned 112 live ledger rows through `20261206035038_nexo_messaging_idempotent_text_send_contract_fix`.
+- Reconciled the current `docs/MIGRATION_RECONCILIATION.csv` against the live ledger by exact version/name pair: 113 tracked SQL files; 111 mapped; 35 exact version/name pairs; 76 version drifts; two tracked files without a live ledger row; one live-only row, `20261202052806 / nexo_call_lifecycle_reliability`. No stale CSV mappings were found. The existing 113/112 reconciliation arithmetic remains accurate.
+- Supabase CLI v3's 4 November 2026 breaking-change notice says `migration list` defaults to local; future remote inspection must explicitly use `supabase migration list --remote` after checking the installed version and linked project. This session did not run the CLI; the remote snapshot came from the connected read-only migration-list API.
+- No migration repair, pull, push, reset, DDL, ledger update, data change, cron change or repository migration SQL change was performed. The active call-expiry cron remains an unexplained production side effect, so the live-only migration is still unresolved.
+- References: [Supabase CLI v3 breaking-change notice](https://supabase.com/changelog?types=breaking-change); [Supabase migration list CLI reference](https://supabase.com/docs/reference/cli/supabase-migration-list).
