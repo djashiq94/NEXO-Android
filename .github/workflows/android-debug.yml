@@ -48,6 +48,11 @@ jobs:
           bash ci/test-migration-filenames.sh
           bash ci/check-migration-filenames.sh
 
+      - name: Validate migration reconciliation report inventory
+        run: |
+          python3 ci/test_migration_reconciliation_guard.py
+          python3 ci/migration_reconciliation_guard.py
+
       - name: Set up Java
         uses: actions/setup-java@v6
         with:

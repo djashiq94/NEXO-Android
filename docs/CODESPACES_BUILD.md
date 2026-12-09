@@ -371,3 +371,10 @@ Latest accessibility source workflows: Build #1998 / run `48254210605`, Compose 
 - Build #2000 / run `48255110579` failed before the first job step (`steps=null`); no checkout or Gradle execution occurred. No Compose run was returned for this commit.
 - The new regression exercises the `Done` IME callback through the shared text-field wrapper. It remains unexecuted until Codespaces or a working emulator/Compose runner can compile the latest `main`.
 
+## 9 December 2026 — Subsequent owner-reported Codespaces build
+
+The owner confirmed a successful Codespaces build after the shared Chat contrast hardening changes. The exact built HEAD, APK version, JVM/Deno totals, four-ABI hashes/signing details and update-manifest readback were not supplied. Record this as an owner-reported success only; it does not establish Compose emulator, live non-production Supabase, two-device or Crashlytics acceptance. The preceding detailed build record remains the latest fully traceable one.
+
+### Static migration report validation added after that build report
+
+The repository now includes ci/migration_reconciliation_guard.py and ci/test_migration_reconciliation_guard.py. They validate the checked-in CSV against the local SQL filename inventory and verify its exact-match flags. Both the Codespaces build script and Android Actions workflow invoke them. The owner-reported build predates this guard, so the next current-main Codespaces run must execute it. The guard does not query Supabase or reconcile historical deployment state.

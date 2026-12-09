@@ -76,6 +76,10 @@ if ! python3 -c 'import json; print("Python JSON standard library: OK")' >/dev/n
   python3 -c 'import json; print("Python JSON standard library: OK")'
 fi
 
+echo "Validating the checked-in migration reconciliation report..."
+python3 "$ROOT_DIR/ci/test_migration_reconciliation_guard.py"
+python3 "$ROOT_DIR/ci/migration_reconciliation_guard.py"
+
 if [[ "$(git branch --show-current)" != "main" ]]; then
   echo "Release builds must be created from the main branch." >&2
   exit 1

@@ -444,6 +444,7 @@ This roadmap is the approved sequence for Phase 5. Existing source work is not r
 - [ ] Recover the live-only call-lifecycle migration from a trusted deployment backup/CLI artifact, or prove its complete object and side-effect footprint before safely baselining it. GitHub history for the expected SQL path is empty; later routine matches alone do not prove full supersession.
 - [ ] Determine the status/history of tracked posts_foundation without blindly replaying it.
 - [ ] Reconcile the 76 mapped version-drift entries using the supported CLI workflow.
+- [ ] Run the static migration CSV/inventory guard on current main. It checks report/file consistency only; it does not prove live deployment history.
 - [ ] Resolve the pending tracked friend-request/group-invitation push migration. Live trigger definitions show friend-request creation and group invitations already enqueue through separate enabled legacy push-only triggers, but use old `sender_id`/`invited_by` payload fields; friend-request acceptance also enqueues with legacy route metadata. The tracked migration now unifies enqueueing in the central inbox trigger functions and explicitly drops the two legacy push-only triggers. A read-only catalog check confirmed a unique `(recipient_id, device_id, notification_type, payload.event_id)` queue index and PostgreSQL's alphabetical trigger order, which previously prevented duplicate queue rows. The two legacy push-only trigger functions are SECURITY DEFINER but EXECUTE is revoked from authenticated, anon and PUBLIC; removing their triggers does not leave a direct RPC path. No migration is applied until history reconciliation and isolated push tests pass.
 - [ ] Rebuild a reproducible local migration baseline and verify replay.
 - [x] Run database advisors and initial read-only RLS/table-grant invariants; record outstanding warnings.
@@ -1211,7 +1212,7 @@ These instructions are mandatory for every chat and every development session.
 - Edge Function payload test source contains five Deno tests covering data-only message shape, strict data allowlisting, generic direct/group message text, encrypted-message redaction and incoming-call TTL. A local strict TypeScript type-check and Node assertion harness passed against the latest helper source; the Deno runtime tests and actual FCM delivery were not run.
 - The live two-account social/messaging Deno suite now snapshots each account's social notification IDs and asserts the new friend-request and accepted-friend-request inbox rows have the correct actor/profile target. It soft-deletes only the two test rows during cleanup. This is inbox-trigger coverage, not FCM queue/device delivery; dedicated credentials and the new migration in the test project are still required.
 
-### Latest verified build
+### Latest fully evidenced build
 
 | Field | Value |
 |---|---|
@@ -1227,6 +1228,10 @@ These instructions are mandatory for every chat and every development session.
 | Emulator / Compose instrumentation | Pending |
 | Deno / SQL integration suites | Pending |
 | Physical two-device acceptance | Pending |
+
+### Subsequent owner-reported confirmation — 9 December 2026
+
+The owner subsequently confirmed a successful Codespaces build after the shared Chat contrast follow-up. The confirmation did not include the exact built commit, app version, JVM/Deno test totals, ABI/signature details or update-manifest readback. The table above remains the latest fully traceable build record. This confirmation does not close Compose/emulator, isolated live-backend or physical-device acceptance. The static migration-report guard added in the next source batch was not part of that earlier build and still requires execution.
 
 ### Most recent implemented batch before this audit
 

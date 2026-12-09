@@ -3903,3 +3903,23 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Current source read-back confirms no translucent white foreground remains in ChatScreen; the remaining `Color.White.copy(alpha)` occurrences are background container fills at 0.14 and 0.12.
 - Build #2012 / run `48262030726`, job `148158038610`, and Compose #267 / run `48262030674`, job `148158039001`, failed before the first workflow step (`steps=null`; independent lookups returned empty step arrays). Neither job compiled or ran tests.
 - **Verification pending:** run `bash ci/build-apk-codespaces.sh` on current `main`; this executes the JVM contrast tests. Continue to keep emulator Compose acceptance separate and open.
+
+## 9 December 2026 — Owner build confirmation and migration-report inventory guard
+
+### Owner-reported build
+
+- The owner confirmed that a Codespaces build completed successfully after the shared Chat contrast hardening source commits (9b59879dd1263c500559cc40f739d74ef5b49f4e and its preceding token/call-site commits).
+- The confirmation did not include the exact built HEAD SHA, app version, JVM/Deno test totals, ABI APK hashes/signing summary or latest.json readback. This is recorded as an owner-reported build success only; no missing metadata is inferred.
+- Compose/emulator, live non-production Supabase security/social tests, migration replay and two-device acceptance remain open. The new static inventory guard below was added after this report and is not covered by that build.
+
+### Static migration CSV/inventory guard
+
+- Read-only repository comparison confirmed 113 tracked SQL migration files and 113 corresponding local_file rows in docs/MIGRATION_RECONCILIATION.csv; all tracked filenames are represented once, with no missing or extra local-file entries.
+- The current CSV contains 111 tracked-to-live mappings (35 exact version/name pairs, 76 non-exact pairs), two tracked files without a live ledger mapping, and one separately recorded live-only ledger row. The 112 live version values are unique, and the version_and_name_exact flags match the corresponding local filename/live version/name tuples.
+- Added ci/migration_reconciliation_guard.py and 12 Python-standard-library unit tests in ci/test_migration_reconciliation_guard.py. The guard checks CSV headers/row shape, tracked-file coverage, duplicate local-file rows, duplicate live versions, version/name syntax, exact-match flags, unmapped tracked rows and identified live-only rows.
+- Wired the regression suite and report guard into ci/build-apk-codespaces.sh and the Android Actions workflow. No third-party package is required.
+- Scratch fixture execution completed 11 test cases successfully; the twelfth repository-backed test was skipped because the scratch directory was not a full Git checkout. A separate read-only repository-tree/CSV comparison confirmed the current 113/113 inventory and mapping counts. The new guard has not yet been executed inside the actual Codespaces repository.
+- This is a static documentation/inventory integrity guard only. It does not query Supabase, validate migration SQL behavior, reconcile original deployment order, resolve missing migration sources or explain the active live-only call-expiry cron job.
+- Next verification: pull latest main and run bash ci/build-apk-codespaces.sh. This executes the new repository-backed Python tests and static guard before the Android build. Keep all Milestone 0 migration/live-backend gates open until their own evidence is available.
+
+No production data, Supabase project, migration file, migration ledger row, RPC, trigger, cron job, RLS policy, Edge Function deployment, provider configuration or paid service was changed.
