@@ -24,7 +24,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -103,7 +102,7 @@ fun ChannelsScreen(
             )
         }
 
-        OutlinedTextField(
+        NexoOutlinedTextField(
             value = search,
             onValueChange = { search = it.take(80) },
             modifier = Modifier.fillMaxWidth(),
@@ -271,7 +270,7 @@ fun ChannelsScreen(
                     createError?.let { message ->
                         NexoInlineError(message, modifier = Modifier.fillMaxWidth())
                     }
-                    OutlinedTextField(
+                    NexoOutlinedTextField(
                         value = titleDraft,
                         onValueChange = {
                             titleDraft = it.take(80)
@@ -281,7 +280,7 @@ fun ChannelsScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
+                    NexoOutlinedTextField(
                         value = descriptionDraft,
                         onValueChange = {
                             descriptionDraft = it.take(500)
