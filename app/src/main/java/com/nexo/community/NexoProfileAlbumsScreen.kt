@@ -31,7 +31,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -640,7 +639,7 @@ fun NexoProfileAlbumsScreen(
             title = { Text(if (editingAlbum == null) "Create photo album" else "Edit photo album") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    OutlinedTextField(
+                    NexoOutlinedTextField(
                         value = albumTitle,
                         onValueChange = { albumTitle = it.take(80) },
                         modifier = Modifier.fillMaxWidth(),
@@ -648,7 +647,7 @@ fun NexoProfileAlbumsScreen(
                         singleLine = true,
                         enabled = !savingAlbum
                     )
-                    OutlinedTextField(
+                    NexoOutlinedTextField(
                         value = albumDescription,
                         onValueChange = { albumDescription = it.take(500) },
                         modifier = Modifier.fillMaxWidth(),
