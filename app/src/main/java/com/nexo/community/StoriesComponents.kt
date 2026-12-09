@@ -166,7 +166,12 @@ fun NexoStoriesStrip(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Stories", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            NexoHeadingText(
+                "Stories",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
             NexoTextButton(onClick = onCreateStory) {
                 Icon(Icons.Default.Add, contentDescription = null)
                 Spacer(Modifier.width(3.dp))
