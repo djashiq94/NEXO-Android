@@ -4047,3 +4047,14 @@ Compose/emulator, isolated live Supabase integration, migration-history reconcil
 - Owner-reported Codespaces build success was received during this work session. The exact checked-out SHA, APK version/hash, Deno/JVM totals and publication readback were not supplied; do not claim that the run included either commit above until the owner checks the actual SHA in Codespaces. Compose test compilation/execution and TalkBack device acceptance remain open.
 - No Supabase RPC, database migration, Storage policy, production configuration or user data changed.
 
+
+
+## 9 December 2026 — High-traffic screen heading semantics
+
+- Extended the shared heading treatment to four additional high-traffic surfaces: Settings page title, Home feed title, Home Stories strip title and the profile Reels section title. Their previous typography, weights and layout modifiers were retained.
+- Added an Android Compose regression for `NexoStoriesStrip` proving that the "Stories" title exposes `SemanticsProperties.Heading`. The three Discover screen/title regressions from the preceding entry remain in the same test class.
+- Source commits: Settings `79b9c7e957e05bd9310a335d49353cd32cf59caa`; Stories `8422db91db8b1a67f2d21bd0806cdd24fefba8f4`; Home feed `825266634db34071c16d3d1190463186289576fe`; profile Reels `ee98ad0a8a38696ee89796651d01f50624dc49dd`; Stories Compose test `1a0a3992cd94264ba6170fb17a996e382f3052a7`; README roadmap `a8122d4463c332fccf0c7d379db984a68c9e0bb7`.
+- Source review confirms each targeted title now uses `NexoHeadingText`. The Compose source tests have not been compiled or executed by this session; use the current-main Codespaces Android-test compile and available emulator workflow before marking runtime acceptance complete.
+- The owner reported a successful Codespaces build during this session, but did not provide the checked-out SHA or test totals. The current code/doc updates were committed afterward; therefore the reported build cannot be assumed to cover these commits.
+- No schema, Supabase function, RLS/grant, Storage policy, production configuration or user data was modified.
+
