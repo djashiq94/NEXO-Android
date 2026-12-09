@@ -835,6 +835,24 @@ class NexoDesignSystemUiTest {
     }
 
     @Test
+    fun homeStoriesStripTitleExposesHeadingSemantics() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoStoriesStrip(
+                    stories = emptyList(),
+                    currentUserId = null,
+                    loading = false,
+                    onCreateStory = {},
+                    onOpenStories = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Stories")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Heading, Unit))
+    }
+
+    @Test
     fun sectionHeaderTitleExposesHeadingSemantics() {
         composeRule.setContent {
             NexoTheme(darkMode = false) {
