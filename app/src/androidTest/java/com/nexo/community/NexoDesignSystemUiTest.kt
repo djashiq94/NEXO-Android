@@ -550,6 +550,36 @@ class NexoDesignSystemUiTest {
 
 
     @Test
+    fun sharedOutlinedTextFieldAcceptsProgrammaticFocusAndKeyboardInput() {
+        lateinit var enteredValue: androidx.compose.runtime.MutableState<String>
+        val focusRequester = FocusRequester()
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                enteredValue = remember { androidx.compose.runtime.mutableStateOf("") }
+                LaunchedEffect(focusRequester) {
+                    focusRequester.requestFocus()
+                }
+                NexoOutlinedTextField(
+                    value = enteredValue.value,
+                    onValueChange = { enteredValue.value = it },
+                    modifier = Modifier
+                        .testTag("focusable-shared-field")
+                        .focusRequester(focusRequester),
+                    label = { androidx.compose.material3.Text("Focusable NEXO field") },
+                    singleLine = true
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("focusable-shared-field").assertIsFocused()
+        composeRule.onNodeWithTag("focusable-shared-field").performTextInput("focused input")
+        composeRule.runOnIdle {
+            assertEquals("focused input", enteredValue.value)
+        }
+    }
+
+    @Test
     fun sharedAlertDialogRendersContentAndKeepsConfirmAction() {
         var confirmed = false
         composeRule.setContent {
