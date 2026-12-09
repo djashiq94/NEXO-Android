@@ -116,7 +116,7 @@ fun SettingsScreen(
             .nexoResponsiveWidth(maxWidth = 960.dp),
         verticalArrangement = Arrangement.spacedBy(NexoSpacing.md)
     ) {
-        Text(
+        NexoHeadingText(
             text = "Settings",
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold
