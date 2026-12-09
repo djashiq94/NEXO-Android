@@ -109,3 +109,36 @@ The detailed catalog recheck for the duplicate pair on `public.message_reports` 
 Neither index backs a database constraint. The current `pg_stat_user_indexes` snapshot shows zero scans/reads/fetches for both and each occupies 8 KB. A zero scan count is not proof an index is unnecessary under future workload, so this audit does not drop either index. Once migration history is reconciled, a forward cleanup can retain one index and remove the redundant copy after workload/query-plan review. Do not issue direct production DDL.
 
 These advisor counts are a refreshed snapshot, not newly introduced defects. The RLS/no-policy findings and authenticated SECURITY DEFINER warnings require per-object interpretation; do not blanket-add policies or revoke all client-callable functions. No critical-level advisor finding appeared in the refreshed security/performance/health responses.
+
+## 9 December 2026 — Refreshed advisor and SECURITY DEFINER grant review
+
+**Audit mode:** read-only Supabase `get_issues` warning-level snapshot plus catalog queries against the sole connected NEXO project (`ruerfdxpbywfyqtgzopi`). No Auth setting, function grant, RLS policy, index, table, migration or user data was changed.
+
+### Current warning snapshot
+
+| Finding | Count | Interpretation / next action |
+|---|---:|---|
+| Leaked-password protection disabled | 1 | Auth setting warning. Review UX/policy and enable through project Auth configuration only after an explicit product decision. |
+| Auth RLS initplan | 19 | Performance warning across own-row policies on `account_settings`, `conversation_members`, `member_consents`, `member_notifications`, `member_private`, `nexo_diagnostic_audit`, `nexo_security_events`, `profile_pinned_posts`, `profile_privacy`, `profiles` and `user_devices`. The inspected expressions compare the current user ID with the owned row; a forward migration can use `(select auth.uid())` after semantic review. |
+| Authenticated-callable SECURITY DEFINER | 219 | A per-function review inventory, not 219 confirmed vulnerabilities. The fresh catalog query confirms all 219 are authenticated-only, none are anon-callable, and all 219 have an explicit empty `search_path`. Authorization and exposure still require per-function review. |
+| Duplicate index | 1 pair | `message_reports.idx_message_reports_status` and `idx_nexo_message_reports_review` have identical B-tree definitions on `(status, created_at DESC)`. No index was dropped; retain one only after migration-history reconciliation and workload/query review. |
+
+The warning-level check returned completed security, performance and health checks and no critical finding in this snapshot. The exact live duplicate-index definitions were confirmed from `pg_indexes`; both are ordinary non-unique indexes.
+
+### Narrow internal-helper grant exposure identified
+
+- Live `public.nexo_profile_lock_blocks_view(uuid,uuid)` is a `SECURITY DEFINER` boolean helper with `search_path=''`. Its ACL is `{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}`; `anon` and `PUBLIC` cannot execute it, but `authenticated` can call it through the public RPC surface.
+- Its second parameter `p_viewer_user_id` defaults to `auth.uid()`, but the function body does not require a caller-supplied value to equal `auth.uid()`. It evaluates owner/viewer block, friendship and profile-lock state for the two UUIDs supplied. This creates a potential pairwise privacy-information oracle for authenticated callers who know user IDs; this is an exposure finding, not evidence that it has been exploited.
+- Repository code search found no Android or Edge Function direct caller. The tracked source grant appears in `supabase/migrations/20261204006000_nexo_profile_lock_privacy_enforcement.sql`, where authenticated was explicitly granted execution.
+- A fresh live dependency query found eight other public functions that reference this helper; all eight are `SECURITY DEFINER` routines owned by `postgres`: `nexo_can_view_member_profile_media`, `nexo_get_member_friends`, `nexo_get_member_profile`, `nexo_posts_can_view_post`, `nexo_posts_get_member_profile`, `nexo_posts_get_member_reels`, `nexo_profile_albums_can_view_album`, and `nexo_profile_pinned_post_get`. They pass the actual caller identity from `auth.uid()` or a value assigned from it.
+- **Recommended narrow forward fix after migration reconciliation:** revoke direct `EXECUTE` from `authenticated` on `public.nexo_profile_lock_blocks_view(uuid,uuid)` while retaining `service_role` execution if required. The eight internal callers remain `SECURITY DEFINER` and owned by `postgres`, so they should continue invoking the helper as its owner; verify this with the SQL security invariants and two-account tests before deployment. Do not blanket-revoke the other 218 functions.
+
+### Test-environment boundary
+
+- `list_projects` returned only the connected `NEXO` project (`ruerfdxpbywfyqtgzopi`), which is production. `list_branches` returned zero development branches.
+- The migration ledger remains at 112 live records; the unresolved live-only `nexo_call_lifecycle_reliability` record is still present. The only tracked live-independent source snapshot has 113 SQL files and the reconciliation gate remains open.
+- No non-production project or development branch is currently available for destructive/live integration tests. Those suites remain disabled. No branch/project was created because no environment or cost approval was available and migration history is not yet reconciled.
+
+### No production remediation performed
+
+The following remain queued behind migration reconciliation and isolated acceptance: the helper grant restriction, the 19 policy performance rewrites, duplicate-index cleanup, any broader SECURITY DEFINER review, and the Auth leaked-password-protection setting. No production database or Auth configuration was changed.

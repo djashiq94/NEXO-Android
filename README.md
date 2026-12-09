@@ -464,6 +464,8 @@ This roadmap is the approved sequence for Phase 5. Existing source work is not r
 - [ ] Patch the legacy `nexo_posts_get_feed` RPC to use `nexo_posts_can_view_post` after migration reconciliation; keep the existing function signature and return contract.
 - [ ] Verify test cleanup, isolation and sanitized evidence by executing the suites against the dedicated test project.
 - [ ] Ensure no production or personal account is used by destructive test suites.
+- [ ] After migration-history reconciliation, revoke direct `authenticated` EXECUTE on internal helper `nexo_profile_lock_blocks_view(uuid,uuid)`; preserve owner-level execution for its eight SECURITY DEFINER callers, retain `service_role` where needed, and add a SQL grant regression.
+- [ ] Review the 19 RLS initplan performance warnings for safe `(select auth.uid())` rewrites and the disabled leaked-password-protection Auth setting; do not change production settings until reviewed.
 
 **Frontend:** no new feature UI; only build/test defects proven by failures.  
 **Backend/database:** read-only first; migration history is reconciled before any new DDL.  

@@ -3958,3 +3958,13 @@ Compose/emulator, isolated live Supabase integration, migration-history reconcil
 
 - Retried latest Android-source Compose workflow run #267, run `48262030674`, attempt 2; job `148208915765` again failed before the first workflow step (`steps=null`). Independent step lookup returned an empty array.
 - No checkout, emulator boot, instrumentation compilation or Compose test ran. The hosted runner allocation/startup issue remains separate from the successful Codespaces APK build.
+
+## 9 December 2026 — Read-only Supabase advisor refresh and helper-grant review
+
+- `mcp__Supabase__get_issues` warning-level refresh on production project `ruerfdxpbywfyqtgzopi` returned: leaked-password protection disabled (1), auth RLS initplan warnings (19), authenticated-callable SECURITY DEFINER functions (219), and one duplicate-index pair. Security, performance and health checks reported complete; no critical finding was returned at warning severity.
+- A direct catalog aggregate confirmed all 219 authenticated-callable SECURITY DEFINER functions have explicit empty `search_path` settings; none is executable by anon. This does not replace per-function authorization review.
+- Confirmed duplicate `message_reports` indexes are identical ordinary B-tree indexes on `(status, created_at DESC)`. No index was dropped.
+- Identified a narrow potential privacy-information exposure: `nexo_profile_lock_blocks_view(uuid,uuid)` is authenticated-executable while its body permits caller-supplied `p_viewer_user_id` values other than `auth.uid()`. It evaluates block/friendship/profile-lock relationships and returns a boolean. No Android/Edge direct caller was found.
+- The helper is referenced by eight other public SECURITY DEFINER functions, all owned by postgres; they pass the authenticated viewer identity. A narrow forward revoke of direct `authenticated` EXECUTE should preserve those definer-owner calls, but must be validated in the SQL security suite and two-account test project before deployment.
+- The sole accessible Supabase project is production NEXO; it has zero development branches. No dedicated non-production target/test accounts exist, and no project/branch was created. Live destructive integration suites remain gated.
+- No Auth setting, grant, RLS policy, index, table, schema, migration or production data was changed. Findings and the proposed scoped remediation are recorded in `docs/DATABASE_ACCESS_REVIEW.md`.
