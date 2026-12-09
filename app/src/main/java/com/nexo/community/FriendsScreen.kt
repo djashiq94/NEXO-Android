@@ -401,36 +401,14 @@ fun FriendsScreen(
             }
 
             friends.isEmpty() && errorMessage == null -> {
-                Box(
+                NexoEmptyState(
+                    title = "No friends yet",
+                    message = "Accepted friend connections will appear here.",
+                    icon = Icons.Default.People,
                     modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Icon(
-                            Icons.Default.People,
-                            contentDescription = null,
-                            modifier = Modifier.size(64.dp),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-
-                        Spacer(Modifier.height(14.dp))
-
-                        Text(
-                            "No friends yet",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-
-                        Spacer(Modifier.height(6.dp))
-
-                        Text(
-                            "Accepted friend connections will appear here.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+                    iconSize = 64.dp,
+                    titleStyle = MaterialTheme.typography.titleLarge
+                )
             }
 
             else -> {
