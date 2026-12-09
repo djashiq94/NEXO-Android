@@ -3476,3 +3476,13 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Category selector and People-only section changes triggered APK Build #1875 / run `48042723734` and Compose UI run #130 / `48042723636`.
 - Jobs `147395920501` and `147395920472` completed with `steps=null`; independent step lookups returned empty arrays. No workflow command ran.
 - These are pre-step hosted-runner failures, not source or Compose test results. The latest run pair and verification boundary are recorded in `docs/ACTIONS_RUNNER_DIAGNOSTICS.md`.
+
+
+## 9 December 2026 — Profile timeline overlapping-page pagination hardening
+
+- Fixed the profile timeline's offset calculation: subsequent requests now use a dedicated server-row offset, advanced by the raw row count returned by `nexo_posts_get_member_profile`, rather than the number of unique cards displayed after client de-duplication.
+- Added `appendUniqueNexoProfilePosts` to preserve first-seen order and suppress duplicate post IDs within or across pages. Added overflow-safe offset advancement; a failed page does not advance the stored offset, so Retry asks for the same page.
+- The existing privacy-filtered `nexo_posts_get_member_profile` RPC, pinning, audience visibility, post actions and page size remain unchanged. No SQL migration, grant, RLS policy, Storage object or production data was changed.
+- Added four JVM tests for overlapping/within-page duplicates, offset advancement by server row count, empty-page behavior and integer overflow. Added one Compose regression that returns posts 11–30 after posts 1–20 and checks that the new tail item renders without breaking the server offset.
+- Commits: timeline integration `cd1e351590838495615345726ff7125ae8340002`; helper `2f14037ee8b21d0e8f38ed1a94662f2629b9424e`; JVM tests `82cad9fdad8831112118c161414a232f293a7f28`; Compose test `aafcb3600ccb8be07e9c09245b3ad8ee5d378996`; state declaration repair `b6931ce97309b8da203ffee67fbc8f1b60771796`.
+- **Verification boundary:** source and tests were committed on `main`; they have not yet been built or executed after this batch. The successful Codespaces build reported immediately before this work predates these commits. Re-run `bash ci/build-apk-codespaces.sh` and `bash ci/run-compose-ui-tests-codespaces.sh` against the current head. Physical-device/two-account profile-privacy acceptance remains pending.
