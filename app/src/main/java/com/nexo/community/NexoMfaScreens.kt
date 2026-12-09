@@ -370,7 +370,7 @@ fun NexoMfaChallengeScreen(
             modifier = Modifier.size(44.dp),
             tint = MaterialTheme.colorScheme.primary
         )
-        Text("Verify it's you", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        NexoHeadingText("Verify it's you", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(
             "This account has two-factor authentication enabled. Enter the current code from your authenticator app to continue.",
             style = MaterialTheme.typography.bodyMedium
