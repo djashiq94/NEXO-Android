@@ -3502,3 +3502,13 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Added an Android Compose regression for an overlapping profile-media page: page one returns attachments 1–2, page two returns 2–3, and the gallery must keep Load more available and request the following page at offset 4 before ending on an empty page.
 - This complements the existing failure/retry test, which verifies a failed older-media page is retried at its original offset. The profile UI test source now contains 28 test methods; no Gradle/Compose execution is claimed for the new method.
 - Commit: `048e784e2c281a0460c74fea21883845f5f3bf19`. README was updated to record this additional coverage.
+
+
+## 9 December 2026 — Chat typing Realtime post-subscription reconnect
+
+- Fixed a lifecycle gap in ChatScreen's private typing broadcast subscription. Previously, the reconnect loop retried a failed initial subscribe, but after an initial successful `SUBSCRIBED` state the parent coroutine waited indefinitely; a later `CLOSED`, `TIMED_OUT` or `CHANNEL_ERROR` status only updated UI state and never restarted the subscription.
+- The status collector now marks when the channel has ever subscribed and completes a disconnect signal only for a subsequent non-subscribed state. The parent subscription coroutine then runs its existing cleanup (stop/heartbeat jobs, typing collector, channel removal and remote typing-state cleanup) and re-enters the existing bounded exponential retry loop. Initial JOINING/CONNECTING statuses do not trigger false retries. A cancelled Chat effect still propagates cancellation and does not reconnect after leaving the conversation.
+- Added a pure `shouldReconnectNexoTypingChannel` transition helper and three JVM tests for initial connecting state, healthy subscribed state and a post-subscription drop. Existing local-draft/connection state behavior remains unchanged; no message content, user identity or conversation ID is added to diagnostic details.
+- Commits: ChatScreen reconnect `7179bbc9978f6fe4fd8e9338a619905864cfd7f5`; transition helper `d4ebfa15c2f992c42d0055cd92dac251fb09e0fc`; JVM regression tests `ea631e2698df1f6a83b9f6c93dc9054e6d6ce5e1`.
+- No Supabase schema, migration, grant, Realtime publication, Storage policy, call-provider setting or production data was changed.
+- **Verification boundary:** this is source and JVM-test code committed to `main`, not yet compiled or executed after the user's prior successful build. Re-run the Codespaces JVM/APK pipeline for the current `main` head. Two-device network interruption/recovery and indicator visibility remain manual acceptance items.
