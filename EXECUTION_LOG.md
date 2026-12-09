@@ -3866,3 +3866,29 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - This confirms the hosted runner-startup blocker persists for this commit; it does not indicate a source compile or test assertion failure. The Compose workflow's KVM preflight did not execute because the job never reached its first step.
 - No source rollback, runner-label workaround, production change or paid-infrastructure change was made. The Codespaces build reported successful by the owner after the earlier keyboard-import correction is not assumed to cover this later source SHA.
 - Continue with the original Codespaces checkout: pull latest `main`, run `bash ci/build-apk-codespaces.sh`, then run `bash ci/run-compose-ui-tests-codespaces.sh` on a KVM-capable host. Keep Milestone 0 open until the current source is built and relevant Compose tests actually execute.
+
+
+## 9 December 2026 — Owner-reported build success and shared color-contrast hardening
+
+### Owner build report
+
+- The owner confirmed that the Codespaces APK build completed successfully before this source batch. No exact source SHA, APK version, JVM/Deno totals, ABI/signature summary or publication output was supplied; none is inferred.
+- That successful build is acknowledged for the pre-change source snapshot only. It does **not** verify the contrast changes listed below.
+
+### Source correction
+
+- A numeric WCAG normal-text contrast audit of the shared color tokens found the bright brand teal `#16A6A1` at only **3.00:1** when used behind white “Message” button labels in Friends and Other Member Profile.
+- The read receipt used the same teal directly on outgoing chat bubbles. Its foreground/background contrast ranged from approximately **1.39:1 to 4.30:1** across the six existing message themes.
+- The Sunset outgoing bubble `#C65D3A` also fell below the 4.5:1 white-body-text target at approximately **4.18:1**.
+- Added `NexoColors.TealAction` (`#0D7773`) for white-label action buttons while retaining the original bright `NexoColors.Teal` for gradients/decorative use. Updated Friends and Other Member Profile Message actions only.
+- Added named outgoing chat-bubble tokens for all six themes. Sunset now uses `#AD4B2E`; the other existing colors are numerically unchanged. The read receipt now uses the light mint `#DAFFFA`.
+- Extended `NexoAccessibilityContrastTest` with JVM checks for the action teal/white label, white message text on all six outgoing bubble backgrounds, and the read-receipt color on all six backgrounds.
+- Local numeric read-back after the source updates: action teal **5.38:1**; white body text on outgoing bubbles **4.82:1 to 12.88:1**; mint receipt on outgoing bubbles **4.51:1 to 12.06:1**. This validates the chosen color pairs mathematically; it is not a Gradle/JUnit execution or visual device acceptance.
+- Source commits: shared tokens `e2a1d7b944ea1d6f1fad3aa4f5b2b6bbd242a8ea`; Friends action `61004ce320d845863da8848b9aea15f689566672`; other-member profile action `e1c0738eb5b10b9cd49929abc8ad2a8a9e8c229b`; Chat palette/receipt `60ad7bb6a552c863538bca7e77de2b7ff0df809e`; JVM contrast regressions `1a42aa65aac3b00391c2d5ede4e9cc97736b3faf`.
+- No dependency, database, migration, RPC, RLS, Storage, Edge Function, account or production configuration changed.
+
+### Latest hosted verification attempt
+
+- Android Build #2009 / run `48261789253`, job `148157223862`, and Compose #264 / run `48261788868`, job `148157222463`, were triggered by the regression-test commit `1a42aa65aac3b00391c2d5ede4e9cc97736b3faf`.
+- Both jobs failed before the first workflow step: the job API returned `steps=null`, and the independent step lookup returned an empty array for both jobs. No checkout, Kotlin compilation, JVM/JUnit execution, emulator startup or APK task ran.
+- **Next verification:** pull latest `main` in the owner's Codespace, run `bash ci/build-apk-codespaces.sh`, then run the Compose suite when a KVM-capable emulator/runner is available. Keep M0 open; these latest Actions failures do not indicate a code compile/test failure.
