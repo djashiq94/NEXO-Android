@@ -234,3 +234,10 @@ This repeated evidence confirms that these five failures are upstream of the rep
 - Source commit `554a7717c9b6be0cd3a385eeef298239de94a7d2` triggered Android Build #2014 / run `48278773519`, job `148215446719`.
 - The job completed as failure with `steps=null`; independent job-step lookup returned `[]`. No checkout, Python static test, Deno, Gradle, Kotlin or APK steps ran.
 - This is another hosted runner startup/allocation failure, not a code or SQL test verdict. The owner should run the current build script in Codespaces to execute the new source-structure regression.
+
+## 9 December 2026 — Build #2015 runner startup check
+
+- The SQL security-invariant owner-context assertion commit `d94dee2cbab026339f4ce98029b468326c621990` triggered Android Build **#2015** / run `48280677554`, job `148222097732`.
+- The run completed as failure before workflow steps were created. The workflow-job record returned `steps=null`; an independent step lookup returned an empty array. No checkout, Python structure test, Deno, Gradle, Kotlin, JVM, emulator, APK or publishing step ran.
+- This is another pre-step hosted-runner allocation/startup failure, not a source/test failure. The subsequent Python caller-inventory commit `efc86ec69e49afb55e4844e0234cf5b5b6c7c54c` is later than this run and has no hosted test evidence either.
+- No retry or spending/billing configuration change was initiated. The current-main Codespaces build remains the required verification path for these source changes.
