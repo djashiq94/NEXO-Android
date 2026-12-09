@@ -58,3 +58,24 @@ class NexoPresenceConnectionRetryTest {
         assertEquals(emptyList<Long>(), waits)
     }
 }
+
+    @Test
+    fun cancellationFromRetryCallbackAlsoStopsTheRetryLoop() = runBlocking {
+        val expected = CancellationException("presence retry callback cancelled")
+        val waits = mutableListOf<Long>()
+
+        val actual = try {
+            connectNexoPresenceWithRetry(
+                retryDelaysMs = listOf(1_000L, 2_000L),
+                connect = { error("temporary connection failure") },
+                onRetry = { _, _, _ -> throw expected },
+                pause = { waits += it }
+            )
+            error("Expected cancellation to propagate.")
+        } catch (cancelled: CancellationException) {
+            cancelled
+        }
+
+        assertSame(expected, actual)
+        assertEquals(emptyList<Long>(), waits)
+    }
