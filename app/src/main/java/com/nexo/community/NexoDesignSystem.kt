@@ -283,7 +283,8 @@ fun NexoEmptyState(
     modifier: Modifier = Modifier,
     iconSize: Dp = 24.dp,
     titleStyle: TextStyle? = null,
-    expandToFill: Boolean = true
+    expandToFill: Boolean = true,
+    titleWeight: FontWeight = FontWeight.Bold
 ) {
     val stateModifier = if (expandToFill) Modifier.fillMaxSize() else Modifier.fillMaxWidth()
     Column(
@@ -304,7 +305,7 @@ fun NexoEmptyState(
             title,
             modifier = Modifier.semantics { heading() },
             style = titleStyle ?: MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
+            fontWeight = titleWeight,
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(NexoSpacing.xs))
