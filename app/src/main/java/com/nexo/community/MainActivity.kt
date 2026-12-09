@@ -1668,7 +1668,7 @@ private fun PasswordRecoveryScreen(
 
             Spacer(Modifier.height(26.dp))
 
-            OutlinedTextField(
+            NexoOutlinedTextField(
                 value = newPassword,
                 onValueChange = {
                     newPassword = it
@@ -1686,7 +1686,7 @@ private fun PasswordRecoveryScreen(
 
             Spacer(Modifier.height(14.dp))
 
-            OutlinedTextField(
+            NexoOutlinedTextField(
                 value = confirmPassword,
                 onValueChange = {
                     confirmPassword = it
