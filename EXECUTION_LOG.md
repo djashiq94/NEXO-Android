@@ -4008,3 +4008,11 @@ Compose/emulator, isolated live Supabase integration, migration-history reconcil
 - Source commits: SQL owner assertion `d94dee2cbab026339f4ce98029b468326c621990`; Python caller-inventory regression `efc86ec69e49afb55e4844e0234cf5b5b6c7c54c`.
 - **Verification pending:** the owner-reported build predates these two source commits. A fresh Codespaces run must execute the updated Python regression and compile/package the current tree. The SQL file is still only source-reviewed; it has not been parsed or executed by PostgreSQL.
 - No production grant, function, table, migration ledger, Auth setting, Edge Function, data or storage object was changed. The migration-history and isolated-test-environment gates remain open.
+
+## 9 December 2026 — Build #2015 runner startup check
+
+- Source commit `d94dee2cbab026339f4ce98029b468326c621990` (profile-lock helper caller-owner SQL invariant) triggered Android Build **#2015** / run `48280677554`, job `148222097732`.
+- The workflow job completed as failure with `steps=null`; a separate job-step query returned an empty array. No checkout, Python static test, Deno, Gradle, Kotlin, JVM, emulator, APK or publication step ran.
+- This is a hosted runner startup/allocation failure, not a code or test failure. It does not execute or reject either the SQL invariant or Python structure guard.
+- The Python exact-caller inventory follow-up commit `efc86ec69e49afb55e4844e0234cf5b5b6c7c54c` was committed after this run and is also unverified by hosted CI.
+- No retry, paid runner setting, workflow-label change or production resource change was made. Current-main Codespaces execution remains the next verification gate.
