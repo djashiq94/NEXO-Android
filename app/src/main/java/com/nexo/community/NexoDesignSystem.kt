@@ -675,6 +675,26 @@ fun NexoAdaptiveTwoPane(
     }
 }
 
+/** Page-level title text with consistent TalkBack heading semantics. */
+@Composable
+fun NexoHeadingText(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.headlineSmall,
+    fontWeight: FontWeight? = null,
+    color: Color = MaterialTheme.colorScheme.onSurface,
+    maxLines: Int = Int.MAX_VALUE
+) {
+    Text(
+        text = text,
+        modifier = modifier.semantics { heading() },
+        style = style,
+        fontWeight = fontWeight,
+        color = color,
+        maxLines = maxLines
+    )
+}
+
 /** Consistent section heading with an optional contextual action. */
 @Composable
 fun NexoSectionHeader(
