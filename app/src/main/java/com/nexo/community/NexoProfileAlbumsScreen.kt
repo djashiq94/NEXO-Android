@@ -359,14 +359,14 @@ fun NexoProfileAlbumsScreen(
                         loadErrorMessage = null
                         actionErrorMessage = null
                     },
-                    shape = RoundedCornerShape(16.dp)
+                    shape = RoundedCornerShape(NexoRadii.large)
                 ) {
                     Row(
                         Modifier.fillMaxWidth().padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
-                            Modifier.size(92.dp).clip(RoundedCornerShape(12.dp))
+                            Modifier.size(92.dp).clip(RoundedCornerShape(NexoRadii.medium))
                                 .background(MaterialTheme.colorScheme.surfaceVariant),
                             contentAlignment = Alignment.Center
                         ) {
