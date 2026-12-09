@@ -296,7 +296,7 @@ fun FriendsScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                NexoHeadingText(
                     "My Friends",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
