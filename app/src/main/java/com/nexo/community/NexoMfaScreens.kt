@@ -21,7 +21,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -244,7 +243,7 @@ fun NexoMfaSettingsSection() {
                     onClick = { clipboard.setText(AnnotatedString(enrollment.secret)) }
                 )
                 Text("2. Enter the current six-digit code", fontWeight = FontWeight.SemiBold)
-                OutlinedTextField(
+                NexoOutlinedTextField(
                     value = verificationCode,
                     onValueChange = { verificationCode = it.filter(Char::isDigit).take(6) },
                     modifier = Modifier.fillMaxWidth(),
@@ -388,7 +387,7 @@ fun NexoMfaChallengeScreen(
         } else {
             Text(factors.firstOrNull()?.label ?: "Authenticator app")
         }
-        OutlinedTextField(
+        NexoOutlinedTextField(
             value = code,
             onValueChange = { code = it.filter(Char::isDigit).take(6) },
             modifier = Modifier.fillMaxWidth(),
