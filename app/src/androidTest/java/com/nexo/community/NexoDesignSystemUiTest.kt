@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.withKeyDown
@@ -496,6 +497,30 @@ class NexoDesignSystemUiTest {
             .assertIsDisplayed()
             .assertIsNotEnabled()
     }
+
+    @Test
+    fun sharedOutlinedTextFieldUsesThemeAndAcceptsInput() {
+        lateinit var enteredValue: androidx.compose.runtime.MutableState<String>
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                enteredValue = remember { androidx.compose.runtime.mutableStateOf("") }
+                NexoOutlinedTextField(
+                    value = enteredValue.value,
+                    onValueChange = { enteredValue.value = it },
+                    modifier = Modifier.testTag("shared-outlined-field"),
+                    label = { androidx.compose.material3.Text("NEXO form field") },
+                    singleLine = true
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("NEXO form field").assertIsDisplayed()
+        composeRule.onNodeWithTag("shared-outlined-field").performTextInput("NEXO")
+        composeRule.runOnIdle {
+            assertEquals("NEXO", enteredValue.value)
+        }
+    }
+
 
     @Test
     fun sharedSurfaceCardRendersItsContent() {
