@@ -479,7 +479,7 @@ private fun ProfileStatistic(
 ) {
     Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(NexoRadii.medium))
             .then(if (onClick != null) Modifier.padding(3.dp) else Modifier)
             .let { base ->
                 if (onClick != null) base.then(Modifier) else base
