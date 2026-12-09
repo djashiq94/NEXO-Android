@@ -3939,3 +3939,10 @@ No production data, Supabase project, migration file, migration ledger row, RPC,
 - No third-party dependency, Supabase credential, project setting or production object changed. The new Deno regression is source-present but has not yet been executed; run the full Codespaces build script on the resulting commit.
 
 Compose/emulator, isolated live Supabase integration, migration-history reconciliation and physical-device acceptance remain open.
+
+## 9 December 2026 — Build #2013 runner result for integration target hardening
+
+- Source commit `f9f1973440bf49bd0fa1efe29ee4feeb22aa7c50` triggered Android Build #2013 / run `48275041937`, job `148202480311`.
+- The workflow job failed before the first step (`steps=null`); the separate job-step API returned `[]`. Therefore no checkout, Deno, Gradle, Kotlin, JVM test, APK build or publication command ran.
+- The result is the recurring hosted-runner allocation/startup blocker and gives no pass/fail verdict on the new non-standard-port regression. The Codespaces build after `7eeb37d` covers the previous commit only.
+- Next verification: after syncing latest main, run `bash ci/build-apk-codespaces.sh` so the updated Deno safety test is executed. Keep live integration tests and the migration-history gate separate.

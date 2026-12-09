@@ -2371,3 +2371,9 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 - Uses `shouldUseNexoTwoPane` with an 840dp default threshold and the existing book-fold 560dp override; `resolveNexoTwoPaneGap` reserves the reported hinge width. The split remains selected only while the Messages tab is active and no profile/legal/privacy overlay is open.
 - Compact layouts preserve the previous full-screen chat behavior. Existing notification and call-history targets continue to resolve via `MessagesScreen`'s privacy-filtered inbox pagination; the split keeps the inbox composable mounted during conversation selection so its list state and realtime subscription are retained.
 - Four new Compose test methods cover wide selected/unselected states and compact selected/unselected behavior. The test sources are present; actual Gradle/Compose execution remains pending the KVM/Actions runner issue.
+
+### 9 December 2026 — Integration target-origin hardening
+
+- Reject non-standard HTTPS ports in the fail-closed non-production Supabase integration-test target guard; added a Deno regression for a matching project host on port 8443.
+- Source commit: `f9f1973440bf49bd0fa1efe29ee4feeb22aa7c50`. Android Build #2013 / run `48275041937` failed before any step (`steps=null`, independently confirmed empty steps); it did not execute Deno or Gradle. The new test remains pending a Codespaces run.
+- The preceding successful Codespaces build on `7eeb37d` verifies the static migration-report inventory guard only; it predates this URL-origin hardening.

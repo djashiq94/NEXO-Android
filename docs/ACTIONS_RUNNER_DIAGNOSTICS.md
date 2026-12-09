@@ -208,3 +208,10 @@ This repeated evidence confirms that these five failures are upstream of the rep
 - Android Build #2012 / run `48262030726`, job `148158038610`, and Compose #267 / run `48262030674`, job `148158039001`, both failed before the first workflow step.
 - Job summaries returned `steps=null`; separate step lookups returned empty arrays. No source checkout, SDK setup, Kotlin compilation, JVM/JUnit test, emulator or APK task executed.
 - This remains the same hosted-runner allocation/startup blocker and provides no source pass/fail result.
+
+## 9 December 2026 — Build #2013 runner allocation check
+
+- Source commit `f9f1973440bf49bd0fa1efe29ee4feeb22aa7c50` (non-standard Supabase project URL-port rejection plus Deno safety regression) triggered Android Build **#2013** / run `48275041937`, job `148202480311`.
+- The run completed as a failure before any workflow step. The job summary returned `steps=null`; an independent `fetch_workflow_job_steps` lookup returned an empty array. No checkout, Deno runtime, Kotlin/Gradle, JVM tests, APK assembly or publication ran.
+- This is another hosted-runner startup/allocation failure, not a Deno test or source failure. The new regression remains unexecuted until Codespaces runs the full build script or a hosted runner starts normally.
+- No rerun was triggered because the job had no runner and no step-level failure to retry. No billing, runner policy, project configuration, Supabase resource or production data was changed.
