@@ -354,3 +354,12 @@ A full current-main APK/JVM build and Compose run are still required before thes
 
 Latest accessibility source workflows: Build #1998 / run `48254210605`, Compose #253 / run `48254210631`, and Compose #242 / run `48253930011` all failed before any job steps (`steps=null`). No Gradle compilation or emulator tests were executed for the heading changes. The owner-reported APK build remains valid for its reported SHA only; it does not cover subsequent UI commits.
 
+
+
+## Shared input focus test — latest hosted workflow result
+
+- Test commit: `f7f7ed94115eb75689664839e0f2ff53f875398a`.
+- Build #1999 / run `48254706309` and Compose #254 / run `48254706156` both failed before the first job step (`steps=null`). No checkout, Gradle compilation or Compose instrumentation ran.
+- The new source regression requests focus through `FocusRequester`, asserts focus on the shared field and enters text. It remains unexecuted until the KVM/runner allocation issue is resolved.
+- Run a fresh Codespaces build and Compose suite on current `main`; actual Android keyboard/IME and lifecycle focus restoration remain separate device acceptance items.
+
