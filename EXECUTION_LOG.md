@@ -3656,3 +3656,11 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Source commit: `74974550e5afb5cb3928251dba8814fa0a82e444`; Compose test commit: `e1729ae8c20eaab896065bad11672a58a116601e`.
 - GitHub Android Build #1943 / run `48245640977` and Compose UI #198 / run `48245640950` both report `steps=null`; no source compilation or emulator test ran.
 - The shared dialog title change is limited to accessibility semantics; no dialog layout slots, API actions, state transitions or backend calls changed.
+
+
+## 9 December 2026 — Large-font accessibility regression for shared text input
+
+- Added `sharedOutlinedTextFieldRemainsUsableAtTwoHundredPercentFontScale` to `NexoDesignSystemUiTest`. The test renders the shared field at 200% font scale with a label and supporting text, checks the field remains displayed and at least 48dp high, enters an email-shaped value and verifies the controlled state receives it.
+- Test source commit: `891f89f6d4153eb3664888623f0984f239ae1ea8`.
+- Workflow check: Compose #199 / run `48245758860` failed before steps (`steps=null`). Android Build #1944 / run `48245758907` was still queued at inspection with `runner_id=null` and no steps, so no build/JVM result exists yet.
+- Existing app font scale, input filters and keyboard settings are unchanged. This is only additional regression coverage; the test has not run.
