@@ -771,7 +771,7 @@ fun OtherUserProfileScreen(
                 onClick = onBack
             )
 
-            Text(
+            NexoHeadingText(
                 "Member Profile",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
@@ -1125,7 +1125,7 @@ fun OtherUserProfileScreen(
                                         modifier = Modifier.fillMaxWidth().padding(18.dp),
                                         verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
                                     ) {
-                                        Text(
+                                        NexoHeadingText(
                                             "Friends",
                                             style = MaterialTheme.typography.titleLarge,
                                             fontWeight = FontWeight.Bold
@@ -1149,7 +1149,7 @@ fun OtherUserProfileScreen(
                                 }
                                 else -> NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                                     Column(modifier = Modifier.padding(NexoSpacing.md)) {
-                                        Text(
+                                        NexoHeadingText(
                                             "About",
                                             style = MaterialTheme.typography.titleLarge,
                                             fontWeight = FontWeight.Bold
