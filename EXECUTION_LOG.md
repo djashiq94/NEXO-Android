@@ -3985,3 +3985,10 @@ Compose/emulator, isolated live Supabase integration, migration-history reconcil
 - The hosted workflow failed before the first step (`steps=null`); the separate step lookup returned an empty array. It did not execute the new Python SQL-structure test, Deno, Gradle, Kotlin, JVM tests, APK preparation or publication.
 - The result is the recurring hosted runner startup/allocation problem, not a SQL/test failure. Static source read-back confirms the malformed SQL test was restored and the structural test is wired into Codespaces and Actions.
 - Next verification: after syncing latest `main`, run `bash ci/build-apk-codespaces.sh`. The Python structural test will run locally in Codespaces before the rest of the pipeline. Do not claim PostgreSQL SQL execution; no non-production project or branch exists.
+
+## 9 December 2026 — Follow-up SECURITY DEFINER viewer/actor parameter sweep
+
+- A read-only catalog query over authenticated-callable public SECURITY DEFINER functions with viewer/actor/sender-named parameters returned four relevant routines.
+- `nexo_friend_list_custom_audience_save` binds ownership to `auth.uid()` and validates target IDs as active, unblocked friends; `nexo_messaging_can_send_private_message` checks `p_sender_id = auth.uid()`; `nexo_stories_can_view` requires `p_viewer_id = auth.uid()`.
+- `nexo_profile_lock_blocks_view` remains the outlier: it accepts caller-supplied `p_viewer_user_id` without the same binding. Its narrow helper grant remediation remains documented and un-deployed.
+- This sweep is a focused catalog review only; the remaining authenticated-callable SECURITY DEFINER routines still need function-by-function review. No live grant or schema change occurred.

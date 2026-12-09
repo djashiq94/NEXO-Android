@@ -150,3 +150,14 @@ A history audit found the checked-in `supabase/tests/security_invariants.sql` fi
 The restored source includes assertions for post reaction/comment, friend-request creation/acceptance, group invitations, mentions, birthdays, normalized push-trigger state, idempotency index and private legacy push-trigger functions. A new expected-grant assertion specifies that `nexo_profile_lock_blocks_view(uuid,uuid)` must not be directly executable by `authenticated` or `anon`, while `service_role` retains execution; it also verifies all eight existing SECURITY DEFINER callers remain present. This is a future remediation contract; no production ACL was modified.
 
 `ci/test_security_invariants_structure.py` is added and wired into the Codespaces builder and Android Actions. It is a source-structure test only, not a PostgreSQL syntax/runtime test. The actual SQL invariants still require execution in a disposable non-production project after migration reconciliation.
+
+### Follow-up parameter-binding sweep
+
+A targeted live-catalog scan of authenticated-callable SECURITY DEFINER functions with `viewer`, `actor` or `sender_id` parameters returned four routines:
+
+- `nexo_friend_list_custom_audience_save(p_viewer_user_ids uuid[])`: binds ownership to `v_user_id := auth.uid()` and validates each selected ID against active friendship and block state before writing the caller's own audience.
+- `nexo_messaging_can_send_private_message(p_sender_id, p_recipient_id)`: rejects unless `p_sender_id IS NOT DISTINCT FROM auth.uid()`.
+- `nexo_stories_can_view(p_story_id, p_viewer_id)`: requires `p_viewer_id = auth.uid()` before evaluating story visibility.
+- `nexo_profile_lock_blocks_view(p_owner_user_id, p_viewer_user_id)`: unlike the other three, does not require `p_viewer_user_id = auth.uid()` and remains directly executable by authenticated users in the live ACL.
+
+This is a narrow parameter-name-based review, not proof that all 219 routines are safe. Within this small caller-supplied viewer/actor set, it confirms why the profile-lock helper grant is the focused candidate for remediation rather than a reason to remove client EXECUTE from all access-check RPCs.
