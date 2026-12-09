@@ -18,3 +18,12 @@ internal data class NexoTypingBroadcastState(
     fun onChannelReady(isReady: Boolean): NexoTypingBroadcastState =
         copy(channelReady = isReady)
 }
+
+/**
+ * Initial connection states are not failures. A channel should be recreated
+ * only after it has reached SUBSCRIBED and subsequently leaves that state.
+ */
+internal fun shouldReconnectNexoTypingChannel(
+    hasEverSubscribed: Boolean,
+    isCurrentlySubscribed: Boolean
+): Boolean = hasEverSubscribed && !isCurrentlySubscribed
