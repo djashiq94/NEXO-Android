@@ -3647,3 +3647,12 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Additional migration commits: `016f71d5a4c1a2256ff0a27df8508675ce43abb7`, `2369f3c8920bcc81058d2b257e34d7737f7f263a`, `29ebfee6c4d68aeded30341473d317abadb9ca61`, `34555be62c6953ea326a78032372fafba0e9be95`, `eab51f4f112365ba45f26ab5a48190b7b380c69f`, `c20a0b3d5703b11f9b35229209517c0e88b36036`, `00f507c4595f22f537ebb0983a5929d2dd1ab474`, `c991f3cc481460204ecc724b31c9a97468175f12`, and `4fc98a89c04383ac1ea903f2ea1496cd60804a72`.
 - Dialog bodies, loading and error states, confirm/dismiss actions, audience/security checks and screen-owned state transitions are passed through unchanged. No backend, dependencies, or production data changed.
 - **Verification boundary:** all migrations are source read-back verified but remain uncompiled/unexecuted after the last owner-reported Codespaces build. The latest GitHub runs continue to terminate before steps; no Android/Compose result is claimed.
+
+
+## 9 December 2026 — TalkBack heading semantics for shared dialogs
+
+- Updated `NexoAlertDialog` so a supplied title is wrapped in a layout node with merged descendants and `heading()` semantics. This gives the dialog title a navigable heading while retaining its original composable text and all caller-owned actions.
+- Extended `sharedAlertDialogRendersContentAndKeepsConfirmAction` to assert that the title node exposes `SemanticsProperties.Heading`.
+- Source commit: `74974550e5afb5cb3928251dba8814fa0a82e444`; Compose test commit: `e1729ae8c20eaab896065bad11672a58a116601e`.
+- GitHub Android Build #1943 / run `48245640977` and Compose UI #198 / run `48245640950` both report `steps=null`; no source compilation or emulator test ran.
+- The shared dialog title change is limited to accessibility semantics; no dialog layout slots, API actions, state transitions or backend calls changed.
