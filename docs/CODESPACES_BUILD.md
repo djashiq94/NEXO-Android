@@ -363,3 +363,11 @@ Latest accessibility source workflows: Build #1998 / run `48254210605`, Compose 
 - The new source regression requests focus through `FocusRequester`, asserts focus on the shared field and enters text. It remains unexecuted until the KVM/runner allocation issue is resolved.
 - Run a fresh Codespaces build and Compose suite on current `main`; actual Android keyboard/IME and lifecycle focus restoration remain separate device acceptance items.
 
+
+
+## Shared text-field IME action test — latest hosted result
+
+- Test source commit: `494cd0b58028ae85a6b0be54f7bff0a4834301b6`.
+- Build #2000 / run `48255110579` failed before the first job step (`steps=null`); no checkout or Gradle execution occurred. No Compose run was returned for this commit.
+- The new regression exercises the `Done` IME callback through the shared text-field wrapper. It remains unexecuted until Codespaces or a working emulator/Compose runner can compile the latest `main`.
+
