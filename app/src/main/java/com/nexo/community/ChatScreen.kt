@@ -75,6 +75,7 @@ import io.github.jan.supabase.realtime.broadcastFlow
 import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.realtime
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -99,6 +100,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 
 @Composable
 internal fun NexoStickerPickerAction(
@@ -2067,9 +2069,24 @@ fun ChatScreen(
                 }
             }
             typingChannel = channel
+            val hasBeenSubscribed = AtomicBoolean(false)
+            val disconnectedSignal = CompletableDeferred<Unit>()
             val channelStatusCollector = launch {
                 channel.status.collect { channelStatus ->
                     val channelReady = channelStatus == RealtimeChannel.Status.SUBSCRIBED
+                    if (channelReady) {
+                        hasBeenSubscribed.set(true)
+                    } else if (
+                        shouldReconnectNexoTypingChannel(
+                            hasEverSubscribed = hasBeenSubscribed.get(),
+                            isCurrentlySubscribed = channelReady
+                        )
+                    ) {
+                        // Initial JOINING/CONNECTING states are expected. Only
+                        // a loss after a successful subscription triggers retry.
+                        disconnectedSignal.complete(Unit)
+                    }
+
                     if (typingBroadcastState.channelReady != channelReady) {
                         typingBroadcastState = typingBroadcastState.onChannelReady(channelReady)
                         if (!channelReady) {
@@ -2088,6 +2105,7 @@ fun ChatScreen(
             try {
                 channel.subscribe(blockUntilSubscribed = true)
                 subscribed = true
+                hasBeenSubscribed.set(true)
                 reconnectAttempt = 0
                 NexoDiagnostics.received(
                     typingTraceId,
@@ -2097,7 +2115,16 @@ fun ChatScreen(
                 NexoDiagnostics.actionResult(typingTraceId, "subscribed")
                 typingChannel = channel
                 typingBroadcastState = typingBroadcastState.onChannelReady(true)
-                awaitCancellation()
+
+                // Do not wait forever after an initially successful JOIN:
+                // a CLOSED/TIMED_OUT/CHANNEL_ERROR transition now tears down
+                // this channel and enters the bounded reconnect loop.
+                disconnectedSignal.await()
+                shouldRetry = true
+                NexoDiagnostics.record(
+                    "typing_channel_connection_lost",
+                    "subscription_lost=true; reconnect_scheduled=true"
+                )
             } catch (e: CancellationException) {
                 NexoDiagnostics.cancelExpected(
                     typingTraceId,
