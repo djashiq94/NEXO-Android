@@ -226,12 +226,11 @@ object PresenceRepository {
         val channel = activeChannel
 
         if (channel == null) {
-            activeUserId = null
+            updateLastActiveSafely()
             return
         }
 
         activeChannel = null
-        activeUserId = null
 
         try {
             updateLastActiveSafely()
