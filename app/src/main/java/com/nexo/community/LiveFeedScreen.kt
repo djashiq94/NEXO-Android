@@ -647,28 +647,27 @@ fun LiveFeedScreen(
                     modifier = Modifier.fillMaxWidth(),
                     containerColor = MaterialTheme.colorScheme.surface
                 ) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(NexoSpacing.xl),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
-                    ) {
-                        val emptyTitle = when (feedScope) {
-                            "favorites" -> "No Favorites posts yet"
-                            "friends" -> "No posts from friends yet"
-                            "following" -> "No posts from people you follow yet"
-                            "latest" -> "Nothing new to show"
-                            else -> "Your feed is ready"
-                        }
-                        val emptyDescription = when (feedScope) {
-                            "favorites" -> "Add a member to Favorites from one of their post menus. Their visible posts will appear here."
-                            "friends" -> "When your friends share posts with an audience you can view, they will appear here."
-                            "following" -> "Posts from members you follow will appear here when their audience allows you to view them."
-                            "latest" -> "New posts you are allowed to see will appear here."
-                            else -> "Share an update or connect with friends to see more posts in your feed."
-                        }
-                        Text(emptyTitle, fontWeight = FontWeight.SemiBold)
-                        Text(emptyDescription, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val emptyTitle = when (feedScope) {
+                        "favorites" -> "No Favorites posts yet"
+                        "friends" -> "No posts from friends yet"
+                        "following" -> "No posts from people you follow yet"
+                        "latest" -> "Nothing new to show"
+                        else -> "Your feed is ready"
                     }
+                    val emptyDescription = when (feedScope) {
+                        "favorites" -> "Add a member to Favorites from one of their post menus. Their visible posts will appear here."
+                        "friends" -> "When your friends share posts with an audience you can view, they will appear here."
+                        "following" -> "Posts from members you follow will appear here when their audience allows you to view them."
+                        "latest" -> "New posts you are allowed to see will appear here."
+                        else -> "Share an update or connect with friends to see more posts in your feed."
+                    }
+                    NexoEmptyState(
+                        title = emptyTitle,
+                        message = emptyDescription,
+                        modifier = Modifier.fillMaxWidth(),
+                        titleStyle = MaterialTheme.typography.bodyMedium,
+                        fillMaxSize = false
+                    )
                 }
             }
         } else {
