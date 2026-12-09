@@ -280,7 +280,9 @@ fun NexoEmptyState(
     title: String,
     message: String,
     icon: ImageVector? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    iconSize: Dp = 24.dp,
+    titleStyle: TextStyle? = null
 ) {
     Column(
         modifier = modifier.fillMaxSize().padding(NexoSpacing.xl),
@@ -288,13 +290,18 @@ fun NexoEmptyState(
         verticalArrangement = Arrangement.Center
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Icon(
+                icon,
+                contentDescription = null,
+                modifier = Modifier.size(iconSize),
+                tint = MaterialTheme.colorScheme.primary
+            )
             Spacer(Modifier.height(NexoSpacing.sm))
         }
         Text(
             title,
             modifier = Modifier.semantics { heading() },
-            style = MaterialTheme.typography.titleMedium,
+            style = titleStyle ?: MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
         )
