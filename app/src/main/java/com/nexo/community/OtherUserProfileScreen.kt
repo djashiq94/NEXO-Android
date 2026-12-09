@@ -907,7 +907,7 @@ fun OtherUserProfileScreen(
                             member.username ?: "NEXO Member"
                         }
 
-                        Text(
+                        NexoHeadingText(
                             fullName,
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.ExtraBold
