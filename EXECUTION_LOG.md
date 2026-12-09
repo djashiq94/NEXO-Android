@@ -3637,3 +3637,13 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Source commit: `4bcb8b7c85e7c560f95edec9666744967fe83a1d`.
 - No confirmation labels, loading/disabled behavior, error presentation or dismissal callback changed.
 - GitHub Build #1932 / run `48245182770` and Compose run #187 / run `48245182751` both failed before their first workflow step (`steps=null`); there is no Gradle or Compose output for this commit.
+
+
+## 9 December 2026 — Shared dialog migration coverage expanded after source audit
+
+- A source-by-source check of current `main` found additional direct Material 3 alert-dialog use not surfaced by the stale code-search index. Migrated 12 more call sites: Reel Management (1), Content Moderation (1), Comment Moderation (1), Member Relationship List (1), Reel Creator (1), Featured Profile (2), Short Video Dialogs (4) and Profile Albums (1).
+- Combined with the first migration batch (Contact QR 3, Channels 2, Privacy Settings 1 and Auth/Saved Accounts 1), the current NEXO screens now use the shared component for **19 dialogs across 12 screens**. The specialized `NexoConfirmationDialog` also delegates through `NexoAlertDialog`; Discover's unused Material AlertDialog import was removed.
+- Read-back of all 12 migrated screen files confirms no direct `androidx.compose.material3.AlertDialog` import or `AlertDialog(` call remains in those screens. The only direct Material 3 dialog invocation is the delegation inside the central `NexoAlertDialog` in `NexoDesignSystem.kt`.
+- Additional migration commits: `016f71d5a4c1a2256ff0a27df8508675ce43abb7`, `2369f3c8920bcc81058d2b257e34d7737f7f263a`, `29ebfee6c4d68aeded30341473d317abadb9ca61`, `34555be62c6953ea326a78032372fafba0e9be95`, `eab51f4f112365ba45f26ab5a48190b7b380c69f`, `c20a0b3d5703b11f9b35229209517c0e88b36036`, `00f507c4595f22f537ebb0983a5929d2dd1ab474`, `c991f3cc481460204ecc724b31c9a97468175f12`, and `4fc98a89c04383ac1ea903f2ea1496cd60804a72`.
+- Dialog bodies, loading and error states, confirm/dismiss actions, audience/security checks and screen-owned state transitions are passed through unchanged. No backend, dependencies, or production data changed.
+- **Verification boundary:** all migrations are source read-back verified but remain uncompiled/unexecuted after the last owner-reported Codespaces build. The latest GitHub runs continue to terminate before steps; no Android/Compose result is claimed.
