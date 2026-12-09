@@ -321,7 +321,7 @@ fun FriendsScreen(
             )
         }
 
-        OutlinedTextField(
+        NexoOutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
             modifier = Modifier
