@@ -3664,3 +3664,21 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Test source commit: `891f89f6d4153eb3664888623f0984f239ae1ea8`.
 - Workflow check: Compose #199 / run `48245758860` failed before steps (`steps=null`). Android Build #1944 / run `48245758907` was still queued at inspection with `runner_id=null` and no steps, so no build/JVM result exists yet.
 - Existing app font scale, input filters and keyboard settings are unchanged. This is only additional regression coverage; the test has not run.
+
+
+## 9 December 2026 — Codespaces build error: Compose keyboard import package
+
+- Owner ran `git pull --ff-only origin main` and pulled from `7f457d40` to `dcf90f9852753aa49cc26c2ec883a6022ff9522e`, then ran the targeted presence retry JVM test, `:app:compileDebugAndroidTestKotlin`, and `bash ci/build-apk-codespaces.sh`.
+- The migration filename guard passed. The pinned Deno 2.9.8 pure test suites passed **24/24** (call-session 6, push payload 5, registration client IP 7, integration safety 6).
+- Android production compilation failed at `NexoDesignSystem.kt` lines 57–58 and 919–920 with unresolved `KeyboardOptions` / `KeyboardActions`. Both had been imported from `androidx.compose.ui.text.input`, but project usage in `AuthScreen.kt`, `NexoMfaScreens.kt` and `DiscoverScreen.kt` proves the correct package is `androidx.compose.foundation.text`.
+- Corrected only the two imports. Source fix commit: `f97af7323631461a88fc2c9725216fa2d82c51db`. Read-back confirms the incorrect imports are absent and both foundation.text imports are present. Public wrapper signatures, defaults, text-field arguments and screen callbacks remain unchanged.
+- Because `:app:compileDebugKotlin` failed, the targeted JVM tests were not discovered/run, `:app:compileDebugAndroidTestKotlin` did not compile the androidTest source, and APK assembly/publication did not run. Do not record this attempt as a JVM, Compose or APK result.
+- GitHub Build #1945 / run `48246898902` and Compose #200 / run `48246898852` on the fix commit both failed before any job step (`steps=null`). They provide no additional source verification.
+- **Next owner-side verification on current main:**
+  ```bash
+  git pull --ff-only origin main
+  ./gradlew :app:testDebugUnitTest --tests "com.nexo.community.NexoPresenceConnectionRetryTest" --console=plain
+  ./gradlew :app:compileDebugAndroidTestKotlin --console=plain
+  bash ci/build-apk-codespaces.sh
+  ```
+- No backend, database, dependency, migration, production-data or provider change was made.
