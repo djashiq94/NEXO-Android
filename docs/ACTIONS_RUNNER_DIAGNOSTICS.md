@@ -228,3 +228,9 @@ This repeated evidence confirms that these five failures are upstream of the rep
 - The SQL invariant source was restored from the last structurally valid commit and the intended later push-privacy assertions were reapplied in one transaction/DO block.
 - Added `ci/test_security_invariants_structure.py` and wired it into the Codespaces and Android Actions build checks. It checks source structure only; it does not execute SQL or replace dedicated non-production database acceptance.
 - The future profile-lock helper grant is asserted by the SQL test, but no production permission has been changed. Live tests remain gated by the absence of a non-production project/branch.
+
+## 9 December 2026 — Build #2014 runner allocation check
+
+- Source commit `554a7717c9b6be0cd3a385eeef298239de94a7d2` triggered Android Build #2014 / run `48278773519`, job `148215446719`.
+- The job completed as failure with `steps=null`; independent job-step lookup returned `[]`. No checkout, Python static test, Deno, Gradle, Kotlin or APK steps ran.
+- This is another hosted runner startup/allocation failure, not a code or SQL test verdict. The owner should run the current build script in Codespaces to execute the new source-structure regression.

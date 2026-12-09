@@ -2388,3 +2388,9 @@ All seven Gradle invocations in the Android Actions workflow now use the committ
 - Reject non-standard HTTPS ports in the fail-closed non-production Supabase integration-test target guard; added a Deno regression for a matching project host on port 8443.
 - Source commit: `f9f1973440bf49bd0fa1efe29ee4feeb22aa7c50`. Android Build #2013 / run `48275041937` failed before any step (`steps=null`, independently confirmed empty steps); it did not execute Deno or Gradle. The new test remains pending a Codespaces run.
 - The preceding successful Codespaces build on `7eeb37d` verifies the static migration-report inventory guard only; it predates this URL-origin hardening.
+
+### 9 December 2026 — SQL invariant repair and hosted runner result
+
+Commit `554a7717c9b6be0cd3a385eeef298239de94a7d2` restores `supabase/tests/security_invariants.sql` from its last valid source and reapplies the later notification/push assertions in one transaction. A static source audit confirms one transaction, one DO block, one final rollback and no leftover replacement tokens. A five-case standard-library Python structure regression is wired into Codespaces and Android Actions. This source guard has not yet run in Codespaces, and the SQL itself has not been executed against PostgreSQL.
+
+Android Build #2014 / run `48278773519` for this commit failed before its first step (`steps=null`; independent lookup returned no steps). No checkout, Python regression, Deno, Gradle or APK build occurred in hosted Actions. The next owner Codespaces run must verify the new structural regression and the complete release builder. SQL execution and the future profile-lock grant assertion remain gated on a dedicated non-production project.

@@ -3978,3 +3978,10 @@ Compose/emulator, isolated live Supabase integration, migration-history reconcil
 - Static reconstruction checks confirm exactly one top-level transaction begin, one DO block, one DO terminator, one final rollback, no `$needle$` tokens and no content after rollback. The new Python test source will execute in the next Codespaces full build.
 - The SQL invariant itself has not been executed against any database. The only available Supabase project is production NEXO; no non-production project/branch exists. Keep live SQL tests gated until an isolated target is available.
 - No live Supabase grant, DDL, index, Auth setting, migration ledger, row or object was changed.
+
+## 9 December 2026 — Build #2014 runner result for SQL invariant repair
+
+- Source commit `554a7717c9b6be0cd3a385eeef298239de94a7d2` triggered Android Build #2014 / run `48278773519`, job `148215446719`.
+- The hosted workflow failed before the first step (`steps=null`); the separate step lookup returned an empty array. It did not execute the new Python SQL-structure test, Deno, Gradle, Kotlin, JVM tests, APK preparation or publication.
+- The result is the recurring hosted runner startup/allocation problem, not a SQL/test failure. Static source read-back confirms the malformed SQL test was restored and the structural test is wired into Codespaces and Actions.
+- Next verification: after syncing latest `main`, run `bash ci/build-apk-codespaces.sh`. The Python structural test will run locally in Codespaces before the rest of the pipeline. Do not claim PostgreSQL SQL execution; no non-production project or branch exists.
