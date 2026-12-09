@@ -1,5 +1,10 @@
 package com.nexo.community
 
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
@@ -781,30 +786,38 @@ class NexoProfileUiTest {
 
         composeRule.setContent {
             NexoTheme(darkMode = false) {
-                NexoProfileTimeline(
-                    memberUserId = "member-id",
-                    isOwnProfile = false,
-                    loadMemberPostsPage = { _, _, offset ->
-                        requestedOffsets += offset
-                        when (offset) {
-                            0 -> NexoPostsResult(success = true, posts = firstPage)
-                            20 -> NexoPostsResult(success = true, posts = overlappingPage)
-                            else -> NexoPostsResult(success = true, posts = emptyList())
-                        }
-                    },
-                    loadPinnedPost = { Result.success(null) },
-                    currentUserIdProvider = { null }
-                )
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    NexoProfileTimeline(
+                        memberUserId = "member-id",
+                        isOwnProfile = false,
+                        loadMemberPostsPage = { _, _, offset ->
+                            requestedOffsets += offset
+                            when (offset) {
+                                0 -> NexoPostsResult(success = true, posts = firstPage)
+                                20 -> NexoPostsResult(success = true, posts = overlappingPage)
+                                else -> NexoPostsResult(success = true, posts = emptyList())
+                            }
+                        },
+                        loadPinnedPost = { Result.success(null) },
+                        currentUserIdProvider = { null }
+                    )
+                }
             }
         }
 
         composeRule.waitForIdle()
+        composeRule.onNodeWithText("Load more posts").performScrollTo()
         composeRule.onNodeWithText("Load more posts").performClick()
         composeRule.waitForIdle()
 
+        composeRule.onNodeWithText("Timeline item 30").performScrollTo()
         composeRule.onNodeWithText("Timeline item 30").assertIsDisplayed()
-        composeRule.onNodeWithText("Timeline item 20").assertIsDisplayed()
-        assertEquals(listOf(0, 20), requestedOffsets)
+        composeRule.onNodeWithText("Load more posts").performScrollTo()
+        composeRule.onNodeWithText("Load more posts").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Load more posts").assertDoesNotExist()
+        assertEquals(listOf(0, 20, 40), requestedOffsets)
     }
 
     @Test
