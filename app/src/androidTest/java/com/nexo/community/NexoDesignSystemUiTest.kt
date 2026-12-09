@@ -681,6 +681,27 @@ class NexoDesignSystemUiTest {
     }
 
     @Test
+    fun compactEmptyStateSupportsListItemLayoutAndOverrides() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoEmptyState(
+                    title = "No feed posts",
+                    message = "New posts will appear here.",
+                    modifier = Modifier.testTag("compact-empty-state"),
+                    titleStyle = MaterialTheme.typography.bodyMedium,
+                    expandToFill = false,
+                    titleWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("compact-empty-state").assertIsDisplayed()
+        composeRule.onNodeWithText("No feed posts")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Heading, Unit))
+        composeRule.onNodeWithText("New posts will appear here.").assertIsDisplayed()
+    }
+
+    @Test
     fun sectionHeaderTitleExposesHeadingSemantics() {
         composeRule.setContent {
             NexoTheme(darkMode = false) {
