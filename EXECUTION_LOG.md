@@ -3774,3 +3774,12 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - GitHub Compose workflow #229 / run `48252721307` was queued at first inspection but then completed as a failure before steps; its job returned `steps=null`. It provides no Gradle or instrumentation result.
 - **Verification boundary:** this is source-only until the Compose workflow/device suite runs and a current-main APK build passes. Existing screen call sites continue using Material typography role names, so no individual screen layout/content logic changed.
 
+
+
+## 9 December 2026 — Shared card/button/divider and surface-hierarchy source audit
+
+- Repository code search and current-file read-back were used to distinguish active standard container/action primitives from substring matches on NEXO wrapper names.
+- The active generic Material `Card`, `Button`, `OutlinedButton`, `TextButton` and `HorizontalDivider` calls are centralized in `NexoDesignSystem.kt` under `NexoSurfaceCard`, the NEXO action-button wrappers and `NexoDivider`. The Notifications, Auth, media-viewer and Reels screens had stale Material imports after prior migrations; these were removed in commits `fab9119f24c26ea9af2a03f4170d17e59f697528`, `fb546907205049ed35820eb8ce77446c7b104efb`, `296618c1e603c1f2631244b94f403544c4dcdd8c`, and `26ee888d083bedd9b1b1d9b47abff4775f6ed469`.
+- Direct `Surface` usages were reviewed in Auth, Edit Profile, Settings, Stories, Chat and Messages. They serve screen roots, selection/dialog surfaces, attachment/avatar elements, message/search results, channel composer notices and media/share overlays; these are not generic section cards and were not blanket-replaced with Card wrappers.
+- **Verification boundary:** this completes the static source audit only. Visual hierarchy, elevation and contrast still require high-traffic light/dark emulator/device review; no runtime screenshot/visual test is claimed. No backend/schema/dependency changes.
+
