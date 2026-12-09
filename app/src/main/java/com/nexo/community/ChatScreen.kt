@@ -1143,33 +1143,107 @@ fun ChatScreen(
             }
             refreshIncomingCall()
         }
-        val channel = NexoSupabase.client.channel("nexo:call-invites:$userId:$conversationId")
-        val inserts = channel.postgresChangeFlow<PostgresAction.Insert>(schema = "public") {
-            table = "call_participants"
-            filter("user_id", FilterOperator.EQ, userId)
-        }
-        val updates = channel.postgresChangeFlow<PostgresAction.Update>(schema = "public") {
-            table = "call_participants"
-            filter("user_id", FilterOperator.EQ, userId)
-        }
-        val insertCollector = launch { inserts.collect { if (appInForeground && !isCallUiActive) refreshIncomingCall() } }
-        val updateCollector = launch { updates.collect { if (appInForeground && !isCallUiActive) refreshIncomingCall() } }
-        // Reconcile periodically as well as through Realtime so expired or
-        // missed invitations cannot leave a stale incoming-call dialog open.
+        // Keep the existing 5-second server reconciliation alive even when
+        // Realtime cannot establish or later loses its subscription.
         val refreshJob = launch {
             while (true) {
                 delay(5_000)
                 if (appInForeground && !isCallUiActive) refreshIncomingCall()
             }
         }
+
         try {
-            channel.subscribe(blockUntilSubscribed = true)
-            awaitCancellation()
+            val retryDelaysMs = listOf(1_000L, 2_000L, 4_000L, 8_000L, 16_000L)
+            var reconnectAttempt = 0
+
+            while (true) {
+                val channel = NexoSupabase.client.channel(
+                    "nexo:call-invites:$userId:$conversationId"
+                )
+                val inserts = channel.postgresChangeFlow<PostgresAction.Insert>(
+                    schema = "public"
+                ) {
+                    table = "call_participants"
+                    filter("user_id", FilterOperator.EQ, userId)
+                }
+                val updates = channel.postgresChangeFlow<PostgresAction.Update>(
+                    schema = "public"
+                ) {
+                    table = "call_participants"
+                    filter("user_id", FilterOperator.EQ, userId)
+                }
+                val hasEverSubscribed = AtomicBoolean(false)
+                val disconnectedSignal = CompletableDeferred<Unit>()
+
+                val insertCollector = launch {
+                    inserts.collect {
+                        if (appInForeground && !isCallUiActive) refreshIncomingCall()
+                    }
+                }
+                val updateCollector = launch {
+                    updates.collect {
+                        if (appInForeground && !isCallUiActive) refreshIncomingCall()
+                    }
+                }
+                val statusCollector = launch {
+                    channel.status.collect { channelStatus ->
+                        val channelReady =
+                            channelStatus == RealtimeChannel.Status.SUBSCRIBED
+                        if (channelReady) hasEverSubscribed.set(true)
+
+                        if (
+                            shouldRestartNexoRealtimeChannel(
+                                hasEverSubscribed = hasEverSubscribed.get(),
+                                isCurrentlySubscribed = channelReady
+                            )
+                        ) {
+                            disconnectedSignal.complete(Unit)
+                        }
+                    }
+                }
+
+                try {
+                    channel.subscribe(blockUntilSubscribed = true)
+                    hasEverSubscribed.set(true)
+                    reconnectAttempt = 0
+                    NexoDiagnostics.record(
+                        "call_invites_realtime_subscribed",
+                        "subscription=active; fallback_poll_ms=5000"
+                    )
+                    // Catch invitations that arrived between the previous
+                    // channel closing and this replacement subscription.
+                    refreshIncomingCall()
+                    disconnectedSignal.await()
+                    NexoDiagnostics.record(
+                        "call_invites_realtime_connection_lost",
+                        "subscription_lost=true; reconnect_scheduled=true"
+                    )
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    NexoDiagnostics.record(
+                        "call_invites_realtime_unavailable",
+                        "reconnect_scheduled=true; fallback_poll_ms=5000",
+                        error
+                    )
+                } finally {
+                    statusCollector.cancel()
+                    insertCollector.cancel()
+                    updateCollector.cancel()
+                    try {
+                        NexoSupabase.client.realtime.removeChannel(channel)
+                    } catch (_: Exception) {
+                        // Best-effort cleanup must not replace screen cancellation.
+                    }
+                }
+
+                reconnectAttempt += 1
+                val retryIndex =
+                    (reconnectAttempt - 1).coerceIn(0, retryDelaysMs.lastIndex)
+                delay(retryDelaysMs[retryIndex])
+            }
         } finally {
-            insertCollector.cancel()
-            updateCollector.cancel()
             refreshJob.cancel()
-            try { NexoSupabase.client.realtime.removeChannel(channel) } catch (_: Exception) { }
         }
     }
     val gifImageLoader = remember(context.applicationContext) {
