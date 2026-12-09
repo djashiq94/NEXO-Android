@@ -3699,3 +3699,13 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - This is a presentation-only centralization: displayed sizes, weights, color, alignment and story content are unchanged. No dependencies, app state, navigation, backend, schema, RLS, Storage or production data changed.
 - **Verification boundary:** the owner-reported APK build predates these two commits. The current source has been read back from `main`, but no Gradle build, JVM test or Compose execution is claimed for this typography change. Rebuild/test current `main` before treating it as verified.
 
+
+
+## 9 December 2026 — Shared Friends empty-state migration
+
+- Extended `NexoEmptyState` with optional `iconSize` and `titleStyle` overrides. Existing callers retain the original defaults; the new options allow high-contrast or larger empty-state treatments without duplicating the shared layout.
+- Replaced the bespoke no-friends Box/Column in `FriendsScreen.kt` with `NexoEmptyState`. The existing "No friends yet" heading, explanatory message, People icon, 64dp icon size and titleLarge heading are retained.
+- Commits: shared component `f2a202f16afb17ba74f4523d1b30f2316e0ef213`; Friends screen migration `d99731e1b963ace03e68c51e002d64660bf93e33`.
+- Current-source read-back confirms the Friends empty branch uses the shared component. No query, loading/error state, relationship operation, navigation, backend, database, dependency or production data changed.
+- **Verification boundary:** source read-back only; the owner-reported APK build predates this migration. A fresh current-main Codespaces build and Compose execution remain required.
+
