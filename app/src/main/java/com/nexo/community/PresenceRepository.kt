@@ -38,6 +38,7 @@ object PresenceRepository {
 
     private const val TAG = "NEXO_PRESENCE"
     private const val HEARTBEAT_INTERVAL_MS = 60_000L
+    private val INITIAL_CONNECT_RETRY_DELAYS_MS = listOf(1_000L, 2_000L, 4_000L, 8_000L, 16_000L)
 
     private val heartbeatScope =
         CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -184,7 +185,16 @@ object PresenceRepository {
         updateLastActiveSafely()
 
         try {
-            val channel = createTrackedPresenceChannel(userId)
+            val channel = connectNexoPresenceWithRetry(
+                retryDelaysMs = INITIAL_CONNECT_RETRY_DELAYS_MS,
+                connect = { createTrackedPresenceChannel(userId) },
+                onRetry = { attempt, retryDelayMs, error ->
+                    NexoDiagnostics.record(
+                        "presence_publisher_initial_connect_retry",
+                        "attempt=$attempt; retry_delay_ms=$retryDelayMs; exception_type=${error.javaClass.simpleName}"
+                    )
+                }
+            )
             activeChannel = channel
             activeUserId = userId
             monitorPresenceConnection(userId, channel)
