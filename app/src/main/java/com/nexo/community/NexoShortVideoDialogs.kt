@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.RadioButton
@@ -167,7 +166,7 @@ internal fun NexoShortVideoCommentsDialog(
 
     LaunchedEffect(postId) { refreshComments() }
 
-    AlertDialog(
+    NexoAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Comments") },
         text = {
@@ -457,7 +456,7 @@ internal fun NexoShortVideoShareDialog(
 
     val sourcePostId = item.sharedPostId ?: item.postId
 
-    AlertDialog(
+    NexoAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Share video") },
         text = {
@@ -609,7 +608,7 @@ internal fun NexoShortVideoReportDialog(
         "other" to "Other"
     )
 
-    AlertDialog(
+    NexoAlertDialog(
         onDismissRequest = { if (!isSending) onDismiss() },
         title = { Text("Report video") },
         text = {
@@ -709,7 +708,7 @@ internal fun NexoCommentReportDialog(
         "other" to "Other"
     )
 
-    AlertDialog(
+    NexoAlertDialog(
         onDismissRequest = { if (!isSending) onDismiss() },
         title = { Text("Report comment") },
         text = {
