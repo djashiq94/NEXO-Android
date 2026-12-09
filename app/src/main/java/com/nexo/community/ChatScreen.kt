@@ -345,7 +345,7 @@ private fun VoiceMessageAttachment(
                     isLoading -> "Loading audio…"
                     else -> "${formatVoiceDuration(positionMs / 1000)} / ${formatVoiceDuration(durationMs / 1000)}"
                 },
-                color = if (isMine) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (isMine) NexoColors.ChatOutgoingText else MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelSmall
             )
         }
@@ -2860,10 +2860,10 @@ fun ChatScreen(
                                         NexoColors.ChatReadReceipt
 
                                     receipt?.deliveredAt != null ->
-                                        Color.White.copy(alpha = 0.9f)
+                                        NexoColors.ChatOutgoingText
 
                                     else ->
-                                        Color.White.copy(alpha = 0.75f)
+                                        NexoColors.ChatOutgoingText
                                 }
 
                             val receiptSymbol =
@@ -2950,7 +2950,7 @@ fun ChatScreen(
                                         if (original != null) {
                                             Text(
                                                 "↪ Replying to: " + (original.body ?: "Attachment"),
-                                                color = if (isMine) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.primary,
+                                                color = if (isMine) NexoColors.ChatOutgoingText else MaterialTheme.colorScheme.primary,
                                                 style = MaterialTheme.typography.labelSmall,
                                                 maxLines = 2
                                             )
@@ -2960,7 +2960,7 @@ fun ChatScreen(
                                     if (message.deletedAt != null) {
                                         Text(
                                             "Message deleted",
-                                            color = if (isMine) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = if (isMine) NexoColors.ChatOutgoingText else MaterialTheme.colorScheme.onSurfaceVariant,
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
                                         )
@@ -2988,7 +2988,7 @@ fun ChatScreen(
                                                         Text(
                                                             sharedPostPreview?.authorName?.ifBlank { "NEXO member" } ?: "NEXO member",
                                                             style = MaterialTheme.typography.labelSmall,
-                                                            color = if (isMine) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                                            color = if (isMine) NexoColors.ChatOutgoingText else MaterialTheme.colorScheme.onSurfaceVariant
                                                         )
                                                         Text(
                                                             sharedPostPreview?.content.orEmpty().ifBlank { "Photo or video post" },
@@ -3001,7 +3001,7 @@ fun ChatScreen(
                                                                 "Originally by ${sharedPostPreview?.sharedAuthorName?.ifBlank { "NEXO member" } ?: "NEXO member"}",
                                                                 style = MaterialTheme.typography.labelSmall,
                                                                 fontWeight = FontWeight.SemiBold,
-                                                                color = if (isMine) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                                                color = if (isMine) NexoColors.ChatOutgoingText else MaterialTheme.colorScheme.onSurfaceVariant
                                                             )
                                                             Text(
                                                                 sharedPostPreview?.sharedContent.orEmpty().ifBlank { "Photo or video post" },
@@ -3013,13 +3013,13 @@ fun ChatScreen(
                                                         Text(
                                                             "Tap to open post",
                                                             style = MaterialTheme.typography.labelSmall,
-                                                            color = if (isMine) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.primary
+                                                            color = if (isMine) NexoColors.ChatOutgoingText else MaterialTheme.colorScheme.primary
                                                         )
                                                     }
                                                     sharedPostLoaded -> Text(
                                                         "This post is no longer available to you.",
                                                         style = MaterialTheme.typography.bodySmall,
-                                                        color = if (isMine) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                                        color = if (isMine) NexoColors.ChatOutgoingText else MaterialTheme.colorScheme.onSurfaceVariant
                                                     )
                                                     else -> Row(verticalAlignment = Alignment.CenterVertically) {
                                                         NexoInlineProgressIndicator(
@@ -3050,7 +3050,7 @@ fun ChatScreen(
                                         if (message.editedAt != null) {
                                             Text(
                                                 "Edited",
-                                                color = if (isMine) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                color = if (isMine) NexoColors.ChatOutgoingText else MaterialTheme.colorScheme.onSurfaceVariant,
                                                 style = MaterialTheme.typography.labelSmall
                                             )
                                         }
@@ -3300,7 +3300,7 @@ fun ChatScreen(
                                         Text(
                                             formatMessageTime(message.createdAt),
                                             color = if (isMine) {
-                                                Color.White.copy(alpha = 0.75f)
+                                                NexoColors.ChatOutgoingText
                                             } else {
                                                 MaterialTheme.colorScheme.onSurfaceVariant
                                             },
