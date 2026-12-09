@@ -344,7 +344,7 @@ internal fun NexoVideoPoster(
                     isVisibleInViewport = visible
                 }
             }
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(NexoRadii.medium))
             .background(Color(0xFF111827))
             .then(
                 if (onClick != null) {
@@ -373,7 +373,7 @@ internal fun NexoVideoPoster(
                     description = "Loading $description thumbnail",
                     containerColor = Color(0xFF111827),
                     indicatorColor = Color.White,
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(NexoRadii.medium)
                 )
             }
         }
@@ -417,7 +417,7 @@ internal fun NexoInlineVideoPreview(
             }
         )
     } else {
-        Box(modifier.clip(RoundedCornerShape(12.dp)).background(Color.Black)) {
+        Box(modifier.clip(RoundedCornerShape(NexoRadii.medium)).background(Color.Black)) {
             androidx.compose.runtime.key(retryCount) {
                 NexoVideoPlayer(
                     url = source,
@@ -650,7 +650,7 @@ internal fun NexoVideoPlayer(
         if (preparationFailed) {
             Column(
                 modifier = Modifier.align(Alignment.Center)
-                    .background(Color.Black.copy(alpha = 0.82f), RoundedCornerShape(12.dp))
+                    .background(Color.Black.copy(alpha = 0.82f), RoundedCornerShape(NexoRadii.medium))
                     .padding(NexoSpacing.md),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
