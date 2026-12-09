@@ -342,7 +342,7 @@ fun DiscoverScreen(
             .nexoResponsiveWidth(maxWidth = 1120.dp)
     ) {
 
-        Text(
+        NexoHeadingText(
             text = "Discover NEXO",
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold
@@ -389,7 +389,7 @@ fun DiscoverScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(
+            NexoHeadingText(
                 text = "Incoming Friend Requests",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
@@ -556,7 +556,7 @@ fun DiscoverScreen(
         // DISCOVER SEARCH
         // =================================================
 
-        Text(
+        NexoHeadingText(
             text = if (searchCategory == "people") "Find People" else "Discover Public Channels",
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold
