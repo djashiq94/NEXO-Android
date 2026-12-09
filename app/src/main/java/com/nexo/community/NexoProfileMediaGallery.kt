@@ -59,6 +59,7 @@ fun NexoProfileMediaGallery(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var media by remember(memberUserId) { mutableStateOf(emptyList<NexoPostAttachment>()) }
+    var nextMediaOffset by remember(memberUserId) { mutableStateOf(0) }
     var isLoading by remember(memberUserId) { mutableStateOf(false) }
     var isLoadingMore by remember(memberUserId) { mutableStateOf(false) }
     var hasMore by remember(memberUserId) { mutableStateOf(true) }
@@ -94,15 +95,16 @@ fun NexoProfileMediaGallery(
         }
 
         try {
-            val result = loadMediaPage(
-                memberUserId,
-                pageSize,
-                if (refresh) 0 else media.size
-            )
+            val offset = if (refresh) 0 else nextMediaOffset
+            val result = loadMediaPage(memberUserId, pageSize, offset)
             if (result.isSuccess) {
-                val page = result.getOrDefault(emptyList())
-                media = if (refresh) page else (media + page).distinctBy { it.attachmentId }
-                hasMore = page.size == pageSize
+                val serverPage = result.getOrDefault(emptyList())
+                media = appendUniqueNexoItemsByKey(
+                    existing = if (refresh) emptyList() else media,
+                    incoming = serverPage
+                ) { it.attachmentId }
+                nextMediaOffset = advanceNexoPageOffset(offset, serverPage.size)
+                hasMore = serverPage.size == pageSize
                 if (refresh) loadErrorMessage = null else loadMoreError = null
             } else {
                 val message = result.exceptionOrNull()?.message ?: "Media could not be loaded."
