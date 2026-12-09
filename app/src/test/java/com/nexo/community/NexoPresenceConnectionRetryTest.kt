@@ -57,7 +57,6 @@ class NexoPresenceConnectionRetryTest {
         assertEquals(0, retryCallbackCount)
         assertEquals(emptyList<Long>(), waits)
     }
-}
 
     @Test
     fun cancellationFromRetryCallbackAlsoStopsTheRetryLoop() = runBlocking {
@@ -79,3 +78,4 @@ class NexoPresenceConnectionRetryTest {
         assertSame(expected, actual)
         assertEquals(emptyList<Long>(), waits)
     }
+}
