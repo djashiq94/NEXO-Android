@@ -3709,3 +3709,24 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - Current-source read-back confirms the Friends empty branch uses the shared component. No query, loading/error state, relationship operation, navigation, backend, database, dependency or production data changed.
 - **Verification boundary:** source read-back only; the owner-reported APK build predates this migration. A fresh current-main Codespaces build and Compose execution remain required.
 
+
+
+## 9 December 2026 — Complete remaining outlined-field migration to the shared component
+
+- Extended `NexoOutlinedTextField` with optional `trailingIcon` passthrough. Its Material 3 delegation now forwards both leading and trailing icons, preserving the Messages search clear action without leaving screen-level Material text fields exposed.
+- Migrated the remaining direct Material `OutlinedTextField` call sites:
+  - Friends search (1).
+  - Edit Profile fields (6).
+  - Groups search, group details, member invite search and creation dialog (6).
+  - Settings quiet-hours fields (5).
+  - Chat search/composer/album and dialog fields (5).
+  - Home feed composer, story share, repost, post edit, comment edit and reply fields (6).
+  - Password recovery fields in MainActivity (2).
+  - Messages search and request-report details (2).
+  - Story overlay, creator caption and private reply fields (3).
+- This follow-up accounts for 36 more fields. Combined with the earlier 31-field migration, the current inventory is **67 shared fields across 21 screens**. A fetch/read-back of the nine touched production files confirms no bare Material `OutlinedTextField(` call remains in those screens; the only direct call in the audit set is the intentional delegation inside `NexoDesignSystem.kt`.
+- Added Compose coverage for trailing-action passthrough: the shared field test types text, renders the Clear action in the trailing slot and verifies that clicking it invokes the callback. Test commit: `114b74d0f76f3d8d8ef3b2070163e06d12c763e8`.
+- Commits: wrapper API `c623a1e1a53ce45b39dc6daecb700ef78a0b1b9d`; Friends `3b70604139ca0101a9cbdd091d0a44f342f0e994`; Edit Profile `9a0e3013db3c882191f24ec23f7f457df2becdd6`; Groups `6d1dda7e8c4df1546b98cdb5c487e86a4068a9fc`; Settings `80f7d5f63cb79e8614d1bae45ed8490c8a59a2dd`; Chat `c13a0785cd00c1010290a46c7f50e8436427bbc0`; Home/feed `944d713d1885a324d7d947e369c54d3e92501a84`; password recovery `a720a0a7348eba846adf9bfb0494c52b0b85541f`; Messages `245ec1c0003441b2af3a58246f432f2fb64f73a7`; Stories `f1e107bb283ca596530558205f3ca2f296f84cd1`.
+- The wrappers retain the existing values, on-change filters/limits, modifiers/test tags, enablement, shapes, keyboard options/actions, password transformation, labels, placeholders, supporting text, line bounds and submission callbacks. No app behavior, dependencies, backend contract, schema, RLS, Storage policy or production data changed.
+- **Verification boundary:** this complete migration and trailing-icon regression were committed after the owner's reported APK build. Source read-back has been performed; no fresh Gradle/JVM/APK build or Compose emulator execution is claimed. Rebuild and execute current `main` before marking this migration runtime-verified.
+
