@@ -41,7 +41,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
@@ -336,8 +335,7 @@ fun NexoStoriesStrip(
                                 initials,
                                 modifier = Modifier.align(Alignment.Center),
                                 color = Color.White.copy(alpha = .92f),
-                                fontSize = 38.sp,
-                                fontWeight = FontWeight.Bold
+                                style = NexoTypographyTokens.storyAvatarInitials
                             )
                         }
 
@@ -1208,8 +1206,7 @@ fun NexoStoryViewerDialog(
                                 story.caption,
                                 modifier = Modifier.fillMaxWidth().padding(NexoSpacing.xl),
                                 color = Color.White,
-                                fontSize = 25.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                style = NexoTypographyTokens.storyTextCaption,
                                 textAlign = TextAlign.Center
                             )
                         }
