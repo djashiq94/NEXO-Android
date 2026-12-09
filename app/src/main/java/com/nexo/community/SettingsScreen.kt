@@ -708,10 +708,10 @@ private fun NotificationPreferencesSection() {
                 if (current.quietHoursEnabled) {
                     Text("Quiet-hours schedule", style = MaterialTheme.typography.labelMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedTextField(value = quietStart, onValueChange = { quietStart = it.take(5) }, label = { Text("Start (HH:mm)") }, singleLine = true, modifier = Modifier.weight(1f))
-                        OutlinedTextField(value = quietEnd, onValueChange = { quietEnd = it.take(5) }, label = { Text("End (HH:mm)") }, singleLine = true, modifier = Modifier.weight(1f))
+                        NexoOutlinedTextField(value = quietStart, onValueChange = { quietStart = it.take(5) }, label = { Text("Start (HH:mm)") }, singleLine = true, modifier = Modifier.weight(1f))
+                        NexoOutlinedTextField(value = quietEnd, onValueChange = { quietEnd = it.take(5) }, label = { Text("End (HH:mm)") }, singleLine = true, modifier = Modifier.weight(1f))
                     }
-                    OutlinedTextField(
+                    NexoOutlinedTextField(
                         value = quietTimezone,
                         onValueChange = { quietTimezone = it.take(64) },
                         label = { Text("Time zone (IANA)") },
@@ -958,14 +958,14 @@ private fun SystemAnnouncementAdminSection() {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            OutlinedTextField(
+            NexoOutlinedTextField(
                 value = title,
                 onValueChange = { title = it.take(120) },
                 label = { Text("Announcement title") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            OutlinedTextField(
+            NexoOutlinedTextField(
                 value = body,
                 onValueChange = { body = it.take(240) },
                 label = { Text("Announcement message") },
