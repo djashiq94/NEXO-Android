@@ -283,9 +283,9 @@ fun NexoEmptyState(
     modifier: Modifier = Modifier,
     iconSize: Dp = 24.dp,
     titleStyle: TextStyle? = null,
-    fillMaxSize: Boolean = true
+    expandToFill: Boolean = true
 ) {
-    val stateModifier = if (fillMaxSize) Modifier.fillMaxSize() else Modifier.fillMaxWidth()
+    val stateModifier = if (expandToFill) Modifier.fillMaxSize() else Modifier.fillMaxWidth()
     Column(
         modifier = modifier.then(stateModifier).padding(NexoSpacing.xl),
         horizontalAlignment = Alignment.CenterHorizontally,
