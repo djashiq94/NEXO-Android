@@ -10,9 +10,9 @@ This checklist covers the shared Media3 video player and transient poster-frame 
 - Local picker URIs and the existing authorized short-lived signed media URLs are supported. Poster extraction is best-effort and runs on the I/O dispatcher. Poster frames are in-memory only and capped to a 720 px longest edge. If a device/vendor retriever cannot return a scaled frame, a full-frame fallback is attempted only when source dimensions are known and no edge exceeds 1,920 px; unknown or larger sources skip that memory-heavier fallback while playback remains available.
 - No public Storage bucket, public URL, direct object-path display, new database field, migration or upload contract was introduced.
 
-## Build and automated-test baseline (8 December 2026)
+## Build and automated-test baseline (9 December 2026)
 
-The owner reported a successful Codespaces build on source commit `15c60783f433851d477ef91d5629368d34be89f8` (app version `0.2.3+cs.15c60783`): `:app:testDebugUnitTest` and `:app:assembleDebug` both completed successfully, and universal/four-ABI APKs were produced. The build output did not include a JVM test-count summary. Subsequent Android API cleanup, Deno runner and JUnit-summary changes are newer than that source snapshot, so the newest `main` still needs a fresh Codespaces build. No Android emulator/Compose instrumentation or physical-device playback acceptance is claimed.
+The owner has since reported a successful Codespaces APK build after pulling the presence retry JUnit test-discovery correction. The confirmation did not include the exact source SHA, app version or Deno/JVM test totals, so those values are not inferred. Two additional JVM tests were committed afterward in `a21525cd896516ed8805cde145d8631f3e98b8bd`; the current `main` therefore still needs a fresh build/test run. No Android emulator/Compose instrumentation or physical-device playback acceptance is claimed. The 8 December build record below remains historical evidence for its earlier source snapshot.
 
 ## Android device acceptance
 
