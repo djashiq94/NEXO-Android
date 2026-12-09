@@ -192,3 +192,11 @@ This repeated evidence confirms that these five failures are upstream of the rep
 - The Compose workflow is configured for `ubuntu-24.04` with an explicit KVM device check before launching its API 35 emulator. The workflow failure happened before that check could execute.
 - The owner-reported APK build after the keyboard import correction remains valid for the source snapshot that was built, but its exact SHA was not supplied; it does not certify source commit `7082946...` or the newer shared UI/test changes.
 - **Next build gate:** rerun `bash ci/build-apk-codespaces.sh` and `bash ci/run-compose-ui-tests-codespaces.sh` from the original Codespaces checkout after pulling latest `main`; keep the Compose gate open until the emulator test methods execute.
+
+
+## 9 December 2026 — Build #2009 and Compose #264 runner allocation check
+
+- Triggering source commit: `1a42aa65aac3b00391c2d5ede4e9cc97736b3faf` (shared visual color contrast/JVM regression batch).
+- Android Build #2009 / run `48261789253`, job `148157223862`, and Compose #264 / run `48261788868`, job `148157222463`, both completed as failures before the first workflow step.
+- Each job summary returned `steps=null`; independent step lookups returned empty arrays. No checkout, SDK install, Kotlin compilation, JVM/JUnit execution, emulator boot or APK assembly occurred.
+- These are hosted-runner startup failures and provide no verdict on the source changes. The owner's successful Codespaces build reported immediately before this batch predates the five source commits listed in the execution log.
