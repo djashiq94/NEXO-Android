@@ -418,7 +418,7 @@ fun MessagesScreen(
             )
         }
 
-        OutlinedTextField(
+        NexoOutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
             modifier = Modifier
@@ -964,7 +964,7 @@ fun MessagesScreen(
                         }
                     }
                     Spacer(Modifier.height(NexoSpacing.xs))
-                    OutlinedTextField(
+                    NexoOutlinedTextField(
                         value = reportDetails,
                         onValueChange = { if (it.length <= 2000) reportDetails = it },
                         label = { Text("Additional details (optional)") },
