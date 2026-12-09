@@ -707,6 +707,22 @@ fun NexoSectionHeader(
 }
 
 
+/**
+ * Named display treatments for story surfaces that sit outside the standard
+ * text-role scale. Keeping the styles here prevents one-off raw sizes in screens.
+ */
+object NexoTypographyTokens {
+    val storyAvatarInitials: TextStyle = TextStyle(
+        fontSize = 38.sp,
+        fontWeight = FontWeight.Bold
+    )
+
+    val storyTextCaption: TextStyle = TextStyle(
+        fontSize = 25.sp,
+        fontWeight = FontWeight.SemiBold
+    )
+}
+
 /** Type scale shared by feed, profiles, groups, chat and settings. */
 private val NexoTypography = Typography().copy(
     headlineLarge = TextStyle(
