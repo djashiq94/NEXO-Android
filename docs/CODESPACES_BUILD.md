@@ -317,5 +317,5 @@ The owner confirmed that the Codespaces APK build completed successfully after t
 
 The confirmation did not include the exact source SHA, generated version, JVM/Deno test totals, APK variant/signature summary or publication read-back. Record this only as an owner-reported APK build success; do not infer those missing details or treat it as Compose emulator, backend integration, two-device or Crashlytics acceptance.
 
-The latest `main` head inspected before subsequent typography changes was `cbe9b5289a5e54e7d0e59f642afadb329ed2f0db`. Later source commits `14cc5f2294122287e100ed9cc032b8f42c62a5c2` and `6ffb1b19ec7335e3a979320366229e552f10a6cd` centralize two Story display text styles and still require a fresh current-main build.
+The latest `main` head inspected before subsequent typography changes was `cbe9b5289a5e54e7d0e59f642afadb329ed2f0db`. Later UI source commits `14cc5f2294122287e100ed9cc032b8f42c62a5c2` and `6ffb1b19ec7335e3a979320366229e552f10a6cd` centralize two Story display text styles; `f2a202f16afb17ba74f4523d1b30f2316e0ef213` and `d99731e1b963ace03e68c51e002d64660bf93e33` extend and adopt the shared empty-state component. All four commits still require a fresh current-main build and Compose verification.
 
