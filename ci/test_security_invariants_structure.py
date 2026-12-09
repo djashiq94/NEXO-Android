@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import unittest
 from pathlib import Path
 
@@ -59,23 +60,54 @@ class SecurityInvariantSqlStructureTests(unittest.TestCase):
                 self.assertIn(value, self.sql)
 
     def test_profile_lock_helper_requires_internal_execution(self):
-        authenticated_check = (
-            "if has_function_privilege(\n"
-            "        'authenticated',\n"
-            "        'public.nexo_profile_lock_blocks_view(uuid,uuid)',\n"
-            "        'EXECUTE'\n"
-            "    )"
+        grant_start = self.sql.index(
+            "-- Profile-lock visibility helper is internal; caller-supplied viewer IDs must not be a client RPC."
         )
-        service_role_check = (
-            "or not has_function_privilege(\n"
-            "        'service_role',\n"
-            "        'public.nexo_profile_lock_blocks_view(uuid,uuid)',\n"
-            "        'EXECUTE'\n"
-            "    )"
+        caller_start = self.sql.index(
+            "-- Its current callers must retain owner-context execution after the client grant is removed.",
+            grant_start,
         )
-        self.assertIn(authenticated_check, self.sql)
-        self.assertIn(service_role_check, self.sql)
-        self.assertIn("v_policy_count <> 8", self.sql)
+        grant_block = self.sql[grant_start:caller_start]
+        helper_signature = "'public.nexo_profile_lock_blocks_view(uuid,uuid)'"
+
+        self.assertEqual(grant_block.count(helper_signature), 3)
+        for role in ("authenticated", "anon", "service_role"):
+            with self.subTest(role=role):
+                self.assertIn(f"'{role}'", grant_block)
+        self.assertIn("if has_function_privilege(", grant_block)
+        self.assertIn("or not has_function_privilege(", grant_block)
+
+    def test_profile_lock_helper_internal_caller_inventory_and_owner(self):
+        caller_start = self.sql.index(
+            "-- Its current callers must retain owner-context execution after the client grant is removed."
+        )
+        next_section = self.sql.index(
+            "-- Internal security hooks and trigger functions must not be exposed as client RPCs.",
+            caller_start,
+        )
+        caller_block = self.sql[caller_start:next_section]
+        expected_callers = (
+            "public.nexo_can_view_member_profile_media(text)",
+            "public.nexo_get_member_friends(uuid,integer,integer)",
+            "public.nexo_get_member_profile(uuid)",
+            "public.nexo_posts_can_view_post(uuid)",
+            "public.nexo_posts_get_member_profile(uuid,integer,integer)",
+            "public.nexo_posts_get_member_reels(uuid,integer,integer)",
+            "public.nexo_profile_albums_can_view_album(uuid)",
+            "public.nexo_profile_pinned_post_get(uuid)",
+        )
+        actual_callers = tuple(
+            re.findall(r"'(public\.[a-z0-9_]+\([^']*\))'::regprocedure", caller_block)
+        )
+
+        self.assertEqual(actual_callers, expected_callers)
+        self.assertIn("and p.prosecdef", caller_block)
+        self.assertIn("and pg_get_userbyid(p.proowner) = 'postgres'", caller_block)
+        self.assertIn(
+            "position('nexo_profile_lock_blocks_view' in pg_get_functiondef(p.oid)) > 0;",
+            caller_block,
+        )
+        self.assertIn("if v_policy_count <> 8 then", caller_block)
 
 
 if __name__ == "__main__":
