@@ -540,7 +540,9 @@ class NexoDesignSystemUiTest {
             }
         }
 
-        composeRule.onNodeWithText("NEXO shared dialog").assertIsDisplayed()
+        composeRule.onNodeWithText("NEXO shared dialog")
+            .assertIsDisplayed()
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         composeRule.onNodeWithText("Dialog content remains visible.").assertIsDisplayed()
         composeRule.onNodeWithText("Confirm dialog").performClick()
         composeRule.runOnIdle { assertTrue(confirmed) }
