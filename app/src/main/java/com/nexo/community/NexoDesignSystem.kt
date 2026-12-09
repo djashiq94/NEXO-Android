@@ -747,6 +747,12 @@ private val NexoTypography = Typography().copy(
         lineHeight = 32.sp,
         fontWeight = FontWeight.Bold
     ),
+    headlineSmall = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontSize = 20.sp,
+        lineHeight = 26.sp,
+        fontWeight = FontWeight.Bold
+    ),
     titleLarge = TextStyle(
         fontFamily = FontFamily.Default,
         fontSize = 20.sp,
@@ -779,6 +785,12 @@ private val NexoTypography = Typography().copy(
         fontFamily = FontFamily.Default,
         fontSize = 12.sp,
         lineHeight = 18.sp
+    ),
+    labelMedium = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        fontWeight = FontWeight.Medium
     ),
     labelSmall = TextStyle(
         fontFamily = FontFamily.Default,
