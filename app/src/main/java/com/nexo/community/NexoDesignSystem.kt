@@ -950,7 +950,7 @@ fun NexoPrimaryButton(
 ) {
     Button(
         onClick = onClick,
-        modifier = modifier.semantics {
+        modifier = modifier.sizeIn(minHeight = 48.dp).semantics {
             if (loading) stateDescription = "Loading"
         },
         enabled = enabled && !loading,
@@ -995,7 +995,7 @@ fun NexoOutlinedActionButton(
 ) {
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier.semantics {
+        modifier = modifier.sizeIn(minHeight = 48.dp).semantics {
             if (loading) stateDescription = "Loading"
         },
         enabled = enabled && !loading,
@@ -1032,7 +1032,7 @@ fun NexoOutlinedButton(
 ) {
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.sizeIn(minHeight = 48.dp),
         enabled = enabled,
         shape = shape,
         colors = colors,
@@ -1059,7 +1059,7 @@ fun NexoTextButton(
 ) {
     TextButton(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.sizeIn(minHeight = 48.dp),
         enabled = enabled,
         shape = shape,
         colors = colors,
@@ -1145,7 +1145,7 @@ fun NexoTextActionButton(
 ) {
     TextButton(
         onClick = onClick,
-        modifier = modifier.semantics {
+        modifier = modifier.sizeIn(minHeight = 48.dp).semantics {
             if (loading) stateDescription = "Loading"
         },
         enabled = enabled && !loading,
