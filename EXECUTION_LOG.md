@@ -3606,3 +3606,15 @@ This is owner-provided terminal evidence; the connected assistant session did no
 - No dependency, database schema, migration, RPC, RLS, Storage policy, production data or external provider changed.
 - GitHub Android Build #1923 / run `48244702247` and Compose UI run #178 / run `48244702393` were triggered by the latest form migration. The job endpoint returned `steps=null` for both. They failed before workflow execution, so they provide no compiler, JVM or Compose result.
 - **Verification boundary:** the owner-reported Codespaces APK build earlier in this session predates this entire design-system batch, as well as the added presence retry tests. Pull current `main`, run the targeted presence test and the full Codespaces APK builder, and run Compose instrumentation on a KVM-enabled runner when available. Do not mark Sprint 1.2 or Milestone 0 accepted from source presence alone.
+
+
+## 9 December 2026 — Shared alert-dialog component and screen migration
+
+- Added `NexoAlertDialog` to `NexoDesignSystem.kt`. It centralizes the dialog surface shape on `MaterialTheme.shapes.large` and retains the standard Material 3 composable slots for icon, title, body, confirm and dismiss actions. The existing `NexoConfirmationDialog` remains unchanged for simple confirm/cancel flows.
+- Migrated seven custom alert dialogs: three in `ContactQrScreen` (display/rotate/revoke contact QR), two in `ChannelsScreen` (create channel/manage publishers), one in `PrivacySettingsScreen` (privacy choice), and one in `AuthScreen` (saved accounts). Custom content, loading/error states, click callbacks and state transitions remain screen-owned and are passed through the component.
+- Added `sharedAlertDialogRendersContentAndKeepsConfirmAction` in `NexoDesignSystemUiTest`. It checks title/body rendering and invokes the confirm action. This is source coverage only until the Compose suite executes.
+- Component commit `66f499733d82ad3a98f449bba7b268c1bfdef43f`; UI test `592c6babb833ca34572a16e19110d41bab253947`; migrations `3c83c1bced996bbce4e2495b07f4e1a82509f2a7`, `7224c6a7e68b82448319378e06f9fdbd11a52403`, `5c1ce21f96341c873362761d6c54a77798f3d368`, `d79935dd20b1faeae144a3eff76251d668a6c92e`.
+- Read back each migrated source: no direct Material 3 `AlertDialog` import or call remains in the four migrated screens. The central design-system file retains the one intended Material 3 delegation and the existing specialized confirmation dialog.
+- No backend, database schema, dependency, production data, or service/provider configuration changed.
+- GitHub Android Build #1929 / run `48244925480` and Compose run #184 / run `48244925602` both completed as failures before the first step (`steps=null`). No checkout, Gradle, compilation, JVM tests, emulator or Compose test was executed.
+- **Verification boundary:** the previous owner-reported Codespaces build predates both the shared field and dialog batches. A fresh build of current `main` is required; do not treat the unavailable hosted runner as code verification or mark Sprint 1.2 complete.
