@@ -1882,6 +1882,36 @@ fun ChatScreen(
     LaunchedEffect(conversationId) {
         var reconnectAttempt = 0
         val retryDelaysMs = listOf(1_000L, 2_000L, 4_000L, 8_000L, 16_000L)
+        val everSubscribed = AtomicBoolean(false)
+
+        suspend fun reconcileConversationAfterReconnect() {
+            NexoDiagnostics.record(
+                "conversation_realtime_rejoined",
+                "messages=true; receipts=true"
+            )
+            try {
+                loadConversation()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                NexoDiagnostics.record(
+                    "conversation_realtime_reconcile_failed",
+                    "resource=messages",
+                    error
+                )
+            }
+            try {
+                refreshMessageReceipts(messages.toList())
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                NexoDiagnostics.record(
+                    "conversation_realtime_reconcile_failed",
+                    "resource=receipts",
+                    error
+                )
+            }
+        }
 
         while (true) {
             val realtimeActionId = NexoDiagnostics.beginAction(
@@ -1898,6 +1928,8 @@ fun ChatScreen(
             val updatesChannel = NexoSupabase.client.channel(
                 "nexo:chat-updates:$conversationId"
             )
+            val wasPreviouslySubscribed = everSubscribed.get()
+            val disconnectedSignal = CompletableDeferred<Unit>()
             val messageChanges = updatesChannel.postgresChangeFlow<PostgresAction>(
                 schema = "public"
             ) {
@@ -1933,37 +1965,21 @@ fun ChatScreen(
             var reconnectState = NexoRealtimeReconnectState()
             val channelStatusCollector = launch {
                 updatesChannel.status.collect { channelStatus ->
+                    val channelReady =
+                        channelStatus == RealtimeChannel.Status.SUBSCRIBED
+                    if (channelReady) everSubscribed.set(true)
+
                     val transition = reconnectState.onChannelSubscriptionChanged(
-                        isSubscribed = channelStatus == RealtimeChannel.Status.SUBSCRIBED
+                        isSubscribed = channelReady
                     )
                     reconnectState = transition.state
+                    if (transition.shouldRestartChannel) {
+                        // The existing bounded retry loop must also recover
+                        // channels that disconnect after an initial successful JOIN.
+                        disconnectedSignal.complete(Unit)
+                    }
                     if (transition.shouldReconcile) {
-                        NexoDiagnostics.record(
-                            "conversation_realtime_rejoined",
-                            "messages=true; receipts=true"
-                        )
-                        try {
-                            loadConversation()
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (error: Exception) {
-                            NexoDiagnostics.record(
-                                "conversation_realtime_reconcile_failed",
-                                "resource=messages",
-                                error
-                            )
-                        }
-                        try {
-                            refreshMessageReceipts(messages.toList())
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (error: Exception) {
-                            NexoDiagnostics.record(
-                                "conversation_realtime_reconcile_failed",
-                                "resource=receipts",
-                                error
-                            )
-                        }
+                        reconcileConversationAfterReconnect()
                     }
                 }
             }
@@ -1971,6 +1987,13 @@ fun ChatScreen(
             var shouldRetry = false
             try {
                 updatesChannel.subscribe(blockUntilSubscribed = true)
+                everSubscribed.set(true)
+                if (wasPreviouslySubscribed) {
+                    // Recreated channels have a fresh status state machine.
+                    // Reconcile server-backed data so changes during the gap
+                    // are not lost even when the old channel never rejoined.
+                    reconcileConversationAfterReconnect()
+                }
                 reconnectAttempt = 0
                 NexoDiagnostics.received(
                     realtimeActionId,
@@ -1979,7 +2002,12 @@ fun ChatScreen(
                 )
                 NexoDiagnostics.actionResult(realtimeActionId, "subscribed")
                 errorMessage = null
-                awaitCancellation()
+                disconnectedSignal.await()
+                shouldRetry = true
+                NexoDiagnostics.record(
+                    "conversation_realtime_connection_lost",
+                    "subscription_lost=true; reconnect_scheduled=true"
+                )
             } catch (e: CancellationException) {
                 NexoDiagnostics.cancelExpected(
                     realtimeActionId,
