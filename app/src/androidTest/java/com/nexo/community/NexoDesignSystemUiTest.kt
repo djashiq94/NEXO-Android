@@ -499,8 +499,9 @@ class NexoDesignSystemUiTest {
     }
 
     @Test
-    fun sharedOutlinedTextFieldUsesThemeAndAcceptsInput() {
+    fun sharedOutlinedTextFieldUsesThemeAcceptsInputAndKeepsTrailingAction() {
         lateinit var enteredValue: androidx.compose.runtime.MutableState<String>
+        var trailingActionCount = 0
         composeRule.setContent {
             NexoTheme(darkMode = false) {
                 enteredValue = remember { androidx.compose.runtime.mutableStateOf("") }
@@ -509,6 +510,11 @@ class NexoDesignSystemUiTest {
                     onValueChange = { enteredValue.value = it },
                     modifier = Modifier.testTag("shared-outlined-field"),
                     label = { androidx.compose.material3.Text("NEXO form field") },
+                    trailingIcon = {
+                        NexoTextButton(onClick = { trailingActionCount++ }) {
+                            androidx.compose.material3.Text("Clear input")
+                        }
+                    },
                     singleLine = true
                 )
             }
@@ -518,6 +524,10 @@ class NexoDesignSystemUiTest {
         composeRule.onNodeWithTag("shared-outlined-field").performTextInput("NEXO")
         composeRule.runOnIdle {
             assertEquals("NEXO", enteredValue.value)
+        }
+        composeRule.onNodeWithText("Clear input").performClick()
+        composeRule.runOnIdle {
+            assertEquals(1, trailingActionCount)
         }
     }
 
