@@ -389,7 +389,7 @@ fun ProfileScreen(
                                 modifier = Modifier.fillMaxWidth().padding(18.dp),
                                 verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
                             ) {
-                                Text(
+                                NexoHeadingText(
                                     "Your friends",
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.Bold
@@ -420,7 +420,7 @@ fun ProfileScreen(
                                 modifier = Modifier.padding(18.dp),
                                 verticalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
-                                Text(
+                                NexoHeadingText(
                                     "About you",
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.Bold
