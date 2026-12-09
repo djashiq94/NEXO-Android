@@ -309,3 +309,13 @@ The Compose instrumentation gate remains open. No Android emulator started in th
 ### 9 December 2026 — Compose keyboard type imports in shared form field
 
 The Codespaces build on source `dcf90f9852753aa49cc26c2ec883a6022ff9522e` passed the migration filename guard and all 24 pure Deno security tests, then failed at `:app:compileDebugKotlin`. The new shared `NexoOutlinedTextField` had imported `KeyboardOptions` and `KeyboardActions` from `androidx.compose.ui.text.input`. The correct Compose package is `androidx.compose.foundation.text`, as already used elsewhere in NEXO. Both imports were corrected in commit `f97af7323631461a88fc2c9725216fa2d82c51db`. The targeted JVM test, Android-test source compile and APK assembly did not run past this production compilation error. Re-run the owner-side Codespaces commands after pulling the fix; no build pass is claimed yet.
+
+
+## Owner-reported APK build success after the Compose import correction — 9 December 2026
+
+The owner confirmed that the Codespaces APK build completed successfully after the shared-field component's `KeyboardOptions` and `KeyboardActions` imports were corrected in commit `f97af7323631461a88fc2c9725216fa2d82c51db`.
+
+The confirmation did not include the exact source SHA, generated version, JVM/Deno test totals, APK variant/signature summary or publication read-back. Record this only as an owner-reported APK build success; do not infer those missing details or treat it as Compose emulator, backend integration, two-device or Crashlytics acceptance.
+
+The latest `main` head inspected before subsequent typography changes was `cbe9b5289a5e54e7d0e59f642afadb329ed2f0db`. Later source commits `14cc5f2294122287e100ed9cc032b8f42c62a5c2` and `6ffb1b19ec7335e3a979320366229e552f10a6cd` centralize two Story display text styles and still require a fresh current-main build.
+
