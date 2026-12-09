@@ -2,6 +2,8 @@
 
 **Single source of truth for product scope, approved UI/UX specification, architecture, seven-milestone roadmap, implementation status and owner-gated engineering continuation.**
 
+- Shared dialog TalkBack heading semantics (9 December 2026): `NexoAlertDialog` now wraps supplied titles in a merged semantic heading, allowing TalkBack users to navigate the dialog title as a heading without changing the screen-owned title text or actions. Added an assertion to the shared alert-dialog Compose regression. Source commit `74974550e5afb5cb3928251dba8814fa0a82e444`, test commit `e1729ae8c20eaab896065bad11672a58a116601e`. Build #1943 / run `48245640977` and Compose #198 / run `48245640950` again failed before job steps (`steps=null`); the semantics test is source-only until a working emulator run.
+
 - Shared dialog consistency follow-up (9 December 2026): the specialized `NexoConfirmationDialog` now delegates to `NexoAlertDialog`, so both generic/custom and confirm/cancel flows use the same large NEXO shape default. A source read-back confirms the design-system file has exactly one direct Material `AlertDialog` call: the central wrapper. Source commit `4bcb8b7c85e7c560f95edec9666744967fe83a1d`. Build #1932 / run `48245182770` and Compose #187 / run `48245182751` failed before workflow steps (`steps=null`); no test result is available.
 
 - Shared action-control touch-target hardening (9 December 2026): all common NEXO button wrappers (primary, outlined, custom outlined, text, inline text and icon) now enforce a minimum 48dp height; icon actions also retain 48dp minimum width, and text links already retain both dimensions. Added a Compose regression for all six button types. Source commit `4f7ed4350eab6639d89da5a2c5349f160d881842`, test `8e8688d7c641dcd21d6ebc43ec466b7aec0c597e`. **Verification pending:** Build #1931 / run `48245080538` and Compose #186 / run `48245080568` both failed before workflow steps (`steps=null`); test source is not yet executed.
@@ -476,6 +478,7 @@ This roadmap is the approved sequence for Phase 5. Existing source work is not r
 **Sprint 1.3 — Accessibility and adaptive layouts**
 
 - [ ] Complete TalkBack screen and dialog flows.
+- [x] Expose the shared NEXO alert-dialog title as a merged heading semantic and add Compose coverage asserting the title's heading property; full TalkBack workflow/device audit remains open.
 - [x] Enforce 48dp minimum heights in the six shared primary/outlined/custom-outlined/text/inline-text/icon action controls; icon actions also enforce 48dp width and text links already enforce both dimensions. Added Compose coverage; emulator execution remains pending.
 - [ ] Verify 200% font scaling and keyboard focus restoration.
 - [ ] Verify portrait, landscape, split-screen and foldable postures.
