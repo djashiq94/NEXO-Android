@@ -2438,7 +2438,11 @@ private fun HomeConnectionsStrip(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Friends", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                NexoHeadingText(
+                    "Friends",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
                 Text(
                     "Quick connections from your community",
                     style = MaterialTheme.typography.bodySmall,
