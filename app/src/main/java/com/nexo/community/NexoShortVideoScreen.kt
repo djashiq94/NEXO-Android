@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -67,7 +68,7 @@ fun NexoShortVideoScreen(
     var deletingReelId by remember { mutableStateOf<String?>(null) }
     var reelEditError by remember { mutableStateOf<String?>(null) }
     var reelDeleteError by remember { mutableStateOf<String?>(null) }
-    var feedScope by remember { mutableStateOf("all") }
+    var feedScope by rememberSaveable { mutableStateOf("all") }
     var videos by remember { mutableStateOf(emptyList<NexoShortVideoItem>()) }
     var nextVideoOffset by remember(feedScope) { mutableStateOf(0) }
     var isLoading by remember { mutableStateOf(false) }
