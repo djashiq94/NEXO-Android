@@ -1619,7 +1619,7 @@ fun LivePostCard(
     }
 
     if (storyShareDialog) {
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = { if (!storySharing) storyShareDialog = false },
             title = { Text("Share to your story") },
             text = {
@@ -1715,7 +1715,7 @@ fun LivePostCard(
     }
 
     if (repostDialog) {
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = { if (!reposting) repostDialog = false },
             title = { Text("Share to your feed") },
             text = {
@@ -1805,7 +1805,7 @@ fun LivePostCard(
     }
 
     if (shareDialog) {
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = { if (sharingToConversation == null) shareDialog = false },
             title = { Text("Share post to conversation") },
             text = {
@@ -1871,7 +1871,7 @@ fun LivePostCard(
     }
 
     if (editDialog) {
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = { if (!savingEdit) editDialog = false },
             title = { Text("Edit post") },
             text = {
@@ -1956,7 +1956,7 @@ fun LivePostCard(
     }
 
     if (commentDialog) {
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = {
                 if (!submittingComment) {
                     commentDialog = false
@@ -2396,7 +2396,7 @@ fun LivePostCard(
 
     
     if (showRecommendationExplanation) {
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = { showRecommendationExplanation = false },
             title = { Text("Why you're seeing this post") },
             text = {
