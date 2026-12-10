@@ -4174,3 +4174,12 @@ Compose/emulator, isolated live Supabase integration, migration-history reconcil
 
 - Source read-back confirms the four feed-state branches are wired to the new resolver and the comment dialog uses the retryable error component. The five JVM test methods are committed but have not been executed in this session.
 - These are Android UI/state-handling changes only. No RPC, pagination cursor contract, DB schema, RLS, Storage or production backend behavior changed. Fresh Codespaces build/JVM and Compose verification is pending.
+
+## 10 December 2026 — Home Stories and Friends retry states
+
+- Extracted `loadHomeStories()` and `loadHomeFriends()` from the initial `LaunchedEffect`, preserving the same repositories, limits, result mapping, cancellation handling and loading indicators.
+- Home Stories initial-load errors now use `NexoErrorState` with Retry; the same loader is used for initial load and retry.
+- `HomeConnectionsStrip` now receives an `onRetry` callback. If the Friends request failed and no friend data is available, the strip renders `NexoErrorState` with Retry. The previous “Your accepted friends will appear here” empty message is shown only after a successful empty response.
+- Added no backend calls, tables, permissions or notification behavior; this is a client-side retry-state improvement.
+- Source commit: `188b2a67fbaab2b038973553487be811da1e53b3`.
+- Read-back confirmed the one `HomeConnectionsStrip` call site supplies the new callback. Codespaces compilation, JVM tests, Compose execution and physical-device behavior remain pending.
