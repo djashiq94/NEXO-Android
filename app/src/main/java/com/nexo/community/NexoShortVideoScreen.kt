@@ -69,6 +69,12 @@ fun NexoShortVideoScreen(
     var reelEditError by remember { mutableStateOf<String?>(null) }
     var reelDeleteError by remember { mutableStateOf<String?>(null) }
     var feedScope by rememberSaveable { mutableStateOf("all") }
+    var lastRequestedFeedScope by rememberSaveable { mutableStateOf<String?>(null) }
+    var savedFeedFirstVisibleIndex by rememberSaveable { mutableIntStateOf(0) }
+    var savedFeedScrollOffset by rememberSaveable { mutableIntStateOf(0) }
+    var isRestoringFeedPosition by remember {
+        mutableStateOf(lastRequestedFeedScope == feedScope && savedFeedFirstVisibleIndex > 0)
+    }
     var videos by remember { mutableStateOf(emptyList<NexoShortVideoItem>()) }
     var nextVideoOffset by remember(feedScope) { mutableStateOf(0) }
     var isLoading by remember { mutableStateOf(false) }
@@ -84,7 +90,7 @@ fun NexoShortVideoScreen(
     var showReelCreator by remember { mutableStateOf(false) }
     var reactingVideoIds by remember { mutableStateOf(emptySet<String>()) }
 
-    suspend fun loadPage(reset: Boolean) {
+    suspend fun loadPage(reset: Boolean, scrollToTop: Boolean = reset) {
         if (reset) {
             isLoading = true
             isLoadingMore = false
@@ -100,7 +106,7 @@ fun NexoShortVideoScreen(
         }
 
         try {
-            if (reset) listState.scrollToItem(0)
+            if (reset && scrollToTop) listState.scrollToItem(0)
             val offset = if (reset) 0 else nextVideoOffset
             val result = ShortVideoRepository.loadVideos(
                 scope = feedScope,
@@ -145,17 +151,66 @@ fun NexoShortVideoScreen(
     }
 
     LaunchedEffect(feedScope) {
-        loadPage(reset = true)
+        val resetScroll = shouldResetNexoFeedScroll(lastRequestedFeedScope, feedScope)
+        val restoreIndex = if (resetScroll) 0 else savedFeedFirstVisibleIndex
+        val restoreOffset = if (resetScroll) 0 else savedFeedScrollOffset
+        isRestoringFeedPosition = !resetScroll && restoreIndex > 0
+        if (resetScroll) {
+            savedFeedFirstVisibleIndex = 0
+            savedFeedScrollOffset = 0
+        }
+        lastRequestedFeedScope = feedScope
+
+        try {
+            loadPage(reset = true, scrollToTop = resetScroll)
+            if (isRestoringFeedPosition) {
+                var restorePages = 0
+                while (
+                    videos.size <= restoreIndex &&
+                    hasMore &&
+                    loadMoreError == null &&
+                    restorePages < NEXO_FEED_SCROLL_RESTORE_MAX_PAGES
+                ) {
+                    val previousSize = videos.size
+                    loadPage(reset = false)
+                    restorePages += 1
+                    if (videos.size <= previousSize) break
+                }
+                if (videos.isNotEmpty()) {
+                    listState.scrollToItem(restoreIndex.coerceAtMost(videos.lastIndex), restoreOffset)
+                }
+            }
+        } finally {
+            isRestoringFeedPosition = false
+        }
     }
 
     LaunchedEffect(listState, feedScope) {
-        snapshotFlow { Triple(listState.firstVisibleItemIndex, videos.size, hasMore) }
-            .collect { (index, count, more) ->
-                activeIndex = index
-                if (count > 0 && more && index >= count - 3 && !isLoading && !isLoadingMore && loadMoreError == null) {
-                    loadPage(reset = false)
-                }
+        snapshotFlow {
+            Triple(
+                listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset,
+                videos.size,
+                hasMore
+            )
+        }.collect { (position, count, more) ->
+            val (index, offset) = position
+            activeIndex = index
+            if (!isRestoringFeedPosition && (!isLoading || videos.isNotEmpty())) {
+                savedFeedFirstVisibleIndex = index
+                savedFeedScrollOffset = offset
             }
+            if (
+                !isRestoringFeedPosition &&
+                count > 0 &&
+                more &&
+                index >= count - 3 &&
+                !isLoading &&
+                !isLoadingMore &&
+                loadMoreError == null
+            ) {
+                loadPage(reset = false)
+            }
+        }
     }
 
     val foldLayout = LocalNexoFoldLayoutInfo.current
