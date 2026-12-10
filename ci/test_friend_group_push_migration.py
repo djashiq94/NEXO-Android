@@ -30,6 +30,12 @@ ANDROID_MAIN_ACTIVITY_PATH = (
 ANDROID_GROUPS_SCREEN_PATH = (
     REPO_ROOT / "app" / "src" / "main" / "java" / "com" / "nexo" / "community" / "GroupsScreen.kt"
 )
+NOTIFICATION_CENTER_MIGRATION_PATH = (
+    REPO_ROOT
+    / "supabase"
+    / "migrations"
+    / "20261203025712_nexo_in_app_notification_center.sql"
+)
 
 
 def extract_handler(name: str) -> tuple[str, str]:
@@ -176,6 +182,42 @@ class FriendGroupPushMigrationTests(unittest.TestCase):
         self.assertIn("'event_type', 'group_invitation'", body)
         self.assertIn("'target_id', new.conversation_id::text", body)
         self.assertIn("'target_type', 'conversation'", body)
+
+    def test_group_invitation_keeps_inbox_grouping_and_push_event_ids_distinct(self):
+        body = self.handlers["nexo_notifications_on_group_invitation"][1]
+        writer = body.find("v_notification_id := public.nexo_notifications_record(")
+        enqueue = body.find("perform public.nexo_push_enqueue_to_active_devices(")
+        self.assertGreaterEqual(writer, 0)
+        self.assertGreater(enqueue, writer)
+
+        notification_call = body[writer:enqueue]
+        self.assertIn("'conversation',", notification_call)
+        self.assertIn(
+            "'group_invitation:' || new.conversation_id::text",
+            notification_call,
+        )
+
+        push_call = body[enqueue:]
+        self.assertIn("'event_id', new.id::text", push_call)
+        self.assertIn("'event_type', 'group_invitation'", push_call)
+
+        notification_center = NOTIFICATION_CENTER_MIGRATION_PATH.read_text(
+            encoding="utf-8"
+        ).lower()
+        self.assertRegex(
+            notification_center,
+            r"create\\s+unique\\s+index\\s+if\\s+not\\s+exists\\s+"
+            r"member_notifications_unread_group_uidx\\s+on\\s+"
+            r"public\\.member_notifications\\s*\\(\\s*recipient_id\\s*,"
+            r"\\s*group_key\\s*\\)\\s+where\\s+read_at\\s+is\\s+null"
+            r"\\s+and\\s+deleted_at\\s+is\\s+null",
+        )
+        self.assertRegex(
+            notification_center,
+            r"on\\s+conflict\\s*\\(\\s*recipient_id\\s*,\\s*group_key"
+            r"\\s*\\)\\s+where\\s+read_at\\s+is\\s+null"
+            r"\\s+and\\s+deleted_at\\s+is\\s+null",
+        )
 
     def test_group_title_is_loaded_from_the_invited_conversation(self):
         body = self.handlers["nexo_notifications_on_group_invitation"][1]
