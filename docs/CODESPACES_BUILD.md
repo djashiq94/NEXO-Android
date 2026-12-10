@@ -396,3 +396,50 @@ Separate Compose instrumentation remains unverified: workflow #267 attempt 2 fai
 The SQL invariants file was restored from the last valid source revision and the subsequent notification/push assertions were preserved in one transaction. A five-test database-free Python structure guard is now included in `ci/build-apk-codespaces.sh` and `.github/workflows/android-debug.yml`. It detects duplicate rollback blocks, unmatched `$needle$` fragments, post-rollback text and missing key assertion families. This is not PostgreSQL execution.
 
 The owner-confirmed full Codespaces build on `f9f1973` predates this new SQL structure guard. Android Actions Build #2014 / run `48278773519` for the repair commit failed before the first workflow step; it did not execute any checks. Next run `bash ci/build-apk-codespaces.sh` on current main to run the Python structural test and full build. The SQL security suite itself still requires an isolated non-production database; the sole connected Supabase project is production.
+
+## 10 December 2026 — Exact full Codespaces build and four-ABI publication
+
+**Source SHA:** `c00928f68c1ad53414b6c5e8b2472e12df01ca4d`  
+**App version:** `0.2.3+cs.c00928f6`  
+**Version code:** `2026121000`  
+**Command:** `bash ci/build-apk-codespaces.sh`
+
+The owner supplied the complete terminal output. All release-script gates before emulator provisioning passed:
+
+| Gate | Result |
+|---|---:|
+| Migration filename baseline and fixture regression | Passed |
+| Python migration reconciliation guard | 12/12 |
+| Pure Deno Edge Function/security tests (Deno 2.9.8) | 25/25 |
+| Python SQL-invariant structural guard | 6/6 |
+| Android Kotlin/Gradle debug compilation | Passed |
+| Android JVM unit tests | 249/249, 0 failures/errors/skips; 41 suites/reports |
+| Universal debug APK assembly | Passed |
+| Four-ABI APK signing/upload and update manifest publication/readback | Passed; four ABI records |
+
+### Published ABI artifacts
+
+| ABI | Uploaded size |
+|---|---:|
+| arm64-v8a | 44,992,438 bytes |
+| armeabi-v7a | 43,179,440 bytes |
+| x86 | 44,911,240 bytes |
+| x86_64 | 46,334,623 bytes |
+
+The publisher reported all four ABI uploads successful, then published and verified `latest.json` for `0.2.3+cs.c00928f6`. The universal debug APK was assembled locally at `artifacts/nexo-universal-debug.apk` (the user's terminal output reported 61 MB).
+
+### Emulator / Compose boundary
+
+The Codespaces host did not expose a usable `/dev/kvm`. The local Compose helper correctly refused to retry software-only TCG because an earlier TCG emulator process on this host had crashed with SIGSEGV (exit 139) before Android boot. This is a host capability limitation, not an APK/JVM build failure.
+
+The dedicated `.github/workflows/compose-ui-tests.yml` workflow is configured to enable/check KVM on an Ubuntu 24.04 runner, launch an API 35 Google APIs x86_64 emulator, run `./gradlew connectedDebugAndroidTest --stacktrace --console=plain`, and upload instrumentation reports. The previous Compose #278 run (run `48283833506`, head `851c3b10486e73b41ca98251ab1c666aed5a4acd`) failed before steps. One controlled retry was accepted; its job `148865351106` is queued as of this record. Do not mark Compose instrumentation complete until the retry actually runs and its reports are inspected.
+
+### What this build does not prove
+
+- The six SQL checks inspect source structure only; they do not execute PostgreSQL security invariants.
+- Migration CSV/file consistency is not proof that the 113 tracked migrations reproduce the 112 live ledger records.
+- Live integration/social/messaging tests remain disabled until a dedicated non-production project and disposable accounts are available and approved.
+- Compose UI, TalkBack traversal, real video first-frame rendering, media/call lifecycle, push delivery and physical-device acceptance remain open.
+
+This exact Codespaces result supersedes the earlier build notes that lacked a source SHA, test totals, APK version or publication readback. It does not close the KVM/Compose or production-migration safety gates.
+
