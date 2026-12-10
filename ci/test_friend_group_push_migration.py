@@ -12,6 +12,18 @@ MIGRATION_PATH = (
     / "migrations"
     / "20261207090000_nexo_friend_request_group_invitation_push.sql"
 )
+PUSH_PAYLOAD_PATH = (
+    REPO_ROOT / "supabase" / "functions" / "_shared" / "nexo_push_payload.ts"
+)
+ANDROID_ROUTING_PATH = (
+    REPO_ROOT / "app" / "src" / "main" / "java" / "com" / "nexo" / "community" / "NexoPushRouting.kt"
+)
+ANDROID_PUSH_SERVICE_PATH = (
+    REPO_ROOT / "app" / "src" / "main" / "java" / "com" / "nexo" / "community" / "NexoFirebaseMessagingService.kt"
+)
+ANDROID_ROUTING_TEST_PATH = (
+    REPO_ROOT / "app" / "src" / "test" / "java" / "com" / "nexo" / "community" / "NexoPushRoutingTest.kt"
+)
 
 
 def extract_handler(name: str) -> tuple[str, str]:
@@ -193,6 +205,65 @@ class FriendGroupPushMigrationTests(unittest.TestCase):
         self.assertNotRegex(self.sql, r"\b(create|alter)\s+table\b")
         self.assertNotRegex(self.sql, r"\bcreate\s+trigger\b")
         self.assertEqual(self.sql.count("drop trigger if exists "), 2)
+
+
+    def test_push_worker_allowlist_preserves_friend_and_group_route_fields(self):
+        worker = PUSH_PAYLOAD_PATH.read_text(encoding="utf-8").lower()
+        allowlist = re.search(
+            r"const\s+allowedfields\s*=\s*\[(?P<fields>.*?)\]\s*as\s+const",
+            worker,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(allowlist, "The worker must keep an explicit FCM payload allowlist.")
+        fields = allowlist.group("fields")
+        for field in ("event_id", "event_type", "target_id", "target_type"):
+            with self.subTest(field=field):
+                self.assertIn(f'"{field}"', fields)
+
+    def test_android_push_service_forwards_route_fields_into_launch_intent(self):
+        service = ANDROID_PUSH_SERVICE_PATH.read_text(encoding="utf-8").lower()
+        for contract in (
+            'eventtype = message.data["event_type"] ?: message.data["notification_type"]',
+            'eventid = message.data["event_id"]',
+            'targetid = message.data["target_id"]',
+            'targettype = message.data["target_type"]',
+            'eventid?.let { putextra("event_id", it) }',
+            'targetid?.let { putextra("target_id", it) }',
+            'targettype?.let { putextra("target_type", it) }',
+        ):
+            with self.subTest(contract=contract):
+                self.assertIn(contract, service)
+
+    def test_group_invitation_route_precedes_generic_conversation_target(self):
+        routing = ANDROID_ROUTING_PATH.read_text(encoding="utf-8").lower()
+        group_route = routing.find('event == "group_invitation"')
+        generic_target_route = routing.find("when (type)")
+        self.assertGreaterEqual(group_route, 0)
+        self.assertGreaterEqual(generic_target_route, 0)
+        self.assertLess(
+            group_route,
+            generic_target_route,
+            "Group invitations must resolve to the invitation list before generic conversation routing.",
+        )
+        self.assertIn('(type == "group" || type == "conversation")', routing)
+        self.assertIn("return nexopushdestination.groupinvitations", routing)
+
+    def test_android_group_invitation_junit_fixture_matches_database_route(self):
+        tests = ANDROID_ROUTING_TEST_PATH.read_text(encoding="utf-8").lower()
+        self.assertIn("fun groupinvitationopensinvitationlist()", tests)
+        self.assertIn('eventtype = "group_invitation"', tests)
+        self.assertIn('targettype = "conversation"', tests)
+        self.assertIn('targetid = "conversation-123"', tests)
+        self.assertIn("nexopushdestination.groupinvitations", tests)
+
+    def test_friend_request_junit_fixtures_cover_both_profile_routes(self):
+        tests = ANDROID_ROUTING_TEST_PATH.read_text(encoding="utf-8").lower()
+        routing = ANDROID_ROUTING_PATH.read_text(encoding="utf-8").lower()
+        self.assertIn("fun friendrequestopensrequesterprofile()", tests)
+        self.assertIn('eventtype = "friend_request"', tests)
+        self.assertIn("fun acceptedfriendrequestopensacceptingmemberprofile()", tests)
+        self.assertIn('eventtype = "friend_request_accepted"', tests)
+        self.assertIn('"profile" -> return nexopushdestination.profile(id)', routing)
 
 
 if __name__ == "__main__":
