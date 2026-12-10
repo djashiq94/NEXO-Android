@@ -120,6 +120,7 @@ class NexoNavigationStateUiTest {
         composeRule.onNodeWithText("Messages saved count: 1").assertIsDisplayed()
 
         composeRule.onNodeWithText("Switch account").performClick()
+        composeRule.onNodeWithText("Go Friends").performClick()
         composeRule.onNodeWithText("Friends saved count: 0").assertIsDisplayed()
         composeRule.onNodeWithText("Increment Friends").performClick()
         composeRule.onNodeWithText("Friends saved count: 1").assertIsDisplayed()
