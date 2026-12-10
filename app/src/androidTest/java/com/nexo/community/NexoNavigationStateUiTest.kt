@@ -4,7 +4,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.assertIsDisplayed
@@ -46,6 +49,62 @@ class NexoNavigationStateUiTest {
         restorationTester.emulateSavedInstanceStateRestore()
 
         composeRule.onNodeWithText("Current destination: Messages").assertIsDisplayed()
+    }
+
+    @Test
+    fun tabLocalSaveableStateReturnsAfterSwitchingDestinationsWithoutCrossingAccounts() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                var selected by rememberNexoSelectedTab()
+                var accountId by remember { mutableStateOf("account-a") }
+
+                Column {
+                    TextButton(onClick = { selected = NexoTab.Home }) {
+                        Text("Go Home")
+                    }
+                    TextButton(onClick = { selected = NexoTab.Friends }) {
+                        Text("Go Friends")
+                    }
+                    TextButton(onClick = { accountId = "account-b" }) {
+                        Text("Switch account")
+                    }
+
+                    NexoAccountTabContent(
+                        accountId = accountId,
+                        tab = selected
+                    ) {
+                        var counter by rememberSaveable { mutableStateOf(0) }
+                        Text("${selected.label} saved count: $counter")
+                        TextButton(onClick = { counter += 1 }) {
+                            Text("Increment ${selected.label}")
+                        }
+                    }
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Increment Home").performClick()
+        composeRule.onNodeWithText("Increment Home").performClick()
+        composeRule.onNodeWithText("Home saved count: 2").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Go Friends").performClick()
+        composeRule.onNodeWithText("Friends saved count: 0").assertIsDisplayed()
+        composeRule.onNodeWithText("Increment Friends").performClick()
+        composeRule.onNodeWithText("Friends saved count: 1").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Go Home").performClick()
+        composeRule.onNodeWithText("Home saved count: 2").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Go Friends").performClick()
+        composeRule.onNodeWithText("Friends saved count: 1").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Switch account").performClick()
+        composeRule.onNodeWithText("Friends saved count: 0").assertIsDisplayed()
+        composeRule.onNodeWithText("Increment Friends").performClick()
+        composeRule.onNodeWithText("Friends saved count: 1").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Go Home").performClick()
+        composeRule.onNodeWithText("Home saved count: 0").assertIsDisplayed()
     }
 
     @Test
