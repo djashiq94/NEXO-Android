@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 
@@ -15,14 +16,26 @@ import androidx.compose.ui.unit.Dp
 internal fun NexoAdaptiveMessagesLayout(
     useTwoPane: Boolean,
     conversationSelected: Boolean,
+    conversationStateKey: String? = null,
     paneGap: Dp,
     inboxContent: @Composable () -> Unit,
     conversationContent: @Composable () -> Unit,
     emptySelectionContent: @Composable () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val stateHolder = rememberSaveableStateHolder()
+    val conversationSaveKey = "conversation:${conversationStateKey.orEmpty()}"
+
     if (!useTwoPane) {
-        if (conversationSelected) conversationContent() else inboxContent()
+        if (conversationSelected) {
+            stateHolder.SaveableStateProvider(key = conversationSaveKey) {
+                conversationContent()
+            }
+        } else {
+            stateHolder.SaveableStateProvider(key = "inbox") {
+                inboxContent()
+            }
+        }
         return
     }
 
@@ -32,7 +45,9 @@ internal fun NexoAdaptiveMessagesLayout(
                 .weight(0.42f)
                 .fillMaxHeight()
         ) {
-            inboxContent()
+            stateHolder.SaveableStateProvider(key = "inbox") {
+                inboxContent()
+            }
         }
         Spacer(
             modifier = Modifier
@@ -45,7 +60,13 @@ internal fun NexoAdaptiveMessagesLayout(
                 .weight(0.58f)
                 .fillMaxHeight()
         ) {
-            if (conversationSelected) conversationContent() else emptySelectionContent()
+            if (conversationSelected) {
+                stateHolder.SaveableStateProvider(key = conversationSaveKey) {
+                    conversationContent()
+                }
+            } else {
+                emptySelectionContent()
+            }
         }
     }
 }
