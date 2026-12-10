@@ -524,3 +524,10 @@ Preserved lightweight browse selections with `rememberSaveable`: Home and Reels 
 Commits: Home `a1f435b75690f076410067711a038d957ece2520`; Reels `5367df682e9376c425a63200776ddfc2de8451ec`; Groups `fc4b04bfd03e3aeed26ce44d61618fbf3f1c2e67`; Alerts `e2df9905ea869c9a7a8feab6722ab87dde99d480`; Messages `62759265f9d7eb4f5f062ffd1f42fb1e299f320c`; own Profile `5262103c89c7a46e480679d94b119735f71689d1`; member Profile `d3dab3f80def1492beb5e447ecd96b00ae2cd7f5`; Profile Albums `2da7ee19a317ceb18faef48afeae0b7fc2b69e7d`.
 
 These UI source changes postdate the owner-confirmed build. Fresh Codespaces compilation/JVM execution, Compose saved-state tests and real-device acceptance remain pending.
+## 10 December 2026 — Home/Reels deep-scroll restoration
+
+Home and main Reels now save the first-visible list item index and scroll offset, keyed by their saved content scope. On return to the same scope, they re-fetch pages through the existing repository contracts until the saved item is reachable, up to eight additional pages, then restore the position. Changing the scope still resets to the top. Restoration stops safely on request failure or no paging progress; Reels' automatic near-end paging is paused during catch-up and resumes afterward. Profile Reels is unchanged.
+
+Added three JVM tests for first scope entry, scope change and same-scope restoration. Commits: Home `5655dcf6ed71536f6c81245d87a364b5ebe98ccd`; Reels `91c6370b055fff1901e7427fc12a126048f9d12b`; helper `916fafa81113c6ab14cd776d350c5db6ee4b58f3`; tests `65e2d25457959f781a0ea4bde9f60654224b9af5`.
+
+Android Build #2079 / run `48468159020` (job `148885355312`) and Compose #331 / run `48468158941` (job `148885354668`) failed before their first job step; no source guard, Gradle/JVM or emulator action ran. Current source requires the next owner Codespaces build and working Compose runner.
