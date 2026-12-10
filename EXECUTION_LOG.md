@@ -4392,3 +4392,11 @@ Material historical content recovered includes both accepted-message-request-pre
 - Corrected `ci/audit-live-migration-history-codespaces.sh`: it now checks for the tracked migrations directory and reconciliation CSV, then creates a minimal CLI `config.jsonc` only inside its isolated `/tmp/nexo-migration-audit.*` workspace. It no longer assumes or copies a repository-local Supabase config. The CLI's remote target remains the explicit `--remote=ruerfdxpbywfyqtgzopi`; the temporary local project ID does not select the hosted target.
 - This is a read-only workflow correction. The script still runs only `migration fetch` and `migration list`, compares fetched SQL with tracked sources, and does not run migration repair, push, replay, DDL or data writes.
 - Shell syntax and the fresh remote fetch/list run must be verified by the owner in Codespaces. No production database command ran in the failed attempt; no production state was changed.
+
+
+## 10 December 2026 — IPv4-compatible Supabase migration audit connection
+
+- The owner's latest Codespaces run passed the CLI bootstrap and temporary config.jsonc setup, then Supabase reported that the Codespaces network does not support IPv6. The read-only fetch could not connect using the project reference's direct database endpoint; no migration SQL was fetched and no database change occurred.
+- Updated ci/audit-live-migration-history-codespaces.sh to accept an optional NEXO_SUPABASE_DB_URL environment variable. When set, the helper requires a PostgreSQL URL on a Supabase pooler host and passes it as the explicit --remote=<url> target for both migration fetch and migration list. Without it, the existing explicit project-ref behavior remains. The connection string is not intentionally printed or committed.
+- For an IPv4-only Codespace, configure NEXO_SUPABASE_DB_URL as a Codespaces secret using the project's Session pooler connection string (not a direct database host). Keep the password private; URL-encode special characters in it. Do not paste the URL into chat or commit it.
+- Next owner verification: pull the commit, run bash -n ci/audit-live-migration-history-codespaces.sh, then run the audit with the secret available in the terminal environment. The workflow remains limited to remote migration fetch/list and local comparison; no repair, push, replay, DDL or data writes.
