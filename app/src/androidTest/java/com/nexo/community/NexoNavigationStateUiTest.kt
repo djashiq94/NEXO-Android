@@ -65,6 +65,9 @@ class NexoNavigationStateUiTest {
                     TextButton(onClick = { selected = NexoTab.Friends }) {
                         Text("Go Friends")
                     }
+                    TextButton(onClick = { selected = NexoTab.Messages }) {
+                        Text("Go Messages")
+                    }
                     TextButton(onClick = { accountId = "account-b" }) {
                         Text("Switch account")
                     }
@@ -73,10 +76,18 @@ class NexoNavigationStateUiTest {
                         accountId = accountId,
                         tab = selected
                     ) {
-                        var counter by rememberSaveable { mutableStateOf(0) }
-                        Text("${selected.label} saved count: $counter")
-                        TextButton(onClick = { counter += 1 }) {
-                            Text("Increment ${selected.label}")
+                        if (selected == NexoTab.Messages) {
+                            var messagesCounter by rememberSaveable { mutableStateOf(0) }
+                            Text("Messages saved count: $messagesCounter")
+                            TextButton(onClick = { messagesCounter += 1 }) {
+                                Text("Increment Messages")
+                            }
+                        } else {
+                            var counter by rememberSaveable { mutableStateOf(0) }
+                            Text("${selected.label} saved count: $counter")
+                            TextButton(onClick = { counter += 1 }) {
+                                Text("Increment ${selected.label}")
+                            }
                         }
                     }
                 }
@@ -98,6 +109,16 @@ class NexoNavigationStateUiTest {
         composeRule.onNodeWithText("Go Friends").performClick()
         composeRule.onNodeWithText("Friends saved count: 1").assertIsDisplayed()
 
+        composeRule.onNodeWithText("Go Messages").performClick()
+        composeRule.onNodeWithText("Messages saved count: 0").assertIsDisplayed()
+        composeRule.onNodeWithText("Increment Messages").performClick()
+        composeRule.onNodeWithText("Messages saved count: 1").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Go Home").performClick()
+        composeRule.onNodeWithText("Home saved count: 2").assertIsDisplayed()
+        composeRule.onNodeWithText("Go Messages").performClick()
+        composeRule.onNodeWithText("Messages saved count: 1").assertIsDisplayed()
+
         composeRule.onNodeWithText("Switch account").performClick()
         composeRule.onNodeWithText("Friends saved count: 0").assertIsDisplayed()
         composeRule.onNodeWithText("Increment Friends").performClick()
@@ -105,6 +126,8 @@ class NexoNavigationStateUiTest {
 
         composeRule.onNodeWithText("Go Home").performClick()
         composeRule.onNodeWithText("Home saved count: 0").assertIsDisplayed()
+        composeRule.onNodeWithText("Go Messages").performClick()
+        composeRule.onNodeWithText("Messages saved count: 0").assertIsDisplayed()
     }
 
     @Test
