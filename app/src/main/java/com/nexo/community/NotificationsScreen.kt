@@ -127,6 +127,7 @@ fun NotificationsScreen(
     var unreadCount by remember { mutableStateOf(0L) }
     var isLoading by remember { mutableStateOf(true) }
     var isLoadingMore by remember { mutableStateOf(false) }
+    var isReloadingNotifications by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var loadMoreError by remember { mutableStateOf<String?>(null) }
     var actionErrorMessage by remember { mutableStateOf<String?>(null) }
@@ -388,6 +389,8 @@ fun NotificationsScreen(
     }
 
     suspend fun reloadNotifications(preservePosition: Boolean) {
+        if (isReloadingNotifications) return
+        isReloadingNotifications = true
         val anchorId = if (preservePosition) savedNotificationAnchorId else null
         val fallbackIndex = if (preservePosition) savedNotificationFirstVisibleIndex else 0
         val scrollOffset = if (preservePosition) savedNotificationScrollOffset else 0
@@ -414,6 +417,7 @@ fun NotificationsScreen(
             }
         } finally {
             isRestoringNotificationPosition = false
+            isReloadingNotifications = false
         }
     }
 
