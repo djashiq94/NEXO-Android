@@ -4133,3 +4133,23 @@ Compose/emulator, isolated live Supabase integration, migration-history reconcil
 - Pull the latest single-branch `main` in Codespaces and run `bash ci/build-apk-codespaces.sh` to compile and exercise the JVM suite for these new commits.
 - Keep Compose instrumentation, Android activity/configuration recreation and physical-device navigation acceptance open until a working KVM runner executes the suite and its reports are inspected.
 - No backend, migration, Supabase production object, account setting or messaging contract was modified.
+
+
+## 10 December 2026 — Shared dialog migration and source architecture guard
+
+### Completed
+
+- Migrated 30 remaining direct Material 3 AlertDialog call sites to the shared NexoAlertDialog: Settings (5), Chat (11), Groups (2), Home feed (6), Messages (2), MainActivity (1), Stories (2) and Edit Profile (1).
+- The migration preserves each existing title, content slot, confirm/dismiss callback, enabled/loading condition and dismissal guard. The wrapper adds the shared NEXO dialog shape and merged TalkBack heading semantics.
+- Fresh GitHub file read-back confirms that the only bare AlertDialog() call in app/src/main/java is the intended Material delegation inside NexoDesignSystem.kt; the other migrated screens have no direct call remaining.
+- Added ci/test_shared_design_system_dialogs.py. It scans app Kotlin production sources and fails if any screen calls bare Material AlertDialog; a companion assertion ensures the shared wrapper remains the single delegate and keeps its heading semantics.
+- Wired the source guard into both ci/build-apk-codespaces.sh and .github/workflows/android-debug.yml, before the Gradle/Android build work.
+- Source commits: Settings 186918c1f40731fd6c9f1785a0148f68f5773423; Chat 5a9dcf5b1513938c7c6e70fdcb8cbd0dce81da80; Groups f98ac92ec3860dce6673b8ea02abb83f319e90e3; Home feed d307d51caad0572f5853d984f167f564954d7d05; Messages 7bcf2d9f00085889d8e1b34ca50aae92d81852bf; MainActivity ae2b1bc6f0e3a9e8d46e638e3747f0baabbd350e; Stories 7ca54e2f05946050226259f708a240feab7cc1ed; Edit Profile 4e8a4e3f2a25b8486c899c1e48eb126c931672e1; guard 6a5e63850152d3f887f2562674a97e7079b8b88a; Codespaces script 1b39d9a9e83522e14c82b5e3a0fb13b2b9868f0b; Android workflow 01454d2f1c4a26da78585be9eb5b997228d726cf.
+- The guard source and call-site read-back are verified; the Python guard itself has not been executed in Codespaces or a working hosted runner. This complete UI/CI batch needs a fresh current-main build. Compose/dialog TalkBack runtime acceptance remains open.
+- No app authentication, messaging actions, RPC, database schema, RLS, Storage or production project behavior changed.
+
+### Root tab state host follow-up
+
+- Unified NexoAccountTabContent around the complete root route switch instead of maintaining a separate host at the adaptive Messages branch and normal tab branch. This ensures Messages and the other destinations share the same account-scoped SaveableStateHolder.
+- Expanded the navigation regression to simulate the Messages-specific content branch, tab switching and account-switch reset. Corrected the test to return to Friends after the synthetic account switch before asserting its initial counter.
+- Follow-up commits: unified route host 42aef0d0a64abb9ccdb6c70c8f2c9adeebf7113b; helper contract dfd98312d363345f543720bf468e5c9810f34c82; expanded Messages/account test 3dba750ff07b16e7e88af45b41e4a6570e26013e; account-switch assertion correction 4ddc3c32af3420f11fd33ea715cea8d966ae1b18.
