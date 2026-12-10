@@ -75,3 +75,19 @@ The saved function body itself validates non-null/maximum-length email, mobile a
 - [ ] Deploy and verify the push data-only payload update only after isolated integration and notification-device acceptance pass.
 
 **Status: audit complete; deployment and test acceptance remain open.**
+
+### 10 December 2026 — Registration RPC/table provenance refresh
+
+The Library artifact `Pasted text(3).txt` remains available. Its `nexo_check_registration_availability(text,text,text)` function definition (2,777 characters) was read and compared with a fresh live `pg_get_functiondef`; exact equality holds after newline normalization.
+
+A fresh read-only catalog query confirms:
+- `public.nexo_registration_check_limits` has only three columns: `ip_hash text NOT NULL` (primary key), `window_started_at timestamptz NOT NULL DEFAULT now()`, and `request_count integer NOT NULL DEFAULT 0`.
+- RLS enabled, not forced; zero policies; only the primary-key index; no direct anon/authenticated table privileges.
+- `nexo_check_registration_availability(text,text,text)` is `SECURITY DEFINER`, `search_path=''`, EXECUTE granted to postgres/service_role only, denied to authenticated/anon/PUBLIC.
+- Exact-pattern scan across all 112 stored migration statements finds zero CREATE TABLE definitions for `public.nexo_registration_check_limits` and zero CREATE OR REPLACE FUNCTION definitions for the RPC.
+- No registration cleanup cron job exists. The table contains two rows; both windows are older than one day and expired. No IP hashes or row-level data were returned.
+
+This is verified RPC-definition source recovery, not a recovered original migration. The table's original CREATE TABLE statement, migration identity/order and any other deployment side effects remain unknown. Do not create a guessed migration timestamp, add reconstructed SQL under `supabase/migrations`, execute DDL or manually delete the two stale rows.
+
+**Next safe step:** after the linked CLI migration-fetch/order reconciliation and isolated replay are available, create a reviewed forward migration for a bounded retention cleanup (for example, bounded deletion of old expired IP-hash windows) with SQL tests for active-window preservation, batch limits and repeated-run idempotency. Test on a disposable non-production project before deployment.
+

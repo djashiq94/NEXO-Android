@@ -4349,3 +4349,14 @@ Material historical content recovered includes both accepted-message-request-pre
 - Reviewed the tracked migration 20261207090000: it normalizes route metadata, enqueues only after the central notification writer accepts the event, and drops the two legacy push-only triggers. This avoids retaining two competing enqueue paths.
 - Decision: mark live catalog review complete, but keep the migration un-applied. The project has no disposable non-production branch/project, so two-account push delivery, preference-disable, blocked-user, event deduplication and route-navigation tests cannot yet run. Do not apply to production or mark the migration applied.
 - No live schema, trigger, function, ACL, queue or user data was changed.
+
+## 10 December 2026 — Registration rate-limit source recheck
+
+- Located the prior Library artifact `Pasted text(3).txt` (file ID `file_00000000ab9c8211aecd814a91c197a6`) and read its complete 2,777-character definition for `nexo_check_registration_availability(text,text,text)`.
+- Compared it with fresh live `pg_get_functiondef`; exact equality holds after newline normalization.
+- Rechecked the live table: exactly three columns (`ip_hash` primary key, `window_started_at timestamptz default now()`, `request_count integer default 0`); RLS enabled, no policies, no direct anon/authenticated grants and only the PK index.
+- Exact-pattern scan of all 112 stored migration statements found zero CREATE TABLE definitions for `nexo_registration_check_limits` and zero CREATE OR REPLACE FUNCTION definitions for the RPC. The function source is recovered, but the table's original migration/source and deployment order are not.
+- No registration cleanup cron exists. The table has two rows, both older than one day and past their rate-limit window. The query returned aggregates only; no hashes or row content was read. No data was deleted.
+- Kept README task open: do not invent a migration timestamp, add reconstructed historical DDL, or apply a cleanup migration until CLI history/order reconciliation and isolated replay. Future cleanup should be bounded and tested for active-window preservation, maximum batch size and idempotent repeat execution.
+- No production schema, function, grant, cron, migration history or user data was changed.
+

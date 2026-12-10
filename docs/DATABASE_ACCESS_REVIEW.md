@@ -211,3 +211,10 @@ Live catalog inspection confirms each relationship table currently has an inbox 
 The queue has unique event/device deduplication on recipient_id, device_id, notification_type and payload.event_id. The integer-priority notification-record overload and the push enqueue routine are present. Both writer RPCs are SECURITY DEFINER and deny direct authenticated/anon execution. Legacy push-only functions are likewise not directly executable by clients.
 
 The tracked but unapplied migration replaces inbox trigger function bodies with normalized route payloads and a conditional central-writer gate, and removes the two legacy push-only triggers. It has been reviewed but not applied. Complete migration-order reconciliation and isolated two-account push/deduplication tests remain required. No production trigger, function, ACL, queue or data was changed.
+
+## 10 December 2026 — Registration rate-limit provenance and cleanup audit
+
+The saved Library catalog export function definition for `nexo_check_registration_availability(text,text,text)` matches the live `pg_get_functiondef` exactly after newline normalization. The live table `nexo_registration_check_limits` has three columns (`ip_hash` primary key, `window_started_at` default now(), `request_count` default 0), RLS enabled, no policies, no direct anon/authenticated grants and only the PK index. The RPC has empty search_path, SECURITY DEFINER and EXECUTE only for postgres/service_role.
+
+An exact-pattern scan across the 112 migration-history statements found no CREATE TABLE source for this table and no stored CREATE OR REPLACE FUNCTION statement for this RPC. No registration-specific cron job exists. Two table rows are currently expired and older than one day; no hash or row contents were queried. Do not manually delete them as a production remediation. The original table source and deployment order remain unresolved; bounded cleanup belongs in a future forward migration after CLI/order reconciliation and disposable replay.
+

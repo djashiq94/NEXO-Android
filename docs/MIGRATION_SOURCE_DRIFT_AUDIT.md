@@ -104,3 +104,11 @@ The unapplied migration:
 
 This is not a deployment approval. The source migration is absent from live history and has not been applied. No migration or trigger was changed. Keep it pending until the full migration version/order reconciliation is complete and the new trigger path passes isolated two-account push-delivery, preference-disable, blocked-user, event-deduplication and route-navigation tests. Production remains read-only.
 
+## 10 December 2026 — Registration rate-limit partial source recovery
+
+The prior-session Library artifact `Pasted text(3).txt` was located again and read. Its full 2,777-character definition for `public.nexo_check_registration_availability(text,text,text)` matches the current live `pg_get_functiondef` exactly after CRLF/LF newline normalization.
+
+A new exact-pattern scan of all 112 live migration statements found zero definitions for `CREATE TABLE public.nexo_registration_check_limits` and zero definitions for `CREATE OR REPLACE FUNCTION public.nexo_check_registration_availability`. This confirms the previous finding that the table's original creation migration/source is missing from the migration inventory. The current table schema is exactly three columns (`ip_hash` PK, `window_started_at timestamptz default now()`, `request_count integer default 0`), RLS enabled, no policies, only the PK index, and no direct anon/authenticated grants. The function is SECURITY DEFINER with empty search_path and service_role/postgres-only EXECUTE. No registration cleanup cron exists. Two rows remain in the table; both windows are expired and older than one day. No row contents or hashes were read.
+
+This is partial source recovery for the RPC body. It does not identify the original table-creation statement, version/name, deployment order or any additional side effects. Do not synthesize an original migration, modify live history, execute DDL or delete the stale rows. Keep bounded stale-hash cleanup as a future forward migration after linked CLI reconciliation and non-production replay.
+
