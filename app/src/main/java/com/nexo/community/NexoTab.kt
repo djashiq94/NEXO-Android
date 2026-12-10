@@ -2,8 +2,10 @@ package com.nexo.community
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 
 /**
  * App destinations used by the authenticated root navigation.
@@ -56,3 +58,22 @@ internal val NexoDrawerDestinations = listOf(
 @Composable
 internal fun rememberNexoSelectedTab(): MutableState<NexoTab> =
     rememberSaveable { mutableStateOf(NexoTab.Home) }
+
+/**
+ * Retains each root tab's saveable Compose state while another tab is displayed.
+ * The account key gives each authenticated user an isolated state holder.
+ * Inactive destinations are disposed, not kept running in the background.
+ */
+@Composable
+internal fun NexoAccountTabContent(
+    accountId: String?,
+    tab: NexoTab,
+    content: @Composable () -> Unit
+) {
+    key(accountId) {
+        val stateHolder = rememberSaveableStateHolder()
+        stateHolder.SaveableStateProvider(key = tab.name) {
+            content()
+        }
+    }
+}
