@@ -4384,3 +4384,11 @@ Material historical content recovered includes both accepted-message-request-pre
 - Updated the helper with a third path: download Supabase's official installer from `raw.githubusercontent.com/supabase/cli/main/install`, syntax-check that installer, and run it with `--install-dir` and `--no-modify-path` into an isolated `/tmp/nexo-supabase-cli.*` directory. The upstream installer downloads the latest stable release and checks its published archive checksum when available. The downloaded CLI is invoked from that temporary directory and removed when the audit exits.
 - The audit still explicitly gates on `migration fetch` and `migration list` both exposing `--remote`, and runs only those two read operations against the configured project ref. No database write, migration repair, replay, push, production DDL or data mutation was added.
 - README and migration audit documentation now describe the Node-free bootstrap. This new helper revision needs a fresh shell syntax check and owner run; the live migration history is still not fetched or compared.
+
+
+## 10 December 2026 — Supabase migration audit config isolation fix
+
+- Owner's latest Codespaces run successfully bootstrapped the official Supabase CLI 3.5.0, but stopped before any remote command because the audit required `supabase/config.toml`, which is not present in this Android repository.
+- Corrected `ci/audit-live-migration-history-codespaces.sh`: it now checks for the tracked migrations directory and reconciliation CSV, then creates a minimal CLI `config.jsonc` only inside its isolated `/tmp/nexo-migration-audit.*` workspace. It no longer assumes or copies a repository-local Supabase config. The CLI's remote target remains the explicit `--remote=ruerfdxpbywfyqtgzopi`; the temporary local project ID does not select the hosted target.
+- This is a read-only workflow correction. The script still runs only `migration fetch` and `migration list`, compares fetched SQL with tracked sources, and does not run migration repair, push, replay, DDL or data writes.
+- Shell syntax and the fresh remote fetch/list run must be verified by the owner in Codespaces. No production database command ran in the failed attempt; no production state was changed.
