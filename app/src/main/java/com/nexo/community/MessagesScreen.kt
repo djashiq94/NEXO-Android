@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -104,13 +105,13 @@ fun MessagesScreen(
     var isSubmittingRequestReport by remember { mutableStateOf(false) }
     var requestReportConfirmation by remember { mutableStateOf<String?>(null) }
     var requestReportError by remember { mutableStateOf<String?>(null) }
-    var requestFilter by remember { mutableStateOf("all") }
+    var requestFilter by rememberSaveable { mutableStateOf("all") }
     var blockRequestTarget by remember { mutableStateOf<NexoMessageRequestRow?>(null) }
     var workingRequestId by remember { mutableStateOf<String?>(null) }
     var requestActionMessage by remember { mutableStateOf<String?>(null) }
     var requestActionIsError by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
-    var showArchived by remember { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var showArchived by rememberSaveable { mutableStateOf(false) }
     var showCallHistory by remember { mutableStateOf(false) }
     var callHistoryLoading by remember { mutableStateOf(false) }
     var callHistoryLoadingMore by remember { mutableStateOf(false) }
