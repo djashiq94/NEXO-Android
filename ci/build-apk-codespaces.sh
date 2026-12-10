@@ -84,6 +84,7 @@ python3 "$ROOT_DIR/ci/test_migration_reconciliation_guard.py"
 python3 "$ROOT_DIR/ci/migration_reconciliation_guard.py"
 echo "Checking the database security-invariant SQL structure..."
 python3 "$ROOT_DIR/ci/test_security_invariants_structure.py"
+python3 "$ROOT_DIR/ci/test_friend_group_push_migration.py"
 echo "Checking shared NEXO dialog component usage..."
 python3 "$ROOT_DIR/ci/test_shared_design_system_dialogs.py"
 

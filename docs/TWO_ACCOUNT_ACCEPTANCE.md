@@ -181,3 +181,21 @@ Fill this table during the test. Do not mark an item passed because its source c
 - TOTP MFA/session controls are account and access protections; they are not end-to-end encryption.
 - Do not advertise E2EE until client-side encryption, identity/key verification, key rotation, recovery, attachment encryption and independent security review are complete.
 - Audio/video call reconnection, full group-call behavior, call history and screen-sharing readiness belong to the next calling-reliability workstream and should be tested separately.
+
+## 10 December 2026 — Friend-request and group-invitation push acceptance
+
+The existing automated two-account social suite verifies the in-app friend-request and acceptance records, but it does not inspect the push queue or confirm Android delivery. The current group suite does not exercise the invitation push route. The new static source-contract guard is `ci/test_friend_group_push_migration.py`; it is not a substitute for live integration.
+
+After the pending migration has been applied **only to a disposable non-production project**, use two dedicated accounts and two devices with active NEXO device registrations:
+
+1. **Friend request enabled:** set Account B's friend-request notification preference on, send a request from A to B, and verify B receives one inbox record and one push per active device. The event type must be `friend_request`, with target type `profile` and target ID A.
+2. **Friend request disabled:** turn the preference off for B, send a fresh request, and verify the trigger creates neither the inbox event nor a push. Restore the preference after the test.
+3. **Acceptance:** turn the preference on for A, have B accept the request, and verify A receives one event and push per active device. The normalized route must point to B's profile, not expose the legacy `sender_id` payload key.
+4. **Group invitation enabled:** A creates a temporary group and invites B. Verify B receives one `group_invitation` inbox event and one push per active device. The payload must use `target_type=conversation`, `target_id=<conversation UUID>`, and the invitation row ID as `event_id`. Tapping the push must open Groups > Invitations.
+5. **Group invitation disabled:** disable B's group-notification preference, issue another invitation, and verify neither an inbox event nor a push is created. Restore the preference.
+6. **Block/inactive/self cases:** using only disposable identities and approved fixture setup, verify the central notification writer rejects self-events, inactive actors/recipients and either-direction blocks, and that rejected inbox writes do not enqueue pushes. Do not bypass the public RPCs with direct production table writes.
+7. **Deduplication and legacy-path removal:** verify a single queue row per event/device under the queue's unique event/device key; verify no duplicate event comes from the legacy push-only triggers; verify both old trigger names are absent while the inbox and Realtime triggers remain enabled.
+8. **Delivery and cleanup:** record queue status and actual Android delivery on both devices, then remove only test-created relationships/content. Delete the disposable Supabase branch/project after the run rather than leaving a billable test environment running.
+
+Never use production accounts or production devices signed into personal accounts for this destructive suite. Keep all passwords and service credentials out of logs and chat. The friend/group source migration remains unapplied to production.
+

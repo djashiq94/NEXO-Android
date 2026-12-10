@@ -1,3 +1,10 @@
+## 10 December 2026 — Friend/group push test gate preparation
+
+- Added `ci/test_friend_group_push_migration.py`, a source-only regression suite for the held friend/group push migration. It checks the three existing inbox handler replacements, recipient preferences, central-writer-before-enqueue gating, normalized push routes/event IDs, SECURITY DEFINER/empty-search-path hardening, direct-execution revokes, and removal of only the two legacy push-only triggers.
+- Wired the guard into both the Codespaces APK builder and Android Actions. The Codespaces builder can run the Python check without building an APK by invoking the test file directly.
+- Expanded `docs/TWO_ACCOUNT_ACCEPTANCE.md` with enabled/disabled preference, request acceptance, group invitation route, blocked/inactive/self, queue deduplication, legacy trigger removal and actual two-device FCM delivery checks.
+- The actual live suite remains gated. The connected Supabase account has one production project and no branches. A branch quote is USD $0.01344 per compute hour before other branch usage; explicit approval is required before creating it. Additionally, the applied migration history omits the posts foundation required by later schema changes, so a branch rebuild from migration history may fail. No branch was created and no production write was performed.
+
 ## 10 December 2026 — Applied-migration identity verification passed
 
 - Owner-reported Codespaces checks: **13 reconciliation-guard tests passed** (Ran 13 tests; OK); the static inventory guard reports 114 tracked SQL files / 114 CSV rows, 112 mapped and exact, zero version/name mismatches, two tracked-only files and zero live-only rows. The filename guard reports 114 files with unique 14-digit prefixes.
