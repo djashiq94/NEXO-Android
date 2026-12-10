@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 
@@ -27,6 +28,7 @@ ANDROID_ROUTING_TEST_PATH = (
 ANDROID_MAIN_ACTIVITY_PATH = (
     REPO_ROOT / "app" / "src" / "main" / "java" / "com" / "nexo" / "community" / "MainActivity.kt"
 )
+ANDROID_MANIFEST_PATH = REPO_ROOT / "app" / "src" / "main" / "AndroidManifest.xml"
 ANDROID_GROUPS_SCREEN_PATH = (
     REPO_ROOT / "app" / "src" / "main" / "java" / "com" / "nexo" / "community" / "GroupsScreen.kt"
 )
@@ -313,6 +315,38 @@ class FriendGroupPushMigrationTests(unittest.TestCase):
         self.assertIn('eventtype = "friend_request_accepted"', tests)
         self.assertIn('"profile" -> return nexopushdestination.profile(id)', routing)
 
+
+    def test_notification_taps_reach_existing_single_top_activity(self):
+        manifest = ET.parse(ANDROID_MANIFEST_PATH).getroot()
+        android_ns = "{http://schemas.android.com/apk/res/android}"
+        application = manifest.find("application")
+        self.assertIsNotNone(application)
+        main_activity = next(
+            (
+                activity
+                for activity in application.findall("activity")
+                if activity.attrib.get(android_ns + "name") == ".MainActivity"
+            ),
+            None,
+        )
+        self.assertIsNotNone(main_activity, "MainActivity must remain declared.")
+        self.assertEqual(
+            "singleTop",
+            main_activity.attrib.get(android_ns + "launchMode"),
+            "Notification taps must reuse the existing activity when it is already on top.",
+        )
+
+        source = ANDROID_MAIN_ACTIVITY_PATH.read_text(encoding="utf-8")
+        on_new_intent = re.search(
+            r"override\\s+fun\\s+onNewIntent\\(intent:\\s*Intent\\)\\s*"
+            r"\\{(?P<body>.*?)\\n\\s*\\}",
+            source,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(on_new_intent, "MainActivity must handle notification intents.")
+        body = on_new_intent.group("body")
+        self.assertIn("setIntent(intent)", body)
+        self.assertIn("applyPushIntent(intent)", body)
 
     def test_main_activity_routes_group_invitation_into_groups_tab(self):
         main_activity = ANDROID_MAIN_ACTIVITY_PATH.read_text(encoding="utf-8").lower()
