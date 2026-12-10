@@ -4104,3 +4104,32 @@ Compose/emulator, isolated live Supabase integration, migration-history reconcil
 - The dedicated Compose workflow retry was accepted for run `48283833506` (head `851c3b10486e73b41ca98251ab1c666aed5a4acd`), but attempt 2 completed before any workflow step. Job `148865351106` returned an empty step list; log download returned `BlobNotFound`. No KVM setup, emulator, Android-test compile or test method ran. This is runner startup evidence only, not a Compose/source failure.
 - Documentation commits: README `6d24ba11236d7b273ed9b7243476da17cade506d`; build guide `8f207b874025b7fef5ab2b29cdf736a208b1bf24`.
 
+
+
+## 10 December 2026 — Account-scoped root-tab state preservation
+
+### Owner build confirmation
+
+- The owner confirmed that the Codespaces APK build succeeded after the previous Auth, Edit Profile and MFA heading-semantics batch.
+- The exact source SHA, APK version, JVM/Deno totals and artifact-publication readback were not included with that confirmation. It is recorded as owner-reported success only; no missing values are inferred.
+
+### Implemented on main
+
+- Added `NexoAccountTabContent` in `NexoTab.kt`, backed by `rememberSaveableStateHolder()` and keyed by the authenticated account ID (`themeOwnerId`). Each destination uses its stable `NexoTab.name` as the saveable-state key.
+- Integrated the host around the adaptive Messages route and the normal root-tab route in `MainActivity`. Switching tabs now disposes the inactive screen while retaining its `rememberSaveable` state for the next visit. This does not keep background screens or Realtime subscriptions running.
+- Account-keying creates a separate state-holder boundary for each active account, avoiding reuse of tab-local saved state across account switches.
+- Added `tabLocalSaveableStateReturnsAfterSwitchingDestinationsWithoutCrossingAccounts()` in `NexoNavigationStateUiTest.kt`. It checks Home and Friends state restoration after round trips and verifies the state resets when the account key changes.
+- Source commits: `ba4e74ae9bd04da5ff3237c2a905b4fcdc0b648f`; `bc5b90cd906552835bf2c5320d101fd11e442ce9`; Compose test `457c00994d4b5fedc1b8ad748f59d439009ebb05`.
+- Read-back confirmed the helper, both app-shell call sites and the Compose regression are present on `main`. The test has not been executed in this session.
+
+### Hosted workflow result
+
+- Android Build #2033 / run `48464191791`, job `148871873221`, failed before its first job step. A separate step query returned an empty array.
+- Compose #285 / run `48464191736`, job `148871873168`, likewise failed before its first job step; the step query returned an empty array.
+- These runs performed no checkout, Gradle, Kotlin compilation, JVM test or emulator work. They are runner-startup failures, not evidence of a source regression or a passing build.
+
+### Next verification
+
+- Pull the latest single-branch `main` in Codespaces and run `bash ci/build-apk-codespaces.sh` to compile and exercise the JVM suite for these new commits.
+- Keep Compose instrumentation, Android activity/configuration recreation and physical-device navigation acceptance open until a working KVM runner executes the suite and its reports are inspected.
+- No backend, migration, Supabase production object, account setting or messaging contract was modified.
