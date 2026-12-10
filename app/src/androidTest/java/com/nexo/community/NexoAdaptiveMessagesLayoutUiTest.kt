@@ -1,8 +1,15 @@
 package com.nexo.community
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -96,6 +103,76 @@ class NexoAdaptiveMessagesLayoutUiTest {
         composeRule.onNodeWithText("Inbox pane").assertIsDisplayed()
         composeRule.onNodeWithText("Chat pane").assertDoesNotExist()
         composeRule.onNodeWithText("Choose a conversation").assertDoesNotExist()
+    }
+
+    @Test
+    fun compactLayoutRestoresInboxAndKeepsConversationStateIsolated() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                var conversationSelected by remember { mutableStateOf(false) }
+                var conversationId by remember { mutableStateOf("chat-a") }
+
+                Column {
+                    TextButton(onClick = { conversationSelected = false }) {
+                        Text("Return to inbox")
+                    }
+                    TextButton(onClick = {
+                        conversationId = "chat-a"
+                        conversationSelected = true
+                    }) {
+                        Text("Open Chat A")
+                    }
+                    TextButton(onClick = {
+                        conversationId = "chat-b"
+                        conversationSelected = true
+                    }) {
+                        Text("Open Chat B")
+                    }
+
+                    NexoAdaptiveMessagesLayout(
+                        useTwoPane = false,
+                        conversationSelected = conversationSelected,
+                        conversationStateKey = conversationId,
+                        paneGap = 12.dp,
+                        inboxContent = {
+                            var inboxCount by rememberSaveable { mutableStateOf(0) }
+                            Text("Inbox count: $inboxCount")
+                            TextButton(onClick = { inboxCount += 1 }) {
+                                Text("Increment inbox")
+                            }
+                        },
+                        conversationContent = {
+                            var chatCount by rememberSaveable { mutableStateOf(0) }
+                            Text("Conversation $conversationId count: $chatCount")
+                            TextButton(onClick = { chatCount += 1 }) {
+                                Text("Increment conversation")
+                            }
+                        },
+                        emptySelectionContent = { PaneLabel("Choose a conversation") }
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Increment inbox").performClick()
+        composeRule.onNodeWithText("Inbox count: 1").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Open Chat A").performClick()
+        composeRule.onNodeWithText("Conversation chat-a count: 0").assertIsDisplayed()
+        composeRule.onNodeWithText("Increment conversation").performClick()
+
+        composeRule.onNodeWithText("Open Chat B").performClick()
+        composeRule.onNodeWithText("Conversation chat-b count: 0").assertIsDisplayed()
+        composeRule.onNodeWithText("Increment conversation").performClick()
+
+        composeRule.onNodeWithText("Return to inbox").performClick()
+        composeRule.onNodeWithText("Inbox count: 1").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Open Chat A").performClick()
+        composeRule.onNodeWithText("Conversation chat-a count: 1").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Open Chat B").performClick()
+        composeRule.onNodeWithText("Conversation chat-b count: 1").assertIsDisplayed()
     }
 
     @Composable
