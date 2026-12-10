@@ -540,3 +540,6 @@ Two missing `mutableIntStateOf` references in `NexoShortVideoScreen.kt` caused t
 Fixes on `main`: `c41fadfe24870015e027b9490316ccceb6abbf74` imports `androidx.compose.runtime.mutableIntStateOf`; `0650e1f090e52ddf7d593339fadd624d31d394f5` moves the filter and realtime effects after `reloadNotifications()` is declared. The existing saved index/offset state, scroll restoration, realtime subscription and 45-second reconciliation behavior are preserved.
 
 The supplied build stopped before JVM tests and before universal/ABI APK assembly or publication. Its pre-test candidate version `0.2.3+cs.f014323f` / code `2026121002` is not a successful app release. A fresh build from current `main` is required to verify these fixes.
+## 10 December 2026 — Hosted verification after compiler fixes
+
+Android Build #2087 / run `48472733774` (job `148900720819`) and Compose #339 / run `48472733376` (job `148900719654`) both finished before any job step; independent job queries returned empty step arrays. No code was checked out, no Kotlin compilation or JVM tests ran, and the emulator did not start. This hosted runner result is not a verdict on the source fixes. Use the next Codespaces build to verify the current main revision.
