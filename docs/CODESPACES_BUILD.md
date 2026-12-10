@@ -506,3 +506,14 @@ Added shared heading semantics to the Chat conversation title, the foldable Reel
 ## 10 December 2026 — Empty load-error message hardening
 
 Returned Home feed, Friends, and post-comment failures now normalize null/blank messages to visible retry guidance. This protects the new distinction between a genuine empty feed and an initial load failure. Source commit: `47013384f02f451202616748f6f03a0b28bb18ed`. It has not yet been covered by the owner's next Codespaces build.
+## 10 December 2026 — Navigation state-restoration follow-up
+
+Added a `rememberSaveable` UI-owner ID separate from the theme-preference owner, so the account-scoped tab state holder can be restored under the correct account key before authentication session rehydration completes. Added Compose coverage for the owner key across saved-state recreation.
+
+Search/filter drafts now persist across tab switches in Friends, Discover, Groups, Messages and Channels. The screen data continues to load via the existing repositories.
+
+Adaptive Messages now keeps nested saved state for the inbox and each conversation ID. Compact inbox/Chat navigation restores the inbox draft and keeps one conversation's state separate from another; Compose tests cover round-trips and saved-state recreation.
+
+Source/test commits: owner ID `73bb6275d182de56ed2c2d6e8a19d6dd681ff31a`; owner-key test `b507cbbc1ab8c4282b349269ddcf11684dfdd44f`; search state migrations `c1f6d83148bb68298adc37cec91496543d7c61dc`, `c5299469734bc5196b97f53c11a989ab3a8e5aac`, `f50978c73d7f7e2d0667d355b894506818b98823`, `8927620675b732fda6114f90dc8a813ba3881926`, `41f0b26178aaa3fc9920b257ba078f81e2ad96b6`; nested holder `c97552ab515f532841ee08eca06c24a250451a82`; MainActivity conversation key `5bb05e197a3ce6e242841df222ac24bcb4c818cd`; UI tests `1c272bb5b7155025f5ae0c994108ff0f00123367`, `a522642baf16bd746566199d2ccb20c5b45e6b2e`.
+
+Android Build #2067 / run `48467184844` (job `148882078401`) and Compose #319 / run `48467184876` (job `148882077941`) both failed before steps; separate step queries returned empty lists. No Gradle or instrumentation result exists. These changes need a fresh Codespaces build and working Compose runner.
