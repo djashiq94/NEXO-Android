@@ -12,6 +12,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
@@ -173,6 +174,65 @@ class NexoAdaptiveMessagesLayoutUiTest {
 
         composeRule.onNodeWithText("Open Chat B").performClick()
         composeRule.onNodeWithText("Conversation chat-b count: 1").assertIsDisplayed()
+    }
+
+    @Test
+    fun compactMessagesInboxAndConversationStateRestoreAfterSavedStateRecreation() {
+        val restorationTester = StateRestorationTester(composeRule)
+
+        restorationTester.setContent {
+            NexoTheme(darkMode = false) {
+                var conversationSelected by rememberSaveable { mutableStateOf(false) }
+                var conversationId by rememberSaveable { mutableStateOf("chat-a") }
+
+                Column {
+                    TextButton(onClick = { conversationSelected = false }) {
+                        Text("Return to inbox")
+                    }
+                    TextButton(onClick = {
+                        conversationId = "chat-a"
+                        conversationSelected = true
+                    }) {
+                        Text("Open Chat A")
+                    }
+
+                    NexoAdaptiveMessagesLayout(
+                        useTwoPane = false,
+                        conversationSelected = conversationSelected,
+                        conversationStateKey = conversationId,
+                        paneGap = 12.dp,
+                        inboxContent = {
+                            var inboxCount by rememberSaveable { mutableStateOf(0) }
+                            Text("Restored inbox count: $inboxCount")
+                            TextButton(onClick = { inboxCount += 1 }) {
+                                Text("Increment restored inbox")
+                            }
+                        },
+                        conversationContent = {
+                            var chatCount by rememberSaveable { mutableStateOf(0) }
+                            Text("Restored Chat A count: $chatCount")
+                            TextButton(onClick = { chatCount += 1 }) {
+                                Text("Increment restored Chat A")
+                            }
+                        },
+                        emptySelectionContent = { PaneLabel("Choose a conversation") }
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Increment restored inbox").performClick()
+        composeRule.onNodeWithText("Open Chat A").performClick()
+        composeRule.onNodeWithText("Increment restored Chat A").performClick()
+        composeRule.onNodeWithText("Restored Chat A count: 1").assertIsDisplayed()
+
+        restorationTester.emulateSavedInstanceStateRestore()
+
+        composeRule.onNodeWithText("Restored Chat A count: 1").assertIsDisplayed()
+        composeRule.onNodeWithText("Return to inbox").performClick()
+        composeRule.onNodeWithText("Restored inbox count: 1").assertIsDisplayed()
+        composeRule.onNodeWithText("Open Chat A").performClick()
+        composeRule.onNodeWithText("Restored Chat A count: 1").assertIsDisplayed()
     }
 
     @Composable
