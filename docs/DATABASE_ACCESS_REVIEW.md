@@ -204,3 +204,10 @@ All three tables have RLS enabled, no policies, and no direct anon/authenticated
 
 The legacy `nexo_posts_get_feed(integer,integer)` remains SECURITY DEFINER and authenticated-executable; its body does not call the shared post visibility helper or check profile-lock/block state. Current Android Home uses the protected cursor RPC, but the legacy endpoint remains directly callable. Preserve the existing forward-migration remediation plan and test in a non-production two-account environment after migration history reconciliation. No production change was made.
 
+## 10 December 2026 — Friend-request and group-invitation push trigger audit
+
+Live catalog inspection confirms each relationship table currently has an inbox trigger plus a separate legacy push-only trigger. The inbox trigger functions write member_notifications but do not enqueue FCM; the legacy push-only functions enqueue old sender_id/invited_by route payloads. Friend-request acceptance also enqueues using old sender_id metadata. There is no generic FCM trigger on member_notifications.
+
+The queue has unique event/device deduplication on recipient_id, device_id, notification_type and payload.event_id. The integer-priority notification-record overload and the push enqueue routine are present. Both writer RPCs are SECURITY DEFINER and deny direct authenticated/anon execution. Legacy push-only functions are likewise not directly executable by clients.
+
+The tracked but unapplied migration replaces inbox trigger function bodies with normalized route payloads and a conditional central-writer gate, and removes the two legacy push-only triggers. It has been reviewed but not applied. Complete migration-order reconciliation and isolated two-account push/deduplication tests remain required. No production trigger, function, ACL, queue or data was changed.

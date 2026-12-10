@@ -4340,3 +4340,12 @@ Material historical content recovered includes both accepted-message-request-pre
 - Marked the README investigation task complete as an audit, not as a deployment reconciliation. The source stays tracked-only; do not replay it or insert a guessed history row. After migration order is reconciled, add a forward compatibility-preserving visibility fix and run the guarded two-account suite in an isolated non-production project. See `docs/MIGRATION_SOURCE_DRIFT_AUDIT.md` and `docs/LEGACY_POST_FEED_RPC_REMEDIATION.md`.
 - No production table, function, ACL, migration row or data was changed.
 
+## 10 December 2026 — Friend-request/group-invitation push migration live audit
+
+- Read the live trigger catalog for friend_requests, group_invitations and member_notifications.
+- Confirmed enabled inbox triggers plus enabled legacy push-only insert triggers on friend_requests and group_invitations. Current inbox writer functions do not enqueue FCM; the legacy push-only functions enqueue old sender_id/invited_by route keys. The friend-request-accepted trigger also uses the legacy sender_id route key. member_notifications has no generic push-dispatch trigger.
+- Confirmed unique queue deduplication index uq_nexo_push_event_device on (recipient_id, device_id, notification_type, payload.event_id).
+- Confirmed the integer-priority overload of nexo_notifications_record and the service-role-only nexo_push_enqueue_to_active_devices RPC exist. The RPCs deny direct authenticated/anon execution; the new trigger functions call them within SECURITY DEFINER context.
+- Reviewed the tracked migration 20261207090000: it normalizes route metadata, enqueues only after the central notification writer accepts the event, and drops the two legacy push-only triggers. This avoids retaining two competing enqueue paths.
+- Decision: mark live catalog review complete, but keep the migration un-applied. The project has no disposable non-production branch/project, so two-account push delivery, preference-disable, blocked-user, event deduplication and route-navigation tests cannot yet run. Do not apply to production or mark the migration applied.
+- No live schema, trigger, function, ACL, queue or user data was changed.

@@ -79,3 +79,28 @@ Repository search confirmed current `LiveFeedScreen` uses `PostsRepository.loadF
 
 **Queued remediation:** after CLI history/order reconciliation, author a forward migration that preserves the existing signature/return contract but adds `public.nexo_posts_can_view_post(p.id)` (or retires the RPC only after old-client compatibility is verified). Preserve the function owner, SECURITY DEFINER mode, empty search path and grants unless reviewed otherwise. Run the two-account profile-lock/block/shared-post test against a disposable non-production project before deployment. No production change was made in this audit.
 
+## 10 December 2026 — Friend-request/group-invitation push migration audit
+
+The tracked-only source 20261207090000_nexo_friend_request_group_invitation_push.sql was compared read-only with the current live trigger catalog.
+
+### Current live trigger state
+- friend_requests has enabled nexo_notifications_friend_request_insert and nexo_notifications_friend_request_accepted inbox triggers, plus enabled legacy nexo_push_friend_request_insert.
+- group_invitations has enabled nexo_notifications_group_invitation_insert, the existing Realtime invitation trigger, plus enabled legacy nexo_push_group_invitation_insert.
+- The current nexo_notifications_on_friend_request and nexo_notifications_on_group_invitation trigger functions write inbox rows through nexo_notifications_record but do not enqueue FCM pushes. The current acceptance function does enqueue a push, but uses the legacy sender_id route payload.
+- member_notifications has only its diagnostic-audit trigger in the live catalog; there is no generic trigger that dispatches FCM from every inbox insertion.
+- The legacy push-only functions nexo_push_on_friend_request and nexo_push_on_group_invitation are SECURITY DEFINER but have no direct EXECUTE permission for authenticated, anon or PUBLIC. Their effect is through the enabled table triggers.
+
+### Queue/writer compatibility
+- The live unique index uq_nexo_push_event_device on push_notification_queue enforces uniqueness for (recipient_id, device_id, notification_type, payload ->> 'event_id') whenever event_id is present.
+- The live integer-priority overload of nexo_notifications_record(uuid,uuid,text,text,integer,text,text,text,uuid,text) exists. It validates priority and delegates to the smallint implementation.
+- nexo_push_enqueue_to_active_devices(uuid,text,text,text,jsonb) exists; it enqueues to active devices and attempts a batched immediate worker dispatch with scheduled-worker fallback. Both writer RPCs are SECURITY DEFINER and deny direct authenticated/anon execution. The new tracked trigger functions call them under their own SECURITY DEFINER context.
+
+### Tracked source design
+The unapplied migration:
+- upgrades the existing friend-request inbox trigger function to enqueue a normalized push only when nexo_notifications_record returns an accepted inbox notification ID;
+- does the same for group invitations, including a group-title-aware notification/push body;
+- upgrades friend-request acceptance route metadata from legacy sender_id to target_id plus target_type='profile';
+- drops the two legacy push-only insert triggers to remove the old payload path and prevent duplicate enqueues.
+
+This is not a deployment approval. The source migration is absent from live history and has not been applied. No migration or trigger was changed. Keep it pending until the full migration version/order reconciliation is complete and the new trigger path passes isolated two-account push-delivery, preference-disable, blocked-user, event-deduplication and route-navigation tests. Production remains read-only.
+
