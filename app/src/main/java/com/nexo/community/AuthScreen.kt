@@ -811,7 +811,7 @@ fun AuthScreen(
 
                 if (isLogin) {
 
-                    Text(
+                    NexoHeadingText(
                         "Welcome back",
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold
@@ -930,7 +930,7 @@ fun AuthScreen(
 
                 } else {
 
-                    Text(
+                    NexoHeadingText(
                         "Create your account",
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold
@@ -974,7 +974,7 @@ fun AuthScreen(
                     when (registrationStep) {
 
                         1 -> {
-                            Text(
+                            NexoHeadingText(
                                 "Personal Information",
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold
@@ -1077,7 +1077,7 @@ fun AuthScreen(
                         }
 
                         2 -> {
-                            Text(
+                            NexoHeadingText(
                                 "Contact Information",
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold
@@ -1157,7 +1157,7 @@ fun AuthScreen(
                         }
 
                         3 -> {
-                            Text(
+                            NexoHeadingText(
                                 "Account Security",
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold
@@ -1208,7 +1208,7 @@ fun AuthScreen(
                         }
 
                         4 -> {
-                            Text(
+                            NexoHeadingText(
                                 "Verification Method",
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold
@@ -1429,7 +1429,7 @@ fun AuthScreen(
                         .fillMaxWidth()
                         .padding(NexoSpacing.md)
                 ) {
-                    Text(
+                    NexoHeadingText(
                         "Select your country",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
@@ -1542,7 +1542,7 @@ private fun ForgotPasswordScreen(
 
             Spacer(modifier = Modifier.height(48.dp))
 
-            Text(
+            NexoHeadingText(
                 text = "Forgot Password?",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold
