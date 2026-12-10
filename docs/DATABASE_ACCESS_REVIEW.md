@@ -179,3 +179,12 @@ A final static-test review tightened `ci/test_security_invariants_structure.py` 
 ### Exact live helper ACL snapshot
 
 A direct `pg_proc`/ACL read of `public.nexo_profile_lock_blocks_view(uuid,uuid)` returned owner `postgres`, `prosecdef = true`, `proconfig = {search_path=""}`, and ACL `{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}`. Effective privilege checks returned `anon=false`, `authenticated=true`, `service_role=true`. This confirms the focused RPC exposure is authenticated-only (not anon/PUBLIC); the planned authenticated revoke is still pending migration reconciliation and isolated acceptance. SELECT-only; no ACL changes.
+
+## 10 December 2026 — Migration source recovery update
+
+A read-only query confirmed that the live `supabase_migrations.schema_migrations` record for `20261202052806 / nexo_call_lifecycle_reliability` retained one full SQL statement in `statements text[]` (no rollback array). That exact SQL has now been restored to `supabase/migrations/20261202052806_nexo_call_lifecycle_reliability.sql`. It includes the initial expiry RPC, its original ACL and the one-minute call-expiry cron schedule. A current catalog read confirms the active scheduler is job ID 4. The tracked later `20261202080000` migration explains the current function-body and grant overlay; it does not replace the scheduler.
+
+The updated repository snapshot is **114 tracked SQL files / 112 live migration rows**, with **112 mapped**, **36 exact**, **76 version-drifted**, **2 tracked files without ledger entries** (`posts_foundation` and the friend/group push migration), and **zero live-only rows**. The updated filename-order comparison reports **12 adjacent descents / 204 pairwise disagreements**. The source file/CSV/documentation restoration did not execute the recovered SQL or modify production.
+
+The connected account still exposes no non-production project or branch. SQL security invariants and destructive/two-account integration tests remain disabled until an isolated environment is provisioned through an approved path. No production database, cron, Auth, Storage or Edge Function change was made.
+

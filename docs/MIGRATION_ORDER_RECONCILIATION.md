@@ -5,19 +5,19 @@
 
 ## Verified inventory
 
-- Tracked repository migration files: **113**.
+- Tracked repository migration files: **114**.
 - Live Supabase migration ledger rows: **112**.
-- Tracked files mapped to a live ledger row by canonical migration name: **111**.
-- Exact version-and-name matches: **35**.
+- Tracked files mapped to a live ledger row by canonical migration name: **112**.
+- Exact version-and-name matches: **36**.
 - Name-mapped but version-mismatched tracked files: **76**.
 - Tracked files without a live ledger row: **2** — `20261201120000_posts_foundation.sql` and `20261207090000_nexo_friend_request_group_invitation_push.sql`.
-- Live-only ledger row: **1** — `20261202052806 / nexo_call_lifecycle_reliability`.
+- Live-only ledger rows: **0**. The original `20261202052806 / nexo_call_lifecycle_reliability` SQL is now restored to source.
 
-These counts reconcile as 35 + 76 = 111 mapped tracked files, plus two tracked files absent from the ledger; the live ledger contains the 111 mapped rows plus one live-only row.
+These counts reconcile as 36 + 76 = 112 mapped tracked files, plus two tracked files absent from the ledger; all 112 live ledger records now map to a tracked SQL source file.
 
 ## Additional filename-prefix collisions
 
-The 113 tracked SQL files contain only 108 distinct 14-digit filename prefixes. Four prefixes are reused by multiple files:
+The 114 tracked SQL files contain only 109 distinct 14-digit filename prefixes. Four prefixes are reused by multiple files:
 
 | Prefix | Files sharing the prefix |
 |---|---|
@@ -30,29 +30,29 @@ This is five excess files beyond one file per unique prefix. The shared prefixes
 
 ## Relative-order comparison
 
-For the 111 name-mapped tracked migrations, the audit compared tracked filename order (14-digit prefix, then filename as a deterministic tie-break) with the order of the corresponding records in the live migration ledger.
+For the 112 name-mapped tracked migrations, the audit compared tracked filename order (14-digit prefix, then filename as a deterministic tie-break) with the order of the corresponding records in the live migration ledger.
 
-- **11 adjacent order descents** occur in the tracked-file sequence: a file that appears later by tracked filename prefix has an earlier position in the live ledger than the preceding mapped file.
-- Across all mapped file pairs, there are **203 relative-order disagreements** between tracked filename order and live-ledger order.
+- **12 adjacent order descents** occur in the tracked-file sequence: a file that appears later by tracked filename prefix has an earlier position in the live ledger than the preceding mapped file.
+- Across all mapped file pairs, there are **204 relative-order disagreements** between tracked filename order and live-ledger order.
 - Representative examples:
   - `20261201181149_nexo_message_gif_storage_mime_support.sql` maps to live version `20261201181149`, but the later tracked file `20261201211500_nexo_message_requests_foundation.sql` maps to earlier live version `20261201151722`.
   - `20261202064100_nexo_call_provider_cleanup_queue.sql` maps to `20261202064310`, while the later tracked `20261202080000_nexo_call_expiry_tracks_historical_join.sql` maps to `20261202054049`.
   - `20261203043614_nexo_public_app_update_bucket.sql` maps to `20261203043614`, while the later tracked `20261203050000_nexo_notification_push_block_guard.sql` maps to `20261203030816`.
   - `20261203182102_nexo_posts_get_feed_favorites.sql` maps to `20261203182102`, while the later tracked `20261203190000_nexo_profile_photo_albums.sql` maps to `20261203170106`.
 
-The 203 figure counts pairs whose relative order differs; it is not a count of failed migrations or proof that a specific schema object is incorrect. The 11 adjacent descents are the sequence boundaries visible directly in the tracked-file order.
+The 204 figure counts pairs whose relative order differs; it is not a count of failed migrations or proof that a specific schema object is incorrect. The 12 adjacent descents are the sequence boundaries visible directly in the tracked-file order.
 
 ## Safety interpretation and required next steps
 
-This is more than a uniform version-offset problem. The combination of 76 version mismatches, four duplicate local prefixes, 11 adjacent descents, 203 pairwise order disagreements, two missing tracked ledger entries and one live-only row means that bulk-renaming files, inserting guessed ledger rows, deleting ledger history, or replaying the current migration directory could change migration order or reapply historical DDL.
+This is more than a uniform version-offset problem. The combination of 76 version mismatches, four duplicate local prefixes, 12 adjacent descents, 204 pairwise order disagreements and two tracked files without live ledger rows means that bulk-renaming files, inserting guessed ledger rows, deleting ledger history, or replaying the current migration directory could change migration order or reapply historical DDL.
 
 Do not:
 - mass-renumber or rename migration files to make their prefixes resemble the live versions;
 - insert, delete or edit live migration-ledger rows;
-- replay either missing migration or the live-only migration based only on filename or partial catalog equivalence;
+- replay either tracked-but-unapplied migration based only on source presence or partial catalog equivalence;
 - apply a new production migration until the historical sequence is reconciled.
 
-Next safe evidence sources are a trusted Supabase CLI/deployment working copy, version-controlled migration backups, or verified deployment artifacts that preserve the original migration files and exact applied order. Once recovered, reconcile the full ordered sequence in a disposable non-production project and run the security/integration suites before authoring forward fixes.
+The live-only call migration source is recovered directly from the read-only `supabase_migrations.schema_migrations.statements` record and restored as a tracked SQL file. The remaining safe path is to use the current Supabase CLI in a linked working copy to compare local and remote history read-only, verify the exact migration sequence and investigate the two tracked files absent from the ledger. Only after that work should a disposable non-production project replay the intended files and run security/integration suites. Do not use `migration repair`, `db push` or a guessed baseline to make the current histories appear aligned.
 
 **No live database object, ledger row, user data, Edge Function or repository migration SQL was changed during this audit.**
 
@@ -145,7 +145,7 @@ The latest repository-tree/CSV inspection found 113 tracked SQL files and 113 co
 
 Scope boundary: this guard validates only the local migration inventory and its checked-in report. It does not query Supabase, prove whether a migration executed, establish deployment order, validate SQL object equivalence, recover the live-only call lifecycle migration or explain the active nexo-call-expiry-every-minute scheduler. The 113/112/111/35/76/2/1 historical reconciliation remains open; no migration, ledger row, schema object or production scheduler was modified.
 
-## 10 December 2026 — Fresh read-only production-ledger recheck
+## 10 December 2026 — Pre-recovery read-only production-ledger recheck (superseded by the source-recovery audit below)
 
 - The connected NEXO project remains `ACTIVE_HEALTHY` on PostgreSQL `17.12.0.002`.
 - A fresh Supabase migration-list read returned **112** records, from `20261201102602 / nexo_posts_comments_read` through `20261206035038 / nexo_messaging_idempotent_text_send_contract_fix`. This is unchanged from the 9 December snapshot.
@@ -153,3 +153,25 @@ Scope boundary: this guard validates only the local migration inventory and its 
 - A fresh development-branch inventory returned **zero** Supabase branches. The connected account therefore still exposes no isolated non-production branch/project for destructive SQL or social/messaging integration tests.
 - **Decision:** keep the migration replay/baselining gate closed. The 76 version drifts, four historical filename-collision groups, 11 adjacent order descents, 203 pairwise order disagreements, missing tracked rows and unexplained live-only call-expiry scheduler still require trusted deployment artifacts and an isolated replay target. Do not edit the production ledger, apply DDL, remove cron jobs, or create paid infrastructure to bypass the gate.
 - This was a read-only metadata check. No schema, migration history, Edge Function, cron job, Storage policy or user data was changed.
+
+## 10 December 2026 — Exact live-history source recovery and updated order audit
+
+A read-only query of `supabase_migrations.schema_migrations` confirmed that this table preserves the full applied SQL in its `statements text[]` column. The record `20261202052806 / nexo_call_lifecycle_reliability` contains exactly one statement and a null rollback array. That exact statement was restored as `supabase/migrations/20261202052806_nexo_call_lifecycle_reliability.sql`; no SQL was executed as part of recovery.
+
+The recovered statement:
+- creates the initial `nexo_calls_expire_stale_invitations()` SECURITY DEFINER function with an empty search path and 90-second expiry rule;
+- revokes execution from PUBLIC, anon and authenticated, and grants it to postgres/service_role;
+- replaces any existing `nexo-call-expiry-every-minute` job with a once-per-minute cron schedule invoking that function.
+
+A live read-only query confirms the scheduler remains active as job ID 4, named `nexo-call-expiry-every-minute`, schedule `* * * * *`, command `select public.nexo_calls_expire_stale_invitations();`. The current live function body is the later historical-join version in tracked `20261202080000_nexo_call_expiry_tracks_historical_join.sql` (it checks `joined_at is not null` and grants execution only to service_role). That later tracked file changes the function body and grant; it does not unschedule or recreate the cron job. This explains the scheduler's source and the later routine overlay without attributing an invented second side effect.
+
+Updated inventory after restoration:
+- **114** tracked SQL files; **112** live ledger records; **112** live-to-source mappings.
+- **36** exact version/name mappings and **76** mapped version drifts.
+- **2** tracked files still absent from the live ledger: `20261201120000_posts_foundation.sql` and `20261207090000_nexo_friend_request_group_invitation_push.sql`.
+- **0** live-only ledger rows.
+- **109** distinct filename prefixes and the same four documented duplicate-prefix groups.
+- Filename-order comparison against live ledger order now shows **12 adjacent descents** and **204 pairwise disagreements**. One additional inversion is directly explained by the recovered file prefix `20261202052806` sorting before the tracked incoming-call-push file prefix `20261202060000`, while the live ledger places incoming-call push (`20261202051440`) immediately before the recovered call-lifecycle record (`20261202052806`). This is evidence of historical filename/order drift, not permission to reorder or repair remote history.
+
+The source restoration and report updates are repository-only. No live schema object, function, grant, cron schedule, migration-ledger row or user data was changed. Migration replay, migration repair, forward DDL, and destructive tests remain blocked until the remaining history/order questions are resolved and an isolated non-production environment is available.
+

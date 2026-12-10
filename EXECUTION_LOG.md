@@ -4286,3 +4286,23 @@ Compose/emulator, isolated live Supabase integration, migration-history reconcil
 - Compose #339 / run `48472733376`, job `148900719654`, completed failure with `steps=null`.
 - No runner steps executed: neither job checked out source, ran the shared-dialog guard, compiled Kotlin, executed JVM tests or started the emulator. This is a pre-step hosted runner failure; it provides no result for the corrected source.
 - The next verification is the owner-run current-main Codespaces build. Compose runtime acceptance stays open.
+
+## 10 December 2026 — Exact call-lifecycle migration source recovered from live history
+
+### Recovery evidence
+- Queried `information_schema.columns` read-only and confirmed the live `supabase_migrations.schema_migrations` table stores both `statements text[]` and `rollback text[]`, in addition to version/name metadata.
+- Queried only version `20261202052806`. The record is `nexo_call_lifecycle_reliability`, contains exactly one SQL statement, and its rollback array is null. The full `statements[1]` text was read directly and byte-for-byte compared with the restored source; the strings match exactly. No DDL, migration, repair or cron command was executed.
+- Restored that exact statement as `supabase/migrations/20261202052806_nexo_call_lifecycle_reliability.sql`. The statement creates the original 90-second call-expiry routine, its original execute ACL and the `nexo-call-expiry-every-minute` cron schedule. The DO block first unschedules a same-named job if present, then schedules it once per minute.
+- A separate live read-only catalog check confirms job ID 4 is active, with the exact same name, schedule and command. The current function body is not byte-identical to the recovered initial body because tracked `20261202080000_nexo_call_expiry_tracks_historical_join.sql` later changes the no-joined-participant predicate to `joined_at is not null` and narrows its execute grant to service_role. That tracked overlay does not alter the cron job. The original statement therefore accounts for the previously unexplained scheduler.
+- No sensitive metadata (including `created_by`) was copied into Git. This recovery is source restoration, not replay.
+
+### Updated migration inventory and order
+- The tracked migration inventory is now 114 files against 112 live ledger records: 112 mapped, 36 exact version/name matches, 76 version drifts, two tracked files without live ledger rows (`posts_foundation` and `nexo_friend_request_group_invitation_push`), and zero live-only ledger rows.
+- The restored file uses the exact live version `20261202052806`. Its position relative to the tracked incoming-call-push file exposes one further order inversion: local prefix order puts the recovered file before `20261202060000_nexo_incoming_call_push_notifications.sql`, while the live ledger orders `20261202051440 / nexo_incoming_call_push_notifications` first. With the restored file included, the comparison is 12 adjacent descents and 204 pairwise order disagreements. Four historical duplicate-prefix groups remain unchanged.
+- `posts_foundation` is already present in the current repository and its historical branch blob was independently confirmed identical to the main-branch blob. Its absence from the live ledger remains unexplained; do not replay it blindly. The friend/group push file remains a tracked unapplied migration and still needs isolated push tests.
+
+### Verification boundary and next action
+- The CSV and documentation were updated to reflect the source recovery. The static inventory/counts were recomputed from the 112 live version/name records and current CSV; the actual Codespaces migration guards/build still need to run against the new commit.
+- The connected Supabase account currently exposes only the production NEXO project and no development branches. No disposable non-production project/accounts are available, so live SQL/security/social tests remain disabled. Do not create paid infrastructure or use production for destructive tests.
+- No production object, grant, cron job, migration history row, Edge Function, Storage policy or user data was changed. The remaining migration-order and isolated-test gates stay open; no Milestone 0 or Milestone 1 completion is claimed.
+
