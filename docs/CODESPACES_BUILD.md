@@ -443,3 +443,18 @@ The dedicated `.github/workflows/compose-ui-tests.yml` workflow is configured to
 
 This exact Codespaces result supersedes the earlier build notes that lacked a source SHA, test totals, APK version or publication readback. It does not close the KVM/Compose or production-migration safety gates.
 
+
+
+## 10 December 2026 — Accessibility source added after verified build
+
+The exact successful build above is for `c00928f68c1ad53414b6c5e8b2472e12df01ca4d`. Subsequent UI-only accessibility commits were added afterward:
+
+- Auth / registration / country dialog / password recovery headings: `69e9c724e53824ad9a3777acc9e5f1d44c113448`.
+- Edit Profile page and section headings: `f5b9746ca81c2a940d183810958ab8919552f48d`.
+- MFA security-check failure heading: `ef3ab3634681a4077ae59f47192369e928cbe3e4`.
+- Compose regression for MFA failure heading: `4fc455479a572fea5fcd07f0372c410738832193`.
+
+These changes only attach heading semantics through the existing shared component and preserve existing text styles/behavior. They require a fresh current-main Codespaces build and Android-test compilation; the 10 December successful build does not include them.
+
+Android Build #2030 / run `48462524066` for the latest test commit failed before any step (job `148866201398`, empty step list). The single controlled retry of Compose #278 / run `48283833506` was attempt 2 and also failed before any step (job `148865351106`, empty step list; log download returned `BlobNotFound`). Neither failure provides source compilation or instrumentation evidence.
+
