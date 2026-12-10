@@ -4078,3 +4078,16 @@ Compose/emulator, isolated live Supabase integration, migration-history reconcil
 - This is a runner-before-step failure and is not evidence of a source build or test failure. The owner-reported successful Codespaces build was received earlier in the work session without an exact checked-out SHA; these later screen commits therefore still require a fresh current-main Codespaces build and Android-test compilation.
 - No workflow configuration, runner label, paid Actions setting or application behavior was changed to work around the external runner condition.
 
+
+
+## 10 December 2026 — Owner-provided full Codespaces build, APK publication and KVM handoff
+
+- The owner supplied complete output for `bash ci/build-apk-codespaces.sh` on exact source SHA `c00928f68c1ad53414b6c5e8b2472e12df01ca4d`.
+- Versioned release: `0.2.3+cs.c00928f6`, version code `2026121000`.
+- Passed repository migration filename baseline and fixture tests; Python migration reconciliation guard `12/12`; pure Deno 2.9.8 Edge Function/security tests `25/25`; Python SQL-source structure regression `6/6`; Android Kotlin/Gradle debug compilation; and JVM unit tests `249/249` (0 failures, 0 errors, 0 skipped; 41 suites/XML reports).
+- Universal APK assembly succeeded. Four ABI APK uploads succeeded: arm64-v8a 44,992,438 bytes; armeabi-v7a 43,179,440 bytes; x86 44,911,240 bytes; x86_64 46,334,623 bytes. The update publisher then published and read back `latest.json` for `0.2.3+cs.c00928f6` with four ABI records. The terminal output reported the local universal APK as `artifacts/nexo-universal-debug.apk` (61 MB).
+- The local Compose helper did not try the emulator again: this Codespaces host has no usable `/dev/kvm`, and the earlier software-only TCG run had crashed with SIGSEGV/exit 139 before Android boot. The script correctly handed Compose execution to the dedicated KVM-enabled GitHub Actions workflow instead of repeating the unstable fallback.
+- Checked `.github/workflows/compose-ui-tests.yml`: it validates/enables KVM, launches an API 35 Google APIs x86_64 emulator and runs `connectedDebugAndroidTest`, then uploads connected-test reports. The previous Compose #278 run `48283833506` targeted the final screen-source commit `851c3b10486e73b41ca98251ab1c666aed5a4acd` and failed before its first workflow step. One controlled job retry was accepted; new job `148865351106` is queued as of this log entry. No Compose pass is claimed yet.
+- Acceptance interpretation: the full source/JVM/APK pipeline is verified on the exact reported SHA. SQL structure tests are not PostgreSQL execution; migration inventory is not live migration replay; no non-production live integration, TalkBack/device, video, call, push or physical-device acceptance is implied.
+- Documentation commits: README `712d33e9090665bf89046278110af88d93d7e1bf`; build record `9aacc52f65c437657f8ad039dc7013bfd6f49cfe`. Continue using the existing `main` branch.
+
