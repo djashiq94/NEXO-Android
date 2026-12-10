@@ -96,7 +96,7 @@ fun GroupsScreen(
     var working by remember { mutableStateOf(false) }
     var actionError by remember { mutableStateOf<String?>(null) }
     var createError by remember { mutableStateOf<String?>(null) }
-    var showInvitations by remember { mutableStateOf(false) }
+    var showInvitations by rememberSaveable { mutableStateOf(false) }
     var groupSearchText by rememberSaveable { mutableStateOf("") }
     var createDialog by remember { mutableStateOf(false) }
     var leaveTarget by remember { mutableStateOf<NexoGroupSummary?>(null) }
