@@ -1,3 +1,8 @@
+## 10 December 2026 — Posts-foundation dependency-window clarification
+
+The 10:26 live migration creates the PL/pgSQL comment-reader that refers to posts/comments, but does not alter those base tables. A read-only scan shows the first live migration that actually alters a base post table is 16:06 (`20261201160600 / nexo_posts_media_attachments`). The tracked foundation file's 12:00 prefix lies between them, so it is a plausible location in the historical sequence. This does not prove the foundation was executed or registered outside the migration ledger. Its deployment event remains unresolved; do not replay or mark it applied based on timestamp fit alone.
+
+
 ## 10 December 2026 — Tracked-only migration provenance and filename-alignment plan
 
 - Completed a fresh read-only production catalog/history review. The connected Supabase account exposes one project (NEXO, ACTIVE_HEALTHY) and zero development branches. No non-production replay target is currently available; no new branch/project was created.
