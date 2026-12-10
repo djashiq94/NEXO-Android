@@ -4360,3 +4360,10 @@ Material historical content recovered includes both accepted-message-request-pre
 - Kept README task open: do not invent a migration timestamp, add reconstructed historical DDL, or apply a cleanup migration until CLI history/order reconciliation and isolated replay. Future cleanup should be bounded and tested for active-window preservation, maximum batch size and idempotent repeat execution.
 - No production schema, function, grant, cron, migration history or user data was changed.
 
+## 10 December 2026 — Read-only CLI migration fetch workflow added
+
+- Added `ci/audit-live-migration-history-codespaces.sh`. It requires a Supabase CLI whose migration fetch/list help exposes `--remote`, then targets the known NEXO project ref explicitly.
+- The script creates a fresh `/tmp/nexo-migration-audit.*` workspace and copies only `supabase/config.toml`; fetched history SQL, CLI logs, a SHA-256 comparison CSV and summary JSON remain in that temporary directory. It does not write to the repository's `supabase/migrations` directory.
+- It compares all 112 live version/name rows in `docs/MIGRATION_RECONCILIATION.csv` with fetched SQL and tracked sources, reporting byte-exact matches, source differences and missing files. It is evidence generation only.
+- Added a `bash -n` syntax check for the helper to `ci/build-apk-codespaces.sh`; this does not contact Supabase or require a token during the Android build.
+- Local shell syntax verification passed for this exact helper source. The live fetch has **not** been run here because no Codespaces shell is attached to this conversation; the next owner Codespaces run will execute it. No production migration, schema object, ACL, cron job, data or ledger row was changed.

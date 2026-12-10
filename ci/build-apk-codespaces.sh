@@ -10,6 +10,9 @@ echo "Checking the migration filename baseline..."
 bash "$ROOT_DIR/ci/test-migration-filenames.sh"
 bash "$ROOT_DIR/ci/check-migration-filenames.sh"
 
+# Keep the optional read-only Supabase history audit helper syntactically valid.
+bash -n "$ROOT_DIR/ci/audit-live-migration-history-codespaces.sh"
+
 # Verify the checked-in Gradle Wrapper JAR before executing repository build logic.
 GRADLE_WRAPPER_JAR="$ROOT_DIR/gradle/wrapper/gradle-wrapper.jar"
 GRADLE_WRAPPER_JAR_SHA256="497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7"
