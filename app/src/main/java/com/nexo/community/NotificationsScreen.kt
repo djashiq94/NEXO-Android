@@ -457,7 +457,7 @@ fun NotificationsScreen(
             NexoIconActionButton(
                 image = Icons.Default.Refresh,
                 contentDescription = "Refresh notifications",
-                onClick = { scope.launch { loadFirstPage() } }
+                onClick = { scope.launch { reloadNotifications(preservePosition = lastLoadedNotificationFilterKey == notificationFilterKey) } }
             )
         }
 
@@ -505,7 +505,7 @@ fun NotificationsScreen(
         if (errorMessage != null && notifications.isEmpty() && !isLoading) {
             NexoErrorState(
                 message = errorMessage.orEmpty(),
-                onRetry = { scope.launch { loadFirstPage() } },
+                onRetry = { scope.launch { reloadNotifications(preservePosition = lastLoadedNotificationFilterKey == notificationFilterKey) } },
                 modifier = Modifier.fillMaxWidth().padding(NexoSpacing.xl)
             )
         } else if (isLoading && notifications.isEmpty()) {
