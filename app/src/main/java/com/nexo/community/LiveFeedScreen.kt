@@ -646,6 +646,14 @@ fun LiveFeedScreen(
                     }
                 }
             }
+        } else if (error != null && posts.isEmpty()) {
+            item {
+                NexoErrorState(
+                    message = error.orEmpty(),
+                    onRetry = { refresh() },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         } else if (posts.isEmpty()) {
             item {
                 NexoSurfaceCard(
