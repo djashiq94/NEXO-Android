@@ -288,7 +288,7 @@ fun SettingsScreen(
     }
 
     if (showAboutDialog) {
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = { showAboutDialog = false },
             icon = { Icon(Icons.Default.Info, contentDescription = null) },
             title = { Text("About NEXO") },
@@ -306,7 +306,7 @@ fun SettingsScreen(
     }
 
     if (showCallDiagnostics) {
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = { showCallDiagnostics = false },
             title = { Text("RealtimeKit diagnostics") },
             text = {
@@ -412,7 +412,7 @@ fun SettingsScreen(
 
     if (showAccountSwitcherDialog) {
         val accounts = NexoSupabase.savedAccounts()
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = { showAccountSwitcherDialog = false },
             title = { Text("Accounts on this device") },
             text = {
@@ -489,7 +489,7 @@ fun SettingsScreen(
     }
 
     if (logoutError != null) {
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = onDismissLogoutError,
             title = {
                 Text("Logout unsuccessful")
@@ -899,7 +899,7 @@ private fun AppUpdateSection() {
     }
 
     if (confirmInstall && apkFile?.exists() == true) {
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = { confirmInstall = false },
             title = { Text("Install NEXO update?") },
             text = {
