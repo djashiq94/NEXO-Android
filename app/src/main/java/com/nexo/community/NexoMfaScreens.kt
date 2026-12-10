@@ -440,7 +440,7 @@ fun NexoMfaCheckFailedScreen(onRetry: () -> Unit, onSignOut: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
     ) {
-        Text("We couldn't verify your security status", style = MaterialTheme.typography.titleLarge)
+        NexoHeadingText("We couldn't verify your security status", style = MaterialTheme.typography.titleLarge)
         Text(
             "NEXO keeps your account locked until it can confirm whether an additional verification step is required. Check your connection and retry.",
             style = MaterialTheme.typography.bodyMedium
