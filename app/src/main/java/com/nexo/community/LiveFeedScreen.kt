@@ -1225,8 +1225,14 @@ fun LivePostCard(
                     commentNextCursorCreatedAt = page.nextCursorCreatedAt
                     commentNextCursorId = page.nextCursorCommentId
                 } else {
-                    commentsError = result.exceptionOrNull()?.message ?: "Older comments could not be loaded."
+                    commentsError = result.exceptionOrNull()?.message
+                        ?: "Older comments could not be loaded. Please try again."
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                commentsError = exception.message?.takeIf { it.isNotBlank() }
+                    ?: "Older comments could not be loaded. Please try again."
             } finally {
                 commentsLoadingMore = false
             }
