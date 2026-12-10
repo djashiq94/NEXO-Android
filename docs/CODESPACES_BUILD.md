@@ -470,3 +470,13 @@ The following root-tab state source changes were added afterward and are not cov
 - Compose regression for tab state round-tripping and account isolation: `457c00994d4b5fedc1b8ad748f59d439009ebb05`.
 
 Android Build #2033 / run `48464191791` (job `148871873221`) and Compose #285 / run `48464191736` (job `148871873168`) both terminated before the first job step; independent step queries returned empty arrays. No Gradle or instrumentation step ran. A fresh Codespaces build is required for the tab-state source commits. The Compose/KVM and physical-device acceptance gates remain open.
+
+## 10 December 2026 — Shared dialog migration and build guard
+
+A further 30 direct Material AlertDialog call sites have been migrated to NexoAlertDialog across Settings, Chat, Groups, Home feed, Messages, MainActivity, Stories and Edit Profile. This applies the shared NEXO dialog surface and merged heading semantics while preserving each existing callback and action guard.
+
+Added ci/test_shared_design_system_dialogs.py and integrated it into the Codespaces build script and Android Build workflow. It scans production Kotlin screen sources for direct Material dialog calls and allows the single delegation inside NexoDesignSystem.kt. Read-back confirms one direct Material dialog call remains, in that shared wrapper. The guard has not yet been executed by the owner in Codespaces; the hosted build/Compose runners remain separate verification gates.
+
+Dialog migration commits: Settings 186918c1f40731fd6c9f1785a0148f68f5773423; Chat 5a9dcf5b1513938c7c6e70fdcb8cbd0dce81da80; Groups f98ac92ec3860dce6673b8ea02abb83f319e90e3; Home feed d307d51caad0572f5853d984f167f564954d7d05; Messages 7bcf2d9f00085889d8e1b34ca50aae92d81852bf; MainActivity ae2b1bc6f0e3a9e8d46e638e3747f0baabbd350e; Stories 7ca54e2f05946050226259f708a240feab7cc1ed; Edit Profile 4e8a4e3f2a25b8486c899c1e48eb126c931672e1; guard 6a5e63850152d3f887f2562674a97e7079b8b88a; build script 1b39d9a9e83522e14c82b5e3a0fb13b2b9868f0b; Android workflow 01454d2f1c4a26da78585be9eb5b997228d726cf.
+
+The latest app source and build guard changes postdate the owner-confirmed APK build. No build or emulator result is inferred.
