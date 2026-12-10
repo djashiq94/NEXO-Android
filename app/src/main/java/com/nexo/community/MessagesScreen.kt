@@ -119,7 +119,7 @@ fun MessagesScreen(
     var callHistoryOffset by remember { mutableIntStateOf(0) }
     var callHistoryError by remember { mutableStateOf<String?>(null) }
     var callHistoryErrorIsReset by remember { mutableStateOf(true) }
-    var showMissedCallsOnly by remember { mutableStateOf(false) }
+    var showMissedCallsOnly by rememberSaveable { mutableStateOf(false) }
     val callHistoryItems = remember { mutableStateListOf<NexoCallHistoryItem>() }
     val currentUserId = remember { MessagingRepository.currentUserId() }
     val scope = rememberCoroutineScope()
