@@ -4199,3 +4199,8 @@ Compose/emulator, isolated live Supabase integration, migration-history reconcil
 - Replaced the Profile Albums section and selected album title with `NexoHeadingText`, keeping their existing `titleLarge` bold presentation.
 - Commits: Chat `3a841fc8c76c01c5ba5c60c9299cb25cea60305e`; Reels tabletop `f6e2805664841d33039a1c37a9d4eafa1ff68a4c`; Profile Albums `302e3302c6ec3a0f7b1d0e60e7696952b2ab85a8`.
 - These are semantic-only UI changes. Android compilation, Compose regression execution and TalkBack traversal are pending; no backend or navigation contracts changed.
+## 10 December 2026 — Non-empty Home load-error fallbacks
+
+- Normalized returned-failure messages from Home feed loading, Friends strip loading, initial comment loading and older-comment pagination. A null, empty or whitespace-only message now uses the appropriate “Please try again” fallback instead of showing blank copy or being interpreted as a successful empty result.
+- Commit: `47013384f02f451202616748f6f03a0b28bb18ed`.
+- No repository contract, cursor, RPC, backend or permission behavior changed. Current-main Codespaces/JVM/Compose verification remains pending.
