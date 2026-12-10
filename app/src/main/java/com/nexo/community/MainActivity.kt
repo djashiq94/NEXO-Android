@@ -1314,6 +1314,7 @@ private fun NexoApp(
                             NexoAdaptiveMessagesLayout(
                                 useTwoPane = useTwoPaneMessages,
                                 conversationSelected = selectedConversationId != null,
+                                conversationStateKey = selectedConversationId,
                                 paneGap = messagesPaneGap,
                                 inboxContent = messagesInboxContent,
                                 conversationContent = selectedChatContent,
