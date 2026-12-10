@@ -132,6 +132,40 @@ class NexoNavigationStateUiTest {
     }
 
     @Test
+    fun accountScopedTabStateRestoresWhenOwnerKeyIsSavedAcrossProcessRecreation() {
+        val restorationTester = StateRestorationTester(composeRule)
+
+        restorationTester.setContent {
+            NexoTheme(darkMode = false) {
+                var selected by rememberNexoSelectedTab()
+                var accountId by rememberSaveable { mutableStateOf("account-a") }
+
+                Column {
+                    Text("Active owner: $accountId")
+                    NexoAccountTabContent(
+                        accountId = accountId,
+                        tab = selected
+                    ) {
+                        var counter by rememberSaveable { mutableStateOf(0) }
+                        Text("Restored owner tab count: $counter")
+                        TextButton(onClick = { counter += 1 }) {
+                            Text("Increase restored count")
+                        }
+                    }
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Increase restored count").performClick()
+        composeRule.onNodeWithText("Restored owner tab count: 1").assertIsDisplayed()
+
+        restorationTester.emulateSavedInstanceStateRestore()
+
+        composeRule.onNodeWithText("Active owner: account-a").assertIsDisplayed()
+        composeRule.onNodeWithText("Restored owner tab count: 1").assertIsDisplayed()
+    }
+
+    @Test
     fun navigationDestinationLabelsRemainStable() {
         assertEquals("Home", NexoTab.Home.label)
         assertEquals("Friends", NexoTab.Friends.label)
