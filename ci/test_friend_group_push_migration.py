@@ -206,17 +206,17 @@ class FriendGroupPushMigrationTests(unittest.TestCase):
         ).lower()
         self.assertRegex(
             notification_center,
-            r"create\\s+unique\\s+index\\s+if\\s+not\\s+exists\\s+"
-            r"member_notifications_unread_group_uidx\\s+on\\s+"
-            r"public\\.member_notifications\\s*\\(\\s*recipient_id\\s*,"
-            r"\\s*group_key\\s*\\)\\s+where\\s+read_at\\s+is\\s+null"
-            r"\\s+and\\s+deleted_at\\s+is\\s+null",
+            r"create\s+unique\s+index\s+if\s+not\s+exists\s+"
+            r"member_notifications_unread_group_uidx\s+on\s+"
+            r"public\.member_notifications\s*\(\s*recipient_id\s*,"
+            r"\s*group_key\s*\)\s+where\s+read_at\s+is\s+null"
+            r"\s+and\s+deleted_at\s+is\s+null",
         )
         self.assertRegex(
             notification_center,
-            r"on\\s+conflict\\s*\\(\\s*recipient_id\\s*,\\s*group_key"
-            r"\\s*\\)\\s+where\\s+read_at\\s+is\\s+null"
-            r"\\s+and\\s+deleted_at\\s+is\\s+null",
+            r"on\s+conflict\s*\(\s*recipient_id\s*,\s*group_key"
+            r"\s*\)\s+where\s+read_at\s+is\s+null"
+            r"\s+and\s+deleted_at\s+is\s+null",
         )
 
     def test_group_title_is_loaded_from_the_invited_conversation(self):
