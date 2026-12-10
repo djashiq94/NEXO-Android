@@ -2549,8 +2549,8 @@ fun ChatScreen(
             Column(
                 modifier = Modifier.weight(1f)
             ) {
-                Text(
-                    otherUserName,
+                NexoHeadingText(
+                    text = otherUserName,
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.titleMedium
                 )
