@@ -48,6 +48,19 @@ if ! grep -q -- '--remote' <<< "$FETCH_HELP" || ! grep -q -- '--remote' <<< "$LI
   fail "the current workflow requires a Supabase CLI exposing --remote on fetch and list. Detected: $CLI_VERSION"
 fi
 
+# Codespaces may be IPv4-only. When supplied, use the Supabase session
+# pooler URL as the explicit remote target for both read-only history commands.
+# Keep the URL out of script output and never store it in the repository.
+if [[ -n "${NEXO_SUPABASE_DB_URL:-}" ]]; then
+  [[ "$NEXO_SUPABASE_DB_URL" =~ ^postgres(ql)?:// ]] || fail "NEXO_SUPABASE_DB_URL must be a PostgreSQL connection URL."
+  [[ "$NEXO_SUPABASE_DB_URL" == *".pooler.supabase.com"* ]] || fail "NEXO_SUPABASE_DB_URL must use the Supabase session pooler host for this IPv4-only Codespaces network."
+  REMOTE_TARGET="--remote=$NEXO_SUPABASE_DB_URL"
+  echo "Using the configured Supabase session pooler for IPv4-compatible read-only history access (connection details redacted)."
+else
+  REMOTE_TARGET="--remote=$PROJECT_REF"
+  echo "Using the explicit Supabase project reference. If this Codespace is IPv4-only, set NEXO_SUPABASE_DB_URL to the session pooler URL."
+fi
+
 # All fetched SQL is kept outside the repository migration directory.
 AUDIT_DIR="$(mktemp -d "${TMPDIR:-/tmp}/nexo-migration-audit.XXXXXX")"
 mkdir -p "$AUDIT_DIR/supabase/migrations"
@@ -75,9 +88,9 @@ INFO
 (
   cd "$AUDIT_DIR"
   echo "Fetching applied migration SQL from remote project $PROJECT_REF..."
-  "${SUPABASE_CMD[@]}" migration fetch --remote="$PROJECT_REF" 2>&1 | tee "$AUDIT_DIR/fetch.log"
+  "${SUPABASE_CMD[@]}" migration fetch "$REMOTE_TARGET" 2>&1 | tee "$AUDIT_DIR/fetch.log"
   echo "Listing the remote migration history..."
-  "${SUPABASE_CMD[@]}" migration list --remote="$PROJECT_REF" 2>&1 | tee "$AUDIT_DIR/list.log"
+  "${SUPABASE_CMD[@]}" migration list "$REMOTE_TARGET" 2>&1 | tee "$AUDIT_DIR/list.log"
 )
 
 FETCHED_COUNT="$(find "$AUDIT_DIR/supabase/migrations" -maxdepth 1 -type f -name '*.sql' | wc -l | tr -d ' ')"
