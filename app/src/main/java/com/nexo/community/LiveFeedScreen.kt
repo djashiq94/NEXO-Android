@@ -262,36 +262,45 @@ fun LiveFeedScreen(
         loadFeedPage(refresh = true)
     }
 
-    LaunchedEffect(Unit) {
-        favoriteMemberIds = PostsRepository.loadFavoriteMembers().getOrDefault(emptySet())
+    suspend fun loadHomeStories() {
         storiesLoading = true
+        storiesError = null
         try {
             stories = StoriesRepository.loadFeed()
-            storiesError = null
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (e: Exception) {
-            storiesError = e.message ?: "Stories could not be loaded."
+        } catch (exception: Exception) {
+            storiesError = exception.message?.takeIf { it.isNotBlank() }
+                ?: "Stories could not be loaded. Please try again."
         } finally {
             storiesLoading = false
         }
+    }
+
+    suspend fun loadHomeFriends() {
         friendsLoading = true
+        friendsError = null
         try {
             val result = FriendsRepository.loadMyFriends(limit = 20, offset = 0)
             if (result.success) {
                 friends = result.friends
-                friendsError = null
             } else {
-                friendsError = result.error ?: "Friends could not be loaded."
+                friendsError = result.error ?: "Friends could not be loaded. Please try again."
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (exception: Exception) {
             friendsError = exception.message?.takeIf { it.isNotBlank() }
-                ?: "Friends could not be loaded."
+                ?: "Friends could not be loaded. Please try again."
         } finally {
             friendsLoading = false
         }
+    }
+
+    LaunchedEffect(Unit) {
+        favoriteMemberIds = PostsRepository.loadFavoriteMembers().getOrDefault(emptySet())
+        loadHomeStories()
+        loadHomeFriends()
     }
 
     // Resolve notification targets with the server's existing visibility rule,
@@ -585,7 +594,11 @@ fun LiveFeedScreen(
         }
         if (storiesError != null) {
             item {
-                NexoInlineError(storiesError.orEmpty(), modifier = Modifier.fillMaxWidth())
+                NexoErrorState(
+                    message = storiesError.orEmpty(),
+                    onRetry = { scope.launch { loadHomeStories() } },
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
         item {
@@ -593,6 +606,7 @@ fun LiveFeedScreen(
                 friends = friends,
                 loading = friendsLoading,
                 error = friendsError,
+                onRetry = { scope.launch { loadHomeFriends() } },
                 onlineStatuses = onlineStatuses,
                 photoUrls = friendPhotoUrls,
                 onOpenMemberProfile = onOpenMemberProfile
@@ -2461,6 +2475,7 @@ private fun HomeConnectionsStrip(
     friends: List<NexoFriendListMember>,
     loading: Boolean,
     error: String?,
+    onRetry: () -> Unit,
     onlineStatuses: Map<String, Boolean>,
     photoUrls: Map<String, String>,
     onOpenMemberProfile: (String) -> Unit
@@ -2501,12 +2516,19 @@ private fun HomeConnectionsStrip(
                     Text("Loading friends…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+            friends.isEmpty() && error != null -> {
+                NexoErrorState(
+                    message = error,
+                    onRetry = onRetry,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
             friends.isEmpty() -> {
                 Text(
-                    error ?: "Your accepted friends will appear here.",
+                    "Your accepted friends will appear here.",
                     modifier = Modifier.padding(vertical = 6.dp),
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             else -> {
