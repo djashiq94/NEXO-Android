@@ -494,8 +494,8 @@ private fun NexoTabletopVideoInfo(
         )
         Spacer(Modifier.height(NexoSpacing.xs))
         if (item == null) {
-            Text(
-                "NEXO Videos",
+            NexoHeadingText(
+                text = "NEXO Videos",
                 color = Color.White,
                 style = MaterialTheme.typography.titleLarge
             )
