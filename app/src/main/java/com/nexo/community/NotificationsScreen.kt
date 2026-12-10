@@ -40,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -117,8 +118,8 @@ fun NotificationsScreen(
     val userId = currentUserId
     val listState = rememberLazyListState()
 
-    var selectedCategory by remember { mutableStateOf<String?>(null) }
-    var unreadOnly by remember { mutableStateOf(false) }
+    var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
+    var unreadOnly by rememberSaveable { mutableStateOf(false) }
     var notifications by remember { mutableStateOf<List<NexoNotificationItem>>(emptyList()) }
     var actorPhotoUrls by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var unreadCount by remember { mutableStateOf(0L) }
