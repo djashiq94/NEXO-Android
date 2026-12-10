@@ -38,7 +38,7 @@ else
 fi
 
 command -v python3 >/dev/null 2>&1 || fail "python3 is required."
-[[ -f "$ROOT_DIR/supabase/config.toml" ]] || fail "supabase/config.toml was not found."
+[[ -d "$ROOT_DIR/supabase/migrations" ]] || fail "supabase/migrations directory was not found."
 [[ -f "$ROOT_DIR/docs/MIGRATION_RECONCILIATION.csv" ]] || fail "migration reconciliation CSV was not found."
 
 CLI_VERSION="$("${SUPABASE_CMD[@]}" --version 2>&1 | tail -n 1)"
@@ -51,7 +51,15 @@ fi
 # All fetched SQL is kept outside the repository migration directory.
 AUDIT_DIR="$(mktemp -d "${TMPDIR:-/tmp}/nexo-migration-audit.XXXXXX")"
 mkdir -p "$AUDIT_DIR/supabase/migrations"
-cp "$ROOT_DIR/supabase/config.toml" "$AUDIT_DIR/supabase/config.toml"
+# NEXO intentionally has no committed Supabase local-stack config. The audit
+# needs only a valid CLI project directory; its explicit --remote target below
+# selects the hosted project. Keep this minimal config isolated in /tmp.
+cat > "$AUDIT_DIR/supabase/config.jsonc" <<'CONFIG'
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "nexo-migration-audit"
+}
+CONFIG
 
 cat > "$AUDIT_DIR/README.txt" <<INFO
 NEXO live migration-history audit
