@@ -198,4 +198,9 @@ After the pending migration has been applied **only to a disposable non-producti
 8. **Delivery and cleanup:** record queue status and actual Android delivery on both devices, then remove only test-created relationships/content. Delete the disposable Supabase branch/project after the run rather than leaving a billable test environment running.
 
 Never use production accounts or production devices signed into personal accounts for this destructive suite. Keep all passwords and service credentials out of logs and chat. The friend/group source migration remains unapplied to production.
+## 10 December 2026 — Source guard result and live-test environment status
 
+- **Passed:** owner-run Codespaces source-contract suite, 11/11 tests in `ci/test_friend_group_push_migration.py` (0.005s). This statically checks trigger replacement, preference checks, writer-result gating, event/route fields, function privileges and legacy-trigger removal.
+- **Still pending:** database-level trigger execution, queue rows for active devices, preference-off suppression in PostgreSQL, event/device deduplication under actual triggers, Android notification delivery and Groups > Invitations navigation.
+- Supabase dashboard branches rebuild from the production migration history, which omits the posts foundation; GitHub-connected branches rebuild from the repository migration files but require a separate PR branch. The project's single-main policy remains unchanged. No remote test branch or project was created.
+- Next: check whether Docker Engine and Docker Compose are available in the Codespace. Use a disposable local Supabase stack for migration replay and database-level tests if supported. Do not point the destructive test suite at the connected production project.
