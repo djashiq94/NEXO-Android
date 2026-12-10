@@ -299,7 +299,11 @@ fun NexoProfileAlbumsScreen(
         if (selectedAlbum == null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Photo albums", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    NexoHeadingText(
+                        "Photo albums",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
                     Text(
                         if (isOwnProfile) "Organize photos into albums and choose who can see them."
                         else "Albums shared with you by this member.",
@@ -413,7 +417,11 @@ fun NexoProfileAlbumsScreen(
                     }
                 )
                 Column(Modifier.weight(1f)) {
-                    Text(selectedAlbum.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    NexoHeadingText(
+                        selectedAlbum.title,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
                     Text(
                         "${albumItems.size} photos · ${selectedAlbum.visibility.replace("_", " ")}",
                         style = MaterialTheme.typography.bodySmall,
