@@ -81,6 +81,8 @@ python3 "$ROOT_DIR/ci/test_migration_reconciliation_guard.py"
 python3 "$ROOT_DIR/ci/migration_reconciliation_guard.py"
 echo "Checking the database security-invariant SQL structure..."
 python3 "$ROOT_DIR/ci/test_security_invariants_structure.py"
+echo "Checking shared NEXO dialog component usage..."
+python3 "$ROOT_DIR/ci/test_shared_design_system_dialogs.py"
 
 if [[ "$(git branch --show-current)" != "main" ]]; then
   echo "Release builds must be created from the main branch." >&2
