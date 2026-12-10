@@ -112,3 +112,8 @@ A new exact-pattern scan of all 112 live migration statements found zero definit
 
 This is partial source recovery for the RPC body. It does not identify the original table-creation statement, version/name, deployment order or any additional side effects. Do not synthesize an original migration, modify live history, execute DDL or delete the stale rows. Keep bounded stale-hash cleanup as a future forward migration after linked CLI reconciliation and non-production replay.
 
+
+
+## Codespaces CLI audit workspace configuration
+
+NEXO does not commit a Supabase local-stack configuration. The read-only migration-history audit therefore creates a minimal `supabase/config.jsonc` inside its isolated `/tmp/nexo-migration-audit.*` workspace. It does not require or copy a repository `supabase/config.toml`. The explicit `migration fetch --remote=ruerfdxpbywfyqtgzopi` and `migration list --remote=ruerfdxpbywfyqtgzopi` arguments continue to select the intended hosted project. No local config is added to the Android repository.
