@@ -18,16 +18,16 @@ Each of the following tracked files was read back from GitHub and compared byte-
 | 20261201153619_nexo_restrict_message_request_enforcement.sql | 20261201153619 | Preserves accepted message-request state and timestamps on conflict in both direct-message request paths. |
 | 20261201162051_nexo_messaging_inbox_controls.sql | 20261201162051 | Exact inbox-control SQL, including the recorded qualified aggregate call. |
 | 20261201175904_nexo_messaging_inbox_summaries.sql | 20261201175904 | Exact inbox summary RPC and function comment metadata. |
-| 20261202140000_nexo_conversation_shared_albums.sql | 20261202075035 | Missing nexo_albums_delete(uuid) RPC and its execute ACL. |
-| 20261203010000_nexo_app_wide_diagnostic_audit.sql | 20261202183738 | Exact diagnostic audit trigger routine and declarations. |
-| 20261203170000_nexo_feed_reposts.sql | 20261203164635 | Exact applied repost RPC. |
+| 20261202075035_nexo_conversation_shared_albums.sql | 20261202075035 | Missing nexo_albums_delete(uuid) RPC and its execute ACL. |
+| 20261202183738_nexo_app_wide_diagnostic_audit.sql | 20261202183738 | Exact diagnostic audit trigger routine and declarations. |
+| 20261203164635_nexo_feed_reposts.sql | 20261203164635 | Exact applied repost RPC. |
 | 20261203181117_nexo_feed_preferences_favorites.sql | 20261203181117 | Exact favorites, feedback and snooze migration. |
 | 20261203181528_nexo_feed_preferences_apply_all_scopes.sql | 20261203181528 | Exact feed-scope SQL function bodies and delimiters. |
 | 20261203182102_nexo_posts_get_feed_favorites.sql | 20261203182102 | Exact favorite-feed function and joins. |
-| 20261206090000_nexo_messaging_idempotent_text_send.sql | 20261206034241 | Initial applied idempotent-send implementation: 10,000-character guard and original profile/membership checks. |
+| 20261206034241_nexo_messaging_idempotent_text_send.sql | 20261206034241 | Initial applied idempotent-send implementation: 10,000-character guard and original profile/membership checks. |
 | 20261201164809_nexo_discreet_restrict_friend_messaging.sql | 20261201164809 | Exact recorded restriction/messaging implementation and variable declarations. |
 | 20261202094527_nexo_stories_foundation.sql | 20261202094527 | Exact Story foundation, including table-comment metadata. |
-| 20261203081000_nexo_mentions_birthdays_story_notifications.sql | 20261203080308 | Exact applied mention/birthday/story notification trigger statement. |
+| 20261203080308_nexo_mentions_birthdays_story_notifications.sql | 20261203080308 | Exact applied mention/birthday/story notification trigger statement. |
 
 Commits: original call-lifecycle source recovery 2e550809e1d84c78f4e65d8bbfd31fd062152d8a; ten mapped source recoveries 1cfb84b4a501f260f974104922d1c91adeaaf67d; final three 3babbcb2d5e646326e8fc02fe0d831b2103f64b1.
 
@@ -35,7 +35,7 @@ Commits: original call-lifecycle source recovery 2e550809e1d84c78f4e65d8bbfd31fd
 
 The first idempotent text-send migration (live version 20261206034241; tracked filename prefix 20261206090000) installed the 10,000-character guard and its original membership checks. The subsequent 20261206035038 / nexo_messaging_idempotent_text_send_contract_fix migration changes that function to the 4,000-character contract and later account/membership checks. The later migration's tracked source already matches its live statement and was not changed. Restoring the first file preserves the applied two-step history.
 
-The original call-lifecycle statement creates the one-minute expiry scheduler. The later tracked 20261202080000_nexo_call_expiry_tracks_historical_join.sql changes the expiry function body/grant but does not remove that scheduler.
+The original call-lifecycle statement creates the one-minute expiry scheduler. The later tracked 20261202054049_nexo_call_expiry_tracks_historical_join.sql changes the expiry function body/grant but does not remove that scheduler.
 
 ## Inventory and remaining blockers
 
@@ -157,3 +157,12 @@ NEXO does not commit a Supabase local-stack configuration. The read-only migrati
 ## 10 December 2026 — Posts-foundation dependency-window clarification
 
 The 10:26 live migration creates the PL/pgSQL comment-reader that refers to posts/comments, but does not alter those base tables. A read-only scan shows the first live migration that actually alters a base post table is 16:06 (`20261201160600 / nexo_posts_media_attachments`). The tracked foundation file's 12:00 prefix lies between them, so it is a plausible location in the historical sequence. This does not prove the foundation was executed or registered outside the migration ledger. Its deployment event remains unresolved; do not replay or mark it applied based on timestamp fit alone.
+
+
+## 10 December 2026 — Historical review and atomic filename alignment
+
+- The original `posts_foundation` Git commit (`a5b0127273f1788e76589a774f78f5454b913650`, 2026-12-01 10:16:43 UTC) has no associated GitHub push-workflow run. Repository workflows are Android/build automation and no Supabase migration-deployment workflow or relevant PR was found. The live migration ledger contains no posts base DDL. The tracked source's 12:00 timestamp fits between the 10:26 comment-reader migration and the first 16:06 posts-table ALTER, but timing alone does not prove that it was executed. Whether the base schema predated the ledger snapshot or was applied manually remains unresolved.
+- The tracked friend/group push source is absent from the live ledger and the legacy push-only triggers remain enabled. It remains pending and must be isolated-tested before any deployment.
+- Renamed the 76 non-exact, ledger-mapped migration paths to their recorded `<live_version>_<live_name>.sql` identities in a single atomic Git tree commit. The other 36 mapped files were already exact. The two source-only migrations remain at their original paths and are explicitly held out.
+- All 112 mapped SQL blob IDs are unchanged; only Git paths changed. The updated filename guard rejects every duplicate 14-digit prefix; the updated reconciliation guard requires each mapped path to equal the live ledger version/name. Current order audit is 0 adjacent descents / 0 pairwise disagreements, and all 114 tracked prefixes are unique.
+- This does not prove fresh replay. A CLI read-only migration list should show 112 mapped applied versions plus two local-only candidates. Do not run `supabase db push`, migration repair, reset-linked or production DDL while either tracked-only source remains pending and until an isolated non-production replay is available.

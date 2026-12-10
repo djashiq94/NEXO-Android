@@ -43,7 +43,7 @@ class MigrationReconciliationGuardTests(unittest.TestCase):
         self.assertGreater(summary["tracked_files"], 0)
         self.assertEqual(summary["tracked_files"], summary["csv_file_rows"])
 
-    def test_valid_exact_mismatch_unmapped_and_live_only_rows(self):
+    def test_valid_exact_unmapped_and_live_only_rows(self):
         summary = self.run_fixture(
             [
                 "20261201000000_alpha.sql",
@@ -52,7 +52,7 @@ class MigrationReconciliationGuardTests(unittest.TestCase):
             ],
             [
                 ["20261201000000_alpha.sql", "20261201000000", "alpha", "yes", "exact"],
-                ["20261202000000_beta.sql", "20261201100000", "beta", "no", "version drift"],
+                ["20261202000000_beta.sql", "20261202000000", "beta", "yes", "exact"],
                 ["20261203000000_unmapped.sql", "", "", "no", "not in ledger"],
                 ["", "20261204000000", "legacy_only", "no", "live only"],
             ],
@@ -63,8 +63,8 @@ class MigrationReconciliationGuardTests(unittest.TestCase):
                 "tracked_files": 3,
                 "csv_file_rows": 3,
                 "mapped": 2,
-                "exact": 1,
-                "version_name_mismatches": 1,
+                "exact": 2,
+                "version_name_mismatches": 0,
                 "unmapped_tracked": 1,
                 "live_only_rows": 1,
             },
@@ -82,11 +82,21 @@ class MigrationReconciliationGuardTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "repeats local_file"):
             self.run_fixture(["20261201000000_alpha.sql"], [row, row])
 
-    def test_rejects_incorrect_exact_flag_for_mismatch(self):
-        with self.assertRaisesRegex(ValueError, "expected 'no'"):
+    def test_rejects_mapped_filename_version_mismatch(self):
+        with self.assertRaisesRegex(ValueError, "does not match live ledger identity"):
             self.run_fixture(
                 ["20261201000000_alpha.sql"],
-                [["20261201000000_alpha.sql", "20261202000000", "alpha", "yes", ""]],
+                [["20261201000000_alpha.sql", "20261202000000", "alpha", "no", ""]],
+            )
+
+    def test_rejects_duplicate_filename_timestamp_prefix(self):
+        with self.assertRaisesRegex(ValueError, "duplicate migration filename prefix"):
+            self.run_fixture(
+                ["20261201000000_alpha.sql", "20261201000000_pending.sql"],
+                [
+                    ["20261201000000_alpha.sql", "20261201000000", "alpha", "yes", ""],
+                    ["20261201000000_pending.sql", "", "", "no", "held"],
+                ],
             )
 
     def test_rejects_no_flag_for_exact_mapping(self):

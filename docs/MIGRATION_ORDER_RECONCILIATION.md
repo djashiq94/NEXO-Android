@@ -35,10 +35,10 @@ For the 112 name-mapped tracked migrations, the audit compared tracked filename 
 - **12 adjacent order descents** occur in the tracked-file sequence: a file that appears later by tracked filename prefix has an earlier position in the live ledger than the preceding mapped file.
 - Across all mapped file pairs, there are **204 relative-order disagreements** between tracked filename order and live-ledger order.
 - Representative examples:
-  - `20261201181149_nexo_message_gif_storage_mime_support.sql` maps to live version `20261201181149`, but the later tracked file `20261201211500_nexo_message_requests_foundation.sql` maps to earlier live version `20261201151722`.
-  - `20261202064100_nexo_call_provider_cleanup_queue.sql` maps to `20261202064310`, while the later tracked `20261202080000_nexo_call_expiry_tracks_historical_join.sql` maps to `20261202054049`.
-  - `20261203043614_nexo_public_app_update_bucket.sql` maps to `20261203043614`, while the later tracked `20261203050000_nexo_notification_push_block_guard.sql` maps to `20261203030816`.
-  - `20261203182102_nexo_posts_get_feed_favorites.sql` maps to `20261203182102`, while the later tracked `20261203190000_nexo_profile_photo_albums.sql` maps to `20261203170106`.
+  - `20261201181149_nexo_message_gif_storage_mime_support.sql` maps to live version `20261201181149`, but the later tracked file `20261201151722_nexo_message_requests_foundation.sql` maps to earlier live version `20261201151722`.
+  - `20261202064310_nexo_call_provider_cleanup_queue.sql` maps to `20261202064310`, while the later tracked `20261202054049_nexo_call_expiry_tracks_historical_join.sql` maps to `20261202054049`.
+  - `20261203043614_nexo_public_app_update_bucket.sql` maps to `20261203043614`, while the later tracked `20261203030816_nexo_notification_push_block_guard.sql` maps to `20261203030816`.
+  - `20261203182102_nexo_posts_get_feed_favorites.sql` maps to `20261203182102`, while the later tracked `20261203170106_nexo_profile_photo_albums.sql` maps to `20261203170106`.
 
 The 204 figure counts pairs whose relative order differs; it is not a count of failed migrations or proof that a specific schema object is incorrect. The 12 adjacent descents are the sequence boundaries visible directly in the tracked-file order.
 
@@ -98,11 +98,11 @@ A deeper read-only comparison narrows the migration's surviving footprint but co
 **Active expiry cron job not represented in tracked migrations**
 - Live `cron.job` contains job ID `4`, owner `postgres`, name `nexo-call-expiry-every-minute`, schedule `* * * * *`, active `true`, command `select public.nexo_calls_expire_stale_invitations();`.
 - A repository-wide GitHub code search for the exact job name returned no match. Search for `cron.schedule` found only the tracked Stories expiry, call-provider cleanup, message-expiry and daily-birthday schedules; none creates the call-expiry job.
-- Tracked `20261202080000_nexo_call_expiry_tracks_historical_join.sql` defines/revokes/grants the expiry RPC but does **not** create or update a cron schedule. Therefore the live schedule cannot be reproduced from that tracked file.
+- Tracked `20261202054049_nexo_call_expiry_tracks_historical_join.sql` defines/revokes/grants the expiry RPC but does **not** create or update a cron schedule. Therefore the live schedule cannot be reproduced from that tracked file.
 
 **What the deeper catalog comparison does establish**
-- Live `call_sessions` and `call_participants` columns, baseline constraints and indexes match `20261202040000_nexo_audio_video_calls.sql`.
-- Live `call_provider_cleanup_jobs`, its columns/constraints/index, service-role queue/claim/complete/fail functions, terminal-status enqueue trigger and provider-cleanup cron are explained by `20261202064100_nexo_call_provider_cleanup_queue.sql`, including that migration's terminal-call backfill.
+- Live `call_sessions` and `call_participants` columns, baseline constraints and indexes match `20261202033109_nexo_audio_video_calls.sql`.
+- Live `call_provider_cleanup_jobs`, its columns/constraints/index, service-role queue/claim/complete/fail functions, terminal-status enqueue trigger and provider-cleanup cron are explained by `20261202064310_nexo_call_provider_cleanup_queue.sql`, including that migration's terminal-call backfill.
 - The live bodies of `nexo_calls_expire_stale_invitations`, `nexo_call_participant_leave`, `nexo_call_transition` and `nexo_call_queue_provider_cleanup` match their corresponding tracked later migration definitions after whitespace normalization.
 - The additional `nexo_diagnostic_audit_trigger` overlays on the call tables are introduced by the tracked app-wide diagnostic audit migration. The missed-call notification function/trigger are introduced by tracked notification migrations. The AAL2 policy overlay is part of the later tracked MFA enforcement migration. These later overlays are not attributed to the live-only lifecycle row.
 
@@ -163,7 +163,7 @@ The recovered statement:
 - revokes execution from PUBLIC, anon and authenticated, and grants it to postgres/service_role;
 - replaces any existing `nexo-call-expiry-every-minute` job with a once-per-minute cron schedule invoking that function.
 
-A live read-only query confirms the scheduler remains active as job ID 4, named `nexo-call-expiry-every-minute`, schedule `* * * * *`, command `select public.nexo_calls_expire_stale_invitations();`. The current live function body is the later historical-join version in tracked `20261202080000_nexo_call_expiry_tracks_historical_join.sql` (it checks `joined_at is not null` and grants execution only to service_role). That later tracked file changes the function body and grant; it does not unschedule or recreate the cron job. This explains the scheduler's source and the later routine overlay without attributing an invented second side effect.
+A live read-only query confirms the scheduler remains active as job ID 4, named `nexo-call-expiry-every-minute`, schedule `* * * * *`, command `select public.nexo_calls_expire_stale_invitations();`. The current live function body is the later historical-join version in tracked `20261202054049_nexo_call_expiry_tracks_historical_join.sql` (it checks `joined_at is not null` and grants execution only to service_role). That later tracked file changes the function body and grant; it does not unschedule or recreate the cron job. This explains the scheduler's source and the later routine overlay without attributing an invented second side effect.
 
 Updated inventory after restoration:
 - **114** tracked SQL files; **112** live ledger records; **112** live-to-source mappings.
@@ -199,3 +199,12 @@ The connected account exposes only production NEXO and no development branches. 
 - Prepared `docs/MIGRATION_FILENAME_ALIGNMENT_PLAN.csv` and `docs/MIGRATION_TRACKED_ONLY_PROVENANCE.md`. Of 112 ledger-mapped files, 36 already match; propose 59 prefix-only renames and 17 prefix+name renames. All 112 proposed destination names are unique and have no unrelated filename collisions. The four duplicate-prefix groups disappear under the proposed live-version prefixes. The two tracked-only files remain unchanged and outside the rename batch.
 - The rename operation is deliberately not applied: the posts foundation's true pre-ledger deployment position is unresolved, and the migration chain is not yet proven replayable from scratch. Once the baseline is recovered and an isolated target is authorized, perform all 76 path changes as one atomic Git tree commit, preserve every SQL blob byte-for-byte, and update the reconciliation CSV, audit manifests, filename guard and tests together.
 - Supabase's CLI migration-list reference explicitly says only timestamps are compared between local and remote history. The plan aligns both timestamp and recorded name for provenance clarity; no migration repair, db push, reset --linked, production DDL, schema mutation or ledger edit was run.
+
+
+## 10 December 2026 — Historical review and atomic filename alignment
+
+- The original `posts_foundation` Git commit (`a5b0127273f1788e76589a774f78f5454b913650`, 2026-12-01 10:16:43 UTC) has no associated GitHub push-workflow run. Repository workflows are Android/build automation and no Supabase migration-deployment workflow or relevant PR was found. The live migration ledger contains no posts base DDL. The tracked source's 12:00 timestamp fits between the 10:26 comment-reader migration and the first 16:06 posts-table ALTER, but timing alone does not prove that it was executed. Whether the base schema predated the ledger snapshot or was applied manually remains unresolved.
+- The tracked friend/group push source is absent from the live ledger and the legacy push-only triggers remain enabled. It remains pending and must be isolated-tested before any deployment.
+- Renamed the 76 non-exact, ledger-mapped migration paths to their recorded `<live_version>_<live_name>.sql` identities in a single atomic Git tree commit. The other 36 mapped files were already exact. The two source-only migrations remain at their original paths and are explicitly held out.
+- All 112 mapped SQL blob IDs are unchanged; only Git paths changed. The updated filename guard rejects every duplicate 14-digit prefix; the updated reconciliation guard requires each mapped path to equal the live ledger version/name. Current order audit is 0 adjacent descents / 0 pairwise disagreements, and all 114 tracked prefixes are unique.
+- This does not prove fresh replay. A CLI read-only migration list should show 112 mapped applied versions plus two local-only candidates. Do not run `supabase db push`, migration repair, reset-linked or production DDL while either tracked-only source remains pending and until an isolated non-production replay is available.

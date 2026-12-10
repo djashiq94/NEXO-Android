@@ -42,6 +42,7 @@ def validate_inventory(repo_root: Path | str) -> dict[str, int]:
 
     errors: list[str] = []
     parsed_files: dict[str, re.Match[str]] = {}
+    seen_filename_versions: dict[str, str] = {}
     for filename in migration_files:
         match = MIGRATION_FILENAME.fullmatch(filename)
         if match is None:
@@ -50,6 +51,15 @@ def validate_inventory(repo_root: Path | str) -> dict[str, int]:
             )
         else:
             parsed_files[filename] = match
+            filename_version = match.group("version")
+            previous_file = seen_filename_versions.get(filename_version)
+            if previous_file is not None:
+                errors.append(
+                    f"duplicate migration filename prefix {filename_version}: "
+                    f"{previous_file!r} and {filename!r}"
+                )
+            else:
+                seen_filename_versions[filename_version] = filename
 
     try:
         with csv_path.open("r", encoding="utf-8-sig", newline="") as handle:
@@ -130,6 +140,11 @@ def validate_inventory(repo_root: Path | str) -> dict[str, int]:
                     and local_match.group("name") == live_name
                 )
                 expected_flag = "yes" if should_be_exact else "no"
+                if not should_be_exact:
+                    errors.append(
+                        f"tracked migration filename {local_file!r} does not match "
+                        f"live ledger identity {live_version}_{live_name}.sql"
+                    )
                 if exact_flag != expected_flag:
                     errors.append(
                         f"CSV row {row_number} marks {local_file!r} as {exact_flag!r}; expected {expected_flag!r}"
