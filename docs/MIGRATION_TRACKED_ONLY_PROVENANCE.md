@@ -1,0 +1,63 @@
+# NEXO migration filename alignment plan
+
+**Prepared:** 10 December 2026  
+**Status:** PREPARED — NOT APPLIED  
+**Scope:** Repository-only planning. No migration files were renamed and no Supabase state was changed.
+
+## Verified input
+
+- Live Supabase ledger: 112 rows.
+- Tracked migration directory: 114 SQL files.
+- Every live row maps to one tracked source. There are 36 exact filename/version/name matches and 76 filename identity mismatches.
+- The separate SQL integrity audit confirms 69 byte-exact source matches and 43 byte-different but token-equivalent sources. The proposed rename operation must preserve each file's Git blob bytes.
+- The 112 live versions are unique. The exact proposed target paths in `MIGRATION_FILENAME_ALIGNMENT_PLAN.csv` are unique and conflict with no unrelated existing migration filename.
+
+## Proposed mapped-file alignment
+
+Target convention: `<live_version>_<live_name>.sql`.
+
+| Action | Count |
+|---|---:|
+| Already exact; no rename | 36 |
+| Rename 14-digit prefix only | 59 |
+| Rename prefix and filename suffix | 17 |
+| Total mapped to live ledger | 112 |
+| Unmapped tracked files held unchanged | 2 |
+
+The 76 renames eliminate the four duplicate-prefix groups because each target uses its unique live ledger version. Sorting the 112 aligned files by their 14-digit prefix will then reproduce the live ledger order exactly. The row-by-row current and target paths are in `docs/MIGRATION_FILENAME_ALIGNMENT_PLAN.csv`.
+
+Supabase's [migration list CLI reference](https://supabase.com/docs/reference/cli/supabase-migration-list) says only migration timestamps are compared to identify local/remote differences. The proposed convention aligns both version and name for audit clarity, but the timestamp prefix is the identity used by that command.
+
+## Two tracked-only sources — do not include in the rename batch
+
+### `20261201120000_posts_foundation.sql`
+
+- Git history shows it was added in commit `a5b0127273f1788e76589a774f78f5454b913650` at 2026-12-01 10:16:43 UTC.
+- No one of the 112 live migration statements contains the base CREATE TABLE DDL for `public.posts`, `public.post_reactions`, or `public.post_comments`, or the foundation `nexo_posts_create` / `nexo_posts_get_feed` creation statements.
+- The live tables nevertheless exist, contain data, have RLS enabled, no table policies and no direct anon/authenticated table privileges. Their schema includes later additions such as `posts.shared_post_id` and `post_comments.parent_comment_id`.
+- Crucially, the first recorded migration `20261201102602_nexo_posts_comments_read.sql` creates a comment-read function that joins `public.post_comments` to `public.posts`. The tracked foundation file's prefix is 12:00, later than that dependent migration. The existing evidence does not establish when or how the tables and foundation RPCs first entered production.
+- **Decision:** retain the source and its current path; do not assign it a guessed live version, insert a ledger row, replay it, or fold it into an invented baseline. A clean replay of the 112 recorded migrations is not yet proven reproducible. Recover the pre-ledger baseline/deployment artifact before declaring migration history replayable.
+
+### `20261207090000_nexo_friend_request_group_invitation_push.sql`
+
+- Git history shows this source was added on 7 December and subsequently amended to add accepted-friend route normalization and remove two legacy push-only triggers.
+- It is absent from the live ledger. Current production still has the old push-only insert triggers enabled on both `friend_requests` and `group_invitations`; the current friend-request and group-invitation inbox trigger functions do not enqueue device pushes. The acceptance notification function still uses legacy route metadata.
+- The integer-priority overload of `nexo_notifications_record`, the active-device push enqueue function and the event-id queue deduplication index exist. The legacy push-only trigger functions remain non-callable directly by anon/authenticated roles.
+- **Decision:** keep it as an unapplied candidate. Do not rename it into the applied history or run it in production. Validate it on an isolated non-production environment with two accounts, notification preferences, blocked-user cases, queue deduplication, acceptance routing and group navigation. When approved, generate a fresh migration timestamp after the current ledger maximum and carry forward the reviewed SQL; do not rely on the stale 7 December prefix.
+
+## Required gates before applying the 76 repository renames
+
+1. Recover and document the true pre-ledger posts schema/deployment baseline, or otherwise provide a reproducible non-production bootstrap that preserves the proven dependency order. Do not fabricate a baseline from the current live schema.
+2. Prepare an isolated, disposable non-production database. The connected account currently exposes only the production NEXO project for this work; no branch/project is authorized for replay.
+3. Review the complete `MIGRATION_FILENAME_ALIGNMENT_PLAN.csv` and verify the intended exact version/name mapping.
+4. Apply all 76 path changes in one atomic Git tree commit on the existing `main` branch. Preserve all 112 mapped source blobs byte-for-byte; do not edit SQL bodies. Update `MIGRATION_RECONCILIATION.csv`, the source/order audit manifests, the filename guard and its fixture tests in the same commit.
+5. Run the static filename and reconciliation guards, verify the Git blob IDs are unchanged, and use `supabase migration list --remote` only after an IPv4-compatible Session pooler URL is securely configured. The read-only CLI list must show 112 matching applied versions and the two tracked-only files as local-only.
+6. Do not use `migration repair`, `db push`, `db reset --linked`, production DDL or production replay as part of alignment. A read-only list result is not a replay test.
+
+## Current disposition
+
+- **Filename plan:** complete and collision-free.
+- **Repository rename:** intentionally not applied.
+- **Production migration ledger/schema:** unchanged.
+- **Replayability:** blocked by unresolved posts baseline provenance.
+- **Social push:** pending isolated two-account regression.
