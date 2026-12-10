@@ -3744,7 +3744,7 @@ fun ChatScreen(
             selectedPack = selectedStickerPack
         )
 
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = { if (!isSending) showStickerPicker = false },
             title = { Text("Stickers") },
             text = {
@@ -3885,7 +3885,7 @@ fun ChatScreen(
     }
 
     if (showAlbumsDialog) {
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = { showAlbumsDialog = false },
             title = { Text("Shared albums") },
             text = {
@@ -3950,7 +3950,7 @@ fun ChatScreen(
 
     if (showAlbumItemsDialog && selectedAlbum != null) {
         val album = selectedAlbum!!
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = { showAlbumItemsDialog = false },
             title = { Text(album.title) },
             text = {
@@ -4021,7 +4021,7 @@ fun ChatScreen(
                 else -> true
             }
         }
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = { showMediaGallery = false },
             title = { Text("Shared media") },
             text = {
@@ -4116,7 +4116,7 @@ fun ChatScreen(
             "inappropriate_content" to "Inappropriate content",
             "other" to "Other"
         )
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = { if (!isSubmittingReport) reportingMessage = null },
             title = { Text("Report message") },
             text = {
@@ -4211,7 +4211,7 @@ fun ChatScreen(
     }
 
     forwardingMessage?.let { sourceMessage ->
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = {
                 if (!isForwarding) forwardingMessage = null
             },
@@ -4304,7 +4304,7 @@ fun ChatScreen(
 
 
     if (showDisappearingTimerDialog) {
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = {
                 if (!isUpdatingDisappearingTimer) showDisappearingTimerDialog = false
             },
@@ -4392,7 +4392,7 @@ fun ChatScreen(
     }
 
     deletingMessage?.let { target ->
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = { deletingMessage = null },
             title = { Text("Delete message?") },
             text = { Text("Choose whether to remove this message only from your view or for everyone.") },
@@ -4427,7 +4427,7 @@ fun ChatScreen(
             "default" to "Default", "ocean" to "Ocean", "forest" to "Forest",
             "sunset" to "Sunset", "lavender" to "Lavender", "midnight" to "Midnight"
         )
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = { if (!isUpdatingChatTheme) showChatThemeDialog = false },
             title = { Text("Chat theme") },
             text = {
@@ -4490,7 +4490,7 @@ fun ChatScreen(
 
     val reactionOptions = listOf("👍", "❤️", "😂", "😮", "😢", "😡", "🙏", "👏")
     selectedReactionMessage?.let { selectedMessage ->
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = { selectedReactionMessage = null },
             title = { Text("React to message") },
             text = {
@@ -4533,7 +4533,7 @@ fun ChatScreen(
     }
     if (incomingCall != null) {
         val call = incomingCall!!
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = { },
             title = { Text(if (call.callType == "video") "Incoming video call" else "Incoming audio call") },
             text = {
