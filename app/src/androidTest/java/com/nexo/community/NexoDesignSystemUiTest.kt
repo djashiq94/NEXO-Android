@@ -853,6 +853,21 @@ class NexoDesignSystemUiTest {
     }
 
     @Test
+    fun mfaCheckFailureTitleExposesHeadingSemantics() {
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoMfaCheckFailedScreen(
+                    onRetry = {},
+                    onSignOut = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("We couldn't verify your security status")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Heading, Unit))
+    }
+
+    @Test
     fun sectionHeaderTitleExposesHeadingSemantics() {
         composeRule.setContent {
             NexoTheme(darkMode = false) {
