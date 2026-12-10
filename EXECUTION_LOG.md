@@ -4263,3 +4263,20 @@ Compose/emulator, isolated live Supabase integration, migration-history reconcil
 
 - Read-back confirms both feed screens now save their scope/index/offset and restore from the existing paginated repository contracts. The new JVM methods are source-only until the next Codespaces run.
 - Android Build #2079 / run `48468159020`, job `148885355312`, and Compose #331 / run `48468158941`, job `148885354668`, both ended before their first job step; independent job queries returned empty `steps`. No Python guard, Gradle, JVM or emulator task executed.
+## 10 December 2026 — Kotlin compilation failure and fixes from owner-provided Codespaces log
+
+### Build evidence
+
+- The supplied log is from `/workspaces/NEXO-Android` at source SHA `f014323f917fe41021628a851f800a0e01e9f908`. It verified the Gradle 9.5.0 wrapper checksum and passed the migration filename guard (10 baseline tests; 113 tracked SQL file inventory), 25/25 Deno security tests, 12/12 migration reconciliation tests, 6/6 SQL structure tests and 2/2 shared dialog architecture tests.
+- Kotlin compilation then failed in `:app:compileDebugKotlin`. `NexoShortVideoScreen.kt` had two unresolved `mutableIntStateOf` references at the saved Reels scroll index/offset declarations; related type-inference and comparison diagnostics followed. `NotificationsScreen.kt` had four unresolved calls to the local `reloadNotifications()` helper from effects declared above the helper.
+- No JVM unit-test task completed, no universal or ABI APKs were assembled, and no APK or `latest.json` update was published. The version string `0.2.3+cs.f014323f` and code `2026121002` were printed before test execution and are not evidence of a releasable build.
+
+### Corrections committed to main
+
+- Reels: added the missing `androidx.compose.runtime.mutableIntStateOf` import. The existing `rememberSaveable` Int index and scroll-offset state are unchanged. Commit `c41fadfe24870015e027b9490316ccceb6abbf74`.
+- Notifications: moved the initial filter reload effect and the realtime/reconciliation polling effect below the local `reloadNotifications(preservePosition)` declaration. The `restoreNotificationPosition` and `appendNotificationPage` helpers remain ahead of it; the 45-second polling, realtime subscription and scroll-preservation behavior are unchanged. Commit `0650e1f090e52ddf7d593339fadd624d31d394f5`.
+- GitHub read-back confirms that the integer-state import exists and the notification reload helper now appears before both effects that call it; there are no remaining `reloadNotifications` references above the declaration.
+
+### Verification status
+
+- Source changes are committed and read back on `main`. They have not yet been compiled in a fresh Codespaces run. The current-main build must be rerun to verify Kotlin compilation, JVM tests and APK assembly. No success is inferred from the prior failed log.
