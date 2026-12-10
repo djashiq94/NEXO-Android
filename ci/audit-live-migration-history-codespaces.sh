@@ -11,14 +11,27 @@ fail() {
   exit 1
 }
 
-command -v supabase >/dev/null 2>&1 || fail "Supabase CLI is not installed."
+# Prefer an explicitly installed CLI. Otherwise use an ephemeral npm-cache
+# install so this audit does not modify package.json, lockfiles or node_modules.
+SUPABASE_CMD=()
+if command -v supabase >/dev/null 2>&1; then
+  SUPABASE_CMD=(supabase)
+elif command -v npx >/dev/null 2>&1 && command -v node >/dev/null 2>&1; then
+  NODE_MAJOR="$(node -p 'Number(process.versions.node.split(".")[0])' 2>/dev/null || echo 0)"
+  [[ "$NODE_MAJOR" -ge 20 ]] || fail "Supabase CLI via npx requires Node.js 20 or later; detected major version $NODE_MAJOR."
+  SUPABASE_CMD=(npx --yes --package supabase@latest supabase)
+  echo "Supabase CLI is not installed globally; using the npm-cache CLI via npx (Node.js $NODE_MAJOR)."
+else
+  fail "Supabase CLI is unavailable. Install it, or provide npx with Node.js 20 or later."
+fi
+
 command -v python3 >/dev/null 2>&1 || fail "python3 is required."
 [[ -f "$ROOT_DIR/supabase/config.toml" ]] || fail "supabase/config.toml was not found."
 [[ -f "$ROOT_DIR/docs/MIGRATION_RECONCILIATION.csv" ]] || fail "migration reconciliation CSV was not found."
 
-CLI_VERSION="$(supabase --version 2>&1 | head -n 1)"
-FETCH_HELP="$(supabase migration fetch --help 2>&1 || true)"
-LIST_HELP="$(supabase migration list --help 2>&1 || true)"
+CLI_VERSION="$("${SUPABASE_CMD[@]}" --version 2>&1 | tail -n 1)"
+FETCH_HELP="$("${SUPABASE_CMD[@]}" migration fetch --help 2>&1 || true)"
+LIST_HELP="$("${SUPABASE_CMD[@]}" migration list --help 2>&1 || true)"
 if ! grep -q -- '--remote' <<< "$FETCH_HELP" || ! grep -q -- '--remote' <<< "$LIST_HELP"; then
   fail "the current workflow requires a Supabase CLI exposing --remote on fetch and list. Detected: $CLI_VERSION"
 fi
@@ -42,9 +55,9 @@ INFO
 (
   cd "$AUDIT_DIR"
   echo "Fetching applied migration SQL from remote project $PROJECT_REF..."
-  supabase migration fetch --remote="$PROJECT_REF" 2>&1 | tee "$AUDIT_DIR/fetch.log"
+  "${SUPABASE_CMD[@]}" migration fetch --remote="$PROJECT_REF" 2>&1 | tee "$AUDIT_DIR/fetch.log"
   echo "Listing the remote migration history..."
-  supabase migration list --remote="$PROJECT_REF" 2>&1 | tee "$AUDIT_DIR/list.log"
+  "${SUPABASE_CMD[@]}" migration list --remote="$PROJECT_REF" 2>&1 | tee "$AUDIT_DIR/list.log"
 )
 
 FETCHED_COUNT="$(find "$AUDIT_DIR/supabase/migrations" -maxdepth 1 -type f -name '*.sql' | wc -l | tr -d ' ')"
