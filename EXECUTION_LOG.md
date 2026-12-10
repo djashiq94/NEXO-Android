@@ -4376,3 +4376,11 @@ Material historical content recovered includes both accepted-message-request-pre
 - Both history commands continue to pass the explicit --remote project target. The helper remains fetch/list-only: no migration repair, push, replay, DDL, or data write was added.
 - Updated the migration source audit guide and README to document the Node.js requirement and fallback. The exact updated helper still needs a shell syntax check and a fresh owner Codespaces run; remote history has not yet been fetched or compared.
 - Production schema, migration ledger, ACLs, cron jobs, and user data were not changed by the failed prerequisite attempt or this code/documentation update.
+
+
+## 10 December 2026 — Node-free Supabase CLI bootstrap added
+
+- Owner reran the audit after the prior npx fallback commit. `git pull --ff-only origin main` and `bash -n ci/audit-live-migration-history-codespaces.sh` completed; the helper then reported that neither a global Supabase CLI nor the `npx`/Node.js pair was available.
+- Updated the helper with a third path: download Supabase's official installer from `raw.githubusercontent.com/supabase/cli/main/install`, syntax-check that installer, and run it with `--install-dir` and `--no-modify-path` into an isolated `/tmp/nexo-supabase-cli.*` directory. The upstream installer downloads the latest stable release and checks its published archive checksum when available. The downloaded CLI is invoked from that temporary directory and removed when the audit exits.
+- The audit still explicitly gates on `migration fetch` and `migration list` both exposing `--remote`, and runs only those two read operations against the configured project ref. No database write, migration repair, replay, push, production DDL or data mutation was added.
+- README and migration audit documentation now describe the Node-free bootstrap. This new helper revision needs a fresh shell syntax check and owner run; the live migration history is still not fetched or compared.
