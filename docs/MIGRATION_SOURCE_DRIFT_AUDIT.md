@@ -117,3 +117,11 @@ This is partial source recovery for the RPC body. It does not identify the origi
 ## Codespaces CLI audit workspace configuration
 
 NEXO does not commit a Supabase local-stack configuration. The read-only migration-history audit therefore creates a minimal `supabase/config.jsonc` inside its isolated `/tmp/nexo-migration-audit.*` workspace. It does not require or copy a repository `supabase/config.toml`. The explicit `migration fetch --remote=ruerfdxpbywfyqtgzopi` and `migration list --remote=ruerfdxpbywfyqtgzopi` arguments continue to select the intended hosted project. No local config is added to the Android repository.
+
+
+## 10 December 2026 — IPv4-compatible Supabase migration audit connection
+
+- The owner's latest Codespaces run passed the CLI bootstrap and temporary config.jsonc setup, then Supabase reported that the Codespaces network does not support IPv6. The read-only fetch could not connect using the project reference's direct database endpoint; no migration SQL was fetched and no database change occurred.
+- Updated ci/audit-live-migration-history-codespaces.sh to accept an optional NEXO_SUPABASE_DB_URL environment variable. When set, the helper requires a PostgreSQL URL on a Supabase pooler host and passes it as the explicit --remote=<url> target for both migration fetch and migration list. Without it, the existing explicit project-ref behavior remains. The connection string is not intentionally printed or committed.
+- For an IPv4-only Codespace, configure NEXO_SUPABASE_DB_URL as a Codespaces secret using the project's Session pooler connection string (not a direct database host). Keep the password private; URL-encode special characters in it. Do not paste the URL into chat or commit it.
+- Next owner verification: pull the commit, run bash -n ci/audit-live-migration-history-codespaces.sh, then run the audit with the secret available in the terminal environment. The workflow remains limited to remote migration fetch/list and local comparison; no repair, push, replay, DDL or data writes.
