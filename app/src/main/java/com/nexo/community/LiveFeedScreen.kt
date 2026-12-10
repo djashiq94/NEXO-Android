@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -157,7 +158,7 @@ fun LiveFeedScreen(
     var loadingMore by remember { mutableStateOf(false) }
     var hasMorePosts by remember { mutableStateOf(true) }
     var feedCursor by remember { mutableStateOf<NexoFeedCursor?>(null) }
-    var feedScope by remember { mutableStateOf("all") }
+    var feedScope by rememberSaveable { mutableStateOf("all") }
     var favoriteMemberIds by remember { mutableStateOf(emptySet<String>()) }
     var showResetFeedDialog by remember { mutableStateOf(false) }
     var feedRequestToken by remember { mutableIntStateOf(0) }
