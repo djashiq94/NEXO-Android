@@ -4230,3 +4230,12 @@ Compose/emulator, isolated live Supabase integration, migration-history reconcil
 - Android Build #2067 / run `48467184844`, job `148882078401`, failed before the first workflow step (empty step list).
 - Compose #319 / run `48467184876`, job `148882077941`, likewise failed before any step (empty step list).
 - No checkout, Python architecture guard, Gradle compile, JVM test or emulator instrumentation ran. The new navigation state source/tests remain pending the next Codespaces build and a working KVM runner.
+## 10 December 2026 — Remaining root-screen browsing preferences
+
+- Changed the Home feed scope selector and Reels feed scope selector to `rememberSaveable`, preserving the user's selected content scope when returning to those root tabs.
+- Groups now preserves whether the user is viewing My groups or Invitations. Alerts preserves the selected category and unread-only filter. Messages preserves the missed-call filter in Call History.
+- Own Profile preserves its selected Posts/Photos/Videos/Reels section. Other-member Profile preserves its selected section, relationship-list type and relationship search query, all keyed by the viewed user ID.
+- Profile Albums preserves the selected album ID per member. Read-back confirms `LaunchedEffect(selectedAlbumId)` calls the existing `refreshItems(id, clearBeforeLoad = true)` so album items are re-fetched under the existing privacy-filtered repository path after restoration; album item objects themselves are not serialized.
+- Volatile loading/paging flags, reaction state, active video playback state, selected media objects and unsent content drafts remain transient rather than being written to saved instance state.
+- Commits: Home feed `a1f435b75690f076410067711a038d957ece2520`; Reels `5367df682e9376c425a63200776ddfc2de8451ec`; Groups `fc4b04bfd03e3aeed26ce44d61618fbf3f1c2e67`; Alerts `e2df9905ea869c9a7a8feab6722ab87dde99d480`; Messages `62759265f9d7eb4f5f062ffd1f42fb1e299f320c`; own Profile `5262103c89c7a46e480679d94b119735f71689d1`; member Profile `d3dab3f80def1492beb5e447ecd96b00ae2cd7f5`; Profile Albums `2da7ee19a317ceb18faef48afeae0b7fc2b69e7d`.
+- This completes the current source-only root browse-state coverage pass. Compose/Activity recreation and physical device acceptance remain open until a working runner/device executes them.
