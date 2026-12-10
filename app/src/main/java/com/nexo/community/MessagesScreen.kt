@@ -923,7 +923,7 @@ fun MessagesScreen(
             "inappropriate_content" to "Inappropriate content",
             "other" to "Other"
         )
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = {
                 if (!isSubmittingRequestReport) reportingRequest = null
             },
@@ -1038,7 +1038,7 @@ fun MessagesScreen(
                     item.call.initiatedBy != currentUserId
                 )
         }
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = { showCallHistory = false },
             title = { Text("Call history") },
             text = {
