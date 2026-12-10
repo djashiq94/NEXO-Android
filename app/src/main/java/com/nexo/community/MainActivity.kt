@@ -1291,25 +1291,24 @@ private fun NexoApp(
                                 )
                         ) {
 
+                            NexoAccountTabContent(
+                                accountId = themeOwnerId,
+                                tab = selected
+                            ) {
                         if (
                             selected == NexoTab.Messages &&
                             selectedMemberUserId == null &&
                             legalDocument == null &&
                             !editingPrivacySettings
                         ) {
-                            NexoAccountTabContent(
-                                accountId = themeOwnerId,
-                                tab = selected
-                            ) {
-                                NexoAdaptiveMessagesLayout(
-                                    useTwoPane = useTwoPaneMessages,
-                                    conversationSelected = selectedConversationId != null,
-                                    paneGap = messagesPaneGap,
-                                    inboxContent = messagesInboxContent,
-                                    conversationContent = selectedChatContent,
-                                    emptySelectionContent = emptyMessagesSelectionContent
-                                )
-                            }
+                            NexoAdaptiveMessagesLayout(
+                                useTwoPane = useTwoPaneMessages,
+                                conversationSelected = selectedConversationId != null,
+                                paneGap = messagesPaneGap,
+                                inboxContent = messagesInboxContent,
+                                conversationContent = selectedChatContent,
+                                emptySelectionContent = emptyMessagesSelectionContent
+                            )
                         } else if (selectedConversationId != null) {
                             selectedChatContent()
                         } else if (editingPrivacySettings) {
@@ -1348,11 +1347,7 @@ private fun NexoApp(
 
                         } else {
 
-                            NexoAccountTabContent(
-                                accountId = themeOwnerId,
-                                tab = selected
-                            ) {
-                                when (selected) {
+                            when (selected) {
 
                                 NexoTab.Home -> {
                                     LiveFeedScreen(
@@ -1603,8 +1598,8 @@ private fun NexoApp(
                                         onRemoveAccount = onRemoveAccount
                                     )
                                 }
-                                }
                             }
+                        }
                         }
                     }
                         }
