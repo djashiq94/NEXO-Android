@@ -4153,3 +4153,24 @@ Compose/emulator, isolated live Supabase integration, migration-history reconcil
 - Unified NexoAccountTabContent around the complete root route switch instead of maintaining a separate host at the adaptive Messages branch and normal tab branch. This ensures Messages and the other destinations share the same account-scoped SaveableStateHolder.
 - Expanded the navigation regression to simulate the Messages-specific content branch, tab switching and account-switch reset. Corrected the test to return to Friends after the synthetic account switch before asserting its initial counter.
 - Follow-up commits: unified route host 42aef0d0a64abb9ccdb6c70c8f2c9adeebf7113b; helper contract dfd98312d363345f543720bf468e5c9810f34c82; expanded Messages/account test 3dba750ff07b16e7e88af45b41e4a6570e26013e; account-switch assertion correction 4ddc3c32af3420f11fd33ea715cea8d966ae1b18.
+
+## 10 December 2026 — Home feed and comment retry-state corrections
+
+### Home feed initial-load state
+
+- The feed's no-posts branch previously displayed its successful empty-feed explanation after an initial network load failed. It now selects one of four explicit states: initial loading, load error, successful empty, or content.
+- Initial load failure uses NexoErrorState with Refresh retry. Existing posts remain visible while a refresh is in progress or when a refresh fails; only a successful no-post result shows the scope-specific empty state.
+- Added NexoFeedContentState and five JVM cases covering initial loading, initial error, successful empty, cached content through refresh/failure, and blank error normalization.
+- Commits: feed resolver f6b7c098bbb14c110d086b1e70223d22a4871f80; unit tests 278ec5d6be42f1ddd1c23e38ccb419063b8cce01; LiveFeedScreen integration 6dc2f800dfdf00206b9f8bbe00e42e7d9a86232e; tested-state wiring bcee9a3f20593a2f33519d0e9e0004b7ec4e2bc1.
+
+### Post comments initial-load retry
+
+- The post Comments dialog's empty initial-load error now uses NexoErrorState with Retry, rather than a passive inline message that required closing/reopening the dialog.
+- Extracted loadInitialComments() so first load and retry share the same cursor reset, loading guard, cancellation propagation and finally-based loading reset. A thrown repository exception is converted to a visible retryable error.
+- Older-comment paging now catches and surfaces thrown exceptions as well as returned failures; the current cursor remains in place so Load older comments can be attempted again.
+- Commits: initial comments retry ded9169a63825f361ef4b503a6f521660797df16; older comment exception handling 11227f46c698b28ac70008f211a8b56976dd5894.
+
+### Verification boundary
+
+- Source read-back confirms the four feed-state branches are wired to the new resolver and the comment dialog uses the retryable error component. The five JVM test methods are committed but have not been executed in this session.
+- These are Android UI/state-handling changes only. No RPC, pagination cursor contract, DB schema, RLS, Storage or production backend behavior changed. Fresh Codespaces build/JVM and Compose verification is pending.
