@@ -1,3 +1,10 @@
+## 10 December 2026 — Supabase migration audit config isolation fix
+
+- Owner's latest Codespaces run successfully bootstrapped the official Supabase CLI 3.5.0, but stopped before any remote command because the audit required `supabase/config.toml`, which is not present in this Android repository.
+- Corrected `ci/audit-live-migration-history-codespaces.sh`: it now checks for the tracked migrations directory and reconciliation CSV, then creates a minimal CLI `config.jsonc` only inside its isolated `/tmp/nexo-migration-audit.*` workspace. It no longer assumes or copies a repository-local Supabase config. The CLI's remote target remains the explicit `--remote=ruerfdxpbywfyqtgzopi`; the temporary local project ID does not select the hosted target.
+- This is a read-only workflow correction. The script still runs only `migration fetch` and `migration list`, compares fetched SQL with tracked sources, and does not run migration repair, push, replay, DDL or data writes.
+- Shell syntax and the fresh remote fetch/list run must be verified by the owner in Codespaces. No production database command ran in the failed attempt; no production state was changed.
+
 # NEXO — Your World. Your People.
 
 - 10 December 2026 — migration SQL source recovery: 14 applied migration files have been restored from the exact one-statement payloads in the live Supabase migration history and byte-for-byte verified. This includes the live-only call-lifecycle migration plus 13 previously mapped sources; it restores accepted-message-request preservation, the missing album-delete RPC, and the original 10,000-character idempotent-send migration followed by its separate 4,000-character contract-fix migration. No recovered SQL was replayed. Current inventory: 114 tracked files, 112 live rows, 112 mappings (36 exact timestamp/name, 76 version drifts), two tracked-only files, zero live-only rows. Migration order still has 12 adjacent descents and 204 pairwise disagreements. See docs/MIGRATION_SOURCE_DRIFT_AUDIT.md; do not repair or replay history yet.
