@@ -4410,3 +4410,11 @@ Material historical content recovered includes both accepted-message-request-pre
 - Breakdown: of 36 migrations whose tracked filename version/name exactly matches the live ledger, 17 are byte-exact and 19 differ. Of 76 filename version/name drifts, 52 are byte-exact and 24 differ. Every live row has one statement; no tracked source was missing.
 - The 43 byte mismatches are not automatically semantic SQL changes. Initial spot-checks include comment-only and final-newline differences as well as substantive source-length/content differences. Review each source diff before restoring or editing any migration. Do not overwrite sources blindly, rename migrations, repair the ledger or replay SQL as part of this audit.
 - Per-migration hashes, byte lengths, filename status and exact-match flags are recorded in `docs/MIGRATION_SQL_BLOB_AUDIT.csv` (commit `a6d59a2c1999632a432b29f0780629e542c578e3`). This operation executed SELECT only; no schema, data, ACL, cron or migration-ledger changes were made.
+
+
+## 10 December 2026 — SQL lexical-token equivalence review completed
+
+- Reviewed all 43 byte-mismatched live/tracked source pairs in batches against their live `statements[1]` payloads. A second lexical comparison strips SQL line/block comments, ignores insignificant whitespace, preserves quoted string values and quoted identifiers, tokenizes operators/punctuation, and applies PostgreSQL's case-folding behavior for unquoted identifiers.
+- Result: **43/43 byte-mismatched pairs have identical SQL token streams**. Together with the 69 byte-exact pairs, all **112/112 applied migrations have token-equivalent tracked SQL sources**. No executable SQL-token discrepancy was detected in the mapped sources.
+- This is a source-integrity check, not a PostgreSQL parser/type-check or a runtime test. It does not authorize replaying any migration. Keep the 43 tracked files unchanged; their raw-byte differences are comments/formatting/whitespace and should not be “recovered” by replacing source text.
+- Content provenance is therefore reconciled at token level. Remaining migration work is filename/version alignment and the four duplicate-prefix groups, while retaining the two tracked-only migrations as pending and preserving the unresolved deployment provenance of `posts_foundation`.
