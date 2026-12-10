@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,8 +52,8 @@ fun ChannelsScreen(
 ) {
     val scope = rememberCoroutineScope()
     var channels by remember { mutableStateOf<List<NexoBroadcastChannel>>(emptyList()) }
-    var search by remember { mutableStateOf("") }
-    var showSubscribed by remember { mutableStateOf(false) }
+    var search by rememberSaveable { mutableStateOf("") }
+    var showSubscribed by rememberSaveable { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var workingChannelId by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
