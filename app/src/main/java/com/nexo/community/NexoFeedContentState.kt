@@ -22,3 +22,13 @@ internal fun resolveNexoFeedContentState(
     !hasPosts -> NexoFeedContentState.EMPTY
     else -> NexoFeedContentState.CONTENT
 }
+
+
+/** True when a scope change should reset the feed's scroll position to the top. */
+internal fun shouldResetNexoFeedScroll(
+    previousScope: String?,
+    requestedScope: String
+): Boolean = previousScope != requestedScope
+
+/** Bounds how many pages a re-entry restoration may fetch before showing available content. */
+internal const val NEXO_FEED_SCROLL_RESTORE_MAX_PAGES = 8
