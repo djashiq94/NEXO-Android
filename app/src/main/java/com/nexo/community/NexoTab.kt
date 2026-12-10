@@ -61,8 +61,9 @@ internal fun rememberNexoSelectedTab(): MutableState<NexoTab> =
 
 /**
  * Retains each root tab's saveable Compose state while another tab is displayed.
- * The account key gives each authenticated user an isolated state holder.
- * Inactive destinations are disposed, not kept running in the background.
+ * The host must wrap the complete root-route switch so every destination uses the
+ * same holder, including the adaptive Messages route.
+ * The account key isolates each user's state; inactive destinations are disposed.
  */
 @Composable
 internal fun NexoAccountTabContent(
