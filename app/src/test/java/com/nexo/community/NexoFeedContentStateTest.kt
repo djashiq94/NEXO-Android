@@ -1,0 +1,74 @@
+package com.nexo.community
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class NexoFeedContentStateTest {
+    @Test
+    fun initialLoadShowsLoadingBeforeAnyPostsAreAvailable() {
+        assertEquals(
+            NexoFeedContentState.INITIAL_LOADING,
+            resolveNexoFeedContentState(
+                isLoading = true,
+                hasPosts = false,
+                errorMessage = null
+            )
+        )
+    }
+
+    @Test
+    fun failedInitialLoadShowsRetryableErrorInsteadOfEmptyFeed() {
+        assertEquals(
+            NexoFeedContentState.LOAD_ERROR,
+            resolveNexoFeedContentState(
+                isLoading = false,
+                hasPosts = false,
+                errorMessage = "Feed could not be loaded."
+            )
+        )
+    }
+
+    @Test
+    fun successfulInitialLoadWithNoPostsShowsTrueEmptyState() {
+        assertEquals(
+            NexoFeedContentState.EMPTY,
+            resolveNexoFeedContentState(
+                isLoading = false,
+                hasPosts = false,
+                errorMessage = null
+            )
+        )
+    }
+
+    @Test
+    fun cachedPostsRemainVisibleWhileRefreshIsLoadingOrFails() {
+        assertEquals(
+            NexoFeedContentState.CONTENT,
+            resolveNexoFeedContentState(
+                isLoading = true,
+                hasPosts = true,
+                errorMessage = null
+            )
+        )
+        assertEquals(
+            NexoFeedContentState.CONTENT,
+            resolveNexoFeedContentState(
+                isLoading = false,
+                hasPosts = true,
+                errorMessage = "Refresh failed."
+            )
+        )
+    }
+
+    @Test
+    fun blankErrorDoesNotTurnASuccessfulEmptyFeedIntoFailure() {
+        assertEquals(
+            NexoFeedContentState.EMPTY,
+            resolveNexoFeedContentState(
+                isLoading = false,
+                hasPosts = false,
+                errorMessage = "   "
+            )
+        )
+    }
+}
