@@ -1,3 +1,10 @@
+## 10 December 2026 — Reproducible 112-row filename-order recheck
+
+- Re-read the current live migration list and reconciliation CSV. All 112 live ledger rows map one-to-one to tracked migration files. The two tracked-only files have no live-ledger sequence position and are excluded from pairwise order calculations.
+- Compared live ledger order to tracked filename order using the 14-digit prefix and then the full filename as a deterministic tie-break for the four shared-prefix groups. Result: **9 adjacent descents and 204 pairwise order disagreements**. The 36 exact filename/version/name matches and 76 filename drifts remain unchanged.
+- The earlier historical note's 12-adjacent-descent figure is not reproduced by this explicit 112-row method; the reason for that three-descent difference is not yet established. The 204 pairwise count is reproduced. Use 9/204 as the current method-defined result and retain the earlier 12 figure only as a historical snapshot until its calculation is traced.
+- The per-row sequence, filename rank, displacement and inversion count are recorded in `docs/MIGRATION_ORDER_AUDIT.csv` (commit `814d5b8ec8cb0a5fc3c2984e0b5152963121916a`). Four duplicate-prefix groups and both tracked-only migrations remain unresolved. No migration file was renamed, replayed or edited; no live ledger or production database state was changed.
+
 ## 10 December 2026 — SQL lexical-token equivalence review completed
 
 - Reviewed all 43 byte-mismatched live/tracked source pairs in batches against their live `statements[1]` payloads. A second lexical comparison strips SQL line/block comments, ignores insignificant whitespace, preserves quoted string values and quoted identifiers, tokenizes operators/punctuation, and applies PostgreSQL's case-folding behavior for unquoted identifiers.
