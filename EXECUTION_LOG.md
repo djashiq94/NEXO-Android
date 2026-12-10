@@ -4191,3 +4191,11 @@ Compose/emulator, isolated live Supabase integration, migration-history reconcil
 - Compose #304 / run `48466068464`, job `148878308443`, likewise completed failure with `steps=null`.
 - These jobs did not check out source, execute the new dialog-source guard, invoke Gradle/JVM tests or start an emulator. They provide no compile or instrumentation result and are recorded as runner-startup failures.
 - The Home feed/comments/Stories/Friends retry-state source and new `NexoFeedContentStateTest` still await a Codespaces build and a working Compose runner.
+
+## 10 December 2026 — Additional conversation and media heading semantics
+
+- Replaced the Chat toolbar's conversation participant/group name with `NexoHeadingText`, retaining the exact `titleMedium` text style and bold weight while exposing it as a TalkBack heading.
+- Replaced the foldable Reels information pane's “NEXO Videos” title with `NexoHeadingText`, preserving its white `titleLarge` style.
+- Replaced the Profile Albums section and selected album title with `NexoHeadingText`, keeping their existing `titleLarge` bold presentation.
+- Commits: Chat `3a841fc8c76c01c5ba5c60c9299cb25cea60305e`; Reels tabletop `f6e2805664841d33039a1c37a9d4eafa1ff68a4c`; Profile Albums `302e3302c6ec3a0f7b1d0e60e7696952b2ab85a8`.
+- These are semantic-only UI changes. Android compilation, Compose regression execution and TalkBack traversal are pending; no backend or navigation contracts changed.
