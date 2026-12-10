@@ -61,6 +61,21 @@ class NexoFeedContentStateTest {
     }
 
     @Test
+    fun firstFeedScopeStartsAtTheTop() {
+        assertEquals(true, shouldResetNexoFeedScroll(previousScope = null, requestedScope = "all"))
+    }
+
+    @Test
+    fun changingFeedScopeResetsScrollPosition() {
+        assertEquals(true, shouldResetNexoFeedScroll(previousScope = "all", requestedScope = "friends"))
+    }
+
+    @Test
+    fun returningToTheSameFeedScopeRestoresSavedScrollPosition() {
+        assertEquals(false, shouldResetNexoFeedScroll(previousScope = "friends", requestedScope = "friends"))
+    }
+
+    @Test
     fun blankErrorDoesNotTurnASuccessfulEmptyFeedIntoFailure() {
         assertEquals(
             NexoFeedContentState.EMPTY,
