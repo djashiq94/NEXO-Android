@@ -21,8 +21,20 @@ elif command -v npx >/dev/null 2>&1 && command -v node >/dev/null 2>&1; then
   [[ "$NODE_MAJOR" -ge 20 ]] || fail "Supabase CLI via npx requires Node.js 20 or later; detected major version $NODE_MAJOR."
   SUPABASE_CMD=(npx --yes --package supabase@latest supabase)
   echo "Supabase CLI is not installed globally; using the npm-cache CLI via npx (Node.js $NODE_MAJOR)."
+elif command -v curl >/dev/null 2>&1; then
+  # Codespaces images may omit both Supabase CLI and Node.js. Use Supabase's
+  # official checksum-verifying installer, isolated under /tmp.
+  BOOTSTRAP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/nexo-supabase-cli.XXXXXX")"
+  trap 'rm -rf "$BOOTSTRAP_DIR"' EXIT
+  INSTALLER="$BOOTSTRAP_DIR/install-supabase-cli.sh"
+  echo "Supabase CLI and Node.js are unavailable; bootstrapping the official Linux CLI into a temporary directory."
+  curl -fsSL https://raw.githubusercontent.com/supabase/cli/main/install -o "$INSTALLER" || fail "Could not download the official Supabase CLI installer."
+  bash -n "$INSTALLER" || fail "Downloaded Supabase CLI installer failed its shell syntax check."
+  bash "$INSTALLER" --install-dir "$BOOTSTRAP_DIR/bin" --no-modify-path
+  [[ -x "$BOOTSTRAP_DIR/bin/supabase" ]] || fail "The official installer did not produce a Supabase CLI executable."
+  SUPABASE_CMD=("$BOOTSTRAP_DIR/bin/supabase")
 else
-  fail "Supabase CLI is unavailable. Install it, or provide npx with Node.js 20 or later."
+  fail "Supabase CLI is unavailable and curl is not installed; cannot bootstrap the official CLI."
 fi
 
 command -v python3 >/dev/null 2>&1 || fail "python3 is required."
