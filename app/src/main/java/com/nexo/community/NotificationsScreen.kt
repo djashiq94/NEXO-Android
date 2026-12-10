@@ -38,9 +38,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -131,6 +133,17 @@ fun NotificationsScreen(
     var realtimeMessage by remember { mutableStateOf<String?>(null) }
     var hasMore by remember { mutableStateOf(true) }
     var pageOffset by remember { mutableStateOf(0) }
+    var lastLoadedNotificationFilterKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var savedNotificationAnchorId by rememberSaveable { mutableStateOf<String?>(null) }
+    var savedNotificationFirstVisibleIndex by rememberSaveable { mutableIntStateOf(0) }
+    var savedNotificationScrollOffset by rememberSaveable { mutableIntStateOf(0) }
+    val notificationFilterKey = "${userId.orEmpty()}|${selectedCategory.orEmpty()}|${unreadOnly}"
+    var isRestoringNotificationPosition by remember {
+        mutableStateOf(
+            lastLoadedNotificationFilterKey == notificationFilterKey &&
+                (savedNotificationAnchorId != null || savedNotificationFirstVisibleIndex > 0)
+        )
+    }
     val pageSize = 30
 
     suspend fun refreshUnreadCount() {
@@ -168,8 +181,25 @@ fun NotificationsScreen(
     }
 
     LaunchedEffect(userId, selectedCategory, unreadOnly) {
-        notifications = emptyList()
-        loadFirstPage()
+        val preservePosition = lastLoadedNotificationFilterKey == notificationFilterKey
+        reloadNotifications(preservePosition = preservePosition)
+    }
+
+    LaunchedEffect(listState, notificationFilterKey) {
+        snapshotFlow {
+            val index = listState.firstVisibleItemIndex
+            Triple(
+                index,
+                listState.firstVisibleItemScrollOffset,
+                notifications.getOrNull(index)?.id
+            )
+        }.collect { (index, offset, anchorId) ->
+            if (!isRestoringNotificationPosition && (!isLoading || notifications.isNotEmpty())) {
+                savedNotificationAnchorId = anchorId
+                savedNotificationFirstVisibleIndex = index
+                savedNotificationScrollOffset = offset
+            }
+        }
     }
 
     // The feed RPC returns actor photo paths only where the viewer can see
@@ -209,7 +239,7 @@ fun NotificationsScreen(
         val collector = launch {
             changes.collect {
                 NexoDiagnostics.record("notification_realtime_change_received", "table=member_notifications")
-                loadFirstPage()
+                reloadNotifications(preservePosition = lastLoadedNotificationFilterKey == notificationFilterKey)
             }
         }
         try {
@@ -219,7 +249,7 @@ fun NotificationsScreen(
             realtimeMessage = null
             while (true) {
                 delay(45_000)
-                loadFirstPage()
+                reloadNotifications(preservePosition = lastLoadedNotificationFilterKey == notificationFilterKey)
             }
         } catch (e: CancellationException) {
             throw e
@@ -229,7 +259,7 @@ fun NotificationsScreen(
             realtimeMessage = "Live updates are reconnecting. The inbox will refresh periodically."
             while (true) {
                 delay(45_000)
-                loadFirstPage()
+                reloadNotifications(preservePosition = lastLoadedNotificationFilterKey == notificationFilterKey)
             }
         } finally {
             collector.cancel()
@@ -290,33 +320,100 @@ fun NotificationsScreen(
         }
     }
 
-    fun loadMore() {
-        if (isLoadingMore || !hasMore) return
-        scope.launch {
-            isLoadingMore = true
-            loadMoreError = null
-            try {
-                val result = loadNotificationsPage(
-                    selectedCategory,
-                    pageSize,
-                    pageOffset,
-                    unreadOnly
-                )
-                if (result.success) {
-                    val page = result.data.orEmpty()
-                    notifications = notifications + page
-                    pageOffset += page.size
-                    hasMore = page.size == pageSize
-                } else {
-                    loadMoreError = result.error ?: "More notifications could not be loaded."
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                loadMoreError = "More notifications could not be loaded. Please try again."
-            } finally {
-                isLoadingMore = false
+    suspend fun appendNotificationPage(): Boolean {
+        if (isLoading || isLoadingMore || !hasMore) return false
+        isLoadingMore = true
+        loadMoreError = null
+        try {
+            val result = loadNotificationsPage(
+                selectedCategory,
+                pageSize,
+                pageOffset,
+                unreadOnly
+            )
+            if (result.success) {
+                val page = result.data.orEmpty()
+                notifications = notifications + page
+                pageOffset += page.size
+                hasMore = page.size == pageSize
+                return page.isNotEmpty()
             }
+            loadMoreError = result.error?.takeIf { it.isNotBlank() }
+                ?: "More notifications could not be loaded. Please try again."
+            return false
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            loadMoreError = "More notifications could not be loaded. Please try again."
+            return false
+        } finally {
+            isLoadingMore = false
+        }
+    }
+
+    fun loadMore() {
+        if (isLoading || isLoadingMore || !hasMore) return
+        scope.launch { appendNotificationPage() }
+    }
+
+    suspend fun restoreNotificationPosition(
+        anchorId: String?,
+        fallbackIndex: Int,
+        scrollOffset: Int
+    ) {
+        var restorePages = 0
+        fun anchorIsAvailable(): Boolean =
+            if (anchorId != null) notifications.any { it.id == anchorId }
+            else notifications.size > fallbackIndex
+
+        while (
+            !anchorIsAvailable() &&
+            hasMore &&
+            errorMessage == null &&
+            loadMoreError == null &&
+            restorePages < NEXO_NOTIFICATION_SCROLL_RESTORE_MAX_PAGES
+        ) {
+            val previousSize = notifications.size
+            val loaded = appendNotificationPage()
+            restorePages += 1
+            if (!loaded || notifications.size <= previousSize) break
+        }
+
+        val targetIndex = resolveNexoNotificationScrollIndex(
+            notificationIds = notifications.map(NexoNotificationItem::id),
+            anchorId = anchorId,
+            fallbackIndex = fallbackIndex
+        )
+        if (targetIndex != null) listState.scrollToItem(targetIndex, scrollOffset)
+    }
+
+    suspend fun reloadNotifications(preservePosition: Boolean) {
+        val anchorId = if (preservePosition) savedNotificationAnchorId else null
+        val fallbackIndex = if (preservePosition) savedNotificationFirstVisibleIndex else 0
+        val scrollOffset = if (preservePosition) savedNotificationScrollOffset else 0
+        isRestoringNotificationPosition = preservePosition &&
+            (anchorId != null || fallbackIndex > 0)
+
+        if (!preservePosition) {
+            savedNotificationAnchorId = null
+            savedNotificationFirstVisibleIndex = 0
+            savedNotificationScrollOffset = 0
+            listState.scrollToItem(0)
+            notifications = emptyList()
+        }
+        lastLoadedNotificationFilterKey = notificationFilterKey
+
+        try {
+            loadFirstPage()
+            if (
+                preservePosition &&
+                errorMessage == null &&
+                (anchorId != null || fallbackIndex > 0)
+            ) {
+                restoreNotificationPosition(anchorId, fallbackIndex, scrollOffset)
+            }
+        } finally {
+            isRestoringNotificationPosition = false
         }
     }
 
