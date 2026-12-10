@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -71,7 +72,7 @@ fun DiscoverScreen(
     val searchFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
 
-    var searchText by remember { mutableStateOf("") }
+    var searchText by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(focusSearchInitially) {
         if (focusSearchInitially) {
@@ -89,7 +90,7 @@ fun DiscoverScreen(
     var activeSearchQuery by remember { mutableStateOf("") }
     var offset by remember { mutableStateOf(0) }
     var hasMore by remember { mutableStateOf(false) }
-    var searchCategory by remember { mutableStateOf("people") }
+    var searchCategory by rememberSaveable { mutableStateOf("people") }
     var isLoadingChannels by remember { mutableStateOf(false) }
     var isLoadingMoreChannels by remember { mutableStateOf(false) }
     var hasSearchedChannels by remember { mutableStateOf(false) }
