@@ -159,6 +159,12 @@ fun LiveFeedScreen(
     var hasMorePosts by remember { mutableStateOf(true) }
     var feedCursor by remember { mutableStateOf<NexoFeedCursor?>(null) }
     var feedScope by rememberSaveable { mutableStateOf("all") }
+    var lastRequestedFeedScope by rememberSaveable { mutableStateOf<String?>(null) }
+    var savedFeedFirstVisibleIndex by rememberSaveable { mutableIntStateOf(0) }
+    var savedFeedScrollOffset by rememberSaveable { mutableIntStateOf(0) }
+    var isRestoringFeedPosition by remember {
+        mutableStateOf(lastRequestedFeedScope == feedScope && savedFeedFirstVisibleIndex > 0)
+    }
     var favoriteMemberIds by remember { mutableStateOf(emptySet<String>()) }
     var showResetFeedDialog by remember { mutableStateOf(false) }
     var feedRequestToken by remember { mutableIntStateOf(0) }
@@ -259,9 +265,51 @@ fun LiveFeedScreen(
         scope.launch { loadFeedPage(refresh = false) }
     }
 
+    LaunchedEffect(listState) {
+        snapshotFlow {
+            listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+        }.collect { (index, offset) ->
+            if (!isRestoringFeedPosition && (!loading || posts.isNotEmpty())) {
+                savedFeedFirstVisibleIndex = index
+                savedFeedScrollOffset = offset
+            }
+        }
+    }
+
     LaunchedEffect(feedScope) {
-        listState.scrollToItem(0)
-        loadFeedPage(refresh = true)
+        val resetScroll = shouldResetNexoFeedScroll(lastRequestedFeedScope, feedScope)
+        val restoreIndex = if (resetScroll) 0 else savedFeedFirstVisibleIndex
+        val restoreOffset = if (resetScroll) 0 else savedFeedScrollOffset
+        isRestoringFeedPosition = !resetScroll && restoreIndex > 0
+        if (resetScroll) {
+            savedFeedFirstVisibleIndex = 0
+            savedFeedScrollOffset = 0
+            listState.scrollToItem(0)
+        }
+        lastRequestedFeedScope = feedScope
+
+        try {
+            loadFeedPage(refresh = true)
+            if (isRestoringFeedPosition) {
+                var restorePages = 0
+                while (
+                    posts.size <= restoreIndex &&
+                    hasMorePosts &&
+                    error == null &&
+                    restorePages < NEXO_FEED_SCROLL_RESTORE_MAX_PAGES
+                ) {
+                    val previousSize = posts.size
+                    loadFeedPage(refresh = false)
+                    restorePages += 1
+                    if (posts.size <= previousSize) break
+                }
+                if (posts.isNotEmpty()) {
+                    listState.scrollToItem(restoreIndex, restoreOffset)
+                }
+            }
+        } finally {
+            isRestoringFeedPosition = false
+        }
     }
 
     suspend fun loadHomeStories() {
