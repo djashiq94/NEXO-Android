@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -96,7 +97,7 @@ fun GroupsScreen(
     var actionError by remember { mutableStateOf<String?>(null) }
     var createError by remember { mutableStateOf<String?>(null) }
     var showInvitations by remember { mutableStateOf(false) }
-    var groupSearchText by remember { mutableStateOf("") }
+    var groupSearchText by rememberSaveable { mutableStateOf("") }
     var createDialog by remember { mutableStateOf(false) }
     var leaveTarget by remember { mutableStateOf<NexoGroupSummary?>(null) }
     var manageTarget by remember { mutableStateOf<NexoGroupSummary?>(null) }
