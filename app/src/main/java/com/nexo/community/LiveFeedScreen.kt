@@ -633,7 +633,12 @@ fun LiveFeedScreen(
             }
         }
 
-        if (loading && posts.isEmpty()) {
+        val feedContentState = resolveNexoFeedContentState(
+            isLoading = loading,
+            hasPosts = posts.isNotEmpty(),
+            errorMessage = error
+        )
+        if (feedContentState == NexoFeedContentState.INITIAL_LOADING) {
             item {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -646,7 +651,7 @@ fun LiveFeedScreen(
                     }
                 }
             }
-        } else if (error != null && posts.isEmpty()) {
+        } else if (feedContentState == NexoFeedContentState.LOAD_ERROR) {
             item {
                 NexoErrorState(
                     message = error.orEmpty(),
@@ -654,7 +659,7 @@ fun LiveFeedScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-        } else if (posts.isEmpty()) {
+        } else if (feedContentState == NexoFeedContentState.EMPTY) {
             item {
                 NexoSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
