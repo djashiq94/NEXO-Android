@@ -181,11 +181,6 @@ fun NotificationsScreen(
         }
     }
 
-    LaunchedEffect(userId, selectedCategory, unreadOnly) {
-        val preservePosition = lastLoadedNotificationFilterKey == notificationFilterKey
-        reloadNotifications(preservePosition = preservePosition)
-    }
-
     LaunchedEffect(listState, notificationFilterKey) {
         snapshotFlow {
             val index = listState.firstVisibleItemIndex
@@ -222,58 +217,6 @@ fun NotificationsScreen(
             }
         }
         actorPhotoUrls = signed
-    }
-
-    // Realtime inserts/updates keep the inbox and unread counter current.
-    // A 45-second reconciliation also recovers from missed WebSocket events.
-    LaunchedEffect(userId, selectedCategory, enableRealtime) {
-        if (!enableRealtime || userId.isNullOrBlank()) return@LaunchedEffect
-        val realtimeTraceId = NexoDiagnostics.beginAction("Notifications", "Subscribe inbox realtime")
-        NexoDiagnostics.expect(realtimeTraceId, "notification_realtime_subscribed", 15000L)
-        val channel = NexoSupabase.client.channel("nexo:notifications:$userId")
-        val changes = channel.postgresChangeFlow<PostgresAction>(
-            schema = "public"
-        ) {
-            table = "member_notifications"
-            filter("recipient_id", FilterOperator.EQ, userId)
-        }
-        val collector = launch {
-            changes.collect {
-                NexoDiagnostics.record("notification_realtime_change_received", "table=member_notifications")
-                reloadNotifications(preservePosition = lastLoadedNotificationFilterKey == notificationFilterKey)
-            }
-        }
-        try {
-            channel.subscribe(blockUntilSubscribed = true)
-            NexoDiagnostics.received(realtimeTraceId, "notification_realtime_subscribed", "subscription=active")
-            NexoDiagnostics.actionResult(realtimeTraceId, "subscribed")
-            realtimeMessage = null
-            while (true) {
-                delay(45_000)
-                reloadNotifications(preservePosition = lastLoadedNotificationFilterKey == notificationFilterKey)
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            NexoDiagnostics.actionResult(realtimeTraceId, "subscription_failed", "fallback_poll_ms=45000")
-            NexoDiagnostics.record("notification_realtime_subscription_failed", "Inbox updates will use periodic refresh.", e)
-            realtimeMessage = "Live updates are reconnecting. The inbox will refresh periodically."
-            while (true) {
-                delay(45_000)
-                reloadNotifications(preservePosition = lastLoadedNotificationFilterKey == notificationFilterKey)
-            }
-        } finally {
-            collector.cancel()
-            withContext(NonCancellable) {
-                try {
-                    NexoSupabase.client.realtime.removeChannel(channel)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    // The channel is best-effort cleanup; it must not hide screen cancellation.
-                }
-            }
-        }
     }
 
     fun markAllRead() {
@@ -418,6 +361,63 @@ fun NotificationsScreen(
         } finally {
             isRestoringNotificationPosition = false
             isReloadingNotifications = false
+        }
+    }
+
+    LaunchedEffect(userId, selectedCategory, unreadOnly) {
+        val preservePosition = lastLoadedNotificationFilterKey == notificationFilterKey
+        reloadNotifications(preservePosition = preservePosition)
+    }
+
+    // Realtime inserts/updates keep the inbox and unread counter current.
+    // A 45-second reconciliation also recovers from missed WebSocket events.
+    LaunchedEffect(userId, selectedCategory, enableRealtime) {
+        if (!enableRealtime || userId.isNullOrBlank()) return@LaunchedEffect
+        val realtimeTraceId = NexoDiagnostics.beginAction("Notifications", "Subscribe inbox realtime")
+        NexoDiagnostics.expect(realtimeTraceId, "notification_realtime_subscribed", 15000L)
+        val channel = NexoSupabase.client.channel("nexo:notifications:$userId")
+        val changes = channel.postgresChangeFlow<PostgresAction>(
+            schema = "public"
+        ) {
+            table = "member_notifications"
+            filter("recipient_id", FilterOperator.EQ, userId)
+        }
+        val collector = launch {
+            changes.collect {
+                NexoDiagnostics.record("notification_realtime_change_received", "table=member_notifications")
+                reloadNotifications(preservePosition = lastLoadedNotificationFilterKey == notificationFilterKey)
+            }
+        }
+        try {
+            channel.subscribe(blockUntilSubscribed = true)
+            NexoDiagnostics.received(realtimeTraceId, "notification_realtime_subscribed", "subscription=active")
+            NexoDiagnostics.actionResult(realtimeTraceId, "subscribed")
+            realtimeMessage = null
+            while (true) {
+                delay(45_000)
+                reloadNotifications(preservePosition = lastLoadedNotificationFilterKey == notificationFilterKey)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            NexoDiagnostics.actionResult(realtimeTraceId, "subscription_failed", "fallback_poll_ms=45000")
+            NexoDiagnostics.record("notification_realtime_subscription_failed", "Inbox updates will use periodic refresh.", e)
+            realtimeMessage = "Live updates are reconnecting. The inbox will refresh periodically."
+            while (true) {
+                delay(45_000)
+                reloadNotifications(preservePosition = lastLoadedNotificationFilterKey == notificationFilterKey)
+            }
+        } finally {
+            collector.cancel()
+            withContext(NonCancellable) {
+                try {
+                    NexoSupabase.client.realtime.removeChannel(channel)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // The channel is best-effort cleanup; it must not hide screen cancellation.
+                }
+            }
         }
     }
 
