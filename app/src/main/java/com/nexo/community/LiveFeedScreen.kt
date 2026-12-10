@@ -1174,6 +1174,36 @@ fun LivePostCard(
         }
     }
 
+    suspend fun loadInitialComments() {
+        if (commentsLoading) return
+
+        commentsLoading = true
+        commentsError = null
+        commentNextCursorCreatedAt = null
+        commentNextCursorId = null
+        commentHasMore = false
+        try {
+            val result = PostsRepository.loadCommentPage(post.postId, limit = 20)
+            if (result.isSuccess) {
+                val page = result.getOrThrow()
+                comments = page.comments
+                commentHasMore = page.hasMore
+                commentNextCursorCreatedAt = page.nextCursorCreatedAt
+                commentNextCursorId = page.nextCursorCommentId
+            } else {
+                commentsError = result.exceptionOrNull()?.message
+                    ?: "Comments could not be loaded. Please try again."
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (exception: Exception) {
+            commentsError = exception.message?.takeIf { it.isNotBlank() }
+                ?: "Comments could not be loaded. Please try again."
+        } finally {
+            commentsLoading = false
+        }
+    }
+
     fun loadMoreComments() {
         val createdAt = commentNextCursorCreatedAt ?: return
         val commentId = commentNextCursorId ?: return
@@ -1203,25 +1233,8 @@ fun LivePostCard(
         }
     }
 
-    LaunchedEffect(commentDialog) {
-        if (commentDialog) {
-            commentsLoading = true
-            commentsError = null
-            commentNextCursorCreatedAt = null
-            commentNextCursorId = null
-            commentHasMore = false
-            val result = PostsRepository.loadCommentPage(post.postId, limit = 20)
-            if (result.isSuccess) {
-                val page = result.getOrThrow()
-                comments = page.comments
-                commentHasMore = page.hasMore
-                commentNextCursorCreatedAt = page.nextCursorCreatedAt
-                commentNextCursorId = page.nextCursorCommentId
-            } else {
-                commentsError = result.exceptionOrNull()?.message ?: "Comments could not be loaded."
-            }
-            commentsLoading = false
-        }
+    LaunchedEffect(commentDialog, post.postId) {
+        if (commentDialog) loadInitialComments()
     }
 
     NexoSurfaceCard(
@@ -1975,8 +1988,9 @@ fun LivePostCard(
                             message = "Loading comments…",
                             modifier = Modifier.fillMaxWidth()
                         )
-                        commentsError != null && comments.isEmpty() -> NexoInlineError(
-                            commentsError.orEmpty(),
+                        commentsError != null && comments.isEmpty() -> NexoErrorState(
+                            message = commentsError.orEmpty(),
+                            onRetry = { scope.launch { loadInitialComments() } },
                             modifier = Modifier.fillMaxWidth()
                         )
                         comments.isEmpty() -> Text("No comments yet. Start the conversation.")
