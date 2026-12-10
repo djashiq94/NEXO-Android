@@ -503,3 +503,6 @@ Android Build #2052 / run `48466068481` (job `148878307823`) and Compose #304 / 
 ## 10 December 2026 — Additional TalkBack heading updates
 
 Added shared heading semantics to the Chat conversation title, the foldable Reels information-pane title, and Profile Albums section/detail titles without changing their visual typography. Commits: `3a841fc8c76c01c5ba5c60c9299cb25cea60305e`, `f6e2805664841d33039a1c37a9d4eafa1ff68a4c`, `302e3302c6ec3a0f7b1d0e60e7696952b2ab85a8`. These changes postdate the last owner-confirmed APK build and need current-main compilation plus TalkBack/device verification.
+## 10 December 2026 — Empty load-error message hardening
+
+Returned Home feed, Friends, and post-comment failures now normalize null/blank messages to visible retry guidance. This protects the new distinction between a genuine empty feed and an initial load failure. Source commit: `47013384f02f451202616748f6f03a0b28bb18ed`. It has not yet been covered by the owner's next Codespaces build.
