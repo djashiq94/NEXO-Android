@@ -338,8 +338,8 @@ class FriendGroupPushMigrationTests(unittest.TestCase):
 
         source = ANDROID_MAIN_ACTIVITY_PATH.read_text(encoding="utf-8")
         on_new_intent = re.search(
-            r"override\\s+fun\\s+onNewIntent\\(intent:\\s*Intent\\)\\s*"
-            r"\\{(?P<body>.*?)\\n\\s*\\}",
+            r"override\s+fun\s+onNewIntent\(intent:\s*Intent\)\s*"
+            r"\{(?P<body>.*?)\n\s*\}",
             source,
             re.DOTALL,
         )
