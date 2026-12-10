@@ -24,6 +24,12 @@ ANDROID_PUSH_SERVICE_PATH = (
 ANDROID_ROUTING_TEST_PATH = (
     REPO_ROOT / "app" / "src" / "test" / "java" / "com" / "nexo" / "community" / "NexoPushRoutingTest.kt"
 )
+ANDROID_MAIN_ACTIVITY_PATH = (
+    REPO_ROOT / "app" / "src" / "main" / "java" / "com" / "nexo" / "community" / "MainActivity.kt"
+)
+ANDROID_GROUPS_SCREEN_PATH = (
+    REPO_ROOT / "app" / "src" / "main" / "java" / "com" / "nexo" / "community" / "GroupsScreen.kt"
+)
 
 
 def extract_handler(name: str) -> tuple[str, str]:
@@ -264,6 +270,27 @@ class FriendGroupPushMigrationTests(unittest.TestCase):
         self.assertIn("fun acceptedfriendrequestopensacceptingmemberprofile()", tests)
         self.assertIn('eventtype = "friend_request_accepted"', tests)
         self.assertIn('"profile" -> return nexopushdestination.profile(id)', routing)
+
+
+    def test_main_activity_routes_group_invitation_into_groups_tab(self):
+        main_activity = ANDROID_MAIN_ACTIVITY_PATH.read_text(encoding="utf-8").lower()
+        self.assertIn("nexopushdestination.groupinvitations -> {", main_activity)
+        self.assertIn("opengroupinvitationsfromnotification = true", main_activity)
+        self.assertIn("selected = nexotab.groups", main_activity)
+        self.assertIn(
+            "openinvitationsinitially = opengroupinvitationsfromnotification",
+            main_activity,
+        )
+        self.assertIn(
+            "oninitialinvitationsshown = { opengroupinvitationsfromnotification = false }",
+            main_activity,
+        )
+
+    def test_groups_screen_opens_invitation_view_from_notification_flag(self):
+        groups_screen = ANDROID_GROUPS_SCREEN_PATH.read_text(encoding="utf-8").lower()
+        self.assertIn("launchedeffect(openinvitationsinitially)", groups_screen)
+        self.assertIn("showinvitations = true", groups_screen)
+        self.assertIn("oninitialinvitationsshown()", groups_screen)
 
 
 if __name__ == "__main__":
