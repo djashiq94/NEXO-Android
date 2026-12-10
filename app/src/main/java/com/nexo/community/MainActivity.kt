@@ -344,7 +344,7 @@ private fun NexoApp(
     }
 
     startupAppUpdate?.let { update ->
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = { startupAppUpdate = null },
             title = { Text("NEXO update available") },
             text = {
