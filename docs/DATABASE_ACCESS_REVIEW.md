@@ -188,3 +188,10 @@ The updated repository snapshot is **114 tracked SQL files / 112 live migration 
 
 The connected account still exposes no non-production project or branch. SQL security invariants and destructive/two-account integration tests remain disabled until an isolated environment is provisioned through an approved path. No production database, cron, Auth, Storage or Edge Function change was made.
 
+## 10 December 2026 — Migration source fidelity recovery
+
+The live migration-history table exposes one SQL statement for each of its 112 rows. Fourteen mapped tracked migration files, including the previously live-only call-lifecycle source, have been restored from exact statements[1] payloads and byte-for-byte verified. This is source recovery only: no DDL, ACL, cron, migration-ledger, Auth/Storage or user-data change was performed.
+
+The restored sources include the missing conversation-album delete RPC, the applied accepted-message-request behavior, and the historical idempotent-send sequence (initial 10,000-character migration followed by the separate 4,000-character contract-fix migration). See docs/MIGRATION_SOURCE_DRIFT_AUDIT.md.
+
+Migration history remains unreconciled: 114 tracked SQL files / 112 live rows, 76 timestamp/name drifts, two tracked-only migrations, four duplicate-prefix groups, 12 adjacent descents and 204 pairwise order disagreements. No non-production project or development branch is exposed by the connected Supabase account, so destructive and two-account integration tests remain disabled.

@@ -175,3 +175,12 @@ Updated inventory after restoration:
 
 The source restoration and report updates are repository-only. No live schema object, function, grant, cron schedule, migration-ledger row or user data was changed. Migration replay, migration repair, forward DDL, and destructive tests remain blocked until the remaining history/order questions are resolved and an isolated non-production environment is available.
 
+## 10 December 2026 — Applied SQL source recovery (14 byte-exact files)
+
+The live migration-history inventory contains 112 rows, each with exactly one stored SQL statement and no non-empty rollback array. Fourteen mapped historical source files have been restored from the statement payloads and verified byte-for-byte against the corresponding statements[1] value. The complete file/version list is in docs/MIGRATION_SOURCE_DRIFT_AUDIT.md.
+
+This restores the original call-lifecycle cron statement, accepted-message-request preservation, the conversation-album delete RPC, and the original 10,000-character idempotent text-send migration. The later 4,000-character contract-fix migration remains unchanged.
+
+Inventory figures remain 114 tracked files, 112 live rows, 112 mappings, 36 exact timestamp/name matches, 76 version/name drifts, two tracked-only files, zero live-only rows, 109 distinct filename prefixes, 12 adjacent order descents and 204 pairwise disagreements. Source recovery does not reconcile migration timestamp/order drift or decide whether either tracked-only file is safe to apply.
+
+The connected account exposes only production NEXO and no development branches. No SQL was replayed, no migration ledger row was repaired, no forward DDL run, and no production object or user data changed. Continue with the documented Supabase CLI migration-fetch workflow from Codespaces, then complete a full order review and isolated replay only after a non-production target is available.

@@ -4306,3 +4306,28 @@ Compose/emulator, isolated live Supabase integration, migration-history reconcil
 - The connected Supabase account currently exposes only the production NEXO project and no development branches. No disposable non-production project/accounts are available, so live SQL/security/social tests remain disabled. Do not create paid infrastructure or use production for destructive tests.
 - No production object, grant, cron job, migration history row, Edge Function, Storage policy or user data was changed. The remaining migration-order and isolated-test gates stay open; no Milestone 0 or Milestone 1 completion is claimed.
 
+## 10 December 2026 — Applied migration SQL source recovery
+
+### Live history inspection
+- Confirmed the migration ledger stores one SQL statement per row: 112 rows, each with statement cardinality 1; zero empty statements and zero non-empty rollback arrays.
+- All retrieved statements were treated as historical data. No SQL was executed from the ledger.
+
+### Fourteen exact source recoveries
+- The live-only call-lifecycle source was restored in commit 2e550809e1d84c78f4e65d8bbfd31fd062152d8a.
+- Ten mapped SQL sources were restored from exact ledger statements in commit 1cfb84b4a501f260f974104922d1c91adeaaf67d.
+- Three further mapped sources were restored in commit 3babbcb2d5e646326e8fc02fe0d831b2103f64b1.
+- GitHub readback compared all 14 source files byte-for-byte with their corresponding live statements[1] values; all 14 matched exactly.
+
+Material historical content recovered includes both accepted-message-request-preservation branches, the missing nexo_albums_delete(uuid) RPC and ACL, and the original 10,000-character idempotent-send migration followed by the later 4,000-character contract-fix migration. The full list is in docs/MIGRATION_SOURCE_DRIFT_AUDIT.md.
+
+### Inventory and remaining gates
+- Current inventory: 114 tracked SQL files / 112 live records; 112 mapped; 36 exact timestamp/name matches; 76 version drifts; two tracked-only files; zero live-only rows.
+- Fourteen source files now exactly match their applied statements. The 76 timestamp drifts, four duplicate prefix groups, 12 adjacent order descents and 204 pairwise order disagreements remain open.
+- The two tracked-only migrations are posts_foundation and nexo_friend_request_group_invitation_push; neither was replayed or marked applied.
+- The connected account still exposes only production NEXO and no development branches; no isolated replay target is available.
+- No production DDL, schema object, ACL, cron schedule, ledger row, Edge Function, Storage policy or user data was changed.
+- Android Build #2090 / run 48484960328 (job 148941444152) failed before the first runner step (steps=[]); no source checks or build tasks ran. Fresh current-main validation and Supabase CLI migration-fetch reconciliation remain pending.
+- Next: inspect supabase migration fetch --help in Codespaces; use the current CLI's documented fetch command and verify the full source/order comparison before any replay. Do not use migration repair, db push, bulk renaming or direct production DDL to force alignment.
+
+- Hosted verification attempt after the migration-source recovery commits (10 December 2026): Android Build #2090 / run 48484960328, job 148941444152, completed failure with steps=[]. The job did not check out source or run any filename guard, Python test, Gradle compile, JVM suite or APK task. This is a pre-step runner failure, not a source/build failure. Fresh Codespaces validation of current main remains pending.
+
