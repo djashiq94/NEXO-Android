@@ -137,11 +137,8 @@ begin
     else 'comment_mention:'||new.id::text||':'||v_recipient_id::text end;
   if exists(select 1 from public.member_notifications n where n.recipient_id=v_recipient_id
     and n.group_key=v_group_key and n.read_at is null and n.deleted_at is null) then continue; end if;
-  if tg_table_name='posts' then
-   v_title:='You were mentioned'; v_body:='mentioned you in a post.';
-  else
-   v_title:='You were mentioned'; v_body:='mentioned you in a comment.';
-  end if;
+  v_title:='You were mentioned';
+  v_body:=case when tg_table_name='posts' then 'mentioned you in a post.' else 'mentioned you in a comment.' end;
   v_notification_id:=public.nexo_notifications_record(
    v_recipient_id,v_actor_id,'mention','social',1::smallint,v_title,v_body,'post',v_post_id,v_group_key
   );
@@ -176,7 +173,6 @@ as $function$
 declare
  v_owner_id uuid;
  v_story_expires timestamptz;
- v_notification_id uuid;
 begin
  select s.user_id,s.expires_at into v_owner_id,v_story_expires
  from public.stories s
@@ -186,7 +182,7 @@ begin
  if exists(select 1 from public.user_blocks b where
   (b.blocker_id=v_owner_id and b.blocked_id=new.viewer_id)
   or (b.blocker_id=new.viewer_id and b.blocked_id=v_owner_id)) then return new; end if;
- v_notification_id:=public.nexo_notifications_record(
+ perform public.nexo_notifications_record(
   v_owner_id,new.viewer_id,'story_view','social',0::smallint,
   'Story views','viewed your story.','profile',v_owner_id,'story_view:'||new.story_id::text
  );

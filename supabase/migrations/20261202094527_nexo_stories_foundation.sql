@@ -1,5 +1,5 @@
--- Private 24-hour NEXO Stories foundation.
--- All table access is through authenticated, audience-aware RPCs.
+-- NEXO 24-hour Stories. Media remains private and is accessible only to
+-- authenticated viewers who pass the story audience and block checks.
 
 create table if not exists public.stories (
   id uuid primary key default gen_random_uuid(),
@@ -15,8 +15,10 @@ create table if not exists public.stories (
   constraint stories_caption_length check (char_length(caption) <= 1000),
   constraint stories_media_shape check (
     (story_type = 'text' and media_path is null and mime_type is null and pg_catalog.btrim(caption) <> '')
-    or (story_type = 'image' and media_path is not null and mime_type in ('image/jpeg','image/png','image/webp'))
-    or (story_type = 'video' and media_path is not null and mime_type = 'video/mp4')
+    or
+    (story_type = 'image' and media_path is not null and mime_type in ('image/jpeg','image/png','image/webp'))
+    or
+    (story_type = 'video' and media_path is not null and mime_type = 'video/mp4')
   )
 );
 
@@ -29,7 +31,8 @@ create table if not exists public.story_views (
 
 create index if not exists stories_user_created_idx
   on public.stories(user_id, created_at desc, id desc);
-create index if not exists stories_expiry_idx on public.stories(expires_at);
+create index if not exists stories_expiry_idx
+  on public.stories(expires_at);
 create index if not exists story_views_viewer_idx
   on public.story_views(viewer_id, viewed_at desc);
 
@@ -66,8 +69,10 @@ as $function$
     and exists (
       select 1
       from public.stories s
-      join public.profiles owner_profile on owner_profile.id = s.user_id
-      join public.profiles viewer_profile on viewer_profile.id = p_viewer_id
+      join public.profiles owner_profile
+        on owner_profile.id = s.user_id
+      join public.profiles viewer_profile
+        on viewer_profile.id = p_viewer_id
       where s.id = p_story_id
         and s.expires_at > pg_catalog.now()
         and owner_profile.account_status = 'active'
@@ -76,20 +81,24 @@ as $function$
           s.user_id = p_viewer_id
           or (
             not exists (
-              select 1 from public.user_blocks b
+              select 1
+              from public.user_blocks b
               where (b.blocker_id = s.user_id and b.blocked_id = p_viewer_id)
                  or (b.blocker_id = p_viewer_id and b.blocked_id = s.user_id)
             )
             and case s.visibility
               when 'public' then true
               when 'friends' then exists (
-                select 1 from public.friendships f
+                select 1
+                from public.friendships f
                 where (f.user_one_id = s.user_id and f.user_two_id = p_viewer_id)
                    or (f.user_one_id = p_viewer_id and f.user_two_id = s.user_id)
               )
               when 'followers' then exists (
-                select 1 from public.user_follows uf
-                where uf.follower_id = p_viewer_id and uf.following_id = s.user_id
+                select 1
+                from public.user_follows uf
+                where uf.follower_id = p_viewer_id
+                  and uf.following_id = s.user_id
               )
               else false
             end
@@ -98,17 +107,21 @@ as $function$
     );
 $function$;
 
-create or replace function public.nexo_stories_can_view_storage_path(p_object_path text)
+create or replace function public.nexo_stories_can_view_storage_path(
+  p_object_path text
+)
 returns boolean
 language sql
 stable
 security definer
 set search_path = ''
 as $function$
-  select auth.uid() is not null
+  select
+    auth.uid() is not null
     and p_object_path is not null
     and exists (
-      select 1 from public.stories s
+      select 1
+      from public.stories s
       where s.media_path = p_object_path
         and public.nexo_stories_can_view(s.id, auth.uid())
     );
@@ -185,11 +198,17 @@ declare
   v_size bigint;
   v_story_id uuid;
 begin
-  if v_user_id is null then raise exception 'Authentication required' using errcode = '28000'; end if;
+  if v_user_id is null then
+    raise exception 'Authentication required' using errcode = '28000';
+  end if;
+
   if not exists (
     select 1 from public.profiles p
     where p.id = v_user_id and p.account_status = 'active'
-  ) then raise exception 'Active account required' using errcode = '42501'; end if;
+  ) then
+    raise exception 'Active account required' using errcode = '42501';
+  end if;
+
   if p_story_type not in ('text','image','video')
      or p_visibility not in ('public','friends','followers')
      or char_length(coalesce(p_caption,'')) > 1000 then
@@ -209,7 +228,8 @@ begin
       raise exception 'Invalid story media' using errcode = '22023';
     end if;
 
-    select o.metadata ->> 'size' into v_size_text
+    select o.metadata ->> 'size'
+    into v_size_text
     from storage.objects o
     where o.bucket_id = 'nexo-story-media'
       and o.name = p_media_path
@@ -228,6 +248,7 @@ begin
   insert into public.stories(user_id, story_type, caption, media_path, mime_type, visibility)
   values(v_user_id, p_story_type, coalesce(p_caption,''), p_media_path, p_mime_type, p_visibility)
   returning id into v_story_id;
+
   return v_story_id;
 end;
 $function$;
@@ -238,18 +259,24 @@ language plpgsql
 security definer
 set search_path = ''
 as $function$
-declare v_user_id uuid := auth.uid();
+declare
+  v_user_id uuid := auth.uid();
 begin
-  if v_user_id is null then raise exception 'Authentication required' using errcode = '28000'; end if;
+  if v_user_id is null then
+    raise exception 'Authentication required' using errcode = '28000';
+  end if;
   if not public.nexo_stories_can_view(p_story_id, v_user_id) then
     raise exception 'Story unavailable' using errcode = '42501';
   end if;
   if exists(select 1 from public.stories s where s.id=p_story_id and s.user_id=v_user_id) then
     return true;
   end if;
+
   insert into public.story_views(story_id, viewer_id, viewed_at)
   values(p_story_id, v_user_id, pg_catalog.now())
-  on conflict (story_id, viewer_id) do update set viewed_at = excluded.viewed_at;
+  on conflict (story_id, viewer_id)
+  do update set viewed_at = excluded.viewed_at;
+
   return true;
 end;
 $function$;
@@ -260,13 +287,22 @@ language plpgsql
 security definer
 set search_path = ''
 as $function$
-declare v_media_path text;
+declare
+  v_media_path text;
 begin
-  if auth.uid() is null then raise exception 'Authentication required' using errcode = '28000'; end if;
+  if auth.uid() is null then
+    raise exception 'Authentication required' using errcode = '28000';
+  end if;
+
   delete from public.stories s
-  where s.id=p_story_id and s.user_id=auth.uid()
+  where s.id = p_story_id
+    and s.user_id = auth.uid()
   returning s.media_path into v_media_path;
-  if not found then raise exception 'Story unavailable' using errcode = '42501'; end if;
+
+  if not found then
+    raise exception 'Story unavailable' using errcode = '42501';
+  end if;
+
   return v_media_path;
 end;
 $function$;
@@ -313,8 +349,10 @@ do $cron$
 begin
   if exists (select 1 from cron.job where jobname = 'nexo-stories-expiry-every-five-minutes') then
     perform cron.unschedule(jobid)
-    from cron.job where jobname = 'nexo-stories-expiry-every-five-minutes';
+    from cron.job
+    where jobname = 'nexo-stories-expiry-every-five-minutes';
   end if;
+
   perform cron.schedule(
     'nexo-stories-expiry-every-five-minutes',
     '*/5 * * * *',
@@ -343,6 +381,6 @@ end;
 $cron$;
 
 comment on table public.stories is
-  'Private 24-hour NEXO Stories; accessed only through authenticated, audience-aware RPCs and Storage policies.';
+  'Private 24-hour NEXO Stories; accessed only through authenticated RPCs and audience-checked Storage policies.';
 comment on table public.story_views is
-  'Private story views; accessed only through authenticated story RPCs.';
+  'Private per-viewer story view records; accessed only through authenticated story RPCs.';
