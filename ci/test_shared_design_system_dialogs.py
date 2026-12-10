@@ -18,7 +18,7 @@ DESIGN_SYSTEM_PATH = (
     / "community"
     / "NexoDesignSystem.kt"
 )
-DIRECT_MATERIAL_DIALOG_CALL = re.compile(r"(?<![A-Za-z0-9_])AlertDialog\\s*\\(")
+DIRECT_MATERIAL_DIALOG_CALL = re.compile(r"(?<![A-Za-z0-9_])AlertDialog\s*\(")
 
 
 class SharedDesignSystemDialogTests(unittest.TestCase):
@@ -30,7 +30,7 @@ class SharedDesignSystemDialogTests(unittest.TestCase):
 
             source = source_path.read_text(encoding="utf-8")
             for match in DIRECT_MATERIAL_DIALOG_CALL.finditer(source):
-                line_number = source.count("\\n", 0, match.start()) + 1
+                line_number = source.count("\n", 0, match.start()) + 1
                 relative_path = source_path.relative_to(REPO_ROOT)
                 violations.append(f"{relative_path}:{line_number}")
 
