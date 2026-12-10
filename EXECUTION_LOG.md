@@ -4239,3 +4239,27 @@ Compose/emulator, isolated live Supabase integration, migration-history reconcil
 - Volatile loading/paging flags, reaction state, active video playback state, selected media objects and unsent content drafts remain transient rather than being written to saved instance state.
 - Commits: Home feed `a1f435b75690f076410067711a038d957ece2520`; Reels `5367df682e9376c425a63200776ddfc2de8451ec`; Groups `fc4b04bfd03e3aeed26ce44d61618fbf3f1c2e67`; Alerts `e2df9905ea869c9a7a8feab6722ab87dde99d480`; Messages `62759265f9d7eb4f5f062ffd1f42fb1e299f320c`; own Profile `5262103c89c7a46e480679d94b119735f71689d1`; member Profile `d3dab3f80def1492beb5e447ecd96b00ae2cd7f5`; Profile Albums `2da7ee19a317ceb18faef48afeae0b7fc2b69e7d`.
 - This completes the current source-only root browse-state coverage pass. Compose/Activity recreation and physical device acceptance remain open until a working runner/device executes them.
+## 10 December 2026 — Home and Reels deep-scroll restoration
+
+### Problem found
+
+- Root tabs and their simple filter values were retained, but Home and Reels each ran a feed-scope `LaunchedEffect` on re-entry that explicitly scrolled to item 0. This overrode the `LazyListState` saved position.
+- Home also reloads paginated content rather than serializing post objects. Reels reloads its first page and auto-pages based on the visible index. A saved index can be beyond the initially re-fetched page.
+
+### Implementation
+
+- Added `lastRequestedFeedScope`, saved first-visible item index and saved pixel offset to both Home and the main Reels screen using `rememberSaveable`.
+- Switching to a different feed scope still resets scroll to the top; returning to the same scope re-fetches from the start without that reset, then restores the saved index/offset once enough list data is available.
+- Home catch-up uses its existing cursor-based repository paging. Reels catch-up uses the existing offset-based `ShortVideoRepository.loadVideos` paging. Each path is capped at `NEXO_FEED_SCROLL_RESTORE_MAX_PAGES` (8), stops on an error or a page that makes no progress, and then restores the closest available position.
+- The Reels pagination observer is paused during the bounded restoration pass to avoid competing auto-load requests; it resumes after restoration and retains the prior near-end auto-page behavior.
+- Profile Reels retains its existing separate loading path and has not been modified.
+
+### Tests and commits
+
+- Added `shouldResetNexoFeedScroll(previousScope, requestedScope)` and three JVM cases for first entry, changed scope and return to the same scope.
+- Home `5655dcf6ed71536f6c81245d87a364b5ebe98ccd`; Reels `91c6370b055fff1901e7427fc12a126048f9d12b`; helper/restore cap `916fafa81113c6ab14cd776d350c5db6ee4b58f3`; tests `65e2d25457959f781a0ea4bde9f60654224b9af5`.
+
+### Verification boundary
+
+- Read-back confirms both feed screens now save their scope/index/offset and restore from the existing paginated repository contracts. The new JVM methods are source-only until the next Codespaces run.
+- Android Build #2079 / run `48468159020`, job `148885355312`, and Compose #331 / run `48468158941`, job `148885354668`, both ended before their first job step; independent job queries returned empty `steps`. No Python guard, Gradle, JVM or emulator task executed.
