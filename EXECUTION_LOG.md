@@ -4280,3 +4280,9 @@ Compose/emulator, isolated live Supabase integration, migration-history reconcil
 ### Verification status
 
 - Source changes are committed and read back on `main`. They have not yet been compiled in a fresh Codespaces run. The current-main build must be rerun to verify Kotlin compilation, JVM tests and APK assembly. No success is inferred from the prior failed log.
+## 10 December 2026 — Hosted verification attempt after Kotlin fixes
+
+- Android Build #2087 / run `48472733774`, job `148900720819`, completed failure with `steps=null`.
+- Compose #339 / run `48472733376`, job `148900719654`, completed failure with `steps=null`.
+- No runner steps executed: neither job checked out source, ran the shared-dialog guard, compiled Kotlin, executed JVM tests or started the emulator. This is a pre-step hosted runner failure; it provides no result for the corrected source.
+- The next verification is the owner-run current-main Codespaces build. Compose runtime acceptance stays open.
