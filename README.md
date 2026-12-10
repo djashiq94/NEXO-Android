@@ -1,3 +1,12 @@
+## 10 December 2026 — Live migration SQL byte-integrity comparison
+
+- Bypassed the Codespaces IPv6 limitation without changing the audit script or production: used the connected Supabase integration for a read-only SELECT against `supabase_migrations.schema_migrations` and GitHub's read-only contents API for tracked migration blob metadata.
+- The live ledger returned 112 rows, each with exactly one stored SQL statement. All 112 rows map to a tracked migration source through `docs/MIGRATION_RECONCILIATION.csv`; the two tracked-only migrations remain outside the live ledger and there are no live-only rows.
+- Computed each live statement's Git blob SHA-1 using the canonical `blob <UTF-8-byte-length>\0<statement-bytes>` encoding and compared it with the GitHub blob SHA for its mapped tracked SQL file. Result: **69 exact byte matches; 43 byte mismatches**.
+- Breakdown: of 36 migrations whose tracked filename version/name exactly matches the live ledger, 17 are byte-exact and 19 differ. Of 76 filename version/name drifts, 52 are byte-exact and 24 differ. Every live row has one statement; no tracked source was missing.
+- The 43 byte mismatches are not automatically semantic SQL changes. Initial spot-checks include comment-only and final-newline differences as well as substantive source-length/content differences. Review each source diff before restoring or editing any migration. Do not overwrite sources blindly, rename migrations, repair the ledger or replay SQL as part of this audit.
+- Per-migration hashes, byte lengths, filename status and exact-match flags are recorded in `docs/MIGRATION_SQL_BLOB_AUDIT.csv` (commit `a6d59a2c1999632a432b29f0780629e542c578e3`). This operation executed SELECT only; no schema, data, ACL, cron or migration-ledger changes were made.
+
 ## 10 December 2026 — IPv4-compatible Supabase migration audit connection
 
 - The owner's latest Codespaces run passed the CLI bootstrap and temporary config.jsonc setup, then Supabase reported that the Codespaces network does not support IPv6. The read-only fetch could not connect using the project reference's direct database endpoint; no migration SQL was fetched and no database change occurred.
