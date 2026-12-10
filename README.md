@@ -1,5 +1,7 @@
 # NEXO — Your World. Your People.
 
+Follow-up load-error normalization (10 December 2026): returned failures with null/blank messages now use readable retry fallbacks for Home feed loads, Friends strip loads, initial comments and older comments. This prevents blank error strings from entering the feed-state resolver or producing blank error text. Commit: 47013384f02f451202616748f6f03a0b28bb18ed.
+
 Additional TalkBack heading semantics (10 December 2026): migrated the Chat conversation title, the foldable Reels information-pane title (“NEXO Videos”), and both the Profile Albums section title and selected album title to NexoHeadingText. The existing Material type styles, font weights and colors are retained. Commits: Chat 3a841fc8c76c01c5ba5c60c9299cb25cea60305e; Reels tabletop  f6e2805664841d33039a1c37a9d4eafa1ff68a4c; Profile Albums 302e3302c6ec3a0f7b1d0e60e7696952b2ab85a8. Compose build and TalkBack runtime traversal remain pending.
 
 - Latest hosted-runner result for Home retry-state commits (10 December 2026): Android Build #2052 / run `48466068481` (job `148878307823`) and Compose #304 / run `48466068464` (job `148878308443`) both completed with empty job-step lists. No checkout, Python guard, Gradle compilation, JVM tests or emulator task ran. These are pre-step runner failures, not build/test results. The new Home feed/comment/Stories/Friends changes still require the next Codespaces build.
