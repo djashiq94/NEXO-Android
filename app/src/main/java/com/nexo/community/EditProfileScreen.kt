@@ -831,7 +831,7 @@ fun EditProfileScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
 
-        Text(
+        NexoHeadingText(
             "Edit Profile",
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold
@@ -858,7 +858,7 @@ fun EditProfileScreen(
 
             // PROFILE PICTURE
 
-            Text(
+            NexoHeadingText(
                 "Profile Picture",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
@@ -946,7 +946,7 @@ fun EditProfileScreen(
 
             // COVER PHOTO
 
-            Text(
+            NexoHeadingText(
                 "Cover Photo",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
@@ -1030,7 +1030,7 @@ fun EditProfileScreen(
 
             // PERSONAL INFORMATION
 
-            Text(
+            NexoHeadingText(
                 "Personal Information",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
