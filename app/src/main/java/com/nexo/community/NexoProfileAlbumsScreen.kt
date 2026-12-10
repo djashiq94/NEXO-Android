@@ -36,6 +36,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -130,7 +131,7 @@ fun NexoProfileAlbumsScreen(
     var loadErrorMessage by remember(memberUserId) { mutableStateOf<String?>(null) }
     var actionErrorMessage by remember(memberUserId) { mutableStateOf<String?>(null) }
     var statusMessage by remember(memberUserId) { mutableStateOf<String?>(null) }
-    var selectedAlbumId by remember(memberUserId) { mutableStateOf<String?>(null) }
+    var selectedAlbumId by rememberSaveable(memberUserId) { mutableStateOf<String?>(null) }
     var albumItems by remember(memberUserId) { mutableStateOf(emptyList<NexoProfileAlbumItem>()) }
     var itemsLoading by remember(memberUserId) { mutableStateOf(false) }
     var selectedMedia by remember(memberUserId) { mutableStateOf<NexoPostAttachment?>(null) }
