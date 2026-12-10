@@ -76,6 +76,42 @@ class NexoFeedContentStateTest {
     }
 
     @Test
+    fun notificationAnchorUsesItsUpdatedIndexAfterRefresh() {
+        assertEquals(
+            2,
+            resolveNexoNotificationScrollIndex(
+                notificationIds = listOf("new", "other", "anchor", "older"),
+                anchorId = "anchor",
+                fallbackIndex = 0
+            )
+        )
+    }
+
+    @Test
+    fun deletedNotificationAnchorFallsBackToTheNearestAvailableIndex() {
+        assertEquals(
+            1,
+            resolveNexoNotificationScrollIndex(
+                notificationIds = listOf("new", "other"),
+                anchorId = "deleted",
+                fallbackIndex = 8
+            )
+        )
+    }
+
+    @Test
+    fun notificationScrollRestoreReturnsNullForAnEmptyPage() {
+        assertEquals(
+            null,
+            resolveNexoNotificationScrollIndex(
+                notificationIds = emptyList(),
+                anchorId = null,
+                fallbackIndex = 0
+            )
+        )
+    }
+
+    @Test
     fun blankErrorDoesNotTurnASuccessfulEmptyFeedIntoFailure() {
         assertEquals(
             NexoFeedContentState.EMPTY,
