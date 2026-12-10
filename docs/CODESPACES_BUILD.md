@@ -531,3 +531,12 @@ Home and main Reels now save the first-visible list item index and scroll offset
 Added three JVM tests for first scope entry, scope change and same-scope restoration. Commits: Home `5655dcf6ed71536f6c81245d87a364b5ebe98ccd`; Reels `91c6370b055fff1901e7427fc12a126048f9d12b`; helper `916fafa81113c6ab14cd776d350c5db6ee4b58f3`; tests `65e2d25457959f781a0ea4bde9f60654224b9af5`.
 
 Android Build #2079 / run `48468159020` (job `148885355312`) and Compose #331 / run `48468158941` (job `148885354668`) failed before their first job step; no source guard, Gradle/JVM or emulator action ran. Current source requires the next owner Codespaces build and working Compose runner.
+## 10 December 2026 — Diagnosis of the supplied Kotlin compilation failure
+
+The supplied Codespaces log for source `f014323f917fe41021628a851f800a0e01e9f908` passed the migration filename guard, 25 Deno security tests, 12 migration reconciliation tests, 6 SQL structure tests and 2 shared-dialog architecture tests. It then failed during `:app:compileDebugKotlin`.
+
+Two missing `mutableIntStateOf` references in `NexoShortVideoScreen.kt` caused the related state type-inference/compare diagnostics. Four `NotificationsScreen.kt` errors came from `LaunchedEffect` blocks referencing the local `reloadNotifications()` helper before its declaration.
+
+Fixes on `main`: `c41fadfe24870015e027b9490316ccceb6abbf74` imports `androidx.compose.runtime.mutableIntStateOf`; `0650e1f090e52ddf7d593339fadd624d31d394f5` moves the filter and realtime effects after `reloadNotifications()` is declared. The existing saved index/offset state, scroll restoration, realtime subscription and 45-second reconciliation behavior are preserved.
+
+The supplied build stopped before JVM tests and before universal/ABI APK assembly or publication. Its pre-test candidate version `0.2.3+cs.f014323f` / code `2026121002` is not a successful app release. A fresh build from current `main` is required to verify these fixes.
