@@ -4367,3 +4367,12 @@ Material historical content recovered includes both accepted-message-request-pre
 - It compares all 112 live version/name rows in `docs/MIGRATION_RECONCILIATION.csv` with fetched SQL and tracked sources, reporting byte-exact matches, source differences and missing files. It is evidence generation only.
 - Added a `bash -n` syntax check for the helper to `ci/build-apk-codespaces.sh`; this does not contact Supabase or require a token during the Android build.
 - Local shell syntax verification passed for this exact helper source. The live fetch has **not** been run here because no Codespaces shell is attached to this conversation; the next owner Codespaces run will execute it. No production migration, schema object, ACL, cron job, data or ledger row was changed.
+
+
+## 10 December 2026 — Codespaces Supabase CLI prerequisite handled
+
+- The first owner run completed git pull --ff-only origin main, then the audit exited at its initial prerequisite check with: Supabase CLI is not installed. It did not reach migration fetch, migration list, or any remote database operation.
+- Updated ci/audit-live-migration-history-codespaces.sh to prefer a globally available supabase executable and otherwise run npx --yes --package supabase@latest supabase using Node.js 20+. The fallback is cached by npm and does not edit package.json, lockfiles, or repository node_modules.
+- Both history commands continue to pass the explicit --remote project target. The helper remains fetch/list-only: no migration repair, push, replay, DDL, or data write was added.
+- Updated the migration source audit guide and README to document the Node.js requirement and fallback. The exact updated helper still needs a shell syntax check and a fresh owner Codespaces run; remote history has not yet been fetched or compared.
+- Production schema, migration ledger, ACLs, cron jobs, and user data were not changed by the failed prerequisite attempt or this code/documentation update.
