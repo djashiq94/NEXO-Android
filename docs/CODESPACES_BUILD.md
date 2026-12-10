@@ -489,3 +489,8 @@ The post Comments dialog's first-page load failure now has an in-place Retry act
 Commits: feed resolver `f6b7c098bbb14c110d086b1e70223d22a4871f80`; JVM tests `278ec5d6be42f1ddd1c23e38ccb419063b8cce01`; LiveFeed integration `6dc2f800dfdf00206b9f8bbe00e42e7d9a86232e`; resolver wiring `bcee9a3f20593a2f33519d0e9e0004b7ec4e2bc1`; first-page comment retry `ded9169a63825f361ef4b503a6f521660797df16`; older-comment exception handling `11227f46c698b28ac70008f211a8b56976dd5894`.
 
 These commits postdate the last owner-confirmed build. The new JVM tests and Compose behavior remain unverified until the next Codespaces build and working emulator test run.
+## 10 December 2026 — Home Stories and Friends retry-state follow-up
+
+Extracted the existing Home Stories and Friends fetch logic into reusable load functions. The Stories strip now displays the shared retryable error component, and HomeConnectionsStrip receives an explicit Retry callback. Its successful-empty message is separated from the load-error state. The initial request and retry reuse the same repository calls and pagination parameters.
+
+Source commit: `188b2a67fbaab2b038973553487be811da1e53b3`. This source commit postdates the owner-confirmed APK build and still requires a fresh Codespaces compile/JVM run and Compose/device acceptance.
