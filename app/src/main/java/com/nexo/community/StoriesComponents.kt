@@ -601,7 +601,7 @@ fun NexoStoryCreateDialog(
         }
     }
 
-    AlertDialog(
+    NexoAlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
         title = { Text("Create a story") },
         text = {
@@ -1354,7 +1354,7 @@ fun NexoStoryViewerDialog(
     }
 
     if (showViewerList && isOwnStory) {
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = { if (!viewerLoading) showViewerList = false },
             title = { Text("Story viewers") },
             text = {
