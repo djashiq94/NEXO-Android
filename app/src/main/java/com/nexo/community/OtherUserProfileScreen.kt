@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -99,10 +100,10 @@ fun OtherUserProfileScreen(
     var memberFriendsHasMore by remember(userId) {
         mutableStateOf(true)
     }
-    var memberRelationshipListType by remember(userId) {
+    var memberRelationshipListType by rememberSaveable(userId) {
         mutableStateOf("friends")
     }
-    var memberFriendsSearchQuery by remember(userId) {
+    var memberFriendsSearchQuery by rememberSaveable(userId) {
         mutableStateOf("")
     }
 
@@ -130,7 +131,7 @@ fun OtherUserProfileScreen(
         mutableStateOf(false)
     }
 
-    var selectedProfileSection by remember(userId) {
+    var selectedProfileSection by rememberSaveable(userId) {
         mutableStateOf("posts")
     }
 
