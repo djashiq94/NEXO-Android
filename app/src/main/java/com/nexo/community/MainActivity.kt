@@ -1297,14 +1297,19 @@ private fun NexoApp(
                             legalDocument == null &&
                             !editingPrivacySettings
                         ) {
-                            NexoAdaptiveMessagesLayout(
-                                useTwoPane = useTwoPaneMessages,
-                                conversationSelected = selectedConversationId != null,
-                                paneGap = messagesPaneGap,
-                                inboxContent = messagesInboxContent,
-                                conversationContent = selectedChatContent,
-                                emptySelectionContent = emptyMessagesSelectionContent
-                            )
+                            NexoAccountTabContent(
+                                accountId = themeOwnerId,
+                                tab = selected
+                            ) {
+                                NexoAdaptiveMessagesLayout(
+                                    useTwoPane = useTwoPaneMessages,
+                                    conversationSelected = selectedConversationId != null,
+                                    paneGap = messagesPaneGap,
+                                    inboxContent = messagesInboxContent,
+                                    conversationContent = selectedChatContent,
+                                    emptySelectionContent = emptyMessagesSelectionContent
+                                )
+                            }
                         } else if (selectedConversationId != null) {
                             selectedChatContent()
                         } else if (editingPrivacySettings) {
@@ -1343,7 +1348,11 @@ private fun NexoApp(
 
                         } else {
 
-                            when (selected) {
+                            NexoAccountTabContent(
+                                accountId = themeOwnerId,
+                                tab = selected
+                            ) {
+                                when (selected) {
 
                                 NexoTab.Home -> {
                                     LiveFeedScreen(
@@ -1593,6 +1602,7 @@ private fun NexoApp(
                                         onSwitchAccount = onSwitchAccount,
                                         onRemoveAccount = onRemoveAccount
                                     )
+                                }
                                 }
                             }
                         }
