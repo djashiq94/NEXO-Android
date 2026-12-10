@@ -225,7 +225,8 @@ fun LiveFeedScreen(
                         buildNexoFeedFailureDetail(requestedScope, refresh),
                         failure
                     )
-                    error = failure?.message ?: "Unable to load the feed."
+                    error = failure?.message?.takeIf { it.isNotBlank() }
+                        ?: "Unable to load the feed. Please try again."
                 }
             }
         } catch (cancelled: CancellationException) {
@@ -285,7 +286,8 @@ fun LiveFeedScreen(
             if (result.success) {
                 friends = result.friends
             } else {
-                friendsError = result.error ?: "Friends could not be loaded. Please try again."
+                friendsError = result.error?.takeIf { it.isNotBlank() }
+                    ?: "Friends could not be loaded. Please try again."
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -1218,7 +1220,7 @@ fun LivePostCard(
                 commentNextCursorCreatedAt = page.nextCursorCreatedAt
                 commentNextCursorId = page.nextCursorCommentId
             } else {
-                commentsError = result.exceptionOrNull()?.message
+                commentsError = result.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
                     ?: "Comments could not be loaded. Please try again."
             }
         } catch (cancelled: CancellationException) {
@@ -1252,7 +1254,7 @@ fun LivePostCard(
                     commentNextCursorCreatedAt = page.nextCursorCreatedAt
                     commentNextCursorId = page.nextCursorCommentId
                 } else {
-                    commentsError = result.exceptionOrNull()?.message
+                    commentsError = result.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
                         ?: "Older comments could not be loaded. Please try again."
                 }
             } catch (cancelled: CancellationException) {
