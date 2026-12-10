@@ -4091,3 +4091,16 @@ Compose/emulator, isolated live Supabase integration, migration-history reconcil
 - Acceptance interpretation: the full source/JVM/APK pipeline is verified on the exact reported SHA. SQL structure tests are not PostgreSQL execution; migration inventory is not live migration replay; no non-production live integration, TalkBack/device, video, call, push or physical-device acceptance is implied.
 - Documentation commits: README `712d33e9090665bf89046278110af88d93d7e1bf`; build record `9aacc52f65c437657f8ad039dc7013bfd6f49cfe`. Continue using the existing `main` branch.
 
+
+
+## 10 December 2026 — Auth, profile editor and MFA heading semantics
+
+- Continued Milestone 1's shared TalkBack heading audit. Replaced the primary Login and Registration titles, the four registration-step section headings, the custom country-picker dialog title, and the Password Recovery title with `NexoHeadingText`. Existing typography/layout remain unchanged.
+- Replaced the Edit Profile page title and Profile Picture, Cover Photo and Personal Information section titles with `NexoHeadingText`.
+- Replaced the MFA security-check failure title with `NexoHeadingText` and added a Compose regression asserting that it exposes `SemanticsProperties.Heading`.
+- Source/test commits: Auth `69e9c724e53824ad9a3777acc9e5f1d44c113448`; Edit Profile `f5b9746ca81c2a940d183810958ab8919552f48d`; MFA `ef3ab3634681a4077ae59f47192369e928cbe3e4`; test `4fc455479a572fea5fcd07f0372c410738832193`.
+- These are UI semantics only; no registration validation, authentication method, profile update, RPC or Storage behavior changed.
+- The exact successful Codespaces run on `c00928f68c1ad53414b6c5e8b2472e12df01ca4d` occurred before these commits. They still require a fresh build and Android-test compilation. Android Build #2030 / run `48462524066` for the latest test commit failed before steps (job `148866201398`, empty step list).
+- The dedicated Compose workflow retry was accepted for run `48283833506` (head `851c3b10486e73b41ca98251ab1c666aed5a4acd`), but attempt 2 completed before any workflow step. Job `148865351106` returned an empty step list; log download returned `BlobNotFound`. No KVM setup, emulator, Android-test compile or test method ran. This is runner startup evidence only, not a Compose/source failure.
+- Documentation commits: README `6d24ba11236d7b273ed9b7243476da17cade506d`; build guide `8f207b874025b7fef5ab2b29cdf736a208b1bf24`.
+
