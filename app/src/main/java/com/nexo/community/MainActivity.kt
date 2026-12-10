@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -392,6 +393,11 @@ private fun NexoApp(
     var themeOwnerId by remember {
         mutableStateOf<String?>(null)
     }
+    // Persist the identity key used by the tab-state holder so it can be
+    // restored before the authenticated-session flow finishes after recreation.
+    var saveableUiOwnerId by rememberSaveable {
+        mutableStateOf<String?>(null)
+    }
 
     val themePreferences = remember(context) {
         context.getSharedPreferences(
@@ -750,6 +756,9 @@ private fun NexoApp(
 
                     val authenticatedUser = status.session.user
                     val authenticatedUserId = authenticatedUser?.id
+                    if (!authenticatedUserId.isNullOrBlank() && saveableUiOwnerId != authenticatedUserId) {
+                        saveableUiOwnerId = authenticatedUserId
+                    }
                     if (!authenticatedUserId.isNullOrBlank() && rememberedAccountId != authenticatedUserId) {
                         NexoSupabase.rememberCurrentAccount(authenticatedUserId, authenticatedUser.email, sessionAccountSlotId)
                         rememberedAccountId = authenticatedUserId
@@ -801,6 +810,7 @@ private fun NexoApp(
                     authUiState = AuthUiState.SignedOut
 
                     themeOwnerId = null
+                    saveableUiOwnerId = null
                     dark = systemDark
 
                     selected = NexoTab.Home
@@ -1292,7 +1302,7 @@ private fun NexoApp(
                         ) {
 
                             NexoAccountTabContent(
-                                accountId = themeOwnerId,
+                                accountId = saveableUiOwnerId,
                                 tab = selected
                             ) {
                         if (
