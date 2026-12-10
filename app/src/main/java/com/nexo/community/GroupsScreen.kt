@@ -850,7 +850,7 @@ private fun GroupManagementDialog(
         query = inviteSearchText
     )
 
-    AlertDialog(
+    NexoAlertDialog(
         onDismissRequest = { if (!working) onDismiss() },
         title = { Text("Manage group") },
         text = {
@@ -1182,7 +1182,7 @@ private fun CreateNexoGroupDialog(
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
-    AlertDialog(
+    NexoAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Create a group") },
         text = {
