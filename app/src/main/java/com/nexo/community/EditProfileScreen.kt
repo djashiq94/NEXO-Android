@@ -698,7 +698,7 @@ fun EditProfileScreen(
 
     sourceDialogTarget?.let { target ->
 
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = {
                 sourceDialogTarget = null
             },
