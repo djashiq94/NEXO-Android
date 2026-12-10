@@ -391,22 +391,22 @@ fun NotificationsScreen(
     suspend fun reloadNotifications(preservePosition: Boolean) {
         if (isReloadingNotifications) return
         isReloadingNotifications = true
-        val anchorId = if (preservePosition) savedNotificationAnchorId else null
-        val fallbackIndex = if (preservePosition) savedNotificationFirstVisibleIndex else 0
-        val scrollOffset = if (preservePosition) savedNotificationScrollOffset else 0
-        isRestoringNotificationPosition = preservePosition &&
-            (anchorId != null || fallbackIndex > 0)
-
-        if (!preservePosition) {
-            savedNotificationAnchorId = null
-            savedNotificationFirstVisibleIndex = 0
-            savedNotificationScrollOffset = 0
-            listState.scrollToItem(0)
-            notifications = emptyList()
-        }
-        lastLoadedNotificationFilterKey = notificationFilterKey
-
         try {
+            val anchorId = if (preservePosition) savedNotificationAnchorId else null
+            val fallbackIndex = if (preservePosition) savedNotificationFirstVisibleIndex else 0
+            val scrollOffset = if (preservePosition) savedNotificationScrollOffset else 0
+            isRestoringNotificationPosition = preservePosition &&
+                (anchorId != null || fallbackIndex > 0)
+
+            if (!preservePosition) {
+                savedNotificationAnchorId = null
+                savedNotificationFirstVisibleIndex = 0
+                savedNotificationScrollOffset = 0
+                listState.scrollToItem(0)
+                notifications = emptyList()
+            }
+            lastLoadedNotificationFilterKey = notificationFilterKey
+
             loadFirstPage()
             if (
                 preservePosition &&
