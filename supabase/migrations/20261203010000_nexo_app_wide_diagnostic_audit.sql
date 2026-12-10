@@ -34,28 +34,35 @@ declare
     v_old jsonb;
     v_new jsonb;
     v_columns text[] := array[]::text[];
+    v_row jsonb;
 begin
     v_actor := auth.uid();
-    -- Background/service-role writes without an authenticated actor are omitted.
+    -- Service-role/background writes without an authenticated actor are not
+    -- attributed to a user and are intentionally omitted from this user log.
     if v_actor is null then
         if tg_op = 'DELETE' then return old; else return new; end if;
     end if;
 
     if tg_op = 'INSERT' then
         v_new := to_jsonb(new);
-        select coalesce(array_agg(k order by k), array[]::text[])
-          into v_columns from jsonb_object_keys(v_new) as keys(k);
+        v_row := v_new;
+        select coalesce(array_agg(key order by key), array[]::text[])
+          into v_columns
+          from jsonb_object_keys(v_new) as key;
     elsif tg_op = 'UPDATE' then
         v_old := to_jsonb(old);
         v_new := to_jsonb(new);
+        v_row := v_new;
         select coalesce(array_agg(n.key order by n.key), array[]::text[])
           into v_columns
           from jsonb_each(v_new) as n(key, value)
          where v_old -> n.key is distinct from n.value;
     else
         v_old := to_jsonb(old);
-        select coalesce(array_agg(k order by k), array[]::text[])
-          into v_columns from jsonb_object_keys(v_old) as keys(k);
+        v_row := v_old;
+        select coalesce(array_agg(key order by key), array[]::text[])
+          into v_columns
+          from jsonb_object_keys(v_old) as key;
     end if;
 
     insert into public.nexo_diagnostic_audit
@@ -72,11 +79,15 @@ declare
     t record;
 begin
     for t in
-        select tablename from pg_tables
+        select tablename
+          from pg_tables
          where schemaname = 'public'
            and tablename <> 'nexo_diagnostic_audit'
     loop
-        execute format('drop trigger if exists nexo_diagnostic_audit_trigger on public.%I', t.tablename);
+        execute format(
+            'drop trigger if exists nexo_diagnostic_audit_trigger on public.%I',
+            t.tablename
+        );
         execute format(
             'create trigger nexo_diagnostic_audit_trigger after insert or update or delete on public.%I for each row execute function public.nexo_capture_diagnostic_audit()',
             t.tablename

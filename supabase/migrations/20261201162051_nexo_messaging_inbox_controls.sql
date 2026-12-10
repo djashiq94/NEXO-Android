@@ -112,7 +112,7 @@ begin
 
   update public.conversation_members cm
   set last_read_at = coalesce(
-        (select max(m.created_at) - interval '1 microsecond'
+        (select pg_catalog.max(m.created_at) - interval '1 microsecond'
          from public.messages m
          where m.conversation_id = p_conversation_id
            and m.deleted_at is null
@@ -161,6 +161,7 @@ as $$
   group by cm.conversation_id, cm.marked_unread_at;
 $$;
 
+-- Reading a conversation clears its manual unread marker.
 create or replace function public.nexo_messaging_mark_conversation_read(p_conversation_id uuid)
 returns boolean
 language plpgsql

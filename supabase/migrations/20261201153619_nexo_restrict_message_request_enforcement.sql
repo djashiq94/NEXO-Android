@@ -37,6 +37,8 @@ BEGIN
     VALUES (v_user_id, p_restricted_user_id)
     ON CONFLICT (restrictor_id, restricted_id) DO NOTHING;
 
+    -- Move any existing one-to-one chat into the restrictor's incoming
+    -- requests. This prevents an existing chat from bypassing Restrict.
     INSERT INTO public.message_requests (
         conversation_id, requester_id, recipient_id, status, created_at, responded_at
     )
@@ -158,6 +160,8 @@ BEGIN
         RAISE EXCEPTION 'This conversation is unavailable' USING ERRCODE = '42501';
     END IF;
 
+    -- If the recipient has restricted this sender, the conversation must
+    -- be pending in Message Requests regardless of friendship or privacy.
     SELECT EXISTS (
         SELECT 1 FROM public.user_restrictions ur
         WHERE ur.restrictor_id = p_recipient_id
@@ -168,6 +172,7 @@ BEGIN
         v_conversation_id := public.nexo_messaging_get_or_create_direct_conversation(
             v_sender_id, p_recipient_id
         );
+
         INSERT INTO public.message_requests (
             conversation_id, requester_id, recipient_id, status
         )
@@ -175,12 +180,25 @@ BEGIN
         ON CONFLICT (conversation_id) DO UPDATE
            SET requester_id = EXCLUDED.requester_id,
                recipient_id = EXCLUDED.recipient_id,
-               status = 'pending',
-               created_at = pg_catalog.now(),
-               responded_at = NULL;
+               status = CASE
+                   WHEN public.message_requests.status = 'accepted' THEN 'accepted'
+                   ELSE 'pending'
+               END,
+               created_at = CASE
+                   WHEN public.message_requests.status = 'accepted'
+                   THEN public.message_requests.created_at
+                   ELSE pg_catalog.now()
+               END,
+               responded_at = CASE
+                   WHEN public.message_requests.status = 'accepted'
+                   THEN public.message_requests.responded_at
+                   ELSE NULL
+               END;
+
         RETURN v_conversation_id;
     END IF;
 
+    -- Preserve existing direct conversations that are permitted by privacy.
     IF public.nexo_messaging_can_send_private_message(v_sender_id, p_recipient_id) THEN
         RETURN public.nexo_messaging_get_or_create_direct_conversation(
             v_sender_id, p_recipient_id
@@ -208,6 +226,7 @@ BEGIN
     v_conversation_id := public.nexo_messaging_get_or_create_direct_conversation(
         v_sender_id, p_recipient_id
     );
+
     INSERT INTO public.message_requests (
         conversation_id, requester_id, recipient_id, status
     )
@@ -215,13 +234,26 @@ BEGIN
     ON CONFLICT (conversation_id) DO UPDATE
        SET requester_id = EXCLUDED.requester_id,
            recipient_id = EXCLUDED.recipient_id,
-           status = 'pending',
-           created_at = pg_catalog.now(),
-           responded_at = NULL;
+           status = CASE
+               WHEN public.message_requests.status = 'accepted' THEN 'accepted'
+               ELSE 'pending'
+           END,
+           created_at = CASE
+               WHEN public.message_requests.status = 'accepted'
+               THEN public.message_requests.created_at
+               ELSE pg_catalog.now()
+           END,
+           responded_at = CASE
+               WHEN public.message_requests.status = 'accepted'
+               THEN public.message_requests.responded_at
+               ELSE NULL
+           END;
+
     RETURN v_conversation_id;
 END;
 $function$;
 
+-- Ensure only authenticated users can invoke the updated RPCs.
 REVOKE ALL ON FUNCTION public.nexo_restrict_user(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.nexo_restrict_user(uuid) TO authenticated;
 REVOKE ALL ON FUNCTION public.nexo_messaging_can_send_private_message(uuid, uuid) FROM PUBLIC, anon;

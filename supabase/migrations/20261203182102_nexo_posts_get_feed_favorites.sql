@@ -50,7 +50,7 @@ begin
    and original.status='active' and original.deleted_at is null
    and public.nexo_posts_can_view_post(original.id)
  left join public.profiles original_author on original_author.id=original.author_id
- left join public.profile_privacy original_priv on original_priv.user_id=original_author.id
+ left join public.profile_privacy original_priv on original_priv.user_id=original.author_id
  where p.status='active' and p.deleted_at is null
    and public.nexo_posts_can_view_post(p.id)
    and not exists(select 1 from public.user_blocks b where

@@ -164,6 +164,17 @@ begin
 end;
 $$;
 
+create or replace function public.nexo_albums_delete(p_album_id uuid)
+returns boolean language plpgsql security definer set search_path = ''
+as $$
+begin
+  delete from public.conversation_albums a
+  where a.id=p_album_id and a.created_by=auth.uid()
+    and public.nexo_albums_is_active_member(a.conversation_id);
+  return found;
+end;
+$$;
+
 revoke all on function public.nexo_albums_is_active_member(uuid) from public,anon;
 revoke all on function public.nexo_albums_can_upload(text) from public,anon;
 revoke all on function public.nexo_albums_can_view(text) from public,anon;
@@ -173,6 +184,7 @@ revoke all on function public.nexo_albums_list(uuid) from public,anon;
 revoke all on function public.nexo_albums_items(uuid) from public,anon;
 revoke all on function public.nexo_albums_add_item(uuid,text,text,text,bigint) from public,anon;
 revoke all on function public.nexo_albums_remove_item(uuid) from public,anon;
+revoke all on function public.nexo_albums_delete(uuid) from public,anon;
 grant execute on function public.nexo_albums_is_active_member(uuid) to authenticated;
 grant execute on function public.nexo_albums_can_upload(text) to authenticated;
 grant execute on function public.nexo_albums_can_view(text) to authenticated;
@@ -182,6 +194,7 @@ grant execute on function public.nexo_albums_list(uuid) to authenticated;
 grant execute on function public.nexo_albums_items(uuid) to authenticated;
 grant execute on function public.nexo_albums_add_item(uuid,text,text,text,bigint) to authenticated;
 grant execute on function public.nexo_albums_remove_item(uuid) to authenticated;
+grant execute on function public.nexo_albums_delete(uuid) to authenticated;
 
 drop policy if exists "Members upload permitted conversation album media" on storage.objects;
 create policy "Members upload permitted conversation album media" on storage.objects
