@@ -480,3 +480,12 @@ Added ci/test_shared_design_system_dialogs.py and integrated it into the Codespa
 Dialog migration commits: Settings 186918c1f40731fd6c9f1785a0148f68f5773423; Chat 5a9dcf5b1513938c7c6e70fdcb8cbd0dce81da80; Groups f98ac92ec3860dce6673b8ea02abb83f319e90e3; Home feed d307d51caad0572f5853d984f167f564954d7d05; Messages 7bcf2d9f00085889d8e1b34ca50aae92d81852bf; MainActivity ae2b1bc6f0e3a9e8d46e638e3747f0baabbd350e; Stories 7ca54e2f05946050226259f708a240feab7cc1ed; Edit Profile 4e8a4e3f2a25b8486c899c1e48eb126c931672e1; guard 6a5e63850152d3f887f2562674a97e7079b8b88a; build script 1b39d9a9e83522e14c82b5e3a0fb13b2b9868f0b; Android workflow 01454d2f1c4a26da78585be9eb5b997228d726cf.
 
 The latest app source and build guard changes postdate the owner-confirmed APK build. No build or emulator result is inferred.
+## 10 December 2026 — Home feed and comment retry-state follow-up
+
+Added a pure `NexoFeedContentState` resolver and five JVM tests. Home feed now distinguishes loading, failed initial load, successful empty and existing content. A failed initial request renders the shared retryable error state instead of a success-empty message; cached posts remain visible during refresh and refresh failure.
+
+The post Comments dialog's first-page load failure now has an in-place Retry action. The extracted initial loader resets cursors, blocks duplicate loads, propagates cancellation, catches exceptions and always resets its loading flag. Older-comment paging also converts thrown exceptions into visible errors without advancing the cursor.
+
+Commits: feed resolver `f6b7c098bbb14c110d086b1e70223d22a4871f80`; JVM tests `278ec5d6be42f1ddd1c23e38ccb419063b8cce01`; LiveFeed integration `6dc2f800dfdf00206b9f8bbe00e42e7d9a86232e`; resolver wiring `bcee9a3f20593a2f33519d0e9e0004b7ec4e2bc1`; first-page comment retry `ded9169a63825f361ef4b503a6f521660797df16`; older-comment exception handling `11227f46c698b28ac70008f211a8b56976dd5894`.
+
+These commits postdate the last owner-confirmed build. The new JVM tests and Compose behavior remain unverified until the next Codespaces build and working emulator test run.
