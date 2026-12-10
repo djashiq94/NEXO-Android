@@ -241,3 +241,9 @@ This repeated evidence confirms that these five failures are upstream of the rep
 - The run completed as failure before workflow steps were created. The workflow-job record returned `steps=null`; an independent step lookup returned an empty array. No checkout, Python structure test, Deno, Gradle, Kotlin, JVM, emulator, APK or publishing step ran.
 - This is another pre-step hosted-runner allocation/startup failure, not a source/test failure. The subsequent Python caller-inventory commit `efc86ec69e49afb55e4844e0234cf5b5b6c7c54c` is later than this run and has no hosted test evidence either.
 - No retry or spending/billing configuration change was initiated. The current-main Codespaces build remains the required verification path for these source changes.
+## 10 December 2026 — Compose #339 runner startup confirmation
+
+- Compose workflow run **#339** (`48472733376`) was triggered by source commit `0650e1f090e52ddf7d593339fadd624d31d394f5` and completed with failure approximately three seconds after creation.
+- Its KVM job `148900719654` returned `steps=null`; no checkout, SDK setup, KVM capability check, emulator launch, Gradle instrumentation compilation or Compose test method executed.
+- This is a pre-step hosted-runner startup/allocation failure, not a Compose test failure. The owner subsequently confirmed that the Codespaces APK build succeeded after the Kotlin fixes; that successful APK build does not supply Compose instrumentation evidence.
+- No retry was initiated because the job had no runner or step-level failure to retry. No workflow configuration, billing, runner policy, project setting or production data was changed.
