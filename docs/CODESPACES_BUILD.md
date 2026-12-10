@@ -458,3 +458,15 @@ These changes only attach heading semantics through the existing shared componen
 
 Android Build #2030 / run `48462524066` for the latest test commit failed before any step (job `148866201398`, empty step list). The single controlled retry of Compose #278 / run `48283833506` was attempt 2 and also failed before any step (job `148865351106`, empty step list; log download returned `BlobNotFound`). Neither failure provides source compilation or instrumentation evidence.
 
+
+## 10 December 2026 — Owner build confirmation and root-tab state follow-up
+
+The owner confirmed a successful Codespaces APK build after the Auth, Edit Profile and MFA heading-semantics commits. The exact checked-out source SHA, app version, test totals, ABI upload sizes and manifest readback were not included with that confirmation. It is recorded as owner-reported success without inventing those details.
+
+The following root-tab state source changes were added afterward and are not covered by that build:
+
+- Account-scoped `NexoAccountTabContent` helper: `ba4e74ae9bd04da5ff3237c2a905b4fcdc0b648f`.
+- MainActivity integration for adaptive Messages and other root routes: `bc5b90cd906552835bf2c5320d101fd11e442ce9`.
+- Compose regression for tab state round-tripping and account isolation: `457c00994d4b5fedc1b8ad748f59d439009ebb05`.
+
+Android Build #2033 / run `48464191791` (job `148871873221`) and Compose #285 / run `48464191736` (job `148871873168`) both terminated before the first job step; independent step queries returned empty arrays. No Gradle or instrumentation step ran. A fresh Codespaces build is required for the tab-state source commits. The Compose/KVM and physical-device acceptance gates remain open.
