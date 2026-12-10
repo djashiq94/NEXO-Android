@@ -47,7 +47,7 @@ Supabase's [migration list CLI reference](https://supabase.com/docs/reference/cl
 
 ## Required gates before applying the 76 repository renames
 
-1. Recover and document the true pre-ledger posts schema/deployment baseline, or otherwise provide a reproducible non-production bootstrap that preserves the proven dependency order. Do not fabricate a baseline from the current live schema.
+1. Recover authoritative deployment evidence proving whether `posts_foundation` was executed in the candidate 12:00 slot (between the 10:26 comment-reader function migration and the 16:06 media-attachment ALTER migration), or whether the base schema predated this ledger snapshot. If provenance cannot be recovered, design and validate a separate non-production bootstrap/baseline without changing production. Do not fabricate a production ledger row or baseline from the current schema.
 2. Prepare an isolated, disposable non-production database. The connected account currently exposes only the production NEXO project for this work; no branch/project is authorized for replay.
 3. Review the complete `MIGRATION_FILENAME_ALIGNMENT_PLAN.csv` and verify the intended exact version/name mapping.
 4. Apply all 76 path changes in one atomic Git tree commit on the existing `main` branch. Preserve all 112 mapped source blobs byte-for-byte; do not edit SQL bodies. Update `MIGRATION_RECONCILIATION.csv`, the source/order audit manifests, the filename guard and its fixture tests in the same commit.
@@ -61,3 +61,13 @@ Supabase's [migration list CLI reference](https://supabase.com/docs/reference/cl
 - **Production migration ledger/schema:** unchanged.
 - **Replayability:** blocked by unresolved posts baseline provenance.
 - **Social push:** pending isolated two-account regression.
+
+
+## 10 December 2026 — Posts dependency-window refinement
+
+A focused scan of all recorded statements that reference `public.posts`, `public.post_reactions` or `public.post_comments` found:
+- `20261201102602 / nexo_posts_comments_read` first creates the comment-reader function and refers to the base posts/comments tables in its PL/pgSQL query.
+- `20261201160600 / nexo_posts_media_attachments` is the first live migration whose statement actually alters one of the base post tables.
+- The tracked `20261201120000_posts_foundation.sql` timestamp lies between those two live versions. This is a plausible place in the sequence for the missing foundation source, but does not prove it was deployed then or registered in a non-ledger way.
+
+The required evidence is therefore the original application/deployment event for the 12:00 source (or confirmation that the base schema predates the current ledger snapshot). The migration remains tracked-only and is not renamed, replayed or marked applied.
