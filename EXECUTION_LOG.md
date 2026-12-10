@@ -4183,3 +4183,11 @@ Compose/emulator, isolated live Supabase integration, migration-history reconcil
 - Added no backend calls, tables, permissions or notification behavior; this is a client-side retry-state improvement.
 - Source commit: `188b2a67fbaab2b038973553487be811da1e53b3`.
 - Read-back confirmed the one `HomeConnectionsStrip` call site supplies the new callback. Codespaces compilation, JVM tests, Compose execution and physical-device behavior remain pending.
+
+
+## 10 December 2026 — Hosted runner result for Home retry-state batch
+
+- Android Build #2052 / run `48466068481`, job `148878307823`, completed failure before any job step. A separate jobs query reported `steps=null`.
+- Compose #304 / run `48466068464`, job `148878308443`, likewise completed failure with `steps=null`.
+- These jobs did not check out source, execute the new dialog-source guard, invoke Gradle/JVM tests or start an emulator. They provide no compile or instrumentation result and are recorded as runner-startup failures.
+- The Home feed/comments/Stories/Friends retry-state source and new `NexoFeedContentStateTest` still await a Codespaces build and a working Compose runner.
