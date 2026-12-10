@@ -60,3 +60,18 @@ The function's source is part of the unmatched `20261201120000_posts_foundation.
 - [ ] Verify the fixed RPC against two accounts, including public posts, locked profiles, blocks, shared posts and ordinary visible posts.
 
 No live function grant or database object was changed during this audit.
+
+## 10 December 2026 — Refreshed production read-only verification
+
+A current read-only catalog query reconfirmed the live legacy RPC contract:
+- SECURITY DEFINER with an empty search_path;
+- EXECUTE for authenticated, no EXECUTE for anon;
+- the body has no call to `nexo_posts_can_view_post`, no `nexo_profile_lock_blocks_view`, and no `user_blocks` check;
+- it filters by the post's own audience value but does not enforce the shared post/profile visibility helper.
+
+A full live migration-statement pattern scan also found zero exact stored DDL definitions for the three foundation tables (`posts`, `post_reactions`, `post_comments`) and zero exact base definitions for `nexo_posts_create` and `nexo_posts_get_feed`. The tracked `posts_foundation` migration remains source-only with unknown original deployment provenance. Current live table row counts are 7 posts, 11 reactions and 6 comments; these are aggregate counts only.
+
+Current Android Home calls the protected `nexo_posts_get_feed_cursor` through `PostsRepository.loadFeedCursor`; no current production Android caller of the legacy offset RPC was found. The legacy endpoint remains authenticated-callable, so it is still a server-side compatibility/privacy risk. The guarded Deno two-account regression assertions exist but have not run.
+
+No direct production change was performed. Keep the forward migration behind the migration-order and non-production test gates.
+

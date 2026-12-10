@@ -4331,3 +4331,12 @@ Material historical content recovered includes both accepted-message-request-pre
 
 - Hosted verification attempt after the migration-source recovery commits (10 December 2026): Android Build #2090 / run 48484960328, job 148941444152, completed failure with steps=[]. The job did not check out source or run any filename guard, Python test, Gradle compile, JVM suite or APK task. This is a pre-step runner failure, not a source/build failure. Fresh Codespaces validation of current main remains pending.
 
+## 10 December 2026 — posts_foundation history gap and live RPC audit
+
+- Git path history confirms `20261201120000_posts_foundation.sql` was added to the repository in commit `a5b0127273f1788e76589a774f78f5454b913650` on 1 December 2026.
+- Searched all 112 live `statements[1]` values using exact patterns. No stored statement defines `CREATE TABLE public.posts`, `public.post_reactions` or `public.post_comments`; no statement defines base `public.nexo_posts_create(...)` or legacy `public.nexo_posts_get_feed(...)`. A broad substring search is insufficient because later migrations reference these names and define related helpers.
+- Current production tables exist with base columns and later extensions. RLS is enabled, no policies exist and no direct anon/authenticated table grants exist. Aggregate row counts (only): 7 posts, 11 reactions, 6 comments. This does not identify how the original objects were deployed.
+- Current legacy `nexo_posts_get_feed(integer,integer)` is still SECURITY DEFINER and authenticated-executable; the body does not call `nexo_posts_can_view_post`, `nexo_profile_lock_blocks_view`, or `user_blocks`. The current Android Home uses the protected cursor RPC; no current Android caller of the legacy function was found. Existing two-account regression assertions for locked-profile/blocked-post behavior are still unrun.
+- Marked the README investigation task complete as an audit, not as a deployment reconciliation. The source stays tracked-only; do not replay it or insert a guessed history row. After migration order is reconciled, add a forward compatibility-preserving visibility fix and run the guarded two-account suite in an isolated non-production project. See `docs/MIGRATION_SOURCE_DRIFT_AUDIT.md` and `docs/LEGACY_POST_FEED_RPC_REMEDIATION.md`.
+- No production table, function, ACL, migration row or data was changed.
+

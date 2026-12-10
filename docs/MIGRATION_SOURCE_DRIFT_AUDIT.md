@@ -56,3 +56,26 @@ The 14 recovered files solve missing/overwritten SQL source for those individual
 4. Only after the order is understood, replay intended sources in a disposable non-production project and run SQL security, push and two-account tests.
 
 The connected account currently exposes only the production NEXO project and zero development branches. No paid project/branch was created. No production schema object, function, grant, cron schedule, migration ledger row, Edge Function, Storage policy or user data was changed.
+
+## 10 December 2026 — posts_foundation provenance and live-footprint audit
+
+### Migration-history query
+- Confirmed the original tracked source was added in Git commit `a5b0127273f1788e76589a774f78f5454b913650` on 1 December 2026; the main-branch blob is identical to the historical feature-branch copy.
+- Searched all 112 live migration statements using exact DDL/function patterns. Result: **zero** live statements define `CREATE TABLE public.posts`, `CREATE TABLE public.post_reactions`, or `CREATE TABLE public.post_comments`; **zero** live statements define `public.nexo_posts_create(...)` or the legacy `public.nexo_posts_get_feed(...)`. This is stronger than the prior broad substring search; it avoids counting later foreign-key references or similarly named functions such as `nexo_posts_create_draft`.
+- One later live migration (`20261203165034 / nexo_repost_interaction_authorization`) does define/redefine `nexo_posts_toggle_reaction` and `nexo_posts_add_comment`; those function definitions do not account for the missing base-table DDL or base create/feed RPCs.
+
+### Current live base-table footprint (read-only)
+- `public.posts`, `public.post_reactions`, and `public.post_comments` all exist.
+- Their base columns/constraints are recognizable, with later extensions: `posts.shared_post_id`, a `draft` status and relaxed zero-length lower caption bound; `post_comments.parent_comment_id` and thread indexes; later feed cursor/share indexes.
+- All three tables have RLS enabled, no policies, and no direct anon/authenticated table grants. The table boundary is therefore not direct PostgREST table access; clients rely on authenticated RPCs.
+- Aggregate row counts only (no row contents read): **7 posts**, **11 reactions**, **6 comments**. Existing production data shows the feature is in use, but does not prove which historical mechanism created the base schema.
+
+**Conclusion:** the live database contains the posts foundation objects, but the original migration's application event is not represented in the current 112-row ledger and cannot be attributed to another stored migration statement from this audit. Possible explanations such as a direct SQL/dashboard application or a lost ledger entry cannot be distinguished from current evidence. Keep `posts_foundation` as tracked-source-only / deployment-provenance-unresolved. Do not replay it, insert a guessed ledger row, or mark it applied merely because the objects exist.
+
+### Legacy feed RPC security follow-up
+The current live `public.nexo_posts_get_feed(integer,integer)` remains `SECURITY DEFINER`, EXECUTE for authenticated, not anon. Exact catalog inspection confirms that its body has no call to `nexo_posts_can_view_post`, no `nexo_profile_lock_blocks_view`, and no `user_blocks` predicate. It checks audience visibility (public/friends/followers) but does not enforce the shared active-author/profile-lock/block/recursive-share boundary. The function is therefore a confirmed legacy privacy-boundary gap.
+
+Repository search confirmed current `LiveFeedScreen` uses `PostsRepository.loadFeedCursor` / `nexo_posts_get_feed_cursor`; the legacy function remains in the repository's older method/test surface and can still be invoked through the authenticated RPC endpoint. `supabase/tests/social_messaging_integration_test.ts` contains profile-lock and block regression assertions for this legacy RPC. The test has not run because no dedicated non-production test project/accounts are available.
+
+**Queued remediation:** after CLI history/order reconciliation, author a forward migration that preserves the existing signature/return contract but adds `public.nexo_posts_can_view_post(p.id)` (or retires the RPC only after old-client compatibility is verified). Preserve the function owner, SECURITY DEFINER mode, empty search path and grants unless reviewed otherwise. Run the two-account profile-lock/block/shared-post test against a disposable non-production project before deployment. No production change was made in this audit.
+

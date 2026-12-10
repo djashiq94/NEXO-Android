@@ -195,3 +195,12 @@ The live migration-history table exposes one SQL statement for each of its 112 r
 The restored sources include the missing conversation-album delete RPC, the applied accepted-message-request behavior, and the historical idempotent-send sequence (initial 10,000-character migration followed by the separate 4,000-character contract-fix migration). See docs/MIGRATION_SOURCE_DRIFT_AUDIT.md.
 
 Migration history remains unreconciled: 114 tracked SQL files / 112 live rows, 76 timestamp/name drifts, two tracked-only migrations, four duplicate-prefix groups, 12 adjacent descents and 204 pairwise order disagreements. No non-production project or development branch is exposed by the connected Supabase account, so destructive and two-account integration tests remain disabled.
+
+## 10 December 2026 — posts_foundation and legacy feed RPC
+
+A read-only exact-pattern scan of all 112 live migration statements found no CREATE TABLE definition for `public.posts`, `public.post_reactions` or `public.post_comments`, and no base definitions for `nexo_posts_create` or `nexo_posts_get_feed`. The tracked posts_foundation file remains absent from the live ledger. The live tables and RPCs do exist with later extensions; their original deployment event cannot be attributed from the current ledger.
+
+All three tables have RLS enabled, no policies, and no direct anon/authenticated table grants. Aggregate row counts only: 7 posts, 11 reactions, 6 comments.
+
+The legacy `nexo_posts_get_feed(integer,integer)` remains SECURITY DEFINER and authenticated-executable; its body does not call the shared post visibility helper or check profile-lock/block state. Current Android Home uses the protected cursor RPC, but the legacy endpoint remains directly callable. Preserve the existing forward-migration remediation plan and test in a non-production two-account environment after migration history reconciliation. No production change was made.
+
