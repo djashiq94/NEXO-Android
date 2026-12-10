@@ -4204,3 +4204,29 @@ Compose/emulator, isolated live Supabase integration, migration-history reconcil
 - Normalized returned-failure messages from Home feed loading, Friends strip loading, initial comment loading and older-comment pagination. A null, empty or whitespace-only message now uses the appropriate “Please try again” fallback instead of showing blank copy or being interpreted as a successful empty result.
 - Commit: `47013384f02f451202616748f6f03a0b28bb18ed`.
 - No repository contract, cursor, RPC, backend or permission behavior changed. Current-main Codespaces/JVM/Compose verification remains pending.
+## 10 December 2026 — Navigation state continuity and saved-state hardening
+
+### Account-scoped tab-state restoration
+
+- The root tab-state holder originally used `themeOwnerId`, which is loaded asynchronously after the Supabase session event. During Activity recreation, that value could temporarily be null, causing the holder to initialize under a different key and miss its saved account state.
+- Added `saveableUiOwnerId` using `rememberSaveable`. The authenticated user ID is copied into it as soon as the session event is processed; the key is cleared on `SessionStatus.NotAuthenticated`. `NexoAccountTabContent` uses this stable identity key while theme preference loading continues to use its separate `themeOwnerId`.
+- Added `accountScopedTabStateRestoresWhenOwnerKeyIsSavedAcrossProcessRecreation()` to the navigation Compose test file.
+- Commits: owner key `73bb6275d182de56ed2c2d6e8a19d6dd681ff31a`; test `b507cbbc1ab8c4282b349269ddcf11684dfdd44f`.
+
+### Search and filter drafts across root tabs
+
+- Changed simple search/filter UI state to `rememberSaveable` in Friends (`searchQuery`), Discover (`searchText`, `searchCategory`), Groups (`groupSearchText`), Messages (`requestFilter`, `searchQuery`, `showArchived`) and Channels (`search`, `showSubscribed`). The lists/results continue to reload through their existing repository flows; no search RPC, paging or privacy query was changed.
+- Commits: Friends `c1f6d83148bb68298adc37cec91496543d7c61dc`; Discover `c5299469734bc5196b97f53c11a989ab3a8e5aac`; Groups `f50978c73d7f7e2d0667d355b894506818b98823`; Messages `8927620675b732fda6114f90dc8a813ba3881926`; Channels `41f0b26178aaa3fc9920b257ba078f81e2ad96b6`.
+
+### Nested adaptive Messages state
+
+- `NexoAdaptiveMessagesLayout` now owns a nested `SaveableStateHolder`, separate from the root tab holder. The inbox uses a stable `inbox` key; each Chat uses `conversation:<conversationId>`. Compact inbox/chat switching therefore preserves the inbox search/filter draft and per-conversation saveable state; wide layout continues to keep the inbox mounted alongside Chat.
+- Passed `selectedConversationId` as the conversation state key from MainActivity.
+- Added Compose regressions for compact inbox/Chat round-trip, separate state for two conversation IDs and restoration across saved-state recreation.
+- Commits: layout helper `c97552ab515f532841ee08eca06c24a250451a82`; MainActivity key `5bb05e197a3ce6e242841df222ac24bcb4c818cd`; state-isolation test `1c272bb5b7155025f5ae0c994108ff0f00123367`; saved-state test `a522642baf16bd746566199d2ccb20c5b45e6b2e`.
+
+### Hosted runner result
+
+- Android Build #2067 / run `48467184844`, job `148882078401`, failed before the first workflow step (empty step list).
+- Compose #319 / run `48467184876`, job `148882077941`, likewise failed before any step (empty step list).
+- No checkout, Python architecture guard, Gradle compile, JVM test or emulator instrumentation ran. The new navigation state source/tests remain pending the next Codespaces build and a working KVM runner.
