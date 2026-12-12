@@ -11,6 +11,13 @@ fail() {
   exit 1
 }
 
+# This Codespaces network is IPv4-only. Require Supavisor session mode before
+# installing the CLI so a missing secret never falls back to the IPv6 endpoint.
+[[ -n "${NEXO_SUPABASE_DB_URL:-}" ]] || fail "NEXO_SUPABASE_DB_URL is required in this IPv4-only Codespace. Add the NEXO Session Pooler URL as a Codespaces secret, then stop and restart the Codespace."
+[[ "$NEXO_SUPABASE_DB_URL" =~ ^postgres(ql)?:// ]] || fail "NEXO_SUPABASE_DB_URL must be a PostgreSQL connection URL."
+[[ "$NEXO_SUPABASE_DB_URL" == *".pooler.supabase.com:5432/"* ]] || fail "NEXO_SUPABASE_DB_URL must use the Supabase shared Session Pooler host on port 5432 (not the direct endpoint or transaction pooler)."
+
+
 # Prefer an explicitly installed CLI. Otherwise use an ephemeral npm-cache
 # install so this audit does not modify package.json, lockfiles or node_modules.
 SUPABASE_CMD=()
@@ -48,18 +55,10 @@ if ! grep -q -- '--remote' <<< "$FETCH_HELP" || ! grep -q -- '--remote' <<< "$LI
   fail "the current workflow requires a Supabase CLI exposing --remote on fetch and list. Detected: $CLI_VERSION"
 fi
 
-# Codespaces may be IPv4-only. When supplied, use the Supabase session
-# pooler URL as the explicit remote target for both read-only history commands.
-# Keep the URL out of script output and never store it in the repository.
-if [[ -n "${NEXO_SUPABASE_DB_URL:-}" ]]; then
-  [[ "$NEXO_SUPABASE_DB_URL" =~ ^postgres(ql)?:// ]] || fail "NEXO_SUPABASE_DB_URL must be a PostgreSQL connection URL."
-  [[ "$NEXO_SUPABASE_DB_URL" == *".pooler.supabase.com"* ]] || fail "NEXO_SUPABASE_DB_URL must use the Supabase session pooler host for this IPv4-only Codespaces network."
-  REMOTE_TARGET="--remote=$NEXO_SUPABASE_DB_URL"
-  echo "Using the configured Supabase session pooler for IPv4-compatible read-only history access (connection details redacted)."
-else
-  REMOTE_TARGET="--remote=$PROJECT_REF"
-  echo "Using the explicit Supabase project reference. If this Codespace is IPv4-only, set NEXO_SUPABASE_DB_URL to the session pooler URL."
-fi
+# Use the configured shared Session Pooler (Supavisor) for both
+# read-only history commands. Never print or store the connection URL.
+REMOTE_TARGET="--remote=$NEXO_SUPABASE_DB_URL"
+echo "Using the configured Supabase Session Pooler for IPv4-compatible read-only history access (connection details redacted)."
 
 # All fetched SQL is kept outside the repository migration directory.
 AUDIT_DIR="$(mktemp -d "${TMPDIR:-/tmp}/nexo-migration-audit.XXXXXX")"
