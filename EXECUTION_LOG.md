@@ -4475,6 +4475,14 @@ The 10:26 live migration creates the PL/pgSQL comment-reader that refers to post
 - **Verification status:** test code and CI/Codespaces wiring are committed for owner-side execution; the new Python suite has not yet been run in Codespaces. Do not mark source-guard execution or two-account push acceptance complete until the corresponding results are supplied.
 
 
+## 12 December 2026 — Live migration identity and order recheck passed
+
+- Queried the connected NEXO project's migration list through the Supabase integration using its read-only listing operation; the result contained **112 applied migration rows**.
+- Compared the complete live (version, name) set with `docs/MIGRATION_RECONCILIATION.csv`: **114 CSV rows**, 112 mapped rows, and two tracked-only files. There were zero duplicate live versions/mappings, zero mapped CSV identities absent from the live list, zero live identities absent from the CSV, zero local filename/version/name mismatches, and zero malformed mapped filename prefixes.
+- Independently sorted the 112 mapped canonical filenames and compared them row-for-row with the live migration list. Filename order reproduced the live ledger order exactly (**112/112**, zero order mismatches).
+- The two tracked-only sources remain `20261201120000_posts_foundation.sql` and `20261207090000_nexo_friend_request_group_invitation_push.sql`. Their omission is intentional pending provenance/non-production acceptance; they were not marked applied, replayed or deployed.
+- Updated the Milestone 0.2 roadmap reconciliation checkbox. This read-only listing and CSV/order comparison does not constitute a fresh migration replay or a deployment. Do not use `db push`, migration repair, linked reset, production DDL or replay to force alignment.
+
 ## 12 December 2026 — Friend/group push source and notification-intent guards passed
 
 - Owner supplied Codespaces output after fast-forwarding the repository from `fe8af400` to `85e435a5`. The command `python3 -m unittest discover -s ci -p 'test_friend_group_push_migration.py' -v` executed **20 tests in 0.151s; all passed**.
