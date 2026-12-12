@@ -4475,6 +4475,13 @@ The 10:26 live migration creates the PL/pgSQL comment-reader that refers to post
 - **Verification status:** test code and CI/Codespaces wiring are committed for owner-side execution; the new Python suite has not yet been run in Codespaces. Do not mark source-guard execution or two-account push acceptance complete until the corresponding results are supplied.
 
 
+## 12 December 2026 — Codespaces live migration audit helper prerequisite check
+
+- Owner supplied output after pulling `main`: the fast-forward completed successfully; `bash -n ci/audit-live-migration-history-codespaces.sh` returned with no syntax error.
+- The guarded invocation printed `NEXO_SUPABASE_DB_URL is not configured.` Therefore the live audit helper was **not invoked**; this is a missing-secret prerequisite, not a failed database connection or migration comparison.
+- Next owner action: add the Codespaces secret `NEXO_SUPABASE_DB_URL` restricted to `djashiq94/NEXO-Android`, using the NEXO project's Session Pooler connection string from Supabase Dashboard → Connect → Session pooler. Reload/restart the existing Codespace to receive the newly added secret. Confirm presence with `[[ -n "${NEXO_SUPABASE_DB_URL:-}" ]] && echo "NEXO_SUPABASE_DB_URL is configured"` (never echo or print its value), then rerun the read-only audit helper.
+- No remote database command, migration fetch/list, schema change, migration replay, repair, push, DDL or data write occurred in this attempt.
+
 ## 12 December 2026 — Live migration identity and order recheck passed
 
 - Queried the connected NEXO project's migration list through the Supabase integration using its read-only listing operation; the result contained **112 applied migration rows**.
