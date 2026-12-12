@@ -4475,6 +4475,14 @@ The 10:26 live migration creates the PL/pgSQL comment-reader that refers to post
 - **Verification status:** test code and CI/Codespaces wiring are committed for owner-side execution; the new Python suite has not yet been run in Codespaces. Do not mark source-guard execution or two-account push acceptance complete until the corresponding results are supplied.
 
 
+## 12 December 2026 — Friend/group push source and notification-intent guards passed
+
+- Owner supplied Codespaces output after fast-forwarding the repository from `fe8af400` to `85e435a5`. The command `python3 -m unittest discover -s ci -p 'test_friend_group_push_migration.py' -v` executed **20 tests in 0.151s; all passed**.
+- The 20-test source-contract suite covers friend-request and group-invitation notification preferences, central-writer result gating, normalized event/route metadata, SECURITY DEFINER and privilege hardening, legacy push-trigger removal, FCM payload forwarding, group-invitation destination selection, inbox grouping versus invitation-row push event IDs, and notification delivery to the existing `singleTop` MainActivity through `onNewIntent`.
+- This result verifies the Python regression suite against repository source only. It does not execute PostgreSQL triggers, inspect real push-queue rows, create two test accounts, or prove FCM delivery on Android devices.
+- Recorded the same 20/20 result in `README.md` and `docs/TWO_ACCOUNT_ACCEPTANCE.md`. The 19/19 and earlier 18-test entries remain as chronological checkpoints, not current totals.
+- The pending `20261207090000_nexo_friend_request_group_invitation_push.sql` remains unapplied to production. Continue with the read-only live migration-history fetch/source comparison and pursue database-level acceptance only on a disposable non-production target. Do not run `db push`, migration repair, linked reset, replay or production DDL.
+ 
 ## 10 December 2026 — Friend/group push source-contract tests passed
 
 - Owner supplied the current-main Codespaces result after fast-forward to `d9a338bd3f646b9cc5dea86afd52ef09332d8f32`: `python3 -m unittest discover -s ci -p 'test_friend_group_push_migration.py' -v` executed all **11 tests; all passed** (`Ran 11 tests in 0.005s; OK`). This is runtime evidence for the Python source-contract guard only, not a PostgreSQL or two-account integration result.
