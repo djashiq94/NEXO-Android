@@ -4475,6 +4475,14 @@ The 10:26 live migration creates the PL/pgSQL comment-reader that refers to post
 - **Verification status:** test code and CI/Codespaces wiring are committed for owner-side execution; the new Python suite has not yet been run in Codespaces. Do not mark source-guard execution or two-account push acceptance complete until the corresponding results are supplied.
 
 
+## 12 December 2026 — IPv4 pooler requirement added to migration audit helper
+
+- Owner supplied the next Codespaces run: the official Supabase CLI **3.6.0** installed successfully in a temporary `/tmp/nexo-supabase-cli.*` directory. The remote `migration fetch` then stopped with `IPv6 is not supported on your current network`. The explicit project-ref direct endpoint was selected because `NEXO_SUPABASE_DB_URL` was unset.
+- The fetch did not retrieve migration SQL. Because the fetch command exited nonzero under `set -euo pipefail`, the subsequent `migration list` and local source comparison did not run. No SQL replay, repair, push, DDL, data write or production mutation occurred.
+- Updated `ci/audit-live-migration-history-codespaces.sh` to require the Codespaces secret before attempting CLI discovery/bootstrap. It validates a PostgreSQL URL using the Supabase shared Session Pooler hostname and port `5432`, then always uses that URL as the explicit remote target. The fallback to the IPv6-only project-ref endpoint was removed for this IPv4-only Codespaces workflow. The secret value is never printed or committed.
+- Owner next step: in GitHub Settings → Codespaces, create/update `NEXO_SUPABASE_DB_URL` and grant access only to `djashiq94/NEXO-Android`; use the exact Session pooler URL copied from Supabase Dashboard → Connect → Session pooler. Stop and restart the existing Codespace after saving the secret. Confirm only presence with `[[ -n "${NEXO_SUPABASE_DB_URL:-}" ]] && echo "NEXO_SUPABASE_DB_URL is configured"` and run `bash -n ci/audit-live-migration-history-codespaces.sh` before rerunning the audit.
+- Current official Supabase connection guidance identifies the shared Session Pooler as IPv4-compatible on every plan, using port `5432`; transaction mode uses port `6543`. The helper intentionally requires Session mode. No IPv4 add-on or paid infrastructure change is required for this route.
+
 ## 12 December 2026 — Codespaces live migration audit helper prerequisite check
 
 - Owner supplied output after pulling `main`: the fast-forward completed successfully; `bash -n ci/audit-live-migration-history-codespaces.sh` returned with no syntax error.
