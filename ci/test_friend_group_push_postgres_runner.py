@@ -79,6 +79,16 @@ class FriendGroupPostgresRunnerGuardTests(unittest.TestCase):
                     validate_database_url(VALID_LOCAL_URL + suffix)
 
 
+class NativeRunnerFeatureFlagTests(unittest.TestCase):
+    def test_native_stack_uses_the_documented_experimental_flag(self) -> None:
+        runner = (
+            Path(__file__).resolve().parent
+            / "run_friend_group_push_native_postgres.sh"
+        ).read_text(encoding="utf-8")
+        self.assertIn("SUPABASE_EXPERIMENTAL_STACK=1", runner)
+        self.assertNotIn("SUPABASE_EXPERIMENTAL_STACK_ENABLED", runner)
+
+
 class FriendGroupPostgresSourceExtractionTests(unittest.TestCase):
     def test_extracts_the_live_notification_writer_body(self) -> None:
         function_sql = extract_function(
