@@ -16,7 +16,7 @@ A fresh Supabase project issue check returned:
 | Leaked Password Protection Disabled | 1 | Supabase documents this Auth feature as Pro-plan-and-above; the connected organization is on the Free plan. This is a plan limitation, not an Android source-code defect. |
 | Signed-In Users Can Execute SECURITY DEFINER Function | 219 | This is an aggregate warning requiring per-function review. No blanket EXECUTE revokes were made. |
 
-The performance issue check was complete. The security issue check was complete. These results are a point-in-time assessment and can change as the project changes.
+The performance issue check was complete. The security issue check was complete. A separate current `get_issues(type=all, severity=critical)` check returned **zero critical issues**, with security, performance and health checks marked complete. These results are a point-in-time assessment and can change as the project changes.
 
 ## 2. RLS initplan findings — 19 policies across 11 tables
 
