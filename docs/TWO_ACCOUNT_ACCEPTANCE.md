@@ -249,3 +249,15 @@ The database URL guard now accepts only loopback PostgreSQL endpoints on the Git
 **Runtime result: not yet run.** The source/guard checks passed in the owner's probe before this native runner was added. The native stack and PL/pgSQL assertions still require an owner-run Codespaces execution of `bash ci/run_friend_group_push_native_postgres.sh`. Do not mark PostgreSQL runtime acceptance passed until that command reports its final PASS and the cleanup result is reviewed. The fixture continues to use synthetic database identities, an empty Vault and an intercepted local HTTP function; it does not establish Firebase delivery or Android-device acceptance.
 
 No APK build, production migration, production connection or production database change is part of this route.
+
+## 13 December 2026 — Owner-run native PostgreSQL integration passed
+
+The owner ran `bash ci/run_friend_group_push_native_postgres.sh` on Codespaces after commit `c95815f2e4f8698daf21620d7408a8701586758f`. The final output reported:
+
+- Native local Supabase PostgreSQL runtime started successfully and was destroyed on exit.
+- Runner safety/source-extraction tests: **14/14 passed**.
+- Friend/group push migration source-contract tests: **20/20 passed**.
+- The candidate migration was applied to the disposable local database, and all **12 runtime assertion groups** passed: friend request delivery and two-device fan-out; event/device deduplication; friend-request preference suppression; bidirectional block suppression; inactive actor/recipient and self-event suppression; acceptance recipient and normalized route; acceptance preference suppression; group-invitation inbox grouping and per-invitation event IDs; group preference and pending-state suppression; preservation of existing inbox trigger bindings with removal of only legacy push-only triggers; function ACL/SECURITY DEFINER/empty-search-path checks; and no Vault secrets or outbound HTTP dispatch.
+- The test used two synthetic PostgreSQL profile rows, not Supabase Auth accounts. It did not replay all historical migrations or use a full Supabase stack. The local HTTP capture shim prevented external worker/FCM dispatch.
+
+**Acceptance status:** the candidate SQL has isolated PostgreSQL trigger/runtime evidence. Dedicated non-production Supabase accounts/devices, actual Firebase delivery, notification tap/navigation on Android, and cleanup acceptance remain pending. The migration remains unapplied to production; this local result is not a production deployment authorization.
