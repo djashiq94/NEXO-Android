@@ -216,3 +216,16 @@ Owner-run Codespaces verification on the current `main` checkout:
 - No APK assembly, publication, migration replay or production mutation was performed in this verification run.
 
 The remaining friend/group push acceptance still requires a disposable non-production PostgreSQL target and two dedicated test accounts/devices to verify real trigger execution, preference-off suppression, queue deduplication, legacy-trigger removal, FCM delivery and Groups > Invitations navigation. Production remains excluded by the shared integration-test safety gate.
+
+
+## 13 December 2026 — isolated friend/group push PostgreSQL runtime gate
+
+A dedicated workflow, `.github/workflows/friend-group-push-postgres.yml`, now provisions a fresh PostgreSQL 17 service container for each run. It uses a literal loopback connection to the disposable `nexo_friend_group_test` database and does not read repository secrets, `NEXO_SUPABASE_DB_URL`, or any hosted Supabase URL.
+
+The runner, `ci/test_friend_group_push_postgres.py`, rejects non-loopback hosts, any database name other than `nexo_friend_group_test`, and the connected production project reference. It creates only a narrow Supabase-shaped fixture for two synthetic profiles and their notification/device rows. It installs the current notification-writer implementation from `20261203025712_nexo_in_app_notification_center.sql`, the integer-priority compatibility overload from `20261203055617_nexo_notification_integer_priority_compatibility.sql`, and the real active-device enqueue implementation from `20261203064624_nexo_push_event_driven_dispatch.sql`. It then applies the pending `20261207090000_nexo_friend_request_group_invitation_push.sql` to that disposable database.
+
+The SQL runtime assertions cover pending friend requests, accepted-request routing, group-invitation routing and grouping, notification preferences, inactive actors/recipients, self-events, bidirectional blocks, active-device filtering, per-device event deduplication, preservation of existing inbox trigger bindings, removal of the two legacy push-only triggers, and internal-function grants/search paths. The fixture leaves Vault empty and replaces `net.http_post` with a local capture function; the test fails if any outbound worker request is attempted.
+
+**Scope:** this is a real PostgreSQL/PLpgSQL trigger test using the current NEXO writer and queue-helper function bodies, not a replay of all 114 historical migrations and not a full Supabase Auth/Realtime/Storage stack. The two profile rows are synthetic database identities, not Supabase Auth users. The worker dispatch is deliberately disabled, so this does not establish Firebase delivery or Android/device notification acceptance. Those remain separate acceptance gates.
+
+The workflow runs the new PostgreSQL runtime gate followed by the existing 20-case static migration-source contract suite. The first hosted workflow result must be reviewed before the candidate migration can be considered runtime-validated. No APK build, production connection, production migration, or production database change is part of this workflow.
