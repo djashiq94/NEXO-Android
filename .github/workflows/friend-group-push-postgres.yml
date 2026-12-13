@@ -8,6 +8,7 @@ on:
       - '.github/workflows/friend-group-push-postgres.yml'
       - 'ci/postgres/**'
       - 'ci/test_friend_group_push_postgres.py'
+      - 'ci/test_friend_group_push_postgres_runner.py'
       - 'ci/test_friend_group_push_migration.py'
       - 'supabase/migrations/**'
   workflow_dispatch:
@@ -58,6 +59,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes postgresql-client
           psql --version
+
+      - name: Validate local-target guard and source extraction
+        run: python3 ci/test_friend_group_push_postgres_runner.py
 
       - name: Run isolated PostgreSQL migration integration
         run: python3 ci/test_friend_group_push_postgres.py
