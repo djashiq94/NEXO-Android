@@ -338,11 +338,14 @@ def compare_inventory(
             raise ValueError("Migration reconciliation CSV is missing required columns.")
         rows = list(reader)
 
-    mapped = [
-        row
-        for row in rows
-        if row.get("live_version", "").strip() and row.get("live_name", "").strip()
-    ]
+    mapped: list[dict[str, str]] = []
+    for row in rows:
+        version = (row.get("live_version") or "").strip()
+        name = (row.get("live_name") or "").strip()
+        if bool(version) != bool(name):
+            raise ValueError("A reconciliation CSV row has only one of live_version/live_name.")
+        if version and name:
+            mapped.append(row)
     if len(mapped) != expected_count:
         raise ValueError(
             f"Expected {expected_count} mapped live migrations; found {len(mapped)}."
@@ -378,7 +381,7 @@ def compare_inventory(
         seen.add(identity)
         seen_versions.add(version)
 
-        local_name = row["local_file"].strip()
+        local_name = (row.get("local_file") or "").strip()
         expected_name = f"{version}_{name}.sql"
         if not local_name or Path(local_name).name != local_name:
             totals["missing_local_sources"] += 1
