@@ -208,3 +208,18 @@ The connected account exposes only production NEXO and no development branches. 
 - Renamed the 76 non-exact, ledger-mapped migration paths to their recorded `<live_version>_<live_name>.sql` identities in a single atomic Git tree commit. The other 36 mapped files were already exact. The two source-only migrations remain at their original paths and are explicitly held out.
 - All 112 mapped SQL blob IDs are unchanged; only Git paths changed. The updated filename guard rejects every duplicate 14-digit prefix; the updated reconciliation guard requires each mapped path to equal the live ledger version/name. Current order audit is 0 adjacent descents / 0 pairwise disagreements, and all 114 tracked prefixes are unique.
 - This does not prove fresh replay. A CLI read-only migration list should show 112 mapped applied versions plus two local-only candidates. Do not run `supabase db push`, migration repair, reset-linked or production DDL while either tracked-only source remains pending and until an isolated non-production replay is available.
+
+
+## 13 December 2026 — Refreshed repository inventory and mapped-order verification
+
+A fresh read of the current `main` branch's migration directory and `docs/MIGRATION_RECONCILIATION.csv` confirms the post-alignment state:
+
+- **114** tracked SQL migration files and **114** unique, well-formed 14-digit timestamp prefixes; no duplicate prefixes or malformed filenames.
+- **112** CSV mappings have exact local filename / live version / live name identity. The CSV marks all 112 as `yes`.
+- **2** tracked-only files remain unmapped: `20261201120000_posts_foundation.sql` and `20261207090000_nexo_friend_request_group_invitation_push.sql`.
+- **0** live-only CSV rows.
+- Sorting the 112 mapped tracked filenames and their mapped live versions yields identical sequences: **0 mapped-order position mismatches**.
+
+This current inventory supersedes the earlier pre-alignment counts below that described 76 version drifts, four duplicate-prefix groups and nonzero pairwise order disagreements. Those entries are retained as dated historical audit notes, not current-state findings.
+
+The two tracked-only sources remain deployment blockers for different reasons: posts-foundation deployment provenance is unresolved, and friend/group push still requires isolated runtime acceptance. There is still no approval to replay either file or to apply production DDL. This repository inventory check does not establish a fresh end-to-end replay from an empty database.
