@@ -90,7 +90,17 @@ The current advisor reports **219** public SECURITY DEFINER functions executable
 | Executable by `service_role` | 269 |
 | Functions with a `search_path` function configuration | 269 |
 
-The existence of an authenticated-executable SECURITY DEFINER RPC is not, by itself, proof of a vulnerability: NEXO deliberately exposes some user-facing RPCs that enforce authorization inside the function. Equally, the aggregate search_path count does not establish that every configured value is safe. Each function needs an individual review of its body, grants, caller authorization, exposed purpose and pinned search_path. Do not blanket-revoke EXECUTE from all 219 functions; doing so could break intended application flows. The separate internal-helper grant issue already listed in the M0 plan must be addressed only after the migration baseline/dependency review.
+The function-configuration breakdown was then read directly from `pg_proc.proconfig`:
+
+| Function search_path | Count | Authenticated-executable | Anon-executable |
+|---|---:|---:|---:|
+| `search_path=""` | 267 | 219 | 0 |
+| `search_path=pg_catalog` | 1 | 0 | 0 |
+| `search_path=pg_catalog, public, auth` | 1 | 0 | 0 |
+
+The two non-empty-path routines are `rls_auto_enable()` (pg_catalog only) and `nexo_capture_diagnostic_audit()` (pg_catalog, public, auth); both are service-role-only by their ACL, with no anon or authenticated EXECUTE. The latter resolves `auth.uid()` through the auth schema in its configured path and fully qualifies its public audit table. These two service-role-only functions still merit a separate owner/trigger-context review, but they are not part of the 219 authenticated-executable warning.
+
+The existence of an authenticated-executable SECURITY DEFINER RPC is not, by itself, proof of a vulnerability: NEXO deliberately exposes some user-facing RPCs that enforce authorization inside the function. The catalog confirms all 219 authenticated-executable functions use an empty search_path, which is a positive hardening result, but it does not establish that each function's authorization logic is correct. Each function still needs an individual review of its body, grants, caller authorization and exposed purpose. Do not blanket-revoke EXECUTE from all 219 functions; doing so could break intended application flows. The separate internal-helper grant issue already listed in the M0 plan must be addressed only after the migration baseline/dependency review.
 
 ## 5. Additional performance warning — duplicate indexes
 
