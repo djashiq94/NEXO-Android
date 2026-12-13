@@ -166,3 +166,35 @@ The 10:26 live migration creates the PL/pgSQL comment-reader that refers to post
 - Renamed the 76 non-exact, ledger-mapped migration paths to their recorded `<live_version>_<live_name>.sql` identities in a single atomic Git tree commit. The other 36 mapped files were already exact. The two source-only migrations remain at their original paths and are explicitly held out.
 - All 112 mapped SQL blob IDs are unchanged; only Git paths changed. The updated filename guard rejects every duplicate 14-digit prefix; the updated reconciliation guard requires each mapped path to equal the live ledger version/name. Current order audit is 0 adjacent descents / 0 pairwise disagreements, and all 114 tracked prefixes are unique.
 - This does not prove fresh replay. A CLI read-only migration list should show 112 mapped applied versions plus two local-only candidates. Do not run `supabase db push`, migration repair, reset-linked or production DDL while either tracked-only source remains pending and until an isolated non-production replay is available.
+
+
+## 13 December 2026 — Supabase CLI fetched-source lexical comparison
+
+A fresh read-only audit was run in Codespaces against production project `ruerfdxpbywfyqtgzopi` using Supabase CLI **3.6.0** and the shared Session Pooler.
+
+### Fetch and inventory results
+
+- Remote migration SQL fetched: **112 / 112**.
+- Reconciliation CSV live mappings: **112 / 112**.
+- Missing fetched files: **0**.
+- Missing tracked source files: **0**.
+- CLI byte-for-byte matches: **0 / 112**.
+
+The zero byte-match result is expected from the CLI fetch representation and is not, by itself, source drift. CLI 3.6.0 reconstructs each fetched file from the recorded `statements` array by joining statements with `";\\n"` and appending a final `";\\n"`. Representative fetched files showed one additional terminal semicolon and formatting/comment differences compared with repository sources.
+
+### Normalized lexical comparison
+
+A separate read-only Python comparison tokenized each migration, including dollar-quoted function bodies, while preserving string literals, quoted identifiers, SQL operators and comment hints. It ignored whitespace and ordinary SQL comments, normalized unquoted word case, and removed exactly one duplicate terminal semicolon token from each fetched CLI representation when the final two tokens were semicolons. The `pg-delta: transaction=false` directive was checked independently.
+
+| Check | Result |
+|---|---:|
+| Migrations compared | 112 |
+| CLI reconstructed byte matches | 0 |
+| Expected duplicate terminal semicolon removed | 112 |
+| Normalized SQL-token matches | **112** |
+| Normalized SQL-token mismatches | **0** |
+| Transaction-directive mismatches | **0** |
+
+**Interpretation:** the current fetched statement representations and the 112 mapped tracked sources have matching tokens under this normalizer. This resolves the earlier apparent source drift caused by CLI reconstruction and formatting/comments. The custom lexer is not a PostgreSQL parser and this comparison is not a formal proof of semantic equivalence, successful replay, migration deployment order, or the correctness of current production objects.
+
+The audit used only remote history fetch/list and local file reads. No production SQL was replayed; no migration was repaired or pushed; no production DDL, data, grant, cron job or ledger row was changed. Temporary evidence was preserved in the Codespaces workspace at the time of the run under `/tmp/nexo-migration-audit.yDobUr`; the path is ephemeral and should not be treated as a permanent artifact.
