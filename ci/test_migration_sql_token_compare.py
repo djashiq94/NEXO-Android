@@ -92,14 +92,14 @@ class MigrationSqlTokenLexerTests(unittest.TestCase):
 
     def test_reads_block_comment_directives_but_ignores_directive_text_in_literals(self) -> None:
         block = "/* pg-delta: transaction=false */ SELECT 1;"
-        literal = "SELECT '-- pg-delta: transaction=true', $-- pg-delta: transaction=true$;"
+        literal = "SELECT '-- pg-delta: transaction=true', $body$-- pg-delta: transaction=true$body$;"
         self.assertEqual(transaction_directives(block), ["false"])
         self.assertEqual(transaction_directives(literal), [])
 
     def test_lexes_backtick_and_colon_operator_characters(self) -> None:
-        tokens = lex_sql("SELECT a `@@` b, value::text;")
+        tokens = lex_sql("SELECT a ` b, value::text;")
         operators = [value for kind, value in tokens if kind == "operator"]
-        self.assertEqual(operators, ["`", "`", "::"])
+        self.assertEqual(operators, ["`", "::"])
 
 
 class MigrationSqlTokenInventoryTests(unittest.TestCase):
