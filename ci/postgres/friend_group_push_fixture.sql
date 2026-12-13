@@ -130,7 +130,7 @@ RETURNS bigint
 LANGUAGE plpgsql
 AS $http$
 BEGIN
-    INSERT INTO net.http_post_calls (url, body) VALUES (http_post.url, http_post.body);
+    INSERT INTO net.http_post_calls (url, body) VALUES ($1, $3);
     RETURN 1;
 END;
 $http$;
