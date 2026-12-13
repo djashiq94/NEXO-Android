@@ -51,9 +51,22 @@ class FriendGroupPostgresRunnerGuardTests(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     validate_database_url(value)
 
+    def test_supabase_native_stack_default_port_is_accepted(self) -> None:
+        url = VALID_LOCAL_URL.replace(":5432/", ":54322/")
+        validate_database_url(url)
+
+    def test_supabase_native_stack_automatic_port_is_accepted(self) -> None:
+        for port in (20000, 24567, 32767):
+            with self.subTest(port=port):
+                url = VALID_LOCAL_URL.replace(":5432/", f":{port}/")
+                validate_database_url(url)
+
     def test_nonstandard_port_is_rejected(self) -> None:
-        with self.assertRaises(SystemExit):
-            validate_database_url(VALID_LOCAL_URL.replace(":5432/", ":6543/"))
+        for port in (6543, 19999, 32768, 54323):
+            with self.subTest(port=port):
+                url = VALID_LOCAL_URL.replace(":5432/", f":{port}/")
+                with self.assertRaises(SystemExit):
+                    validate_database_url(url)
 
     def test_non_postgres_user_is_rejected(self) -> None:
         with self.assertRaises(SystemExit):
