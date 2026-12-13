@@ -355,6 +355,7 @@ def compare_inventory(
         )
 
     seen: set[tuple[str, str]] = set()
+    seen_versions: set[str] = set()
     records: list[dict[str, Any]] = []
     totals = {
         "token_matches": 0,
@@ -372,9 +373,13 @@ def compare_inventory(
         identity = (version, name)
         if identity in seen:
             raise ValueError(f"Duplicate live migration mapping: {version} / {name}.")
+        if version in seen_versions:
+            raise ValueError(f"Duplicate live migration version: {version}.")
         seen.add(identity)
+        seen_versions.add(version)
 
         local_name = row["local_file"].strip()
+        expected_name = f"{version}_{name}.sql"
         if not local_name or Path(local_name).name != local_name:
             totals["missing_local_sources"] += 1
             records.append({
@@ -385,8 +390,10 @@ def compare_inventory(
                 "status": "missing_local_source",
             })
             continue
-
-        expected_name = f"{version}_{name}.sql"
+        if local_name != expected_name:
+            raise ValueError(
+                f"Mapped local filename {local_name!r} does not match live identity {expected_name!r}."
+            )
         fetched_path = fetched_dir / expected_name
         if not fetched_path.is_file():
             candidates = sorted(fetched_dir.glob(f"{version}_*.sql"))
