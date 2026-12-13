@@ -45,6 +45,8 @@ else
 fi
 
 command -v python3 >/dev/null 2>&1 || fail "python3 is required."
+echo "Running migration SQL token-comparator unit tests..."
+python3 "$ROOT_DIR/ci/test_migration_sql_token_compare.py"
 [[ -d "$ROOT_DIR/supabase/migrations" ]] || fail "supabase/migrations directory was not found."
 [[ -f "$ROOT_DIR/docs/MIGRATION_RECONCILIATION.csv" ]] || fail "migration reconciliation CSV was not found."
 
@@ -171,5 +173,13 @@ summary = {
 print(json.dumps(summary, indent=2))
 print(f"Evidence preserved in {audit}")
 PY
+
+echo "Comparing fetched SQL with mapped tracked sources at the token level..."
+python3 "$ROOT_DIR/ci/compare_migration_sql_tokens.py" \
+  --repo-root "$ROOT_DIR" \
+  --fetched-dir "$AUDIT_DIR/supabase/migrations" \
+  --csv "$ROOT_DIR/docs/MIGRATION_RECONCILIATION.csv" \
+  --output-dir "$AUDIT_DIR" \
+  --expected-count "$EXPECTED_LIVE_ROWS"
 
 echo "Migration source comparison finished. No database mutation command was run."
