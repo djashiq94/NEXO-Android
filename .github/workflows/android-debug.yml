@@ -53,6 +53,9 @@ jobs:
           python3 ci/test_migration_reconciliation_guard.py
           python3 ci/migration_reconciliation_guard.py
 
+      - name: Test normalized migration SQL token comparison
+        run: python3 ci/test_migration_sql_token_compare.py
+
       - name: Validate database security-invariant SQL structure
         run: python3 ci/test_security_invariants_structure.py
 
