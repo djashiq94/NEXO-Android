@@ -180,6 +180,14 @@ def main() -> int:
     client = create_client(access_key_id, secret_access_key)
 
     try:
+        versioning = client.get_bucket_versioning(Bucket=BUCKET)
+        versioning_status = versioning.get("Status", "Disabled")
+        if versioning_status != "Disabled":
+            raise CleanupError(
+                f"Bucket versioning is {versioning_status!r}, not 'Disabled'. "
+                "Refusing S3 deletion because it may create delete markers instead of freeing storage."
+            )
+
         apks = list_apks(client)
         deletions = print_plan(apks)
 
