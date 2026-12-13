@@ -4538,3 +4538,17 @@ Commits: SQL runtime case `44d1b270a730e657136ceaf9e2f38b719a3b84d4`; source gua
 ## 13 December 2026 — Hosted Actions runner provisioning remains unavailable
 
 The push-triggered friend/group PostgreSQL workflow on the regression follow-up (run `49101882293`, job `151041655057`) completed as a failure before any steps were assigned: GitHub returned `steps=null`, and the job-log download returned no log blob. This is a runner-provisioning/startup result, not a failed SQL assertion; no job step executed. The owner-run Codespaces native runner remains the executable verification path. No production database or migration was accessed.
+
+## 13 December 2026 — Reusable migration SQL token comparator added
+
+Added `ci/compare_migration_sql_tokens.py` and its 16-case standard-library test suite `ci/test_migration_sql_token_compare.py`. The comparator uses a conservative lexer: whitespace/ordinary comments are ignored, unquoted identifiers are case-normalized, string/quoted-identifier/dollar-body contents and operators are preserved, planner hints remain significant, and `pg-delta: transaction` directives are extracted only from real SQL comments and compared separately. Exactly one duplicate final semicolon is removed from the fetched CLI representation; extra duplicates remain a mismatch. Inventory checks require the expected mapped/fetched row count, unique live versions, and tracked local filenames that exactly match the live version/name.
+
+Integrated the pure unit suite into:
+- `ci/audit-live-migration-history-codespaces.sh`, which now also writes normalized token comparison CSV/JSON evidence after its read-only CLI fetch;
+- `ci/build-apk-codespaces.sh`;
+- `.github/workflows/android-debug.yml`;
+- `ci/run_friend_group_push_native_postgres.sh`.
+
+Commits: comparator `6035a6c84810f49eb7f29c62714402b4fad74f09`; unit tests `96731495ad48ddfbe70da56d68d20c99fe3572c6`; CLI integration `c6ec89bd56f304d678000c6e43c512bc221b7903`; build/workflow/native-runner wiring `737165c0fb6a61606cb8ae4bba67a2e5ebf6d849`, `4aba15d010cdc08e7b224809158905eb862884fa`, `ce2ca09fbedd91c1598fffa18dcfa7b7fcfa3d59`; lexer edge-case and inventory identity hardening follow-ups `3eb1ab1e1949f3a7c802317416e263018d6aa110`, `dc369d4002ccb1e543d9a70e767d4ce8026b64cd`, `e5b10fdc78956730c55e5153a5b6d1795521b64c`, `9e15772caaeb84729401b420397689b9f5df1f68`.
+
+**Verification pending:** the container could not resolve github.com, so I could not clone the repository to execute the suite here. The Codespaces/native-runner and next read-only migration-audit invocation will exercise the checked-in implementation. The prior manual 112/112 token comparison remains historical evidence only; do not describe the new comparator as run/passed until the owner supplies its output. No production command, migration or APK build was executed for this change.
