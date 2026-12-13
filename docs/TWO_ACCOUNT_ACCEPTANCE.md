@@ -229,3 +229,10 @@ The SQL runtime assertions cover pending friend requests, accepted-request routi
 **Scope:** this is a real PostgreSQL/PLpgSQL trigger test using the current NEXO writer and queue-helper function bodies, not a replay of all 114 historical migrations and not a full Supabase Auth/Realtime/Storage stack. The two profile rows are synthetic database identities, not Supabase Auth users. The worker dispatch is deliberately disabled, so this does not establish Firebase delivery or Android/device notification acceptance. Those remain separate acceptance gates.
 
 The workflow runs the new PostgreSQL runtime gate followed by the existing 20-case static migration-source contract suite. The first hosted workflow result must be reviewed before the candidate migration can be considered runtime-validated. No APK build, production connection, production migration, or production database change is part of this workflow.
+
+
+### PostgreSQL harness follow-up — hosted runner unavailable
+
+The database-free harness guard/source-extraction suite is now in `ci/test_friend_group_push_postgres_runner.py` and is the first step in the PostgreSQL workflow. It covers exact loopback target acceptance, remote/production/non-test target rejection, and extraction of the actual current notification-writer and active-device enqueue function bodies.
+
+The workflow was pushed and retried on 13 December 2026. GitHub reported the job as failed before runner assignment (`runner_id=0`, empty runner name, zero job steps); the job-log endpoint had no log blob. Therefore **neither the 11 guard/source-extraction checks nor the SQL runtime assertions have executed in GitHub Actions**. This is an Actions runner-allocation/startup blocker, not a test failure or a successful runtime result. Keep runtime acceptance pending until the job actually starts and its step results are reviewed.
