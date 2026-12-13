@@ -543,3 +543,16 @@ The supplied build stopped before JVM tests and before universal/ABI APK assembl
 ## 10 December 2026 — Hosted verification after compiler fixes
 
 Android Build #2087 / run `48472733774` (job `148900720819`) and Compose #339 / run `48472733376` (job `148900719654`) both finished before any job step; independent job queries returned empty step arrays. No code was checked out, no Kotlin compilation or JVM tests ran, and the emulator did not start. This hosted runner result is not a verdict on the source fixes. Use the next Codespaces build to verify the current main revision.
+
+## 13 December 2026 — Current-main verification update
+
+The owner ran the following checks after the migration documentation refresh:
+
+- Friend/group push migration source-contract suite: **20/20 passed**.
+- Pinned Deno 2.9.8 pure security/payload/target-safety suites: **25/25 passed**.
+- Android `:app:testDebugUnitTest`: **BUILD SUCCESSFUL**; Gradle reported `FROM-CACHE` for the test task in the supplied log, and no individual test count was emitted.
+- Migration reconciliation inventory: **114 tracked files**, **112 exact mapped/live identities**, **2 tracked-only files**, **0 live-only rows**; all 13 reconciliation guard tests passed.
+- Migration filename guard and fixture tests passed.
+- No APK was assembled or published during this verification; no production migration or database object was changed.
+
+A root `.gitignore` was added for generated Gradle/Android build outputs, APK packaging directories, Python bytecode and Supabase CLI temporary state. User workspace files and custom instructions are intentionally not covered by these ignore rules.
