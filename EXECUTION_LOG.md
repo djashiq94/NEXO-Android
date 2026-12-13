@@ -4534,3 +4534,7 @@ After the first isolated PostgreSQL pass, extended `ci/postgres/friend_group_pus
 Commits: SQL runtime case `44d1b270a730e657136ceaf9e2f38b719a3b84d4`; source guard `7457c9f70457d8d745c8db5265733e39d03cd483`.
 
 **Verification pending:** the owner-run 14/14 runner suite and 12 runtime assertion groups predate this follow-up. Rerun `bash ci/run_friend_group_push_native_postgres.sh` on current `main`; expect the runner/source-extraction guard suite to include the new test, and confirm the repeated-update runtime assertion passes before recording it as verified. No production migration or APK build is involved.
+
+## 13 December 2026 — Hosted Actions runner provisioning remains unavailable
+
+The push-triggered friend/group PostgreSQL workflow on the regression follow-up (run `49101882293`, job `151041655057`) completed as a failure before any steps were assigned: GitHub returned `steps=null`, and the job-log download returned no log blob. This is a runner-provisioning/startup result, not a failed SQL assertion; no job step executed. The owner-run Codespaces native runner remains the executable verification path. No production database or migration was accessed.
