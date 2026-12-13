@@ -163,5 +163,27 @@ class MigrationSqlTokenInventoryTests(unittest.TestCase):
                 )
 
 
+    def test_rejects_partial_live_mapping_fields(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            fetched_dir = root / "fetched"
+            docs_dir = root / "docs"
+            fetched_dir.mkdir()
+            docs_dir.mkdir()
+            csv_path = docs_dir / "MIGRATION_RECONCILIATION.csv"
+            with csv_path.open("w", encoding="utf-8", newline="") as handle:
+                writer = csv.writer(handle)
+                writer.writerow(["local_file", "live_version", "live_name"])
+                writer.writerow(["20261201000000_example.sql", "20261201000000", ""])
+            with self.assertRaisesRegex(ValueError, "only one of live_version/live_name"):
+                compare_inventory(
+                    repo_root=root,
+                    fetched_dir=fetched_dir,
+                    csv_path=csv_path,
+                    output_dir=root / "evidence",
+                    expected_count=1,
+                )
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
