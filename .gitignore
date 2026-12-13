@@ -1,0 +1,13 @@
+# Gradle and Android build outputs
+/.gradle/
+/build/
+/app/build/
+
+# Generated APK packaging and build artifacts
+/artifacts/
+/release-apks/
+/apk-variants.json
+
+# Local Python and Supabase CLI state
+/ci/__pycache__/
+/supabase/.temp/
