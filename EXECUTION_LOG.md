@@ -4565,3 +4565,13 @@ Performed a fresh read-only issue/advisor check and catalog inspection of the co
 Full policy names, exact expressions, evidence limits and follow-up gates are in `docs/PRODUCTION_ADVISOR_REVIEW_20261213.md` (commit `149c3992650fef48b088bef06376fa3a4d9c9f91`). The checklist was reconciled in README commit `88b52a264b23077daab53f1b8dc6ee9028292c6a`.
 
 **Scope:** all queries were catalog/advisor reads only. No policy, function grant/body, index, Auth setting, user row, Storage object, migration or other production object changed. The RLS review is complete, but the proposed policy optimization still requires a disposable non-production replay and regression tests. Milestone 0 remains open.
+
+## 13 December 2026 — Profile-lock helper grant path reviewed read-only
+
+Inspected `public.nexo_profile_lock_blocks_view(uuid,uuid)` and its current ACL via read-only catalog queries. The helper is owned by `postgres`, SQL/STABLE/SECURITY DEFINER, and has `search_path=""`. Current execution privileges: `postgres=true`, `anon=false`, `authenticated=true`, `service_role=true`.
+
+A read-only `pg_proc.prosrc` scan found exactly eight callers: `nexo_can_view_member_profile_media(text)`, `nexo_get_member_friends(uuid,integer,integer)`, `nexo_get_member_profile(uuid)`, `nexo_posts_can_view_post(uuid)`, `nexo_posts_get_member_profile(uuid,integer,integer)`, `nexo_posts_get_member_reels(uuid,integer,integer)`, `nexo_profile_albums_can_view_album(uuid)`, and `nexo_profile_pinned_post_get(uuid)`. Each caller is SECURITY DEFINER, owned by postgres, with `search_path=""`; each retains authenticated and service_role EXECUTE and denies anon.
+
+Prepared the narrow proposed ACL delta in `docs/PROFILE_LOCK_HELPER_GRANT_REVIEW_20261213.md`: revoke EXECUTE from authenticated for the helper only, explicitly retain service_role, and preserve owner execution for nested calls. Required isolated regression cases are documented, including denying direct authenticated helper calls while retaining authorized caller behavior.
+
+**No production grant, function, policy or migration changed.** Implementation remains gated on the full disposable migration baseline/replay and SQL grant regression. Documentation commits: helper review `4242fefdf68de038755e382c00a22442261e9916`; README plan update recorded in the next commit.
