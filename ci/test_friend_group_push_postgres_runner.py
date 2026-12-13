@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from test_friend_group_push_postgres import (
+    ASSERTIONS,
     INTEGER_WRITER_SOURCE,
     PUSH_HELPER_SOURCE,
     WRITER_SOURCE,
@@ -87,6 +88,25 @@ class NativeRunnerFeatureFlagTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
         self.assertIn("SUPABASE_EXPERIMENTAL_STACK=1", runner)
         self.assertNotIn("SUPABASE_EXPERIMENTAL_STACK_ENABLED", runner)
+
+
+class FriendGroupPostgresRuntimeAssertionSourceTests(unittest.TestCase):
+    def test_repeated_accepted_status_update_is_covered(self) -> None:
+        assertions = ASSERTIONS.read_text(encoding="utf-8").lower()
+        self.assertRegex(
+            assertions,
+            r"update\s+public\.friend_requests\s+"
+            r"set\s+status\s*=\s*'accepted'\s+"
+            r"where\s+id\s*=\s*v_acceptance_request\s*;",
+        )
+        self.assertIn(
+            "repeated accepted status update must not increment inbox event_count",
+            assertions,
+        )
+        self.assertIn(
+            "repeated accepted status update must not duplicate push",
+            assertions,
+        )
 
 
 class FriendGroupPostgresSourceExtractionTests(unittest.TestCase):
