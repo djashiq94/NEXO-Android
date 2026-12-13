@@ -235,4 +235,17 @@ The workflow runs the new PostgreSQL runtime gate followed by the existing 20-ca
 
 The database-free harness guard/source-extraction suite is now in `ci/test_friend_group_push_postgres_runner.py` and is the first step in the PostgreSQL workflow. It covers exact loopback target acceptance, remote/production/non-test target rejection, and extraction of the actual current notification-writer and active-device enqueue function bodies.
 
-The workflow was pushed and retried on 13 December 2026. GitHub reported the job as failed before runner assignment (`runner_id=0`, empty runner name, zero job steps); the job-log endpoint had no log blob. Therefore **neither the 11 guard/source-extraction checks nor the SQL runtime assertions have executed in GitHub Actions**. This is an Actions runner-allocation/startup blocker, not a test failure or a successful runtime result. Keep runtime acceptance pending until the job actually starts and its step results are reviewed.
+The workflow was pushed and retried on 13 December 2026. GitHub reported the job as failed before runner assignment (`runner_id=0`, empty runner name, zero job steps); the job-log endpoint had no log blob. Therefore **neither the 13 guard/source-extraction checks nor the SQL runtime assertions have executed in GitHub Actions**. This is an Actions runner-allocation/startup blocker, not a test failure or a successful runtime result. Keep runtime acceptance pending until the job actually starts and its step results are reviewed.
+
+
+## 13 December 2026 — Codespaces native PostgreSQL route
+
+The owner's environment probe confirmed Supabase CLI 3.6.0, Linux x86-64, glibc 2.36 and no Docker CLI. Supabase's native runtime supports Linux amd64 with glibc 2.35 or later, so Docker is not required for this isolated database gate.
+
+The self-cleaning runner is `ci/run_friend_group_push_native_postgres.sh`. It creates a fresh temporary project directory outside the repository, starts a named Supabase native stack with every capability except PostgreSQL excluded, reads the local `DB_URL` into process memory without printing or persisting it, creates the dedicated `nexo_friend_group_test` database, and invokes the PostgreSQL runtime and static source-contract suites. On exit it destroys only that uniquely rooted local test stack. It does not read `NEXO_SUPABASE_DB_URL`, use a linked Supabase project, or call hosted Supabase APIs.
+
+The database URL guard now accepts only loopback PostgreSQL endpoints on the GitHub service port `5432`, Supabase's local default `54322`, or the native stack's automatic local-port range `20000–32767`; the database name must remain exactly `nexo_friend_group_test`, and the role must remain `postgres`. Hosted URLs and the connected production project reference remain explicitly rejected.
+
+**Runtime result: not yet run.** The source/guard checks passed in the owner's probe before this native runner was added. The native stack and PL/pgSQL assertions still require an owner-run Codespaces execution of `bash ci/run_friend_group_push_native_postgres.sh`. Do not mark PostgreSQL runtime acceptance passed until that command reports its final PASS and the cleanup result is reviewed. The fixture continues to use synthetic database identities, an empty Vault and an intercepted local HTTP function; it does not establish Firebase delivery or Android-device acceptance.
+
+No APK build, production migration, production connection or production database change is part of this route.
