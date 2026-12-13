@@ -16,7 +16,7 @@ cleanup() {
     local destroy_ok=0
 
     if [[ "$STACK_ATTEMPTED" == "1" ]]; then
-        if SUPABASE_EXPERIMENTAL_STACK_ENABLED=1 "$SUPABASE_CLI" stack destroy \
+        if SUPABASE_EXPERIMENTAL_STACK=1 "$SUPABASE_CLI" stack destroy \
             --workdir "$STACK_PROJECT_DIR" \
             --stack "$STACK_NAME" \
             --yes >/dev/null 2>&1; then
@@ -29,7 +29,7 @@ cleanup() {
         else
             echo "WARNING: stack cleanup could not be confirmed." >&2
             echo "Retry with:" >&2
-            echo "SUPABASE_EXPERIMENTAL_STACK_ENABLED=1 $SUPABASE_CLI stack destroy --workdir '$STACK_PROJECT_DIR' --stack '$STACK_NAME' --yes" >&2
+            echo "SUPABASE_EXPERIMENTAL_STACK=1 $SUPABASE_CLI stack destroy --workdir '$STACK_PROJECT_DIR' --stack '$STACK_NAME' --yes" >&2
         fi
     else
         rm -rf -- "$STACK_PROJECT_DIR"
@@ -70,7 +70,7 @@ mkdir -p "$STACK_PROJECT_DIR/supabase"
 echo "=== Starting disposable native PostgreSQL only ==="
 echo "Runtime: native | Stack: $STACK_NAME | Workdir: temporary directory"
 STACK_ATTEMPTED=1
-if ! SUPABASE_EXPERIMENTAL_STACK_ENABLED=1 "$SUPABASE_CLI" stack start \
+if ! SUPABASE_EXPERIMENTAL_STACK=1 "$SUPABASE_CLI" stack start \
     --workdir "$STACK_PROJECT_DIR" \
     --stack "$STACK_NAME" \
     --runtime native \
@@ -83,7 +83,7 @@ fi
 
 # Keep the CLI's locally generated DB URL in memory only; never echo it or write
 # it into repository files, logs, or a dotenv file.
-STATUS_JSON="$(SUPABASE_EXPERIMENTAL_STACK_ENABLED=1 "$SUPABASE_CLI" stack status \
+STATUS_JSON="$(SUPABASE_EXPERIMENTAL_STACK=1 "$SUPABASE_CLI" stack status \
     --workdir "$STACK_PROJECT_DIR" \
     --stack "$STACK_NAME" \
     --env \
