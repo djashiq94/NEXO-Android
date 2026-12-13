@@ -107,20 +107,22 @@ CREATE UNIQUE INDEX uq_nexo_push_event_device
 
 -- Keep the real push helper entirely offline during this test. Its Vault lookups
 -- return no credentials, and even an accidental HTTP call is captured locally.
-CREATE SCHEMA vault;
-CREATE TABLE vault.decrypted_secrets (
+-- Supabase PostgreSQL builds may already provide these extension schemas.
+-- Reuse them when present; the fresh test database must contain no Vault secrets.
+CREATE SCHEMA IF NOT EXISTS vault;
+CREATE TABLE IF NOT EXISTS vault.decrypted_secrets (
     name text PRIMARY KEY,
     decrypted_secret text
 );
 
-CREATE SCHEMA net;
-CREATE TABLE net.http_post_calls (
+CREATE SCHEMA IF NOT EXISTS net;
+CREATE TABLE IF NOT EXISTS net.http_post_calls (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     url text NOT NULL,
     body jsonb NOT NULL
 );
 
-CREATE FUNCTION net.http_post(
+CREATE OR REPLACE FUNCTION net.http_post(
     url text,
     headers jsonb,
     body jsonb,
