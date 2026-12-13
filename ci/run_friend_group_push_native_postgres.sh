@@ -135,19 +135,20 @@ PY
 )"
 unset ADMIN_DATABASE_URL
 
+# Derive the admin URL by changing only the database path; all host/port/user
+# assertions above are performed before this command is allowed to run.
+ADMIN_DATABASE_URL="${TEST_DATABASE_URL%/nexo_friend_group_test}/postgres"
+
 # Each run receives a unique temporary project identity and an empty new stack.
 # Refuse an unexpected pre-existing test database rather than dropping it.
 EXISTING_TEST_DB="$(psql -X --no-psqlrc --set=ON_ERROR_STOP=1 \
-    --dbname "$TEST_DATABASE_URL" --tuples-only --no-align \
-    --command "SELECT 1 FROM pg_catalog.pg_database WHERE datname = 'nexo_friend_group_test'" 2>/dev/null || true)"
+    --dbname "$ADMIN_DATABASE_URL" --tuples-only --no-align \
+    --command "SELECT 1 FROM pg_catalog.pg_database WHERE datname = 'nexo_friend_group_test'")"
 if [[ -n "$EXISTING_TEST_DB" ]]; then
     echo "Safety stop: expected a fresh test database, but one already exists." >&2
     exit 1
 fi
 
-# Derive the admin URL by changing only the database path; all host/port/user
-# assertions above are performed before this command is allowed to run.
-ADMIN_DATABASE_URL="${TEST_DATABASE_URL%/nexo_friend_group_test}/postgres"
 psql -X --no-psqlrc --set=ON_ERROR_STOP=1 \
     --dbname "$ADMIN_DATABASE_URL" \
     --command "CREATE DATABASE nexo_friend_group_test" >/dev/null
