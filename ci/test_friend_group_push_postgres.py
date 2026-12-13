@@ -51,9 +51,21 @@ def validate_database_url(value: str) -> None:
         raise SystemExit("Safety stop: test target must use a PostgreSQL URL.")
     if hostname not in {"127.0.0.1", "localhost", "::1"}:
         raise SystemExit("Safety stop: PostgreSQL integration tests accept loopback targets only.")
-    if parsed.port != 5432 or database != "nexo_friend_group_test":
+    try:
+        port = parsed.port
+    except ValueError:
+        raise SystemExit("Safety stop: invalid PostgreSQL test port.") from None
+
+    # 5432 is the disposable GitHub Actions service port. Supabase CLI v3
+    # uses 54322 by default or assigns a local project port in 20000-32767.
+    allowed_local_port = (
+        port in {5432, 54322}
+        or (port is not None and 20000 <= port <= 32767)
+    )
+    if not allowed_local_port or database != "nexo_friend_group_test":
         raise SystemExit(
-            "Safety stop: expected loopback port 5432 and database nexo_friend_group_test."
+            "Safety stop: expected an approved local port and database "
+            "nexo_friend_group_test."
         )
     if parsed.username != "postgres" or parsed.query or parsed.fragment:
         raise SystemExit("Safety stop: unexpected PostgreSQL test connection options.")
