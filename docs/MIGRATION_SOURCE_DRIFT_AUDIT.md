@@ -204,7 +204,7 @@ The audit used only remote history fetch/list and local file reads. No productio
 The manual lexical comparison described above has now been converted into a reusable, standard-library-only tool:
 
 - `ci/compare_migration_sql_tokens.py` compares all mapped local/fetched migration pairs and writes `normalized-token-comparison.csv` plus `normalized-token-comparison.json`.
-- `ci/test_migration_sql_token_compare.py` contains 16 unit cases for whitespace/comments, identifier and literal preservation, dollar-quoted bodies, escape/Unicode strings, SQL operators and hints, nested comments, transaction directives and the one-semicolon normalization rule, plus inventory/evidence output.
+- `ci/test_migration_sql_token_compare.py` contains 17 unit cases for whitespace/comments, identifier and literal preservation, dollar-quoted bodies, escape/Unicode strings, SQL operators and hints, nested comments, transaction directives and the one-semicolon normalization rule, plus inventory/evidence output.
 - The read-only CLI audit helper runs the unit suite and the inventory comparison after fetching the live migration files. The Codespaces builder, Android CI source checks and isolated native PostgreSQL runner also run the unit suite.
 
 **New-tool verification is pending.** The earlier 112/112 result above came from the manual comparator in the 13 December Codespaces session; it does not certify this newly checked-in implementation. Rerun `python3 ci/test_migration_sql_token_compare.py` and, with the Session Pooler secret available, rerun `bash ci/audit-live-migration-history-codespaces.sh`. Inspect the resulting token-comparison CSV/JSON. This workflow remains read-only: it fetches and compares SQL, and never runs migration repair, push, replay or production DDL.
