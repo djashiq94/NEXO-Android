@@ -1,0 +1,102 @@
+from __future__ import annotations
+
+import contextlib
+import io
+import unittest
+from pathlib import Path
+
+from test_friend_group_push_postgres import (
+    INTEGER_WRITER_SOURCE,
+    PUSH_HELPER_SOURCE,
+    WRITER_SOURCE,
+    extract_function,
+    validate_database_url,
+)
+
+
+VALID_LOCAL_URL = (
+    "postgresql://postgres:postgres@127.0.0.1:5432/nexo_friend_group_test"
+)
+
+
+class FriendGroupPostgresRunnerGuardTests(unittest.TestCase):
+    def test_exact_loopback_test_database_is_accepted(self) -> None:
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            validate_database_url(VALID_LOCAL_URL)
+        self.assertIn("loopback PostgreSQL target validated", output.getvalue())
+
+    def test_hosted_supabase_database_is_rejected(self) -> None:
+        with self.assertRaises(SystemExit):
+            validate_database_url(
+                "postgresql://postgres:secret@db.example.supabase.co:5432/postgres"
+            )
+
+    def test_connected_production_project_reference_is_rejected_even_on_loopback(self) -> None:
+        with self.assertRaises(SystemExit):
+            validate_database_url(
+                VALID_LOCAL_URL + "?application_name=ruerfdxpbywfyqtgzopi"
+            )
+
+    def test_non_test_database_name_is_rejected(self) -> None:
+        with self.assertRaises(SystemExit):
+            validate_database_url(
+                "postgresql://postgres:postgres@127.0.0.1:5432/postgres"
+            )
+
+    def test_non_loopback_host_is_rejected(self) -> None:
+        for hostname in ("10.0.0.2", "localhost.example", "db.internal"):
+            with self.subTest(hostname=hostname):
+                value = VALID_LOCAL_URL.replace("127.0.0.1", hostname)
+                with self.assertRaises(SystemExit):
+                    validate_database_url(value)
+
+    def test_nonstandard_port_is_rejected(self) -> None:
+        with self.assertRaises(SystemExit):
+            validate_database_url(VALID_LOCAL_URL.replace(":5432/", ":6543/"))
+
+    def test_non_postgres_user_is_rejected(self) -> None:
+        with self.assertRaises(SystemExit):
+            validate_database_url(VALID_LOCAL_URL.replace("postgres:postgres@", "tester:pass@"))
+
+    def test_connection_options_and_fragments_are_rejected(self) -> None:
+        for suffix in ("?sslmode=require", "#production"):
+            with self.subTest(suffix=suffix):
+                with self.assertRaises(SystemExit):
+                    validate_database_url(VALID_LOCAL_URL + suffix)
+
+
+class FriendGroupPostgresSourceExtractionTests(unittest.TestCase):
+    def test_extracts_the_live_notification_writer_body(self) -> None:
+        function_sql = extract_function(
+            WRITER_SOURCE,
+            "nexo_notifications_record",
+            "p_priority smallint",
+        ).lower()
+        self.assertIn("public.user_blocks", function_sql)
+        self.assertIn("account_status = 'active'", function_sql)
+        self.assertIn("on conflict (recipient_id, group_key)", function_sql)
+
+    def test_extracts_the_integer_compatibility_overload(self) -> None:
+        function_sql = extract_function(
+            INTEGER_WRITER_SOURCE,
+            "nexo_notifications_record",
+            "p_priority integer",
+        ).lower()
+        self.assertIn("coalesce(p_priority, 1)::smallint", function_sql)
+
+    def test_extracts_the_real_active_device_enqueue_helper(self) -> None:
+        function_sql = extract_function(
+            PUSH_HELPER_SOURCE,
+            "nexo_push_enqueue_to_active_devices",
+            "p_payload jsonb",
+        ).lower()
+        self.assertIn("from public.user_devices d", function_sql)
+        self.assertIn("d.is_active = true", function_sql)
+        self.assertIn("on conflict do nothing", function_sql)
+        self.assertIn("from vault.decrypted_secrets", function_sql)
+        self.assertIn("net.http_post", function_sql)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
