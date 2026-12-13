@@ -4575,3 +4575,17 @@ A read-only `pg_proc.prosrc` scan found exactly eight callers: `nexo_can_view_me
 Prepared the narrow proposed ACL delta in `docs/PROFILE_LOCK_HELPER_GRANT_REVIEW_20261213.md`: revoke EXECUTE from authenticated for the helper only, explicitly retain service_role, and preserve owner execution for nested calls. Required isolated regression cases are documented, including denying direct authenticated helper calls while retaining authorized caller behavior.
 
 **No production grant, function, policy or migration changed.** Implementation remains gated on the full disposable migration baseline/replay and SQL grant regression. Documentation commits: helper review `4242fefdf68de038755e382c00a22442261e9916`; README plan update recorded in the next commit.
+
+### SECURITY DEFINER follow-up — function search_path values and duplicate-index usage
+
+A further read-only catalog pass split the 269 public SECURITY DEFINER routines by their configured search_path:
+
+- 267 use `search_path=""`; all 219 functions executable by `authenticated` are in this group, with 0 anon-executable.
+- `nexo_capture_diagnostic_audit()` uses `search_path=pg_catalog, public, auth`; it is owner `postgres` and callable only by `service_role` (plus owner).
+- `rls_auto_enable()` uses `search_path=pg_catalog`; it is owner `postgres` and callable only by `service_role` (plus owner).
+
+The two service-role-only function bodies were read. `nexo_capture_diagnostic_audit()` uses `auth.uid()`, fully qualifies its audit table, and intentionally omits service/background events without an authenticated actor. `rls_auto_enable()` uses catalog-qualified operations and formats the target schema/table identifiers with `%I`. No function body or grant was changed. Empty search_path is positive hardening evidence but does not replace review of the 219 individual RPC authorization bodies.
+
+The two identical `message_reports` indexes each reported 0 scans, 0 tuples read/fetched and 8 KiB. Database stats last reset 19 Nov 2026 16:32 UTC; the current Postgres process started 13 Dec 2026 05:53 UTC. This provides a longer observation window but is not sufficient proof that the index is unused or safe to drop. No index was dropped.
+
+Updated `docs/PRODUCTION_ADVISOR_REVIEW_20261213.md` (index snapshot follow-up commit `3aa40076dd138ec4db77f1f0c55ff25dbd8b3e05`) and README. Production remains read-only.
