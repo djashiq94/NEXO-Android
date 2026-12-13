@@ -114,7 +114,7 @@ CREATE INDEX idx_nexo_message_reports_review
   ON public.message_reports USING btree (status, created_at DESC);
 ```
 
-Both indexes reported `idx_scan = 0` at the time of the read-only check. That counter alone is not sufficient proof that an index is unused; statistics can reset and workload coverage matters. No index was dropped. A future cleanup requires reviewing index definitions, all application query patterns, migration ownership and an observation period before proposing a drop in a separate migration.
+Both indexes reported `idx_scan = 0`, `idx_tup_read = 0`, and `idx_tup_fetch = 0`; each is 8 KiB. The database statistics reset timestamp was 19 November 2026 16:32 UTC, and the current database process started 13 December 2026 05:53 UTC. This means the zero counters cover the available statistics window since 19 November, but the window may not include every periodic/admin workload. No index was dropped. A future cleanup requires reviewing index definitions, all application query patterns, migration ownership and an observation period before proposing a drop in a separate migration.
 
 ## 6. Changelog and documentation review
 
