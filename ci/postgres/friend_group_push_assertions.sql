@@ -219,7 +219,30 @@ BEGIN
     IF v_count <> 1 THEN
         RAISE EXCEPTION 'acceptance push route expected once without legacy sender_id; found %', v_count;
     END IF;
-    RAISE NOTICE 'PASS: accepted-request recipient and normalized profile route';
+
+    -- A repeated UPDATE of an already-accepted request must not emit the
+    -- acceptance inbox event or push a second time.
+    UPDATE public.friend_requests
+    SET status = 'accepted'
+    WHERE id = v_acceptance_request;
+
+    SELECT event_count INTO v_count
+    FROM public.member_notifications
+    WHERE recipient_id = v_a
+      AND group_key = 'friend_request_accepted:' || v_acceptance_request::text;
+    IF v_count <> 1 THEN
+        RAISE EXCEPTION 'repeated accepted status update must not increment inbox event_count; found %', v_count;
+    END IF;
+
+    SELECT count(*) INTO v_count
+    FROM public.push_notification_queue
+    WHERE recipient_id = v_a
+      AND notification_type = 'friend_request_accepted'
+      AND payload ->> 'event_id' = v_acceptance_request::text;
+    IF v_count <> 1 THEN
+        RAISE EXCEPTION 'repeated accepted status update must not duplicate push; found %', v_count;
+    END IF;
+    RAISE NOTICE 'PASS: accepted-request recipient, normalized route and repeated-update deduplication';
 
     -- 7. The accepting-recipient preference is checked before writing or enqueueing.
     UPDATE public.notification_preferences
