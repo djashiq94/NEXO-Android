@@ -205,3 +205,14 @@ Never use production accounts or production devices signed into personal account
 - **Still pending:** database-level trigger execution, queue rows for active devices, preference-off suppression in PostgreSQL, event/device deduplication under actual triggers, Android notification delivery and Groups > Invitations navigation.
 - Supabase dashboard branches rebuild from the production migration history, which omits the posts foundation; GitHub-connected branches rebuild from the repository migration files but require a separate PR branch. The project's single-main policy remains unchanged. No remote test branch or project was created.
 - Next: check whether Docker Engine and Docker Compose are available in the Codespace. Use a disposable local Supabase stack for migration replay and database-level tests if supported. Do not point the destructive test suite at the connected production project.
+
+## 13 December 2026 — Fresh source, Deno and Android JVM verification
+
+Owner-run Codespaces verification on the current `main` checkout:
+
+- `python3 ci/test_friend_group_push_migration.py`: **20/20 passed**. This remains static source-contract validation, not PostgreSQL trigger execution or live FCM delivery.
+- `bash ci/test-deno-codespaces.sh`: **25/25 passed** under checksum-verified Deno 2.9.8. Coverage includes six call-session security cases, five push-payload/privacy cases, seven registration client-IP cases and seven integration-test target-safety cases.
+- `./gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest --console=plain`: **BUILD SUCCESSFUL**. Gradle reported the test task as `FROM-CACHE`; the supplied output did not print an individual JVM test count.
+- No APK assembly, publication, migration replay or production mutation was performed in this verification run.
+
+The remaining friend/group push acceptance still requires a disposable non-production PostgreSQL target and two dedicated test accounts/devices to verify real trigger execution, preference-off suppression, queue deduplication, legacy-trigger removal, FCM delivery and Groups > Invitations navigation. Production remains excluded by the shared integration-test safety gate.
