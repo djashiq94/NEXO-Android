@@ -23,7 +23,7 @@ from typing import Any
 Token = tuple[str, str]
 DOLLAR_QUOTE_RE = re.compile(r"\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$")
 NUMBER_RE = re.compile(r"(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
-OPERATOR_CHARS = set("~!@#%^&|?+-*/<>=:")
+OPERATOR_CHARS = set("~!@#%^&|?+-*/<>=:" + chr(96))
 TRANSACTION_DIRECTIVE_RE = re.compile(
     r"(?:--|/\*)\s*pg-delta\s*:\s*transaction\s*=\s*(true|false)\b\s*(?:\*/)?",
     re.IGNORECASE,
@@ -203,8 +203,75 @@ def lex_sql(sql: str) -> list[Token]:
 
 
 def transaction_directives(sql: str) -> list[str]:
-    """Extract pg-delta transaction directives from line or block comments."""
-    return [value.lower() for value in TRANSACTION_DIRECTIVE_RE.findall(sql)]
+    """Extract directives only from actual SQL comments, never from literals/bodies."""
+    directives: list[str] = []
+    index = 0
+    length = len(sql)
+    while index < length:
+        if sql.startswith("--", index):
+            newline = sql.find("\n", index + 2)
+            end = length if newline < 0 else newline
+            comment = sql[index:end]
+            directives.extend(
+                value.lower() for value in TRANSACTION_DIRECTIVE_RE.findall(comment)
+            )
+            index = length if newline < 0 else newline + 1
+            continue
+
+        if sql.startswith("/*", index):
+            end = _scan_block_comment(sql, index)
+            comment = sql[index:end]
+            directives.extend(
+                value.lower() for value in TRANSACTION_DIRECTIVE_RE.findall(comment)
+            )
+            index = end
+            continue
+
+        char = sql[index]
+        if (
+            char in "eE"
+            and index + 1 < length
+            and sql[index + 1] == "'"
+            and (index == 0 or not _identifier_part(sql[index - 1]))
+        ):
+            index = _scan_quoted(sql, index + 1, "'", backslash_escapes=True)
+            continue
+
+        if (
+            sql[index : index + 2].lower() == "u&"
+            and index + 2 < length
+            and sql[index + 2] in {"'", '"'}
+            and (index == 0 or not _identifier_part(sql[index - 1]))
+        ):
+            quote = sql[index + 2]
+            index = _scan_quoted(
+                sql,
+                index + 2,
+                quote,
+                backslash_escapes=(quote == "'"),
+            )
+            continue
+
+        if char in {"'", '"'}:
+            index = _scan_quoted(sql, index, char)
+            continue
+
+        if char == "$" and (index == 0 or not _identifier_part(sql[index - 1])):
+            match = DOLLAR_QUOTE_RE.match(sql, index)
+            if match:
+                delimiter = match.group(0)
+                body_start = match.end()
+                body_end = sql.find(delimiter, body_start)
+                if body_end < 0:
+                    raise ValueError(
+                        f"unterminated dollar-quoted body {delimiter!r} at character {index}"
+                    )
+                index = body_end + len(delimiter)
+                continue
+
+        index += 1
+
+    return directives
 
 
 def remove_one_duplicate_terminal_semicolon(tokens: list[Token]) -> tuple[list[Token], bool]:
