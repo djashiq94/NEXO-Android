@@ -4589,3 +4589,7 @@ The two service-role-only function bodies were read. `nexo_capture_diagnostic_au
 The two identical `message_reports` indexes each reported 0 scans, 0 tuples read/fetched and 8 KiB. Database stats last reset 19 Nov 2026 16:32 UTC; the current Postgres process started 13 Dec 2026 05:53 UTC. This provides a longer observation window but is not sufficient proof that the index is unused or safe to drop. No index was dropped.
 
 Updated `docs/PRODUCTION_ADVISOR_REVIEW_20261213.md` (index snapshot follow-up commit `3aa40076dd138ec4db77f1f0c55ff25dbd8b3e05`) and README. Production remains read-only.
+
+### Critical advisor recheck
+
+A separate read-only `get_issues(type=all, severity=critical)` query returned **zero critical findings**, with security, performance and health checks all marked complete. The warning-level findings above remain open and are documented individually; no production object or setting changed.
