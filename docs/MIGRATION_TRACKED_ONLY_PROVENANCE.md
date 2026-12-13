@@ -1,8 +1,8 @@
 # NEXO migration filename alignment plan
 
 **Prepared:** 10 December 2026  
-**Status:** PREPARED — NOT APPLIED  
-**Scope:** Repository-only planning. No migration files were renamed and no Supabase state was changed.
+**Status:** The 76 mapped filename changes were applied atomically on `main`; all 112 mapped source blobs were preserved. The two tracked-only migrations remain held out. Full migration replay and production deployment remain blocked.  
+**Scope:** Repository path alignment and read-only source verification only. No production Supabase state was changed.
 
 ## Verified input
 
@@ -45,22 +45,23 @@ Supabase's [migration list CLI reference](https://supabase.com/docs/reference/cl
 - The integer-priority overload of `nexo_notifications_record`, the active-device push enqueue function and the event-id queue deduplication index exist. The legacy push-only trigger functions remain non-callable directly by anon/authenticated roles.
 - **Decision:** keep it as an unapplied candidate. Do not rename it into the applied history or run it in production. Validate it on an isolated non-production environment with two accounts, notification preferences, blocked-user cases, queue deduplication, acceptance routing and group navigation. When approved, generate a fresh migration timestamp after the current ledger maximum and carry forward the reviewed SQL; do not rely on the stale 7 December prefix.
 
-## Required gates before applying the 76 repository renames
+## Remaining gates before any full baseline replay or migration deployment
 
 1. Recover authoritative deployment evidence proving whether `posts_foundation` was executed in the candidate 12:00 slot (between the 10:26 comment-reader function migration and the 16:06 media-attachment ALTER migration), or whether the base schema predated this ledger snapshot. If provenance cannot be recovered, design and validate a separate non-production bootstrap/baseline without changing production. Do not fabricate a production ledger row or baseline from the current schema.
-2. Prepare an isolated, disposable non-production database. The connected account currently exposes only the production NEXO project for this work; no branch/project is authorized for replay.
-3. Review the complete `MIGRATION_FILENAME_ALIGNMENT_PLAN.csv` and verify the intended exact version/name mapping.
-4. Apply all 76 path changes in one atomic Git tree commit on the existing `main` branch. Preserve all 112 mapped source blobs byte-for-byte; do not edit SQL bodies. Update `MIGRATION_RECONCILIATION.csv`, the source/order audit manifests, the filename guard and its fixture tests in the same commit.
-5. Run the static filename and reconciliation guards, verify the Git blob IDs are unchanged, and use `supabase migration list --remote` only after an IPv4-compatible Session pooler URL is securely configured. The read-only CLI list must show 112 matching applied versions and the two tracked-only files as local-only.
+2. Prepare a complete, isolated, disposable PostgreSQL baseline and verify all applicable migrations in order. The narrow friend/group push fixture documented below is not a replay of the 112 recorded migrations and does not resolve `posts_foundation`.
+3. Keep both tracked-only sources out of the applied ledger. The `posts_foundation` source must not be replayed until its baseline provenance is explained. The friend/group push candidate has passed a narrow isolated PostgreSQL trigger test, but real non-production account/device acceptance is still required; if approved later, give the reviewed SQL a fresh timestamp after the live ledger maximum.
+4. The 76 path-only renames are already applied and the mapped filename/version/name guards plus read-only CLI source comparison have passed; do not repeat or reverse that alignment as part of a database change.
+5. The 13 Dec read-only CLI fetch retrieved 112/112 migration SQL files; its normalized SQL-token comparison matched 112/112 mapped tracked files with zero token mismatches and zero `pg-delta: transaction=false` mismatches. This is source evidence, not a PostgreSQL parse or replay result.
 6. Do not use `migration repair`, `db push`, `db reset --linked`, production DDL or production replay as part of alignment. A read-only list result is not a replay test.
 
 ## Current disposition
 
-- **Filename plan:** complete and collision-free.
-- **Repository rename:** intentionally not applied.
-- **Production migration ledger/schema:** unchanged.
-- **Replayability:** blocked by unresolved posts baseline provenance.
-- **Social push:** pending isolated two-account regression.
+- **Filename plan:** complete; all 76 mapped paths were aligned to the live `<version>_<name>.sql` identities in one atomic `main` commit. The 112 mapped SQL blob IDs were unchanged.
+- **Read-only source comparison:** Supabase CLI 3.6.0 fetched all 112 live SQL records. CLI-reconstructed bytes differed in formatting/terminal delimiters, but the independent normalized SQL-token comparison matched **112/112**, with zero token or transaction-directive mismatches. This is lexical comparison, not PostgreSQL parsing or replay proof.
+- **Two source-only migrations:** `posts_foundation` and friend/group push remain absent from the production migration ledger. Neither was marked applied or deployed.
+- **Production migration ledger/schema:** unchanged by repository path alignment, source fetch and local tests.
+- **Replayability:** still blocked by unresolved posts baseline provenance and the absence of a verified full ordered local replay.
+- **Friend/group push:** narrow local PostgreSQL trigger integration passed on 13 Dec; dedicated non-production Supabase accounts/devices and actual FCM delivery remain pending.
 
 
 ## 10 December 2026 — Posts dependency-window refinement
@@ -94,3 +95,9 @@ The required evidence is therefore the original application/deployment event for
 - Read-only catalog inspection confirms the integer and smallint priority overloads of `nexo_notifications_record`, plus `nexo_push_enqueue_to_active_devices`, are present. The helper functions are SECURITY DEFINER, use an empty search_path and deny direct anon/authenticated EXECUTE. No missing trigger binding or missing dependency was found for this source.
 - The posts foundation source uses `CREATE TABLE IF NOT EXISTS` and older `CREATE OR REPLACE` RPCs. Since production tables have since been extended and the base feed definition lacks later profile-lock/block enforcement, a late replay could revert behavior without reconciling existing tables. Historical execution remains unresolved; do not replay or mark it applied.
 - These findings remain read-only/static. The friend/group push change still needs an isolated two-account run for preference gates, inactive/self/blocked actors, acceptance and invitation routes, deduplication and exactly-once queueing before it can be deployed.
+
+## 13 December 2026 — Isolated friend/group push PostgreSQL runtime result
+
+The owner ran `bash ci/run_friend_group_push_native_postgres.sh` successfully in Codespaces. The runner safety/source-extraction suite passed 14/14, the friend/group push source-contract suite passed 20/20, and the pending candidate migration applied to a fresh disposable local PostgreSQL database. All 12 runtime assertion groups passed, covering notification and push-queue behavior for friend requests, accepted requests and group invitations; preference and pending-state suppression; bidirectional block, inactive-account and self-event suppression; active-device fan-out and per-device deduplication; existing inbox-trigger binding preservation and legacy push-trigger removal; internal function privileges/search paths; and the empty Vault/no-outbound-HTTP boundary. The local native stack was destroyed after the run.
+
+This fixture uses synthetic profile rows, an empty local Vault and an intercepted local HTTP helper. It is not a Supabase Auth test, full historical migration replay, FCM dispatch, Android notification receipt or production deployment. A subsequent source update adds a repeated-already-accepted status-update regression; rerun the native PostgreSQL harness on that newer commit before recording that additional case as passed.
