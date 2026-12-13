@@ -198,3 +198,13 @@ A separate read-only Python comparison tokenized each migration, including dolla
 **Interpretation:** the current fetched statement representations and the 112 mapped tracked sources have matching tokens under this normalizer. This resolves the earlier apparent source drift caused by CLI reconstruction and formatting/comments. The custom lexer is not a PostgreSQL parser and this comparison is not a formal proof of semantic equivalence, successful replay, migration deployment order, or the correctness of current production objects.
 
 The audit used only remote history fetch/list and local file reads. No production SQL was replayed; no migration was repaired or pushed; no production DDL, data, grant, cron job or ledger row was changed. Temporary evidence was preserved in the Codespaces workspace at the time of the run under `/tmp/nexo-migration-audit.yDobUr`; the path is ephemeral and should not be treated as a permanent artifact.
+
+## 13 December 2026 — Reproducible token-comparison tooling added
+
+The manual lexical comparison described above has now been converted into a reusable, standard-library-only tool:
+
+- `ci/compare_migration_sql_tokens.py` compares all mapped local/fetched migration pairs and writes `normalized-token-comparison.csv` plus `normalized-token-comparison.json`.
+- `ci/test_migration_sql_token_compare.py` contains 16 unit cases for whitespace/comments, identifier and literal preservation, dollar-quoted bodies, escape/Unicode strings, SQL operators and hints, nested comments, transaction directives and the one-semicolon normalization rule, plus inventory/evidence output.
+- The read-only CLI audit helper runs the unit suite and the inventory comparison after fetching the live migration files. The Codespaces builder, Android CI source checks and isolated native PostgreSQL runner also run the unit suite.
+
+**New-tool verification is pending.** The earlier 112/112 result above came from the manual comparator in the 13 December Codespaces session; it does not certify this newly checked-in implementation. Rerun `python3 ci/test_migration_sql_token_compare.py` and, with the Session Pooler secret available, rerun `bash ci/audit-live-migration-history-codespaces.sh`. Inspect the resulting token-comparison CSV/JSON. This workflow remains read-only: it fetches and compares SQL, and never runs migration repair, push, replay or production DDL.
