@@ -247,3 +247,13 @@ This repeated evidence confirms that these five failures are upstream of the rep
 - Its KVM job `148900719654` returned `steps=null`; no checkout, SDK setup, KVM capability check, emulator launch, Gradle instrumentation compilation or Compose test method executed.
 - This is a pre-step hosted-runner startup/allocation failure, not a Compose test failure. The owner subsequently confirmed that the Codespaces APK build succeeded after the Kotlin fixes; that successful APK build does not supply Compose instrumentation evidence.
 - No retry was initiated because the job had no runner or step-level failure to retry. No workflow configuration, billing, runner policy, project setting or production data was changed.
+
+
+## 15 December 2026 — Compose #340 runner allocation failure
+
+- The owner manually dispatched **NEXO Compose UI Tests** on `main`: workflow run **#340**, run ID `49464549816`, source commit `873068d77b0d33f3318b5530508ef3b61b8c13cb`. [Run details](https://github.com/djashiq94/NEXO-Android/actions/runs/49464549816).
+- The only job, **Compose instrumentation (KVM)**, job ID `152269667546`, completed with failure. The job record has label `ubuntu-24.04`, `runner_id=0`, empty runner name, and an empty `steps` array. It was created at `04:37:51Z` and completed at `04:37:52Z`; the workflow run ended at `04:37:53Z`.
+- GitHub's job-log download returned `BlobNotFound`; there is no step-level log to inspect. No checkout, SDK installation, KVM check, emulator boot, Gradle instrumentation compilation, or Compose test ran.
+- **Diagnosis:** this is a pre-runner allocation/startup failure, consistent with the earlier Android/Compose Actions failures documented above. It is not evidence of a Kotlin, Gradle, emulator, or Compose test defect. The available job record does not identify the underlying account/policy/service reason; do not assert a specific billing/quota cause without the account's Actions usage/settings or GitHub Support confirmation.
+- No retry was initiated because the job had no runner and no step-level failure to retry. Do not change runner labels, purchase runner capacity, change billing/spending controls, or weaken the KVM guard as a speculative workaround. Check repository/account Actions usage and policy restrictions, then contact GitHub Support if those are not explanatory.
+- **Next verification path:** use a GitHub-hosted runner after the allocation issue is resolved. This Codespaces host is already known to lack usable `/dev/kvm`, and its TCG emulator attempt crashed; `ci/run-compose-ui-tests-codespaces.sh` intentionally refuses to rerun that unstable path. APK/JVM build success does not substitute for the pending Compose instrumentation result.
