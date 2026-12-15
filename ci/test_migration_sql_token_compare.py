@@ -32,7 +32,7 @@ class MigrationSqlTokenLexerTests(unittest.TestCase):
         left = "CREATE FUNCTION f() RETURNS text AS $body$ SELECT 'A'; $body$ LANGUAGE sql;"
         formatted = (
             "create function f() returns text as $other$ "
-            "-- formatting-only comment\\n select  'A' ; $other$ language sql;"
+            "-- formatting-only comment\n select  'A' ; $other$ language sql;"
         )
         changed_literal = "create function f() returns text as $body$ SELECT 'a'; $body$ language sql;"
         changed_code = "create function f() returns text as $body$ SELECT 'A'::text; $body$ language sql;"
@@ -41,7 +41,7 @@ class MigrationSqlTokenLexerTests(unittest.TestCase):
         self.assertFalse(compare_sql_content(left, changed_code)["token_match"])
 
     def test_lexes_do_blocks_including_optional_language_clause(self) -> None:
-        left = "DO $body$ BEGIN -- local note\\n PERFORM 'NEXO'; END; $body$;"
+        left = "DO $body$ BEGIN -- local note\n PERFORM 'NEXO'; END; $body$;"
         right = "do language plpgsql $ begin perform 'NEXO'; end; $;"
         self.assertTrue(compare_sql_content(left, right)["token_match"])
 
