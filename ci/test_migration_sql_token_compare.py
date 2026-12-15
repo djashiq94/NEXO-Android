@@ -41,8 +41,12 @@ class MigrationSqlTokenLexerTests(unittest.TestCase):
         self.assertFalse(compare_sql_content(left, changed_code)["token_match"])
 
     def test_lexes_do_blocks_including_optional_language_clause(self) -> None:
+        delimiter = chr(36) * 2
         left = "DO $body$ BEGIN -- local note\n PERFORM 'NEXO'; END; $body$;"
-        right = "do language plpgsql $ begin perform 'NEXO'; end; $;"
+        right = (
+            "do language plpgsql " + delimiter
+            + " begin perform 'NEXO'; end; " + delimiter + ";"
+        )
         self.assertTrue(compare_sql_content(left, right)["token_match"])
 
     def test_keeps_non_code_dollar_quoted_literals_exact(self) -> None:
@@ -51,11 +55,15 @@ class MigrationSqlTokenLexerTests(unittest.TestCase):
         self.assertFalse(compare_sql_content(left, changed)["token_match"])
 
     def test_preserves_optimizer_hints_inside_function_code(self) -> None:
+        delimiter = chr(36) * 2
         with_hint = (
-            "CREATE FUNCTION f() RETURNS int AS $ "
-            "SELECT /*+ IndexScan(t) */ 1; $ LANGUAGE sql;"
+            "CREATE FUNCTION f() RETURNS int AS " + delimiter
+            + " SELECT /*+ IndexScan(t) */ 1; " + delimiter + " LANGUAGE sql;"
         )
-        without_hint = "CREATE FUNCTION f() RETURNS int AS $ SELECT 1; $ LANGUAGE sql;"
+        without_hint = (
+            "CREATE FUNCTION f() RETURNS int AS " + delimiter
+            + " SELECT 1; " + delimiter + " LANGUAGE sql;"
+        )
         self.assertFalse(compare_sql_content(with_hint, without_hint)["token_match"])
 
     def test_preserves_postgres_operators_as_distinct_tokens(self) -> None:
