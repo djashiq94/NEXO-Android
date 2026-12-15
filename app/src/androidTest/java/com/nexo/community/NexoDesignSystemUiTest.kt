@@ -38,6 +38,7 @@ import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.platform.testTag
