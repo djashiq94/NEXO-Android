@@ -171,13 +171,20 @@ def lex_sql(sql: str) -> list[Token]:
                 # Keep all string literals, quoted identifiers, operators, and
                 # planner hints inside the body under the normal strict rules.
                 is_code_body = bool(tokens) and tokens[-1] == ("word", "as")
-                if (
-                    not is_code_body
-                    and len(tokens) >= 3
+
+                # PostgreSQL DO defaults to PL/pgSQL when LANGUAGE is omitted.
+                # Canonicalize that default so both legal spellings compare
+                # equally, while a different explicit language remains visible.
+                is_do_without_language = bool(tokens) and tokens[-1] == ("word", "do")
+                is_do_with_language = (
+                    len(tokens) >= 3
                     and tokens[-3] == ("word", "do")
                     and tokens[-2] == ("word", "language")
                     and tokens[-1][0] == "word"
-                ):
+                )
+                if is_do_without_language:
+                    tokens.extend([("word", "language"), ("word", "plpgsql")])
+                if is_do_without_language or is_do_with_language:
                     is_code_body = True
 
                 if is_code_body:

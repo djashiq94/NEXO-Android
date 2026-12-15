@@ -49,6 +49,15 @@ class MigrationSqlTokenLexerTests(unittest.TestCase):
         )
         self.assertTrue(compare_sql_content(left, right)["token_match"])
 
+    def test_do_language_is_not_normalized_when_explicitly_different(self) -> None:
+        delimiter = chr(36) * 2
+        default = "DO " + delimiter + " SELECT 1; " + delimiter + ";"
+        different = (
+            "DO LANGUAGE sql " + delimiter
+            + " SELECT 1; " + delimiter + ";"
+        )
+        self.assertFalse(compare_sql_content(default, different)["token_match"])
+
     def test_keeps_non_code_dollar_quoted_literals_exact(self) -> None:
         left = "SELECT $body$ keep  these spaces $body$;"
         changed = "SELECT $body$ keep these spaces $body$;"
