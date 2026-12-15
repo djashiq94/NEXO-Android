@@ -28,12 +28,35 @@ class MigrationSqlTokenLexerTests(unittest.TestCase):
     def test_preserves_string_literal_contents_and_case(self) -> None:
         self.assertFalse(compare_sql_content("SELECT 'NEXO';", "select 'nexo';")["token_match"])
 
-    def test_preserves_dollar_quoted_function_bodies_as_literal_tokens(self) -> None:
+    def test_lexes_function_bodies_but_preserves_inner_string_literals(self) -> None:
         left = "CREATE FUNCTION f() RETURNS text AS $body$ SELECT 'A'; $body$ LANGUAGE sql;"
-        same = "create function f() returns text as $body$ SELECT 'A'; $body$ language sql;"
-        changed = "create function f() returns text as $body$ SELECT 'a'; $body$ language sql;"
-        self.assertTrue(compare_sql_content(left, same)["token_match"])
+        formatted = (
+            "create function f() returns text as $other$ "
+            "-- formatting-only comment\\n select  'A' ; $other$ language sql;"
+        )
+        changed_literal = "create function f() returns text as $body$ SELECT 'a'; $body$ language sql;"
+        changed_code = "create function f() returns text as $body$ SELECT 'A'::text; $body$ language sql;"
+        self.assertTrue(compare_sql_content(left, formatted)["token_match"])
+        self.assertFalse(compare_sql_content(left, changed_literal)["token_match"])
+        self.assertFalse(compare_sql_content(left, changed_code)["token_match"])
+
+    def test_lexes_do_blocks_including_optional_language_clause(self) -> None:
+        left = "DO $body$ BEGIN -- local note\\n PERFORM 'NEXO'; END; $body$;"
+        right = "do language plpgsql $ begin perform 'NEXO'; end; $;"
+        self.assertTrue(compare_sql_content(left, right)["token_match"])
+
+    def test_keeps_non_code_dollar_quoted_literals_exact(self) -> None:
+        left = "SELECT $body$ keep  these spaces $body$;"
+        changed = "SELECT $body$ keep these spaces $body$;"
         self.assertFalse(compare_sql_content(left, changed)["token_match"])
+
+    def test_preserves_optimizer_hints_inside_function_code(self) -> None:
+        with_hint = (
+            "CREATE FUNCTION f() RETURNS int AS $ "
+            "SELECT /*+ IndexScan(t) */ 1; $ LANGUAGE sql;"
+        )
+        without_hint = "CREATE FUNCTION f() RETURNS int AS $ SELECT 1; $ LANGUAGE sql;"
+        self.assertFalse(compare_sql_content(with_hint, without_hint)["token_match"])
 
     def test_preserves_postgres_operators_as_distinct_tokens(self) -> None:
         tokens = lex_sql("payload::jsonb->>'event_id' @> '{}'::jsonb")

@@ -3,10 +3,12 @@
 
 This is deliberately not a PostgreSQL parser and does not prove replayability.
 It ignores whitespace and ordinary comments, normalizes unquoted identifier
-case, preserves SQL literals/quoted identifiers/dollar-quoted bodies/operators
-and optimizer hints, and removes at most one duplicated final semicolon from
-the CLI-reconstructed file. The pg-delta transaction directive is compared
-separately because it is a comment rather than SQL syntax.
+case, preserves SQL strings and quoted identifiers, and lexes dollar-quoted
+function/DO code bodies so formatting is ignored without discarding executable
+tokens. Other dollar-quoted literals remain exact. PostgreSQL operators and
+optimizer hints are preserved, and at most one duplicated final semicolon is
+removed from the CLI-reconstructed file. The pg-delta transaction directive
+is compared separately because it is a comment rather than SQL syntax.
 """
 
 from __future__ import annotations
@@ -160,7 +162,34 @@ def lex_sql(sql: str) -> list[Token]:
                         f"unterminated dollar-quoted body {delimiter!r} at character {index}"
                     )
                 end = body_end + len(delimiter)
-                tokens.append(("dollar_body", sql[index:end]))
+                body = sql[body_start:body_end]
+
+                # A dollar quote after CREATE FUNCTION/PROCEDURE's AS clause,
+                # or a DO command, contains executable SQL/PLpgSQL rather than
+                # an opaque string literal. Tokenize that code so formatting
+                # and ordinary comments do not create false migration diffs.
+                # Keep all string literals, quoted identifiers, operators, and
+                # planner hints inside the body under the normal strict rules.
+                is_code_body = bool(tokens) and tokens[-1] == ("word", "as")
+                if (
+                    not is_code_body
+                    and len(tokens) >= 3
+                    and tokens[-3] == ("word", "do")
+                    and tokens[-2] == ("word", "language")
+                    and tokens[-1][0] == "word"
+                ):
+                    is_code_body = True
+
+                if is_code_body:
+                    body_tokens = lex_sql(body)
+                    tokens.append((
+                        "dollar_code_body",
+                        json.dumps(body_tokens, ensure_ascii=False, separators=(",", ":")),
+                    ))
+                else:
+                    # Dollar quotes in expressions and dynamic SQL remain
+                    # string literals, so their contents must compare exactly.
+                    tokens.append(("dollar_body", sql[index:end]))
                 index = end
                 continue
 
