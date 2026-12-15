@@ -214,3 +214,21 @@ The manual lexical comparison described above has now been converted into a reus
 The owner ran the checked-in comparator through the read-only Codespaces audit helper. The comparator's 17 unit tests passed. The CLI fetched 112/112 remote SQL files and mapped 112/112 repository sources. The new normalized comparator returned **98 token matches and 14 token mismatches**, with zero transaction-directive mismatches and zero missing local/fetched sources. It wrote `normalized-token-comparison.csv` and `normalized-token-comparison.json` under `/tmp/nexo-migration-audit.VPXsqV`, then exited nonzero as designed.
 
 This does not overturn or reproduce the earlier manual 112/112 lexical comparison: it demonstrates that the newly implemented lexer has 14 differences from that manual result which need examination. The CSV includes the first differing token index and token pair for every mismatch. Inspect those exact rows first. Do not relax the comparison or call the source gate passed until each mismatch is understood and the corrected tool is rerun against the complete 112-file fetched set. The run remained read-only and did not alter production.
+
+
+## 15 December 2026 — Checked-in comparator passes full live-history audit
+
+The owner reran the corrected read-only Codespaces audit after fixing the DO-block language-default regression:
+
+- Comparator regression suite: **21 tests passed** (the audit runs this suite before the remote fetch/comparison and would stop on any test failure).
+- Supabase CLI-fetched production migration files: **112 / 112**.
+- Reconciliation CSV live mappings and tracked sources: **112 / 112**.
+- Normalized SQL-token comparison: **112 / 112 matched; 0 mismatches**.
+- CLI duplicate terminal semicolons normalized: **112**.
+- The audit completed with the explicit result: `Migration SQL token comparison: PASS (112/112 matched; 112 CLI duplicate terminal semicolons normalized).`
+
+This supersedes the preceding 15 December entry that recorded 98 matches and 14 mismatches. The correction was confined to the comparison tool: formatting and ordinary comments in executable dollar-quoted function/DO bodies are normalized as SQL code, while SQL string literals, quoted identifiers, operators, optimizer hints, and non-code dollar-quoted literals remain significant. Both bare `DO $$...$$` and explicit `DO LANGUAGE plpgsql $$...$$` forms are handled with PostgreSQL's default language preserved; explicitly different languages are not normalized to the default.
+
+The audit is still a conservative lexical comparison, not a PostgreSQL parser, semantic-equivalence proof, fresh replay or verification of current database objects. It used read-only migration fetch/list and local comparison. The audit output confirms **no database mutation command was run**. No migration repair, push, replay, production DDL, ledger update, data write or APK build occurred.
+
+**Next gate:** proceed with Compose instrumentation/emulator validation on the current `main` source. Keep the production migration no-write boundary. The two tracked-only SQL sources remain unapplied, and deployment ordering/replayability remains unresolved.
