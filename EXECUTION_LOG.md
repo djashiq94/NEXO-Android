@@ -4593,3 +4593,19 @@ Updated `docs/PRODUCTION_ADVISOR_REVIEW_20261213.md` (index snapshot follow-up c
 ### Critical advisor recheck
 
 A separate read-only `get_issues(type=all, severity=critical)` query returned **zero critical findings**, with security, performance and health checks all marked complete. The warning-level findings above remain open and are documented individually; no production object or setting changed.
+
+## 15 December 2026 — Codespaces rerun: native PostgreSQL passed; token audit needs mismatch inspection
+
+Owner synced `main` through `aa81264c74b8eab7130a04333b416c9ce4106494`. Both shell syntax checks passed, then:
+
+- `ci/test_migration_sql_token_compare.py`: **17/17 passed**.
+- Native friend/group runner guard/source suite: **15/15 passed**.
+- Friend/group migration source-contract tests: **20/20 passed**.
+- The pending friend/group push migration applied only to a fresh local native PostgreSQL database. All **12 runtime assertion groups passed**, including the repeated already-accepted request update: inbox `event_count` remained one and the push queue retained one event row.
+- The native database stack was destroyed. The runner explicitly reports that no remote Supabase URL, Vault credential, external HTTP service, FCM dispatch, production project or APK build was used.
+
+The read-only live-history audit then fetched and listed **112/112** production migration SQL records with Supabase CLI 3.6.0. The original byte-comparison report showed 0 exact matches (expected CLI reconstruction formatting/terminal semicolon differences), 112 source rows, and no missing files. The new normalized comparator returned **98 token matches, 14 token mismatches, 0 transaction-directive mismatches, 0 missing local sources and 0 missing fetched sources**. The command correctly failed closed and preserved diagnostic artifacts at `/tmp/nexo-migration-audit.VPXsqV/normalized-token-comparison.csv` and `normalized-token-comparison.json`.
+
+**Interpretation:** the 14 mismatches are unresolved. This is a failure of the current source-comparison gate, not evidence that production migration history or database objects changed. Do not waive the result or mark the 112-source comparison passed. Inspect each mismatch's first token difference in the preserved CSV before modifying any normalization rule; only adjust the lexer when the evidence demonstrates a formatting-only difference that is semantically ignorable. Keep all production migrations read-only.
+
+No `migration repair`, `db push`, replay, production DDL, data write, grant change, Auth-setting change, index change, Storage operation or APK build was performed.
