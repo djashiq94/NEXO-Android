@@ -44,6 +44,24 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
+internal class NexoOtherMemberProfileTransientState {
+    val isActionLoading = mutableStateOf(false)
+    val isMessagingLoading = mutableStateOf(false)
+    val errorMessage = mutableStateOf<String?>(null)
+    val successMessage = mutableStateOf<String?>(null)
+    val incomingRequestId = mutableStateOf<String?>(null)
+    val outgoingRequestId = mutableStateOf<String?>(null)
+    val showUnfriendDialog = mutableStateOf(false)
+    val showBlockDialog = mutableStateOf(false)
+}
+
+@Composable
+internal fun rememberNexoOtherMemberProfileTransientState(
+    userId: String
+): NexoOtherMemberProfileTransientState = remember(userId) {
+    NexoOtherMemberProfileTransientState()
+}
+
 @Composable
 fun OtherUserProfileScreen(
     userId: String,
@@ -66,21 +84,11 @@ fun OtherUserProfileScreen(
         mutableStateOf(true)
     }
 
-    var isActionLoading by remember(userId) {
-        mutableStateOf(false)
-    }
-
-    var isMessagingLoading by remember(userId) {
-        mutableStateOf(false)
-    }
-
-    var errorMessage by remember(userId) {
-        mutableStateOf<String?>(null)
-    }
-
-    var successMessage by remember(userId) {
-        mutableStateOf<String?>(null)
-    }
+    val transientState = rememberNexoOtherMemberProfileTransientState(userId)
+    var isActionLoading by transientState.isActionLoading
+    var isMessagingLoading by transientState.isMessagingLoading
+    var errorMessage by transientState.errorMessage
+    var successMessage by transientState.successMessage
 
     var showMemberFriendsDialog by remember(userId) {
         mutableStateOf(false)
@@ -107,17 +115,10 @@ fun OtherUserProfileScreen(
         mutableStateOf("")
     }
 
-    var incomingRequestId by remember(userId) {
-        mutableStateOf<String?>(null)
-    }
+    var incomingRequestId by transientState.incomingRequestId
+    var outgoingRequestId by transientState.outgoingRequestId
 
-    var outgoingRequestId by remember(userId) {
-        mutableStateOf<String?>(null)
-    }
-
-    var showUnfriendDialog by remember(userId) {
-        mutableStateOf(false)
-    }
+    var showUnfriendDialog by transientState.showUnfriendDialog
 
     var isBlockedByMe by remember(userId) {
         mutableStateOf(false)
@@ -127,9 +128,7 @@ fun OtherUserProfileScreen(
         mutableStateOf(false)
     }
 
-    var showBlockDialog by remember(userId) {
-        mutableStateOf(false)
-    }
+    var showBlockDialog by transientState.showBlockDialog
 
     var selectedProfileSection by rememberSaveable(userId) {
         mutableStateOf("posts")
