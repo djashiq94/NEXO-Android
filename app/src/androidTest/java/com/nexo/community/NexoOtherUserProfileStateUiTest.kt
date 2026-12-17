@@ -7,7 +7,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -36,10 +35,9 @@ class NexoOtherUserProfileStateUiTest {
         }
 
         composeRule.runOnIdle {
-            val firstState = memberAState
-            assertNotNull(firstState)
+            val firstState = checkNotNull(memberAState)
 
-            firstState!!.isActionLoading.value = true
+            firstState.isActionLoading.value = true
             firstState.isMessagingLoading.value = true
             firstState.errorMessage.value = "Previous member error"
             firstState.successMessage.value = "Previous member success"
@@ -52,13 +50,11 @@ class NexoOtherUserProfileStateUiTest {
         }
         composeRule.waitForIdle()
 
-        val firstState = memberAState
-        val secondState = memberBState
-        assertNotNull(firstState)
-        assertNotNull(secondState)
+        val firstState = checkNotNull(memberAState)
+        val secondState = checkNotNull(memberBState)
         assertNotSame(firstState, secondState)
 
-        secondState!!.let { state ->
+        secondState.let { state ->
             assertFalse(state.isActionLoading.value)
             assertFalse(state.isMessagingLoading.value)
             assertNull(state.errorMessage.value)
