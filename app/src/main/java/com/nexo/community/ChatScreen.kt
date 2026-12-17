@@ -82,6 +82,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -2011,36 +2012,36 @@ fun ChatScreen(
         val retryDelaysMs = listOf(1_000L, 2_000L, 4_000L, 8_000L, 16_000L)
         val everSubscribed = AtomicBoolean(false)
 
-        suspend fun reconcileConversationAfterReconnect() {
-            NexoDiagnostics.record(
-                "conversation_realtime_rejoined",
-                "messages=true; receipts=true"
-            )
-            try {
-                loadConversation()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                NexoDiagnostics.record(
-                    "conversation_realtime_reconcile_failed",
-                    "resource=messages",
-                    error
-                )
-            }
-            try {
-                refreshMessageReceipts(messages.toList())
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                NexoDiagnostics.record(
-                    "conversation_realtime_reconcile_failed",
-                    "resource=receipts",
-                    error
-                )
-            }
-        }
-
         while (true) {
+            // Realtime can emit several row changes for one user action.
+            // Conflated queues keep one pending refresh while the worker is busy.
+            val messageRefreshRequests = Channel<Unit>(Channel.CONFLATED)
+            val receiptRefreshRequests = Channel<Unit>(Channel.CONFLATED)
+            val messageRefreshWorker = launch {
+                collectNexoConflatedRefreshRequests(
+                    requests = messageRefreshRequests,
+                    quietPeriodMs = NEXO_REALTIME_REFRESH_QUIET_PERIOD_MS
+                ) {
+                    loadConversation()
+                }
+            }
+            val receiptRefreshWorker = launch {
+                collectNexoConflatedRefreshRequests(
+                    requests = receiptRefreshRequests,
+                    quietPeriodMs = NEXO_REALTIME_REFRESH_QUIET_PERIOD_MS
+                ) {
+                    refreshMessageReceipts(messages.toList())
+                }
+            }
+
+            suspend fun reconcileConversationAfterReconnect() {
+                NexoDiagnostics.record(
+                    "conversation_realtime_rejoined",
+                    "messages=true; receipts=true; refresh=queued"
+                )
+                messageRefreshRequests.trySend(Unit)
+            }
+
             val realtimeActionId = NexoDiagnostics.beginAction(
                 "Chat",
                 "Subscribe conversation realtime",
@@ -2075,18 +2076,18 @@ fun ChatScreen(
                 messageChanges.collect {
                     NexoDiagnostics.record(
                         "message_realtime_change_received",
-                        "table=messages"
+                        "table=messages; refresh=queued"
                     )
-                    loadConversation()
+                    messageRefreshRequests.trySend(Unit)
                 }
             }
             val receiptCollector = launch {
                 receiptChanges.collect {
                     NexoDiagnostics.record(
                         "message_receipt_realtime_change_received",
-                        "table=message_receipts"
+                        "table=message_receipts; refresh=queued"
                     )
-                    refreshMessageReceipts(messages.toList())
+                    receiptRefreshRequests.trySend(Unit)
                 }
             }
             var reconnectState = NexoRealtimeReconnectState()
@@ -2172,6 +2173,10 @@ fun ChatScreen(
                 channelStatusCollector.cancel()
                 messageCollector.cancel()
                 receiptCollector.cancel()
+                messageRefreshRequests.close()
+                receiptRefreshRequests.close()
+                messageRefreshWorker.cancel()
+                receiptRefreshWorker.cancel()
                 try {
                     NexoSupabase.client.realtime.removeChannel(updatesChannel)
                 } catch (_: Exception) {

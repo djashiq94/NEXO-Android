@@ -605,3 +605,11 @@ The state-holder/test commits triggered Android Build #2102 / run `49983841723` 
 - This is a client-side stale-result guard only. It does not alter Supabase RPCs, schema, policies, triggers, receipt semantics or stored data. No APK was assembled or published.
 
 - Android Build #2105 / run `49985945684` (job `154077929452`) and Compose #353 / run `49985945457` (job `154077929463`) both completed with failure before their first step; independent step queries returned empty arrays. Neither job checked out source, compiled Kotlin or executed tests. The stale-response guard commit `746f5a5ff889355ecc4bbf77d760c3201dc732ea` therefore remains source-reviewed only.
+
+
+## 17 December 2026 — Messenger Realtime burst coalescing
+
+- Replaced direct per-event message/receipt refresh calls with separate conflated refresh queues. A short quiet window collapses bursts before a database read begins; while a refresh is running, further events retain only one pending follow-up, so Realtime-driven refreshes are serialized rather than overlapping.
+- Reconnect reconciliation now queues a full conversation refresh through the same message worker. That refresh already reloads receipt state, avoiding the former second receipt read during reconnect.
+- Added a JVM coroutine regression test that sends bursts both before and during an active refresh, verifies one follow-up is retained, and asserts refresh operations never overlap.
+- Source only; Codespaces remains unavailable. The test has not been compiled or executed. No APK was assembled or published and no production Supabase schema, policies, RPCs, triggers, receipts or stored data were changed.
