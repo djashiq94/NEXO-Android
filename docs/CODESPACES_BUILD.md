@@ -613,3 +613,5 @@ The state-holder/test commits triggered Android Build #2102 / run `49983841723` 
 - Reconnect reconciliation now queues a full conversation refresh through the same message worker. That refresh already reloads receipt state, avoiding the former second receipt read during reconnect.
 - Added a JVM coroutine regression test that sends bursts both before and during an active refresh, verifies one follow-up is retained, and asserts refresh operations never overlap.
 - Source only; Codespaces remains unavailable. The test has not been compiled or executed. No APK was assembled or published and no production Supabase schema, policies, RPCs, triggers, receipts or stored data were changed.
+
+- Android Build #2106 / run `49986387473` (job `154079350543`) and Compose #354 / run `49986387367` (job `154079350128`) both completed with failure before their first step; independent step queries returned empty arrays. Neither job checked out source, compiled Kotlin, or executed tests. Realtime burst-coalescing changes in commit `70bbdabe88445d90d3aab791e68973ab0b41bde4` remain source-reviewed only.
