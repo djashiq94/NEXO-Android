@@ -76,6 +76,8 @@ import io.github.jan.supabase.realtime.broadcastFlow
 import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.realtime
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -754,6 +756,9 @@ fun ChatScreen(
     val messageReactions = remember(conversationId) {
         mutableStateMapOf<String, List<NexoMessageReactionRow>>()
     }
+    val messageReactionRefreshGuards = remember(conversationId) {
+        mutableMapOf<String, NexoLatestRequestGuard>()
+    }
 
     // Message actions are contextual: reveal only after a deliberate long press.
     var selectedActionMessage by remember(conversationId) {
@@ -887,6 +892,7 @@ fun ChatScreen(
     var isLoading by transientUiState.isLoading
 
     var isLoadingOlderMessages by remember(conversationId) { mutableStateOf(false) }
+    val olderMessagePageRequestGuard = remember(conversationId) { NexoLatestRequestGuard() }
     var hasOlderMessages by remember(conversationId) { mutableStateOf(false) }
     var olderMessagesLoadError by remember(conversationId) { mutableStateOf<String?>(null) }
     var pendingPrependCount by remember(conversationId) { mutableIntStateOf(0) }
@@ -1403,9 +1409,30 @@ fun ChatScreen(
         }
     }
 
+    suspend fun refreshMessageReactions(messageId: String) {
+        if (messageId.isBlank()) return
+        val guard = messageReactionRefreshGuards.getOrPut(messageId) {
+            NexoLatestRequestGuard()
+        }
+        val requestId = guard.begin()
+        val result = MessagingRepository.loadMessageReactions(listOf(messageId))
+        if (result.success && guard.isLatest(requestId)) {
+            val rows = result.data.orEmpty().filter { it.messageId == messageId }
+            if (rows.isEmpty()) {
+                messageReactions.remove(messageId)
+            } else {
+                messageReactions[messageId] = rows
+            }
+        }
+    }
+
     suspend fun loadConversation() {
         val requestId = conversationRefreshGuard.begin()
         fun isLatestRequest() = conversationRefreshGuard.isLatest(requestId)
+
+        // A full refresh supersedes any older-page request already in flight.
+        olderMessagePageRequestGuard.begin()
+        isLoadingOlderMessages = false
 
         isLoading = messages.isEmpty()
         errorMessage = null
@@ -1548,6 +1575,9 @@ fun ChatScreen(
     suspend fun loadOlderMessages() {
         if (isLoadingOlderMessages || !hasOlderMessages || messages.isEmpty()) return
 
+        val requestId = olderMessagePageRequestGuard.begin()
+        fun isCurrentPageRequest() = olderMessagePageRequestGuard.isLatest(requestId)
+
         isLoadingOlderMessages = true
         olderMessagesLoadError = null
         try {
@@ -1562,6 +1592,7 @@ fun ChatScreen(
                 beforeId = oldestMessage.id,
                 offset = messages.size
             )
+            if (!isCurrentPageRequest()) return
             if (!result.success) {
                 olderMessagesLoadError = safeError(
                     result.error,
@@ -1570,51 +1601,74 @@ fun ChatScreen(
                 return
             }
 
+            // The composite cursor is bound to the first message visible when
+            // this request began. Discard the page if a newer refresh replaced it.
+            if (messages.firstOrNull()?.id != oldestMessage.id) return
+
             val page = result.data.orEmpty()
-            val existingIds = messages.mapTo(mutableSetOf()) { it.id }
-            val olderMessages = page.filterNot { it.id in existingIds }
+            val olderMessages = uniqueNexoOlderMessages(messages.toList(), page)
             if (olderMessages.isEmpty()) {
                 hasOlderMessages = false
                 return
             }
 
-            pendingPrependCount = olderMessages.size
-            messages.addAll(0, olderMessages)
-            hasOlderMessages = page.size == 100
-
             val ids = olderMessages.map { it.id }
-            val attachmentResult = MessagingRepository.loadMessageAttachments(ids)
+            val myUserId = currentUserId
+            val receiptMessageIds = if (myUserId.isNullOrBlank()) {
+                emptyList()
+            } else {
+                olderMessages.filter { it.senderId == myUserId }.map { it.id }
+            }
+
+            // These are independent per-message reads. Run them together and
+            // publish the page only after all have returned for the same cursor.
+            val (attachmentResult, reactionResult, receiptResult) = coroutineScope {
+                val attachments = async {
+                    MessagingRepository.loadMessageAttachments(ids)
+                }
+                val reactions = async {
+                    MessagingRepository.loadMessageReactions(ids)
+                }
+                val receipts = async {
+                    MessagingRepository.loadMessageReceipts(receiptMessageIds)
+                }
+                Triple(attachments.await(), reactions.await(), receipts.await())
+            }
+            if (!isCurrentPageRequest()) return
+            if (messages.firstOrNull()?.id != oldestMessage.id) return
+
             if (attachmentResult.success) {
                 attachmentResult.data.orEmpty()
                     .groupBy { it.messageId }
                     .forEach { (messageId, rows) -> messageAttachments[messageId] = rows }
             }
 
-            val reactionResult = MessagingRepository.loadMessageReactions(ids)
             if (reactionResult.success) {
                 reactionResult.data.orEmpty()
                     .groupBy { it.messageId }
                     .forEach { (messageId, rows) -> messageReactions[messageId] = rows }
             }
 
-            val myUserId = currentUserId
-            if (!myUserId.isNullOrBlank()) {
-                val receiptResult = MessagingRepository.loadMessageReceipts(
-                    olderMessages.filter { it.senderId == myUserId }.map { it.id }
-                )
-                if (receiptResult.success) {
-                    receiptResult.data.orEmpty()
-                        .filter { it.userId != myUserId }
-                        .forEach { messageReceipts[it.messageId] = it }
-                }
+            if (receiptResult.success && !myUserId.isNullOrBlank()) {
+                receiptResult.data.orEmpty()
+                    .filter { it.userId != myUserId }
+                    .forEach { messageReceipts[it.messageId] = it }
             }
+
+            // Publish the message rows after their metadata is ready, so the
+            // list does not briefly render an incomplete older page.
+            pendingPrependCount = olderMessages.size
+            messages.addAll(0, olderMessages)
+            hasOlderMessages = page.size == 100
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (exception: Exception) {
-            olderMessagesLoadError = exception.message?.takeIf { it.isNotBlank() }
-                ?: "Older messages could not be loaded. Please try again."
+            if (isCurrentPageRequest()) {
+                olderMessagesLoadError = exception.message?.takeIf { it.isNotBlank() }
+                    ?: "Older messages could not be loaded. Please try again."
+            }
         } finally {
-            isLoadingOlderMessages = false
+            if (isCurrentPageRequest()) isLoadingOlderMessages = false
         }
     }
 
@@ -3338,7 +3392,7 @@ fun ChatScreen(
                                                                 } else {
                                                                     MessagingRepository.addReaction(message.id, reaction)
                                                                 }
-                                                                if (result.success) loadConversation()
+                                                                if (result.success) refreshMessageReactions(message.id)
                                                                 else errorMessage = "Reaction could not be updated. Please try again."
                                                             }
                                                         },
@@ -4516,7 +4570,7 @@ fun ChatScreen(
                                                 reaction
                                             )
                                             if (result.success) {
-                                                loadConversation()
+                                                refreshMessageReactions(selectedMessage.id)
                                             } else {
                                                 errorMessage = "Reaction could not be added. Please try again."
                                             }

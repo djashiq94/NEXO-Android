@@ -615,3 +615,11 @@ The state-holder/test commits triggered Android Build #2102 / run `49983841723` 
 - Source only; Codespaces remains unavailable. The test has not been compiled or executed. No APK was assembled or published and no production Supabase schema, policies, RPCs, triggers, receipts or stored data were changed.
 
 - Android Build #2106 / run `49986387473` (job `154079350543`) and Compose #354 / run `49986387367` (job `154079350128`) both completed with failure before their first step; independent step queries returned empty arrays. Neither job checked out source, compiled Kotlin, or executed tests. Realtime burst-coalescing changes in commit `70bbdabe88445d90d3aab791e68973ab0b41bde4` remain source-reviewed only.
+
+
+## 17 December 2026 — Targeted reaction refresh and guarded older-page publication
+
+- Reaction add/remove actions no longer reload the complete 100-message conversation, receipts, attachments, reactions, starred messages and pinned messages. They now query reactions only for the affected message; per-message request guards prevent older targeted reaction responses from overwriting newer ones.
+- Older-page attachment, reaction and receipt reads now run concurrently for the same cursor page. The page is published to the message list only after metadata results complete.
+- A full conversation refresh invalidates any older-page request already in flight. Pagination also verifies the cursor anchor before applying results and uses a tested de-duplication helper that preserves server page order while dropping repeated message IDs.
+- Added JVM regression coverage for repeated IDs across the current list and a cursor page. Codespaces remains unavailable, so new code and tests have not been compiled or run. No APK was assembled or published and no production Supabase objects or data were changed.
