@@ -581,3 +581,6 @@ A root `.gitignore` was added for generated Gradle/Android build outputs, APK pa
 - Commit `207f6d981d88ba62a5b53071da521f2eebd3352d` keys the other-member profile's transient action state, messaging state, inline messages, friend-request IDs and confirmation dialogs by the viewed `userId`. Switching directly from one member profile to another now receives fresh target-scoped state instead of reusing the previous member's transient UI state.
 - This was a source-level state-lifecycle review and patch. No Compose regression test, Kotlin compilation, JVM test or emulator test ran because the owner-reported Codespaces quota limitation remains. Runtime verification is still required when a build environment is available.
 - No APK was assembled or published, no branch was created, and no production Supabase schema or data was changed.
+
+
+The profile-state patch triggered Android Build #2099 / run `49983645142` (job `154070435130`) and Compose #347 / run `49983645206` (job `154070435519`). Both jobs completed as failures with empty step arrays; no checkout, Gradle task, Kotlin compilation, JVM test or instrumentation test ran. This hosted-runner result does not validate or invalidate the source patch.
