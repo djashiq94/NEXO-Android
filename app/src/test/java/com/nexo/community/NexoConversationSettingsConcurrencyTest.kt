@@ -15,12 +15,18 @@ class NexoConversationSettingsConcurrencyTest {
     fun pageCallbackRunsWithoutWaitingForSettingsReads() = runBlocking {
         val settingsStarted = CompletableDeferred<Unit>()
         val releaseSettings = CompletableDeferred<Unit>()
+        val pageStarted = CompletableDeferred<Unit>()
+        val releasePage = CompletableDeferred<Unit>()
         val pageProcessed = CompletableDeferred<Unit>()
         var settingsJob: Job? = null
 
         val request = launch {
             loadNexoConversationPageAlongsideSettings(
-                loadPage = { "first-page" },
+                loadPage = {
+                    pageStarted.complete(Unit)
+                    releasePage.await()
+                    "first-page"
+                },
                 loadSettings = {
                     settingsStarted.complete(Unit)
                     releaseSettings.await()
@@ -37,6 +43,8 @@ class NexoConversationSettingsConcurrencyTest {
         }
 
         settingsStarted.await()
+        pageStarted.await()
+        releasePage.complete(Unit)
         pageProcessed.await()
         assertFalse(request.isCompleted)
         releaseSettings.complete(Unit)
