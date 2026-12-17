@@ -645,3 +645,6 @@ The state-holder/test commits triggered Android Build #2102 / run `49983841723` 
 - Metadata publication remains guarded by the latest conversation request. Reaction rows retain per-message request guards, and receipt publication additionally checks that the parent conversation request is still current. The receipt query still starts after `markConversationRead`, so it sees the updated read state.
 - Added JVM regression tests that hold all operations at a gate to prove they start concurrently, and that cancel the parent load to verify all sibling operations are cancelled.
 - Source-only change: Codespaces is unavailable under the owner's reported included-usage limit, so this commit has not been compiled or run. No APK was assembled or published, and no production Supabase object or data was changed.
+
+
+- Android Build #2110 / run `50015736786` (job `154176304091`) and Compose #358 / run `50015736639` (job `154176304386`) followed the concurrent metadata change in commit `1ad90e84e839c96def09e820ea12dec587740f09`. Both runs completed as failures; separate job-step queries returned empty arrays. Neither job checked out source, compiled Kotlin, ran JVM tests or started instrumentation. Treat these as runner startup failures, not code/test failures. The new concurrency helper and regression tests remain source-reviewed only.
