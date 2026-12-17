@@ -603,3 +603,5 @@ The state-holder/test commits triggered Android Build #2102 / run `49983841723` 
 - Receipt refreshes use a separate generation guard, so overlapping Realtime/reconnect receipt reads cannot clear and repopulate the receipt map out of order. Empty receipt results clear state only when their request remains current.
 - Added JVM regression coverage for latest-request invalidation and unknown request tokens. These tests are authored but have not been executed because Codespaces remains unavailable; Kotlin compilation and runtime verification remain open.
 - This is a client-side stale-result guard only. It does not alter Supabase RPCs, schema, policies, triggers, receipt semantics or stored data. No APK was assembled or published.
+
+- Android Build #2105 / run `49985945684` (job `154077929452`) and Compose #353 / run `49985945457` (job `154077929463`) both completed with failure before their first step; independent step queries returned empty arrays. Neither job checked out source, compiled Kotlin or executed tests. The stale-response guard commit `746f5a5ff889355ecc4bbf77d760c3201dc732ea` therefore remains source-reviewed only.
