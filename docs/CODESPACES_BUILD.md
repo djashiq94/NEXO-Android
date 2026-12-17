@@ -648,3 +648,11 @@ The state-holder/test commits triggered Android Build #2102 / run `49983841723` 
 
 
 - Android Build #2110 / run `50015736786` (job `154176304091`) and Compose #358 / run `50015736639` (job `154176304386`) followed the concurrent metadata change in commit `1ad90e84e839c96def09e820ea12dec587740f09`. Both runs completed as failures; separate job-step queries returned empty arrays. Neither job checked out source, compiled Kotlin, ran JVM tests or started instrumentation. Treat these as runner startup failures, not code/test failures. The new concurrency helper and regression tests remain source-reviewed only.
+
+
+## 17 December 2026 — Messenger initial page/settings overlap
+
+- FULL conversation refresh now starts the initial 100-message page concurrently with the independent group-role, disappearing-timer and muted-conversation reads. Those three settings reads also run concurrently with one another.
+- The message-page callback publishes the messages and continues the existing bulk read-state and metadata flow without waiting for settings. Settings publish only while their conversation request remains current. A newer refresh cancels the previous settings child immediately; stale message-page results are discarded. The helper also propagates parent cancellation and cancels settings if page processing fails.
+- Added JVM tests for page-first publication while settings remain pending, superseding-refresh cancellation, and parent cancellation.
+- Source-only change. Codespaces remains unavailable under the owner's reported included-usage limit, so compilation and runtime tests have not been executed. No APK was assembled or published and no production Supabase object or data was changed.
