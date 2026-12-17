@@ -656,3 +656,6 @@ The state-holder/test commits triggered Android Build #2102 / run `49983841723` 
 - The message-page callback publishes the messages and continues the existing bulk read-state and metadata flow without waiting for settings. Settings publish only while their conversation request remains current. A newer refresh cancels the previous settings child immediately; stale message-page results are discarded. The helper also propagates parent cancellation and cancels settings if page processing fails.
 - Added JVM tests for page-first publication while settings remain pending, superseding-refresh cancellation, and parent cancellation.
 - Source-only change. Codespaces remains unavailable under the owner's reported included-usage limit, so compilation and runtime tests have not been executed. No APK was assembled or published and no production Supabase object or data was changed.
+
+
+- Compose #359 / run `50016677808` (job `154179468259`) followed the strengthened settings/page overlap regression in commit `e7aa3eb1388001b50be1c6d5d23571b9660c9092`. The job completed as a failure and its independent step query returned an empty array; no checkout, Kotlin compilation, JVM tests or instrumentation ran. This is a runner startup failure, not a test result. The settings-overlap changes remain source-reviewed only.
