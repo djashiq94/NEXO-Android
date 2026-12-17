@@ -595,3 +595,11 @@ The state-holder/test commits triggered Android Build #2102 / run `49983841723` 
 - Commit `9a70e35332b8f5c2684925414df7e1db87eec194` adds `NexoChatTransientStateUiTest.kt`. The test changes the conversation ID inside one composition and checks that the new state holder starts with loading enabled, both busy flags disabled, and no previous error.
 - Android Build #2103 / run `49984917643` (job `154074573996`) and Compose #351 / run `49984917652` (job `154074573943`) were triggered for the source change. Android Build #2104 / run `49984931535` (job `154074621036`) and Compose #352 / run `49984931344` (job `154074618694`) are the latest test-source runs. The latest Build #2104 and Compose #352 jobs completed as failures with empty step arrays; no checkout, Gradle task, Kotlin compilation, JVM test or instrumentation test ran. Treat these as runner startup failures, not test failures.
 - The Messenger state-holder change and regression test are source-reviewed only. Fresh Kotlin compilation and Compose/device execution remain required when a usable build environment is available. No APK was assembled or published, no branch was created, and no production Supabase schema or data was changed.
+
+
+## 17 December 2026 — Messenger concurrent refresh protection
+
+- Added a per-resource NexoLatestRequestGuard to the chat screen. Conversation refreshes now check that their request is still the newest after each suspending read and before publishing messages, attachments, reactions, starred/pinned state, loading state or errors. A delayed older response cannot overwrite a newer refresh.
+- Receipt refreshes use a separate generation guard, so overlapping Realtime/reconnect receipt reads cannot clear and repopulate the receipt map out of order. Empty receipt results clear state only when their request remains current.
+- Added JVM regression coverage for latest-request invalidation and unknown request tokens. These tests are authored but have not been executed because Codespaces remains unavailable; Kotlin compilation and runtime verification remain open.
+- This is a client-side stale-result guard only. It does not alter Supabase RPCs, schema, policies, triggers, receipt semantics or stored data. No APK was assembled or published.

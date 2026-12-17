@@ -881,6 +881,8 @@ fun ChatScreen(
     var stickerSendErrorMessage by remember(conversationId) { mutableStateOf<String?>(null) }
 
     val transientUiState = rememberNexoChatTransientUiState(conversationId)
+    val conversationRefreshGuard = remember(conversationId) { NexoLatestRequestGuard() }
+    val receiptRefreshGuard = remember(conversationId) { NexoLatestRequestGuard() }
     var isLoading by transientUiState.isLoading
 
     var isLoadingOlderMessages by remember(conversationId) { mutableStateOf(false) }
@@ -1369,25 +1371,24 @@ fun ChatScreen(
     suspend fun refreshMessageReceipts(
         loadedMessages: List<NexoMessageRow>
     ) {
-        val myUserId = currentUserId ?: return
+        val requestId = receiptRefreshGuard.begin()
+        fun isLatestRequest() = receiptRefreshGuard.isLatest(requestId)
 
+        val myUserId = currentUserId ?: return
         val messageIds = loadedMessages
             .filter { it.senderId == myUserId }
             .map { it.id }
             .distinct()
 
         if (messageIds.isEmpty()) {
-            messageReceipts.clear()
+            if (isLatestRequest()) messageReceipts.clear()
             return
         }
 
         try {
-            val result =
-                MessagingRepository.loadMessageReceipts(messageIds)
-
-            if (result.success) {
+            val result = MessagingRepository.loadMessageReceipts(messageIds)
+            if (result.success && isLatestRequest()) {
                 messageReceipts.clear()
-
                 result.data.orEmpty()
                     .filter { it.userId != myUserId }
                     .forEach { receipt ->
@@ -1402,11 +1403,17 @@ fun ChatScreen(
     }
 
     suspend fun loadConversation() {
+        val requestId = conversationRefreshGuard.begin()
+        fun isLatestRequest() = conversationRefreshGuard.isLatest(requestId)
+
         isLoading = messages.isEmpty()
         errorMessage = null
 
         try {
-            currentUserId = MessagingRepository.currentUserId()
+            val loadedUserId = MessagingRepository.currentUserId()
+            if (!isLatestRequest()) return
+            currentUserId = loadedUserId
+
             val currentMemberRole = if (isGroupConversation) {
                 try {
                     GroupRepository.currentMemberRole(conversationId)
@@ -1416,16 +1423,20 @@ fun ChatScreen(
                     null
                 }
             } else null
+            if (!isLatestRequest()) return
+
             canPinGroupMessages = if (isGroupConversation) currentMemberRole == "admin" else true
             canPublishChannel = !isBroadcastChannel || currentMemberRole == "admin"
 
             val timerResult = MessagingRepository.loadConversationDisappearingTimer(conversationId)
+            if (!isLatestRequest()) return
             if (timerResult.success) {
                 disappearingTimerSeconds = timerResult.data ?: 0
                 selectedDisappearingTimerSeconds = disappearingTimerSeconds
             }
 
             val mutedResult = MessagingRepository.loadMutedConversations()
+            if (!isLatestRequest()) return
             if (mutedResult.success) {
                 isConversationMuted = mutedResult.data.orEmpty()
                     .any { it.conversationId == conversationId }
@@ -1436,6 +1447,7 @@ fun ChatScreen(
                 limit = 100,
                 offset = 0
             )
+            if (!isLatestRequest()) return
 
             if (result.success) {
                 olderMessagesLoadError = null
@@ -1450,29 +1462,31 @@ fun ChatScreen(
                 // read_at for all eligible incoming messages in one transaction.
                 // Avoid one delivered + one read RPC per message after this bulk update.
                 val receiptResult = MessagingRepository.markConversationRead(conversationId)
-                val myUserId = currentUserId
+                if (!isLatestRequest()) return
+
+                val myUserId = loadedUserId
                 val incomingCount = loadedMessages.count {
                     it.senderId != null && it.senderId != myUserId
                 }
                 if (receiptResult.success && receiptResult.data == true) {
                     NexoDiagnostics.record(
                         "conversation_receipts_bulk_marked",
-                        "incoming_message_count=$incomingCount"
+                        "incoming_message_count=" + incomingCount
                     )
                 } else {
                     NexoDiagnostics.record(
                         "conversation_receipts_bulk_mark_failed",
-                        "incoming_message_count=$incomingCount; result_available=${receiptResult.data != null}"
+                        "incoming_message_count=" + incomingCount +
+                            "; result_available=" + (receiptResult.data != null)
                     )
                 }
 
                 refreshMessageReceipts(loadedMessages)
+                if (!isLatestRequest()) return
 
                 val messageIds = loadedMessages.map { it.id }
-
-                val attachmentResult = MessagingRepository.loadMessageAttachments(
-                    messageIds
-                )
+                val attachmentResult = MessagingRepository.loadMessageAttachments(messageIds)
+                if (!isLatestRequest()) return
                 if (attachmentResult.success) {
                     messageAttachments.clear()
                     attachmentResult.data.orEmpty()
@@ -1483,6 +1497,7 @@ fun ChatScreen(
                 }
 
                 val reactionResult = MessagingRepository.loadMessageReactions(messageIds)
+                if (!isLatestRequest()) return
                 if (reactionResult.success) {
                     messageReactions.clear()
                     reactionResult.data.orEmpty()
@@ -1493,6 +1508,7 @@ fun ChatScreen(
                 }
 
                 val starredResult = MessagingRepository.loadStarredMessages(limit = 100)
+                if (!isLatestRequest()) return
                 if (starredResult.success) {
                     starredMessageIds = starredResult.data.orEmpty()
                         .filter { it.conversationId == conversationId }
@@ -1504,12 +1520,12 @@ fun ChatScreen(
                     conversationId = conversationId,
                     limit = 100
                 )
+                if (!isLatestRequest()) return
                 if (pinnedResult.success) {
                     pinnedMessageIds = pinnedResult.data.orEmpty()
                         .map { it.messageId }
                         .toSet()
                 }
-
             } else {
                 errorMessage = safeError(
                     result.error,
@@ -1519,10 +1535,12 @@ fun ChatScreen(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (exception: Exception) {
-            errorMessage = exception.message?.takeIf { it.isNotBlank() }
-                ?: "Unable to load this conversation. Please try again."
+            if (isLatestRequest()) {
+                errorMessage = exception.message?.takeIf { it.isNotBlank() }
+                    ?: "Unable to load this conversation. Please try again."
+            }
         } finally {
-            isLoading = false
+            if (isLatestRequest()) isLoading = false
         }
     }
 
