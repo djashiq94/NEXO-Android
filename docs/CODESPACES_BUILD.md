@@ -587,3 +587,11 @@ The profile-state patch triggered Android Build #2099 / run `49983645142` (job `
 
 
 The state-holder/test commits triggered Android Build #2102 / run `49983841723` (job `154071084215`) and Compose #350 / run `49983841811` (job `154071085111`). Both jobs completed as failures with empty step arrays. No checkout, Gradle task, Kotlin compilation, JVM test or instrumentation test ran. This is a runner startup failure, not a test failure.
+
+
+## 17 December 2026 — Messenger conversation-scoped transient state
+
+- Commit `a44072aa12b4fd1ce51d5a27a48358a96c7a53ad` extracts the four previously unkeyed transient values in `ChatScreen` (initial loading, attachment upload, message sending and inline error) into `NexoChatTransientUiState`, created by `rememberNexoChatTransientUiState(conversationId)`. This prevents these flags/messages from following the composable when it is reused for another conversation.
+- Commit `9a70e35332b8f5c2684925414df7e1db87eec194` adds `NexoChatTransientStateUiTest.kt`. The test changes the conversation ID inside one composition and checks that the new state holder starts with loading enabled, both busy flags disabled, and no previous error.
+- Android Build #2103 / run `49984917643` (job `154074621036`) and Compose #351 / run `49984917652` were triggered for the source change. Android Build #2104 / run `49984931535` (job `154074621036`) and Compose #352 / run `49984931344` (job `154074618694`) are the latest test-source runs. The latest Build #2104 and Compose #352 jobs completed as failures with empty step arrays; no checkout, Gradle task, Kotlin compilation, JVM test or instrumentation test ran. Treat these as runner startup failures, not test failures.
+- The Messenger state-holder change and regression test are source-reviewed only. Fresh Kotlin compilation and Compose/device execution remain required when a usable build environment is available. No APK was assembled or published, no branch was created, and no production Supabase schema or data was changed.
