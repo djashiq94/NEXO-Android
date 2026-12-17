@@ -247,6 +247,7 @@ class NexoStoriesUiTest {
     @Test
     fun storyMediaFailureCanBeRetried() {
         var attempts = 0
+        var viewTrackingAttempts = 0
 
         composeRule.setContent {
             NexoTheme(darkMode = false) {
@@ -254,7 +255,7 @@ class NexoStoriesUiTest {
                     stories = listOf(videoStory()),
                     currentUserId = "viewer-id",
                     onDismiss = {},
-                    onMarkViewed = {},
+                    onMarkViewed = { viewTrackingAttempts += 1 },
                     onDelete = {},
                     onLoadMedia = {
                         attempts += 1
@@ -275,6 +276,7 @@ class NexoStoriesUiTest {
         composeRule.onNodeWithText("Play video").assertIsDisplayed()
         composeRule.onNodeWithText("Temporary story media error").assertDoesNotExist()
         assertEquals(2, attempts)
+        assertEquals("Media retry must not repeat view tracking", 1, viewTrackingAttempts)
     }
 
     @Test

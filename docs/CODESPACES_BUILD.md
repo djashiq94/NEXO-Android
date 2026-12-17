@@ -556,3 +556,12 @@ The owner ran the following checks after the migration documentation refresh:
 - No APK was assembled or published during this verification; no production migration or database object was changed.
 
 A root `.gitignore` was added for generated Gradle/Android build outputs, APK packaging directories, Python bytecode and Supabase CLI temporary state. User workspace files and custom instructions are intentionally not covered by these ignore rules.
+
+
+## 17 December 2026 — Story media and instrumentation follow-up
+
+- On `main`, commit `56e875dacc19d15df14425d20d1b8d2e4167a330` separates Story view tracking from signed-media authorization/loading. A slow or failed `onMarkViewed` operation no longer serially delays `onLoadMedia`. A Compose regression test holds view tracking open while asserting media loading proceeds; the media retry test also asserts that retrying media does not send a second view-tracking request.
+- The owner’s 15 December instrumentation compile log at source `6b8d421655ded0e8f518bbdb0d9c922274264096` showed three test-source import/API errors. The small correction is recorded in commit `563b603d1946c99fb581446451689c95d9574fa6`.
+- Automatic GitHub Actions Build #2094 (run `49971834686`) and Compose #342 (run `49971834625`) for the Story change both ended before any job steps. Job step lists were empty and the log endpoint returned `BlobNotFound`; neither run checked out source, compiled Kotlin, or executed tests.
+- The owner reports Codespaces is currently unavailable because its included monthly usage is exhausted. Therefore the Story change and instrumentation-test import fixes have **not** been compiled or runtime-tested. After a usable build environment returns, pull latest `main`, run `./gradlew --no-daemon --max-workers=2 :app:assembleDebugAndroidTest --stacktrace --console=plain`, then run the Compose suite on a KVM-capable emulator. Do not infer a passing test result from the source commit or empty Actions job.
+- No APK was assembled or published, and no production Supabase schema, data, trigger, queue, ACL, or Storage object was changed.
