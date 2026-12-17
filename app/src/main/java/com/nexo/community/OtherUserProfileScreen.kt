@@ -66,19 +66,19 @@ fun OtherUserProfileScreen(
         mutableStateOf(true)
     }
 
-    var isActionLoading by remember {
+    var isActionLoading by remember(userId) {
         mutableStateOf(false)
     }
 
-    var isMessagingLoading by remember {
+    var isMessagingLoading by remember(userId) {
         mutableStateOf(false)
     }
 
-    var errorMessage by remember {
+    var errorMessage by remember(userId) {
         mutableStateOf<String?>(null)
     }
 
-    var successMessage by remember {
+    var successMessage by remember(userId) {
         mutableStateOf<String?>(null)
     }
 
@@ -107,15 +107,15 @@ fun OtherUserProfileScreen(
         mutableStateOf("")
     }
 
-    var incomingRequestId by remember {
+    var incomingRequestId by remember(userId) {
         mutableStateOf<String?>(null)
     }
 
-    var outgoingRequestId by remember {
+    var outgoingRequestId by remember(userId) {
         mutableStateOf<String?>(null)
     }
 
-    var showUnfriendDialog by remember {
+    var showUnfriendDialog by remember(userId) {
         mutableStateOf(false)
     }
 
@@ -127,7 +127,7 @@ fun OtherUserProfileScreen(
         mutableStateOf(false)
     }
 
-    var showBlockDialog by remember {
+    var showBlockDialog by remember(userId) {
         mutableStateOf(false)
     }
 
