@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -116,6 +117,32 @@ internal fun NexoStickerPickerAction(
         enabled = enabled
     ) {
         Text("☺", style = MaterialTheme.typography.headlineSmall)
+    }
+}
+
+@Composable
+internal fun NexoStickerPackAction(
+    pack: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    NexoTextButton(
+        onClick = onClick,
+        modifier = modifier.semantics { this.selected = selected },
+        enabled = enabled,
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+    ) {
+        Text(
+            pack,
+            color = if (selected) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+        )
     }
 }
 
@@ -3768,21 +3795,12 @@ fun ChatScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         NEXO_STICKER_PACK_NAMES.forEach { pack ->
-                            NexoTextButton(
-                                onClick = { selectedStickerPack = pack },
+                            NexoStickerPackAction(
+                                pack = pack,
+                                selected = selectedStickerPack == pack,
                                 enabled = !isSending,
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    pack,
-                                    color = if (selectedStickerPack == pack) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                    fontWeight = if (selectedStickerPack == pack) FontWeight.Bold else FontWeight.Normal
-                                )
-                            }
+                                onClick = { selectedStickerPack = pack }
+                            )
                         }
                     }
                     if (filteredStickers.isEmpty()) {
