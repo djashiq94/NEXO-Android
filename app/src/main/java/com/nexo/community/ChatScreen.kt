@@ -713,6 +713,20 @@ private fun MessageGalleryItem(
     NexoDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
 
+internal class NexoChatTransientUiState {
+    val isLoading = mutableStateOf(true)
+    val isUploadingAttachment = mutableStateOf(false)
+    val isSending = mutableStateOf(false)
+    val errorMessage = mutableStateOf<String?>(null)
+}
+
+@Composable
+internal fun rememberNexoChatTransientUiState(
+    conversationId: String
+): NexoChatTransientUiState = remember(conversationId) {
+    NexoChatTransientUiState()
+}
+
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
 fun ChatScreen(
@@ -866,9 +880,8 @@ fun ChatScreen(
     var pendingStickerClientMessageBody by remember(conversationId) { mutableStateOf<String?>(null) }
     var stickerSendErrorMessage by remember(conversationId) { mutableStateOf<String?>(null) }
 
-    var isLoading by remember {
-        mutableStateOf(true)
-    }
+    val transientUiState = rememberNexoChatTransientUiState(conversationId)
+    var isLoading by transientUiState.isLoading
 
     var isLoadingOlderMessages by remember(conversationId) { mutableStateOf(false) }
     var hasOlderMessages by remember(conversationId) { mutableStateOf(false) }
@@ -877,7 +890,7 @@ fun ChatScreen(
     var preservedFirstVisibleIndex by remember(conversationId) { mutableIntStateOf(0) }
     var preservedFirstVisibleOffset by remember(conversationId) { mutableIntStateOf(0) }
 
-    var isUploadingAttachment by remember { mutableStateOf(false) }
+    var isUploadingAttachment by transientUiState.isUploadingAttachment
     var isRecordingVoice by remember(conversationId) { mutableStateOf(false) }
     var voiceRecordingFile by remember(conversationId) { mutableStateOf<File?>(null) }
     var voiceRecorder by remember(conversationId) { mutableStateOf<MediaRecorder?>(null) }
@@ -885,13 +898,8 @@ fun ChatScreen(
     var voiceRecordingElapsedSeconds by remember(conversationId) { mutableIntStateOf(0) }
     var isSendingVoice by remember(conversationId) { mutableStateOf(false) }
 
-    var isSending by remember {
-        mutableStateOf(false)
-    }
-
-    var errorMessage by remember {
-        mutableStateOf<String?>(null)
-    }
+    var isSending by transientUiState.isSending
+    var errorMessage by transientUiState.errorMessage
 
     var isSearchVisible by remember(conversationId) {
         mutableStateOf(false)
