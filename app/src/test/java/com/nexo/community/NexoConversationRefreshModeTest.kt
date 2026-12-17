@@ -13,7 +13,6 @@ class NexoConversationRefreshModeTest {
         assertFalse(mode.includeStarredAndPinned)
     }
 
-
     @Test
     fun fullRefreshSkipsStarredAndPinnedReadsForAnEmptyMessagePage() {
         assertFalse(
@@ -25,7 +24,7 @@ class NexoConversationRefreshModeTest {
     }
 
     @Test
-    fun fullRefreshLoadsStarredAndPinnedForAnonEmptyMessagePage() {
+    fun fullRefreshLoadsCollectionsForNonEmptyMessagePage() {
         assertTrue(
             shouldLoadNexoConversationCollections(
                 NexoConversationRefreshMode.FULL,
@@ -43,7 +42,6 @@ class NexoConversationRefreshModeTest {
             )
         )
     }
-
 
     @Test
     fun fullRefreshIncludesConversationSettingsAndCollections() {
