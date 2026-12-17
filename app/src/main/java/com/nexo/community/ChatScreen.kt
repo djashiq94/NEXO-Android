@@ -1376,7 +1376,8 @@ fun ChatScreen(
 
 
     suspend fun refreshMessageReceipts(
-        loadedMessages: List<NexoMessageRow>
+        loadedMessages: List<NexoMessageRow>,
+        isParentRequestCurrent: () -> Boolean = { true }
     ) {
         val requestId = receiptRefreshGuard.begin()
         fun isLatestRequest() = receiptRefreshGuard.isLatest(requestId)
@@ -1388,13 +1389,13 @@ fun ChatScreen(
             .distinct()
 
         if (messageIds.isEmpty()) {
-            if (isLatestRequest()) messageReceipts.clear()
+            if (isLatestRequest() && isParentRequestCurrent()) messageReceipts.clear()
             return
         }
 
         try {
             val result = MessagingRepository.loadMessageReceipts(messageIds)
-            if (result.success && isLatestRequest()) {
+            if (result.success && isLatestRequest() && isParentRequestCurrent()) {
                 messageReceipts.clear()
                 result.data.orEmpty()
                     .filter { it.userId != myUserId }
@@ -1514,21 +1515,7 @@ fun ChatScreen(
                     )
                 }
 
-                refreshMessageReceipts(loadedMessages)
-                if (!isLatestRequest()) return
-
                 val messageIds = loadedMessages.map { it.id }
-                val attachmentResult = MessagingRepository.loadMessageAttachments(messageIds)
-                if (!isLatestRequest()) return
-                if (attachmentResult.success) {
-                    messageAttachments.clear()
-                    attachmentResult.data.orEmpty()
-                        .groupBy { it.messageId }
-                        .forEach { (messageId, rows) ->
-                            messageAttachments[messageId] = rows
-                        }
-                }
-
                 val activeMessageIds = messageIds.toSet()
                 messageReactionRefreshGuards.keys
                     .filterNot { it in activeMessageIds }
@@ -1541,44 +1528,69 @@ fun ChatScreen(
                         NexoLatestRequestGuard()
                     }.begin()
                 }
-                val reactionResult = MessagingRepository.loadMessageReactions(messageIds)
-                if (!isLatestRequest()) return
-                if (reactionResult.success) {
-                    val reactionsByMessage = reactionResult.data.orEmpty().groupBy { it.messageId }
-                    messageIds.forEach { messageId ->
-                        val guard = messageReactionRefreshGuards[messageId]
-                        val reactionRequestId = reactionRequestIds[messageId]
-                        if (guard != null && reactionRequestId != null &&
-                            guard.isLatest(reactionRequestId)
-                        ) {
-                            val rows = reactionsByMessage[messageId].orEmpty()
-                            if (rows.isEmpty()) messageReactions.remove(messageId)
-                            else messageReactions[messageId] = rows
+
+                // All reads below are independent once the bulk read-state RPC
+                // has completed. Keep each result's publication tied to this
+                // conversation request and preserve per-message reaction guards.
+                val metadataLoads = buildList<suspend () -> Unit> {
+                    add {
+                        val attachmentResult = MessagingRepository.loadMessageAttachments(messageIds)
+                        if (isLatestRequest() && attachmentResult.success) {
+                            messageAttachments.clear()
+                            attachmentResult.data.orEmpty()
+                                .groupBy { it.messageId }
+                                .forEach { (messageId, rows) ->
+                                    messageAttachments[messageId] = rows
+                                }
+                        }
+                    }
+                    add {
+                        val reactionResult = MessagingRepository.loadMessageReactions(messageIds)
+                        if (isLatestRequest() && reactionResult.success) {
+                            val reactionsByMessage = reactionResult.data.orEmpty()
+                                .groupBy { it.messageId }
+                            messageIds.forEach { messageId ->
+                                val guard = messageReactionRefreshGuards[messageId]
+                                val reactionRequestId = reactionRequestIds[messageId]
+                                if (guard != null && reactionRequestId != null &&
+                                    guard.isLatest(reactionRequestId)
+                                ) {
+                                    val rows = reactionsByMessage[messageId].orEmpty()
+                                    if (rows.isEmpty()) messageReactions.remove(messageId)
+                                    else messageReactions[messageId] = rows
+                                }
+                            }
+                        }
+                    }
+                    add {
+                        refreshMessageReceipts(loadedMessages) { isLatestRequest() }
+                    }
+                    if (refreshMode.includeStarredAndPinned) {
+                        add {
+                            val starredResult = MessagingRepository.loadStarredMessages(limit = 100)
+                            if (isLatestRequest() && starredResult.success) {
+                                starredMessageIds = starredResult.data.orEmpty()
+                                    .filter { it.conversationId == conversationId }
+                                    .map { it.messageId }
+                                    .toSet()
+                            }
+                        }
+                        add {
+                            val pinnedResult = MessagingRepository.loadPinnedMessages(
+                                conversationId = conversationId,
+                                limit = 100
+                            )
+                            if (isLatestRequest() && pinnedResult.success) {
+                                pinnedMessageIds = pinnedResult.data.orEmpty()
+                                    .map { it.messageId }
+                                    .toSet()
+                            }
                         }
                     }
                 }
+                runNexoConversationMetadataConcurrently(metadataLoads)
+                if (!isLatestRequest()) return
 
-                if (refreshMode.includeStarredAndPinned) {
-                    val starredResult = MessagingRepository.loadStarredMessages(limit = 100)
-                    if (!isLatestRequest()) return
-                    if (starredResult.success) {
-                        starredMessageIds = starredResult.data.orEmpty()
-                            .filter { it.conversationId == conversationId }
-                            .map { it.messageId }
-                            .toSet()
-                    }
-
-                    val pinnedResult = MessagingRepository.loadPinnedMessages(
-                        conversationId = conversationId,
-                        limit = 100
-                    )
-                    if (!isLatestRequest()) return
-                    if (pinnedResult.success) {
-                        pinnedMessageIds = pinnedResult.data.orEmpty()
-                            .map { it.messageId }
-                            .toSet()
-                    }
-                }
             } else {
                 errorMessage = safeError(
                     result.error,

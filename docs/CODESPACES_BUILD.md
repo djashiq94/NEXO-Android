@@ -637,3 +637,11 @@ The state-holder/test commits triggered Android Build #2102 / run `49983841723` 
 - Added JVM tests asserting the two refresh-mode resource plans. Codespaces remains unavailable, so the source and tests have not been compiled or executed. No APK was built/published and no Supabase production objects or data were changed.
 
 - Compose #357 / run `49989218844` (job `154088528010`) followed the scoped refresh update in commit `453df1552b7d54d58f49da24d197ddbf39da27fb`. The job completed with failure and an independent step query returned an empty list; no checkout, Kotlin compilation or instrumentation test ran. The new refresh-mode source and JVM tests remain source-reviewed only.
+
+
+## 17 December 2026 — Messenger concurrent conversation metadata reads
+
+- Once the conversation's bulk read-state RPC completes, independent metadata reads now run as structured sibling coroutines: attachments, reactions and receipts on every refresh, plus starred and pinned collections on FULL refreshes. Each result is applied as its own read completes rather than waiting for the slowest sibling.
+- Metadata publication remains guarded by the latest conversation request. Reaction rows retain per-message request guards, and receipt publication additionally checks that the parent conversation request is still current. The receipt query still starts after `markConversationRead`, so it sees the updated read state.
+- Added JVM regression tests that hold all operations at a gate to prove they start concurrently, and that cancel the parent load to verify all sibling operations are cancelled.
+- Source-only change: Codespaces is unavailable under the owner's reported included-usage limit, so this commit has not been compiled or run. No APK was assembled or published, and no production Supabase object or data was changed.
