@@ -574,3 +574,10 @@ A root `.gitignore` was added for generated Gradle/Android build outputs, APK pa
 - A repository source audit reviewed all 23 Android instrumentation Kotlin files for explicit Material icon imports and commonly used Compose UI-test action/assertion imports. No additional missing imports were found after the 15 December compile-log fixes. The new sticker picker UI test's `SemanticsProperties.Selected` assertion follows the existing pattern in `NexoShortVideoShareAccessibilityUiTest.kt`.
 - Android Build #2097 (run `49972550140`) and Compose #345 (run `49972550257`) ended with empty job-step lists. Neither executed checkout, Kotlin compilation, JVM tests or instrumentation. No current-main build result is established.
 - Codespaces remains unavailable due the owner's reported monthly included-usage limit. All changes above are source-reviewed only and require Gradle/JVM/Compose validation when a build environment is available. No APK was assembled or published. No Supabase production schema, data, trigger, queue, ACL or Storage object was changed.
+
+
+## 17 December 2026 — Other-member profile state isolation
+
+- Commit `207f6d981d88ba62a5b53071da521f2eebd3352d` keys the other-member profile's transient action state, messaging state, inline messages, friend-request IDs and confirmation dialogs by the viewed `userId`. Switching directly from one member profile to another now receives fresh target-scoped state instead of reusing the previous member's transient UI state.
+- This was a source-level state-lifecycle review and patch. No Compose regression test, Kotlin compilation, JVM test or emulator test ran because the owner-reported Codespaces quota limitation remains. Runtime verification is still required when a build environment is available.
+- No APK was assembled or published, no branch was created, and no production Supabase schema or data was changed.
