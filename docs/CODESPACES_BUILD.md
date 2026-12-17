@@ -627,3 +627,11 @@ The state-holder/test commits triggered Android Build #2102 / run `49983841723` 
 - Android Build #2107 / run `49987806508` (job `154083955017`) and Compose #355 / run `49987806515` (job `154083954914`) were started for the pagination/reaction changes and both completed with failure before their first steps. Independent step queries returned empty arrays; no checkout, Gradle compilation, JVM test or instrumentation test ran. Commit `d7a7ce46f86c0badd68d41e7b7ba03fd29fdecae` is source-reviewed only.
 
 - Android Build #2108 / run `49987885606` (job `154084214939`) and Compose #356 / run `49987885573` (job `154084214499`) followed the reaction-refresh guard update in commit `3ff9405e0f9c0365fc24bba97a437aa99860e6e9`. Both jobs completed with failure and empty step arrays; no checkout, source compilation, JVM tests or instrumentation tests ran. Both commits in this pagination/reaction follow-up remain source-reviewed only.
+
+
+## 17 December 2026 — Messenger scoped refresh modes
+
+- Split the full conversation refresh from ordinary message refreshes using `NexoConversationRefreshMode`. Initial conversation entry and the explicit Refresh button use FULL mode; Realtime events, reconnect reconciliation, message sends, attachment/voice sends, deletes and other message changes use the default MESSAGES_ONLY mode.
+- Routine message refreshes still load the current message page, bulk read state, receipts, attachments and reactions. They now skip group/channel role lookup, disappearing timer lookup, muted-conversation lookup and the separate starred/pinned collection queries.
+- Star/unstar and pin/unpin actions already update their local Compose state after a successful RPC, so these collections do not need to be reloaded after ordinary message actions. The user-triggered full refresh remains available to synchronize settings and starred/pinned collections from other devices.
+- Added JVM tests asserting the two refresh-mode resource plans. Codespaces remains unavailable, so the source and tests have not been compiled or executed. No APK was built/published and no Supabase production objects or data were changed.

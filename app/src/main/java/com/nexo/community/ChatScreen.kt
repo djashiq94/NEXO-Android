@@ -1426,7 +1426,9 @@ fun ChatScreen(
         }
     }
 
-    suspend fun loadConversation() {
+    suspend fun loadConversation(
+        refreshMode: NexoConversationRefreshMode = NexoConversationRefreshMode.MESSAGES_ONLY
+    ) {
         val requestId = conversationRefreshGuard.begin()
         fun isLatestRequest() = conversationRefreshGuard.isLatest(requestId)
 
@@ -1443,32 +1445,34 @@ fun ChatScreen(
             if (!isLatestRequest()) return
             currentUserId = loadedUserId
 
-            val currentMemberRole = if (isGroupConversation) {
-                try {
-                    GroupRepository.currentMemberRole(conversationId)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    null
+            if (refreshMode.includeConversationSettings) {
+                val currentMemberRole = if (isGroupConversation) {
+                    try {
+                        GroupRepository.currentMemberRole(conversationId)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null
+                    }
+                } else null
+                if (!isLatestRequest()) return
+
+                canPinGroupMessages = if (isGroupConversation) currentMemberRole == "admin" else true
+                canPublishChannel = !isBroadcastChannel || currentMemberRole == "admin"
+
+                val timerResult = MessagingRepository.loadConversationDisappearingTimer(conversationId)
+                if (!isLatestRequest()) return
+                if (timerResult.success) {
+                    disappearingTimerSeconds = timerResult.data ?: 0
+                    selectedDisappearingTimerSeconds = disappearingTimerSeconds
                 }
-            } else null
-            if (!isLatestRequest()) return
 
-            canPinGroupMessages = if (isGroupConversation) currentMemberRole == "admin" else true
-            canPublishChannel = !isBroadcastChannel || currentMemberRole == "admin"
-
-            val timerResult = MessagingRepository.loadConversationDisappearingTimer(conversationId)
-            if (!isLatestRequest()) return
-            if (timerResult.success) {
-                disappearingTimerSeconds = timerResult.data ?: 0
-                selectedDisappearingTimerSeconds = disappearingTimerSeconds
-            }
-
-            val mutedResult = MessagingRepository.loadMutedConversations()
-            if (!isLatestRequest()) return
-            if (mutedResult.success) {
-                isConversationMuted = mutedResult.data.orEmpty()
-                    .any { it.conversationId == conversationId }
+                val mutedResult = MessagingRepository.loadMutedConversations()
+                if (!isLatestRequest()) return
+                if (mutedResult.success) {
+                    isConversationMuted = mutedResult.data.orEmpty()
+                        .any { it.conversationId == conversationId }
+                }
             }
 
             val result = MessagingRepository.loadMessages(
@@ -1554,24 +1558,26 @@ fun ChatScreen(
                     }
                 }
 
-                val starredResult = MessagingRepository.loadStarredMessages(limit = 100)
-                if (!isLatestRequest()) return
-                if (starredResult.success) {
-                    starredMessageIds = starredResult.data.orEmpty()
-                        .filter { it.conversationId == conversationId }
-                        .map { it.messageId }
-                        .toSet()
-                }
+                if (refreshMode.includeStarredAndPinned) {
+                    val starredResult = MessagingRepository.loadStarredMessages(limit = 100)
+                    if (!isLatestRequest()) return
+                    if (starredResult.success) {
+                        starredMessageIds = starredResult.data.orEmpty()
+                            .filter { it.conversationId == conversationId }
+                            .map { it.messageId }
+                            .toSet()
+                    }
 
-                val pinnedResult = MessagingRepository.loadPinnedMessages(
-                    conversationId = conversationId,
-                    limit = 100
-                )
-                if (!isLatestRequest()) return
-                if (pinnedResult.success) {
-                    pinnedMessageIds = pinnedResult.data.orEmpty()
-                        .map { it.messageId }
-                        .toSet()
+                    val pinnedResult = MessagingRepository.loadPinnedMessages(
+                        conversationId = conversationId,
+                        limit = 100
+                    )
+                    if (!isLatestRequest()) return
+                    if (pinnedResult.success) {
+                        pinnedMessageIds = pinnedResult.data.orEmpty()
+                            .map { it.messageId }
+                            .toSet()
+                    }
                 }
             } else {
                 errorMessage = safeError(
@@ -2078,7 +2084,7 @@ fun ChatScreen(
     }
 
     LaunchedEffect(conversationId) {
-        loadConversation()
+        loadConversation(NexoConversationRefreshMode.FULL)
         val themeResult = MessagingRepository.loadConversationChatTheme(conversationId)
         if (themeResult.success) chatTheme = themeResult.data ?: "default"
     }
@@ -2814,7 +2820,11 @@ fun ChatScreen(
             NexoIconActionButton(
                 image = Icons.Default.Refresh,
                 contentDescription = "Refresh messages",
-                onClick = { scope.launch { loadConversation() } },
+                onClick = {
+                    scope.launch {
+                        loadConversation(NexoConversationRefreshMode.FULL)
+                    }
+                },
                 enabled = !isLoading
             )
         }
