@@ -1430,9 +1430,10 @@ fun ChatScreen(
         val requestId = conversationRefreshGuard.begin()
         fun isLatestRequest() = conversationRefreshGuard.isLatest(requestId)
 
-        // A full refresh supersedes any older-page request already in flight.
+        // Supersede page and message-reaction reads from an earlier screen snapshot.
         olderMessagePageRequestGuard.begin()
         isLoadingOlderMessages = false
+        messageReactionRefreshGuards.values.forEach { it.begin() }
 
         isLoading = messages.isEmpty()
         errorMessage = null
@@ -1524,15 +1525,33 @@ fun ChatScreen(
                         }
                 }
 
+                val activeMessageIds = messageIds.toSet()
+                messageReactionRefreshGuards.keys
+                    .filterNot { it in activeMessageIds }
+                    .forEach { staleId ->
+                        messageReactionRefreshGuards.remove(staleId)?.begin()
+                        messageReactions.remove(staleId)
+                    }
+                val reactionRequestIds = messageIds.associateWith { messageId ->
+                    messageReactionRefreshGuards.getOrPut(messageId) {
+                        NexoLatestRequestGuard()
+                    }.begin()
+                }
                 val reactionResult = MessagingRepository.loadMessageReactions(messageIds)
                 if (!isLatestRequest()) return
                 if (reactionResult.success) {
-                    messageReactions.clear()
-                    reactionResult.data.orEmpty()
-                        .groupBy { it.messageId }
-                        .forEach { (messageId, rows) ->
-                            messageReactions[messageId] = rows
+                    val reactionsByMessage = reactionResult.data.orEmpty().groupBy { it.messageId }
+                    messageIds.forEach { messageId ->
+                        val guard = messageReactionRefreshGuards[messageId]
+                        val reactionRequestId = reactionRequestIds[messageId]
+                        if (guard != null && reactionRequestId != null &&
+                            guard.isLatest(reactionRequestId)
+                        ) {
+                            val rows = reactionsByMessage[messageId].orEmpty()
+                            if (rows.isEmpty()) messageReactions.remove(messageId)
+                            else messageReactions[messageId] = rows
                         }
+                    }
                 }
 
                 val starredResult = MessagingRepository.loadStarredMessages(limit = 100)
@@ -1644,9 +1663,12 @@ fun ChatScreen(
             }
 
             if (reactionResult.success) {
-                reactionResult.data.orEmpty()
-                    .groupBy { it.messageId }
-                    .forEach { (messageId, rows) -> messageReactions[messageId] = rows }
+                val reactionsByMessage = reactionResult.data.orEmpty().groupBy { it.messageId }
+                olderMessages.forEach { message ->
+                    val rows = reactionsByMessage[message.id].orEmpty()
+                    if (rows.isEmpty()) messageReactions.remove(message.id)
+                    else messageReactions[message.id] = rows
+                }
             }
 
             if (receiptResult.success && !myUserId.isNullOrBlank()) {
