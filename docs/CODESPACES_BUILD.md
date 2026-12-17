@@ -659,3 +659,11 @@ The state-holder/test commits triggered Android Build #2102 / run `49983841723` 
 
 
 - Compose #359 / run `50016677808` (job `154179468259`) followed the strengthened settings/page overlap regression in commit `e7aa3eb1388001b50be1c6d5d23571b9660c9092`. The job completed as a failure and its independent step query returned an empty array; no checkout, Kotlin compilation, JVM tests or instrumentation ran. This is a runner startup failure, not a test result. The settings-overlap changes remain source-reviewed only.
+
+
+## 17 December 2026 — Empty conversation page read reduction
+
+- FULL refresh now skips the separate starred-message and pinned-message collection reads when the first message page is empty. Those collections are only consumed by per-message action rows in ChatScreen; with no loaded messages, no row can display a star/pin state. The client also clears the two cached ID sets when a successful page is empty, preventing stale state from a previous page from lingering.
+- The bulk mark-conversation-read RPC is intentionally retained even for an empty page. Its SQL contract also clears a manual-unread marker, updates the member's last-read timestamp, and applies pending disappearing-message expiry rules; skipping it would change behavior.
+- Added JVM tests for FULL/non-empty, FULL/empty and MESSAGES_ONLY page plans. This saves two repository RPCs on empty FULL-refresh pages without changing server behavior.
+- Source-only change. Codespaces remains unavailable under the owner's reported included-usage limit, so compilation and test execution remain pending. No APK was built/published and no production Supabase object or data was changed.

@@ -1514,6 +1514,12 @@ fun ChatScreen(
                         val loadedMessages = result.data.orEmpty()
                         hasOlderMessages = loadedMessages.size == 100
                         pendingPrependCount = 0
+                        if (loadedMessages.isEmpty()) {
+                            // These IDs are only consumed by message-row actions.
+                            // An empty page has no rows whose star/pin state can be shown.
+                            starredMessageIds = emptySet()
+                            pinnedMessageIds = emptySet()
+                        }
 
                         messages.clear()
                         messages.addAll(loadedMessages)
@@ -1592,7 +1598,7 @@ fun ChatScreen(
                                 add {
                                     refreshMessageReceipts(loadedMessages) { isLatestRequest() }
                                 }
-                                if (refreshMode.includeStarredAndPinned) {
+                                if (shouldLoadNexoConversationCollections(refreshMode, loadedMessages.size)) {
                                     add {
                                         val starredResult =
                                             MessagingRepository.loadStarredMessages(limit = 100)

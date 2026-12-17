@@ -17,3 +17,12 @@ internal enum class NexoConversationRefreshMode(
         includeStarredAndPinned = true
     )
 }
+
+/**
+ * Starred/pinned IDs are only used to decorate actions on loaded message rows.
+ * Avoid those collection requests when the current page has no messages.
+ */
+internal fun shouldLoadNexoConversationCollections(
+    refreshMode: NexoConversationRefreshMode,
+    loadedMessageCount: Int
+): Boolean = refreshMode.includeStarredAndPinned && loadedMessageCount > 0
