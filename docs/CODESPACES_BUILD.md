@@ -667,3 +667,6 @@ The state-holder/test commits triggered Android Build #2102 / run `49983841723` 
 - The bulk mark-conversation-read RPC is intentionally retained even for an empty page. Its SQL contract also clears a manual-unread marker, updates the member's last-read timestamp, and applies pending disappearing-message expiry rules; skipping it would change behavior.
 - Added JVM tests for FULL/non-empty, FULL/empty and MESSAGES_ONLY page plans. This saves two repository RPCs on empty FULL-refresh pages without changing server behavior.
 - Source-only change. Codespaces remains unavailable under the owner's reported included-usage limit, so compilation and test execution remain pending. No APK was built/published and no production Supabase object or data was changed.
+
+
+- Android Build #2113 / run `50017366057` (job `154181796241`) and Compose #361 / run `50017366104` (job `154181795289`) followed the empty-page collection-read reduction and its test-name cleanup. Both ended as failures before the first job step; independent step queries returned empty arrays. No checkout, Kotlin compilation, JVM tests or instrumentation ran. Treat these as runner startup failures, not code/test failures. The empty-page query-plan change remains source-reviewed only.
