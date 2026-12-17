@@ -68,7 +68,7 @@ The following Home feed capabilities are already present in Android source and a
 
 Remaining no-schema implementation/acceptance work:
 
-- Retryable story media loading that does not block media when view tracking fails; verify failure/retry behavior on device.
+- Story media authorization/loading runs independently of best-effort view tracking, so slow or failed view recording does not delay media; complete device acceptance; verify failure/retry behavior on device.
 - Searchable local sticker collections using the current text-message transport; complete device acceptance.
 - Basic Create Reel flow using an MP4 post attachment, selected audience and the existing draft/publish RPCs; complete device acceptance.
 
@@ -112,7 +112,7 @@ The current audit confirms `post_comment_reactions`, `post_comment_attachments` 
 
 - Home-feed optimistic reactions/comments with conditional rollback and authoritative server reconciliation.
 - Visible “Why this post?” explanation using the existing recommendation-reason field and preference controls.
-- Retryable story media loading that does not block media when view tracking fails.
+- Story media authorization/loading runs independently of best-effort view tracking, so slow or failed view recording does not delay media; complete device acceptance.
 - Searchable local sticker collections using the current text-message transport.
 - Basic Create Reel flow using an MP4 post attachment, selected audience and the existing draft/publish RPCs.
 

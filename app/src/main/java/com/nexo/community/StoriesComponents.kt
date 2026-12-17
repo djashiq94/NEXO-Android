@@ -1003,19 +1003,23 @@ fun NexoStoryViewerDialog(
         }
     }
 
-    LaunchedEffect(story.storyId, mediaRetryToken) {
-        mediaUrl = null
-        error = null
+    // View tracking is best-effort and must not hold up media authorization.
+    // Keeping it in its own effect lets the media request complete even when
+    // the view-recording RPC is slow or unavailable.
+    LaunchedEffect(story.storyId) {
         viewTrackingError = null
-
         try {
             onMarkViewed(story.storyId)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            // View tracking must not block a participant from opening the story.
             viewTrackingError = "This story view could not be recorded."
         }
+    }
+
+    LaunchedEffect(story.storyId, mediaRetryToken) {
+        mediaUrl = null
+        error = null
 
         val path = story.mediaPath
         if (!path.isNullOrBlank()) {

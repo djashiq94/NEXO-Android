@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -318,6 +319,35 @@ class NexoStoriesUiTest {
         composeRule.onNodeWithText("Original post text").assertIsDisplayed()
         composeRule.onNodeWithText("Open original post").performClick()
         assertEquals("original-post-id", openedPostId)
+    }
+
+    @Test
+    fun delayedViewTrackingDoesNotBlockStoryMediaLoading() {
+        val viewTrackingGate = CompletableDeferred<Unit>()
+        var mediaLoadAttempts = 0
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                NexoStoryViewerDialog(
+                    stories = listOf(videoStory()),
+                    currentUserId = "viewer-id",
+                    onDismiss = {},
+                    onMarkViewed = { viewTrackingGate.await() },
+                    onDelete = {},
+                    onLoadMedia = {
+                        mediaLoadAttempts += 1
+                        "https://example.com/video.mp4"
+                    }
+                )
+            }
+        }
+
+        // The tracking operation remains suspended, but media should still load.
+        composeRule.waitUntil(timeoutMillis = 5_000) { mediaLoadAttempts == 1 }
+        composeRule.onNodeWithText("Play video").assertIsDisplayed()
+
+        viewTrackingGate.complete(Unit)
+        composeRule.waitForIdle()
     }
 
     @Test
