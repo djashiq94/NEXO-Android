@@ -670,3 +670,11 @@ The state-holder/test commits triggered Android Build #2102 / run `49983841723` 
 
 
 - Android Build #2113 / run `50017366057` (job `154181796241`) and Compose #361 / run `50017366104` (job `154181795289`) followed the empty-page collection-read reduction and its test-name cleanup. Both ended as failures before the first job step; independent step queries returned empty arrays. No checkout, Kotlin compilation, JVM tests or instrumentation ran. Treat these as runner startup failures, not code/test failures. The empty-page query-plan change remains source-reviewed only.
+
+
+## 17 December 2026 — Message-page column projection
+
+- `MessagingRepository.loadMessages` now explicitly selects only the 11 serialized `NexoMessageRow` fields instead of returning every column on the messages table. This shared repository method serves both the initial 100-message page and cursor-based older pages, so both requests use the narrower response.
+- The projection keeps all fields represented by the existing serializable row model, including the send idempotency key. It leaves the decoder, RLS/visibility enforcement, conversation filter, composite cursor, descending database ordering, chronological reversal, limit and offset/range behavior unchanged. Database-only columns such as server expiry metadata are no longer transferred to this client query.
+- Added a JVM test that compares the selected PostgREST column names with the Kotlin serialization descriptor, requiring exact coverage and no duplicates. Future row-model changes must update the projection.
+- Source-only change. Codespaces remains unavailable under the owner's reported included-usage limit, so compilation and test execution remain pending. No APK was built/published and no production Supabase object or data was changed.

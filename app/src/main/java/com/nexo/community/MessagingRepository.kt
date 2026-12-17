@@ -5,6 +5,7 @@ import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.storage.storage
 import io.github.jan.supabase.storage.createOrContinueUpload
 import kotlinx.coroutines.CancellationException
@@ -107,6 +108,13 @@ data class NexoMessageRow(
     val sharedPostId: String? = null,
     @SerialName("client_message_id") val clientMessageId: String? = null
 )
+
+/**
+ * Keep the PostgREST response limited to fields represented by NexoMessageRow.
+ * The matching serialization-descriptor test makes model changes update this list.
+ */
+internal const val NEXO_MESSAGE_PAGE_COLUMNS =
+    "id, conversation_id, sender_id, message_type, body, created_at, edited_at, deleted_at, reply_to_message_id, shared_post_id, client_message_id"
 
 @Serializable
 data class NexoMessageReceiptRow(
@@ -473,7 +481,7 @@ object MessagingRepository {
             val useCursor = !beforeCreatedAt.isNullOrBlank() && !beforeId.isNullOrBlank()
             val messages = NexoSupabase.client.postgrest
                 .from("messages")
-                .select {
+                .select(columns = Columns.list(NEXO_MESSAGE_PAGE_COLUMNS)) {
                     filter {
                         eq("conversation_id", conversationId)
                         if (useCursor) {
