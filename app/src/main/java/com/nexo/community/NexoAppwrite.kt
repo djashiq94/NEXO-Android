@@ -49,7 +49,9 @@ object NexoAppwrite {
             return
         }
 
-        val client = Client(context.applicationContext)
+        // Appwrite SDK 32.0.0 persists auth/device cookies in SharedPreferences. Intercept
+        // its cookie preference file so cookie values are AES-GCM encrypted at rest.
+        val client = Client(NexoAppwriteCookieContext(context.applicationContext))
             .setEndpoint(settings.endpoint)
             .setProject(settings.projectId)
 

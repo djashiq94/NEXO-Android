@@ -1,6 +1,6 @@
 # NEXO Appwrite Android adapter
 
-**Status:** Optional Appwrite client and account-device adapter are committed for isolated evaluation. Supabase remains the active production backend. No Appwrite project has been configured and no production data or configuration has been changed.
+**Status:** Optional Appwrite client, device-based account adapter, and encrypted cookie persistence are committed for isolated evaluation. Supabase remains the active production backend. No Appwrite project has been configured and no production data or configuration has been changed.
 
 ## Configuration
 
@@ -17,8 +17,20 @@ For local development, add values to the untracked `local.properties` file or su
 
 - The adapter pins Appwrite Android SDK `32.0.0`, which includes the account-device methods required for native account switching.
 - `NexoAppwrite` owns one shared `Client` and one `Account` service.
-- Do not create one Appwrite `Client` per saved account. The Android SDK uses a shared `SharedPreferencesCookieStore` (preference file `myCookie`); separate clients would compete for the active session and device cookies.
+- Do not create one Appwrite `Client` per saved account. The Android SDK uses a shared preference file named `myCookie`; separate clients would compete for the active session and device cookies.
 - Appwrite account switching uses one device per app installation. The device holds one session per user and Appwrite switches the active session by session ID.
+
+## Encrypted cookie persistence
+
+`NexoAppwriteCookieContext` intercepts the SDK's `myCookie` preference file and returns `NexoAppwriteEncryptedSharedPreferences` instead of ordinary preferences.
+
+- Every stored value is AES-GCM encrypted with a non-exportable Android Keystore key.
+- The preference-file name and entry key are supplied as AES-GCM authenticated additional data (AAD).
+- Legacy plaintext entries are encrypted and synchronously committed before the SDK reads them.
+- Decryption or KeyStore errors fail closed. There is no plaintext fallback.
+- The SDK's expected `SharedPreferencesCookieStore` contract remains intact: it can enumerate cookie values, write URI-to-cookie JSON strings, remove entries, and clear the store.
+
+Instrumented tests cover encryption at rest, legacy migration, key-binding integrity, and removal/clear behavior. These tests have been added but still require execution on an Android test runner.
 
 ## Isolated account operations
 
@@ -33,12 +45,6 @@ For local development, add values to the untracked `local.properties` file or su
 
 The account summary intentionally excludes session secrets, device secrets, provider access tokens, and refresh tokens. Session IDs are identifiers, not authentication credentials. After switching accounts, the caller must clear account-scoped caches and Realtime subscriptions; this adapter does not yet change the active NEXO UI or repository layer.
 
-## Session storage security gate
-
-**The Appwrite SDK's default Android cookie store uses ordinary app-private SharedPreferences. It is not the same as NEXO's existing per-slot AES-GCM encryption backed by Android Keystore.** Appwrite's native account switching avoids a custom collection of session secrets, but it does not by itself preserve NEXO's current encrypted-at-rest session-storage property.
-
-Do not describe Appwrite sessions as encrypted at rest, do not wire these methods into the current account picker, and do not cut over authentication until a supported and reviewed cookie/session persistence approach closes this gap. Do not work around it by creating multiple SDK clients, because the cookie preference store is shared.
-
 ## Deliberate boundaries
 
 - `NexoApplication` initializes optional Appwrite configuration, but all existing repositories and screens continue using Supabase.
@@ -49,8 +55,8 @@ Do not describe Appwrite sessions as encrypted at rest, do not wire these method
 
 ## Next implementation steps
 
-1. Resolve and review encrypted-at-rest persistence for Appwrite session/device cookies.
+1. Run the Android instrumented cookie-storage tests and verify persistence across an app restart.
 2. Configure an isolated Appwrite evaluation project and test account-device behavior on Android.
-3. Wire Appwrite authentication and account switching into a non-production test flow only after the storage gate passes.
+3. Wire Appwrite authentication and account switching into a non-production test flow after the security/device checks pass.
 4. Add profile TablesDB schema and permission tests using two test accounts.
 5. Complete migration parity tests before moving any NEXO feature repository.

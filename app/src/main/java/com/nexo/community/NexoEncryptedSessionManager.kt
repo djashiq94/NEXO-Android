@@ -43,9 +43,10 @@ internal object NexoKeystoreCrypto {
         return generator.generateKey()
     }
 
-    fun encrypt(alias: String, plainText: String): String {
+    fun encrypt(alias: String, plainText: String, associatedData: String? = null): String {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, keyFor(alias))
+        associatedData?.let { cipher.updateAAD(it.toByteArray(Charsets.UTF_8)) }
         val encrypted = cipher.doFinal(plainText.toByteArray(Charsets.UTF_8))
         val iv = cipher.iv
         val payload = ByteArray(iv.size + encrypted.size)
@@ -54,13 +55,14 @@ internal object NexoKeystoreCrypto {
         return Base64.encodeToString(payload, Base64.NO_WRAP)
     }
 
-    fun decrypt(alias: String, encodedPayload: String): String {
+    fun decrypt(alias: String, encodedPayload: String, associatedData: String? = null): String {
         val payload = Base64.decode(encodedPayload, Base64.NO_WRAP)
         require(payload.size > 12) { "Encrypted session payload is invalid." }
         val iv = payload.copyOfRange(0, 12)
         val encrypted = payload.copyOfRange(12, payload.size)
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.DECRYPT_MODE, keyFor(alias), GCMParameterSpec(TAG_BITS, iv))
+        associatedData?.let { cipher.updateAAD(it.toByteArray(Charsets.UTF_8)) }
         return cipher.doFinal(encrypted).toString(Charsets.UTF_8)
     }
 
