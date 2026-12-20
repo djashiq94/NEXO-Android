@@ -44,4 +44,6 @@ npm run check
 
 The archive includes `package.json`, `src/`, `test/`, and this README. It matches the source used for the deployment above.
 
-Local verification: **15 tests passed**, and JavaScript syntax checks passed. These do not replace live two-account Appwrite integration tests. A live unauthenticated `GET /health` probe returned HTTP 401 as expected. No user accounts or profile rows have been created in the evaluation project.
+Local verification on the current repository source: **16 tests passed**, and JavaScript syntax checks passed. The committed archive above contains the original 15-test bundle; the added two-identity isolation regression lives separately at `test/profile-isolation.test.js`. Copy that file into the extracted bundle's `test/` directory to reproduce the 16-test result.
+
+The two-identity test uses mocked Appwrite services. It does not replace live two-account Appwrite integration tests. A live unauthenticated `GET /health` probe returned HTTP 401 as expected. No live test accounts or profile rows have been created in the evaluation project.
