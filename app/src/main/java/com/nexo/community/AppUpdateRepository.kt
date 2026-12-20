@@ -14,6 +14,9 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
@@ -47,9 +50,17 @@ object AppUpdateRepository {
     const val APK_MIME_TYPE = "application/vnd.android.package-archive"
 
     private const val PACKAGE_NAME = "com.nexo.community"
-    private const val BUCKET_PUBLIC_BASE =
+    private const val APPWRITE_ENDPOINT = "https://sgp.cloud.appwrite.io/v1"
+    private const val APPWRITE_PROJECT_ID = "6b2763a8000a2cf88760"
+    private const val APPWRITE_MANIFEST_URL =
+        APPWRITE_ENDPOINT + "/tablesdb/nexo_main/tables/nexo_releases/rows/latest"
+    private const val APPWRITE_APK_URL_PREFIX =
+        APPWRITE_ENDPOINT + "/storage/buckets/nexo_assets/files/"
+    // Temporary read-only fallback for installed builds that still publish on Supabase.
+    private const val LEGACY_SUPABASE_BUCKET_BASE =
         "https://ruerfdxpbywfyqtgzopi.supabase.co/storage/v1/object/public/nexo-app-updates/"
-    private const val MANIFEST_URL = BUCKET_PUBLIC_BASE + "latest.json"
+    private const val LEGACY_SUPABASE_APK_PREFIX = LEGACY_SUPABASE_BUCKET_BASE + "releases/"
+    private const val LEGACY_SUPABASE_MANIFEST_URL = LEGACY_SUPABASE_BUCKET_BASE + "latest.json"
     private const val MAX_APK_SIZE_BYTES = 100L * 1024L * 1024L
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -58,28 +69,7 @@ object AppUpdateRepository {
             val coroutineContext = currentCoroutineContext()
             try {
                 coroutineContext.ensureActive()
-                val connection = (URL(
-                    MANIFEST_URL + "?nocache=" + System.currentTimeMillis()
-                ).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = 15_000
-                    readTimeout = 20_000
-                    setRequestProperty("Cache-Control", "no-cache")
-                    setRequestProperty("Accept", "application/json")
-                }
-
-                val publishedManifest = try {
-                    val status = connection.responseCode
-                    check(status == HttpURLConnection.HTTP_OK) {
-                        "Update service returned HTTP $status."
-                    }
-                    coroutineContext.ensureActive()
-                    connection.inputStream.bufferedReader(Charsets.UTF_8).use {
-                        json.decodeFromString<NexoAppUpdateManifest>(it.readText())
-                    }
-                } finally {
-                    connection.disconnect()
-                }
+                val publishedManifest = fetchLatestManifest()
 
                 coroutineContext.ensureActive()
                 val manifest = selectCompatibleVariant(publishedManifest)
@@ -131,6 +121,9 @@ object AppUpdateRepository {
                 readTimeout = 60_000
                 instanceFollowRedirects = true
                 setRequestProperty("Accept", APK_MIME_TYPE)
+                if (isAppwriteApkUrl(manifest.apkUrl)) {
+                    setRequestProperty("X-Appwrite-Project", APPWRITE_PROJECT_ID)
+                }
             }
 
             try {
@@ -257,6 +250,79 @@ object AppUpdateRepository {
         }
     }
 
+    private fun fetchLatestManifest(): NexoAppUpdateManifest {
+        var appwriteFailure: Exception? = null
+        try {
+            val connection = (URL(
+                APPWRITE_MANIFEST_URL + "?nocache=" + System.currentTimeMillis()
+            ).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 15_000
+                readTimeout = 20_000
+                setRequestProperty("Cache-Control", "no-cache")
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("X-Appwrite-Project", APPWRITE_PROJECT_ID)
+            }
+            val row = try {
+                val status = connection.responseCode
+                check(status == HttpURLConnection.HTTP_OK) {
+                    "Appwrite update service returned HTTP $status."
+                }
+                connection.inputStream.bufferedReader(Charsets.UTF_8).use {
+                    json.parseToJsonElement(it.readText()).jsonObject
+                }
+            } finally {
+                connection.disconnect()
+            }
+            val manifestJson = row["manifest_json"]?.jsonPrimitive?.contentOrNull
+                ?: row["data"]?.jsonObject?.get("manifest_json")?.jsonPrimitive?.contentOrNull
+                ?: error("Appwrite release row does not contain manifest_json.")
+            return json.decodeFromString(manifestJson)
+        } catch (error: Exception) {
+            appwriteFailure = error
+        }
+
+        // Keep the old public manifest readable during the rollout. That lets
+        // already-installed builds bridge to the first Appwrite-hosted release.
+        try {
+            val connection = (URL(
+                LEGACY_SUPABASE_MANIFEST_URL + "?nocache=" + System.currentTimeMillis()
+            ).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 15_000
+                readTimeout = 20_000
+                setRequestProperty("Cache-Control", "no-cache")
+                setRequestProperty("Accept", "application/json")
+            }
+            return try {
+                val status = connection.responseCode
+                check(status == HttpURLConnection.HTTP_OK) {
+                    "Legacy update service returned HTTP $status."
+                }
+                connection.inputStream.bufferedReader(Charsets.UTF_8).use {
+                    json.decodeFromString<NexoAppUpdateManifest>(it.readText())
+                }
+            } finally {
+                connection.disconnect()
+            }
+        } catch (legacyError: Exception) {
+            appwriteFailure?.let(legacyError::addSuppressed)
+            throw legacyError
+        }
+    }
+
+    private fun isAppwriteApkUrl(url: String): Boolean =
+        url.startsWith(APPWRITE_APK_URL_PREFIX)
+
+    private fun isTrustedApkUrl(url: String): Boolean {
+        if (url.startsWith(LEGACY_SUPABASE_APK_PREFIX)) return true
+        if (!isAppwriteApkUrl(url)) return false
+        val fileAndAction = url.removePrefix(APPWRITE_APK_URL_PREFIX)
+        return fileAndAction.matches(
+            Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,35}/download$")
+        )
+    }
+
     private val supportedApkAbis = setOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
 
     private fun selectCompatibleVariant(
@@ -292,7 +358,7 @@ object AppUpdateRepository {
         require(manifest.versionCode > 0 && manifest.versionName.isNotBlank()) {
             "The update manifest contains an invalid version."
         }
-        require(manifest.apkUrl.startsWith(BUCKET_PUBLIC_BASE + "releases/")) {
+        require(isTrustedApkUrl(manifest.apkUrl)) {
             "The update download address is not trusted."
         }
         require(manifest.apkSha256.matches(Regex("^[a-fA-F0-9]{64}$"))) {
@@ -304,7 +370,7 @@ object AppUpdateRepository {
         if (manifest.apkVariants.isNotEmpty()) {
             require(manifest.apkVariants.all { variant ->
                 variant.abi in supportedApkAbis &&
-                    variant.apkUrl.startsWith(BUCKET_PUBLIC_BASE + "releases/") &&
+                    isTrustedApkUrl(variant.apkUrl) &&
                     variant.apkSha256.matches(Regex("^[a-fA-F0-9]{64}$")) &&
                     variant.apkSizeBytes in 1L..MAX_APK_SIZE_BYTES
             }) {
