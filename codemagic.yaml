@@ -35,7 +35,7 @@ workflows:
           set +o pipefail
           yes | "$SDKMANAGER" --licenses >/dev/null
           set -o pipefail
-          "$SDKMANAGER" "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
+          "$SDKMANAGER" "platform-tools" "platforms;android-37" "build-tools;37.0.0"
 
           if [[ -z "${NEXO_DEBUG_KEYSTORE_BASE64:-}" ]]; then
             echo "NEXO_DEBUG_KEYSTORE_BASE64 is required. Do not generate a replacement signing key."
