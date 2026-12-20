@@ -170,7 +170,7 @@ fi
 # file with that canonical key even when a debug.keystore already exists.
 if [[ -n "${NEXO_DEBUG_KEYSTORE_BASE64:-}" ]]; then
   EXPECTED_KEYSTORE="$(mktemp)"
-  trap 'rm -f "$LATEST_MANIFEST" "$EXPECTED_KEYSTORE"' EXIT
+  trap 'rm -f "$APPWRITE_MANIFEST_FILE" "$LEGACY_MANIFEST_FILE" "$EXPECTED_KEYSTORE"' EXIT
   printf '%s' "$NEXO_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$EXPECTED_KEYSTORE"
   EXPECTED_KEY_FINGERPRINT="$(keytool -list -v -keystore "$EXPECTED_KEYSTORE" -storepass android -alias androiddebugkey 2>/dev/null | awk -F': ' '/SHA256:/{print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
   if [[ -z "$EXPECTED_KEY_FINGERPRINT" || "$KEY_FINGERPRINT" != "$EXPECTED_KEY_FINGERPRINT" ]]; then
