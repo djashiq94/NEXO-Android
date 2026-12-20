@@ -84,14 +84,15 @@ Important limitations:
 
 1. [x] Add an optional Appwrite SDK client/configuration scaffold while retaining Supabase as the active backend; upgrade to Android SDK 32.0.0 for account-device APIs.
 2. [x] Add an isolated adapter for Appwrite device-based multi-account listing, switching, account removal, and sign-out, with offline mapping tests. Keep exactly one SDK Client instance.
-3. [ ] Resolve the SDK default SharedPreferences cookie persistence gap before authentication/UI integration; it does not match NEXO's current Android-Keystore AES-GCM session storage.
-4. [ ] Migrate authentication and account switching in the isolated evaluation project after the session-storage security gate passes.
-5. [ ] Migrate profile/friend/group reads and writes, then feed and messaging.
-6. [ ] Migrate file upload/download and signed/permission-checked previews.
-7. [ ] Replace Supabase Realtime subscriptions with Appwrite Realtime subscriptions.
-8. [ ] Replace Edge Function calls with Appwrite Function endpoints.
-9. [ ] Keep FCM delivery and Cloudflare RealtimeKit integrations, changing only their backend registration/webhook plumbing as needed.
-10. [ ] Keep the old Supabase implementation available until Appwrite parity is verified. Do not introduce unverified dual-writes.
+3. [x] Implement an Android-Keystore AES-GCM SharedPreferences facade for Appwrite's cookie/device/session store, binding each encrypted value to its preference key with AES-GCM AAD.
+4. [ ] Execute the four Android instrumented cookie-storage tests and verify cookie persistence across an app restart before authentication/UI integration.
+5. [ ] Migrate authentication and account switching in the isolated evaluation project after the session-storage security gate passes.
+6. [ ] Migrate profile/friend/group reads and writes, then feed and messaging.
+7. [ ] Migrate file upload/download and signed/permission-checked previews.
+8. [ ] Replace Supabase Realtime subscriptions with Appwrite Realtime subscriptions.
+9. [ ] Replace Edge Function calls with Appwrite Function endpoints.
+10. [ ] Keep FCM delivery and Cloudflare RealtimeKit integrations, changing only their backend registration/webhook plumbing as needed.
+11. [ ] Keep the old Supabase implementation available until Appwrite parity is verified. Do not introduce unverified dual-writes.
 
 ### Phase 4 — Dry-run data migration
 
