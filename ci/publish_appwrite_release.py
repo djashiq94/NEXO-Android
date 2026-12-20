@@ -96,6 +96,9 @@ class AppwriteClient:
             raise _response_error(error) from error
         except urllib.error.URLError as error:
             raise AppwriteError(f"Could not reach Appwrite: {error.reason}") from error
+        except OSError as error:
+            # urllib may surface socket timeouts and local I/O failures directly.
+            raise AppwriteError(f"Appwrite request failed: {error}") from error
 
     def json_request(
         self,
