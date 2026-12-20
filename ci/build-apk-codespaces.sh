@@ -242,7 +242,7 @@ if totals["failures"] or totals["errors"]:
     raise SystemExit("JVM unit-test report contains failures or errors.")
 PY
 
-echo "Building universal and ABI-specific APKs..."
+echo "Building the single Motorola Edge 50 arm64 APK..."
 "$GRADLE" "${GRADLE_BUILD_ARGS[@]}" \
   -PnexoVersionCode="$VERSION_CODE" \
   -PnexoVersionName="$VERSION_NAME" \
@@ -266,31 +266,29 @@ done
 RELEASE_DIR="release-apks"
 ARTIFACT_DIR="artifacts"
 mkdir -p "$RELEASE_DIR" "$ARTIFACT_DIR"
-test -s "$OUTPUT_DIR/app-universal-debug.apk"
-cp "$OUTPUT_DIR/app-universal-debug.apk" "$ARTIFACT_DIR/nexo-universal-debug.apk"
-
+SOURCE="$OUTPUT_DIR/app-arm64-v8a-debug.apk"
+test -s "$SOURCE"
+cp "$SOURCE" "$ARTIFACT_DIR/nexo-motorola-edge-50-arm64-debug.apk"
+SIZE="$(stat -c%s "$SOURCE")"
+if (( SIZE > 49_000_000 )); then
+  echo "The Motorola Edge 50 APK is ${SIZE} bytes and exceeds the 49 MB publication limit." >&2
+  exit 1
+fi
+cp "$SOURCE" "$RELEASE_DIR/nexo-motorola-edge-50-arm64.apk"
 python3 - <<'PY' > apk-variants.json
 import hashlib, json, os
-abis = ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"]
-variants = []
-for abi in abis:
-    source = f"app/build/outputs/apk/debug/app-{abi}-debug.apk"
-    if not os.path.isfile(source) or os.path.getsize(source) <= 0:
-        raise SystemExit(f"Missing ABI APK: {source}")
-    size = os.path.getsize(source)
-    if size > 49_000_000:
-        raise SystemExit(f"{abi} APK is {size} bytes and exceeds the 49 MB publication limit.")
-    target = f"release-apks/nexo-{abi}.apk"
-    with open(source, "rb") as src, open(target, "wb") as dst:
-        while chunk := src.read(1024 * 1024):
-            dst.write(chunk)
-    digest = hashlib.sha256(open(target, "rb").read()).hexdigest()
-    variants.append({"abi": abi, "sha256": digest, "size_bytes": size})
-print(json.dumps(variants, separators=(",", ":")))
+path = "release-apks/nexo-motorola-edge-50-arm64.apk"
+with open(path, "rb") as stream:
+    digest = hashlib.sha256(stream.read()).hexdigest()
+print(json.dumps([{
+    "abi": "arm64-v8a",
+    "sha256": digest,
+    "size_bytes": os.path.getsize(path),
+}], separators=(",", ":")))
 PY
 
 if [[ -n "${NEXO_APPWRITE_API_KEY:-}" ]]; then
-  echo "Publishing the verified NEXO ABI APKs to Appwrite..."
+  echo "Publishing the single Motorola Edge 50 arm64 APK to Appwrite..."
   NEXO_APPWRITE_ENDPOINT="${NEXO_APPWRITE_ENDPOINT:-https://sgp.cloud.appwrite.io/v1}" \
   NEXO_APPWRITE_PROJECT_ID="${NEXO_APPWRITE_PROJECT_ID:-6b2763a8000a2cf88760}" \
   python3 ci/publish_appwrite_release.py \
