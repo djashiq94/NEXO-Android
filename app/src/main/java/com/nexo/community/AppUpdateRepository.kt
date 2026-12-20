@@ -254,7 +254,7 @@ object AppUpdateRepository {
         var appwriteFailure: Exception? = null
         try {
             val connection = (URL(
-                APPWRITE_MANIFEST_URL + "?nocache=" + System.currentTimeMillis()
+                APPWRITE_MANIFEST_URL
             ).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 15_000
