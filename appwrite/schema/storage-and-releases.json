@@ -1,0 +1,94 @@
+{
+  "$schema": "https://appwrite.io/schemas/appwrite.config.json",
+  "project": {
+    "id": "6b2763a8000a2cf88760",
+    "name": "NEXO-Migration-Test",
+    "endpoint": "https://sgp.cloud.appwrite.io/v1",
+    "region": "sgp"
+  },
+  "storage": {
+    "bucketId": "nexo_assets",
+    "name": "NEXO Assets and Releases",
+    "permissions": [],
+    "fileSecurity": true,
+    "maximumFileSize": 50000000,
+    "allowedFileExtensions": [
+      "apk",
+      "json",
+      "jpg",
+      "jpeg",
+      "png",
+      "webp",
+      "gif",
+      "mp4",
+      "m4v",
+      "mov",
+      "pdf",
+      "txt",
+      "zip",
+      "gz",
+      "sql"
+    ],
+    "compression": "none",
+    "encryption": true,
+    "antivirus": true,
+    "transformations": false,
+    "stripMetadata": true,
+    "policy": {
+      "initialUse": "APK releases only",
+      "releaseFiles": "Grant read(any) only to individual versioned APK files; never grant bucket-wide public access.",
+      "userMedia": "Keep private and do not switch clients to direct Appwrite uploads until Supabase JWT validation, ownership checks, signed downloads, and cleanup behavior are implemented.",
+      "backups": "Store only verified, encrypted, size-checked backup artifacts; split archives if each object would exceed the 50 MB Free-plan file cap."
+    }
+  },
+  "releaseManifest": {
+    "databaseId": "nexo_main",
+    "tableId": "nexo_releases",
+    "rowId": "latest",
+    "tablePermissions": [
+      "read(\"any\")"
+    ],
+    "rowPermissions": [
+      "read(\"any\")"
+    ],
+    "writePolicy": "Trusted GitHub Actions release credential only.",
+    "columns": [
+      {
+        "key": "manifest_json",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "version_code",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "key": "version_name",
+        "type": "varchar",
+        "size": 64,
+        "required": true
+      },
+      {
+        "key": "build_sha",
+        "type": "varchar",
+        "size": 40,
+        "required": true
+      },
+      {
+        "key": "published_at",
+        "type": "datetime",
+        "required": true
+      }
+    ]
+  },
+  "freePlanGuardrails": {
+    "storageBytes": 2000000000,
+    "monthlyBandwidthBytes": 5000000000,
+    "maximumFileSizeBytes": 50000000,
+    "bucketCount": 1,
+    "functionCount": 2,
+    "cleanup": "After a new release is uploaded and read-back verified, delete prior APK variants. Never delete the currently published release before verification.",
+    "noProductionDataImport": true
+  }
+}
