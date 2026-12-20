@@ -32,8 +32,10 @@ workflows:
           SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
           test -x "$SDKMANAGER"
           echo "sdk.dir=$ANDROID_SDK_ROOT" > "$CM_BUILD_DIR/local.properties"
+          set +o pipefail
           yes | "$SDKMANAGER" --licenses >/dev/null
-          "$SDKMANAGER" "platform-tools" "platforms;android-37" "build-tools;37.0.0"
+          set -o pipefail
+          "$SDKMANAGER" "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
 
           if [[ -z "${NEXO_DEBUG_KEYSTORE_BASE64:-}" ]]; then
             echo "NEXO_DEBUG_KEYSTORE_BASE64 is required. Do not generate a replacement signing key."
