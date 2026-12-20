@@ -32,17 +32,32 @@ workflows:
           SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
           test -x "$SDKMANAGER"
           echo "sdk.dir=$ANDROID_SDK_ROOT" > "$CM_BUILD_DIR/local.properties"
+
+          echo "=== Android SDK root ==="
+          echo "$ANDROID_SDK_ROOT"
+          echo "=== Accept Android SDK licences ==="
           set +o pipefail
-          yes | "$SDKMANAGER" --licenses >/dev/null
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_SDK_ROOT" --licenses >/dev/null
           set -o pipefail
-          "$SDKMANAGER" "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
-          # Android publishes API 37 as android-37.0, while AGP 9.3 may
-          # resolve compileSdk = 37 through the legacy android-37 directory.
-          # Provide the compatibility alias without copying SDK files.
+
+          install_sdk_package() {
+            local package="$1"
+            echo "=== Installing SDK package: $package ==="
+            "$SDKMANAGER" --sdk_root="$ANDROID_SDK_ROOT" --verbose "$package"
+            echo "=== Installed SDK package: $package ==="
+          }
+
+          install_sdk_package "platform-tools"
+          install_sdk_package "platforms;android-37.0"
+          install_sdk_package "build-tools;37.0.0"
+
+          echo "=== Verify Android 37 platform ==="
           if [[ -d "$ANDROID_SDK_ROOT/platforms/android-37.0" && ! -e "$ANDROID_SDK_ROOT/platforms/android-37" ]]; then
             ln -s android-37.0 "$ANDROID_SDK_ROOT/platforms/android-37"
           fi
           test -f "$ANDROID_SDK_ROOT/platforms/android-37/android.jar"
+          test -x "$ANDROID_SDK_ROOT/build-tools/37.0.0/apksigner"
+          echo "Android SDK 37 platform and build tools verified."
 
           if [[ -z "${NEXO_DEBUG_KEYSTORE_BASE64:-}" ]]; then
             echo "NEXO_DEBUG_KEYSTORE_BASE64 is required. Do not generate a replacement signing key."
