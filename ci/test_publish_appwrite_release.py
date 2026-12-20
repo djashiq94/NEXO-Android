@@ -47,6 +47,17 @@ class AppwriteReleasePublisherTests(unittest.TestCase):
             with self.assertRaises(publisher.AppwriteError):
                 publisher.collect_apks(folder)
 
+    def test_rejects_apk_larger_than_appwrite_bucket_limit(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            for filename, _ in publisher.ABI_FILES.values():
+                (folder / filename).write_bytes(b"x")
+            oversized_name = publisher.ABI_FILES["arm64-v8a"][0]
+            with (folder / oversized_name).open("wb") as stream:
+                stream.truncate(publisher.MAX_FILE_BYTES + 1)
+            with self.assertRaisesRegex(publisher.AppwriteError, "permits files up to"):
+                publisher.collect_apks(folder)
+
     def test_file_ids_are_valid_and_within_appwrite_limit(self):
         file_id = publisher._safe_file_id(
             2_026_122_000, "1234567890", "12", "arm64"
