@@ -1,6 +1,6 @@
 # NEXO backend migration plan: Supabase to Appwrite
 
-**Status:** Source inventory and an isolated Appwrite Android account-device adapter are committed for evaluation. Supabase remains the active production backend. No Appwrite cloud project has been configured and no production data or configuration has been changed.
+**Status:** Source inventory completed; Appwrite Android client scaffold committed for isolated evaluation. No Appwrite cloud project has been configured and no production data or configuration has been changed.
 
 **Baseline:** `2b13623ebc53eb9f30e1626b3ff4387dd33632df` on `main` (20 December 2026).
 
@@ -82,15 +82,16 @@ Important limitations:
 
 ### Phase 3 — Implement the Android provider layer
 
-1. [x] Add an optional Appwrite SDK client/configuration scaffold while retaining Supabase as the active backend.
-2. [ ] Design an Appwrite encrypted session store and isolated client instances for NEXO's saved-account slots.
-3. [ ] Migrate authentication and account switching in the isolated evaluation project.
-4. [ ] Migrate profile/friend/group reads and writes, then feed and messaging.
-5. [ ] Migrate file upload/download and signed/permission-checked previews.
-6. [ ] Replace Supabase Realtime subscriptions with Appwrite Realtime subscriptions.
-7. [ ] Replace Edge Function calls with Appwrite Function endpoints.
-8. [ ] Keep FCM delivery and Cloudflare RealtimeKit integrations, changing only their backend registration/webhook plumbing as needed.
-9. [ ] Keep the old Supabase implementation available until Appwrite parity is verified. Do not introduce unverified dual-writes.
+1. [x] Add an optional Appwrite SDK client/configuration scaffold while retaining Supabase as the active backend; upgrade to Android SDK 32.0.0 for account-device APIs.
+2. [x] Add an isolated adapter for Appwrite device-based multi-account listing, switching, account removal, and sign-out, with offline mapping tests. Keep exactly one SDK Client instance.
+3. [ ] Resolve the SDK default SharedPreferences cookie persistence gap before authentication/UI integration; it does not match NEXO's current Android-Keystore AES-GCM session storage.
+4. [ ] Migrate authentication and account switching in the isolated evaluation project after the session-storage security gate passes.
+5. [ ] Migrate profile/friend/group reads and writes, then feed and messaging.
+6. [ ] Migrate file upload/download and signed/permission-checked previews.
+7. [ ] Replace Supabase Realtime subscriptions with Appwrite Realtime subscriptions.
+8. [ ] Replace Edge Function calls with Appwrite Function endpoints.
+9. [ ] Keep FCM delivery and Cloudflare RealtimeKit integrations, changing only their backend registration/webhook plumbing as needed.
+10. [ ] Keep the old Supabase implementation available until Appwrite parity is verified. Do not introduce unverified dual-writes.
 
 ### Phase 4 — Dry-run data migration
 
