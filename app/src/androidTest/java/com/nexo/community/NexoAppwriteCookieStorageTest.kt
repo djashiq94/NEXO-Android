@@ -13,7 +13,8 @@ import java.util.UUID
 class NexoAppwriteCookieStorageTest {
     @Test
     fun cookieJsonIsEncryptedOnDiskAndReadableThroughSdkPreferences() {
-        withPreferences { backing, encrypted ->
+        withPreferences { backing, name, alias ->
+            val encrypted = securePreferences(backing, name, alias)
             val uri = "https://cloud.appwrite.io/v1"
             val cookieJson = """[{"name":"a_session_test","value":"session-secret"}]"""
 
@@ -29,12 +30,12 @@ class NexoAppwriteCookieStorageTest {
 
     @Test
     fun migratesLegacyPlaintextCookieValuesBeforeReturningThem() {
-        withPreferences { backing, _ ->
+        withPreferences { backing, name, alias ->
             val uri = "https://cloud.appwrite.io/v1"
             val legacyCookieJson = """[{"name":"a_session_old","value":"legacy-secret"}]"""
             assertTrue(backing.edit().putString(uri, legacyCookieJson).commit())
 
-            val encrypted = securePreferences(backing)
+            val encrypted = securePreferences(backing, name, alias)
             assertEquals(legacyCookieJson, encrypted.getString(uri, null))
 
             val stored = backing.getString(uri, null)
@@ -45,7 +46,8 @@ class NexoAppwriteCookieStorageTest {
 
     @Test
     fun ciphertextCannotBeMovedToAnotherCookieKey() {
-        withPreferences { backing, encrypted ->
+        withPreferences { backing, name, alias ->
+            val encrypted = securePreferences(backing, name, alias)
             val originalKey = "https://cloud.appwrite.io/v1"
             val copiedKey = "https://example.invalid/v1"
             encrypted.edit().putString(originalKey, "cookie-value").commit()
@@ -64,7 +66,8 @@ class NexoAppwriteCookieStorageTest {
 
     @Test
     fun clearAndRemoveOperateOnEncryptedValues() {
-        withPreferences { backing, encrypted ->
+        withPreferences { backing, name, alias ->
+            val encrypted = securePreferences(backing, name, alias)
             encrypted.edit()
                 .putString("one", "first")
                 .putString("two", "second")
@@ -79,14 +82,14 @@ class NexoAppwriteCookieStorageTest {
     }
 
     private fun withPreferences(
-        block: (android.content.SharedPreferences, NexoAppwriteEncryptedSharedPreferences) -> Unit
+        block: (android.content.SharedPreferences, String, String) -> Unit
     ) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val name = "nexo_appwrite_cookie_test_" + UUID.randomUUID().toString()
         val alias = "com.nexo.community.test.cookie." + UUID.randomUUID().toString().replace("-", "")
         val backing = context.getSharedPreferences(name, android.content.Context.MODE_PRIVATE)
         try {
-            block(backing, securePreferences(backing, name, alias))
+            block(backing, name, alias)
         } finally {
             backing.edit().clear().commit()
             NexoKeystoreCrypto.deleteKey(alias)
@@ -95,8 +98,8 @@ class NexoAppwriteCookieStorageTest {
 
     private fun securePreferences(
         backing: android.content.SharedPreferences,
-        name: String = "nexo_appwrite_cookie_test",
-        alias: String = "com.nexo.community.test.cookie.default"
+        name: String,
+        alias: String
     ) = NexoAppwriteEncryptedSharedPreferences(
         delegate = backing,
         preferenceFileName = name,
