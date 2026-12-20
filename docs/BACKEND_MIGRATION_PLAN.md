@@ -89,7 +89,7 @@ Important limitations:
 3. [x] Implement an Android-Keystore AES-GCM SharedPreferences facade for Appwrite's cookie/device/session store, binding each encrypted value to its preference key with AES-GCM AAD.
 4. [ ] Execute the five Android instrumented cookie-storage tests, including a recreated Appwrite SDK cookie store, and verify cookie persistence across an app restart before authentication/UI integration.
 5. [ ] Migrate authentication and account switching in the isolated evaluation project after the session-storage security gate passes.
-6. [x] Deploy the verified-user-only `nexo_profile_api` Function with `rows.read`/`rows.write` scopes, JWT-to-account identity verification, allowlisted self-profile operations, and no direct row permissions. Local tests pass 15/15; live unauthenticated probe returns HTTP 401.
+6. [x] Deploy the verified-user-only `nexo_profile_api` Function with `rows.read`/`rows.write` scopes, JWT-to-account identity verification, allowlisted self-profile operations, and no direct row permissions. Local tests pass 16/16, including a mocked two-account isolation simulation; live unauthenticated probe returns HTTP 401. The simulation is not a substitute for live Appwrite session testing.
 7. [ ] Perform live two-account Appwrite provisioning/read/update and direct-access denial tests before any NEXO UI integration.
 8. [ ] Migrate friendship/block/custom-audience/profile-lock checks before enabling cross-member profile reads.
 9. [ ] Migrate profile/friend/group reads and writes, then feed and messaging.
