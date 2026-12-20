@@ -21,6 +21,8 @@ Current Free-plan limits to validate against NEXO's real usage:
 - 1 TablesDB database, 1 storage bucket, and 2 Functions per project.
 - Projects pause after one week of inactivity.
 
+The 2 GB storage allowance is a strict planning constraint. Do not migrate historical APK/update archives wholesale; retain only the currently supported release artifacts and separately measure user-uploaded media before choosing the final storage layout.
+
 These quotas are not an unlimited production guarantee. NEXO's photo/video usage, chat traffic, push events, and function count must be measured before cutover. Keep usage dashboards under review and do not upgrade or enable paid usage as part of this migration without an explicit decision.
 
 ## 2. What the repository currently depends on
@@ -50,7 +52,7 @@ Important limitations:
 - Friend-only, friends-of-friends, custom-audience, group-membership, blocked-user, and private-content rules need explicit security tests. Never replace them with permissive client-side filtering.
 - Auth user-ID preservation and all foreign-key references to `auth.users` must be checked in a migration dry run before importing production users.
 - Existing Supabase sessions are provider-specific. Users may need to sign in again; the encrypted Supabase session store must not be reused as an Appwrite session.
-- Two Appwrite Functions on the Free tier means the eight existing Edge Function entrypoints may need consolidation into a small number of routed Functions. Confirm trigger and timeout requirements before adopting this design.
+- The Free tier allows two Appwrite Functions per project, so the eight existing Edge Function entrypoints would need consolidation into at most two routed Functions. Confirm trigger, schedule, and timeout requirements before adopting this design.
 
 ## 4. Staged procedure
 
@@ -132,4 +134,4 @@ Only after all gates pass:
 - Supabase-to-Appwrite migration guide: https://appwrite.io/docs/advanced/migrations/supabase
 - Migration resource/limitation matrix: https://appwrite.io/docs/advanced/migrations
 - TablesDB concepts and permissions: https://appwrite.io/docs/products/databases/tablesdb
-- Appwrite Android guide: https://appwrite.io/docs/tutorials/android/step-1
+- Appwrite Android setup guide: https://appwrite.io/docs/tutorials/android/step-3
