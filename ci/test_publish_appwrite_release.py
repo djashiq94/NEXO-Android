@@ -176,7 +176,7 @@ class AppwriteReleasePublisherTests(unittest.TestCase):
         )
         self.assertEqual(
             second["extra_headers"]["Content-Range"],
-            f"bytes {publisher.CHUNK_BYTES}-{apk.stat().st_size - 1}/{apk.stat().st_size}",
+            f"bytes {publisher.CHUNK_BYTES}-{file_size - 1}/{file_size}",
         )
         self.assertEqual(second["extra_headers"]["X-Appwrite-ID"], "release-file")
         self.assertNotIn("X-Appwrite-ID", first["extra_headers"])
