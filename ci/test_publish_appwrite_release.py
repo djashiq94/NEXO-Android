@@ -159,7 +159,8 @@ class AppwriteReleasePublisherTests(unittest.TestCase):
             folder = Path(temp)
             apk = folder / "sample.apk"
             apk.write_bytes(b"a" * (publisher.CHUNK_BYTES + 17))
-            client = FakeClient(apk.stat().st_size, "nexo-release-sample.apk")
+            file_size = apk.stat().st_size
+            client = FakeClient(file_size, "nexo-release-sample.apk")
             publisher.upload_file(
                 client, apk, file_id="release-file", filename="nexo-release-sample.apk"
             )
@@ -170,7 +171,7 @@ class AppwriteReleasePublisherTests(unittest.TestCase):
         self.assertEqual((first_method, second_method), ("POST", "POST"))
         self.assertEqual(first_path, second_path)
         self.assertIn(
-            f"bytes 0-{publisher.CHUNK_BYTES - 1}/{apk.stat().st_size}",
+            f"bytes 0-{publisher.CHUNK_BYTES - 1}/{file_size}",
             first["extra_headers"]["Content-Range"],
         )
         self.assertEqual(
@@ -186,10 +187,13 @@ class AppwriteReleasePublisherTests(unittest.TestCase):
 
     def test_publish_deletes_old_apks_only_after_public_manifest_readback(self):
         class FakeClient:
+            last_instance = None
+
             def __init__(self, endpoint, project_id, api_key):
                 self.row = None
                 self.uploaded = []
                 self.deleted_old = []
+                FakeClient.last_instance = self
 
             def delete_file(self, file_id):
                 if file_id == "old-release-file":
@@ -245,8 +249,7 @@ class AppwriteReleasePublisherTests(unittest.TestCase):
 
         self.assertEqual(manifest["version_code"], args.version_code)
         # The prior release is deleted only after the manifest read-back passed.
-        # The previous file would have been listed and deleted after this return;
-        # the manifest is validated inside publish() before that cleanup path.
+        self.assertEqual(FakeClient.last_instance.deleted_old, ["old-release-file"])
 
     def test_manifest_readback_failure_does_not_delete_previous_release(self):
         class FakeClient:
