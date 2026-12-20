@@ -26,7 +26,7 @@ workflows:
         - $HOME/.gradle/wrapper
 
     scripts:
-      - name: Prepare Android SDK and restore the existing signing key
+      - name: Prepare Android SDK
         script: |
           set -euo pipefail
           SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
@@ -59,15 +59,46 @@ workflows:
           test -x "$ANDROID_SDK_ROOT/build-tools/37.0.0/apksigner"
           echo "Android SDK 37 platform and build tools verified."
 
+      - name: Restore and verify the existing NEXO signing key
+        script: |
+          set -euo pipefail
+          KEYSTORE="$HOME/.android/debug.keystore"
+
           if [[ -z "${NEXO_DEBUG_KEYSTORE_BASE64:-}" ]]; then
-            echo "NEXO_DEBUG_KEYSTORE_BASE64 is required. Do not generate a replacement signing key."
+            echo "ERROR: NEXO_DEBUG_KEYSTORE_BASE64 is missing or empty in Codemagic environment group nexo-secrets."
+            echo "Add the existing keystore as a protected Base64 environment variable; do not generate a replacement key."
             exit 1
           fi
+          echo "Signing-key secret is present; value will not be printed."
+
           mkdir -p "$HOME/.android"
-          printf '%s' "$NEXO_DEBUG_KEYSTORE_BASE64" | base64 -D > "$HOME/.android/debug.keystore"
-          chmod 600 "$HOME/.android/debug.keystore"
-          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
-          echo "Existing NEXO signing key restored."
+          if ! printf '%s' "$NEXO_DEBUG_KEYSTORE_BASE64" | base64 -D > "$KEYSTORE"; then
+            echo "ERROR: Base64 decoding of NEXO_DEBUG_KEYSTORE_BASE64 failed."
+            rm -f "$KEYSTORE"
+            exit 1
+          fi
+          if [[ ! -s "$KEYSTORE" ]]; then
+            echo "ERROR: Decoded keystore is empty."
+            rm -f "$KEYSTORE"
+            exit 1
+          fi
+          chmod 600 "$KEYSTORE"
+
+          if ! keytool -list -v -keystore "$KEYSTORE" -storepass android -alias androiddebugkey > "$CM_BUILD_DIR/nexo-keystore-check.txt" 2>&1; then
+            echo "ERROR: Decoded keystore cannot be opened with alias androiddebugkey and store password android."
+            cat "$CM_BUILD_DIR/nexo-keystore-check.txt"
+            exit 1
+          fi
+          KEY_FINGERPRINT="$(awk -F': ' '/SHA256:/{print $2; exit}' "$CM_BUILD_DIR/nexo-keystore-check.txt" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          EXPECTED_FINGERPRINT="d99aa01f6ce1640eb6ee4b6042bae56bf3f7f95de8f82101b8eb41ef7f54b5b3"
+          if [[ "$KEY_FINGERPRINT" != "$EXPECTED_FINGERPRINT" ]]; then
+            echo "ERROR: Restored keystore fingerprint does not match the previously approved NEXO signing certificate."
+            echo "Expected: $EXPECTED_FINGERPRINT"
+            echo "Actual:   $KEY_FINGERPRINT"
+            exit 1
+          fi
+          rm -f "$CM_BUILD_DIR/nexo-keystore-check.txt"
+          echo "Existing NEXO signing key restored and fingerprint verified."
 
       - name: Run source and Appwrite publisher checks
         script: |
