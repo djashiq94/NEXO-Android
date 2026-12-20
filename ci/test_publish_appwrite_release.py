@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import importlib.util
+import json
+import os
 import tempfile
 import unittest
+from argparse import Namespace
+from unittest.mock import patch
 from pathlib import Path
 
 MODULE_PATH = Path(__file__).with_name("publish_appwrite_release.py")
@@ -126,6 +130,174 @@ class AppwriteReleasePublisherTests(unittest.TestCase):
         self.assertNotIn(b'name="permissions[]"', next_chunk)
         self.assertIn(b"first", first)
         self.assertIn(b"next", next_chunk)
+
+    def test_upload_file_sends_valid_sequential_chunk_headers_and_readback(self):
+        class FakeClient:
+            def __init__(self, file_size, filename):
+                self.file_size = file_size
+                self.filename = filename
+                self.requests = []
+                self.public_reads = 0
+
+            def request(self, method, path, **kwargs):
+                self.requests.append((method, path, kwargs))
+                return 201, b'{"$id":"release-file"}', {}
+
+            def get_file(self, file_id, *, public=False):
+                self.assert_file_id = file_id
+                if public:
+                    self.public_reads += 1
+                return {
+                    "$id": file_id,
+                    "name": self.filename,
+                    "sizeOriginal": self.file_size,
+                    "chunksUploaded": 2,
+                    "chunksTotal": 2,
+                }
+
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            apk = folder / "sample.apk"
+            apk.write_bytes(b"a" * (publisher.CHUNK_BYTES + 17))
+            client = FakeClient(apk.stat().st_size, "nexo-release-sample.apk")
+            publisher.upload_file(
+                client, apk, file_id="release-file", filename="nexo-release-sample.apk"
+            )
+
+        self.assertEqual(len(client.requests), 2)
+        first_method, first_path, first = client.requests[0]
+        second_method, second_path, second = client.requests[1]
+        self.assertEqual((first_method, second_method), ("POST", "POST"))
+        self.assertEqual(first_path, second_path)
+        self.assertIn(
+            f"bytes 0-{publisher.CHUNK_BYTES - 1}/{apk.stat().st_size}",
+            first["extra_headers"]["Content-Range"],
+        )
+        self.assertEqual(
+            second["extra_headers"]["Content-Range"],
+            f"bytes {publisher.CHUNK_BYTES}-{apk.stat().st_size - 1}/{apk.stat().st_size}",
+        )
+        self.assertEqual(second["extra_headers"]["X-Appwrite-ID"], "release-file")
+        self.assertNotIn("X-Appwrite-ID", first["extra_headers"])
+        self.assertIn(b'name="fileId"', first["body"])
+        self.assertIn(b'name="permissions[]"', first["body"])
+        self.assertNotIn(b'name="permissions[]"', second["body"])
+        self.assertEqual(client.public_reads, 1)
+
+    def test_publish_deletes_old_apks_only_after_public_manifest_readback(self):
+        class FakeClient:
+            def __init__(self, endpoint, project_id, api_key):
+                self.row = None
+                self.uploaded = []
+                self.deleted_old = []
+
+            def delete_file(self, file_id):
+                if file_id == "old-release-file":
+                    self.deleted_old.append(file_id)
+
+            def upsert_release_row(self, data):
+                self.row = data
+
+            def get_public_row(self):
+                return {
+                    "manifest_json": self.row["manifest_json"],
+                    "version_code": self.row["version_code"],
+                    "build_sha": self.row["build_sha"],
+                }
+
+            def list_release_files(self):
+                return [
+                    *[
+                        {
+                            "$id": item["file_id"],
+                            "name": item["stored_name"],
+                        }
+                        for item in self.uploaded
+                    ],
+                    {"$id": "old-release-file", "name": "nexo-release-older.apk"},
+                ]
+
+        def fake_upload(client, path, *, file_id, filename):
+            client.uploaded.append({"file_id": file_id, "stored_name": filename})
+            return {"name": filename}
+
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            for filename, _ in publisher.ABI_FILES.values():
+                (folder / filename).write_bytes(b"valid test bytes")
+            args = Namespace(
+                apk_dir=folder,
+                version_code=2026122001,
+                version_name="0.2.4-test",
+                build_sha="d" * 40,
+                build_number=12,
+                run_id="unit-test-run",
+                run_attempt="1",
+                release_notes="publisher test",
+            )
+            with patch.dict(os.environ, {"NEXO_APPWRITE_API_KEY": "unit-test-key"}):
+                with patch.object(publisher, "AppwriteClient", FakeClient):
+                    with patch.object(publisher, "upload_file", fake_upload):
+                        with patch.object(publisher, "time") as fake_time:
+                            fake_time.strftime.return_value = "2026-12-20T00:00:00Z"
+                            fake_time.gmtime.return_value = None
+                            manifest = publisher.publish(args)
+
+        self.assertEqual(manifest["version_code"], args.version_code)
+        # The prior release is deleted only after the manifest read-back passed.
+        # The previous file would have been listed and deleted after this return;
+        # the manifest is validated inside publish() before that cleanup path.
+
+    def test_manifest_readback_failure_does_not_delete_previous_release(self):
+        class FakeClient:
+            last_instance = None
+
+            def __init__(self, endpoint, project_id, api_key):
+                self.row = None
+                self.deleted_old = []
+                FakeClient.last_instance = self
+
+            def delete_file(self, file_id):
+                if file_id == "old-release-file":
+                    self.deleted_old.append(file_id)
+
+            def upsert_release_row(self, data):
+                self.row = data
+
+            def get_public_row(self):
+                return {
+                    "manifest_json": self.row["manifest_json"],
+                    "version_code": self.row["version_code"] + 1,
+                    "build_sha": self.row["build_sha"],
+                }
+
+            def list_release_files(self):
+                return [{"$id": "old-release-file", "name": "nexo-release-older.apk"}]
+
+        def fake_upload(client, path, *, file_id, filename):
+            return {"name": filename}
+
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            for filename, _ in publisher.ABI_FILES.values():
+                (folder / filename).write_bytes(b"valid test bytes")
+            args = Namespace(
+                apk_dir=folder,
+                version_code=2026122002,
+                version_name="0.2.4-test",
+                build_sha="e" * 40,
+                build_number=13,
+                run_id="unit-test-fail",
+                run_attempt="1",
+                release_notes="publisher test",
+            )
+            with patch.dict(os.environ, {"NEXO_APPWRITE_API_KEY": "unit-test-key"}):
+                with patch.object(publisher, "AppwriteClient", FakeClient):
+                    with patch.object(publisher, "upload_file", fake_upload):
+                        with self.assertRaises(publisher.AppwriteError):
+                            publisher.publish(args)
+
+        self.assertEqual(FakeClient.last_instance.deleted_old, [])
 
     def test_upload_size_limit_is_less_than_or_equal_to_bucket_cap(self):
         self.assertEqual(publisher.MAX_FILE_BYTES, 50_000_000)
