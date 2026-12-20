@@ -278,6 +278,8 @@ object AppUpdateRepository {
                 ?: row["data"]?.jsonObject?.get("manifest_json")?.jsonPrimitive?.contentOrNull
                 ?: error("Appwrite release row does not contain manifest_json.")
             return json.decodeFromString(manifestJson)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             appwriteFailure = error
         }
@@ -305,6 +307,8 @@ object AppUpdateRepository {
             } finally {
                 connection.disconnect()
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (legacyError: Exception) {
             appwriteFailure?.let(legacyError::addSuppressed)
             throw legacyError
