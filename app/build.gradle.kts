@@ -110,7 +110,7 @@ dependencies {
     implementation("io.github.jan-tennert.supabase:functions-kt")
 
     // Appwrite evaluation adapter. It is inert until endpoint and project ID are configured.
-    implementation("io.appwrite:sdk-for-android:7.0.0")
+    implementation("io.appwrite:sdk-for-android:32.0.0")
 
     // Cloudflare RealtimeKit audio/video calling UI.
     // Keep the UI Kit and its bundled Core SDK on the same tested release line.
