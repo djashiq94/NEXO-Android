@@ -689,3 +689,6 @@ The state-holder/test commits triggered Android Build #2102 / run `49983841723` 
 - Receipt reads remain sequenced after the mark-read RPC, preserving delivered/read receipt semantics and disappearing-message behavior. Every asynchronous result still checks the current conversation generation; reaction updates also retain per-message guards. Stale page callbacks are rejected before publishing and before unlocking the chat.
 - Added JVM tests verifying the chat becomes usable while metadata tasks remain pending and stale pages neither publish nor start metadata reads.
 - Source-only change. Codespaces is unavailable under the owner's reported usage limit, so Gradle compilation and test execution remain pending. No APK was built/published and no production Supabase object or data was changed.
+
+
+- Android Build #2115 / run `50583565643` (job `156081837606`) and Compose #363 / run `50583565634` (job `156081837285`) followed the page-first metadata change in commit `14fd99c14e14615fd1f895bc0fb22f70cc354f5c`. Both completed as failures; independent job-step queries returned empty arrays. Neither checked out source, compiled Kotlin, ran JVM tests or started instrumentation. These are runner startup failures, not source/test failures. The page-first metadata code and its four JVM coroutine tests remain source-reviewed only.
