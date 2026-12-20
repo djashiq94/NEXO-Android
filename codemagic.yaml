@@ -63,17 +63,20 @@ workflows:
         script: |
           set -euo pipefail
           KEYSTORE="$HOME/.android/debug.keystore"
+          DOUBLE_DECODED="$CM_BUILD_DIR/nexo-debug-keystore-double-decoded.tmp"
+          KEY_CHECK="$CM_BUILD_DIR/nexo-keystore-check.txt"
+          EXPECTED_FINGERPRINT="d99aa01f6ce1640eb6ee4b6042bae56bf3f7f95de8f82101b8eb41ef7f54b5b3"
 
           if [[ -z "${NEXO_DEBUG_KEYSTORE_BASE64:-}" ]]; then
             echo "ERROR: NEXO_DEBUG_KEYSTORE_BASE64 is missing or empty in Codemagic environment group nexo-secrets."
-            echo "Add the existing keystore as a protected Base64 environment variable; do not generate a replacement key."
+            echo "Supply the Base64 encoding of the original ~/.android/debug.keystore file."
             exit 1
           fi
           echo "Signing-key secret is present; value will not be printed."
 
           mkdir -p "$HOME/.android"
           if ! printf '%s' "$NEXO_DEBUG_KEYSTORE_BASE64" | base64 -D > "$KEYSTORE"; then
-            echo "ERROR: Base64 decoding of NEXO_DEBUG_KEYSTORE_BASE64 failed."
+            echo "ERROR: Base64 decoding failed. Check that the environment value is the complete Base64 output, without quotes or a placeholder."
             rm -f "$KEYSTORE"
             exit 1
           fi
@@ -84,20 +87,38 @@ workflows:
           fi
           chmod 600 "$KEYSTORE"
 
-          if ! keytool -list -v -keystore "$KEYSTORE" -storepass android -alias androiddebugkey > "$CM_BUILD_DIR/nexo-keystore-check.txt" 2>&1; then
-            echo "ERROR: Decoded keystore cannot be opened with alias androiddebugkey and store password android."
-            cat "$CM_BUILD_DIR/nexo-keystore-check.txt"
-            exit 1
+          if ! keytool -list -v -keystore "$KEYSTORE" -storepass android -alias androiddebugkey > "$KEY_CHECK" 2>&1; then
+            echo "First decode is not a readable Java keystore; checking for accidental double-Base64 encoding."
+            # Only try a second decode when the first result is plain Base64 text.
+            if LC_ALL=C grep -Eq '^[A-Za-z0-9+/=[:space:]]+$' "$KEYSTORE" &&
+               base64 -D < "$KEYSTORE" > "$DOUBLE_DECODED" 2>/dev/null &&
+               [[ -s "$DOUBLE_DECODED" ]] &&
+               keytool -list -v -keystore "$DOUBLE_DECODED" -storepass android -alias androiddebugkey > "$KEY_CHECK" 2>&1; then
+              mv "$DOUBLE_DECODED" "$KEYSTORE"
+              chmod 600 "$KEYSTORE"
+              echo "Detected and corrected one extra Base64 encoding layer."
+            else
+              echo "ERROR: Decoded bytes are not a valid Java keystore."
+              echo "The Codemagic secret must be generated from the original file using: base64 -w 0 ~/.android/debug.keystore"
+              echo "Do not paste the GitHub secret name, a masked value, the certificate fingerprint, or the keystore file path."
+              if [[ -s "$KEY_CHECK" ]]; then
+                sed -n '1,3p' "$KEY_CHECK"
+              fi
+              rm -f "$KEYSTORE" "$DOUBLE_DECODED" "$KEY_CHECK"
+              exit 1
+            fi
           fi
-          KEY_FINGERPRINT="$(awk -F': ' '/SHA256:/{print $2; exit}' "$CM_BUILD_DIR/nexo-keystore-check.txt" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
-          EXPECTED_FINGERPRINT="d99aa01f6ce1640eb6ee4b6042bae56bf3f7f95de8f82101b8eb41ef7f54b5b3"
+
+          KEY_FINGERPRINT="$(awk -F': ' '/SHA256:/{print $2; exit}' "$KEY_CHECK" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           if [[ "$KEY_FINGERPRINT" != "$EXPECTED_FINGERPRINT" ]]; then
-            echo "ERROR: Restored keystore fingerprint does not match the previously approved NEXO signing certificate."
-            echo "Expected: $EXPECTED_FINGERPRINT"
-            echo "Actual:   $KEY_FINGERPRINT"
+            echo "ERROR: Restored keystore is readable, but it does not match the approved NEXO signing certificate."
+            echo "Expected fingerprint: $EXPECTED_FINGERPRINT"
+            echo "Actual fingerprint:   ${KEY_FINGERPRINT:-unavailable}"
+            rm -f "$KEYSTORE" "$DOUBLE_DECODED" "$KEY_CHECK"
             exit 1
           fi
-          rm -f "$CM_BUILD_DIR/nexo-keystore-check.txt"
+
+          rm -f "$DOUBLE_DECODED" "$KEY_CHECK"
           echo "Existing NEXO signing key restored and fingerprint verified."
 
       - name: Run source and Appwrite publisher checks
