@@ -35,19 +35,18 @@ android {
         buildConfigField("String", "NEXO_APPWRITE_PROJECT_ID", nexoAppwriteProjectId.asBuildConfigString())
     }
 
-    // Generate small ABI-specific APKs for the public in-app updater.
-    // The universal APK remains available as a GitHub Actions artifact.
+    // During active development, publish one arm64 APK for the Motorola Edge 50.
+    // Add other ABI variants only after NEXO development is complete.
     splits {
         abi {
             isEnable = true
             reset()
-            include("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
-            isUniversalApk = true
+            include("arm64-v8a")
+            isUniversalApk = false
         }
     }
 
-    // Compress bundled .so files so every ABI-specific APK stays below
-    // the Supabase Free-plan 50 MB global upload limit.
+    // Keep native libraries compressed to reduce the single device APK size.
     packaging {
         jniLibs {
             useLegacyPackaging = true
