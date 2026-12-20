@@ -1,8 +1,8 @@
 # NEXO backend migration plan: Supabase to Appwrite
 
-**Status:** Source inventory completed; target selected for a free-tier evaluation. No cloud project has been created and no production data or configuration has been changed.
+**Status:** Source inventory completed; Appwrite Android client scaffold committed for isolated evaluation. No Appwrite cloud project has been configured and no production data or configuration has been changed.
 
-**Baseline:** `16cff22750985870b2005d32e7a8d3c0534bef10` on `main` (20 December 2026).
+**Baseline:** `2b13623ebc53eb9f30e1626b3ff4387dd33632df` on `main` (20 December 2026).
 
 ## 1. Target recommendation
 
@@ -82,14 +82,15 @@ Important limitations:
 
 ### Phase 3 — Implement the Android provider layer
 
-1. Add an Appwrite-backed implementation behind a provider-neutral NEXO backend interface.
-2. Migrate authentication and saved-account switching first.
-3. Migrate profile/friend/group reads and writes, then feed and messaging.
-4. Migrate file upload/download and signed/permission-checked previews.
-5. Replace Supabase Realtime subscriptions with Appwrite Realtime subscriptions.
-6. Replace Edge Function calls with Appwrite Function endpoints.
-7. Keep FCM delivery and Cloudflare RealtimeKit integrations, changing only their backend registration/webhook plumbing as needed.
-8. Keep the old Supabase implementation available until Appwrite parity is verified. Do not introduce unverified dual-writes.
+1. [x] Add an optional Appwrite SDK client/configuration scaffold while retaining Supabase as the active backend.
+2. [ ] Design an Appwrite encrypted session store and isolated client instances for NEXO's saved-account slots.
+3. [ ] Migrate authentication and account switching in the isolated evaluation project.
+4. [ ] Migrate profile/friend/group reads and writes, then feed and messaging.
+5. [ ] Migrate file upload/download and signed/permission-checked previews.
+6. [ ] Replace Supabase Realtime subscriptions with Appwrite Realtime subscriptions.
+7. [ ] Replace Edge Function calls with Appwrite Function endpoints.
+8. [ ] Keep FCM delivery and Cloudflare RealtimeKit integrations, changing only their backend registration/webhook plumbing as needed.
+9. [ ] Keep the old Supabase implementation available until Appwrite parity is verified. Do not introduce unverified dual-writes.
 
 ### Phase 4 — Dry-run data migration
 
@@ -135,3 +136,4 @@ Only after all gates pass:
 - Migration resource/limitation matrix: https://appwrite.io/docs/advanced/migrations
 - TablesDB concepts and permissions: https://appwrite.io/docs/products/databases/tablesdb
 - Appwrite Android setup guide: https://appwrite.io/docs/tutorials/android/step-3
+- NEXO Android adapter notes: [APPWRITE_ANDROID_ADAPTER.md](APPWRITE_ANDROID_ADAPTER.md)

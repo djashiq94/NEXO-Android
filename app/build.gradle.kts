@@ -9,6 +9,17 @@ plugins {
     id("com.google.firebase.crashlytics")
 }
 
+val nexoAppwriteEndpoint = providers.gradleProperty("nexoAppwriteEndpoint")
+    .orElse(providers.environmentVariable("NEXO_APPWRITE_ENDPOINT"))
+    .orNull
+    .orEmpty()
+val nexoAppwriteProjectId = providers.gradleProperty("nexoAppwriteProjectId")
+    .orElse(providers.environmentVariable("NEXO_APPWRITE_PROJECT_ID"))
+    .orNull
+    .orEmpty()
+fun String.asBuildConfigString(): String =
+    "\"" + replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
 android {
     namespace = "com.nexo.community"
     compileSdk = 37
@@ -20,6 +31,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = providers.gradleProperty("nexoVersionCode").orNull?.toIntOrNull() ?: 5
         versionName = providers.gradleProperty("nexoVersionName").orNull ?: "0.2.3"
+        buildConfigField("String", "NEXO_APPWRITE_ENDPOINT", nexoAppwriteEndpoint.asBuildConfigString())
+        buildConfigField("String", "NEXO_APPWRITE_PROJECT_ID", nexoAppwriteProjectId.asBuildConfigString())
     }
 
     // Generate small ABI-specific APKs for the public in-app updater.
@@ -43,6 +56,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     compileOptions {
@@ -87,13 +101,16 @@ dependencies {
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     implementation("com.google.zxing:core:3.5.4")
 
-    // Supabase
+    // Supabase remains the active production backend during staged migration.
     implementation(platform("io.github.jan-tennert.supabase:bom:3.0.1"))
     implementation("io.github.jan-tennert.supabase:auth-kt")
     implementation("io.github.jan-tennert.supabase:postgrest-kt")
     implementation("io.github.jan-tennert.supabase:storage-kt")
     implementation("io.github.jan-tennert.supabase:realtime-kt")
     implementation("io.github.jan-tennert.supabase:functions-kt")
+
+    // Appwrite evaluation adapter. It is inert until endpoint and project ID are configured.
+    implementation("io.appwrite:sdk-for-android:7.0.0")
 
     // Cloudflare RealtimeKit audio/video calling UI.
     // Keep the UI Kit and its bundled Core SDK on the same tested release line.

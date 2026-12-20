@@ -2,10 +2,11 @@ package com.nexo.community
 
 import android.app.Application
 
-/** Initializes the active Supabase account before any UI, service or worker accesses it. */
+/** Initializes production Supabase and the optional isolated Appwrite evaluation client. */
 class NexoApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         NexoSupabase.initialize(this)
+        NexoAppwrite.initialize(this)
     }
 }
