@@ -19,18 +19,15 @@ SPEC.loader.exec_module(publisher)
 
 
 class AppwriteReleasePublisherTests(unittest.TestCase):
-    def test_collects_all_four_supported_abis_and_hashes(self):
+    def test_collects_only_motorola_edge_50_arm64_apk_and_hashes(self):
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp)
-            for filename in ("nexo-arm64-v8a.apk", "nexo-armeabi-v7a.apk",
-                             "nexo-x86.apk", "nexo-x86_64.apk"):
-                (folder / filename).write_bytes(b"test-apk-" + filename.encode())
+            filename = publisher.ABI_FILES["arm64-v8a"][0]
+            (folder / filename).write_bytes(b"test-apk-" + filename.encode())
             variants = publisher.collect_apks(folder)
-        self.assertEqual(
-            [item["abi"] for item in variants],
-            ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"],
-        )
-        self.assertTrue(all(len(item["sha256"]) == 64 for item in variants))
+        self.assertEqual([item["abi"] for item in variants], ["arm64-v8a"])
+        self.assertEqual(variants[0]["filename"], filename)
+        self.assertEqual(len(variants[0]["sha256"]), 64)
 
     def test_missing_abi_fails_closed(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -65,16 +62,13 @@ class AppwriteReleasePublisherTests(unittest.TestCase):
         self.assertLessEqual(len(file_id), 36)
         self.assertRegex(file_id, r"^[A-Za-z0-9][A-Za-z0-9._-]{0,35}$")
 
-    def test_manifest_contains_four_abi_urls_and_integrity_fields(self):
-        variants = [
-            {
-                "abi": abi,
-                "sha256": "a" * 64,
-                "size_bytes": 1234,
-                "file_id": f"file-{index}",
-            }
-            for index, abi in enumerate(("arm64-v8a", "armeabi-v7a", "x86", "x86_64"))
-        ]
+    def test_manifest_contains_one_motorola_edge_50_arm64_url_and_integrity_fields(self):
+        variants = [{
+            "abi": "arm64-v8a",
+            "sha256": "a" * 64,
+            "size_bytes": 1234,
+            "file_id": "file-edge50",
+        }]
         manifest = publisher.build_manifest(
             variants,
             endpoint=publisher.DEFAULT_ENDPOINT,
@@ -87,9 +81,10 @@ class AppwriteReleasePublisherTests(unittest.TestCase):
             published_at="2026-12-20T00:00:00Z",
         )
         self.assertEqual(manifest["package_name"], "com.nexo.community")
-        self.assertEqual(len(manifest["apk_variants"]), 4)
+        self.assertEqual(len(manifest["apk_variants"]), 1)
+        self.assertEqual(manifest["apk_variants"][0]["abi"], "arm64-v8a")
         self.assertEqual(manifest["apk_url"], manifest["apk_variants"][0]["apk_url"])
-        self.assertIn("/storage/buckets/nexo_assets/files/file-0/download", manifest["apk_url"])
+        self.assertIn("/storage/buckets/nexo_assets/files/file-edge50/download", manifest["apk_url"])
         self.assertEqual(manifest["apk_sha256"], "a" * 64)
         self.assertEqual(manifest["storage_provider"], "appwrite")
 
