@@ -24,12 +24,33 @@
     "tablePermissions": [],
     "rowSecurity": true,
     "currentRows": 0,
-    "policy": "No client/table-level grants. No row-level grants exist yet because all three tables are empty. Trusted server-side Functions will provision rows and apply owner-only read/update permissions. Cross-member profile reads must use a server-side visibility check.",
+    "policy": "All three tables have empty table-level permissions and row security enabled. The trusted `nexo_profile_api` Function uses an ephemeral key with only `rows.read` and `rows.write` scopes, and every created row receives an explicit empty permissions array. This deliberately denies direct client access even to the owner. All reads and writes must go through the Function, which verifies the Appwrite user JWT against `Account.get()`, requires email verification, derives the target user ID from that verified account, and applies field allowlists. Cross-member profile reads stay disabled until friendship, block, custom-audience, and profile-lock checks are migrated and tested.",
     "doNotGrant": [
       "public table read",
       "authenticated table-wide read",
       "client table-wide create/update/delete"
-    ]
+    ],
+    "noDirectClientRowPermissions": true,
+    "function": {
+      "id": "nexo_profile_api",
+      "deploymentId": "6b277c82052156bf3146",
+      "runtime": "node-22",
+      "executionRole": "users/verified",
+      "scopes": [
+        "rows.read",
+        "rows.write"
+      ],
+      "routes": [
+        "GET /health",
+        "POST /profile/provision",
+        "GET /profile/me",
+        "PATCH /profile/me",
+        "PATCH /profile/me/private",
+        "GET /profile/me/privacy",
+        "PATCH /profile/me/privacy"
+      ],
+      "crossMemberProfileRouteStatus": "disabled_until_relationship_block_custom_audience_and_profile_lock_checks_are_migrated"
+    }
   },
   "sourceContract": {
     "androidModels": [

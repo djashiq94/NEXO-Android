@@ -1,6 +1,6 @@
 # NEXO backend migration plan: Supabase to Appwrite
 
-**Status:** Source inventory, isolated Appwrite account-device operations, Android-Keystore-backed cookie persistence, and an initial three-table profile schema are committed/configured for evaluation. Appwrite Cloud project `NEXO-Migration-Test` (`6b2763a8000a2cf88760`, `sgp`) has Android platform `com.nexo.community` and serverless TablesDB database `nexo_main` containing empty `profiles`, `member_private`, and `profile_privacy` tables with no table grants and row security enabled. Supabase remains the active production backend; no production data has been copied or changed.
+**Status:** Source inventory, isolated Appwrite account-device operations, Android-Keystore-backed cookie persistence, and an initial three-table profile schema are committed/configured for evaluation. Appwrite Cloud project `NEXO-Migration-Test` (`6b2763a8000a2cf88760`, `sgp`) has Android platform `com.nexo.community`, serverless TablesDB database `nexo_main`, three empty profile tables with no direct client permissions and row security enabled, and deployed Function `nexo_profile_api` (`6b277c82052156bf3146`) for verified-user profile operations. Supabase remains the active production backend; no production data has been copied or changed.
 
 **Baseline:** `2b13623ebc53eb9f30e1626b3ff4387dd33632df` on `main` (20 December 2026).
 
@@ -76,10 +76,11 @@ Important limitations:
 1. [x] Map the initial `profiles`, `member_private`, and `profile_privacy` slice from Android contracts into Appwrite TablesDB; see `appwrite/schema/profile-tables.json`.
 2. [x] Create the three empty tables with identity/username indexes, nullable unique legacy-ID mapping, no table-level grants, and row security enabled.
 3. [ ] Recover and compare the complete source DDL/live catalog (columns, checks, defaults, triggers, and indexes); the tracked repo lacks the original base DDL.
-4. [ ] Translate each source RLS rule into owner row permissions or trusted server-side Function checks, then verify with two test accounts.
-5. Map SQL RPCs and triggers to Appwrite Functions or explicit transactional operations.
-6. Build synthetic test fixtures for profiles, friendships, friend requests, groups, posts, comments, messages, attachments, notifications, presence, and privacy settings.
-7. Verify that unauthorized users cannot read private rows or call privileged operations.
+4. [x] Keep direct client/table and row permissions empty; add the verified-user-only Function with identity verification, strict field allowlists and owner-only operations.
+5. [ ] Migrate friendship, block, custom-audience and profile-lock checks, then implement and verify cross-member reads with two test accounts.
+6. Map SQL RPCs and triggers to Appwrite Functions or explicit transactional operations.
+7. Build synthetic test fixtures for profiles, friendships, friend requests, groups, posts, comments, messages, attachments, notifications, presence, and privacy settings.
+8. Verify that unauthorized users cannot read private rows or call privileged operations.
 
 ### Phase 3 — Implement the Android provider layer
 
@@ -88,12 +89,15 @@ Important limitations:
 3. [x] Implement an Android-Keystore AES-GCM SharedPreferences facade for Appwrite's cookie/device/session store, binding each encrypted value to its preference key with AES-GCM AAD.
 4. [ ] Execute the five Android instrumented cookie-storage tests, including a recreated Appwrite SDK cookie store, and verify cookie persistence across an app restart before authentication/UI integration.
 5. [ ] Migrate authentication and account switching in the isolated evaluation project after the session-storage security gate passes.
-6. [ ] Migrate profile/friend/group reads and writes, then feed and messaging.
-7. [ ] Migrate file upload/download and signed/permission-checked previews.
-8. [ ] Replace Supabase Realtime subscriptions with Appwrite Realtime subscriptions.
-9. [ ] Replace Edge Function calls with Appwrite Function endpoints.
-10. [ ] Keep FCM delivery and Cloudflare RealtimeKit integrations, changing only their backend registration/webhook plumbing as needed.
-11. [ ] Keep the old Supabase implementation available until Appwrite parity is verified. Do not introduce unverified dual-writes.
+6. [x] Deploy the verified-user-only `nexo_profile_api` Function with `rows.read`/`rows.write` scopes, JWT-to-account identity verification, allowlisted self-profile operations, and no direct row permissions. Local tests pass 15/15; live unauthenticated probe returns HTTP 401.
+7. [ ] Perform live two-account Appwrite provisioning/read/update and direct-access denial tests before any NEXO UI integration.
+8. [ ] Migrate friendship/block/custom-audience/profile-lock checks before enabling cross-member profile reads.
+9. [ ] Migrate profile/friend/group reads and writes, then feed and messaging.
+10. [ ] Migrate file upload/download and signed/permission-checked previews.
+11. [ ] Replace Supabase Realtime subscriptions with Appwrite Realtime subscriptions.
+12. [ ] Replace Edge Function calls with Appwrite Function endpoints.
+13. [ ] Keep FCM delivery and Cloudflare RealtimeKit integrations, changing only their backend registration/webhook plumbing as needed.
+14. [ ] Keep the old Supabase implementation available until Appwrite parity is verified. Do not introduce unverified dual-writes.
 
 ### Phase 4 — Dry-run data migration
 

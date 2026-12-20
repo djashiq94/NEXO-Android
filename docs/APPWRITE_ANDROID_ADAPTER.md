@@ -1,6 +1,6 @@
 # NEXO Appwrite Android adapter
 
-**Status:** Optional Appwrite client, device-based account adapter, encrypted cookie persistence, and the first profile TablesDB schema slice are configured for isolated evaluation. Supabase remains the active production backend. The Appwrite project contains schema only; no user rows or production data have been imported.
+**Status:** Optional Appwrite client, device-based account adapter, encrypted cookie persistence, the initial profile TablesDB schema, and a verified-user-only profile Function are configured in the isolated evaluation project. The Function is deployed and ready. Supabase remains the active production backend. No Appwrite user rows or production data have been imported.
 
 ## Configuration
 
@@ -9,7 +9,7 @@ The Android build accepts these optional values:
 - Gradle property `nexoAppwriteEndpoint` or environment variable `NEXO_APPWRITE_ENDPOINT`.
 - Gradle property `nexoAppwriteProjectId` or environment variable `NEXO_APPWRITE_PROJECT_ID`.
 
-The endpoint defaults to `https://cloud.appwrite.io/v1`. The project ID defaults to empty. An empty project ID leaves Appwrite disabled, so a normal build does not make Appwrite requests.
+The endpoint defaults to `https://sgp.cloud.appwrite.io/v1` for the Singapore evaluation project. The project ID defaults to empty in Android builds. An empty project ID leaves Appwrite disabled, so a normal build does not make Appwrite requests. The isolated project is `NEXO-Migration-Test` (`6b2763a8000a2cf88760`); the project ID is public client configuration, not a secret.
 
 For local development, add values to the untracked `local.properties` file or supply environment variables to Gradle. The endpoint and project ID are public client configuration, not secrets. Never put an Appwrite API key in the Android app or commit one to Git.
 
@@ -48,7 +48,7 @@ The account summary intentionally excludes session secrets, device secrets, prov
 ## Deliberate boundaries
 
 - `NexoApplication` initializes optional Appwrite configuration, but all existing repositories and screens continue using Supabase.
-- No cloud project is configured; no Appwrite network operation is performed during app startup.
+- The isolated Appwrite evaluation project is configured, but Appwrite authentication and profile repositories are not wired into the NEXO UI. Existing repositories and screens continue using Supabase.
 - No TablesDB schema, user import, Storage migration, Realtime subscription, or Functions migration is included.
 - Supabase production remains untouched until the security, compatibility, data-parity, and acceptance gates pass.
 - Do not add Appwrite API keys to the Android client. Privileged operations belong in trusted server-side Functions.
@@ -77,7 +77,7 @@ Schema-as-code snapshot: [`appwrite/schema/profile-tables.json`](../appwrite/sch
 
 All three tables currently have empty table-level permissions (`$permissions: []`) and row security enabled. No rows exist and no per-row grants have been created. This intentionally prevents direct client/table access at this stage.
 
-The eventual provisioning Function must create rows and assign owner-only read/update permissions. Cross-member profile views must go through a server-side Function that enforces profile visibility, DOB visibility, friend relationship, block, and profile-lock rules. `member_private` must never be directly readable by another member. Do not replace these checks with a public table read or client-side filtering.
+All three tables retain empty table-level permissions and `rowSecurity: true`. The deployed Function also creates rows with an explicit empty permissions array, so even the owner cannot bypass server-side validation through direct TablesDB access. Every read and write must pass through the Function. Cross-member profile views remain disabled until friendship, block, custom-audience and profile-lock data and checks have been migrated and tested. `member_private` is only returned to the verified account owner. Do not replace these checks with public table reads or client-side filtering.
 
 The historical `profile_photo_url` and `cover_photo_url` field names are retained for Android model compatibility, but values should be Storage object paths. A Function should issue a signed URL only after checking effective access.
 
@@ -85,10 +85,41 @@ The historical `profile_photo_url` and `cover_photo_url` field names are retaine
 
 The tracked repository does not contain the original full DDL for the base `profiles`, `member_private`, and `profile_privacy` tables. This first slice is based on the Android serialization models, the limited PostgreSQL test fixture, and documented owner-only RLS rules. It is not yet proof of full schema parity. Recover/compare the complete live source columns, constraints, defaults, triggers, and indexes before any production import. Privacy choice values also require a server-side allowlist review before exposing update operations.
 
+## Deployed trusted profile Function
+
+The isolated Appwrite project now has Function `nexo_profile_api`:
+
+- Deployment: `6b277c82052156bf3146` (build status: `ready`).
+- Runtime: Node.js 22; entrypoint `src/main.js`; 15-second timeout.
+- Execution permission: `users/verified` only.
+- Per-execution API key scopes: `rows.read`, `rows.write` only.
+- No events, schedule, custom domain, or API key committed to Git.
+
+The Function validates `x-appwrite-user-id` against `x-appwrite-user-jwt` by calling `Account.get()`, rejects unverified email accounts, and derives the target user ID only from the verified Appwrite account response. Its TablesDB API key is the ephemeral key supplied for that execution. All created rows explicitly use `permissions: []`; this keeps direct client TablesDB access disabled even for the owner and forces reads/writes through the server-side field allowlists.
+
+Implemented routes:
+
+| Method | Route | Behavior |
+|---|---|---|
+| GET | `/health` | Authenticated runtime check |
+| POST | `/profile/provision` | Idempotently create the caller's profile, private-info and privacy rows |
+| GET | `/profile/me` | Read only the caller's three rows |
+| PATCH | `/profile/me` | Update allowed profile fields |
+| PATCH | `/profile/me/private` | Update allowed private-information fields |
+| GET | `/profile/me/privacy` | Read the caller's privacy row |
+| PATCH | `/profile/me/privacy` | Update validated privacy choices |
+
+Cross-member routes return `501` intentionally. The friendship, block, custom-audience and profile-lock checks are not yet available in Appwrite, so the Function does not reveal another member's profile even when a profile visibility setting says `public`.
+
+Local Function checks: **15 tests passed** (`npm test`), and JavaScript syntax checks passed (`npm run check`). A live unauthenticated `GET /health` execution returned HTTP `401`, confirming the endpoint fails closed without an Appwrite user session. No live authenticated account test has been run yet because this evaluation project has no test users or profile rows. The Android cookie-storage instrumentation tests also remain pending on a working emulator runner.
+
+Function source, package metadata and a source/test bundle are stored under [`appwrite/functions/nexo-profile-api/`](../appwrite/functions/nexo-profile-api/).
+
 ## Next implementation steps
 
 1. Run all five Android instrumented cookie-storage tests and verify persistence across an app restart.
-2. Configure an isolated Appwrite evaluation project and test account-device behavior on Android.
-3. Wire Appwrite authentication and account switching into a non-production test flow after the security/device checks pass.
-4. Add two-account permission tests and implement the trusted profile provisioning/read Functions against the locked-down TablesDB schema.
-5. Complete migration parity tests before moving any NEXO feature repository.
+2. Run the five Android cookie-storage instrumentation tests and verify persistence across an app restart.
+3. Create two disposable, verified Appwrite test accounts and run authenticated provisioning/read/update tests for each account; verify direct TablesDB reads/writes remain denied.
+4. Migrate friendship, block, custom-audience and profile-lock checks before enabling any cross-member profile route.
+5. Wire the Appwrite client-side Function execution calls into a non-production profile flow only after the two-account tests pass.
+6. Complete migration parity tests before moving any NEXO feature repository.
