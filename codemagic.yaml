@@ -1,0 +1,172 @@
+workflows:
+  nexo-motorola-edge-50:
+    name: NEXO - Motorola Edge 50 (single APK)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+
+    environment:
+      groups:
+        - nexo-secrets
+      java: 17
+      vars:
+        PACKAGE_NAME: com.nexo.community
+        NEXO_APPWRITE_ENDPOINT: https://sgp.cloud.appwrite.io/v1
+        NEXO_APPWRITE_PROJECT_ID: 6b2763a8000a2cf88760
+
+    cache:
+      cache_paths:
+        - $HOME/.gradle/caches
+        - $HOME/.gradle/wrapper
+
+    scripts:
+      - name: Prepare Android SDK and restore the existing signing key
+        script: |
+          set -euo pipefail
+          SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$SDKMANAGER" ]]; then
+            SDKMANAGER="$(find "$ANDROID_SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          fi
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" "platform-tools" "platforms;android-37" "build-tools;37.0.0"
+
+          if [[ -z "${NEXO_DEBUG_KEYSTORE_BASE64:-}" ]]; then
+            echo "NEXO_DEBUG_KEYSTORE_BASE64 is required. Do not generate a replacement signing key."
+            exit 1
+          fi
+          mkdir -p "$HOME/.android"
+          printf '%s' "$NEXO_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"
+          chmod 600 "$HOME/.android/debug.keystore"
+          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
+          echo "Existing NEXO signing key restored."
+
+      - name: Run source and Appwrite publisher checks
+        script: |
+          set -euo pipefail
+          bash ci/test-migration-filenames.sh
+          bash ci/check-migration-filenames.sh
+          python3 ci/test_migration_reconciliation_guard.py
+          python3 ci/migration_reconciliation_guard.py
+          python3 ci/test_migration_sql_token_compare.py
+          python3 ci/test_security_invariants_structure.py
+          python3 ci/test_friend_group_push_migration.py
+          python3 ci/test_shared_design_system_dialogs.py
+          python3 -m py_compile ci/publish_appwrite_release.py ci/test_publish_appwrite_release.py
+          python3 ci/test_publish_appwrite_release.py
+          bash -n ci/build-apk-codespaces.sh
+
+      - name: Calculate a monotonic NEXO version
+        script: |
+          set -euo pipefail
+          APPWRITE_URL="$NEXO_APPWRITE_ENDPOINT/tablesdb/nexo_main/tables/nexo_releases/rows/latest"
+          LEGACY_URL="https://ruerfdxpbywfyqtgzopi.supabase.co/storage/v1/object/public/nexo-app-updates/latest.json"
+          APPWRITE_FILE="$(mktemp)"
+          LEGACY_FILE="$(mktemp)"
+          trap 'rm -f "$APPWRITE_FILE" "$LEGACY_FILE"' EXIT
+          LATEST_VERSION_CODE=0
+
+          APPWRITE_STATUS="$(curl --silent --show-error --location --output "$APPWRITE_FILE" --write-out '%{http_code}' "$APPWRITE_URL?nocache=$(date +%s)")"
+          if [[ "$APPWRITE_STATUS" == "200" ]]; then
+            VALUE="$(python3 - "$APPWRITE_FILE" <<'PY'
+          import json, sys
+          row = json.load(open(sys.argv[1]))
+          raw = row.get("manifest_json") or (row.get("data") or {}).get("manifest_json")
+          manifest = json.loads(raw) if isinstance(raw, str) else {}
+          print(int(manifest.get("version_code", 0)))
+          PY
+          )"
+            LATEST_VERSION_CODE="$VALUE"
+          elif [[ "$APPWRITE_STATUS" != "404" ]]; then
+            echo "Appwrite manifest lookup failed with HTTP $APPWRITE_STATUS."
+            exit 1
+          fi
+
+          LEGACY_STATUS="$(curl --silent --show-error --location --output "$LEGACY_FILE" --write-out '%{http_code}' "$LEGACY_URL?nocache=$(date +%s)")"
+          if [[ "$LEGACY_STATUS" == "200" ]]; then
+            VALUE="$(python3 -c 'import json,sys; print(int(json.load(open(sys.argv[1])).get("version_code",0)))' "$LEGACY_FILE")"
+            if (( VALUE > LATEST_VERSION_CODE )); then LATEST_VERSION_CODE="$VALUE"; fi
+          elif [[ "$LEGACY_STATUS" != "404" ]]; then
+            echo "Legacy manifest lookup failed with HTTP $LEGACY_STATUS."
+            exit 1
+          fi
+
+          VERSION_DAY="$(date -u +%Y%m%d)"
+          BUILD_SEQUENCE="${BUILD_NUMBER:-1}"
+          VERSION_CODE="$(python3 - "$VERSION_DAY" "$BUILD_SEQUENCE" "$LATEST_VERSION_CODE" <<'PY'
+          import sys
+          day, sequence, latest = map(int, sys.argv[1:])
+          value = max(day * 100 + sequence, latest + 1)
+          if value <= 0 or value > 2_100_000_000:
+              raise SystemExit(f"Android version code outside supported range: {value}")
+          print(value)
+          PY
+          )"
+          VERSION_NAME="0.2.3+cm.${BUILD_SEQUENCE}"
+          printf 'NEXO_VERSION_CODE=%s\nNEXO_VERSION_NAME=%s\n' "$VERSION_CODE" "$VERSION_NAME" >> "$CM_ENV"
+          echo "Prepared NEXO $VERSION_NAME (versionCode $VERSION_CODE)."
+
+      - name: Run Android unit tests and build one arm64 APK
+        script: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --max-workers=2 \
+            -PnexoVersionCode="$NEXO_VERSION_CODE" \
+            -PnexoVersionName="$NEXO_VERSION_NAME" \
+            clean testDebugUnitTest assembleDebug --stacktrace --console=plain
+
+      - name: Verify signature and prepare the single Motorola Edge 50 APK
+        script: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-arm64-v8a-debug.apk"
+          test -s "$APK"
+          APKSIGNER="$(find "$ANDROID_SDK_ROOT/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+
+          KEY_FINGERPRINT="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey 2>/dev/null | awk -F': ' '/SHA256:/{print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          APK_FINGERPRINT="$("$APKSIGNER" verify --print-certs "$APK" 2>/dev/null | awk '/certificate SHA-256 digest:/ {sub(/^.*certificate SHA-256 digest:[[:space:]]*/, ""); print; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          if [[ -z "$KEY_FINGERPRINT" || "$KEY_FINGERPRINT" != "$APK_FINGERPRINT" ]]; then
+            echo "APK signing certificate does not match the restored NEXO key."
+            exit 1
+          fi
+
+          mkdir -p release-apks
+          cp "$APK" release-apks/nexo-motorola-edge-50-arm64.apk
+          SIZE="$(stat -f%z release-apks/nexo-motorola-edge-50-arm64.apk)"
+          if (( SIZE <= 0 || SIZE > 49000000 )); then
+            echo "The single Edge 50 APK is outside the safe Appwrite upload size."
+            exit 1
+          fi
+          echo "Verified one arm64-v8a APK ($SIZE bytes); signing certificate matches."
+
+      - name: Publish verified APK to Appwrite when configured
+        script: |
+          set -euo pipefail
+          if [[ "$CM_BRANCH" != "main" ]]; then
+            echo "Not main; Appwrite publication is disabled."
+            exit 0
+          fi
+          if [[ -z "${NEXO_APPWRITE_API_KEY:-}" ]]; then
+            echo "NEXO_APPWRITE_API_KEY is not configured; APK remains a build artifact only."
+            exit 0
+          fi
+          python3 ci/publish_appwrite_release.py \
+            --apk-dir release-apks \
+            --version-code "$NEXO_VERSION_CODE" \
+            --version-name "$NEXO_VERSION_NAME" \
+            --build-sha "$CM_COMMIT" \
+            --build-number "$BUILD_NUMBER" \
+            --run-id "$CM_BUILD_ID" \
+            --run-attempt "1" \
+            --release-notes "$(git log -1 --pretty=%s | cut -c1-300)"
+
+    artifacts:
+      - release-apks/nexo-motorola-edge-50-arm64.apk
+      - app/build/test-results/testDebugUnitTest/**/*.xml
+      - app/build/reports/tests/testDebugUnitTest/**
