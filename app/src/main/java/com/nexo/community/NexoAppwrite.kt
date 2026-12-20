@@ -68,7 +68,7 @@ internal data class NexoAppwriteSettings(
         get() = endpoint.isNotBlank() && projectId.isNotBlank()
 
     companion object {
-        const val DEFAULT_ENDPOINT = "https://cloud.appwrite.io/v1"
+        const val DEFAULT_ENDPOINT = "https://sgp.cloud.appwrite.io/v1"
 
         fun from(endpoint: String?, projectId: String?): NexoAppwriteSettings =
             NexoAppwriteSettings(

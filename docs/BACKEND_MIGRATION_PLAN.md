@@ -1,6 +1,6 @@
 # NEXO backend migration plan: Supabase to Appwrite
 
-**Status:** Source inventory, isolated Appwrite account-device operations, and Android-Keystore-backed cookie persistence are committed for evaluation. Supabase remains the active production backend. No Appwrite cloud project has been configured and no production data or configuration has been changed.
+**Status:** Source inventory, isolated Appwrite account-device operations, and Android-Keystore-backed cookie persistence are committed for evaluation. The isolated Appwrite Cloud project `NEXO-Migration-Test` (`6b2763a8000a2cf88760`, `sgp`) and Android platform `com.nexo.community` are configured, with an empty serverless TablesDB database `nexo_main`. Supabase remains the active production backend; no production data has been copied or changed.
 
 **Baseline:** `2b13623ebc53eb9f30e1626b3ff4387dd33632df` on `main` (20 December 2026).
 

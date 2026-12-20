@@ -30,7 +30,7 @@ For local development, add values to the untracked `local.properties` file or su
 - Decryption or KeyStore errors fail closed. There is no plaintext fallback.
 - The SDK's expected `SharedPreferencesCookieStore` contract remains intact: it can enumerate cookie values, write URI-to-cookie JSON strings, remove entries, and clear the store.
 
-Five instrumented tests cover encryption at rest, legacy migration, key-binding integrity, removal/clear behavior, and restoration through a newly constructed Appwrite SDK cookie store. They require execution on an Android emulator before the security gate can be marked verified.
+Five instrumented tests cover encryption at rest, legacy migration, key-binding integrity, removal/clear behavior, and restoration through a newly constructed Appwrite SDK cookie store. The SDK restoration test uses the actual `SharedPreferencesCookieStore` and a domain-qualified cookie. They require execution on an Android emulator before the security gate can be marked verified.
 
 ## Isolated account operations
 

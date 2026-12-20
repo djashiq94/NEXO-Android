@@ -95,6 +95,7 @@ class NexoAppwriteCookieStorageTest {
             sdkStore.add(
                 endpoint,
                 HttpCookie("a_session_test", "session-secret").apply {
+                    domain = "cloud.appwrite.io"
                     path = "/"
                 }
             )
