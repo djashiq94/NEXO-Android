@@ -93,7 +93,7 @@ Supabase Free currently includes 1 GB Storage. The existing over-quota state is 
 ### Still required before Appwrite becomes the active update channel
 
 1. Configure `NEXO_APPWRITE_API_KEY` in GitHub Actions repository secrets and Codespaces user secrets with the four scopes above.
-2. Obtain a successful run of `Appwrite release publisher checks`. The first run (workflow run `50596623128`) failed before any job steps started; this is a runner-startup failure, not a passing or failing source-test result.
+2. Obtain a successful run of `Appwrite release publisher checks`. Both attempts of workflow run `50596623128` failed before any job steps started (the retry also reported an empty step list); this is a runner-startup failure, not a passing or failing source-test result. The later Kotlin cancellation handling change is source-only and has not yet been compiled.
 3. Build and publish a controlled first release from the existing shared signing certificate. Verify all four Appwrite objects, public manifest read-back, and deletion of stale release objects in the isolated project.
 4. Install the update on a test Android device through NEXO's in-app updater. Verify the installed app data is preserved and Android accepts the package and signature. Keep the Supabase fallback until this passes.
 5. Only after that acceptance test, treat Appwrite as the primary release destination. Continue to keep Supabase production authentication, database, functions and user-media references unchanged.
