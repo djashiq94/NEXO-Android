@@ -34,7 +34,7 @@ After that one-time setup, open the Codespaces terminal (Terminal > New Terminal
     git pull origin main
     bash ci/build-apk-codespaces.sh
 
-The script runs Android JVM unit tests, builds the universal and four ABI-specific debug APKs, verifies their signing certificate against the shared GitHub key, and publishes the update to Supabase. Publication is accepted only when GitHub confirms that the authenticated account can write to the private repository and the built commit is exactly the current `main` branch.
+The script runs Android JVM unit tests, builds the universal and four ABI-specific debug APKs, and verifies their signing certificate against the shared GitHub key. When the Codespaces secret `NEXO_APPWRITE_API_KEY` is configured, it publishes the four ABI APKs to Appwrite Storage and verifies the release manifest. Without that secret, the APK build completes but publication is skipped; no APK is uploaded to either provider.
 
 The universal APK is also saved as:
 
@@ -55,18 +55,19 @@ The APK currently installed from this Codespace is signed with this Codespace's 
 3. The helper automatically installs GitHub CLI (`gh`) if it is missing, using the OS package manager or the official release archive with SHA-256 verification. It then verifies that `~/.android/debug.keystore` matches the universal APK already created by this Codespace. It then uploads that exact key, without printing or committing it, to:
    - GitHub Actions repository secret `NEXO_DEBUG_KEYSTORE_BASE64`.
    - GitHub Codespaces user secret `NEXO_DEBUG_KEYSTORE_BASE64`, restricted to `djashiq94/NEXO-Android`.
+5. Also create a GitHub Codespaces user secret named `NEXO_APPWRITE_API_KEY`, restricted to `djashiq94/NEXO-Android`. Use the same narrowly scoped Appwrite release key described in [APPWRITE_STORAGE_PLAN.md](APPWRITE_STORAGE_PLAN.md). Do not put the key in `local.properties`, a tracked file, shell history, or terminal output.
 4. GitHub may open a browser/device-code sign-in. Complete it in the GitHub account that can administer this private repository, granting the requested `repo` and `codespace` scopes. The default Codespaces token cannot manage these secrets; the helper deliberately uses the separately stored GitHub CLI login.
 5. If the helper reports a certificate mismatch or cannot save either secret, stop. Do not install another APK or uninstall NEXO. The current installed app must keep its original certificate.
 6. Once both secrets are stored, run the release build:
 
        bash ci/build-apk-codespaces.sh
 
-   It verifies that the local key matches the canonical secret, checks all four APK signatures, publishes the APK variants and manifest through the authenticated Supabase publisher, and reads the manifest back. It fails closed if the keys do not match.
-7. After the script prints `Published and verified NEXO update ... with 4 ABI APKs`, install through **NEXO → Settings → App updates → Check now**. Do not install the universal APK manually; use the in-app updater so the checksum, package, version and signing certificate checks are applied.
+   It verifies that the local key matches the canonical secret and checks all four APK signatures. When `NEXO_APPWRITE_API_KEY` is present in the Codespaces environment, the script uploads the APK variants, checks their Appwrite metadata/public-read access, writes the fixed `latest` manifest row, reads it back publicly, and only then removes older Appwrite APK releases. It fails closed if the signing keys or publication checks do not match.
+7. After the script prints that the Appwrite manifest was publicly verified and older releases were cleaned up, install through **NEXO → Settings → App updates → Check now**. Do not install the universal APK manually; use the in-app updater so the checksum, package, version and signing certificate checks are applied.
 
 The Actions workflow intentionally fails before APK packaging when this secret is missing. It no longer relies on a runner cache that could restore a different debug certificate.
 
-Codespaces now publishes four ABI-specific APKs and the update manifest to Supabase through the authenticated `nexo-app-update-publisher` Edge Function. It does not expose the service-role key or place a GitHub token in the repository. Android version codes use a UTC date-based sequence plus the increasing GitHub workflow run number (for Actions), or the current manifest's next available code (for Codespaces), so releases remain newer than the timestamp-versioned APK already installed.
+Codespaces now publishes four ABI-specific APKs to Appwrite Storage through `ci/publish_appwrite_release.py`. The release manifest is stored in `nexo_main.nexo_releases`. The publisher uses an Appwrite API key from the `NEXO_APPWRITE_API_KEY` environment variable and never embeds it in the APK, repository, manifest, or logs. Android version codes use the UTC date/run-number sequence for Actions and the next available code for Codespaces. The updater checks Appwrite first and temporarily falls back to the legacy Supabase manifest so older installations can bridge to the new channel.
 
 ## Stop the codespace
 
@@ -76,9 +77,9 @@ When finished, open https://github.com/codespaces, open the menu for the NEXO co
 
 - This is a manual build environment, not an always-on CI runner.
 - It does not run Android emulator UI tests.
-- It publishes the NEXO APK variants and update manifest to Supabase only after the server verifies repository write access and the exact current main-branch commit.
-- It does not deploy Supabase migrations. The update publisher Edge Function is deployed separately and is not redeployed by this APK build script.
-- The build script does not require or expose Supabase service-role credentials.
+- It publishes the NEXO APK variants and update manifest to Appwrite only when `NEXO_APPWRITE_API_KEY` is configured; the release script verifies all four file uploads and the public manifest read-back before cleanup.
+- It does not deploy Supabase migrations or change the production database. The retired Supabase APK publisher is not called by this build script.
+- The build script does not require or expose Supabase service-role credentials. The Appwrite release API key is kept in a GitHub Codespaces secret and passed only to the publisher process.
 - The APK is a debug build, not a production-signed release.
 - Codespaces quota and machine availability are controlled by GitHub and can change.
 
