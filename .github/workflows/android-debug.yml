@@ -18,6 +18,7 @@ on:
       - 'ci/**'
       - '.devcontainer/**'
       - '.github/workflows/**'
+      - 'appwrite/schema/**'
       # Appwrite security adapter changes run the Compose emulator test suite, not APK publication.
       - 'app/src/main/java/com/nexo/community/NexoEncryptedSessionManager.kt'
       - 'app/src/main/java/com/nexo/community/NexoAppwrite.kt'

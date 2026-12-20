@@ -1,6 +1,6 @@
 # NEXO backend migration plan: Supabase to Appwrite
 
-**Status:** Source inventory, isolated Appwrite account-device operations, and Android-Keystore-backed cookie persistence are committed for evaluation. The isolated Appwrite Cloud project `NEXO-Migration-Test` (`6b2763a8000a2cf88760`, `sgp`) and Android platform `com.nexo.community` are configured, with an empty serverless TablesDB database `nexo_main`. Supabase remains the active production backend; no production data has been copied or changed.
+**Status:** Source inventory, isolated Appwrite account-device operations, Android-Keystore-backed cookie persistence, and an initial three-table profile schema are committed/configured for evaluation. Appwrite Cloud project `NEXO-Migration-Test` (`6b2763a8000a2cf88760`, `sgp`) has Android platform `com.nexo.community` and serverless TablesDB database `nexo_main` containing empty `profiles`, `member_private`, and `profile_privacy` tables with no table grants and row security enabled. Supabase remains the active production backend; no production data has been copied or changed.
 
 **Baseline:** `2b13623ebc53eb9f30e1626b3ff4387dd33632df` on `main` (20 December 2026).
 
@@ -63,22 +63,23 @@ Important limitations:
 - [x] Identify provider-specific features that require redesign.
 - [x] Keep the live Supabase project as the untouched source of truth.
 
-### Phase 1 — Create a clean Appwrite evaluation project (pending)
+### Phase 1 — Create a clean Appwrite evaluation project (complete)
 
-1. Create a free Appwrite Cloud account and one new project for NEXO evaluation.
-2. Select a region close to the expected user base, subject to Appwrite's available regions.
-3. Register the Android platform using package ID `com.nexo.community`.
-4. Record the Appwrite endpoint and project ID in a secure local configuration. Never commit credentials, API keys, or passwords.
-5. Do not run the Supabase migration wizard yet. First confirm the free-plan quotas and function limits in the new project.
+1. [x] Create the isolated Appwrite Cloud project `NEXO-Migration-Test`.
+2. [x] Select Singapore (`sgp`) for the evaluation region and use `https://sgp.cloud.appwrite.io/v1`.
+3. [x] Register the Android platform using package ID `com.nexo.community`.
+4. [x] Record the non-secret project ID and endpoint in this migration documentation/configuration; never commit API keys or passwords.
+5. [x] Do not run the Supabase migration wizard; production import remains blocked pending schema/permission validation.
 
-### Phase 2 — Design and test the target data model
+### Phase 2 — Design and test the target data model (in progress)
 
-1. Map every required Supabase table to Appwrite TablesDB.
-2. Define column types, relationships, unique constraints, and indexes supported by TablesDB.
-3. Translate each Supabase RLS rule into Appwrite table/row permissions or a trusted server-side Function.
-4. Map SQL RPCs and triggers to Appwrite Functions or explicit transactional operations.
-5. Build synthetic test fixtures for profiles, friendships, friend requests, groups, posts, comments, messages, attachments, notifications, presence, and privacy settings.
-6. Verify that unauthorized users cannot read private rows or call privileged operations.
+1. [x] Map the initial `profiles`, `member_private`, and `profile_privacy` slice from Android contracts into Appwrite TablesDB; see `appwrite/schema/profile-tables.json`.
+2. [x] Create the three empty tables with identity/username indexes, nullable unique legacy-ID mapping, no table-level grants, and row security enabled.
+3. [ ] Recover and compare the complete source DDL/live catalog (columns, checks, defaults, triggers, and indexes); the tracked repo lacks the original base DDL.
+4. [ ] Translate each source RLS rule into owner row permissions or trusted server-side Function checks, then verify with two test accounts.
+5. Map SQL RPCs and triggers to Appwrite Functions or explicit transactional operations.
+6. Build synthetic test fixtures for profiles, friendships, friend requests, groups, posts, comments, messages, attachments, notifications, presence, and privacy settings.
+7. Verify that unauthorized users cannot read private rows or call privileged operations.
 
 ### Phase 3 — Implement the Android provider layer
 

@@ -1,0 +1,319 @@
+{
+  "schemaVersion": "nexo-profile-slice-v1",
+  "createdDate": "2026-12-20",
+  "target": {
+    "projectName": "NEXO-Migration-Test",
+    "projectId": "6b2763a8000a2cf88760",
+    "region": "sgp",
+    "endpoint": "https://sgp.cloud.appwrite.io/v1",
+    "databaseId": "nexo_main",
+    "databaseName": "NEXO Main"
+  },
+  "identity": {
+    "rowId": "Appwrite Auth user $id",
+    "userIdColumn": "user_id mirrors the row ID / Appwrite Auth user ID",
+    "legacyMapping": {
+      "column": "profiles.legacy_supabase_user_id",
+      "nullable": true,
+      "unique": true,
+      "purpose": "Maps a legacy Supabase Auth UUID to the new Appwrite user ID. It is not an authentication credential."
+    },
+    "memberId": "profiles.member_id is nullable and unique; assign it only through a trusted server-side provisioning path."
+  },
+  "accessModel": {
+    "tablePermissions": [],
+    "rowSecurity": true,
+    "currentRows": 0,
+    "policy": "No client/table-level grants. No row-level grants exist yet because all three tables are empty. Trusted server-side Functions will provision rows and apply owner-only read/update permissions. Cross-member profile reads must use a server-side visibility check.",
+    "doNotGrant": [
+      "public table read",
+      "authenticated table-wide read",
+      "client table-wide create/update/delete"
+    ]
+  },
+  "sourceContract": {
+    "androidModels": [
+      "NexoProfile",
+      "NexoProfileUpdate",
+      "NexoPrivateInfo",
+      "NexoPrivateInfoUpdate",
+      "NexoProfilePrivacy",
+      "NexoProfilePrivacyUpdate"
+    ],
+    "note": "Initial profile slice derived from Android serialization models, the minimal PostgreSQL push fixture, and repository security-audit notes. Original full base-table DDL is not present in the tracked migration set; validate against the live source catalog before any production data import."
+  },
+  "tables": [
+    {
+      "id": "profiles",
+      "name": "Profiles",
+      "description": "Member identity and profile display fields.",
+      "columns": [
+        {
+          "key": "user_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        },
+        {
+          "key": "member_id",
+          "type": "bigint",
+          "required": false
+        },
+        {
+          "key": "username",
+          "type": "varchar",
+          "size": 64,
+          "required": true
+        },
+        {
+          "key": "first_name",
+          "type": "varchar",
+          "size": 100,
+          "required": false
+        },
+        {
+          "key": "last_name",
+          "type": "varchar",
+          "size": 100,
+          "required": false
+        },
+        {
+          "key": "profile_photo_url",
+          "type": "text",
+          "required": false,
+          "semantic": "Storage object path; not a permanent public URL."
+        },
+        {
+          "key": "cover_photo_url",
+          "type": "text",
+          "required": false,
+          "semantic": "Storage object path; not a permanent public URL."
+        },
+        {
+          "key": "bio",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "city",
+          "type": "varchar",
+          "size": 128,
+          "required": false
+        },
+        {
+          "key": "hometown",
+          "type": "varchar",
+          "size": 128,
+          "required": false
+        },
+        {
+          "key": "account_status",
+          "type": "varchar",
+          "size": 32,
+          "required": false,
+          "default": "active"
+        },
+        {
+          "key": "email_verified",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "key": "phone_verified",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "key": "created_at",
+          "type": "datetime",
+          "required": false
+        },
+        {
+          "key": "updated_at",
+          "type": "datetime",
+          "required": false
+        },
+        {
+          "key": "legacy_supabase_user_id",
+          "type": "varchar",
+          "size": 36,
+          "required": false
+        }
+      ],
+      "indexes": [
+        {
+          "key": "profiles_username_uidx",
+          "type": "unique",
+          "columns": [
+            "username"
+          ]
+        },
+        {
+          "key": "profiles_member_id_uidx",
+          "type": "unique",
+          "columns": [
+            "member_id"
+          ]
+        },
+        {
+          "key": "profiles_user_id_uidx",
+          "type": "unique",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "key": "profiles_legacy_supabase_id_uidx",
+          "type": "unique",
+          "columns": [
+            "legacy_supabase_user_id"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "member_private",
+      "name": "Member Private",
+      "description": "Private member-only details.",
+      "columns": [
+        {
+          "key": "user_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        },
+        {
+          "key": "date_of_birth",
+          "type": "varchar",
+          "size": 10,
+          "required": false,
+          "format": "YYYY-MM-DD"
+        },
+        {
+          "key": "gender",
+          "type": "varchar",
+          "size": 64,
+          "required": false
+        },
+        {
+          "key": "education",
+          "type": "varchar",
+          "size": 255,
+          "required": false
+        },
+        {
+          "key": "workplace",
+          "type": "varchar",
+          "size": 255,
+          "required": false
+        },
+        {
+          "key": "mobile_number",
+          "type": "varchar",
+          "size": 32,
+          "required": false
+        }
+      ],
+      "indexes": [
+        {
+          "key": "member_private_user_id_uidx",
+          "type": "unique",
+          "columns": [
+            "user_id"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "profile_privacy",
+      "name": "Profile Privacy",
+      "description": "Per-member privacy and discovery preferences.",
+      "columns": [
+        {
+          "key": "user_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        },
+        {
+          "key": "profile_visibility",
+          "type": "varchar",
+          "size": 32,
+          "required": false,
+          "default": "friends"
+        },
+        {
+          "key": "dob_visibility",
+          "type": "varchar",
+          "size": 32,
+          "required": false,
+          "default": "only_me"
+        },
+        {
+          "key": "friend_list_visibility",
+          "type": "varchar",
+          "size": 32,
+          "required": false,
+          "default": "friends"
+        },
+        {
+          "key": "online_status_visibility",
+          "type": "varchar",
+          "size": 32,
+          "required": false,
+          "default": "friends"
+        },
+        {
+          "key": "last_active_visibility",
+          "type": "varchar",
+          "size": 32,
+          "required": false,
+          "default": "friends"
+        },
+        {
+          "key": "friend_request_permission",
+          "type": "varchar",
+          "size": 32,
+          "required": false,
+          "default": "friends_of_friends"
+        },
+        {
+          "key": "following_permission",
+          "type": "varchar",
+          "size": 32,
+          "required": false,
+          "default": "everyone"
+        },
+        {
+          "key": "allow_name_discovery",
+          "type": "boolean",
+          "required": false,
+          "default": true
+        },
+        {
+          "key": "allow_username_discovery",
+          "type": "boolean",
+          "required": false,
+          "default": true
+        },
+        {
+          "key": "profile_locked",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        }
+      ],
+      "indexes": [
+        {
+          "key": "profile_privacy_user_id_uidx",
+          "type": "unique",
+          "columns": [
+            "user_id"
+          ]
+        }
+      ]
+    }
+  ]
+}

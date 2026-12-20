@@ -1,6 +1,6 @@
 # NEXO Appwrite Android adapter
 
-**Status:** Optional Appwrite client, device-based account adapter, and encrypted cookie persistence are committed for isolated evaluation. Supabase remains the active production backend. No Appwrite project has been configured and no production data or configuration has been changed.
+**Status:** Optional Appwrite client, device-based account adapter, encrypted cookie persistence, and the first profile TablesDB schema slice are configured for isolated evaluation. Supabase remains the active production backend. The Appwrite project contains schema only; no user rows or production data have been imported.
 
 ## Configuration
 
@@ -53,10 +53,42 @@ The account summary intentionally excludes session secrets, device secrets, prov
 - Supabase production remains untouched until the security, compatibility, data-parity, and acceptance gates pass.
 - Do not add Appwrite API keys to the Android client. Privileged operations belong in trusted server-side Functions.
 
+## Initial profile TablesDB schema
+
+The isolated evaluation database now contains these three tables:
+
+| Table | Purpose | Android model contract |
+|---|---|---|
+| `profiles` | Member identity, username, names, profile media paths and status | `NexoProfile`, `NexoProfileUpdate` |
+| `member_private` | Date of birth and private member details | `NexoPrivateInfo`, `NexoPrivateInfoUpdate` |
+| `profile_privacy` | Visibility, discovery and profile-lock settings | `NexoProfilePrivacy`, `NexoProfilePrivacyUpdate` |
+
+Schema-as-code snapshot: [`appwrite/schema/profile-tables.json`](../appwrite/schema/profile-tables.json).
+
+### Identity and migration linkage
+
+- Each TableDB row ID will equal the corresponding Appwrite Auth user's `$id`.
+- The `user_id` column mirrors that Appwrite Auth ID for compatibility with NEXO's current data contracts.
+- `profiles.legacy_supabase_user_id` is nullable and unique. It is reserved for mapping a legacy Supabase Auth UUID to the Appwrite user ID; it is not a credential.
+- `member_id` remains nullable and unique until a trusted provisioning Function assigns it. Do not generate it on the Android client.
+- Email remains in Appwrite Auth, not duplicated in the profile table.
+
+### Access policy
+
+All three tables currently have empty table-level permissions (`$permissions: []`) and row security enabled. No rows exist and no per-row grants have been created. This intentionally prevents direct client/table access at this stage.
+
+The eventual provisioning Function must create rows and assign owner-only read/update permissions. Cross-member profile views must go through a server-side Function that enforces profile visibility, DOB visibility, friend relationship, block, and profile-lock rules. `member_private` must never be directly readable by another member. Do not replace these checks with a public table read or client-side filtering.
+
+The historical `profile_photo_url` and `cover_photo_url` field names are retained for Android model compatibility, but values should be Storage object paths. A Function should issue a signed URL only after checking effective access.
+
+### Schema completeness boundary
+
+The tracked repository does not contain the original full DDL for the base `profiles`, `member_private`, and `profile_privacy` tables. This first slice is based on the Android serialization models, the limited PostgreSQL test fixture, and documented owner-only RLS rules. It is not yet proof of full schema parity. Recover/compare the complete live source columns, constraints, defaults, triggers, and indexes before any production import. Privacy choice values also require a server-side allowlist review before exposing update operations.
+
 ## Next implementation steps
 
 1. Run all five Android instrumented cookie-storage tests and verify persistence across an app restart.
 2. Configure an isolated Appwrite evaluation project and test account-device behavior on Android.
 3. Wire Appwrite authentication and account switching into a non-production test flow after the security/device checks pass.
-4. Add profile TablesDB schema and permission tests using two test accounts.
+4. Add two-account permission tests and implement the trusted profile provisioning/read Functions against the locked-down TablesDB schema.
 5. Complete migration parity tests before moving any NEXO feature repository.
