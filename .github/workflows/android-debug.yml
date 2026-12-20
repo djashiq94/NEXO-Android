@@ -16,6 +16,8 @@ on:
       - 'EXECUTION_LOG.md'
       - 'docs/**'
       - 'ci/**'
+      # Backend-only Appwrite source/tests must not start an Android APK build.
+      - 'appwrite/**'
       - '.devcontainer/**'
       - '.github/workflows/**'
       - 'appwrite/schema/**'

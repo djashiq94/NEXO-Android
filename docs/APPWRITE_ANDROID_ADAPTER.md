@@ -113,7 +113,7 @@ Cross-member routes return `501` intentionally. The friendship, block, custom-au
 
 Local Function checks: **16 tests passed** (`npm test`), including a mocked two-account isolation test that provisions two identities, updates one profile, confirms the other remains unchanged, keeps cross-member reads disabled, and verifies empty direct-row permissions for all six rows. JavaScript syntax checks passed (`npm run check`). This is a local mock, not a live Appwrite two-account integration test. A live unauthenticated `GET /health` execution returned HTTP `401`, confirming the endpoint fails closed without an Appwrite user session. No live authenticated account test has been run yet because this evaluation project has no test users or profile rows. Live provisioning, authenticated reads/updates, and direct client TablesDB denial remain acceptance gates. The Android cookie-storage instrumentation tests also remain pending on a working emulator runner.
 
-Function source, package metadata and a source/test bundle are stored under [`appwrite/functions/nexo-profile-api/`](../appwrite/functions/nexo-profile-api/).
+Function source, package metadata and a source/test bundle are stored under [`appwrite/functions/nexo-profile-api/`](../appwrite/functions/nexo-profile-api/). The focused two-identity isolation simulation is in [`test/profile-isolation.test.js`](../appwrite/functions/nexo-profile-api/test/profile-isolation.test.js).
 
 ## Next implementation steps
 
