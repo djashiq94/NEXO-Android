@@ -3,7 +3,6 @@ set -euo pipefail
 set +x
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-REPO="djashiq94/NEXO-Android"
 cd "$ROOT_DIR"
 
 echo "Checking the migration filename baseline..."
@@ -49,9 +48,6 @@ if [[ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]]; then
   echo "Android SDK setup did not produce sdkmanager." >&2
   exit 1
 fi
-
-source "$ROOT_DIR/ci/ensure-gh.sh"
-export PATH="$HOME/.local/bin:$PATH"
 
 for command_name in curl python3 keytool base64 sha256sum unzip; do
   command -v "$command_name" >/dev/null 2>&1 || {
@@ -103,17 +99,40 @@ unzip -o NEXO-Android-Icon-Resources.zip -d .
 
 BUILD_SHA="$(git rev-parse HEAD)"
 VERSION_DAY="$(date -u +%Y%m%d)"
-MANIFEST_URL="https://ruerfdxpbywfyqtgzopi.supabase.co/storage/v1/object/public/nexo-app-updates/latest.json"
+APPWRITE_MANIFEST_URL="https://sgp.cloud.appwrite.io/v1/tablesdb/nexo_main/tables/nexo_releases/rows/latest"
+LEGACY_MANIFEST_URL="https://ruerfdxpbywfyqtgzopi.supabase.co/storage/v1/object/public/nexo-app-updates/latest.json"
 LATEST_VERSION_CODE=0
-LATEST_MANIFEST="$(mktemp)"
-trap 'rm -f "$LATEST_MANIFEST"' EXIT
+APPWRITE_MANIFEST_FILE="$(mktemp)"
+LEGACY_MANIFEST_FILE="$(mktemp)"
+trap 'rm -f "$APPWRITE_MANIFEST_FILE" "$LEGACY_MANIFEST_FILE"' EXIT
 
-HTTP_STATUS="$(curl --silent --show-error --location --output "$LATEST_MANIFEST" --write-out '%{http_code}' \
-  "$MANIFEST_URL?nocache=$(date +%s)")"
-if [[ "$HTTP_STATUS" == "200" ]]; then
-  LATEST_VERSION_CODE="$(python3 -c 'import json,sys; print(int(json.load(open(sys.argv[1])).get("version_code", 0)) )' "$LATEST_MANIFEST")"
-elif [[ "$HTTP_STATUS" != "404" ]]; then
-  echo "Could not read the current NEXO update manifest (HTTP $HTTP_STATUS)." >&2
+APPWRITE_STATUS="$(curl --silent --show-error --location --output "$APPWRITE_MANIFEST_FILE" --write-out '%{http_code}' \
+  -H "X-Appwrite-Project: 6b2763a8000a2cf88760" \
+  "$APPWRITE_MANIFEST_URL?nocache=$(date +%s)")"
+if [[ "$APPWRITE_STATUS" == "200" ]]; then
+  APPWRITE_VERSION_CODE="$(python3 - "$APPWRITE_MANIFEST_FILE" <<'PY'
+import json,sys
+row=json.load(open(sys.argv[1]))
+raw=row.get("manifest_json") or (row.get("data") or {}).get("manifest_json")
+manifest=json.loads(raw) if isinstance(raw,str) else {}
+print(int(manifest.get("version_code",0)))
+PY
+)"
+  LATEST_VERSION_CODE="$APPWRITE_VERSION_CODE"
+elif [[ "$APPWRITE_STATUS" != "404" ]]; then
+  echo "Could not read the Appwrite release manifest (HTTP $APPWRITE_STATUS)." >&2
+  exit 1
+fi
+
+LEGACY_STATUS="$(curl --silent --show-error --location --output "$LEGACY_MANIFEST_FILE" --write-out '%{http_code}' \
+  "$LEGACY_MANIFEST_URL?nocache=$(date +%s)")"
+if [[ "$LEGACY_STATUS" == "200" ]]; then
+  LEGACY_VERSION_CODE="$(python3 -c 'import json,sys; print(int(json.load(open(sys.argv[1])).get("version_code",0)))' "$LEGACY_MANIFEST_FILE")"
+  if (( LEGACY_VERSION_CODE > LATEST_VERSION_CODE )); then
+    LATEST_VERSION_CODE="$LEGACY_VERSION_CODE"
+  fi
+elif [[ "$LEGACY_STATUS" != "404" ]]; then
+  echo "Could not read the legacy NEXO update manifest (HTTP $LEGACY_STATUS)." >&2
   exit 1
 fi
 
@@ -270,119 +289,26 @@ for abi in abis:
 print(json.dumps(variants, separators=(",", ":")))
 PY
 
-echo "Checking GitHub identity, shared signing secrets and repository access..."
-if ! env -u GH_TOKEN -u GITHUB_TOKEN gh auth status --hostname github.com >/dev/null 2>&1; then
-  echo "A stored GitHub CLI login with repo,codespace scopes is required." >&2
-  echo "Run bash ci/sync-debug-signing-key.sh to complete the one-time setup." >&2
-  exit 1
+if [[ -n "${NEXO_APPWRITE_API_KEY:-}" ]]; then
+  echo "Publishing the verified NEXO ABI APKs to Appwrite..."
+  NEXO_APPWRITE_ENDPOINT="${NEXO_APPWRITE_ENDPOINT:-https://sgp.cloud.appwrite.io/v1}" \
+  NEXO_APPWRITE_PROJECT_ID="${NEXO_APPWRITE_PROJECT_ID:-6b2763a8000a2cf88760}" \
+  python3 ci/publish_appwrite_release.py \
+    --apk-dir "$RELEASE_DIR" \
+    --version-code "$VERSION_CODE" \
+    --version-name "$VERSION_NAME" \
+    --build-sha "$BUILD_SHA" \
+    --build-number "${GITHUB_RUN_NUMBER:-0}" \
+    --run-id "${GITHUB_RUN_ID:-codespaces-$BUILD_SHA}" \
+    --run-attempt "${GITHUB_RUN_ATTEMPT:-1}" \
+    --release-notes "$(git log -1 --pretty=%s | cut -c1-300)"
+else
+  echo "APK build and signing checks completed; Appwrite publication was skipped."
+  echo "Set the Codespaces secret NEXO_APPWRITE_API_KEY to enable release uploads."
+  echo "No APKs were uploaded to Supabase or Appwrite."
 fi
-# Verify secret metadata through the REST API. Older gh releases can render
-# secret-list output differently, so parsing the human-readable table is brittle.
-# These GET endpoints return metadata only; GitHub never reveals the secret value.
-if ! env -u GH_TOKEN -u GITHUB_TOKEN gh api "repos/$REPO/actions/secrets/NEXO_DEBUG_KEYSTORE_BASE64" \
-    | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if d.get("name") == "NEXO_DEBUG_KEYSTORE_BASE64" else 1)'; then
-  echo "GitHub Actions signing secret NEXO_DEBUG_KEYSTORE_BASE64 could not be verified." >&2
-  echo "The secret may be missing, or the GitHub token may lack repository secret read access." >&2
-  echo "Run bash ci/sync-debug-signing-key.sh only if the secret is actually absent." >&2
-  exit 1
-fi
-if ! env -u GH_TOKEN -u GITHUB_TOKEN gh api "user/codespaces/secrets/NEXO_DEBUG_KEYSTORE_BASE64" \
-    | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if d.get("name") == "NEXO_DEBUG_KEYSTORE_BASE64" else 1)'; then
-  echo "The Codespaces user secret NEXO_DEBUG_KEYSTORE_BASE64 could not be verified." >&2
-  echo "The secret may be missing, or the GitHub token may lack Codespaces secret read access." >&2
-  echo "Run bash ci/sync-debug-signing-key.sh only if the secret is actually absent." >&2
-  exit 1
-fi
-if [[ -s "$SYNC_MARKER" && "$(cat "$SYNC_MARKER")" != "$KEY_FINGERPRINT" ]]; then
-  echo "The local signing key differs from the key previously synchronized to GitHub." >&2
-  exit 1
-fi
-printf '%s\n' "$KEY_FINGERPRINT" > "$SYNC_MARKER"
-chmod 600 "$SYNC_MARKER"
-GITHUB_TOKEN="$(env -u GH_TOKEN -u GITHUB_TOKEN gh auth token)"
-if [[ -z "$GITHUB_TOKEN" ]]; then
-  echo "GitHub CLI did not return an authenticated token." >&2
-  exit 1
-fi
-
-SUPABASE_URL="https://ruerfdxpbywfyqtgzopi.supabase.co"
-SUPABASE_PUBLISHABLE_KEY="sb_publishable_gJ-hFFeg5VaKAU6dFUn_GQ_JuUFbHvK"
-APK_VARIANTS_JSON="$(cat apk-variants.json)"
-export BUILD_SHA VERSION_CODE APK_VARIANTS_JSON
-PREPARE_JSON="$(python3 -c 'import json,os; print(json.dumps({"action":"prepare_codespaces","build_sha":os.environ["BUILD_SHA"],"version_code":int(os.environ["VERSION_CODE"]),"variants":json.loads(os.environ["APK_VARIANTS_JSON"])}))')"
-PREPARE_RESPONSE="$(curl --fail --silent --show-error --retry 2 \
-  -X POST "$SUPABASE_URL/functions/v1/nexo-app-update-publisher" \
-  -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
-  -H "x-github-actions-token: $GITHUB_TOKEN" \
-  -H "Content-Type: application/json" \
-  --data "$PREPARE_JSON")"
-
-python3 - "$PREPARE_RESPONSE" <<'PY'
-import json, subprocess, sys
-response = json.loads(sys.argv[1])
-variants = response.get("variants", [])
-if len(variants) != 4:
-    raise SystemExit("Publisher did not return four ABI upload URLs.")
-for variant in variants:
-    abi = variant["abi"]
-    url = variant["apk_upload_url"]
-    path = f"release-apks/nexo-{abi}.apk"
-    subprocess.run([
-        "curl", "--fail", "--silent", "--show-error", "--retry", "2",
-        "-X", "PUT", url,
-        "-H", "Content-Type: application/vnd.android.package-archive",
-        "-H", "Cache-Control: max-age=31536000, immutable",
-        "-H", "x-upsert: true",
-        "--data-binary", f"@{path}"
-    ], check=True)
-    print(f"Uploaded {abi} APK ({variant['size_bytes']} bytes).")
-PY
-
-export PREPARE_RESPONSE RELEASE_NOTES VERSION_NAME
-PUBLISHED_VARIANTS_JSON="$(python3 -c 'import json,os,sys; r=json.loads(os.environ["PREPARE_RESPONSE"]); print(json.dumps([{"abi":v["abi"],"apk_url":v["apk_public_url"],"apk_sha256":v["sha256"],"apk_size_bytes":v["size_bytes"]} for v in r["variants"]],separators=(",",":")))' )"
-PRIMARY_VARIANT_JSON="$(python3 -c 'import json,sys; print(json.dumps(next(v for v in json.loads(sys.argv[1]) if v["abi"]=="arm64-v8a")))' "$PUBLISHED_VARIANTS_JSON")"
-MANIFEST_JSON="$(python3 - "$BUILD_SHA" "$VERSION_CODE" "$VERSION_NAME" "$RELEASE_NOTES" "$PUBLISHED_VARIANTS_JSON" "$PRIMARY_VARIANT_JSON" <<'PY'
-import datetime, json, sys
-build_sha, version_code, version_name, notes, variants_json, primary_json = sys.argv[1:]
-variants = json.loads(variants_json)
-primary = json.loads(primary_json)
-manifest = {
-    "package_name": "com.nexo.community",
-    "version_code": int(version_code),
-    "version_name": version_name,
-    "build_number": 0,
-    "build_sha": build_sha,
-    "apk_url": primary["apk_url"],
-    "apk_sha256": primary["apk_sha256"],
-    "apk_size_bytes": primary["apk_size_bytes"],
-    "apk_variants": variants,
-    "release_notes": notes,
-    "published_at": datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z"),
-}
-print(json.dumps(manifest, separators=(",", ":")))
-PY
-)"
-PUBLISH_JSON="$(python3 -c 'import json,os,sys; print(json.dumps({"action":"publish_codespaces","build_sha":os.environ["BUILD_SHA"],"version_code":int(os.environ["VERSION_CODE"]),"variants":json.loads(os.environ["APK_VARIANTS_JSON"]),"manifest":json.loads(sys.argv[1])}))' "$MANIFEST_JSON")"
-PUBLISH_RESPONSE="$(curl --fail --silent --show-error --retry 2 \
-  -X POST "$SUPABASE_URL/functions/v1/nexo-app-update-publisher" \
-  -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
-  -H "x-github-actions-token: $GITHUB_TOKEN" \
-  -H "Content-Type: application/json" \
-  --data "$PUBLISH_JSON")"
-MANIFEST_UPLOAD_URL="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["manifest_upload_url"])' <<< "$PUBLISH_RESPONSE")"
-
-printf '%s' "$MANIFEST_JSON" | curl --fail --silent --show-error --retry 2 \
-  -X PUT "$MANIFEST_UPLOAD_URL" \
-  -H "Content-Type: application/json" \
-  -H "Cache-Control: max-age=60" \
-  -H "x-upsert: true" \
-  --data-binary @-
-
-curl --fail --silent --show-error "$MANIFEST_URL?nocache=$(date +%s)" \
-  | python3 -c 'import json,sys,os; m=json.load(sys.stdin); assert m["version_code"] == int(os.environ["VERSION_CODE"]); assert len(m["apk_variants"]) == 4; print("Published and verified NEXO update", m["version_name"], "with", len(m["apk_variants"]), "ABI APKs")'
 
 echo
-echo "NEXO APK build and in-app update publication completed."
-echo "Installed app data is preserved by Android update installation when the signing certificate matches."
-echo "Open NEXO > Settings > App updates > Check now."
-ls -lh "$ARTIFACT_DIR/nexo-universal-debug.apk"
+echo "NEXO APK build workflow completed."
+echo "Open NEXO > Settings > App updates > Check now after a release is published."
+
