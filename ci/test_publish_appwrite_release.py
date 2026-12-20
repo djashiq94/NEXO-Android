@@ -55,7 +55,7 @@ class AppwriteReleasePublisherTests(unittest.TestCase):
             oversized_name = publisher.ABI_FILES["arm64-v8a"][0]
             with (folder / oversized_name).open("wb") as stream:
                 stream.truncate(publisher.MAX_FILE_BYTES + 1)
-            with self.assertRaisesRegex(publisher.AppwriteError, "permits files up to"):
+            with self.assertRaisesRegex(publisher.AppwriteError, "each Appwrite Free upload must be at most"):
                 publisher.collect_apks(folder)
 
     def test_file_ids_are_valid_and_within_appwrite_limit(self):
