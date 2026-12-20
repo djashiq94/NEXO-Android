@@ -45,6 +45,21 @@ Five instrumented tests cover encryption at rest, legacy migration, key-binding 
 
 The account summary intentionally excludes session secrets, device secrets, provider access tokens, and refresh tokens. Session IDs are identifiers, not authentication credentials. After switching accounts, the caller must clear account-scoped caches and Realtime subscriptions; this adapter does not yet change the active NEXO UI or repository layer.
 
+## Appwrite APK update channel
+
+The isolated project now has a public-read release manifest table at `nexo_main.nexo_releases` and a private Storage bucket named `nexo_assets`. The release manifest row is intended to use the stable row ID `latest`; no row or APK files have been published yet.
+
+The app updater now:
+
+1. Reads the Appwrite release row from the public TablesDB endpoint using the public project ID.
+2. Parses `manifest_json`, selects the ABI matching the device, and accepts APK URLs only from the configured Appwrite `nexo_assets` bucket or the temporary legacy Supabase release prefix.
+3. Downloads the APK and verifies byte count, SHA-256, package ID, version code and signing certificate before handing it to Android's installer flow.
+4. Uses the legacy Supabase `latest.json` manifest only as a transition fallback when the Appwrite manifest cannot be read. Keep this fallback until at least one Appwrite release has been installed and verified on a real device.
+
+The release publisher is source-controlled at `ci/publish_appwrite_release.py`. It is shared by GitHub Actions and the Codespaces build script. It uploads four ABI variants (not the >50 MB universal APK), verifies each file's metadata and public-read permission, writes the release manifest, reads it back, and deletes older release files only after verification. It uses a server-side Appwrite API key from the GitHub secret `NEXO_APPWRITE_API_KEY`; no API key is embedded in the Android application.
+
+**Verification status:** The source and offline regression tests are committed, but the first Appwrite release-check workflow run failed before any job steps started. Kotlin compilation, the Appwrite upload flow and an in-app update installation have not yet been verified. The key has not been configured in GitHub Actions or Codespaces secrets, and the Storage bucket and release table remain empty. Do not call Appwrite the active update channel until the first real release and device installation pass.
+
 ## Deliberate boundaries
 
 - `NexoApplication` initializes optional Appwrite configuration, but all existing repositories and screens continue using Supabase.
@@ -117,9 +132,10 @@ Function source, package metadata and a source/test bundle are stored under [`ap
 
 ## Next implementation steps
 
-1. Run all five Android instrumented cookie-storage tests and verify persistence across an app restart.
-2. Run the five Android cookie-storage instrumentation tests and verify persistence across an app restart.
-3. Create two disposable, verified Appwrite test accounts and run authenticated provisioning/read/update tests for each account; verify direct TablesDB reads/writes remain denied.
-4. Migrate friendship, block, custom-audience and profile-lock checks before enabling any cross-member profile route.
-5. Wire the Appwrite client-side Function execution calls into a non-production profile flow only after the two-account tests pass.
-6. Complete migration parity tests before moving any NEXO feature repository.
+1. Configure the Appwrite release API key as GitHub Actions and Codespaces secrets, then obtain successful offline publisher CI results.
+2. Publish a controlled first release to the isolated Appwrite project and verify an in-app update on an Android device before removing the legacy Supabase updater fallback.
+3. Run all five Android instrumented cookie-storage tests and verify persistence across an app restart.
+4. Create two disposable, verified Appwrite test accounts and run authenticated provisioning/read/update tests for each account; verify direct TablesDB reads/writes remain denied.
+5. Migrate friendship, block, custom-audience and profile-lock checks before enabling any cross-member profile route.
+6. Wire the Appwrite client-side Function execution calls into a non-production profile flow only after the two-account tests pass.
+7. Complete migration parity tests before moving any NEXO feature repository.
