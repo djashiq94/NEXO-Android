@@ -19,6 +19,7 @@ on:
       - "ci/build-apk-codespaces.sh"
       - ".github/workflows/android-debug.yml"
       - ".github/workflows/appwrite-release-checks.yml"
+      - "codemagic.yaml"
       - "app/src/main/java/com/nexo/community/AppUpdateRepository.kt"
   workflow_dispatch:
 
