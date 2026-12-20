@@ -10,6 +10,7 @@ on:
       - "ci/build-apk-codespaces.sh"
       - ".github/workflows/android-debug.yml"
       - ".github/workflows/appwrite-release-checks.yml"
+      - "codemagic.yaml"
       - "app/src/main/java/com/nexo/community/AppUpdateRepository.kt"
   pull_request:
     paths:
@@ -53,6 +54,12 @@ jobs:
 
       - name: Validate Codespaces build script syntax
         run: bash -n ci/build-apk-codespaces.sh
+
+      - name: Validate Codemagic single-APK workflow YAML
+        run: |
+          ruby -e 'require "yaml"; config = YAML.load_file("codemagic.yaml"); workflow = config.fetch("workflows").fetch("nexo-motorola-edge-50"); abort "wrong builder workflow" unless workflow.fetch("instance_type") == "mac_mini_m2"; puts "Codemagic workflow YAML parsed; Motorola Edge 50 workflow found."'
+          grep -Fq "app-arm64-v8a-debug.apk" codemagic.yaml
+          grep -Fq "nexo-motorola-edge-50-arm64.apk" codemagic.yaml
 
       - name: Verify publishing never embeds an Appwrite API key
         run: |
