@@ -249,18 +249,40 @@ jobs:
         run: |
           set -euo pipefail
           VERSION_DAY="$(date -u +%Y%m%d)"
-          MANIFEST_URL="https://ruerfdxpbywfyqtgzopi.supabase.co/storage/v1/object/public/nexo-app-updates/latest.json"
-          MANIFEST_FILE="$(mktemp)"
-          trap 'rm -f "$MANIFEST_FILE"' EXIT
-          HTTP_STATUS="$(curl --silent --show-error --location --output "$MANIFEST_FILE" --write-out '%{http_code}' "$MANIFEST_URL?nocache=$(date +%s)")"
-          if [[ "$HTTP_STATUS" == "200" ]]; then
-            LATEST_VERSION_CODE="$(python3 -c 'import json,sys; print(int(json.load(open(sys.argv[1])).get("version_code", 0)))' "$MANIFEST_FILE")"
-          elif [[ "$HTTP_STATUS" == "404" ]]; then
-            LATEST_VERSION_CODE=0
-          else
-            echo "Could not read the current NEXO update manifest (HTTP $HTTP_STATUS)." >&2
+          APPWRITE_MANIFEST_URL="https://sgp.cloud.appwrite.io/v1/tablesdb/nexo_main/tables/nexo_releases/rows/latest"
+          APPWRITE_FILE="$(mktemp)"
+          LEGACY_FILE="$(mktemp)"
+          trap 'rm -f "$APPWRITE_FILE" "$LEGACY_FILE"' EXIT
+          LATEST_VERSION_CODE=0
+
+          APPWRITE_STATUS="$(curl --silent --show-error --location --output "$APPWRITE_FILE" --write-out '%{http_code}' \
+            -H "X-Appwrite-Project: 6b2763a8000a2cf88760" \
+            "$APPWRITE_MANIFEST_URL?nocache=$(date +%s)")"
+          if [[ "$APPWRITE_STATUS" == "200" ]]; then
+            APPWRITE_VERSION_CODE="$(python3 - "$APPWRITE_FILE" <<'PY'
+          import json,sys
+          row=json.load(open(sys.argv[1]))
+          raw=row.get("manifest_json") or (row.get("data") or {}).get("manifest_json")
+          manifest=json.loads(raw) if isinstance(raw,str) else {}
+          print(int(manifest.get("version_code",0)))
+          PY
+          )"
+            LATEST_VERSION_CODE="$APPWRITE_VERSION_CODE"
+          elif [[ "$APPWRITE_STATUS" != "404" ]]; then
+            echo "Could not read the Appwrite release manifest (HTTP $APPWRITE_STATUS)." >&2
             exit 1
           fi
+
+          LEGACY_URL="https://ruerfdxpbywfyqtgzopi.supabase.co/storage/v1/object/public/nexo-app-updates/latest.json"
+          LEGACY_STATUS="$(curl --silent --show-error --location --output "$LEGACY_FILE" --write-out '%{http_code}' "$LEGACY_URL?nocache=$(date +%s)")"
+          if [[ "$LEGACY_STATUS" == "200" ]]; then
+            LEGACY_VERSION_CODE="$(python3 -c 'import json,sys; print(int(json.load(open(sys.argv[1])).get("version_code",0)))' "$LEGACY_FILE")"
+            LATEST_VERSION_CODE="$(( LEGACY_VERSION_CODE > LATEST_VERSION_CODE ? LEGACY_VERSION_CODE : LATEST_VERSION_CODE ))"
+          elif [[ "$LEGACY_STATUS" != "404" ]]; then
+            echo "Could not read the legacy NEXO update manifest (HTTP $LEGACY_STATUS)." >&2
+            exit 1
+          fi
+
           VERSION_CODE="$(python3 - "$VERSION_DAY" "$GITHUB_RUN_NUMBER" "$LATEST_VERSION_CODE" <<'PY'
           import sys
           day, run_number, latest = map(int, sys.argv[1:])
@@ -319,90 +341,39 @@ jobs:
         id: publish_update
         if: steps.build.outcome == 'success' && steps.prepare_apks.outcome == 'success' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.publish_update == true)
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SUPABASE_URL: https://ruerfdxpbywfyqtgzopi.supabase.co
-          SUPABASE_PUBLISHABLE_KEY: sb_publishable_gJ-hFFeg5VaKAU6dFUn_GQ_JuUFbHvK
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJIUzI1NiIsInJlZiI6InJ1ZXJmZHhwYnl3ZnlxdGd6b3BpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2MjQ3NzIsImV4cCI6MjExMTIwMDc3Mn0.fM8LrUdssCmt0LnfYfLrm-YQpx8RHhTJw_uRE7mt_Vw' }}
+          NEXO_APPWRITE_API_KEY: ${{ secrets.NEXO_APPWRITE_API_KEY }}
+          NEXO_APPWRITE_ENDPOINT: https://sgp.cloud.appwrite.io/v1
+          NEXO_APPWRITE_PROJECT_ID: 6b2763a8000a2cf88760
+          VERSION_CODE: ${{ env.NEXO_VERSION_CODE }}
+          VERSION_NAME: ${{ env.NEXO_VERSION_NAME }}
+          BUILD_SHA: ${{ github.sha }}
+          BUILD_NUMBER: ${{ github.run_number }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          RELEASE_NOTES: ${{ github.event.head_commit.message || 'NEXO Android update' }}
         shell: bash
         run: |
           set -euo pipefail
+          if [[ -z "${NEXO_APPWRITE_API_KEY:-}" ]]; then
+            if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "${{ inputs.publish_update }}" == "true" ]]; then
+              echo "::error::NEXO_APPWRITE_API_KEY is required for an explicitly requested Appwrite release."
+              exit 1
+            fi
+            echo "::warning::Appwrite release publication skipped: configure repository Actions secret NEXO_APPWRITE_API_KEY."
+            exit 0
+          fi
 
-          export VERSION_CODE="$NEXO_VERSION_CODE"
-          export VERSION_NAME="$NEXO_VERSION_NAME"
-          export RELEASE_NOTES="$(git log -1 --pretty=%s | cut -c1-300)"
+          python3 ci/publish_appwrite_release.py \
+            --apk-dir release-apks \
+            --version-code "$VERSION_CODE" \
+            --version-name "$VERSION_NAME" \
+            --build-sha "$BUILD_SHA" \
+            --build-number "$BUILD_NUMBER" \
+            --run-id "$RUN_ID" \
+            --run-attempt "$RUN_ATTEMPT" \
+            --release-notes "$RELEASE_NOTES"
 
-          python3 - <<'PY' > apk-variants.json
-          import hashlib, json, os
-          abis = ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"]
-          variants = []
-          for abi in abis:
-              path = f"release-apks/nexo-{abi}.apk"
-              size = os.path.getsize(path)
-              if size <= 0 or size > 49_000_000:
-                  raise SystemExit(f"{abi} APK exceeds safe publication size: {size}")
-              digest = hashlib.sha256(open(path, "rb").read()).hexdigest()
-              variants.append({"abi": abi, "sha256": digest, "size_bytes": size})
-          print(json.dumps(variants, separators=(",", ":")))
-          PY
-
-          export APK_VARIANTS_JSON="$(cat apk-variants.json)"
-          PREPARE_JSON="$(python3 -c 'import json,os; print(json.dumps({"action":"prepare","run_id":int(os.environ["GITHUB_RUN_ID"]),"version_code":int(os.environ["VERSION_CODE"]),"variants":json.loads(os.environ["APK_VARIANTS_JSON"])}))')"
-          PREPARE_RESPONSE="$(curl --fail --silent --show-error --retry 2 \
-            -X POST "$SUPABASE_URL/functions/v1/nexo-app-update-publisher" \
-            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
-            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
-            -H "x-github-actions-token: $GITHUB_TOKEN" \
-            -H "Content-Type: application/json" \
-            --data "$PREPARE_JSON")"
-
-          python3 - "$PREPARE_RESPONSE" <<'PY'
-          import json, subprocess, sys
-          response = json.loads(sys.argv[1])
-          variants = response.get("variants", [])
-          if len(variants) != 4:
-              raise SystemExit("Publisher did not return all four ABI upload URLs.")
-          for variant in variants:
-              abi = variant["abi"]
-              url = variant["apk_upload_url"]
-              path = f"release-apks/nexo-{abi}.apk"
-              subprocess.run([
-                  "curl", "--fail", "--silent", "--show-error", "--retry", "2",
-                  "-X", "PUT", url,
-                  "-H", "Content-Type: application/vnd.android.package-archive",
-                  "-H", "Cache-Control: max-age=31536000, immutable",
-                  "-H", "x-upsert: true",
-                  "--data-binary", f"@{path}"
-              ], check=True)
-              print(f"Uploaded {abi} APK ({variant['size_bytes']} bytes).")
-          PY
-
-          export PUBLISHED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          export PUBLISHED_VARIANTS_JSON="$(python3 -c 'import json,sys; r=json.loads(sys.argv[1]); print(json.dumps([{"abi":v["abi"],"apk_url":v["apk_public_url"],"apk_sha256":v["sha256"],"apk_size_bytes":v["size_bytes"]} for v in r["variants"]],separators=(",",":")))' "$PREPARE_RESPONSE")"
-          export PRIMARY_VARIANT_JSON="$(python3 -c 'import json,os; print(json.dumps(next(v for v in json.loads(os.environ["PUBLISHED_VARIANTS_JSON"]) if v["abi"]=="arm64-v8a")))' )"
-          export MANIFEST_JSON="$(python3 -c 'import json,os; p=json.loads(os.environ["PRIMARY_VARIANT_JSON"]); print(json.dumps({"package_name":"com.nexo.community","version_code":int(os.environ["VERSION_CODE"]),"version_name":os.environ["VERSION_NAME"],"build_number":int(os.environ["GITHUB_RUN_NUMBER"]),"build_sha":os.environ["GITHUB_SHA"],"apk_url":p["apk_url"],"apk_sha256":p["apk_sha256"],"apk_size_bytes":p["apk_size_bytes"],"apk_variants":json.loads(os.environ["PUBLISHED_VARIANTS_JSON"]),"release_notes":os.environ["RELEASE_NOTES"],"published_at":os.environ["PUBLISHED_AT"]},separators=(",",":")))' )"
-          PUBLISH_JSON="$(python3 -c 'import json,os; print(json.dumps({"action":"publish","run_id":int(os.environ["GITHUB_RUN_ID"]),"version_code":int(os.environ["VERSION_CODE"]),"variants":json.loads(os.environ["APK_VARIANTS_JSON"]),"manifest":json.loads(os.environ["MANIFEST_JSON"])}))')"
-          PUBLISH_RESPONSE="$(curl --fail --silent --show-error --retry 2 \
-            -X POST "$SUPABASE_URL/functions/v1/nexo-app-update-publisher" \
-            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
-            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
-            -H "x-github-actions-token: $GITHUB_TOKEN" \
-            -H "Content-Type: application/json" \
-            --data "$PUBLISH_JSON")"
-          MANIFEST_UPLOAD_URL="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["manifest_upload_url"])' <<< "$PUBLISH_RESPONSE")"
-
-          printf '%s' "$MANIFEST_JSON" | curl --fail --silent --show-error --retry 2 \
-            -X PUT "$MANIFEST_UPLOAD_URL" \
-            -H "Content-Type: application/json" \
-            -H "Cache-Control: max-age=60" \
-            -H "x-upsert: true" \
-            --data-binary @-
-
-          curl --fail --silent --show-error "$SUPABASE_URL/storage/v1/object/public/nexo-app-updates/latest.json?nocache=$(date +%s)" \
-            | python3 -c 'import json,sys,os; m=json.load(sys.stdin); assert m["version_code"] == int(os.environ["VERSION_CODE"]); assert len(m["apk_variants"]) == 4; print("Published update manifest version", m["version_code"], "with", len(m["apk_variants"]), "ABI APKs")'
-
-          echo "Published NEXO update $VERSION_NAME ($VERSION_CODE) with four device-specific APKs."
-
-      # APKs and manifest are published to Supabase; keep build diagnostics in Actions logs only.
+      # APKs and the public release manifest are published to Appwrite; diagnostics stay in Actions logs only.
       - name: Report build result
         if: always()
         run: |
