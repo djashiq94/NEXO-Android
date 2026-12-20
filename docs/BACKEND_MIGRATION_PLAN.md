@@ -85,7 +85,7 @@ Important limitations:
 1. [x] Add an optional Appwrite SDK client/configuration scaffold while retaining Supabase as the active backend; upgrade to Android SDK 32.0.0 for account-device APIs.
 2. [x] Add an isolated adapter for Appwrite device-based multi-account listing, switching, account removal, and sign-out, with offline mapping tests. Keep exactly one SDK Client instance.
 3. [x] Implement an Android-Keystore AES-GCM SharedPreferences facade for Appwrite's cookie/device/session store, binding each encrypted value to its preference key with AES-GCM AAD.
-4. [ ] Execute the four Android instrumented cookie-storage tests and verify cookie persistence across an app restart before authentication/UI integration.
+4. [ ] Execute the five Android instrumented cookie-storage tests, including a recreated Appwrite SDK cookie store, and verify cookie persistence across an app restart before authentication/UI integration.
 5. [ ] Migrate authentication and account switching in the isolated evaluation project after the session-storage security gate passes.
 6. [ ] Migrate profile/friend/group reads and writes, then feed and messaging.
 7. [ ] Migrate file upload/download and signed/permission-checked previews.

@@ -2,11 +2,14 @@ package com.nexo.community
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.appwrite.cookies.stores.SharedPreferencesCookieStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.net.HttpCookie
+import java.net.URI
 import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
@@ -78,6 +81,35 @@ class NexoAppwriteCookieStorageTest {
             assertEquals("second", encrypted.getString("two", null))
             encrypted.edit().clear().commit()
             assertTrue(backing.all.isEmpty())
+        }
+    }
+
+
+    @Test
+    fun appwriteSdkCookieStoreRestoresEncryptedCookiesAfterRecreation() {
+        withPreferences { backing, name, alias ->
+            val endpoint = URI("https://cloud.appwrite.io/v1")
+            val sdkStore = SharedPreferencesCookieStore(
+                securePreferences(backing, name, alias)
+            )
+            sdkStore.add(
+                endpoint,
+                HttpCookie("a_session_test", "session-secret").apply {
+                    path = "/"
+                }
+            )
+
+            val persistedValue = backing.all.values.single() as String
+            assertTrue(persistedValue.startsWith("nexo-aesgcm-v1:"))
+
+            // A new SDK cookie-store instance models a fresh Client/process restore.
+            val restoredSdkStore = SharedPreferencesCookieStore(
+                securePreferences(backing, name, alias)
+            )
+            val restoredCookie = restoredSdkStore.get(endpoint)
+                .single { it.name == "a_session_test" }
+
+            assertEquals("session-secret", restoredCookie.value)
         }
     }
 

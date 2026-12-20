@@ -30,7 +30,7 @@ For local development, add values to the untracked `local.properties` file or su
 - Decryption or KeyStore errors fail closed. There is no plaintext fallback.
 - The SDK's expected `SharedPreferencesCookieStore` contract remains intact: it can enumerate cookie values, write URI-to-cookie JSON strings, remove entries, and clear the store.
 
-Instrumented tests cover encryption at rest, legacy migration, key-binding integrity, and removal/clear behavior. These tests have been added but still require execution on an Android test runner.
+Five instrumented tests cover encryption at rest, legacy migration, key-binding integrity, removal/clear behavior, and restoration through a newly constructed Appwrite SDK cookie store. They require execution on an Android emulator before the security gate can be marked verified.
 
 ## Isolated account operations
 
@@ -55,7 +55,7 @@ The account summary intentionally excludes session secrets, device secrets, prov
 
 ## Next implementation steps
 
-1. Run the Android instrumented cookie-storage tests and verify persistence across an app restart.
+1. Run all five Android instrumented cookie-storage tests and verify persistence across an app restart.
 2. Configure an isolated Appwrite evaluation project and test account-device behavior on Android.
 3. Wire Appwrite authentication and account switching into a non-production test flow after the security/device checks pass.
 4. Add profile TablesDB schema and permission tests using two test accounts.
