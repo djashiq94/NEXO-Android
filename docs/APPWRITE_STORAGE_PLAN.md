@@ -1,6 +1,6 @@
 # NEXO Appwrite storage and release strategy
 
-**Status (20 December 2026):** The isolated Appwrite project now has a private storage bucket and a public-read release-manifest table. Supabase remains the production backend and the current Android app-update source. No APKs, media, backups, or user data have been copied or deleted.
+**Status (20 December 2026):** The isolated Appwrite project has a private Storage bucket and a public-read release-manifest table. The Appwrite publisher, GitHub Actions publication step, Codespaces publisher integration and Appwrite-first Android update lookup are now committed to `main`. The release CI job did not start its first step on its initial run, so source tests and Kotlin compilation are not yet verified. The Appwrite API key has not been configured in GitHub secrets. No APKs, media, backups, or user data have been copied or deleted; Supabase remains the production backend.
 
 ## Architecture decision
 
@@ -50,13 +50,27 @@ The release publisher must:
 8. Only after successful manifest read-back, delete all older release APK objects. Keep the current four ABI variants.
 9. If any step fails, do not delete the previous release and do not publish a partial manifest.
 
-The Android updater must fetch the public manifest row, select the device ABI, download from the Appwrite bucket, and retain the existing package-name, version-code, SHA-256 and signing-certificate checks. Do not build or publish an APK merely to test the pipeline.
+The Android updater now fetches the public Appwrite manifest row first, selects the device ABI, downloads from the Appwrite bucket, and retains the package-name, version-code, SHA-256 and signing-certificate checks. A temporary read-only Supabase manifest fallback remains so already-installed builds can bridge to the first Appwrite release. Do not remove the fallback until Appwrite publication and a real in-app update have passed acceptance testing. Do not build or publish an APK merely to test the pipeline.
 
-## Required GitHub Actions configuration
+## Required GitHub and Codespaces configuration
 
-Create a repository Actions secret named `NEXO_APPWRITE_API_KEY` after creating a narrowly scoped Appwrite API key. Required scopes for the release publisher are `files.read`, `files.write`, `rows.read`, and `rows.write`. The key must be used only by GitHub Actions, never embedded in the APK, Android source, or public repository.
+Create a narrowly scoped Appwrite API key in the isolated NEXO Appwrite project. The release publisher requires only:
 
-The Appwrite Console/GitHub secret configuration is a one-time owner action because the connected GitHub integration cannot write repository secrets. Never paste the API key into a source file, issue, commit, build log, or Android configuration.
+- `files.read`
+- `files.write`
+- `rows.read`
+- `rows.write`
+
+Store the key in both locations, restricted to `djashiq94/NEXO-Android` where applicable:
+
+- GitHub Actions repository secret: `NEXO_APPWRITE_API_KEY`.
+- GitHub Codespaces user secret: `NEXO_APPWRITE_API_KEY`.
+
+The Actions workflow uses the repository secret. The manual Codespaces build script uses the Codespaces user secret. These are separate GitHub secret scopes and both must be configured if both build paths are to publish.
+
+The Appwrite API key is never placed in Android BuildConfig, the APK, source, manifest, shell command arguments, logs, or checked-in files. It is read by the Python release publisher from its process environment. Never paste the key into ChatGPT or GitHub source files.
+
+The GitHub integration connected to this session cannot create repository or Codespaces secrets. This is a one-time owner setup in GitHub Settings.
 
 ## Free-plan capacity and migration boundaries
 
@@ -66,15 +80,30 @@ The four ABI APK variants from the current build are each designed to fit below 
 
 Supabase Free currently includes 1 GB Storage. The existing over-quota state is not fixed by simply copying the historical archive to Appwrite: that archive can exceed Appwrite's entire 2 GB allowance. Keep the Supabase source intact while designing a safe inventory and cleanup. Do not delete existing Supabase objects until their ownership, references, recovery requirements, and replacement URLs have been verified.
 
-## Next implementation sequence
+## Current implementation and remaining acceptance work
 
-1. Add a GitHub Actions release publisher using the Appwrite API key secret, plus an explicit manual publish gate.
-2. Change the Android update checker to read `nexo_releases/latest` and trust only Appwrite release URLs.
-3. Change the Codespaces build script to publish to Appwrite instead of the Supabase update publisher; preserve the existing signing-key and version-code safeguards.
-4. Test upload, metadata read-back, manifest read-back, ABI selection, download checksum, signing-certificate match, and old-release cleanup in the isolated project.
-5. Only then switch future APK releases to Appwrite. Do not change production Supabase storage references in the same release.
-6. Separately inventory the existing Supabase media buckets and plan a media migration gateway. Preserve private access semantics and update each row's storage reference atomically only after its file has been verified in Appwrite.
-7. Add a separate scheduled encrypted database backup workflow and restore drill. Backups must not share release cleanup rules.
+### Source integration committed to main
+
+- `ci/publish_appwrite_release.py` uploads the four supported ABI variants in Appwrite Storage chunks, validates size and SHA-256 locally, verifies uploaded file metadata and public per-file reads, writes the `latest` TablesDB row, reads it back publicly, and only then deletes older NEXO APK release objects.
+- `.github/workflows/android-debug.yml` calls the publisher only after the Android build, signature checks and four-ABI preparation pass. A normal push without the Appwrite secret skips publication; a manually requested publish fails clearly when the secret is missing.
+- `ci/build-apk-codespaces.sh` now calls the same publisher instead of the Supabase update publisher. It reads the Appwrite and legacy Supabase version codes to keep the next release monotonic.
+- `AppUpdateRepository.kt` reads Appwrite first, validates the release URL, and downloads with project header, byte-count, SHA-256, package, version and signing-certificate checks. It retains a temporary legacy Supabase manifest fallback for installed versions.
+- `ci/test_publish_appwrite_release.py` and `.github/workflows/appwrite-release-checks.yml` add offline publisher checks without requiring an APK build or Appwrite API key.
+
+### Still required before Appwrite becomes the active update channel
+
+1. Configure `NEXO_APPWRITE_API_KEY` in GitHub Actions repository secrets and Codespaces user secrets with the four scopes above.
+2. Obtain a successful run of `Appwrite release publisher checks`. The first run (workflow run `50596623128`) failed before any job steps started; this is a runner-startup failure, not a passing or failing source-test result.
+3. Build and publish a controlled first release from the existing shared signing certificate. Verify all four Appwrite objects, public manifest read-back, and deletion of stale release objects in the isolated project.
+4. Install the update on a test Android device through NEXO's in-app updater. Verify the installed app data is preserved and Android accepts the package and signature. Keep the Supabase fallback until this passes.
+5. Only after that acceptance test, treat Appwrite as the primary release destination. Continue to keep Supabase production authentication, database, functions and user-media references unchanged.
+
+### Next storage migration stages
+
+6. Inventory existing Supabase media objects and database references without deleting or rewriting them.
+7. Build an authenticated Appwrite media gateway that validates Supabase JWTs and enforces ownership, conversation membership, group membership, block state and privacy before issuing upload/download access.
+8. Migrate one media category at a time, first with test objects, then new uploads; update existing file references only after object checksums and access behavior match.
+9. Build a separate scheduled encrypted backup flow for Supabase data and selected Storage objects, then perform a restore drill. Backup retention must never share the APK cleanup policy.
 
 ## References
 
