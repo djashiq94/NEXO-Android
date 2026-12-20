@@ -54,3 +54,22 @@ internal suspend fun <T> loadNexoConversationPageAlongsideSettings(
         }
     }
 }
+
+
+/**
+ * Publishes a current message page and unlocks the chat before starting
+ * independent metadata work. Every asynchronous metadata result remains under
+ * the caller's structured coroutine scope and request-generation checks.
+ */
+internal suspend fun runNexoConversationMetadataAfterPageReady(
+    isCurrentRequest: () -> Boolean,
+    publishPage: () -> Unit,
+    onPageReady: () -> Unit,
+    metadataLoads: List<suspend () -> Unit>
+) {
+    if (!isCurrentRequest()) return
+    publishPage()
+    if (!isCurrentRequest()) return
+    onPageReady()
+    runNexoConversationMetadataConcurrently(metadataLoads)
+}

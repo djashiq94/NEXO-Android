@@ -681,3 +681,11 @@ The state-holder/test commits triggered Android Build #2102 / run `49983841723` 
 
 
 - Android Build #2114 / run `50023692766` (job `154203347438`) followed the message-page column projection in commit `89be4f889afdc7f379c79a8af07a2223fae016b3`. The run completed as a failure and its independent job-step query returned an empty array. No checkout, Gradle task, Kotlin compilation, JVM test, APK assembly or publication ran. Treat this as a runner startup failure, not a source/test verdict. The projection and descriptor regression test remain source-reviewed only.
+
+
+## 20 December 2026 — Messenger page-first metadata loading
+
+- The initial message page is now published and chat loading controls are unlocked immediately after the message query returns. Attachments and reactions then load in parallel with the bulk mark-read operation and (for FULL refreshes with messages) starred/pinned collections.
+- Receipt reads remain sequenced after the mark-read RPC, preserving delivered/read receipt semantics and disappearing-message behavior. Every asynchronous result still checks the current conversation generation; reaction updates also retain per-message guards. Stale page callbacks are rejected before publishing and before unlocking the chat.
+- Added JVM tests verifying the chat becomes usable while metadata tasks remain pending and stale pages neither publish nor start metadata reads.
+- Source-only change. Codespaces is unavailable under the owner's reported usage limit, so Gradle compilation and test execution remain pending. No APK was built/published and no production Supabase object or data was changed.
