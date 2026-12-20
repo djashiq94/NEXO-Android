@@ -1,6 +1,6 @@
 # NEXO Appwrite storage and release strategy
 
-**Status (20 December 2026):** The isolated Appwrite project has a private Storage bucket and a public-read release-manifest table. The Appwrite publisher, GitHub Actions publication step, Codespaces publisher integration and Appwrite-first Android update lookup are now committed to `main`. The release CI job did not start its first step on its initial run, so source tests and Kotlin compilation are not yet verified. The Appwrite API key has not been configured in GitHub secrets. No APKs, media, backups, or user data have been copied or deleted; Supabase remains the production backend.
+**Status (20 December 2026):** The isolated Appwrite project has a private Storage bucket and a public-read release-manifest table. The Appwrite publisher, GitHub Actions publication step, Codespaces publisher integration, Appwrite-first Android update lookup, and a Codemagic single-APK cloud workflow are committed to `main`. The Codemagic workflow has not yet been run; the earlier GitHub-hosted release CI job failed before its first step, so current source tests and Kotlin compilation remain unverified. The Appwrite API key has not been configured. No APKs, media, backups, or user data have been copied or deleted; Supabase remains the production backend.
 
 ## Architecture decision
 
@@ -52,7 +52,7 @@ The release publisher must:
 
 The Android updater fetches the public Appwrite manifest row first and uses the single arm64-v8a APK for the Motorola Edge 50, while retaining package-name, version-code, SHA-256 and signing-certificate checks. A temporary read-only Supabase manifest fallback remains so already-installed builds can bridge to the first Appwrite release. Do not remove the fallback until Appwrite publication and a real in-app update have passed acceptance testing. Do not build or publish an APK merely to test the pipeline.
 
-## Required GitHub and Codespaces configuration
+## Required GitHub, Codespaces and Codemagic configuration
 
 Create a narrowly scoped Appwrite API key in the isolated NEXO Appwrite project. The release publisher requires only:
 
@@ -61,16 +61,34 @@ Create a narrowly scoped Appwrite API key in the isolated NEXO Appwrite project.
 - `rows.read`
 - `rows.write`
 
-Store the key in both locations, restricted to `djashiq94/NEXO-Android` where applicable:
+Store the key only in the build services you intend to use, restricted to this repository where supported:
 
 - GitHub Actions repository secret: `NEXO_APPWRITE_API_KEY`.
-- GitHub Codespaces user secret: `NEXO_APPWRITE_API_KEY`.
+- Codemagic application-level secret in the `nexo-secrets` variable group: `NEXO_APPWRITE_API_KEY` (optional; without it, Codemagic builds and retains the APK artifact but does not publish it).
+- GitHub Codespaces user secret: `NEXO_APPWRITE_API_KEY` (optional legacy build path).
 
-The Actions workflow uses the repository secret. The manual Codespaces build script uses the Codespaces user secret. These are separate GitHub secret scopes and both must be configured if both build paths are to publish.
+The GitHub Actions workflow, Codemagic workflow, and Codespaces script read their own respective secret scopes. Configure each service separately; secrets are not automatically shared between GitHub and Codemagic.
 
 The Appwrite API key is never placed in Android BuildConfig, the APK, source, manifest, shell command arguments, logs, or checked-in files. It is read by the Python release publisher from its process environment. Never paste the key into ChatGPT or GitHub source files.
 
-The GitHub integration connected to this session cannot create repository or Codespaces secrets. This is a one-time owner setup in GitHub Settings.
+The connected GitHub integration cannot create repository or Codespaces secrets. Configure GitHub secrets in repository Settings. Configure Codemagic variables in the app's Environment variables settings, using the `nexo-secrets` group and marking both values Secret. Never paste either value into chat or commit it to source.
+
+
+
+### Codemagic cloud build
+
+The root-level `codemagic.yaml` defines one `main`-branch workflow. It uses a Codemagic macOS M2 builder with Java 17, installs Android API 37/build tools, runs the repository's offline migration/security and Appwrite-publisher checks, runs Android JVM unit tests, builds the arm64 split, and verifies the APK signing certificate before exporting one artifact:
+
+`release-apks/nexo-motorola-edge-50-arm64.apk`
+
+In Codemagic, connect `djashiq94/NEXO-Android`, select the `main` branch, and scan for the root `codemagic.yaml`. Create an application-level environment variable group named `nexo-secrets` containing:
+
+- `NEXO_DEBUG_KEYSTORE_BASE64` — required Secret containing the exact existing NEXO debug keystore, base64 encoded.
+- `NEXO_APPWRITE_API_KEY` — optional Secret with only `files.read`, `files.write`, `rows.read`, and `rows.write` scopes. Add it only when ready to enable automatic Appwrite release publishing.
+
+**Signing-key safety:** do not generate a replacement keystore. Android will reject an update if its signing certificate differs from the installed NEXO app. GitHub does not reveal the value of an existing Actions secret, so it cannot be copied out of GitHub's secret settings; the exact original keystore file or its securely held base64 value is needed to configure Codemagic. If that original key is unavailable, keep the current installed app and do not publish a replacement-signed APK.
+
+The Codemagic workflow publishes only from `main`, only after the single APK passes size and certificate checks, and only when `NEXO_APPWRITE_API_KEY` is configured. Without that optional key, the build produces an artifact and skips Appwrite changes. The workflow does not modify Supabase production data.
 
 ## Free-plan capacity and migration boundaries
 
@@ -86,15 +104,16 @@ Supabase Free currently includes 1 GB Storage. The existing over-quota state is 
 
 - `ci/publish_appwrite_release.py` uploads the single Motorola Edge 50 arm64-v8a APK in Appwrite Storage chunks, validates size and SHA-256 locally, verifies uploaded file metadata and public per-file reads, writes the `latest` TablesDB row, reads it back publicly, and only then deletes older NEXO APK release objects.
 - `.github/workflows/android-debug.yml` calls the publisher only after the Android build, signature checks and single-APK preparation pass. A normal push without the Appwrite secret skips publication; a manually requested publish fails clearly when the secret is missing.
+- `codemagic.yaml` provides an alternate cloud build path for the same single arm64-v8a APK, with the same signing-certificate check and optional Appwrite publisher. It is committed but has not yet been executed.
 - `ci/build-apk-codespaces.sh` now calls the same publisher instead of the Supabase update publisher. It reads the Appwrite and legacy Supabase version codes to keep the next release monotonic.
 - `AppUpdateRepository.kt` reads Appwrite first, validates the release URL, and downloads with project header, byte-count, SHA-256, package, version and signing-certificate checks. It retains a temporary legacy Supabase manifest fallback for installed versions.
 - `ci/test_publish_appwrite_release.py` and `.github/workflows/appwrite-release-checks.yml` add offline publisher checks without requiring an APK build or Appwrite API key.
 
 ### Still required before Appwrite becomes the active update channel
 
-1. Configure `NEXO_APPWRITE_API_KEY` in GitHub Actions repository secrets and Codespaces user secrets with the four scopes above.
-2. Obtain a successful run of `Appwrite release publisher checks`. Recent runs `50596623128` (both attempts), `50596987901`, and the latest `50597070667` all failed before any job steps started (the job step lists were empty); an intermediate run was cancelled when a newer commit arrived. These are runner-startup failures, not passing or failing source-test results. The Kotlin updater changes remain source-only and have not been compiled.
-3. Build and publish a controlled first release from the existing shared signing certificate. Verify all four Appwrite objects, public manifest read-back, and deletion of stale release objects in the isolated project.
+1. Configure the existing `NEXO_DEBUG_KEYSTORE_BASE64` in Codemagic's `nexo-secrets` group. Add `NEXO_APPWRITE_API_KEY` to Codemagic and/or GitHub Actions only when ready to publish; use the four scopes above. Codespaces secrets are optional if that build path is no longer used.
+2. Run the Codemagic workflow and obtain a successful result for offline checks, Android JVM tests, Kotlin compilation, the single arm64 APK, and the signing-certificate comparison. The earlier GitHub-hosted release CI job failed before its first step, so it did not provide a source-test result. The Kotlin updater changes remain uncompiled until a real builder run succeeds.
+3. When explicitly ready for a first release, publish one APK from the existing shared signing certificate. Verify the single Appwrite object, public manifest read-back, and safe cleanup of stale NEXO APK objects in the isolated project.
 4. Install the update on a test Android device through NEXO's in-app updater. Verify the installed app data is preserved and Android accepts the package and signature. Keep the Supabase fallback until this passes.
 5. Only after that acceptance test, treat Appwrite as the primary release destination. Continue to keep Supabase production authentication, database, functions and user-media references unchanged.
 
