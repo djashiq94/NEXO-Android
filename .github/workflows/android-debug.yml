@@ -312,7 +312,7 @@ jobs:
 
           exit "$BUILD_STATUS"
 
-      - name: Prepare ABI-specific release APKs
+      - name: Prepare single Motorola Edge 50 APK
         id: prepare_apks
         if: steps.build.outcome == 'success'
         shell: bash
@@ -322,20 +322,15 @@ jobs:
           RELEASE_DIR="release-apks"
           mkdir -p "$RELEASE_DIR"
 
-          test -s "$OUTPUT_DIR/app-universal-debug.apk"
-          cp "$OUTPUT_DIR/app-universal-debug.apk" "$OUTPUT_DIR/app-debug.apk"
-
-          for ABI in arm64-v8a armeabi-v7a x86 x86_64; do
-            SOURCE="$OUTPUT_DIR/app-${ABI}-debug.apk"
-            test -s "$SOURCE"
-            cp "$SOURCE" "$RELEASE_DIR/nexo-${ABI}.apk"
-            SIZE="$(stat -c%s "$RELEASE_DIR/nexo-${ABI}.apk")"
-            if [ "$SIZE" -gt 49000000 ]; then
-              echo "The ${ABI} APK is ${SIZE} bytes; it exceeds the 49,000,000-byte safe upload ceiling."
-              exit 1
-            fi
-            echo "Prepared ${ABI} APK: ${SIZE} bytes"
-          done
+          SOURCE="$OUTPUT_DIR/app-arm64-v8a-debug.apk"
+          test -s "$SOURCE"
+          cp "$SOURCE" "$RELEASE_DIR/nexo-motorola-edge-50-arm64.apk"
+          SIZE="$(stat -c%s "$RELEASE_DIR/nexo-motorola-edge-50-arm64.apk")"
+          if [ "$SIZE" -gt 49000000 ]; then
+            echo "The Motorola Edge 50 APK is ${SIZE} bytes; it exceeds the 49,000,000-byte safe upload ceiling."
+            exit 1
+          fi
+          echo "Prepared one Motorola Edge 50 arm64 APK: ${SIZE} bytes"
 
       - name: Publish APK for in-app updates
         id: publish_update
@@ -381,7 +376,7 @@ jobs:
             exit 1
           fi
           if [ "${{ steps.prepare_apks.outcome }}" != "success" ]; then
-            echo "APK compilation succeeded, but ABI-specific release APKs could not be prepared."
+            echo "APK compilation succeeded, but the Motorola Edge 50 APK could not be prepared."
             exit 1
           fi
           if [ "$GITHUB_REF" = "refs/heads/main" ] && [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "${{ inputs.publish_update }}" != "true" ]; then
