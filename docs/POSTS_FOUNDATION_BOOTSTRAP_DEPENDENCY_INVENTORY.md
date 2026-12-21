@@ -88,3 +88,17 @@ The foundation and first comments-reader consumer also rely on `public.profiles`
 Therefore the bootstrap design must not assume these relations are created by the 112 replay files before the first consumer. Before implementing it, trace their actual origin from the migration inventory and earlier project schema history. If their base DDL predates the 112-row ledger snapshot, they are part of the separately documented pre-history baseline contract and must be represented only with minimal synthetic local schema in the disposable replay. Include the exact columns needed by the foundation feed and all earlier migrations, not only the columns listed in this posts-specific matrix. This also means the pre-history baseline is potentially broader than the three posts tables plus RPCs.
 
 Do not treat a narrow `legacy_feed_privacy_fixture.sql` as evidence of the true production baseline: it is a synthetic, purpose-built fixture and already creates simplified profiles/friendships/follows/posts tables.
+
+
+## 21 December 2026 — Baseline provenance gate (expanded)
+
+A further repository-structure review strengthens the unresolved-baseline finding:
+
+- The tracked `supabase/` root contains only `functions/`, `migrations/`, and `tests/`; it has no tracked `seed.sql`, `config.toml`, or separate schema-baseline directory.
+- The migration plan explicitly records that the tracked repository lacks the original base DDL for profiles and related tables (see `docs/BACKEND_MIGRATION_PLAN.md`, Phase 2, item 3).
+- The focused legacy-feed fixture creates a deliberately minimal synthetic `profiles`, `friendships`, and `user_follows` schema. It is an isolated acceptance fixture, not recovered source DDL and not a complete bootstrap for all 112 migrations.
+- The first mapped posts-comments reader (10:26) already references `profiles`, `friendships`, and `user_follows`; the held posts foundation source is not a replacement for those baseline objects. The later 16:06 media migration additionally requires Storage schema/functions and storage objects.
+
+**Engineering gate:** stop before implementing any full-replay bootstrap. The missing base-schema provenance is a blocker, not permission to invent an approximate production baseline. The next safe route is to recover an authoritative schema-only baseline artifact from an approved source or create a carefully labeled synthetic baseline with an explicit, finite scope that cannot be represented as a replay of the full production history. If no authoritative artifact is available, limit the runner to the already isolated focused acceptance suites and report full replay as blocked.
+
+Do not query, export, or mutate production as part of this autonomous task. Any future read-only production catalog recovery must be explicitly scoped and approved separately; no production rows or secrets are needed.
