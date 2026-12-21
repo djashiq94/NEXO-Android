@@ -1,3 +1,12 @@
+## 21 December 2026 — Migration-history audit checkpoint
+
+- Rechecked current `main`, the migration reconciliation CSV, the original `posts_foundation` introduction commit and its SQL source. Current inventory is **115 tracked migration files / 115 CSV rows / 112 live-mapped identities / 3 deliberately held tracked-only candidates**. All 115 filename prefixes are unique; the 112 mapped files reproduce the reconciled live order.
+- The three held candidates are posts foundation, friend/group push, and legacy-feed privacy hardening. None is applied by virtue of being tracked. Older 114-file / two-candidate figures elsewhere in historical audit sections are dated snapshots and are superseded by the current count.
+- The posts-foundation source was introduced by commit `a5b0127273f1788e76589a774f78f5454b913650`; no repository deployment workflow/artifact proving execution was found. Its 12:00 timestamp is a plausible sequence slot, not deployment proof. Do not replay, renumber, mark applied, or fabricate a baseline. Full fresh replay remains blocked.
+- No production database operation, migration replay, APK build or release was performed. Runtime validation remains blocked by unavailable Codespaces quota and hosted runner allocation failures.
+
+---
+
 
 ## 21 December 2026 — Native endpoint URL regression CI
 
