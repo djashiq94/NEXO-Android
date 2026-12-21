@@ -4624,8 +4624,8 @@ No `migration repair`, `db push`, replay, production DDL, data write, grant chan
 - Static source checks and this local PostgreSQL runtime test do not replace real two-account/device FCM delivery acceptance.
 
 ### Migration source comparison gate
-- The latest recorded fresh read-only production migration fetch retrieved all 112 applied SQL records and all 112 mapped local sources. The checked-in comparator returned 98 token matches, 14 token mismatches, zero transaction-directive mismatches and zero missing local/fetched files.
-- The 14 mismatches remain unresolved. Inspect each first-token difference in the preserved Codespaces evidence before changing comparator normalization. The earlier manual 112/112 comparison is separate historical evidence and does not supersede this failed checked-in comparator result.
+- The 15 Dec audit history contains an earlier 98-match/14-mismatch result, but the later same-day comparator correction and rerun superseded it: **112/112 token matches**, 112 duplicate terminal semicolons normalized, zero directive mismatches. The authoritative correction is recorded in `docs/MIGRATION_SOURCE_DRIFT_AUDIT.md`.
+- Separately, the 10 Dec read-only migration-list audit confirmed 112/112 live version/name mappings and exact filename order. The unresolved migration work is not token drift or order: it is the tracked-only `posts_foundation` provenance and the pending friend/group push deployment gate. No migration was replayed or applied.
 - No production migration, schema, function, trigger, ACL, queue, user data, Storage object or Auth setting was changed.
 
 ### Next work order
@@ -4635,3 +4635,14 @@ No `migration repair`, `db push`, replay, production DDL, data write, grant chan
 4. Continue Milestone 0 verification: current-main JVM/Compose, disposable non-production social/two-account tests, real-device FCM/video/call checks and Crashlytics dashboard confirmation. Do not mark Milestone 0 accepted until its required gates pass.
 
 **Status:** source review and documentation reconciliation only. No tests were executed in this connected session; no production write, APK build, signing operation or release publication occurred.
+
+
+## 21 December 2026 — Migration status correction and legacy feed privacy remediation target
+
+- Reconciled the execution log against the full later entries in `docs/MIGRATION_SOURCE_DRIFT_AUDIT.md`. The 15 Dec 98/14 comparator output was superseded by a later same-day corrected comparator run: **112/112 token matches**, 112 CLI duplicate terminal semicolons normalized, zero directive mismatches. The earlier failure remains historical evidence only.
+- The separate 10 Dec read-only live migration-list reconciliation confirms 112/112 version/name mappings, exact canonical filenames and exact filename order. Do not continue treating the 14-token result as an open gate.
+- Confirmed the next security source target: the authenticated legacy `public.nexo_posts_get_feed(integer,integer)` RPC is retained from the tracked-only `posts_foundation` source. Its original query does not call `nexo_posts_can_view_post`, so it bypasses the later shared post-audience, mutual-block, profile-lock and recursive-share checks. Existing `supabase/tests/social_messaging_integration_test.ts` already contains profile-lock and block assertions against this deprecated offset RPC.
+- The current feed UI uses the cursor feed; the legacy RPC remains callable by authenticated clients. Prepare a forward-only replacement preserving its exact 11-column return contract and pagination behavior, using the shared visibility helper and existing profile-discovery privacy fields. Keep the candidate migration unapplied until a disposable non-production replay and two-account test pass; the posts-foundation provenance blocker remains.
+- The source audit also confirmed the live ledger maximum version is `20261206035038`; a new candidate migration must use a timestamp after that version, not reuse or rename either tracked-only source.
+- Production remains read-only. No test was executed in this connected session, no migration was applied, and no APK was built.
+
