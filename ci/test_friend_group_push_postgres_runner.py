@@ -79,6 +79,14 @@ class FriendGroupPostgresRunnerGuardTests(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     validate_database_url(VALID_LOCAL_URL + suffix)
 
+    def test_malformed_authority_is_rejected_without_traceback(self) -> None:
+        for value in (
+            "postgresql://postgres:postgres@[::1/nexo_friend_group_test",
+            "postgresql://postgres:postgres@127.0.0.1:invalid/nexo_friend_group_test",
+        ):
+            with self.subTest(value=value), self.assertRaises(SystemExit):
+                validate_database_url(value)
+
 
 class NativeRunnerFeatureFlagTests(unittest.TestCase):
     def test_native_stack_uses_the_documented_experimental_flag(self) -> None:
