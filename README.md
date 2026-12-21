@@ -2603,3 +2603,10 @@ Android Build #2014 / run `48278773519` for this commit failed before its first 
 - Extracted the combined disposable runner's CLI-returned database URL validation into `ci/validate_native_stack_database_url.py`. It now validates the parsed hostname, port, username, exact `/postgres` admin database path, query and fragment before any test database creation; malformed URL authorities and ports fail closed.
 - Added direct regression coverage in `ci/test_validate_native_stack_database_url.py` and wired it into the combined native runner. The static lifecycle guard now checks that strict validation precedes database creation.
 - **Verification boundary:** source changes only in this session; these tests and the PostgreSQL integration have not yet been executed. Continue to use the non-root Codespaces command sequence in the execution plan. No production database access or APK build occurred.
+
+
+## 21 December 2026 — Legacy-feed profile-photo visibility regression coverage
+
+- Expanded the disposable legacy-feed SQL assertions to cover both sides of profile-photo privacy: friends-only photos remain hidden from non-friends, while an accepted friend, a non-friend viewing a public profile, and the profile owner each receive the photo.
+- Extended the Python source guard so all positive and negative profile-photo assertions must remain in the runtime fixture.
+- This is test-source coverage only. No PostgreSQL execution is claimed; the disposable database suite remains pending because hosted runners have failed before job steps and Codespaces monthly usage is unavailable. No production database or APK was touched.
