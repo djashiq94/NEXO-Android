@@ -242,3 +242,16 @@ The audit is still a conservative lexical comparison, not a PostgreSQL parser, s
 - Added the candidate as a third tracked-only row in the reconciliation CSV and filename-alignment plan. The applied ledger remains 112 rows; this candidate has no live version/name mapping and must not be counted as applied.
 - Added the test to the offline publisher-check workflow and Codespaces verification script. Backend migration/test changes are now excluded from the Android APK push workflow so they do not automatically request an APK build.
 - **Gate:** static source checks only. No PostgreSQL parse, full replay, two-account execution, production migration, APK build or publication occurred. Keep this migration unapplied until a disposable non-production baseline and two-account acceptance pass. The posts-foundation provenance blocker remains unresolved.
+
+
+## 21 December 2026 — Current tracked-only inventory reconciliation
+
+A later repository inventory supersedes the earlier 114-file / two-tracked-only snapshots in this document:
+
+- Current `main` contains **115 SQL migration sources** and **115 reconciliation CSV rows**.
+- **112** sources map one-to-one to the 112 live migration identities; **3** remain deliberately tracked-only: `20261201120000_posts_foundation.sql`, `20261207090000_nexo_friend_request_group_invitation_push.sql`, and `20261221100000_nexo_legacy_feed_privacy_hardening.sql`.
+- All **115** tracked filename prefixes are unique. The 112 mapped filenames reproduce the reconciled live migration order; the three held candidates are excluded from that applied-order calculation.
+- The third candidate is a forward-only compatibility/privacy fix. Its presence in Git does not mean it is applied. The two original tracked-only sources also remain absent from the ledger.
+- The posts-foundation provenance finding is unchanged: its introduction commit and plausible 12:00 sequence slot are known, but no authoritative deployment event or ledger statement proves it ran. Keep it held; do not replay, renumber, mark applied, or invent a baseline.
+
+Earlier 114/2 and 113/2 counts above are retained as dated audit snapshots, not current inventory. No production migration or database operation was performed by this reconciliation.
