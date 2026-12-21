@@ -4655,3 +4655,10 @@ No `migration repair`, `db push`, replay, production DDL, data write, grant chan
 - Wired the source test into the Codespaces build checks and the offline Appwrite publisher-check workflow. Added the migration/test paths to that workflow. Updated the Android workflow's push path exclusions so SQL migration and test-only changes do not automatically trigger an APK build.
 - The initial migration commit triggered the existing Android and friend/group PostgreSQL workflows; both failed before any step was created. The Android job had `steps=null`, so no Gradle, JVM, APK assembly, signing or publication step ran. No APK was produced.
 - **Gate:** source-level only. No production database change, migration replay, two-account integration run, APK build or publication occurred. Keep the candidate unapplied until a disposable baseline and the existing two-account legacy-feed assertions pass.
+
+## 21 December 2026 — Final roadmap reconciliation
+
+- Reconciled README Sprint 0.2/0.3 status with the authoritative migration audit: the earlier 98/14 token-comparison output is historical and superseded by the corrected 112/112 result; the 112 live filename/version mappings and order are complete.
+- Current tracked migration inventory is 115 SQL files and 115 reconciliation rows: 112 live-mapped sources and three deliberately held candidates. All 115 timestamp prefixes are unique.
+- Marked the legacy-feed forward source preparation complete while keeping its migration unapplied and its PostgreSQL/two-account acceptance gates open. Updated the two-account checklist and tracked-only provenance report.
+- Latest README roadmap reconciliation commit: `ccf72b4a020af5b79938af2f6e65f5bf4f3ee628`; subsequent checkpoint correction: `0a03faf7b081389937da0bdb6ee72ad2433d62d9`. No production changes or APK operations occurred.
