@@ -175,3 +175,18 @@ Repository-structure review confirms `supabase/` currently contains only `functi
 ## 21 December 2026 — Baseline artifact cross-check
 
 The existing friend/group and legacy-feed SQL fixtures are intentionally narrow and are not production schema snapshots. The Appwrite profile JSON is also non-authoritative: its own source note says it was derived from Android models, the minimal push fixture, and repository audit notes; it models only the initial three-table profile slice. The database-access review is a catalog/security summary, not complete base DDL. None can be used as a faithful pre-history baseline. Do not derive full replay bootstrap SQL from these artifacts. An approved schema-only export or a clearly scoped synthetic baseline is still required; production export/access was not initiated.
+
+
+## 21 December 2026 — Repository backup/snapshot availability check
+
+A read-only GitHub repository inventory was performed against `main`:
+
+- Recursive Git tree contained 481 entries and was not truncated.
+- No tracked backup, database dump, schema snapshot, seed, or baseline SQL artifact was found. The only schema-named JSON files are the Appwrite target-provider profile/storage design snapshots; neither is a PostgreSQL source export.
+- GitHub Actions artifact listing returned zero artifacts.
+- GitHub Releases listing returned an empty collection.
+- Repository-wide source search found no `pg_dump` implementation or checked-in database backup workflow.
+
+This establishes only that no recoverable baseline is currently discoverable in the repository's tracked tree, current Actions artifacts, or Releases. It does **not** prove that no backup exists in an external backup provider, local secure archive, or Supabase-managed backup facility. No external storage was enumerated, no database export was requested, and no production database was accessed.
+
+**Next gate:** obtain an already-existing schema-only artifact from an approved non-production/backup source through its owner, or explicitly scope synthetic validation. Do not create a fresh production export as an autonomous step.
