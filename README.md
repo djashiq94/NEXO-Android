@@ -17,7 +17,7 @@ The active engineering milestone is isolated, non-production database validation
 
 ### Validation execution status — 21 December 2026
 
-The isolated PostgreSQL workflow is committed, but hosted execution is currently blocked before runner allocation. Runs `50730159459`, `50730296884`, and `50730331833` all completed as failures with `steps=null`; no checkout, PostgreSQL service, Python guard, SQL migration, or assertion executed. The assistant's available container also has no `psql`, PostgreSQL server tools, Supabase CLI, Docker, or Podman, and it is not attached to the owner's Codespace. Therefore the new PostgreSQL harness remains unexecuted pending a usable Codespaces or hosted runner. Do not interpret these failures as test failures or successful validation.
+The isolated PostgreSQL workflow is committed, but hosted execution is currently blocked before runner allocation. A source-only catalog-contract gate was added to the legacy-feed assertions: it checks deployed function volatility, SECURITY DEFINER/search_path, default arguments, and the exact eleven output names/types. It is not runtime-verified. Runs `50730159459`, `50730296884`, and `50730331833` all completed as failures with `steps=null`; no checkout, PostgreSQL service, Python guard, SQL migration, or assertion executed. The assistant's available container also has no `psql`, PostgreSQL server tools, Supabase CLI, Docker, or Podman, and it is not attached to the owner's Codespace. Therefore the new PostgreSQL harness remains unexecuted pending a usable Codespaces or hosted runner. Do not interpret these failures as test failures or successful validation.
 
 ## 12 December 2026 — Friend/group guards and migration order rechecked
 
