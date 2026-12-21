@@ -13,6 +13,10 @@
 - The friend/group push candidate has an owner-reported 13 December isolated PostgreSQL run with 12 assertion groups passing. A later repeated-accepted-status regression was added and needs a fresh runtime rerun.
 - The legacy-feed privacy candidate has 11/11 source-contract checks reported passing in a temporary fixture. PostgreSQL runtime and two-account acceptance remain pending.
 
+## Latest source hardening — 21 December 2026
+
+The friend/group disposable PostgreSQL runner now converts malformed URL parsing errors into an explicit fail-closed stop before connection attempts. Regression cases cover malformed bracketed IPv6 authorities and non-numeric ports. This source guard remains unexecuted until a hosted or Codespaces test runner is available.
+
 ## Execution sequence
 
 1. Build isolated test coverage for held candidates. Keep narrow synthetic fixtures separate from a full historical migration replay. The legacy-feed fixture derives shared audience/block and profile-lock helper definitions from tracked migration sources, applies the candidate migration to a loopback-only database, and tests privacy and compatibility behavior.
