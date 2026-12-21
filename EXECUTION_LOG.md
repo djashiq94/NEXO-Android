@@ -1,3 +1,10 @@
+## 21 December 2026 — Native endpoint regression test wiring
+
+- Follow-up review found that the endpoint URL validator regression test was present in the combined Codespaces runner and in the workflow path filter, but absent from the workflow's actual test steps. This meant a push could trigger CI without executing those six cases.
+- Added a dedicated Actions step to run `python3 ci/test_validate_native_stack_database_url.py` and strengthened `ci/test_isolated_database_native_runner.py` to assert the test command remains present in the combined runner.
+- The workflow uses a PostgreSQL service on port 5432 for the two focused suites; their separate URL guards explicitly allow 5432. The new native-stack-only validator is not used against that service and keeps its stricter native-port contract.
+- Verification status: changes committed; local exact test execution and workflow run are pending. Do not claim CI pass until the workflow actually runs. No production DB operation or APK build.
+
 ## 21 December 2026 — Native endpoint guard verification boundary
 
 - The six new endpoint-validator regression cases were executed in a temporary isolated Python harness and passed (6/6), covering accepted native ports, URL normalization, malformed authorities/ports, remote and alternate hosts, invalid scheme/user/database/port, and query/fragment/production-reference rejection.
