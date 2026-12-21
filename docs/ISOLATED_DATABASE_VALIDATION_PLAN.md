@@ -72,3 +72,11 @@ The legacy-feed PostgreSQL acceptance assertions now inspect the installed `publ
 ## Catalog guard CI attempt (21 December 2026)
 
 The catalog SQL commit triggered both database workflows (runs `50731364922` and `50731364970`); the source-guard commit triggered isolated validation (`50731381217`). All three jobs failed before runner allocation with `steps=null`. The workflow path filters were verified to include `ci/postgres/**` and the legacy-feed guard files. No step or test ran, and the catalog SQL remains runtime-unverified.
+
+
+## 21 December 2026 — Legacy-feed guard import defect fixed
+
+- Source review found that `ci/test_legacy_feed_privacy_postgres_runner.py` referenced `ASSERTIONS` in multiple test methods without importing it from `test_legacy_feed_privacy_postgres.py`. Those methods would raise `NameError` when executed.
+- Imported the shared assertion-file path and added an explicit fixture-existence test. The corrected Python source passed a syntax compilation check in the available assistant runtime.
+- **Verification boundary:** syntax compilation is not execution of the full guard suite. The actual test methods remain unexecuted because GitHub Actions jobs have failed before runner allocation and no PostgreSQL/Codespaces runtime is attached here.
+
