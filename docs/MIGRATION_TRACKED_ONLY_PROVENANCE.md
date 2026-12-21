@@ -117,3 +117,10 @@ The posts-foundation gap is a concrete clean-replay dependency, not only an unex
 A safe local test may use a separately named, disposable bootstrap prerequisite derived from the foundation's required base schema and RPC dependencies, followed by the 112 mapped migrations in exact live order. Such a bootstrap must not be inserted into the migration ledger, treated as proof of historical production deployment, or connected to production. The old foundation feed RPC must be replaced by the held legacy-feed privacy forward-fix before any feed acceptance tests are considered complete. The friend/group candidate remains a separate post-history acceptance phase.
 
 This is a design conclusion from source dependencies, not an executed replay. Full dependency enumeration, native-stack Auth prerequisite verification, and bootstrap implementation remain open.
+
+
+## 21 December 2026 — Posts foundation dependency inventory
+
+The separate [posts-foundation bootstrap dependency inventory](POSTS_FOUNDATION_BOOTSTRAP_DEPENDENCY_INVENTORY.md) records the three base table definitions, five foundation RPCs, their columns and social-graph dependencies, indexes, constraints, RLS and ACL behavior, and later mapped migration overlays. It confirms that the first mapped consumer is not self-contained: the comment-reader function also depends on profiles, friendships, user_follows, `auth.uid()`, and the Supabase roles. The SQL-language foundation feed RPC requires its referenced profile/social-graph relations to exist when it is created. The media migration later adds Storage schema/function prerequisites.
+
+The combined native runner excludes the Auth service. Whether the native database image still initializes `auth.users`, `auth.uid()`, the expected roles, Storage objects and extensions remains **unverified** until an actual disposable stack can be inspected. Source fixtures that create an Auth shim are not evidence of the native image contract. No bootstrap SQL has been created and no replay was run. Keep `posts_foundation` held and never create a synthetic migration-ledger row.
