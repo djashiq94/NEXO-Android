@@ -41,9 +41,13 @@ def require_file(path: Path) -> None:
 
 def validate_database_url(value: str) -> None:
     """Fail closed unless the URL points to this exact loopback-only test database."""
-    parsed = urlsplit(value)
-    hostname = (parsed.hostname or "").lower()
-    database = unquote(parsed.path.lstrip("/"))
+    try:
+        parsed = urlsplit(value)
+        hostname = (parsed.hostname or "").lower()
+        database = unquote(parsed.path.lstrip("/"))
+        port = parsed.port
+    except ValueError:
+        raise SystemExit("Safety stop: malformed PostgreSQL test URL.") from None
 
     if PRODUCTION_PROJECT_REF in value:
         raise SystemExit("Safety stop: production Supabase project reference is forbidden.")
@@ -51,11 +55,6 @@ def validate_database_url(value: str) -> None:
         raise SystemExit("Safety stop: test target must use a PostgreSQL URL.")
     if hostname not in {"127.0.0.1", "localhost", "::1"}:
         raise SystemExit("Safety stop: PostgreSQL integration tests accept loopback targets only.")
-    try:
-        port = parsed.port
-    except ValueError:
-        raise SystemExit("Safety stop: invalid PostgreSQL test port.") from None
-
     # 5432 is the disposable GitHub Actions service port. Supabase CLI v3
     # uses 54322 by default or assigns a local project port in 20000-32767.
     allowed_local_port = (
