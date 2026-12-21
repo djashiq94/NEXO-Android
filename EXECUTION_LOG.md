@@ -4828,3 +4828,10 @@ Reviewed the Supabase directory tree, backend migration plan, native-stack runne
 - Scope limitation: this does not rule out external/managed backups. No external backup provider was queried, no production database was accessed, and no production export was initiated.
 - **Verification:** read-only GitHub repository inventory and metadata inspection only. No test suite, PostgreSQL runtime, migration replay, APK build or release was executed.
 - Next safe target: continue only with the existing focused isolated acceptance suites, or obtain an already-existing approved schema-only artifact. Do not autonomously create a production export.
+
+
+## 21 December 2026 — Disposable database allowlist hardening
+
+- Added a helper-level allowlist to `ci/run_isolated_database_validation_native_postgres.sh`; only `nexo_friend_group_test` and `nexo_legacy_feed_test` can reach the database-existence query and CREATE DATABASE statement. Unexpected names fail closed.
+- Expanded `ci/test_isolated_database_native_runner.py` to require exactly the two approved creation call sites, enforce the helper allowlist, reject DROP DATABASE usage, and check that cleanup is armed before stack startup and that an unconfirmed destroy preserves the temporary work directory for manual recovery.
+- Verification boundary: GitHub source edit only. No repository checkout or Python test execution, shell syntax check, PostgreSQL stack startup, database acceptance, or teardown/recovery run was available. Treat all new checks as unexecuted. No production database access/change, APK build, or release occurred.
