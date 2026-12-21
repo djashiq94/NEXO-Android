@@ -108,3 +108,12 @@ This fixture uses synthetic profile rows, an empty local Vault and an intercepte
 - The replacement delegates post visibility to `nexo_posts_can_view_post(p.id)`, which incorporates the shared audience, mutual-block, profile-lock, active-author and recursive-share boundary. It also restores name, username and profile-photo discovery filtering from `profile_privacy`.
 - Eleven Python source-contract tests passed locally in a temporary fixture, including guards for the shared audience/block/share helper, profile-lock hardening, and the existing two-account profile-lock/block assertions. This is not PostgreSQL parsing, migration replay or two-account runtime acceptance.
 - **Decision:** keep this source-only candidate unapplied. The original posts foundation provenance remains unresolved, no disposable full migration replay target is currently available, and the existing social integration test must be run against a dedicated non-production project after a safe baseline exists. Never apply this migration to production as a shortcut.
+
+
+## 21 December 2026 — Fresh replay dependency implications
+
+The posts-foundation gap is a concrete clean-replay dependency, not only an unexplained history discrepancy. The first recorded posts-dependent migration, `20261201102602_nexo_posts_comments_read.sql`, references `public.posts` and `public.post_comments` before the held foundation source's 12:00 filename prefix. The later `20261205100949_nexo_post_background_styles.sql` also calls `public.nexo_posts_create(text,text)`, a foundation RPC not defined by the 112 mapped migration sources. Thus replaying only the 112 files from an empty database is not expected to work without a pre-history prerequisite.
+
+A safe local test may use a separately named, disposable bootstrap prerequisite derived from the foundation's required base schema and RPC dependencies, followed by the 112 mapped migrations in exact live order. Such a bootstrap must not be inserted into the migration ledger, treated as proof of historical production deployment, or connected to production. The old foundation feed RPC must be replaced by the held legacy-feed privacy forward-fix before any feed acceptance tests are considered complete. The friend/group candidate remains a separate post-history acceptance phase.
+
+This is a design conclusion from source dependencies, not an executed replay. Full dependency enumeration, native-stack Auth prerequisite verification, and bootstrap implementation remain open.
