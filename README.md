@@ -2636,3 +2636,10 @@ Android Build #2014 / run `48278773519` for this commit failed before its first 
 - Reviewed the new SQL assertions, Python source guard, and documentation on current `main`. All four intended SQL cases (friends-only redaction, friend access, public-profile access, and owner access) and their static guard checks are present.
 - A repository clone attempt in the available execution container could not resolve `github.com`; no repository test or PostgreSQL command ran. Codespaces is also unavailable under the current monthly free-usage limit, and recent hosted jobs failed before runner allocation.
 - Latest source commit: `1bf062dfc8a435163448e5e08a7ad7613825a07e`. Source review is not test execution; the isolated PostgreSQL gate remains open.
+
+## 21 December 2026 — Posts foundation dependency inventory
+
+- Added `docs/POSTS_FOUNDATION_BOOTSTRAP_DEPENDENCY_INVENTORY.md` with the base posts table contract, all five foundation RPC signatures, exact direct table/column dependencies, RLS/ACL/index/constraint behavior, and the known ordered migration consumers/overlays.
+- Confirmed the first mapped consumer (`20261201102602_nexo_posts_comments_read.sql`) also depends on `profiles`, `friendships`, `user_follows`, `auth.uid()` and Supabase roles. The foundation feed RPC additionally needs profile display columns at creation time. The media migration adds separate Storage platform prerequisites.
+- Auth runtime contract remains explicitly unverified: the combined runner excludes the Auth service, and source inspection cannot establish whether the native database image supplies `auth.users` / `auth.uid()`. Do not invent that contract or bootstrap it outside disposable databases.
+- No bootstrap SQL or static guard implementation yet; this inventory is the prerequisite for that work. No PostgreSQL replay or runtime test was executed; no production DB operation, APK build or release occurred.
