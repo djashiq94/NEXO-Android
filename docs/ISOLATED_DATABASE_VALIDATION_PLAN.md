@@ -119,3 +119,10 @@ The synthetic legacy-feed PostgreSQL assertions now verify both redaction and al
 ## 21 December 2026 — Current execution environment status
 
 The latest source checkpoint is `1bf062dfc8a435163448e5e08a7ad7613825a07e`. Source content review confirms the new profile-photo assertions and their static guard are present, but no test execution is claimed. A shallow clone attempt from the available execution container failed because GitHub DNS could not resolve. Codespaces is unavailable under the monthly free-usage limit, while hosted Actions jobs have failed before allocating a runner. The next meaningful gate remains actual execution of the database-free Python guards followed by both disposable PostgreSQL suites; do not close the milestone based on source inspection.
+
+
+## 21 December 2026 — Migration-history source audit checkpoint
+
+The latest read-only GitHub review reconfirmed the original `posts_foundation` introduction commit (`a5b0127273f1788e76589a774f78f5454b913650`) and its SQL contents. No associated deployment workflow or authoritative deployment artifact is recorded in the repository history reviewed. The 12:00 filename prefix remains only a plausible slot between the 10:26 comment-reader migration and the 16:06 posts-media ALTER; it is not evidence of execution. The source creates base tables with `IF NOT EXISTS` and replaces early RPC bodies, including the legacy offset feed, so blind late replay against an extended schema is unsafe.
+
+Current inventory remains **115 tracked sources / 112 mapped / 3 held candidates**. No provenance resolution or replay occurred in this checkpoint. Continue to keep the foundation out of replay until its origin is established or a separate, documented non-production bootstrap is designed and verified.
