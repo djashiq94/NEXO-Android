@@ -1,3 +1,10 @@
+## 21 December 2026 — Native endpoint guard verification boundary
+
+- The six new endpoint-validator regression cases were executed in a temporary isolated Python harness and passed (6/6), covering accepted native ports, URL normalization, malformed authorities/ports, remote and alternate hosts, invalid scheme/user/database/port, and query/fragment/production-reference rejection.
+- A shell syntax check (`bash -n`) passed for the updated combined-runner command structure.
+- **Important limitation:** these checks used a temporary harness reproducing the committed validator/test logic; the repository's full test suite and actual Codespaces runner were not executed in this environment. The latest GitHub Actions run (`50737435623`) again failed before runner allocation (`runner_id=0`, empty steps). No PostgreSQL migration or cleanup/recovery runtime result is claimed.
+- No production database was accessed, and no APK was built or published.
+
 ## 21 December 2026 — Combined native PostgreSQL endpoint guard
 
 - Source review found that the combined disposable runner's inline URL parser did not guard hostname access against malformed bracketed IPv6 authorities. It also normalized the URL after checking host and port without independently requiring the exact admin database path, username, and absence of query/fragment options.
