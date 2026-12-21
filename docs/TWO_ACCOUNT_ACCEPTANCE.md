@@ -38,7 +38,7 @@ Without the project-ref and mutation-approval secrets, both live suites are igno
 
 **Important:** These must be two separate, verified, active, non-production test users dedicated to this suite—not personal or production accounts. The suite deliberately resets the friendship, follow, block and restriction relationship between the two users, creates a direct conversation if one does not exist, and deletes test messages for both participants during cleanup. Do not configure ordinary users as test accounts.
 
-The automated suite checks friend request/acceptance from both account views, follow state, direct-message delivery, a message reaction, reply linkage, edit synchronization, delete-for-everyone visibility, disappearing-message expiry scheduling, block enforcement, restricted-message enforcement, profile-lock/block visibility through the legacy `nexo_posts_get_feed` RPC, and cleanup. The legacy RPC regression is expected to fail against the current live definition until its visibility helper is added or authenticated access is retired through a reviewed migration. The suite does not verify push-notification delivery, group-chat behavior or Android UI/device behavior; retain the corresponding manual checks below.
+The automated suite checks friend request/acceptance from both account views, follow state, direct-message delivery, a message reaction, reply linkage, edit synchronization, delete-for-everyone visibility, disappearing-message expiry scheduling, block enforcement, restricted-message enforcement, profile-lock/block visibility through the legacy `nexo_posts_get_feed` RPC, and cleanup. The legacy-feed privacy replacement is now prepared as the unapplied candidate `20261221100000_nexo_legacy_feed_privacy_hardening.sql`; its source contract is guarded by `ci/test_legacy_feed_privacy_migration.py`. Until that migration is replayed and accepted on a disposable non-production baseline, the live RPC must still be treated as a known privacy gap. The suite does not verify push-notification delivery, group-chat behavior or Android UI/device behavior; retain the corresponding manual checks below.
 
 ## 2. Build and app-shell sanity
 
@@ -261,3 +261,10 @@ The owner ran `bash ci/run_friend_group_push_native_postgres.sh` on Codespaces a
 - The test used two synthetic PostgreSQL profile rows, not Supabase Auth accounts. It did not replay all historical migrations or use a full Supabase stack. The local HTTP capture shim prevented external worker/FCM dispatch.
 
 **Acceptance status:** the candidate SQL has isolated PostgreSQL trigger/runtime evidence. Dedicated non-production Supabase accounts/devices, actual Firebase delivery, notification tap/navigation on Android, and cleanup acceptance remain pending. The migration remains unapplied to production; this local result is not a production deployment authorization.
+
+## 21 December 2026 — Legacy offset feed remediation status
+
+- The deprecated authenticated `nexo_posts_get_feed(integer,integer)` RPC has a reviewed forward-only source replacement in `supabase/migrations/20261221100000_nexo_legacy_feed_privacy_hardening.sql`.
+- The replacement delegates post visibility to `nexo_posts_can_view_post` and restores profile discovery-field filtering. It preserves the legacy 11-column contract and pagination behavior.
+- Static source guard: **9/9 tests passed** locally in a temporary fixture. The test suite also asserts that this two-account Deno acceptance file still exercises both profile-locked and blocked legacy-feed cases.
+- **Not accepted/deployed:** a disposable full migration baseline and dedicated non-production Supabase test accounts are still unavailable. Run this suite only against the dedicated non-production target after the baseline is safely reconstructed. Do not point it at production or apply the candidate there.
