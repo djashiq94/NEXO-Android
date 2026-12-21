@@ -4687,3 +4687,9 @@ No `migration repair`, `db push`, replay, production DDL, data write, grant chan
 - Production Supabase remains untouched. No APK build or publishing occurred.
 
 - Follow-up source integration: `ci/run_isolated_database_validation_native_postgres.sh` now executes the seven-case `ci/test_isolated_database_native_runner.py` lifecycle guard before starting PostgreSQL. The committed runner content was syntax-checked with `bash -n` and its seven lifecycle assertions passed in a temporary local mirror; this does not replace execution of the repository test suite or PostgreSQL runtime.
+
+## 21 December 2026 — Expanded legacy-feed privacy assertions
+
+- Strengthened the disposable legacy-feed PostgreSQL assertions to check blocking in both directions, public-post visibility after profile unlock, friends-only profile-photo redaction, and owner visibility of an only-me post.
+- Added source-level guards that require these regression assertions to remain present. Updated the isolated workflow path filter so changes to the combined native runner trigger the workflow.
+- These are test-coverage additions only. The PostgreSQL suite remains unexecuted because the most recent GitHub Actions retry (`50730331833`, attempt 2) again failed before runner allocation (`steps=null`). No SQL was executed. No production resources or live data were accessed.

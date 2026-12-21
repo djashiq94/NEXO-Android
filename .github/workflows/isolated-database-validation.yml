@@ -12,6 +12,7 @@ on:
       - 'ci/test_legacy_feed_privacy_postgres.py'
       - 'ci/test_legacy_feed_privacy_postgres_runner.py'
       - 'ci/test_isolated_database_native_runner.py'
+      - 'ci/run_isolated_database_validation_native_postgres.sh'
       - 'supabase/migrations/**'
   workflow_dispatch:
 permissions:

@@ -53,3 +53,8 @@ The combined Codespaces runner is designed to create a fresh local native Postgr
 ## Current execution blocker (21 December 2026)
 
 Three GitHub Actions attempts for the isolated validation workflow (`50730159459`, `50730296884`, `50730331833`) failed before runner allocation with `steps=null`. No validation command executed. The current assistant runtime also lacks PostgreSQL/Supabase CLI and container tooling and is not attached to the owner's Codespace. Runtime acceptance is therefore pending, not failed or passed. The next execution command in the owner's non-root Codespace is `bash ci/run_isolated_database_validation_native_postgres.sh`; capture output and exit status without sharing generated connection URLs or credentials.
+
+
+### Additional privacy regression coverage (source prepared; runtime pending)
+
+The legacy-feed fixture now explicitly exercises both directions of a block, positive visibility of a public post after profile unlock, redaction of a friends-only profile photo from a non-friend, and owner visibility of an only-me post. Matching source guards keep these assertions from being silently removed. These cases still require execution on isolated PostgreSQL before they count as runtime evidence.

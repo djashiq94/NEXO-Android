@@ -12,7 +12,8 @@ INSERT INTO public.posts(id,author_id,content,visibility,created_at) VALUES
 ('00000000-0000-0000-0000-000000001002','00000000-0000-0000-0000-000000000002','B friends','friends','2026-12-01T09:00:00Z'),
 ('00000000-0000-0000-0000-000000001003','00000000-0000-0000-0000-000000000002','B followers','followers','2026-12-01T08:00:00Z'),
 ('00000000-0000-0000-0000-000000001004','00000000-0000-0000-0000-000000000002','B only-me','only_me','2026-12-01T07:00:00Z'),
-('00000000-0000-0000-0000-000000001005','00000000-0000-0000-0000-000000000003','C friends original','friends','2026-12-01T06:00:00Z');
+('00000000-0000-0000-0000-000000001005','00000000-0000-0000-0000-000000000003','C friends original','friends','2026-12-01T06:00:00Z'),
+('00000000-0000-0000-0000-000000001007','00000000-0000-0000-0000-000000000001','A own only-me','only_me','2026-12-01T04:00:00Z');
 INSERT INTO public.posts(id,author_id,content,visibility,shared_post_id,created_at) VALUES
 ('00000000-0000-0000-0000-000000001006','00000000-0000-0000-0000-000000000002','B repost of C','public','00000000-0000-0000-0000-000000001005','2026-12-01T05:00:00Z');
 INSERT INTO public.post_reactions VALUES('00000000-0000-0000-0000-000000002001','00000000-0000-0000-0000-000000001001','00000000-0000-0000-0000-000000000001','like');
@@ -20,7 +21,7 @@ INSERT INTO public.post_comments VALUES('00000000-0000-0000-0000-000000003001','
 DO $tests$
 DECLARE
  a uuid:='00000000-0000-0000-0000-000000000001'; b uuid:='00000000-0000-0000-0000-000000000002'; c uuid:='00000000-0000-0000-0000-000000000003';
- n bigint; r record;
+ n bigint; r record; photo text;
 BEGIN
  PERFORM pg_catalog.set_config('request.jwt.claim.sub',a::text,false);
  SELECT count(*) INTO n FROM public.nexo_posts_get_feed(30,0) WHERE post_id='00000000-0000-0000-0000-000000001001';
@@ -33,9 +34,18 @@ BEGIN
  SELECT count(*) INTO n FROM public.nexo_posts_get_feed(30,0) WHERE author_id=b;
  IF n<>0 THEN RAISE EXCEPTION 'blocked author remained visible'; END IF;
  DELETE FROM public.user_blocks WHERE blocker_id=a AND blocked_id=b;
+ INSERT INTO public.user_blocks VALUES(b,a);
+ SELECT count(*) INTO n FROM public.nexo_posts_get_feed(30,0) WHERE author_id=b;
+ IF n<>0 THEN RAISE EXCEPTION 'reverse-direction block did not hide author'; END IF;
+ DELETE FROM public.user_blocks WHERE blocker_id=b AND blocked_id=a;
  RAISE NOTICE 'PASS: mutual block overrides friendship';
  DELETE FROM public.friendships WHERE user_one_id=a AND user_two_id=b;
- UPDATE public.profile_privacy SET profile_locked=false WHERE user_id=b;
+ UPDATE public.profile_privacy SET profile_locked=false,profile_visibility='friends' WHERE user_id=b;
+ SELECT count(*) INTO n FROM public.nexo_posts_get_feed(30,0) WHERE post_id='00000000-0000-0000-0000-000000001001';
+ IF n<>1 THEN RAISE EXCEPTION 'unlocked public post not visible to non-friend'; END IF;
+ SELECT profile_photo_url INTO photo FROM public.nexo_posts_get_feed(30,0) WHERE post_id='00000000-0000-0000-0000-000000001001';
+ IF photo IS NOT NULL THEN RAISE EXCEPTION 'friends-only profile photo exposed to non-friend'; END IF;
+ UPDATE public.profile_privacy SET profile_visibility='public' WHERE user_id=b;
  SELECT count(*) INTO n FROM public.nexo_posts_get_feed(30,0) WHERE post_id IN ('00000000-0000-0000-0000-000000001002','00000000-0000-0000-0000-000000001003','00000000-0000-0000-0000-000000001004');
  IF n<>0 THEN RAISE EXCEPTION 'restricted audience leaked'; END IF;
  INSERT INTO public.friendships VALUES(a,b);
@@ -56,7 +66,9 @@ BEGIN
  SELECT * INTO r FROM public.nexo_posts_get_feed(30,0) WHERE post_id='00000000-0000-0000-0000-000000001001';
  IF NOT FOUND OR r.author_name<>'NEXO member' OR r.username IS NOT NULL THEN RAISE EXCEPTION 'discovery flags not applied'; END IF;
  IF r.reaction_count<>1 OR r.comment_count<>1 OR r.viewer_reaction<>'like' THEN RAISE EXCEPTION 'legacy aggregates changed'; END IF;
- RAISE NOTICE 'PASS: discovery redaction and feed aggregates';
+ SELECT count(*) INTO n FROM public.nexo_posts_get_feed(30,0) WHERE post_id='00000000-0000-0000-0000-000000001007';
+ IF n<>1 THEN RAISE EXCEPTION 'owner could not see own only-me post'; END IF;
+ RAISE NOTICE 'PASS: discovery redaction, aggregates, and owner-only visibility';
  UPDATE public.profiles SET account_status='suspended' WHERE id=b;
  SELECT count(*) INTO n FROM public.nexo_posts_get_feed(30,0) WHERE author_id=b;
  IF n<>0 THEN RAISE EXCEPTION 'inactive author visible'; END IF;

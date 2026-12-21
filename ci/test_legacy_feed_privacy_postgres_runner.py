@@ -31,4 +31,17 @@ class HelperSourceTests(unittest.TestCase):
   installed=install_visibility_helpers().lower()
   self.assertIn("not public.nexo_profile_lock_blocks_view(p.author_id, auth.uid())",installed)
   self.assertIn("p.shared_post_id is null or public.nexo_posts_can_view_post(p.shared_post_id)",installed)
+
+ def test_reverse_direction_block_is_asserted(self):
+  sql=ASSERTIONS.read_text(encoding="utf-8").lower()
+  self.assertIn("insert into public.user_blocks values(b,a)",sql)
+  self.assertIn("reverse-direction block did not hide author",sql)
+ def test_unlocked_public_post_and_profile_photo_privacy_are_asserted(self):
+  sql=ASSERTIONS.read_text(encoding="utf-8").lower()
+  self.assertIn("unlocked public post not visible to non-friend",sql)
+  self.assertIn("friends-only profile photo exposed to non-friend",sql)
+ def test_owner_can_view_own_only_me_post(self):
+  sql=ASSERTIONS.read_text(encoding="utf-8").lower()
+  self.assertIn("owner could not see own only-me post",sql)
+
 if __name__=="__main__": unittest.main(verbosity=2)
