@@ -2665,3 +2665,10 @@ The repository does not contain the original base schema artifact: `supabase/` c
 - Current GitHub Actions artifacts: zero. GitHub Releases: empty. No `pg_dump` workflow was found by source search.
 - This is a repository-only negative finding; external backups or managed Supabase backups may still exist and were not queried.
 - No production database access/export was performed. Full replay remains blocked until an approved existing schema-only artifact is supplied or limited synthetic validation is formally scoped.
+
+
+## 21 December 2026 — Disposable database creation allowlist hardening
+
+- Hardened the combined native PostgreSQL runner so its database-creation helper accepts only the two fixed synthetic test database names: `nexo_friend_group_test` and `nexo_legacy_feed_test`. Any other name stops before a PostgreSQL query or CREATE DATABASE command.
+- Strengthened the static lifecycle guard to require exactly those two creation call sites, the helper-level allowlist, no DROP DATABASE command, cleanup arming before stack startup, and preservation of the temporary work directory when stack destruction cannot be confirmed.
+- Verification boundary: source changes only. The Python guard, shell syntax check, native stack, PostgreSQL acceptance suites, and teardown/recovery were not executed in this environment. No production database, APK, or release was touched.
