@@ -1,6 +1,6 @@
 ## 21 December 2026 — Current continuation checkpoint
 
-- Current verified `main` head at inspection: `8732af99108536a3bb7cffcdd9054470a4b53c9f` (Codemagic workflow change: run Android JVM tests before restoring/verifying the original signing key).
+- Latest inspected application/configuration commit before the documentation-only checkpoint commits: `8732af99108536a3bb7cffcdd9054470a4b53c9f` (Codemagic workflow change: run Android JVM tests before restoring/verifying the original signing key). The current `main` head is the documentation update recorded in `EXECUTION_LOG.md`.
 - The GitHub Actions publisher-check run for this head (#23 / run `50721426109`) completed as failed, but its only job had `runner_id=0`, an empty runner name, and **zero steps**. The job log endpoint returned BlobNotFound. This is a hosted-runner allocation failure, not evidence that the publisher tests, Gradle, or application source failed. No retry loop or runner-spend workaround was attempted.
 - The updated `codemagic.yaml` is source-reviewed only; no Codemagic execution result is available in this inspection. No APK was built, signed, installed, or published.
 - The last owner-reported isolated PostgreSQL friend/group push integration (15 Dec) passed all 12 runtime assertion groups on a disposable local native PostgreSQL stack, and the stack was destroyed. This does not prove FCM delivery or two-device acceptance.
