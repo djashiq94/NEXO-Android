@@ -4761,3 +4761,11 @@ No `migration repair`, `db push`, replay, production DDL, data write, grant chan
 - These are test-coverage additions only. The PostgreSQL suite remains unexecuted because the most recent GitHub Actions retry (`50730331833`, attempt 2) again failed before runner allocation (`steps=null`). No SQL was executed. No production resources or live data were accessed.
 
 - The expanded-coverage commit `027e46bb371e298842103f981722ae51c12b0dfa` triggered both the isolated validation workflow (`50731046112`) and the friend/group PostgreSQL workflow (`50731046086`). Both failed before runner allocation; each job reports `steps=null`. A retry of earlier run `50730331833` (attempt 2) failed at the same pre-step stage. Thus the path filters now trigger correctly, but no test command has run. This remains a hosted-runner availability blocker, not a test assertion failure.
+
+
+## 21 December 2026 — Legacy-feed profile-photo visibility coverage
+
+- Added PostgreSQL fixture assertions for the positive cases alongside the existing redaction case: a friend can see a friends-only profile photo, a non-friend can see a public-profile photo, and an owner can see their own photo.
+- Extended `ci/test_legacy_feed_privacy_postgres_runner.py` to require all four positive/negative assertions and the expected synthetic photo URL, preventing accidental removal of the cases.
+- Source commits: `2e2e283dcd71fa56ce03812c21f915ec64f5488b` (SQL assertions), `2b2ec00af19db2815ea6eda168e7b600dfe73336` (source guard).
+- **Verification boundary:** no PostgreSQL or Python suite was executed in this continuation. These are committed source assertions only; current hosted runner failures occur before steps, and Codespaces is unavailable under the monthly free-usage limit. No production database was accessed or modified.
