@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import unittest
 from pathlib import Path
 
@@ -37,7 +38,7 @@ class IsolatedNativeRunnerSafetyTests(unittest.TestCase):
 
     def test_only_expected_disposable_databases_are_created(self):
         calls = re.findall(
-            r"^\\s*create_test_db\\s+([a-z0-9_]+)\\s*$",
+            r"^\s*create_test_db\s+([a-z0-9_]+)\s*$",
             self.lower,
             re.MULTILINE,
         )
@@ -48,9 +49,9 @@ class IsolatedNativeRunnerSafetyTests(unittest.TestCase):
         )
         self.assertRegex(
             self.lower,
-            r"case \"\\$name\" in\\s+nexo_friend_group_test\\|nexo_legacy_feed_test\\)",
+            r'case "\$name" in\s+nexo_friend_group_test\|nexo_legacy_feed_test\)',
         )
-        self.assertNotRegex(self.lower, r"\\bdrop\\s+database\\b")
+        self.assertNotRegex(self.lower, r"\bdrop\s+database\b")
 
     def test_cleanup_is_armed_before_stack_start_and_preserves_failed_cleanup_state(self):
         attempted = self.lower.index("stack_attempted=1")
