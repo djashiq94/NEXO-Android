@@ -1,3 +1,7 @@
+## 21 December 2026 — Post-fix workflow result
+
+The guard-import fix at `9355c83445bfab2bd15e4a89e8e7dcec60a53778` triggered isolated database workflow run `50733888499`. Its job again failed before runner allocation with `steps=null`; no checkout or test step ran. The fix is source-reviewed and syntax-compiled, but the test suite remains unexecuted.
+
 ## 21 December 2026 — Legacy-feed guard import defect fixed
 
 - Source review found that `ci/test_legacy_feed_privacy_postgres_runner.py` referenced `ASSERTIONS` in multiple test methods without importing it from `test_legacy_feed_privacy_postgres.py`. Those methods would raise `NameError` when executed.
