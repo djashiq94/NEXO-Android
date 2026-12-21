@@ -2657,3 +2657,11 @@ The repository does not contain the original base schema artifact: `supabase/` c
 - Rejected `appwrite/schema/profile-tables.json` as a Supabase baseline: its source note explicitly identifies Android models, a minimal push fixture, and audit notes as inputs; it is only a three-table Appwrite target slice.
 - `docs/DATABASE_ACCESS_REVIEW.md` is a catalog/security summary, not a full base-schema export.
 - No bootstrap was created from these artifacts. Full replay remains blocked pending an authoritative schema-only source or a separately scoped synthetic-baseline decision.
+
+
+## 21 December 2026 — Backup/snapshot availability check
+
+- Inspected the complete current Git tree (481 entries; not truncated): no tracked PostgreSQL dump, backup archive, seed baseline, or schema-only SQL exists.
+- Current GitHub Actions artifacts: zero. GitHub Releases: empty. No `pg_dump` workflow was found by source search.
+- This is a repository-only negative finding; external backups or managed Supabase backups may still exist and were not queried.
+- No production database access/export was performed. Full replay remains blocked until an approved existing schema-only artifact is supplied or limited synthetic validation is formally scoped.
