@@ -29,6 +29,7 @@ class IsolatedNativeRunnerSafetyTests(unittest.TestCase):
 
     def test_strict_url_validator_runs_before_any_database_creation(self):
         self.assertIn("python3 ci/validate_native_stack_database_url.py", self.lower)
+        self.assertIn("python3 ci/test_validate_native_stack_database_url.py", self.lower)
         self.assertLess(
             self.lower.index("python3 ci/validate_native_stack_database_url.py"),
             self.lower.index("create_test_db nexo_friend_group_test"),
