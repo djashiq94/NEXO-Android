@@ -1,3 +1,12 @@
+
+
+## 21 December 2026 — Native endpoint URL regression CI wiring
+
+The isolated database workflow now has an explicit step for `ci/test_validate_native_stack_database_url.py`; its six URL parser cases are no longer merely included in the path filter. The combined-runner static guard also checks that the regression command remains wired into the local runner.
+
+The GitHub Actions PostgreSQL service uses port 5432, which remains supported by the dedicated friend/group and legacy-feed URL guards. The native-stack URL validator is a separate contract for Supabase CLI native ports (54322 or 20000–32767).
+
+**Status:** source and workflow wiring committed. Awaiting exact local test execution and an actual hosted/Codespaces run; no PostgreSQL integration result is claimed.
 # NEXO — Isolated Database Validation and Migration Readiness
 
 **Status:** In progress  
