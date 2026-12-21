@@ -1,3 +1,15 @@
+## 21 December 2026 — Fresh replay bootstrap dependency audit
+
+- Inspected the current 112-migration order around the first posts migrations and traced function references into later posts migrations.
+- Confirmed a concrete clean-replay dependency gap: `20261201102602_nexo_posts_comments_read.sql` references `public.posts` and `public.post_comments` before the held `20261201120000_posts_foundation.sql` timestamp; `20261205100949_nexo_post_background_styles.sql` invokes `public.nexo_posts_create(text,text)`, which is defined only by the held foundation source. A schema-only bootstrap would therefore be insufficient.
+- Designed (not implemented) a separately named local-only pre-history bootstrap prerequisite containing the base posts schema and foundation RPCs required by later migrations, followed by the exact 112 mapped migration order. It must never add a synthetic posts-foundation row to `supabase_migrations.schema_migrations` or be mistaken for production deployment provenance.
+- Identified a runner prerequisite to verify: the combined native stack excludes the Auth service, so the database image's availability of `auth.users` / Auth-compatible objects must be explicitly checked; missing prerequisites may only be synthesized inside disposable local test databases.
+- Kept the legacy-feed privacy and friend/group migrations as separate post-history acceptance phases. The legacy feed must be hardened before feed acceptance.
+- **Verification boundary:** GitHub source inspection only. No bootstrap SQL, PostgreSQL parser, migration replay, cleanup/recovery test, Python guard suite or CI job was executed. No production database operation, APK build or release occurred.
+- Next safe task: enumerate all foundation schema/function dependencies consumed by the 112 migrations and verify the native-stack Auth prerequisite contract before implementing the local bootstrap fixture.
+
+---
+
 ## 21 December 2026 — Migration-history and replay-readiness audit
 
 - Re-fetched current `main` and reviewed README, execution log, isolated-validation plan, migration reconciliation CSV, tracked-only provenance report, migration source/order audits, the original `posts_foundation` source and its introduction commit.
