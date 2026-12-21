@@ -50,6 +50,16 @@ class HelperSourceTests(unittest.TestCase):
  def test_owner_can_view_own_only_me_post(self):
   sql=ASSERTIONS.read_text(encoding="utf-8").lower()
   self.assertIn("owner could not see own only-me post",sql)
+ def test_profile_photo_visibility_has_positive_and_negative_cases(self):
+  sql=ASSERTIONS.read_text(encoding="utf-8").lower()
+  for fragment in (
+   "friends-only profile photo exposed to non-friend",
+   "friends profile photo hidden from friend",
+   "public profile photo hidden from non-friend",
+   "owner profile photo hidden from owner",
+   "photo is distinct from 'https://local.invalid/b.png'",
+  ):
+   with self.subTest(fragment=fragment): self.assertIn(fragment,sql)
  def test_runtime_catalog_contract_is_asserted(self):
   sql=ASSERTIONS.read_text(encoding="utf-8").lower()
   for fragment in (
