@@ -15,6 +15,8 @@
 
 ## Latest source hardening — 21 December 2026
 
+Both friend/group and legacy-feed disposable PostgreSQL runners convert malformed URL parsing failures into explicit fail-closed stops before connection attempts. Regression cases cover malformed bracketed IPv6 authorities and non-numeric ports. These source guards remain unexecuted until a hosted or Codespaces runner is available.
+
 The friend/group disposable PostgreSQL runner now converts malformed URL parsing errors into an explicit fail-closed stop before connection attempts. Regression cases cover malformed bracketed IPv6 authorities and non-numeric ports. This source guard remains unexecuted until a hosted or Codespaces test runner is available.
 
 ## Execution sequence
