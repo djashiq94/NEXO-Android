@@ -36,8 +36,32 @@ class IsolatedNativeRunnerSafetyTests(unittest.TestCase):
         )
 
     def test_only_expected_disposable_databases_are_created(self):
-        self.assertIn("create_test_db nexo_friend_group_test", self.lower)
-        self.assertIn("create_test_db nexo_legacy_feed_test", self.lower)
+        calls = re.findall(
+            r"^\\s*create_test_db\\s+([a-z0-9_]+)\\s*$",
+            self.lower,
+            re.MULTILINE,
+        )
+        self.assertEqual(
+            calls,
+            ["nexo_friend_group_test", "nexo_legacy_feed_test"],
+            "The runner may create only the two named disposable databases.",
+        )
+        self.assertRegex(
+            self.lower,
+            r"case \"\\$name\" in\\s+nexo_friend_group_test\\|nexo_legacy_feed_test\\)",
+        )
+        self.assertNotRegex(self.lower, r"\\bdrop\\s+database\\b")
+
+    def test_cleanup_is_armed_before_stack_start_and_preserves_failed_cleanup_state(self):
+        attempted = self.lower.index("stack_attempted=1")
+        start = self.lower.index('"$supabase_cli" stack start')
+        self.assertLess(attempted, start)
+        cleanup_success = self.lower.index('if [[ "$destroyed" == "1" ]]')
+        remove_workdir = self.lower.index('rm -rf -- "$stack_project_dir"', cleanup_success)
+        cleanup_failure = self.lower.index("warning: local stack cleanup was not confirmed")
+        self.assertLess(cleanup_success, remove_workdir)
+        self.assertLess(remove_workdir, cleanup_failure)
+        self.assertIn("retry with:", self.lower)
 
     def test_both_postgres_suites_are_invoked(self):
         self.assertIn("python3 ci/test_friend_group_push_postgres.py", self.lower)
