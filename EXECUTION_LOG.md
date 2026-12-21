@@ -1,3 +1,10 @@
+## 21 December 2026 — Legacy-feed malformed URL guard hardening
+
+- Follow-up review found the same malformed-IPv6 edge case in the legacy-feed PostgreSQL runner: accessing `urlsplit(...).hostname` can raise `ValueError`, and hostname extraction was outside its parser guard.
+- Moved hostname and database-path extraction inside the guarded URL parsing block. The runner now fails closed with its explicit malformed-URL safety message before connecting.
+- Added regression cases for malformed bracketed IPv6 authorities and non-numeric ports.
+- **Verification boundary:** committed source and regression coverage only. Neither test suite nor PostgreSQL runtime was executed in this environment; hosted runner allocation remains blocked. No production database was accessed, and no APK was built.
+
 ## 21 December 2026 — Malformed database URL guard hardening
 
 - Source review found that the friend/group PostgreSQL runner parsed the URL authority before entering its ValueError guard. A malformed bracketed IPv6 authority could therefore escape the intended fail-closed SystemExit path as an uncaught traceback.
