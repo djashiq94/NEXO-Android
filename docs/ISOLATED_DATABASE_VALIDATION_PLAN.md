@@ -160,3 +160,7 @@ Before creating the bootstrap SQL or runner, complete a dependency inventory of 
 ## Posts foundation dependency inventory (21 December 2026)
 
 The source-level inventory is recorded in [POSTS_FOUNDATION_BOOTSTRAP_DEPENDENCY_INVENTORY.md](POSTS_FOUNDATION_BOOTSTRAP_DEPENDENCY_INVENTORY.md). It enumerates the base posts tables and five RPCs, the first mapped consumer's social-graph/profile/Auth dependencies, later schema overlays, and the local-only bootstrap safety boundary. Auth and Storage runtime prerequisites remain unverified until inspected on an actual disposable native stack. This document does not establish migration replayability.
+
+## 21 December 2026 — Pre-history baseline scope refinement
+
+The posts-specific inventory found that the foundation and first comments-reader consumer also require `profiles`, `friendships`, and `user_follows`. A code-search pass did not surface an authoritative mapped migration defining those base tables; this is not yet a complete proof of absence. Treat their origin as an additional baseline question. The local pre-history prerequisite may need to represent a minimal synthetic social/profile baseline as well as posts tables/RPCs, but must not claim to reproduce production history. Before implementation, scan the full 112-file mapped set and earlier schema history for the actual DDL and exact required columns. The native-stack Auth/roles/Storage/extensions contract remains unverified. See `POSTS_FOUNDATION_BOOTSTRAP_DEPENDENCY_INVENTORY.md`.
