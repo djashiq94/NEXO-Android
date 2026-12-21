@@ -2610,3 +2610,10 @@ Android Build #2014 / run `48278773519` for this commit failed before its first 
 - Expanded the disposable legacy-feed SQL assertions to cover both sides of profile-photo privacy: friends-only photos remain hidden from non-friends, while an accepted friend, a non-friend viewing a public profile, and the profile owner each receive the photo.
 - Extended the Python source guard so all positive and negative profile-photo assertions must remain in the runtime fixture.
 - This is test-source coverage only. No PostgreSQL execution is claimed; the disposable database suite remains pending because hosted runners have failed before job steps and Codespaces monthly usage is unavailable. No production database or APK was touched.
+
+
+## 21 December 2026 — Profile-photo regression source review checkpoint
+
+- Reviewed the new SQL assertions, Python source guard, and documentation on current `main`. All four intended SQL cases (friends-only redaction, friend access, public-profile access, and owner access) and their static guard checks are present.
+- A repository clone attempt in the available execution container could not resolve `github.com`; no repository test or PostgreSQL command ran. Codespaces is also unavailable under the current monthly free-usage limit, and recent hosted jobs failed before runner allocation.
+- Latest source commit: `1bf062dfc8a435163448e5e08a7ad7613825a07e`. Source review is not test execution; the isolated PostgreSQL gate remains open.
