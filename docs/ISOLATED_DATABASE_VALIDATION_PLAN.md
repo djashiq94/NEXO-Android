@@ -67,3 +67,8 @@ The expanded privacy assertions are committed at `027e46bb371e298842103f981722ae
 The legacy-feed PostgreSQL acceptance assertions now inspect the installed `public.nexo_posts_get_feed(integer, integer)` entry in `pg_catalog.pg_proc`. They require the RPC to remain STABLE and SECURITY DEFINER, retain an empty `search_path`, preserve both default arguments, and expose the exact legacy eleven output names and PostgreSQL types. This complements the existing runtime ACL checks and source-level signature test. A matching Python source guard ensures the catalog assertions remain present.
 
 **Status:** committed source only. The SQL block and Python guard have not executed because hosted jobs still fail before runner allocation and no local PostgreSQL runtime is attached to this session. Do not count this as a passing test.
+
+
+## Catalog guard CI attempt (21 December 2026)
+
+The catalog SQL commit triggered both database workflows (runs `50731364922` and `50731364970`); the source-guard commit triggered isolated validation (`50731381217`). All three jobs failed before runner allocation with `steps=null`. The workflow path filters were verified to include `ci/postgres/**` and the legacy-feed guard files. No step or test ran, and the catalog SQL remains runtime-unverified.
