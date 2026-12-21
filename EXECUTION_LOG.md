@@ -4769,3 +4769,10 @@ No `migration repair`, `db push`, replay, production DDL, data write, grant chan
 - Extended `ci/test_legacy_feed_privacy_postgres_runner.py` to require all four positive/negative assertions and the expected synthetic photo URL, preventing accidental removal of the cases.
 - Source commits: `2e2e283dcd71fa56ce03812c21f915ec64f5488b` (SQL assertions), `2b2ec00af19db2815ea6eda168e7b600dfe73336` (source guard).
 - **Verification boundary:** no PostgreSQL or Python suite was executed in this continuation. These are committed source assertions only; current hosted runner failures occur before steps, and Codespaces is unavailable under the monthly free-usage limit. No production database was accessed or modified.
+
+
+## 21 December 2026 — Profile-photo assertion source verification boundary
+
+- Read back the latest SQL fixture and Python guard from `main`; verified that the four intended SQL assertion labels and matching source-guard requirements are present. This was a content-level source review, not execution of the Python suite or SQL.
+- Attempted a shallow clone of the repository in the available execution container to run the guard; GitHub DNS resolution failed (`Could not resolve host: github.com`). No clone completed and no test command ran. Codespaces remains unavailable due the monthly free-usage limit; hosted Actions jobs have failed before runner allocation.
+- Current `main` head at this checkpoint: `1bf062dfc8a435163448e5e08a7ad7613825a07e`. PostgreSQL acceptance remains unverified; no production database access or APK build occurred.
