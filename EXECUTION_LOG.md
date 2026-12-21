@@ -1,3 +1,10 @@
+## 21 December 2026 — Legacy-feed PostgreSQL catalog contract guard
+
+- Added runtime catalog assertions for the pending legacy-feed privacy candidate. The disposable PostgreSQL suite now checks the installed RPC's catalog metadata: STABLE volatility, SECURITY DEFINER, empty search path, two default arguments, and the exact eleven output column names/types.
+- Added a source-level guard so removal of these catalog assertions is detected by the legacy-feed runner guard suite.
+- **Verification:** not executed. The change is source-prepared only; GitHub Actions database jobs still fail before runner allocation (`steps=null`), and this session has no attached local PostgreSQL runtime. No SQL execution or test pass is claimed.
+- **Safety:** no production database was accessed or modified; no APK build or release was performed.
+
 # NEXO — Engineering Execution Log
 
 **Date opened:** 5 December 2026  
