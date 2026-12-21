@@ -2645,3 +2645,7 @@ Android Build #2014 / run `48278773519` for this commit failed before its first 
 - No bootstrap SQL or static guard implementation yet; this inventory is the prerequisite for that work. No PostgreSQL replay or runtime test was executed; no production DB operation, APK build or release occurred.
 
 - Follow-up baseline refinement: `profiles`, `friendships`, and `user_follows` are additional pre-history prerequisites to verify. Repository code search surfaced fixture definitions and migration references but no authoritative mapped base-table DDL; this is not yet proof of absence. See the inventory's baseline caveat. Do not implement the bootstrap until their origin and required columns are traced.
+
+## 21 December 2026 — Full migration replay blocked by missing baseline provenance
+
+The repository does not contain the original base schema artifact: `supabase/` currently has only functions, migrations and tests, and `docs/BACKEND_MIGRATION_PLAN.md` records that original base DDL is missing. The focused legacy-feed fixture's profiles/friendships/follows schema is synthetic and deliberately narrow; it is not a valid full-replay baseline. Do not create a guessed bootstrap or claim full 112-migration replay readiness. Continue only with isolated focused acceptance and source/static checks until an authoritative baseline is available or a limited synthetic baseline is explicitly scoped. Details: `docs/POSTS_FOUNDATION_BOOTSTRAP_DEPENDENCY_INVENTORY.md`.
