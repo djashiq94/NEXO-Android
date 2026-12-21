@@ -27,6 +27,9 @@ on:
       - 'app/src/main/java/com/nexo/community/NexoAppwrite.kt'
       - 'app/src/main/java/com/nexo/community/NexoAppwriteCookieStorage.kt'
       - 'app/src/androidTest/java/com/nexo/community/NexoAppwriteCookieStorageTest.kt'
+      # Database migration/source-test changes must not trigger an APK build.
+      - 'supabase/migrations/**'
+      - 'supabase/tests/**'
 
 concurrency:
   group: nexo-android-${{ github.ref }}
