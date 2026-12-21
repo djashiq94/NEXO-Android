@@ -1,3 +1,14 @@
+## 21 December 2026 — Migration-history and replay-readiness audit
+
+- Re-fetched current `main` and reviewed README, execution log, isolated-validation plan, migration reconciliation CSV, tracked-only provenance report, migration source/order audits, the original `posts_foundation` source and its introduction commit.
+- Current inventory: **115 tracked SQL files / 115 CSV rows / 112 live-mapped identities / 3 held tracked-only candidates**. All 115 filename prefixes are unique; the 112 mapped sources preserve the reconciled applied order. Earlier 114/2 figures in the source/order audit documents were stale snapshots, so explicit current-inventory addenda were added.
+- Confirmed `posts_foundation` was introduced by `a5b0127273f1788e76589a774f78f5454b913650`. Its 12:00 prefix lies between the 10:26 comment-reader migration and 16:06 media ALTER, but no repository deployment workflow/artifact proves it ran. The live ledger scan still has no base posts DDL or foundation RPC definition. The source uses `CREATE TABLE IF NOT EXISTS` and replaces early RPC bodies, including the legacy offset feed; blind replay against the extended schema is unsafe.
+- Kept all three tracked-only candidates out of applied-history arithmetic. No migration was replayed, renamed, repaired, or marked applied. No production database or APK was touched.
+- **Verification boundary:** GitHub source/history review only. No Python guard suite, PostgreSQL parser, migration replay, cleanup/recovery test, or full CI job executed in this checkpoint. Codespaces quota remains unavailable and prior hosted jobs failed before runner allocation.
+- Next gate: recover authoritative posts-foundation deployment provenance or design a separately documented disposable bootstrap; then obtain a usable runner for the focused PostgreSQL suites before attempting full replay.
+
+---
+
 ## 21 December 2026 — Native endpoint regression verification
 
 - Executed a temporary isolated Python harness reproducing the committed endpoint validator and all six regression scenarios: **6/6 passed**. This was not a checkout-based execution of the repository test file, so it is limited evidence rather than a full repository test run.
