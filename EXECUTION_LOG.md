@@ -1,3 +1,9 @@
+## 21 December 2026 — Catalog guard CI allocation remains blocked
+
+- The catalog-assertion SQL change (`0a3e33068a89c2d360d301a97db52e68ea8892a1`) triggered both database workflows; the source-guard change (`263bc5efc9b5ef0ff099c8402ed99b3b58c644ac`) triggered isolated validation. Runs `50731364922`, `50731364970`, and `50731381217` all completed as failures with job `steps=null`.
+- Confirmed that the workflow path filters include `ci/postgres/**` and both legacy-feed test files. The jobs were created but failed before any step, so this does not indicate an SQL assertion or Python test failure.
+- The catalog checks remain unexecuted. Do not retry identical runs until runner allocation is healthy or execute the command in the owner's non-root Codespace.
+
 ## 21 December 2026 — Legacy-feed PostgreSQL catalog contract guard
 
 - Added runtime catalog assertions for the pending legacy-feed privacy candidate. The disposable PostgreSQL suite now checks the installed RPC's catalog metadata: STABLE volatility, SECURITY DEFINER, empty search path, two default arguments, and the exact eleven output column names/types.
