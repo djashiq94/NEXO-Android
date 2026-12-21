@@ -1,3 +1,11 @@
+## 21 December 2026 — Malformed database URL guard hardening
+
+- Source review found that the friend/group PostgreSQL runner parsed the URL authority before entering its ValueError guard. A malformed bracketed IPv6 authority could therefore escape the intended fail-closed SystemExit path as an uncaught traceback.
+- Moved URL parsing, hostname/database extraction, and port parsing into one guarded block. Malformed URLs now stop with a concise safety error before any PostgreSQL connection attempt.
+- Added source-level regression cases for malformed bracketed IPv6 and non-numeric ports.
+- **Verification boundary:** source changes are committed; the new guard suite and PostgreSQL runtime remain unexecuted because hosted jobs are failing before runner allocation. No test pass is claimed.
+- **Safety:** only the exact loopback disposable test database remains accepted; production Supabase is not accessed. No APK build or release was performed.
+
 ## 21 December 2026 — Post-fix workflow result
 
 The guard-import fix at `9355c83445bfab2bd15e4a89e8e7dcec60a53778` triggered isolated database workflow run `50733888499`. Its job again failed before runner allocation with `steps=null`; no checkout or test step ran. The fix is source-reviewed and syntax-compiled, but the test suite remains unexecuted.
