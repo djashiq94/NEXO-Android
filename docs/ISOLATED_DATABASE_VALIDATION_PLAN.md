@@ -107,3 +107,10 @@ The catalog SQL commit triggered both database workflows (runs `50731364922` and
 
 The guard-import fix at `9355c83445bfab2bd15e4a89e8e7dcec60a53778` triggered isolated database workflow run `50733888499`. Its job again failed before runner allocation with `steps=null`; no checkout or test step ran. The fix is source-reviewed and syntax-compiled, but the test suite remains unexecuted.
 
+
+
+## 21 December 2026 — Legacy-feed profile-photo regression expansion
+
+The synthetic legacy-feed PostgreSQL assertions now verify both redaction and allowed visibility: friends-only profile photos are hidden from non-friends; friends can see a friends-only photo; non-friends can see a public-profile photo; and owners can see their own photo. The Python runner guard requires these assertions to remain present.
+
+**Status:** source prepared and committed; PostgreSQL execution remains pending. This does not close the isolated acceptance gate.
