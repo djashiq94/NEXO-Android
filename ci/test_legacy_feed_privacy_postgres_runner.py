@@ -43,5 +43,18 @@ class HelperSourceTests(unittest.TestCase):
  def test_owner_can_view_own_only_me_post(self):
   sql=ASSERTIONS.read_text(encoding="utf-8").lower()
   self.assertIn("owner could not see own only-me post",sql)
+ def test_runtime_catalog_contract_is_asserted(self):
+  sql=ASSERTIONS.read_text(encoding="utf-8").lower()
+  for fragment in (
+   "pg_catalog.pg_proc",
+   "p.provolatile",
+   "p.prosecdef",
+   "search_path=\"\"",
+   "p.pronargdefaults",
+   "v_output_names",
+   "v_output_types",
+   "legacy feed eleven-column postgresql return contract changed",
+  ):
+   with self.subTest(fragment=fragment): self.assertIn(fragment,sql)
 
 if __name__=="__main__": unittest.main(verbosity=2)
