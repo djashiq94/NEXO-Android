@@ -22,7 +22,40 @@ DO $tests$
 DECLARE
  a uuid:='00000000-0000-0000-0000-000000000001'; b uuid:='00000000-0000-0000-0000-000000000002'; c uuid:='00000000-0000-0000-0000-000000000003';
  n bigint; r record; photo text;
+ v_volatility "char"; v_security_definer boolean; v_config text[]; v_defaults smallint;
+ v_output_names text[]; v_output_types text[];
 BEGIN
+ SELECT p.provolatile,p.prosecdef,p.proconfig,p.pronargdefaults
+   INTO v_volatility,v_security_definer,v_config,v_defaults
+   FROM pg_catalog.pg_proc p
+   JOIN pg_catalog.pg_namespace ns ON ns.oid=p.pronamespace
+  WHERE ns.nspname='public' AND p.proname='nexo_posts_get_feed'
+    AND pg_catalog.oidvectortypes(p.proargtypes)='integer, integer';
+ IF NOT FOUND THEN RAISE EXCEPTION 'legacy feed RPC missing from PostgreSQL catalog'; END IF;
+ IF v_volatility<>'s' OR NOT v_security_definer OR v_defaults<>2
+    OR NOT coalesce(v_config @> ARRAY['search_path=""']::text[],false) THEN
+   RAISE EXCEPTION 'legacy feed execution contract changed: expected STABLE SECURITY DEFINER, empty search_path, and two defaults';
+ END IF;
+ SELECT array_agg(arg.arg_name ORDER BY arg.ordinality),
+        array_agg(pg_catalog.format_type(arg.arg_type,NULL) ORDER BY arg.ordinality)
+   INTO v_output_names,v_output_types
+   FROM pg_catalog.pg_proc p
+   JOIN pg_catalog.pg_namespace ns ON ns.oid=p.pronamespace
+   CROSS JOIN LATERAL unnest(p.proargnames,p.proallargtypes,p.proargmodes)
+        WITH ORDINALITY AS arg(arg_name,arg_type,arg_mode,ordinality)
+  WHERE ns.nspname='public' AND p.proname='nexo_posts_get_feed'
+    AND pg_catalog.oidvectortypes(p.proargtypes)='integer, integer'
+    AND arg.arg_mode='t';
+ IF v_output_names IS DISTINCT FROM ARRAY[
+   'post_id','author_id','author_name','username','profile_photo_url','content',
+   'visibility','created_at','reaction_count','comment_count','viewer_reaction'
+ ]::text[] OR v_output_types IS DISTINCT FROM ARRAY[
+   'uuid','uuid','text','text','text','text','text','timestamp with time zone',
+   'bigint','bigint','text'
+ ]::text[] THEN
+   RAISE EXCEPTION 'legacy feed eleven-column PostgreSQL return contract changed';
+ END IF;
+ RAISE NOTICE 'PASS: PostgreSQL catalog signature, return columns, defaults, volatility, and security context';
  PERFORM pg_catalog.set_config('request.jwt.claim.sub',a::text,false);
  SELECT count(*) INTO n FROM public.nexo_posts_get_feed(30,0) WHERE post_id='00000000-0000-0000-0000-000000001001';
  IF n<>0 THEN RAISE EXCEPTION 'locked non-friend saw public post'; END IF;
