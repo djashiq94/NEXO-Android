@@ -1,3 +1,9 @@
+## 21 December 2026 — Legacy-feed guard import defect fixed
+
+- Source review found that `ci/test_legacy_feed_privacy_postgres_runner.py` referenced `ASSERTIONS` in multiple test methods without importing it from `test_legacy_feed_privacy_postgres.py`. Those methods would raise `NameError` when executed.
+- Imported the shared assertion-file path and added an explicit fixture-existence test. The corrected Python source passed a syntax compilation check in the available assistant runtime.
+- **Verification boundary:** syntax compilation is not execution of the full guard suite. The actual test methods remain unexecuted because GitHub Actions jobs have failed before runner allocation and no PostgreSQL/Codespaces runtime is attached here.
+
 ## 21 December 2026 — Catalog guard CI allocation remains blocked
 
 - The catalog-assertion SQL change (`0a3e33068a89c2d360d301a97db52e68ea8892a1`) triggered both database workflows; the source-guard change (`263bc5efc9b5ef0ff099c8402ed99b3b58c644ac`) triggered isolated validation. Runs `50731364922`, `50731364970`, and `50731381217` all completed as failures with job `steps=null`.
