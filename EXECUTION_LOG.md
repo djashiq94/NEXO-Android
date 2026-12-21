@@ -4809,3 +4809,13 @@ Follow-up source-search refinement: the base `profiles`, `friendships`, and `use
 ## 21 December 2026 — Baseline provenance gate
 
 Reviewed the Supabase directory tree, backend migration plan, native-stack runner, first posts-dependent migration and focused SQL fixtures. The tracked `supabase/` root has only `functions/`, `migrations/`, and `tests/`; no seed/config/schema-baseline artifact was found. The backend migration plan explicitly says the original base DDL is missing. The legacy-feed fixture's minimal profile/social-graph tables are synthetic acceptance scaffolding, not recovered production schema. Therefore full 112-migration replay cannot be made reliable by inventing a posts-only or fixture-derived bootstrap. Full replay remains blocked pending authoritative baseline provenance; no production catalog/data access, migration replay, PostgreSQL test, APK build or release occurred. See `POSTS_FOUNDATION_BOOTSTRAP_DEPENDENCY_INVENTORY.md`.
+
+
+## 21 December 2026 — Baseline artifact cross-check
+
+- Reviewed the friend/group fixture, legacy-feed privacy fixture, Appwrite profile schema snapshot, and database-access review as possible sources for the missing pre-history baseline.
+- Confirmed both SQL fixtures are deliberately narrow synthetic test schemas. The friend/group fixture's profile table has only four columns; the legacy-feed fixture has simplified profile/social/posts tables and does not reproduce the posts foundation's Auth foreign-key contract.
+- Confirmed the Appwrite profile snapshot explicitly derives from Android models, the minimal push fixture, and audit notes; it contains only profiles/member_private/profile_privacy and is not a Supabase schema export. The database-access review is a catalog/security summary, not full DDL.
+- Decision: none of these artifacts is suitable as an authoritative full-replay bootstrap. No bootstrap SQL was created and no production export/access was initiated.
+- **Verification boundary:** GitHub source/document inspection only. No Python suite, PostgreSQL parser, native stack, migration replay, or CI job was executed. No production DB changes, APK build, or release.
+- Next safe target: identify an approved schema-only source artifact (without starting a production export) or formally define a deliberately limited synthetic baseline and corresponding limited acceptance claims.
