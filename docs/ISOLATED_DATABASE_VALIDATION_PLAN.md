@@ -19,6 +19,12 @@ Both friend/group and legacy-feed disposable PostgreSQL runners convert malforme
 
 The friend/group disposable PostgreSQL runner now converts malformed URL parsing errors into an explicit fail-closed stop before connection attempts. Regression cases cover malformed bracketed IPv6 authorities and non-numeric ports. This source guard remains unexecuted until a hosted or Codespaces test runner is available.
 
+### Combined native endpoint URL guard — source prepared (21 December 2026)
+
+The combined native runner now delegates CLI-generated PostgreSQL URL validation to `ci/validate_native_stack_database_url.py`. It rejects malformed authorities/ports and requires the exact loopback host, approved native port, postgres user, admin database path, and no query or fragment before creating either test database. Direct unit regressions and a runner-order guard were added and wired into the local harness.
+
+**Status:** committed source only; the new tests have not executed in this session. PostgreSQL acceptance and teardown/recovery still require a real Codespaces or hosted runner.
+
 ## Execution sequence
 
 1. Build isolated test coverage for held candidates. Keep narrow synthetic fixtures separate from a full historical migration replay. The legacy-feed fixture derives shared audience/block and profile-lock helper definitions from tracked migration sources, applies the candidate migration to a loopback-only database, and tests privacy and compatibility behavior.
