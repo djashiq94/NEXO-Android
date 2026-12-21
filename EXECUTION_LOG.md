@@ -1,3 +1,11 @@
+## 21 December 2026 — Combined native PostgreSQL endpoint guard
+
+- Source review found that the combined disposable runner's inline URL parser did not guard hostname access against malformed bracketed IPv6 authorities. It also normalized the URL after checking host and port without independently requiring the exact admin database path, username, and absence of query/fragment options.
+- Extracted validation into `ci/validate_native_stack_database_url.py`. It catches malformed authority/port parsing and accepts only PostgreSQL URLs for the exact `127.0.0.1` host, approved native-stack port range, `postgres` user, and `/postgres` admin database path. Query strings and fragments are rejected.
+- Added direct unit regressions for malformed IPv6/ports, remote and alternate loopback hosts, wrong scheme/user/path/port, query/fragment, production reference, and valid default/dynamic native ports. Wired the tests into the combined runner and extended its static ordering guard.
+- **Verification boundary:** not executed in this session. The changes are committed source only; do not infer a passing test result. PostgreSQL runtime, migration replay, cleanup/recovery, and Codespaces execution remain pending.
+- **Safety:** validation runs before either disposable test database is created. No production database was accessed or modified; no APK was built or published.
+
 ## 21 December 2026 — Legacy-feed malformed URL guard hardening
 
 - Follow-up review found the same malformed-IPv6 edge case in the legacy-feed PostgreSQL runner: accessing `urlsplit(...).hostname` can raise `ValueError`, and hostname extraction was outside its parser guard.
