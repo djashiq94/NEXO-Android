@@ -1,3 +1,13 @@
+## 21 December 2026 — Fresh migration replay bootstrap design
+
+- Source dependency review confirms that replaying only the 112 ledger-mapped migrations from an empty database has a missing posts prerequisite: `20261201102602_nexo_posts_comments_read.sql` references `public.posts` / `public.post_comments` before the tracked-only 12:00 foundation source, and `20261205100949_nexo_post_background_styles.sql` calls foundation RPC `nexo_posts_create(text,text)`.
+- A tables-only bootstrap is insufficient. The proposed safe route is a separately named, disposable **pre-history bootstrap prerequisite** containing only the base schema and foundation RPC dependencies needed by the ordered 112-migration replay. It must never write a fabricated migration-ledger row or be represented as proof of production deployment.
+- The combined native runner currently excludes the Auth service; verify whether its database image still supplies `auth.users` and required Auth objects. Any missing prerequisite must be synthetic and local to the disposable databases.
+- The two forward candidates (legacy-feed privacy, friend/group push) remain separate post-history acceptance phases. The legacy-feed candidate must replace the old foundation feed RPC before feed acceptance.
+- Design only: no bootstrap SQL or full replay was executed. See [Isolated Database Validation Plan](docs/ISOLATED_DATABASE_VALIDATION_PLAN.md) and [Tracked-only provenance](docs/MIGRATION_TRACKED_ONLY_PROVENANCE.md). Production remains read-only; no APK build/release.
+
+---
+
 ## 21 December 2026 — Migration-history audit checkpoint
 
 - Rechecked current `main`, the migration reconciliation CSV, the original `posts_foundation` introduction commit and its SQL source. Current inventory is **115 tracked migration files / 115 CSV rows / 112 live-mapped identities / 3 deliberately held tracked-only candidates**. All 115 filename prefixes are unique; the 112 mapped files reproduce the reconciled live order.
