@@ -36,6 +36,7 @@ python3 ci/test_friend_group_push_migration.py
 python3 ci/test_legacy_feed_privacy_migration.py
 python3 ci/test_legacy_feed_privacy_postgres_runner.py
 python3 ci/test_isolated_database_native_runner.py
+python3 ci/test_validate_native_stack_database_url.py
 python3 ci/test_migration_sql_token_compare.py
 mkdir -p "$STACK_PROJECT_DIR/supabase"
 echo "=== Starting a fresh disposable native PostgreSQL stack ==="
@@ -54,22 +55,7 @@ if not isinstance(url,str) or not url: raise SystemExit("Local stack did not exp
 print(url)
 ')"
 unset STATUS_JSON
-BASE_URL="$(NEXO_LOCAL_ADMIN_URL="$ADMIN_URL" python3 - <<'PY'
-import os
-from urllib.parse import urlsplit,urlunsplit
-value=os.environ.get("NEXO_LOCAL_ADMIN_URL","")
-try:
-    p=urlsplit(value); port=p.port
-except ValueError:
-    raise SystemExit("Safety stop: malformed native-stack URL.") from None
-if ("ruerfdxpbywfyqtgzopi" in value or p.scheme not in {"postgres","postgresql"}
-    or (p.hostname or "").lower()!="127.0.0.1"
-    or (port!=54322 and not (port is not None and 20000<=port<=32767))
-    or p.username!="postgres" or p.path!="/postgres" or p.query or p.fragment):
-    raise SystemExit("Safety stop: native stack did not return an approved loopback endpoint.")
-print(urlunsplit((p.scheme,p.netloc,"","","")))
-PY
-)"
+BASE_URL="$(python3 ci/validate_native_stack_database_url.py "$ADMIN_URL")"
 unset ADMIN_URL
 create_test_db() {
   local name="$1" exists
