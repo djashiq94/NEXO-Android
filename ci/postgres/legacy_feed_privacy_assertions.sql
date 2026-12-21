@@ -61,6 +61,8 @@ BEGIN
  IF n<>0 THEN RAISE EXCEPTION 'locked non-friend saw public post'; END IF;
  RAISE NOTICE 'PASS: profile lock blocks non-friend';
  INSERT INTO public.friendships VALUES(a,b);
+ SELECT profile_photo_url INTO photo FROM public.nexo_posts_get_feed(30,0) WHERE post_id='00000000-0000-0000-0000-000000001001';
+ IF photo IS DISTINCT FROM 'https://local.invalid/b.png' THEN RAISE EXCEPTION 'friends profile photo hidden from friend'; END IF;
  SELECT count(*) INTO n FROM public.nexo_posts_get_feed(30,0) WHERE post_id IN ('00000000-0000-0000-0000-000000001001','00000000-0000-0000-0000-000000001002');
  IF n<>2 THEN RAISE EXCEPTION 'friend could not see locked profile posts'; END IF;
  INSERT INTO public.user_blocks VALUES(a,b);
@@ -79,6 +81,8 @@ BEGIN
  SELECT profile_photo_url INTO photo FROM public.nexo_posts_get_feed(30,0) WHERE post_id='00000000-0000-0000-0000-000000001001';
  IF photo IS NOT NULL THEN RAISE EXCEPTION 'friends-only profile photo exposed to non-friend'; END IF;
  UPDATE public.profile_privacy SET profile_visibility='public' WHERE user_id=b;
+ SELECT profile_photo_url INTO photo FROM public.nexo_posts_get_feed(30,0) WHERE post_id='00000000-0000-0000-0000-000000001001';
+ IF photo IS DISTINCT FROM 'https://local.invalid/b.png' THEN RAISE EXCEPTION 'public profile photo hidden from non-friend'; END IF;
  SELECT count(*) INTO n FROM public.nexo_posts_get_feed(30,0) WHERE post_id IN ('00000000-0000-0000-0000-000000001002','00000000-0000-0000-0000-000000001003','00000000-0000-0000-0000-000000001004');
  IF n<>0 THEN RAISE EXCEPTION 'restricted audience leaked'; END IF;
  INSERT INTO public.friendships VALUES(a,b);
@@ -101,7 +105,11 @@ BEGIN
  IF r.reaction_count<>1 OR r.comment_count<>1 OR r.viewer_reaction<>'like' THEN RAISE EXCEPTION 'legacy aggregates changed'; END IF;
  SELECT count(*) INTO n FROM public.nexo_posts_get_feed(30,0) WHERE post_id='00000000-0000-0000-0000-000000001007';
  IF n<>1 THEN RAISE EXCEPTION 'owner could not see own only-me post'; END IF;
- RAISE NOTICE 'PASS: discovery redaction, aggregates, and owner-only visibility';
+ PERFORM pg_catalog.set_config('request.jwt.claim.sub',b::text,false);
+ SELECT profile_photo_url INTO photo FROM public.nexo_posts_get_feed(30,0) WHERE post_id='00000000-0000-0000-0000-000000001001';
+ IF photo IS DISTINCT FROM 'https://local.invalid/b.png' THEN RAISE EXCEPTION 'owner profile photo hidden from owner'; END IF;
+ PERFORM pg_catalog.set_config('request.jwt.claim.sub',a::text,false);
+ RAISE NOTICE 'PASS: discovery redaction, profile-photo visibility, aggregates, and owner-only visibility';
  UPDATE public.profiles SET account_status='suspended' WHERE id=b;
  SELECT count(*) INTO n FROM public.nexo_posts_get_feed(30,0) WHERE author_id=b;
  IF n<>0 THEN RAISE EXCEPTION 'inactive author visible'; END IF;
