@@ -4672,3 +4672,9 @@ No `migration repair`, `db push`, replay, production DDL, data write, grant chan
 - Current tracked migration inventory is 115 SQL files and 115 reconciliation rows: 112 live-mapped sources and three deliberately held candidates. All 115 timestamp prefixes are unique.
 - Marked the legacy-feed forward source preparation complete while keeping its migration unapplied and its PostgreSQL/two-account acceptance gates open. Updated the two-account checklist and tracked-only provenance report.
 - Latest README roadmap reconciliation commit: `ccf72b4a020af5b79938af2f6e65f5bf4f3ee628`; subsequent checkpoint correction: `0a03faf7b081389937da0bdb6ee72ad2433d62d9`. No production changes or APK operations occurred.
+
+
+## 21 December 2026 — Isolated database workflow startup result
+
+- The new isolated PostgreSQL workflow was triggered by commit `d931c102e528d89f267fce3377d6e7806da8fd6b` (run `50730159459`). GitHub marked the job failed before runner allocation; the job record has `steps=null`. No checkout, PostgreSQL service setup, Python test, SQL migration execution, or runtime assertion ran. This is an infrastructure startup blocker, not evidence of a source/test failure.
+- Corrected the combined Codespaces runner's root-user guard so `set -u` does not fail on an unset `SUPABASE_NATIVE_POSTGRES_USER` variable. Added a static lifecycle-safety guard for temporary-stack creation, loopback endpoint verification, test database allowlisting, and EXIT cleanup. These checks still require execution in a working Python/Codespaces environment.

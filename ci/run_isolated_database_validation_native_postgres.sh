@@ -26,7 +26,7 @@ trap cleanup EXIT
 for command in "$SUPABASE_CLI" psql python3; do
   command -v "$command" >/dev/null 2>&1 || { echo "Required command not found: $command" >&2; exit 1; }
 done
-if [[ "$(id -u)" == "0" && -z "$SUPABASE_NATIVE_POSTGRES_USER" ]]; then
+if [[ "$(id -u)" == "0" ]] && [[ -z "$(printenv SUPABASE_NATIVE_POSTGRES_USER || true)" ]]; then
   echo "Run as a non-root user; native PostgreSQL refuses root initialization." >&2
   exit 1
 fi

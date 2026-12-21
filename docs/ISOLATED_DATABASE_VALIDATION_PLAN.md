@@ -43,3 +43,8 @@
 ## Explicit exclusions
 
 No APK rebuild or publishing; no production database changes; no production migration, repair, reset, or DDL; no modification of live user data; no feature development; no deployment or production configuration changes.
+
+
+## Native runner lifecycle safeguards
+
+The combined Codespaces runner is designed to create a fresh local native PostgreSQL stack under `/tmp`, validate the CLI-returned connection URL as loopback-only before creating two named disposable databases, and destroy the stack through an EXIT trap on success or failure. `ci/test_isolated_database_native_runner.py` statically checks these lifecycle and command-boundary safeguards. The static guard does not prove that stack startup, database execution, or teardown has succeeded; those outcomes require a real run and captured exit status.
