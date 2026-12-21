@@ -1,13 +1,13 @@
 # NEXO migration filename alignment plan
 
 **Prepared:** 10 December 2026  
-**Status:** The 76 mapped filename changes were applied atomically on `main`; all 112 mapped source blobs were preserved. The two tracked-only migrations remain held out. Full migration replay and production deployment remain blocked.  
+**Status:** The 76 mapped filename changes were applied atomically on `main`; all 112 mapped source blobs were preserved. The original two tracked-only migrations remain held out; a third forward-only legacy-feed privacy candidate is now held separately. Full migration replay and production deployment remain blocked.  
 **Scope:** Repository path alignment and read-only source verification only. No production Supabase state was changed.
 
 ## Verified input
 
 - Live Supabase ledger: 112 rows.
-- Tracked migration directory: 114 SQL files.
+- Tracked migration directory: 115 SQL files.
 - Every live row maps to one tracked source. There are 36 exact filename/version/name matches and 76 filename identity mismatches.
 - The separate SQL integrity audit confirms 69 byte-exact source matches and 43 byte-different but token-equivalent sources. The proposed rename operation must preserve each file's Git blob bytes.
 - The 112 live versions are unique. The exact proposed target paths in `MIGRATION_FILENAME_ALIGNMENT_PLAN.csv` are unique and conflict with no unrelated existing migration filename.
@@ -22,13 +22,13 @@ Target convention: `<live_version>_<live_name>.sql`.
 | Rename 14-digit prefix only | 59 |
 | Rename prefix and filename suffix | 17 |
 | Total mapped to live ledger | 112 |
-| Unmapped tracked files held unchanged | 2 |
+| Unmapped tracked files held unchanged | 3 |
 
 The 76 renames eliminate the four duplicate-prefix groups because each target uses its unique live ledger version. Sorting the 112 aligned files by their 14-digit prefix will then reproduce the live ledger order exactly. The row-by-row current and target paths are in `docs/MIGRATION_FILENAME_ALIGNMENT_PLAN.csv`.
 
 Supabase's [migration list CLI reference](https://supabase.com/docs/reference/cli/supabase-migration-list) says only migration timestamps are compared to identify local/remote differences. The proposed convention aligns both version and name for audit clarity, but the timestamp prefix is the identity used by that command.
 
-## Two tracked-only sources — do not include in the rename batch
+## Tracked-only sources — do not include in the applied-history rename batch
 
 ### `20261201120000_posts_foundation.sql`
 
@@ -49,7 +49,7 @@ Supabase's [migration list CLI reference](https://supabase.com/docs/reference/cl
 
 1. Recover authoritative deployment evidence proving whether `posts_foundation` was executed in the candidate 12:00 slot (between the 10:26 comment-reader function migration and the 16:06 media-attachment ALTER migration), or whether the base schema predated this ledger snapshot. If provenance cannot be recovered, design and validate a separate non-production bootstrap/baseline without changing production. Do not fabricate a production ledger row or baseline from the current schema.
 2. Prepare a complete, isolated, disposable PostgreSQL baseline and verify all applicable migrations in order. The narrow friend/group push fixture documented below is not a replay of the 112 recorded migrations and does not resolve `posts_foundation`.
-3. Keep both tracked-only sources out of the applied ledger. The `posts_foundation` source must not be replayed until its baseline provenance is explained. The friend/group push candidate has passed a narrow isolated PostgreSQL trigger test, but real non-production account/device acceptance is still required; if approved later, give the reviewed SQL a fresh timestamp after the live ledger maximum.
+3. Keep all tracked-only sources out of the applied ledger. The `posts_foundation` source must not be replayed until its baseline provenance is explained. The friend/group push candidate has passed a narrow isolated PostgreSQL trigger test, but real non-production account/device acceptance is still required; if approved later, give the reviewed SQL a fresh timestamp after the live ledger maximum.
 4. The 76 path-only renames are already applied and the mapped filename/version/name guards plus read-only CLI source comparison have passed; do not repeat or reverse that alignment as part of a database change.
 5. The 13 Dec read-only CLI fetch retrieved 112/112 migration SQL files; its normalized SQL-token comparison matched 112/112 mapped tracked files with zero token mismatches and zero `pg-delta: transaction=false` mismatches. This is source evidence, not a PostgreSQL parse or replay result.
 6. Do not use `migration repair`, `db push`, `db reset --linked`, production DDL or production replay as part of alignment. A read-only list result is not a replay test.
@@ -58,7 +58,7 @@ Supabase's [migration list CLI reference](https://supabase.com/docs/reference/cl
 
 - **Filename plan:** complete; all 76 mapped paths were aligned to the live `<version>_<name>.sql` identities in one atomic `main` commit. The 112 mapped SQL blob IDs were unchanged.
 - **Read-only source comparison:** Supabase CLI 3.6.0 fetched all 112 live SQL records. CLI-reconstructed bytes differed in formatting/terminal delimiters, but the independent normalized SQL-token comparison matched **112/112**, with zero token or transaction-directive mismatches. This is lexical comparison, not PostgreSQL parsing or replay proof.
-- **Two source-only migrations:** `posts_foundation` and friend/group push remain absent from the production migration ledger. Neither was marked applied or deployed.
+- **Three source-only migrations:** `posts_foundation`, friend/group push, and legacy-feed privacy hardening remain absent from the production migration ledger. None was marked applied or deployed.
 - **Production migration ledger/schema:** unchanged by repository path alignment, source fetch and local tests.
 - **Replayability:** still blocked by unresolved posts baseline provenance and the absence of a verified full ordered local replay.
 - **Friend/group push:** narrow local PostgreSQL trigger integration passed on 13 Dec; dedicated non-production Supabase accounts/devices and actual FCM delivery remain pending.
@@ -78,13 +78,13 @@ The required evidence is therefore the original application/deployment event for
 
 - The original `posts_foundation` Git commit (`a5b0127273f1788e76589a774f78f5454b913650`, 2026-12-01 10:16:43 UTC) has no associated GitHub push-workflow run. Repository workflows are Android/build automation and no Supabase migration-deployment workflow or relevant PR was found. The live migration ledger contains no posts base DDL. The tracked source's 12:00 timestamp fits between the 10:26 comment-reader migration and the first 16:06 posts-table ALTER, but timing alone does not prove that it was executed. Whether the base schema predated the ledger snapshot or was applied manually remains unresolved.
 - The tracked friend/group push source is absent from the live ledger and the legacy push-only triggers remain enabled. It remains pending and must be isolated-tested before any deployment.
-- Renamed the 76 non-exact, ledger-mapped migration paths to their recorded `<live_version>_<live_name>.sql` identities in a single atomic Git tree commit. The other 36 mapped files were already exact. The two source-only migrations remain at their original paths and are explicitly held out.
-- All 112 mapped SQL blob IDs are unchanged; only Git paths changed. The updated filename guard rejects every duplicate 14-digit prefix; the updated reconciliation guard requires each mapped path to equal the live ledger version/name. Current order audit is 0 adjacent descents / 0 pairwise disagreements, and all 114 tracked prefixes are unique.
+- Renamed the 76 non-exact, ledger-mapped migration paths to their recorded `<live_version>_<live_name>.sql` identities in a single atomic Git tree commit. The other 36 mapped files were already exact. The source-only migrations remain at their original paths and are explicitly held out.
+- All 112 mapped SQL blob IDs are unchanged; only Git paths changed. The updated filename guard rejects every duplicate 14-digit prefix; the updated reconciliation guard requires each mapped path to equal the live ledger version/name. Current order audit is 0 adjacent descents / 0 pairwise disagreements, and all tracked prefixes are unique.
 - This does not prove fresh replay. A CLI read-only migration list should show 112 mapped applied versions plus two local-only candidates. Do not run `supabase db push`, migration repair, reset-linked or production DDL while either tracked-only source remains pending and until an isolated non-production replay is available.
 
 ## 10 December 2026 — Post-alignment remote identity verification
 
-- Owner-run Codespaces validation passed: 13 reconciliation-guard tests; static inventory reports 114 tracked SQL files, 114 CSV rows, 112 mapped/exact, zero mismatches, two tracked-only and zero live-only rows. All 114 migration filename prefixes are unique.
+- Owner-run Codespaces validation passed: 13 reconciliation-guard tests; historical static inventory reported 114 tracked SQL files, 114 CSV rows, 112 mapped/exact, zero mismatches and two tracked-only rows. The current inventory now also includes the separately held legacy-feed privacy candidate.
 - A fresh read-only migration listing from the connected NEXO project returned 112 applied migration identities. The complete remote (version, name) set matches the 112 mapped rows in docs/MIGRATION_RECONCILIATION.csv: 112 exact pairs, zero missing, zero extra, no duplicate remote versions. Every mapped path is <live_version>_<live_name>.sql.
 - The two tracked-only sources remain absent from remote history: 20261201120000_posts_foundation.sql and 20261207090000_nexo_friend_request_group_invitation_push.sql. This confirms current ledger identity only; it does not prove the historical execution event for the posts foundation or authorize deployment of either file.
 - No database writes or production changes were performed. Continue source provenance and isolated-test planning; keep push, migration repair, linked reset and replay blocked until an isolated non-production target is available.
@@ -101,3 +101,10 @@ The required evidence is therefore the original application/deployment event for
 The owner ran `bash ci/run_friend_group_push_native_postgres.sh` successfully in Codespaces. The runner safety/source-extraction suite passed 14/14, the friend/group push source-contract suite passed 20/20, and the pending candidate migration applied to a fresh disposable local PostgreSQL database. All 12 runtime assertion groups passed, covering notification and push-queue behavior for friend requests, accepted requests and group invitations; preference and pending-state suppression; bidirectional block, inactive-account and self-event suppression; active-device fan-out and per-device deduplication; existing inbox-trigger binding preservation and legacy push-trigger removal; internal function privileges/search paths; and the empty Vault/no-outbound-HTTP boundary. The local native stack was destroyed after the run.
 
 This fixture uses synthetic profile rows, an empty local Vault and an intercepted local HTTP helper. It is not a Supabase Auth test, full historical migration replay, FCM dispatch, Android notification receipt or production deployment. A subsequent source update adds a repeated-already-accepted status-update regression; rerun the native PostgreSQL harness on that newer commit before recording that additional case as passed.
+
+### `20261221100000_nexo_legacy_feed_privacy_hardening.sql`
+
+- This new forward-only candidate replaces the deprecated authenticated `nexo_posts_get_feed(integer,integer)` implementation while preserving its 11-column return contract, parameter defaults, clamped pagination behavior, SECURITY DEFINER mode, empty search path and authenticated-only EXECUTE grant.
+- The replacement delegates post visibility to `nexo_posts_can_view_post(p.id)`, which incorporates the shared audience, mutual-block, profile-lock, active-author and recursive-share boundary. It also restores name, username and profile-photo discovery filtering from `profile_privacy`.
+- Eight Python source-contract tests passed locally in a temporary fixture. This is not PostgreSQL parsing, migration replay or two-account runtime acceptance.
+- **Decision:** keep this source-only candidate unapplied. The original posts foundation provenance remains unresolved, no disposable full migration replay target is currently available, and the existing social integration test must be run against a dedicated non-production project after a safe baseline exists. Never apply this migration to production as a shortcut.
