@@ -2589,3 +2589,10 @@ Android Build #2014 / run `48278773519` for this commit failed before its first 
 - Commits on the single `main` branch: feature-flag correction `982e77cf0607f4488758f437e65ca6fd7c398e53`; regression guard `c95815f2e4f8698daf21620d7408a8701586758f`.
 - **Gate update:** isolated PostgreSQL runtime validation is complete for this candidate migration. This does not authorize applying it to production; deployment ordering and the wider live migration reconciliation remain open. Compose UI emulator execution also remains unverified, so **Milestone 0 remains open and Milestone 1 remains gated**.
 - **Next action:** run `bash ci/run-compose-ui-tests-codespaces.sh` on current `main` and resolve any actual emulator or test failures before changing the milestone status. No APK rebuild is required for this step.
+
+
+## 21 December 2026 — Native PostgreSQL endpoint guard hardening
+
+- Extracted the combined disposable runner's CLI-returned database URL validation into `ci/validate_native_stack_database_url.py`. It now validates the parsed hostname, port, username, exact `/postgres` admin database path, query and fragment before any test database creation; malformed URL authorities and ports fail closed.
+- Added direct regression coverage in `ci/test_validate_native_stack_database_url.py` and wired it into the combined native runner. The static lifecycle guard now checks that strict validation precedes database creation.
+- **Verification boundary:** source changes only in this session; these tests and the PostgreSQL integration have not yet been executed. Continue to use the non-root Codespaces command sequence in the execution plan. No production database access or APK build occurred.
