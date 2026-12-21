@@ -59,6 +59,29 @@ workflows:
           test -x "$ANDROID_SDK_ROOT/build-tools/37.0.0/apksigner"
           echo "Android SDK 37 platform and build tools verified."
 
+      - name: Run source and Appwrite publisher checks
+        script: |
+          set -euo pipefail
+          bash ci/test-migration-filenames.sh
+          bash ci/check-migration-filenames.sh
+          python3 ci/test_migration_reconciliation_guard.py
+          python3 ci/migration_reconciliation_guard.py
+          python3 ci/test_migration_sql_token_compare.py
+          python3 ci/test_security_invariants_structure.py
+          python3 ci/test_friend_group_push_migration.py
+          python3 ci/test_shared_design_system_dialogs.py
+          python3 -m py_compile ci/publish_appwrite_release.py ci/test_publish_appwrite_release.py
+          python3 ci/test_publish_appwrite_release.py
+          bash -n ci/build-apk-codespaces.sh
+
+
+      - name: Run Android JVM unit tests before signing-key validation
+        script: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --max-workers=2 \
+            testDebugUnitTest --stacktrace --console=plain
+
       - name: Restore and verify the existing NEXO signing key
         script: |
           set -euo pipefail
@@ -121,20 +144,6 @@ workflows:
           rm -f "$DOUBLE_DECODED" "$KEY_CHECK"
           echo "Existing NEXO signing key restored and fingerprint verified."
 
-      - name: Run source and Appwrite publisher checks
-        script: |
-          set -euo pipefail
-          bash ci/test-migration-filenames.sh
-          bash ci/check-migration-filenames.sh
-          python3 ci/test_migration_reconciliation_guard.py
-          python3 ci/migration_reconciliation_guard.py
-          python3 ci/test_migration_sql_token_compare.py
-          python3 ci/test_security_invariants_structure.py
-          python3 ci/test_friend_group_push_migration.py
-          python3 ci/test_shared_design_system_dialogs.py
-          python3 -m py_compile ci/publish_appwrite_release.py ci/test_publish_appwrite_release.py
-          python3 ci/test_publish_appwrite_release.py
-          bash -n ci/build-apk-codespaces.sh
 
       - name: Calculate a monotonic NEXO version
         script: |
@@ -186,14 +195,13 @@ workflows:
           printf 'NEXO_VERSION_CODE=%s\nNEXO_VERSION_NAME=%s\n' "$VERSION_CODE" "$VERSION_NAME" >> "$CM_ENV"
           echo "Prepared NEXO $VERSION_NAME (versionCode $VERSION_CODE)."
 
-      - name: Run Android unit tests and build one arm64 APK
+      - name: Build one arm64 APK with the restored NEXO signing key
         script: |
           set -euo pipefail
-          chmod +x ./gradlew
           ./gradlew --no-daemon --max-workers=2 \
             -PnexoVersionCode="$NEXO_VERSION_CODE" \
             -PnexoVersionName="$NEXO_VERSION_NAME" \
-            clean testDebugUnitTest assembleDebug --stacktrace --console=plain
+            assembleDebug --stacktrace --console=plain
 
       - name: Verify signature and prepare the single Motorola Edge 50 APK
         script: |
