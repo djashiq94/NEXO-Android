@@ -164,3 +164,9 @@ The source-level inventory is recorded in [POSTS_FOUNDATION_BOOTSTRAP_DEPENDENCY
 ## 21 December 2026 — Pre-history baseline scope refinement
 
 The posts-specific inventory found that the foundation and first comments-reader consumer also require `profiles`, `friendships`, and `user_follows`. A code-search pass did not surface an authoritative mapped migration defining those base tables; this is not yet a complete proof of absence. Treat their origin as an additional baseline question. The local pre-history prerequisite may need to represent a minimal synthetic social/profile baseline as well as posts tables/RPCs, but must not claim to reproduce production history. Before implementation, scan the full 112-file mapped set and earlier schema history for the actual DDL and exact required columns. The native-stack Auth/roles/Storage/extensions contract remains unverified. See `POSTS_FOUNDATION_BOOTSTRAP_DEPENDENCY_INVENTORY.md`.
+
+## 21 December 2026 — Full-replay baseline provenance blocker
+
+Repository-structure review confirms `supabase/` currently contains only `functions/`, `migrations/`, and `tests/`; no tracked `seed.sql`, `config.toml`, or schema-baseline directory was found. `docs/BACKEND_MIGRATION_PLAN.md` independently records that the original base DDL is absent from the tracked repository. The minimal profiles/friendships/follows definitions in `ci/postgres/legacy_feed_privacy_fixture.sql` are test-only synthetic objects and cannot stand in for the complete platform baseline or a full 112-migration replay.
+
+**Gate:** do not implement or claim a full-replay bootstrap until an authoritative schema-only baseline is recovered or a clearly scoped synthetic baseline is explicitly accepted as limited validation (not production-history replay). Keep the existing focused suites isolated. No production catalog/data access or changes are part of this task. See `POSTS_FOUNDATION_BOOTSTRAP_DEPENDENCY_INVENTORY.md`.
