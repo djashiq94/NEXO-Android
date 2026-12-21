@@ -59,6 +59,8 @@ jobs:
           PGPASSWORD: postgres
       - name: Run isolated stack lifecycle safety guard
         run: python3 ci/test_isolated_database_native_runner.py
+      - name: Run native-stack database URL parser regressions
+        run: python3 ci/test_validate_native_stack_database_url.py
       - name: Run loopback target and source extraction guards
         run: |
           python3 ci/test_friend_group_push_postgres_runner.py
