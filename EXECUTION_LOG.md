@@ -4609,3 +4609,29 @@ The read-only live-history audit then fetched and listed **112/112** production 
 **Interpretation:** the 14 mismatches are unresolved. This is a failure of the current source-comparison gate, not evidence that production migration history or database objects changed. Do not waive the result or mark the 112-source comparison passed. Inspect each mismatch's first token difference in the preserved CSV before modifying any normalization rule; only adjust the lexer when the evidence demonstrates a formatting-only difference that is semantically ignorable. Keep all production migrations read-only.
 
 No `migration repair`, `db push`, replay, production DDL, data write, grant change, Auth-setting change, index change, Storage operation or APK build was performed.
+
+
+## 21 December 2026 — Current-main continuation and CI runner diagnosis
+
+### Repository and workflow inspection
+- Inspected `main` at `8732af99108536a3bb7cffcdd9054470a4b53c9f`. The latest code change is in `codemagic.yaml`: source/publisher checks and `testDebugUnitTest` are moved before restoration of the original signing key. APK assembly remains a later step and is not part of this source-only inspection.
+- GitHub Actions publisher-check run #23 (`50721426109`) for that commit concluded failure. Its only job (`156514356605`) reports `runner_id=0`, empty runner name and zero steps; the job-log endpoint returns `BlobNotFound`. No checkout, setup-python, Python compilation, publisher regression test, shell syntax check or YAML validation ran. Classify this as a runner-allocation/environment blocker, not an application or test failure.
+- The workflow definition uses `ubuntu-latest` and has no source-level diagnostic because no step started. Do not change the runner label, repeatedly retry, enable paid usage or otherwise mask the infrastructure issue without evidence.
+- The latest Codemagic YAML is source-reviewed only. No Codemagic run, APK build, signing verification, artifact upload or Appwrite publication was observed. No APK was built or published.
+
+### Friend/group push integration status
+- The 15 Dec owner-reported local native PostgreSQL run remains the latest runtime evidence: all 12 runtime assertion groups passed on a fresh disposable database; the runner's cleanup destroyed the stack. The runner uses synthetic identities, empty Vault and a local HTTP capture shim, and does not dispatch FCM or touch production.
+- Static source checks and this local PostgreSQL runtime test do not replace real two-account/device FCM delivery acceptance.
+
+### Migration source comparison gate
+- The latest recorded fresh read-only production migration fetch retrieved all 112 applied SQL records and all 112 mapped local sources. The checked-in comparator returned 98 token matches, 14 token mismatches, zero transaction-directive mismatches and zero missing local/fetched files.
+- The 14 mismatches remain unresolved. Inspect each first-token difference in the preserved Codespaces evidence before changing comparator normalization. The earlier manual 112/112 comparison is separate historical evidence and does not supersede this failed checked-in comparator result.
+- No production migration, schema, function, trigger, ACL, queue, user data, Storage object or Auth setting was changed.
+
+### Next work order
+1. Restore a usable GitHub Actions runner or use the owner's existing Codespace to run the offline publisher checks and current-main JVM suite. Keep the original signing identity unchanged; do not build an APK unless requested.
+2. Inspect and classify all 14 migration token mismatches from the preserved comparison CSV/JSON; only adjust normalization when a concrete formatting-only cause is proven.
+3. Preserve the unresolved `posts_foundation` provenance and pending friend/group migration deployment gates. Keep production read-only.
+4. Continue Milestone 0 verification: current-main JVM/Compose, disposable non-production social/two-account tests, real-device FCM/video/call checks and Crashlytics dashboard confirmation. Do not mark Milestone 0 accepted until its required gates pass.
+
+**Status:** source review and documentation reconciliation only. No tests were executed in this connected session; no production write, APK build, signing operation or release publication occurred.
