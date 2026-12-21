@@ -1,3 +1,9 @@
+## 21 December 2026 — Native endpoint regression verification
+
+- Executed a temporary isolated Python harness reproducing the committed endpoint validator and all six regression scenarios: **6/6 passed**. This was not a checkout-based execution of the repository test file, so it is limited evidence rather than a full repository test run.
+- GitHub Actions run `50738100464` was triggered by the workflow change, but its job failed before runner allocation (`steps=null`). The new CI step therefore did not execute in hosted CI.
+- The workflow and test wiring are present on `main`; actual native PostgreSQL acceptance, migration replay, and teardown/recovery remain unverified. No production database was accessed and no APK was built or published.
+
 ## 21 December 2026 — Native endpoint regression test wiring
 
 - Follow-up review found that the endpoint URL validator regression test was present in the combined Codespaces runner and in the workflow path filter, but absent from the workflow's actual test steps. This meant a push could trigger CI without executing those six cases.
