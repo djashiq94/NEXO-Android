@@ -2649,3 +2649,11 @@ Android Build #2014 / run `48278773519` for this commit failed before its first 
 ## 21 December 2026 — Full migration replay blocked by missing baseline provenance
 
 The repository does not contain the original base schema artifact: `supabase/` currently has only functions, migrations and tests, and `docs/BACKEND_MIGRATION_PLAN.md` records that original base DDL is missing. The focused legacy-feed fixture's profiles/friendships/follows schema is synthetic and deliberately narrow; it is not a valid full-replay baseline. Do not create a guessed bootstrap or claim full 112-migration replay readiness. Continue only with isolated focused acceptance and source/static checks until an authoritative baseline is available or a limited synthetic baseline is explicitly scoped. Details: `docs/POSTS_FOUNDATION_BOOTSTRAP_DEPENDENCY_INVENTORY.md`.
+
+
+## 21 December 2026 — Baseline artifact cross-check
+
+- Rejected the existing friend/group and legacy-feed fixtures as production-baseline sources: both are narrow synthetic test schemas with materially incomplete profile/social/Auth contracts.
+- Rejected `appwrite/schema/profile-tables.json` as a Supabase baseline: its source note explicitly identifies Android models, a minimal push fixture, and audit notes as inputs; it is only a three-table Appwrite target slice.
+- `docs/DATABASE_ACCESS_REVIEW.md` is a catalog/security summary, not a full base-schema export.
+- No bootstrap was created from these artifacts. Full replay remains blocked pending an authoritative schema-only source or a separately scoped synthetic-baseline decision.
