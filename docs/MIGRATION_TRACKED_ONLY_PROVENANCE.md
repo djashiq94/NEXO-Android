@@ -135,3 +135,8 @@ The tracked Supabase tree contains functions, migrations and tests only; there i
 ## 21 December 2026 — Baseline artifact cross-check
 
 The current candidate artifacts were checked and rejected as substitutes for the missing original base DDL. The two SQL fixtures are narrow synthetic acceptance fixtures; the Appwrite profile slice is explicitly derived from Android models, the minimal push fixture, and audit notes; and the database-access review is a catalog/security summary rather than a complete schema export. In particular, the friend/group fixture's four-column profile and the legacy-feed fixture's simplified relationships cannot establish the original profile/friendship/follow DDL or Auth foreign-key contract. Keep the full replay/bootstrap gate closed until an authoritative schema-only artifact is available or a limited synthetic baseline is separately scoped and labeled.
+
+
+## 21 December 2026 — Repository backup/snapshot availability check
+
+Read-only inventory of the complete current Git tree (481 entries, non-truncated) found no tracked PostgreSQL schema dump, backup archive, seed baseline, or schema-only SQL. The only schema JSON files are Appwrite target-provider snapshots and are not authoritative Supabase DDL. The repository's GitHub Actions artifact collection is empty and its Releases collection is empty. A source search found no `pg_dump` workflow. This proves only that no such artifact is currently discoverable in the repository tree, current Actions artifacts, or Releases; it does not establish whether a copy exists in an external backup provider or managed backup facility. No production DB access/export and no external storage enumeration occurred.
