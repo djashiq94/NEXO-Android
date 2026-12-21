@@ -14,13 +14,17 @@ VISIBILITY=ROOT/"supabase/migrations/20261203164635_nexo_feed_reposts.sql"
 LOCK=ROOT/"supabase/migrations/20261204070906_nexo_profile_lock_privacy_enforcement.sql"
 
 def validate_database_url(value:str)->None:
- try: parsed=urlsplit(value); port=parsed.port
+ try:
+  parsed=urlsplit(value)
+  hostname=(parsed.hostname or "").lower()
+  port=parsed.port
+  database=unquote(parsed.path.lstrip("/"))
  except ValueError: raise SystemExit("Safety stop: malformed PostgreSQL URL.") from None
  if PROD_REF in value: raise SystemExit("Safety stop: production Supabase reference is forbidden.")
  if parsed.scheme not in {"postgres","postgresql"}: raise SystemExit("Safety stop: PostgreSQL URL required.")
- if (parsed.hostname or "").lower()!="127.0.0.1": raise SystemExit("Safety stop: only IPv4 loopback is permitted.")
+ if hostname!="127.0.0.1": raise SystemExit("Safety stop: only IPv4 loopback is permitted.")
  if port not in {5432,54322} and not (port is not None and 20000<=port<=32767): raise SystemExit("Safety stop: unapproved local port.")
- if unquote(parsed.path.lstrip("/"))!="nexo_legacy_feed_test": raise SystemExit("Safety stop: wrong disposable database name.")
+ if database!="nexo_legacy_feed_test": raise SystemExit("Safety stop: wrong disposable database name.")
  if parsed.username!="postgres" or parsed.query or parsed.fragment: raise SystemExit("Safety stop: unexpected connection options.")
  print("Safety guard: loopback PostgreSQL target validated.")
 
