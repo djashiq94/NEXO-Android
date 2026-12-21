@@ -1,0 +1,34 @@
+from __future__ import annotations
+import unittest
+from pathlib import Path
+from test_legacy_feed_privacy_postgres import extract_function,install_visibility_helpers,validate_database_url
+VALID="postgresql://postgres:postgres@127.0.0.1:5432/nexo_legacy_feed_test"
+class TargetGuardTests(unittest.TestCase):
+ def test_loopback_target_allowed(self): validate_database_url(VALID)
+ def test_production_ref_rejected(self):
+  with self.assertRaises(SystemExit): validate_database_url(VALID+"?application_name=ruerfdxpbywfyqtgzopi")
+ def test_remote_supabase_rejected(self):
+  with self.assertRaises(SystemExit): validate_database_url("postgresql://postgres:x@db.example.supabase.co:5432/nexo_legacy_feed_test")
+ def test_non_loopback_rejected(self):
+  for host in ("10.0.0.2","localhost","::1","db.internal"):
+   with self.subTest(host=host),self.assertRaises(SystemExit): validate_database_url(VALID.replace("127.0.0.1",host))
+ def test_wrong_database_rejected(self):
+  with self.assertRaises(SystemExit): validate_database_url(VALID.replace("nexo_legacy_feed_test","postgres"))
+ def test_wrong_user_rejected(self):
+  with self.assertRaises(SystemExit): validate_database_url(VALID.replace("postgres:postgres@","tester:x@"))
+ def test_unapproved_ports_rejected(self):
+  for port in (6543,19999,32768,54323):
+   with self.subTest(port=port),self.assertRaises(SystemExit): validate_database_url(VALID.replace(":5432/",f":{port}/"))
+ def test_query_fragment_rejected(self):
+  for suffix in ("?sslmode=require","#production"):
+   with self.subTest(suffix=suffix),self.assertRaises(SystemExit): validate_database_url(VALID+suffix)
+class HelperSourceTests(unittest.TestCase):
+ def test_helper_extraction_and_profile_lock_patch(self):
+  root=Path(__file__).resolve().parents[1]
+  base=extract_function(root/"supabase/migrations/20261203164635_nexo_feed_reposts.sql","nexo_posts_can_view_post")
+  lock=extract_function(root/"supabase/migrations/20261204070906_nexo_profile_lock_privacy_enforcement.sql","nexo_profile_lock_blocks_view")
+  self.assertIn("public.user_blocks",base); self.assertIn("profile_locked",lock)
+  installed=install_visibility_helpers().lower()
+  self.assertIn("not public.nexo_profile_lock_blocks_view(p.author_id, auth.uid())",installed)
+  self.assertIn("p.shared_post_id is null or public.nexo_posts_can_view_post(p.shared_post_id)",installed)
+if __name__=="__main__": unittest.main(verbosity=2)
