@@ -7,6 +7,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 INTEGRATION_TEST = ROOT / "supabase" / "tests" / "social_messaging_integration_test.ts"
+VISIBILITY_MIGRATION = ROOT / "supabase" / "migrations" / "20261203164635_nexo_feed_reposts.sql"
+PROFILE_LOCK_MIGRATION = ROOT / "supabase" / "migrations" / "20261204070906_nexo_profile_lock_privacy_enforcement.sql"
 MIGRATION = (
     ROOT
     / "supabase"
@@ -108,6 +110,27 @@ class LegacyFeedPrivacyMigrationTests(unittest.TestCase):
             r"grant\s+execute\s+on\s+function\s+public\.nexo_posts_get_feed\s*"
             r"\(integer\s*,\s*integer\)\s+to\s+authenticated\s*;",
         )
+
+    def test_shared_visibility_helper_enforces_audience_blocks_and_shared_originals(self) -> None:
+        source = VISIBILITY_MIGRATION.read_text(encoding="utf-8").lower()
+        match = re.search(
+            r"create\s+or\s+replace\s+function\s+public\.nexo_posts_can_view_post\s*"
+            r"\(.*?\).*?as\s+\$\$(?P<body>.*?)\$\$;",
+            source,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(match, "The shared post-visibility helper must exist.")
+        body = match.group("body")
+        self.assertIn("public.user_blocks", body)
+        self.assertIn("p.visibility = 'public'", body)
+        self.assertIn("p.visibility = 'friends'", body)
+        self.assertIn("p.visibility = 'followers'", body)
+        self.assertIn("p.shared_post_id is null or public.nexo_posts_can_view_post(p.shared_post_id)", body)
+
+    def test_profile_lock_migration_hardens_the_shared_visibility_helper(self) -> None:
+        source = PROFILE_LOCK_MIGRATION.read_text(encoding="utf-8").lower()
+        self.assertIn("pg_get_functiondef('public.nexo_posts_can_view_post(uuid)'::regprocedure)", source)
+        self.assertIn("not public.nexo_profile_lock_blocks_view(p.author_id, auth.uid())", source)
 
     def test_two_account_integration_covers_locked_and_blocked_legacy_feed(self) -> None:
         integration = INTEGRATION_TEST.read_text(encoding="utf-8").lower()
