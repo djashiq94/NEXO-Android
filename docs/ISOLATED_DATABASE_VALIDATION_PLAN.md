@@ -156,3 +156,7 @@ A second dependency is function-level: `20261205100949_nexo_post_background_styl
 ### Implementation gate
 
 Before creating the bootstrap SQL or runner, complete a dependency inventory of all foundation objects consumed by the 112 migrations, verify the Auth prerequisite contract on the native stack, and add static guards proving that the bootstrap is local-only, is executed before the first dependent migration, and never writes to the migration ledger. Then obtain a working disposable PostgreSQL runner and validate each stage in order.
+
+## Posts foundation dependency inventory (21 December 2026)
+
+The source-level inventory is recorded in [POSTS_FOUNDATION_BOOTSTRAP_DEPENDENCY_INVENTORY.md](POSTS_FOUNDATION_BOOTSTRAP_DEPENDENCY_INVENTORY.md). It enumerates the base posts tables and five RPCs, the first mapped consumer's social-graph/profile/Auth dependencies, later schema overlays, and the local-only bootstrap safety boundary. Auth and Storage runtime prerequisites remain unverified until inspected on an actual disposable native stack. This document does not establish migration replayability.
