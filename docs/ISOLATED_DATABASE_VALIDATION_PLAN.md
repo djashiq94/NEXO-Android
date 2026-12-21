@@ -60,3 +60,10 @@ Five GitHub Actions executions/retries relevant to this gate (`50730159459`, `50
 The legacy-feed fixture now explicitly exercises both directions of a block, positive visibility of a public post after profile unlock, redaction of a friends-only profile photo from a non-friend, and owner visibility of an only-me post. Matching source guards keep these assertions from being silently removed. These cases still require execution on isolated PostgreSQL before they count as runtime evidence.
 
 The expanded privacy assertions are committed at `027e46bb371e298842103f981722ae51c12b0dfa`. The push correctly triggered both database workflows, confirming the path filters; their jobs still failed before any step ran. No test result should be inferred from these failures.
+
+
+## Runtime catalog contract guard — source prepared (21 December 2026)
+
+The legacy-feed PostgreSQL acceptance assertions now inspect the installed `public.nexo_posts_get_feed(integer, integer)` entry in `pg_catalog.pg_proc`. They require the RPC to remain STABLE and SECURITY DEFINER, retain an empty `search_path`, preserve both default arguments, and expose the exact legacy eleven output names and PostgreSQL types. This complements the existing runtime ACL checks and source-level signature test. A matching Python source guard ensures the catalog assertions remain present.
+
+**Status:** committed source only. The SQL block and Python guard have not executed because hosted jobs still fail before runner allocation and no local PostgreSQL runtime is attached to this session. Do not count this as a passing test.
