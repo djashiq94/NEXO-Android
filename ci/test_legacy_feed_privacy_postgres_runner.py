@@ -1,7 +1,7 @@
 from __future__ import annotations
 import unittest
 from pathlib import Path
-from test_legacy_feed_privacy_postgres import extract_function,install_visibility_helpers,validate_database_url
+from test_legacy_feed_privacy_postgres import ASSERTIONS,extract_function,install_visibility_helpers,validate_database_url
 VALID="postgresql://postgres:postgres@127.0.0.1:5432/nexo_legacy_feed_test"
 class TargetGuardTests(unittest.TestCase):
  def test_loopback_target_allowed(self): validate_database_url(VALID)
@@ -23,6 +23,7 @@ class TargetGuardTests(unittest.TestCase):
   for suffix in ("?sslmode=require","#production"):
    with self.subTest(suffix=suffix),self.assertRaises(SystemExit): validate_database_url(VALID+suffix)
 class HelperSourceTests(unittest.TestCase):
+ def test_assertions_fixture_is_available(self): self.assertTrue(ASSERTIONS.is_file())
  def test_helper_extraction_and_profile_lock_patch(self):
   root=Path(__file__).resolve().parents[1]
   base=extract_function(root/"supabase/migrations/20261203164635_nexo_feed_reposts.sql","nexo_posts_can_view_post")
