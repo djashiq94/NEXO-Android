@@ -59,6 +59,13 @@ BASE_URL="$(python3 ci/validate_native_stack_database_url.py "$ADMIN_URL")"
 unset ADMIN_URL
 create_test_db() {
   local name="$1" exists
+  case "$name" in
+    nexo_friend_group_test|nexo_legacy_feed_test) ;;
+    *)
+      echo "Safety stop: database name is not on the disposable test allowlist." >&2
+      exit 1
+      ;;
+  esac
   exists="$(psql -X --no-psqlrc --set=ON_ERROR_STOP=1 --dbname "$BASE_URL/postgres" --tuples-only --no-align --command "SELECT 1 FROM pg_catalog.pg_database WHERE datname = '$name'")"
   if [[ -n "$exists" ]]; then echo "Safety stop: expected fresh database $name already exists." >&2; exit 1; fi
   psql -X --no-psqlrc --set=ON_ERROR_STOP=1 --dbname "$BASE_URL/postgres" --command "CREATE DATABASE $name" >/dev/null
