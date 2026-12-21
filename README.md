@@ -2672,3 +2672,10 @@ The repository does not contain the original base schema artifact: `supabase/` c
 - Hardened the combined native PostgreSQL runner so its database-creation helper accepts only the two fixed synthetic test database names: `nexo_friend_group_test` and `nexo_legacy_feed_test`. Any other name stops before a PostgreSQL query or CREATE DATABASE command.
 - Strengthened the static lifecycle guard to require exactly those two creation call sites, the helper-level allowlist, no DROP DATABASE command, cleanup arming before stack startup, and preservation of the temporary work directory when stack destruction cannot be confirmed.
 - Verification boundary: source changes only. The Python guard, shell syntax check, native stack, PostgreSQL acceptance suites, and teardown/recovery were not executed in this environment. No production database, APK, or release was touched.
+
+
+## 21 December 2026 — Acceptance database handoff guard
+
+- Added a static contract check that each disposable database is created before its matching environment variable is exported, and that the corresponding PostgreSQL acceptance script is invoked only after that export.
+- The guard also verifies that each acceptance script reads its exact dedicated environment variable, preventing accidental fallback to an ambient or shared database target.
+- Verification boundary: committed source only. The Python suite and PostgreSQL runtime were not executed in this environment; no database, APK, or release was touched.
