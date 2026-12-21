@@ -8,6 +8,10 @@
 - **Milestone 0 remains open.** Current-main Gradle/JVM/Compose verification, reliable hosted or Codespaces execution, posts-foundation provenance, non-production social/two-account acceptance, two-device FCM/video/call acceptance, and Crashlytics dashboard confirmation remain separate gates. The legacy offset feed privacy forward-fix is now source-prepared with 11/11 local contract tests passing; PostgreSQL and two-account acceptance remain pending.
 - Continue on `main` only. Preserve the production no-write boundary and do not rebuild/publish an APK unless explicitly requested.
 
+## Isolated Database Validation and Migration Readiness — active milestone
+
+The active engineering milestone is isolated, non-production database validation. The execution plan is `docs/ISOLATED_DATABASE_VALIDATION_PLAN.md`. It requires disposable synthetic-data PostgreSQL environments, fail-closed loopback-only targets, repeatable migration execution, schema/permission/data-integrity checks, and verified recovery. The three tracked-only migration candidates remain unapplied; `posts_foundation` provenance is unresolved. No APK rebuild, production database operation, live-data modification, feature development, or production-affecting action is in scope or permitted.
+
 ---
 
 ## 12 December 2026 — Friend/group guards and migration order rechecked

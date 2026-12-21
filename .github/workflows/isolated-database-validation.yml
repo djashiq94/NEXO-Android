@@ -1,0 +1,67 @@
+name: NEXO Isolated Database Validation
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/isolated-database-validation.yml'
+      - 'ci/postgres/**'
+      - 'ci/test_friend_group_push_postgres.py'
+      - 'ci/test_friend_group_push_postgres_runner.py'
+      - 'ci/test_friend_group_push_migration.py'
+      - 'ci/test_legacy_feed_privacy_migration.py'
+      - 'ci/test_legacy_feed_privacy_postgres.py'
+      - 'ci/test_legacy_feed_privacy_postgres_runner.py'
+      - 'supabase/migrations/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-postgres:
+    name: Disposable PostgreSQL migration acceptance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: nexo_friend_group_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nexo_friend_group_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      NEXO_FRIEND_GROUP_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/nexo_friend_group_test
+      NEXO_LEGACY_FEED_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/nexo_legacy_feed_test
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+          psql --version
+      - name: Create second disposable test database
+        run: createdb --host 127.0.0.1 --username postgres --no-password nexo_legacy_feed_test
+        env:
+          PGPASSWORD: postgres
+      - name: Run loopback target and source extraction guards
+        run: |
+          python3 ci/test_friend_group_push_postgres_runner.py
+          python3 ci/test_legacy_feed_privacy_postgres_runner.py
+      - name: Run friend/group push PostgreSQL integration
+        run: python3 ci/test_friend_group_push_postgres.py
+      - name: Run legacy-feed privacy PostgreSQL integration
+        run: python3 ci/test_legacy_feed_privacy_postgres.py
+      - name: Run static migration source contracts
+        run: |
+          python3 ci/test_friend_group_push_migration.py
+          python3 ci/test_legacy_feed_privacy_migration.py

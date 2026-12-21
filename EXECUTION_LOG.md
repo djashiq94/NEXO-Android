@@ -13,6 +13,16 @@
 - Main tree inventory at the start of this execution: 185 tracked files (223 tree entries including directories), 90 SQL migrations, 2 Compose instrumentation test files and 1 JVM unit-test file.
 - The existing tests contain 18 test methods: 10 shared design-system tests, 4 profile pin/Reels tests and 4 MFA assurance-gate unit tests. These are not a substitute for live two-account backend acceptance.
 
+## 21 December 2026 — Isolated Database Validation milestone started
+
+- Reconfirmed `main` HEAD at milestone start: `d17cd6a445dd290c9e8e7cd6a2fd65256c811559`. No branch created.
+- Began the approved **Isolated Database Validation and Migration Readiness** milestone. Added a dedicated plan and a disposable PostgreSQL acceptance harness for the legacy offset-feed privacy migration. The harness derives the shared audience/block helper and profile-lock helper from tracked migration sources, then applies the candidate migration against synthetic identities in a loopback-only database.
+- Added runtime assertions for profile lock, friendship, mutual blocking, public/friends/followers/only-me audiences, recursive shared-original visibility, discovery redaction, aggregates, inactive/deleted posts, pagination compatibility, and authenticated-only grants.
+- Added a combined local native PostgreSQL runner and a GitHub Actions workflow for the existing friend/group push integration plus the new legacy-feed integration. These are source additions only until a runner executes them.
+- **Verification status:** no PostgreSQL runtime result is claimed for the new legacy-feed harness. Existing friend/group runtime evidence remains the owner-reported 13 December 12-group result; the later repeated-accepted-status case requires rerun. GitHub Actions has previously failed before runner allocation, so a workflow definition is not a test result.
+- **Safety:** no production Supabase connection, production credential, migration, schema, trigger, function, ACL, storage object, or live user data was accessed or changed. No APK was rebuilt, signed, installed, or published. No feature work was performed.
+- Next: execute `bash ci/run_isolated_database_validation_native_postgres.sh` in the owner's non-root Codespace with Supabase CLI native-stack support, or run the isolated workflow when hosted runners are available. Then resolve `posts_foundation` provenance before attempting any full-history replay.
+
 ## 5 December 2026 — Documentation reconciliation and Phase 1 investigation
 
 ### Completed

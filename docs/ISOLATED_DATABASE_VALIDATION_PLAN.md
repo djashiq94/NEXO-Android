@@ -1,0 +1,45 @@
+# NEXO — Isolated Database Validation and Migration Readiness
+
+**Status:** In progress  
+**Authorized scope:** Isolated, non-production validation only  
+**Production boundary:** No production database operations, live-data changes, or production-affecting actions.
+
+## Current baseline
+
+- \`main\` checkpoint at milestone start: \`d17cd6a445dd290c9e8e7cd6a2fd65256c811559\`.
+- The live migration ledger has 112 mapped migration identities. The repository contains 115 migration sources: 112 mapped and three held tracked-only candidates.
+- The held sources are \`20261201120000_posts_foundation.sql\`, \`20261207090000_nexo_friend_request_group_invitation_push.sql\`, and \`20261221100000_nexo_legacy_feed_privacy_hardening.sql\`.
+- The posts foundation's historical deployment provenance remains unresolved. Do not replay it as an ordinary timestamped migration or invent a ledger entry.
+- The friend/group push candidate has an owner-reported 13 December isolated PostgreSQL run with 12 assertion groups passing. A later repeated-accepted-status regression was added and needs a fresh runtime rerun.
+- The legacy-feed privacy candidate has 11/11 source-contract checks reported passing in a temporary fixture. PostgreSQL runtime and two-account acceptance remain pending.
+
+## Execution sequence
+
+1. Build isolated test coverage for held candidates. Keep narrow synthetic fixtures separate from a full historical migration replay. The legacy-feed fixture derives shared audience/block and profile-lock helper definitions from tracked migration sources, applies the candidate migration to a loopback-only database, and tests privacy and compatibility behavior.
+2. Run both focused PostgreSQL suites on a fresh disposable native stack or dedicated PostgreSQL service. Confirm results on the same source checkpoint.
+3. Resolve posts-foundation provenance using repository history and available deployment artifacts. Do not infer execution from filename timestamps. If no authoritative record exists, design a documented local bootstrap baseline without changing production.
+4. Validate full migration replay only after the baseline is understood. Replay in order in a fresh isolated environment, verify schema objects, grants, constraints, and data-integrity invariants, and test recovery by recreating the disposable environment.
+5. Publish evidence and readiness assessment. Record exact commit, PostgreSQL version, migration set, commands, test totals, output/exit codes, recovery result, and unresolved limitations. Update execution log and roadmap.
+
+## Validation boundary
+
+- Every database URL must pass a fail-closed loopback/database-name guard.
+- No production Supabase URL, production secret, live account, or live data is accepted by test runners.
+- Test fixtures use synthetic identities and are disposable.
+- Local HTTP/Vault helpers remain offline or intercepted; no FCM dispatch is part of PostgreSQL acceptance.
+- Failed runs are recovered by destroying/recreating the isolated stack, not by touching production.
+- A narrow fixture pass is not a full 112-migration replay and must not be described as one.
+
+## Exit evidence
+
+- Repeatable environment setup and teardown instructions.
+- Passing loopback target safety tests.
+- Verified PostgreSQL execution of both focused candidate migrations.
+- Schema, grant, privacy, notification-queue, and data-integrity assertions.
+- Verified recovery/recreation after a failed test run.
+- A documented finding on posts-foundation provenance and a separate decision on full-history replay feasibility.
+- Updated \`README.md\`, \`EXECUTION_LOG.md\`, migration reconciliation, provenance, and two-account acceptance records.
+
+## Explicit exclusions
+
+No APK rebuild or publishing; no production database changes; no production migration, repair, reset, or DDL; no modification of live user data; no feature development; no deployment or production configuration changes.
