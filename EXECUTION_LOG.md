@@ -4835,3 +4835,10 @@ Reviewed the Supabase directory tree, backend migration plan, native-stack runne
 - Added a helper-level allowlist to `ci/run_isolated_database_validation_native_postgres.sh`; only `nexo_friend_group_test` and `nexo_legacy_feed_test` can reach the database-existence query and CREATE DATABASE statement. Unexpected names fail closed.
 - Expanded `ci/test_isolated_database_native_runner.py` to require exactly the two approved creation call sites, enforce the helper allowlist, reject DROP DATABASE usage, and check that cleanup is armed before stack startup and that an unconfirmed destroy preserves the temporary work directory for manual recovery.
 - Verification boundary: GitHub source edit only. No repository checkout or Python test execution, shell syntax check, PostgreSQL stack startup, database acceptance, or teardown/recovery run was available. Treat all new checks as unexecuted. No production database access/change, APK build, or release occurred.
+
+
+## 21 December 2026 — Acceptance database handoff regression guard
+
+- Extended `ci/test_isolated_database_native_runner.py` to enforce the handoff order: create each allowlisted database, export its matching dedicated test URL, then invoke its matching acceptance script. It also verifies both test scripts consume the expected environment variable names.
+- This closes a static coverage gap where the runner's creation allowlist could be correct while a future edit accidentally invoked a suite before setting its dedicated database URL.
+- Verification boundary: source inspection and GitHub file update only. No Python test execution, shell syntax check, PostgreSQL runtime, or teardown/recovery was performed. No production DB operation, APK build, or release occurred.
