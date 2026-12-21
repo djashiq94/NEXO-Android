@@ -6,6 +6,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+INTEGRATION_TEST = ROOT / "supabase" / "tests" / "social_messaging_integration_test.ts"
 MIGRATION = (
     ROOT
     / "supabase"
@@ -107,6 +108,14 @@ class LegacyFeedPrivacyMigrationTests(unittest.TestCase):
             r"grant\s+execute\s+on\s+function\s+public\.nexo_posts_get_feed\s*"
             r"\(integer\s*,\s*integer\)\s+to\s+authenticated\s*;",
         )
+
+    def test_two_account_integration_covers_locked_and_blocked_legacy_feed(self) -> None:
+        integration = INTEGRATION_TEST.read_text(encoding="utf-8").lower()
+        self.assertIn('rpc("nexo_posts_get_feed"', integration)
+        self.assertIn("lockedlegacyfeed", integration)
+        self.assertIn("blockedlegacyfeed", integration)
+        self.assertIn("profile-locked member", integration)
+        self.assertIn("after the author blocked the viewer", integration)
 
     def test_migration_is_forward_only_and_does_not_mutate_schema(self) -> None:
         self.assertTrue(self.lower.lstrip().startswith("--"))
