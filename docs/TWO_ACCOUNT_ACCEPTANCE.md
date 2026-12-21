@@ -266,5 +266,5 @@ The owner ran `bash ci/run_friend_group_push_native_postgres.sh` on Codespaces a
 
 - The deprecated authenticated `nexo_posts_get_feed(integer,integer)` RPC has a reviewed forward-only source replacement in `supabase/migrations/20261221100000_nexo_legacy_feed_privacy_hardening.sql`.
 - The replacement delegates post visibility to `nexo_posts_can_view_post` and restores profile discovery-field filtering. It preserves the legacy 11-column contract and pagination behavior.
-- Static source guard: **9/9 tests passed** locally in a temporary fixture. The test suite also asserts that this two-account Deno acceptance file still exercises both profile-locked and blocked legacy-feed cases.
+- Static source guard: **11/11 tests passed** locally in a temporary fixture. The test suite also asserts that this two-account Deno acceptance file still exercises both profile-locked and blocked legacy-feed cases.
 - **Not accepted/deployed:** a disposable full migration baseline and dedicated non-production Supabase test accounts are still unavailable. Run this suite only against the dedicated non-production target after the baseline is safely reconstructed. Do not point it at production or apply the candidate there.
