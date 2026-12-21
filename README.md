@@ -1,3 +1,15 @@
+## 21 December 2026 — Current continuation checkpoint
+
+- Current verified `main` head at inspection: `8732af99108536a3bb7cffcdd9054470a4b53c9f` (Codemagic workflow change: run Android JVM tests before restoring/verifying the original signing key).
+- The GitHub Actions publisher-check run for this head (#23 / run `50721426109`) completed as failed, but its only job had `runner_id=0`, an empty runner name, and **zero steps**. The job log endpoint returned BlobNotFound. This is a hosted-runner allocation failure, not evidence that the publisher tests, Gradle, or application source failed. No retry loop or runner-spend workaround was attempted.
+- The updated `codemagic.yaml` is source-reviewed only; no Codemagic execution result is available in this inspection. No APK was built, signed, installed, or published.
+- The last owner-reported isolated PostgreSQL friend/group push integration (15 Dec) passed all 12 runtime assertion groups on a disposable local native PostgreSQL stack, and the stack was destroyed. This does not prove FCM delivery or two-device acceptance.
+- **Open migration gate:** the 15 Dec fresh read-only fetch compared all 112 applied migration sources; the checked-in token comparator reported 98 matches and 14 unresolved token mismatches, with zero directive mismatches and zero missing files. Inspect the preserved first-token differences before changing the lexer. Do not waive the result, replay migrations, or modify production.
+- **Milestone 0 remains open.** Current-main Gradle/JVM/Compose verification, reliable hosted or Codespaces execution, the 14 migration mismatch investigation, posts-foundation provenance, non-production social/two-account acceptance, two-device FCM/video/call acceptance, and Crashlytics dashboard confirmation remain separate gates.
+- Continue on `main` only. Preserve the production no-write boundary and do not rebuild/publish an APK unless explicitly requested.
+
+---
+
 ## 12 December 2026 — Friend/group guards and migration order rechecked
 
 - Owner-provided Codespaces output: **20/20** tests passed in `ci/test_friend_group_push_migration.py` (`Ran 20 tests in 0.151s; OK`). The checks cover friend/group notification source contracts, queue/inbox identity separation, FCM route forwarding, Android Groups > Invitations navigation, and notification taps delivered to an existing `singleTop` MainActivity through `onNewIntent`.
