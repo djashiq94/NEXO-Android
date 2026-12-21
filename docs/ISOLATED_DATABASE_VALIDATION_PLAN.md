@@ -126,3 +126,33 @@ The latest source checkpoint is `1bf062dfc8a435163448e5e08a7ad7613825a07e`. Sour
 The latest read-only GitHub review reconfirmed the original `posts_foundation` introduction commit (`a5b0127273f1788e76589a774f78f5454b913650`) and its SQL contents. No associated deployment workflow or authoritative deployment artifact is recorded in the repository history reviewed. The 12:00 filename prefix remains only a plausible slot between the 10:26 comment-reader migration and the 16:06 posts-media ALTER; it is not evidence of execution. The source creates base tables with `IF NOT EXISTS` and replaces early RPC bodies, including the legacy offset feed, so blind late replay against an extended schema is unsafe.
 
 Current inventory remains **115 tracked sources / 112 mapped / 3 held candidates**. No provenance resolution or replay occurred in this checkpoint. Continue to keep the foundation out of replay until its origin is established or a separate, documented non-production bootstrap is designed and verified.
+
+
+## 21 December 2026 — Fresh replay bootstrap design
+
+### Dependency result
+
+The current 112-entry applied history is not independently replayable from an empty database using only its recorded SQL sequence. The first recorded posts-dependent migration is `20261201102602_nexo_posts_comments_read.sql`; it defines a comment-read function that references `public.posts` and `public.post_comments`. The base tables are supplied only by the tracked-only `20261201120000_posts_foundation.sql`, whose filename timestamp is later than that first dependent migration. The next recorded posts migration, `20261201160600_nexo_posts_media_attachments.sql`, alters `public.posts` and adds attachment infrastructure.
+
+A second dependency is function-level: `20261205100949_nexo_post_background_styles.sql` calls `public.nexo_posts_create(text,text)`, which is defined only in the held foundation source. Other early migrations wrap or replace foundation comment/reaction RPCs. Therefore a tables-only stub is not sufficient for a faithful replay; required foundation RPC dependencies must be present before the migrations that call them.
+
+### Safe disposable strategy (design only; not yet implemented)
+
+1. Start a fresh native Supabase PostgreSQL stack and create two isolated test databases. Keep the existing loopback-only URL validator and teardown trap. Do not use any remote URL or production credential.
+2. Verify the native stack's prerequisite platform objects before replay: required roles/extensions, `auth.users`, `auth.uid()`, and the minimum Auth-compatible environment. The current combined runner excludes the Auth service, so the bootstrap must explicitly validate which Auth schema objects are supplied by the database image. If missing, create only a clearly synthetic local Auth prerequisite in each disposable database; never connect this bootstrap to production.
+3. Provision the posts foundation as a **local bootstrap prerequisite**, not as an applied migration: create the base posts/reactions/comments schema and the specific foundation RPCs required by later migrations. Keep this bootstrap SQL in a clearly named `ci/postgres` file, record its source relationship to the held foundation migration, and make its intent explicit in comments. It must not insert a row into `supabase_migrations.schema_migrations` or modify the tracked migration timestamp/order.
+4. Apply the 112 ledger-mapped migration files in the reconciled live version order. Fail immediately on the first SQL error. Do not silently skip, reorder, repair, or mark any migration as applied without execution.
+5. Apply the two forward candidates only in separate, explicit acceptance phases after the 112-history replay: legacy-feed privacy hardening, then friend/group push. Keep their tests isolated so a failure identifies the candidate responsible. Do not treat either candidate as part of the 112 historical migrations.
+6. Run schema/catalog/ACL/constraint checks, source-specific security assertions and synthetic two-account scenarios. Verify that the final legacy feed is hardened and that no legacy push-only trigger remains. Confirm the exact migration ledger contains the 112 replayed identities and no fabricated posts-foundation row.
+7. Destroy the stack on both success and failure, then create a second fresh stack and repeat the full sequence. Capture exit codes, migration counts, assertion counts and teardown confirmation. A one-time success is not sufficient for reproducibility.
+
+### Safety and status
+
+- This is a proposed non-production bootstrap design, not an executed replay and not proof that all 112 migrations are currently replayable.
+- The original `posts_foundation` source remains held and must not be run as an ordinary timestamped migration or represented as a production-applied ledger entry. Any local bootstrap derivative must be reviewed against it and must be limited to disposable databases.
+- The existing friend/group and legacy-feed fixtures are narrow synthetic harnesses; they do not substitute for the full-history replay described above.
+- No production DB operation, migration repair, remote push, APK build or release is authorized by this design.
+
+### Implementation gate
+
+Before creating the bootstrap SQL or runner, complete a dependency inventory of all foundation objects consumed by the 112 migrations, verify the Auth prerequisite contract on the native stack, and add static guards proving that the bootstrap is local-only, is executed before the first dependent migration, and never writes to the migration ledger. Then obtain a working disposable PostgreSQL runner and validate each stage in order.
