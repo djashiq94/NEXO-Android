@@ -1,3 +1,10 @@
+
+## 21 December 2026 — Native endpoint URL regression CI
+
+- Added a dedicated GitHub Actions step to execute `ci/test_validate_native_stack_database_url.py`, so the six native-stack endpoint parser regression cases now run in CI as well as in the combined Codespaces runner.
+- Extended the combined-runner source guard to require that the endpoint regression test command remains wired into the runner.
+- Existing Actions PostgreSQL service URLs on port 5432 remain covered by the separate friend/group and legacy-feed target guards; the new validator is specifically for the Supabase native-stack runner and intentionally accepts only its native port range.
+- Runtime PostgreSQL acceptance is still pending until a hosted runner can allocate or the owner's Codespace executes the native runner. No production database or APK was touched.
 ## 21 December 2026 — Current continuation checkpoint
 
 - Latest inspected application/configuration commit before the documentation-only checkpoint commits: `8732af99108536a3bb7cffcdd9054470a4b53c9f` (Codemagic workflow change: run Android JVM tests before restoring/verifying the original signing key). Roadmap/status reconciliation commit: `ccf72b4a020af5b79938af2f6e65f5bf4f3ee628`; this checkpoint was subsequently corrected in a documentation-only commit. The legacy-feed migration source was added at `e3a29920c0548ed4124338b541eae4935372b19a`; its source-contract test was expanded at `af99d01a67d30fcaceb6b28bdac3096cbd0b0843`.
