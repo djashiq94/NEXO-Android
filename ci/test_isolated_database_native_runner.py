@@ -17,7 +17,7 @@ class IsolatedNativeRunnerSafetyTests(unittest.TestCase):
         self.assertIn("trap cleanup exit", self.lower)
 
     def test_cleanup_destroys_stack_after_success_or_failure(self):
-        self.assertIn("supabase stack destroy", self.lower)
+        self.assertIn('"$supabase_cli" stack destroy', self.lower)
         self.assertIn("trap cleanup exit", self.lower)
         self.assertIn("if [[ \"$stack_attempted\" == \"1\" ]]", self.lower)
 
