@@ -7,6 +7,8 @@ on:
     paths:
       - "ci/publish_appwrite_release.py"
       - "ci/test_publish_appwrite_release.py"
+      - "ci/test_legacy_feed_privacy_migration.py"
+      - "supabase/migrations/20261221100000_nexo_legacy_feed_privacy_hardening.sql"
       - "ci/build-apk-codespaces.sh"
       - ".github/workflows/android-debug.yml"
       - ".github/workflows/appwrite-release-checks.yml"
@@ -52,6 +54,9 @@ jobs:
 
       - name: Run Appwrite publisher regression tests
         run: python3 ci/test_publish_appwrite_release.py
+
+      - name: Run legacy feed privacy migration source tests
+        run: python3 ci/test_legacy_feed_privacy_migration.py
 
       - name: Validate Codespaces build script syntax
         run: bash -n ci/build-apk-codespaces.sh
