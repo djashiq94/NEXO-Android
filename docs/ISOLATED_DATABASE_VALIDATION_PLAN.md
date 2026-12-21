@@ -114,3 +114,8 @@ The guard-import fix at `9355c83445bfab2bd15e4a89e8e7dcec60a53778` triggered iso
 The synthetic legacy-feed PostgreSQL assertions now verify both redaction and allowed visibility: friends-only profile photos are hidden from non-friends; friends can see a friends-only photo; non-friends can see a public-profile photo; and owners can see their own photo. The Python runner guard requires these assertions to remain present.
 
 **Status:** source prepared and committed; PostgreSQL execution remains pending. This does not close the isolated acceptance gate.
+
+
+## 21 December 2026 — Current execution environment status
+
+The latest source checkpoint is `1bf062dfc8a435163448e5e08a7ad7613825a07e`. Source content review confirms the new profile-photo assertions and their static guard are present, but no test execution is claimed. A shallow clone attempt from the available execution container failed because GitHub DNS could not resolve. Codespaces is unavailable under the monthly free-usage limit, while hosted Actions jobs have failed before allocating a runner. The next meaningful gate remains actual execution of the database-free Python guards followed by both disposable PostgreSQL suites; do not close the milestone based on source inspection.
