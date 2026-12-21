@@ -79,3 +79,12 @@ Before writing bootstrap SQL:
 3. Convert this matrix into static assertions that the bootstrap contains no migration-ledger writes, the runner invokes it before the first dependent migration, and only validated loopback endpoints are accepted.
 
 No production database was accessed or changed. No APK was built or released.
+
+
+## Additional baseline finding — pre-existing social graph schema
+
+The foundation and first comments-reader consumer also rely on `public.profiles`, `public.friendships`, and `public.user_follows`. A repository code-search pass for their base CREATE TABLE definitions surfaced the synthetic fixture definitions and references from migrations, but did not surface an authoritative mapped migration that creates these three base tables. This search result is a warning, not a complete proof of absence; the complete 112-file source inventory has not yet been mechanically scanned for every possible DDL spelling.
+
+Therefore the bootstrap design must not assume these relations are created by the 112 replay files before the first consumer. Before implementing it, trace their actual origin from the migration inventory and earlier project schema history. If their base DDL predates the 112-row ledger snapshot, they are part of the separately documented pre-history baseline contract and must be represented only with minimal synthetic local schema in the disposable replay. Include the exact columns needed by the foundation feed and all earlier migrations, not only the columns listed in this posts-specific matrix. This also means the pre-history baseline is potentially broader than the three posts tables plus RPCs.
+
+Do not treat a narrow `legacy_feed_privacy_fixture.sql` as evidence of the true production baseline: it is a synthetic, purpose-built fixture and already creates simplified profiles/friendships/follows/posts tables.
