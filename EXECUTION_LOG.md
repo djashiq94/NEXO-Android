@@ -4678,3 +4678,10 @@ No `migration repair`, `db push`, replay, production DDL, data write, grant chan
 
 - The new isolated PostgreSQL workflow was triggered by commit `d931c102e528d89f267fce3377d6e7806da8fd6b` (run `50730159459`). GitHub marked the job failed before runner allocation; the job record has `steps=null`. No checkout, PostgreSQL service setup, Python test, SQL migration execution, or runtime assertion ran. This is an infrastructure startup blocker, not evidence of a source/test failure.
 - Corrected the combined Codespaces runner's root-user guard so `set -u` does not fail on an unset `SUPABASE_NATIVE_POSTGRES_USER` variable. Added a static lifecycle-safety guard for temporary-stack creation, loopback endpoint verification, test database allowlisting, and EXIT cleanup. These checks still require execution in a working Python/Codespaces environment.
+
+## 21 December 2026 — Repeated isolated workflow allocation blocker
+
+- After adding the lifecycle guard and correcting the shell's unset-variable behavior, GitHub Actions again failed before runner allocation. Runs `50730159459`, `50730296884`, and `50730331833` each show a completed failed job with `steps=null`; no job step executed. No checkout, service-container startup, Python test, PostgreSQL SQL, migration replay, or runtime assertion occurred.
+- The assistant execution container was checked: `psql`, `postgres`, `initdb`, `docker`, `podman`, and `supabase` are unavailable. This environment is not attached to the owner's Codespace. The isolated native runner therefore cannot be executed from this session.
+- This is an infrastructure access/startup blocker, not evidence that the new test suite passed or failed. The next required execution is from the owner's non-root Codespace with Supabase CLI native-stack support: `bash ci/run_isolated_database_validation_native_postgres.sh`. Capture the complete output and exit status; do not paste any generated database URL or credentials.
+- Production Supabase remains untouched. No APK build or publishing occurred.

@@ -48,3 +48,8 @@ No APK rebuild or publishing; no production database changes; no production migr
 ## Native runner lifecycle safeguards
 
 The combined Codespaces runner is designed to create a fresh local native PostgreSQL stack under `/tmp`, validate the CLI-returned connection URL as loopback-only before creating two named disposable databases, and destroy the stack through an EXIT trap on success or failure. `ci/test_isolated_database_native_runner.py` statically checks these lifecycle and command-boundary safeguards. The static guard does not prove that stack startup, database execution, or teardown has succeeded; those outcomes require a real run and captured exit status.
+
+
+## Current execution blocker (21 December 2026)
+
+Three GitHub Actions attempts for the isolated validation workflow (`50730159459`, `50730296884`, `50730331833`) failed before runner allocation with `steps=null`. No validation command executed. The current assistant runtime also lacks PostgreSQL/Supabase CLI and container tooling and is not attached to the owner's Codespace. Runtime acceptance is therefore pending, not failed or passed. The next execution command in the owner's non-root Codespace is `bash ci/run_isolated_database_validation_native_postgres.sh`; capture output and exit status without sharing generated connection URLs or credentials.

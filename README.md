@@ -14,6 +14,11 @@ The active engineering milestone is isolated, non-production database validation
 
 ---
 
+
+### Validation execution status — 21 December 2026
+
+The isolated PostgreSQL workflow is committed, but hosted execution is currently blocked before runner allocation. Runs `50730159459`, `50730296884`, and `50730331833` all completed as failures with `steps=null`; no checkout, PostgreSQL service, Python guard, SQL migration, or assertion executed. The assistant's available container also has no `psql`, PostgreSQL server tools, Supabase CLI, Docker, or Podman, and it is not attached to the owner's Codespace. Therefore the new PostgreSQL harness remains unexecuted pending a usable Codespaces or hosted runner. Do not interpret these failures as test failures or successful validation.
+
 ## 12 December 2026 — Friend/group guards and migration order rechecked
 
 - Owner-provided Codespaces output: **20/20** tests passed in `ci/test_friend_group_push_migration.py` (`Ran 20 tests in 0.151s; OK`). The checks cover friend/group notification source contracts, queue/inbox identity separation, FCM route forwarding, Android Groups > Invitations navigation, and notification taps delivered to an existing `singleTop` MainActivity through `onNewIntent`.
