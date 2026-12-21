@@ -35,6 +35,7 @@ python3 ci/test_friend_group_push_postgres_runner.py
 python3 ci/test_friend_group_push_migration.py
 python3 ci/test_legacy_feed_privacy_migration.py
 python3 ci/test_legacy_feed_privacy_postgres_runner.py
+python3 ci/test_isolated_database_native_runner.py
 python3 ci/test_migration_sql_token_compare.py
 mkdir -p "$STACK_PROJECT_DIR/supabase"
 echo "=== Starting a fresh disposable native PostgreSQL stack ==="
