@@ -102,3 +102,15 @@ A further repository-structure review strengthens the unresolved-baseline findin
 **Engineering gate:** stop before implementing any full-replay bootstrap. The missing base-schema provenance is a blocker, not permission to invent an approximate production baseline. The next safe route is to recover an authoritative schema-only baseline artifact from an approved source or create a carefully labeled synthetic baseline with an explicit, finite scope that cannot be represented as a replay of the full production history. If no authoritative artifact is available, limit the runner to the already isolated focused acceptance suites and report full replay as blocked.
 
 Do not query, export, or mutate production as part of this autonomous task. Any future read-only production catalog recovery must be explicitly scoped and approved separately; no production rows or secrets are needed.
+
+
+## 21 December 2026 — Baseline artifact cross-check
+
+A cross-check of the two focused PostgreSQL fixtures and the Appwrite profile-slice snapshot confirms that neither is a recoverable production baseline:
+
+- `ci/postgres/friend_group_push_fixture.sql` explicitly calls itself a narrow Supabase-shaped schema, not a production dump. Its `profiles` relation contains only `id`, `account_status`, `first_name`, and `last_name`; it is purpose-built for the friend/group notification migration.
+- `ci/postgres/legacy_feed_privacy_fixture.sql` is a purpose-built privacy test fixture. It creates simplified `profiles`, `friendships`, `user_follows`, and posts relations, but does not create `auth.users` or reproduce the posts foundation's original foreign-key/RLS/ACL history. Its posts tables differ from the held foundation contract.
+- `appwrite/schema/profile-tables.json` explicitly says its profile slice was derived from Android serialization models, the minimal PostgreSQL push fixture, and repository security-audit notes. It contains only `profiles`, `member_private`, and `profile_privacy`; it is a target-provider design snapshot, not an authoritative Supabase schema export. It cannot establish the exact original PostgreSQL columns, constraints, indexes, triggers, policies, or relationship-table definitions.
+- `docs/DATABASE_ACCESS_REVIEW.md` is a read-only catalog/security summary, not a schema-only dump. It provides useful aggregate counts and object-specific security findings but does not supply the complete base DDL needed for replay.
+
+**Decision:** no checked-in artifact reviewed in this cycle can be promoted to the pre-history baseline. Do not copy either fixture or the Appwrite schema JSON into a full-replay bootstrap. Continue to require an approved schema-only source artifact or a deliberately limited synthetic baseline whose scope is explicit and whose acceptance claims do not imply production equivalence. No production export was initiated.
