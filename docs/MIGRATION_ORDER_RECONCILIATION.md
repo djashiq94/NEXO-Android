@@ -223,3 +223,10 @@ A fresh read of the current `main` branch's migration directory and `docs/MIGRAT
 This current inventory supersedes the earlier pre-alignment counts below that described 76 version drifts, four duplicate-prefix groups and nonzero pairwise order disagreements. Those entries are retained as dated historical audit notes, not current-state findings.
 
 The two tracked-only sources remain deployment blockers for different reasons: posts-foundation deployment provenance is unresolved, and friend/group push still requires isolated runtime acceptance. There is still no approval to replay either file or to apply production DDL. This repository inventory check does not establish a fresh end-to-end replay from an empty database.
+
+
+## 21 December 2026 — Current inventory correction
+
+The historical 114-file / two-tracked-only figures in earlier sections are snapshots from before the legacy-feed privacy forward-fix was added. Current `main` inventory is **115 tracked SQL files / 115 reconciliation rows / 112 live-mapped migrations / 3 tracked-only candidates**. The held candidates are `20261201120000_posts_foundation.sql`, `20261207090000_nexo_friend_request_group_invitation_push.sql`, and `20261221100000_nexo_legacy_feed_privacy_hardening.sql`.
+
+All 115 filename prefixes are unique. Only the 112 mapped files participate in the applied-order comparison; those reproduce the reconciled live order. The three tracked-only sources are excluded and must not be treated as applied. In particular, the legacy-feed file is a forward-only candidate, while the posts-foundation historical deployment provenance remains unresolved. This inventory update does not establish full replayability or authorize migration repair, replay, or production DDL.
