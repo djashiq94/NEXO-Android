@@ -22,6 +22,12 @@ class TargetGuardTests(unittest.TestCase):
  def test_query_fragment_rejected(self):
   for suffix in ("?sslmode=require","#production"):
    with self.subTest(suffix=suffix),self.assertRaises(SystemExit): validate_database_url(VALID+suffix)
+ def test_malformed_authority_and_port_are_rejected(self):
+  for value in (
+   "postgresql://postgres:postgres@[::1/nexo_legacy_feed_test",
+   "postgresql://postgres:postgres@127.0.0.1:invalid/nexo_legacy_feed_test",
+  ):
+   with self.subTest(value=value),self.assertRaises(SystemExit): validate_database_url(value)
 class HelperSourceTests(unittest.TestCase):
  def test_assertions_fixture_is_available(self): self.assertTrue(ASSERTIONS.is_file())
  def test_helper_extraction_and_profile_lock_patch(self):
