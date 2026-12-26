@@ -5,6 +5,7 @@ import os,re,subprocess,sys,time
 from pathlib import Path
 from urllib.parse import unquote,urlsplit
 ROOT=Path(__file__).resolve().parents[1]
+database_env = "nexo_legacy_feed_test_database_url"
 ENV_NAME="NEXO_LEGACY_FEED_TEST_DATABASE_URL"
 PROD_REF="ruerfdxpbywfyqtgzopi"
 FIXTURE=ROOT/"ci/postgres/legacy_feed_privacy_fixture.sql"
