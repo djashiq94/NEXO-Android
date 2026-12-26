@@ -50,3 +50,10 @@
 - Added [Legacy-feed RPC isolated acceptance plan](docs/LEGACY_FEED_RPC_ACCEPTANCE.md) for the authenticated SECURITY DEFINER legacy offset-feed endpoint.
 - Extended the policy-helper source regression suite to make the tracked foundation's missing shared-visibility/block checks explicit and keep remediation gated on migration-history reconciliation and disposable replay.
 - This guard documents a known source-level gap; it is not a runtime test or evidence of the deployed function body. No migration, ACL, production database or live data was changed. Milestone remains OPEN.
+
+
+### 26 December 2026 — Disposable PostgreSQL runtime evidence
+
+- Executed the focused friend/group push and legacy-feed privacy SQL fixtures, source-derived helper functions, candidate migrations and assertion blocks against the existing isolated Supabase PostgreSQL 17.12 engine in separate namespace-isolated transactions with explicit rollback.
+- Friend/group: all 12 assertion groups completed without exception. Legacy-feed: all 8 assertion groups completed without exception. Post-run catalog checks found no residual test schemas and confirmed the pre-existing user-table count remained 46.
+- This is actual focused PostgreSQL SQL runtime evidence, not execution of the original Python/psql loopback runners or full Supabase platform integration. See [Disposable PostgreSQL execution evidence](docs/DISPOSABLE_POSTGRESQL_EXECUTION_20261226.md). The Python source guard, full migration replay and Auth/JWT/PostgREST/Storage/Realtime gates remain open.
