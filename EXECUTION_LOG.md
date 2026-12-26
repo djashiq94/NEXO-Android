@@ -60,3 +60,8 @@
 - **Verification:** fetched and verified the new manifest, test source and workflow wiring on main. Python test execution, disposable PostgreSQL replay, PostgREST and Storage API runtime tests were not performed. Existing hosted PostgreSQL jobs have failed before runner allocation; disposable Data API quota restriction and migration baseline provenance blockers remain.
 - **Safety:** no corrective migration/ACL applied, no production DB or live data touched, no APK build/release, billing/quota change or branch creation. Isolated Database Validation and Migration Readiness remains OPEN.
 - **Next target:** obtain a successful run of the new static source guard and then continue the migration-replacement audit beyond these four helper families; keep all runtime acceptance gates blocked until a real disposable PostgreSQL/Supabase-compatible environment is available.
+
+
+### Workflow result for the policy-helper source guard (26 December 2026)
+
+The push triggered `NEXO Isolated Database Validation` run **51908791738** on commit `d69d82a9a12c1a52988b8782312c80cc66d562df`. GitHub reports the job failed with `runner_id=0` and an empty steps array. The runner was never allocated, so the new Python source guard did not execute. This is an infrastructure/runner-allocation failure, not a test failure and not a passing check. The subsequent documentation commits are later than the workflow's tested SHA and have no workflow run recorded yet.
