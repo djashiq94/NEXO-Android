@@ -6,3 +6,11 @@
 - Story access transitively depends on owner/viewer profile status, reciprocal blocks, friendship orientation, follower direction, and Storage object owner/size metadata. Story feed and Storage path authorization share the audience helper.
 - Session revocation depends on signed JWT session_id plus live auth.sessions state, and mutates device registration and security-event records. The final pre-request hook is later moved into the private schema; migration-order review must use the final function definition.
 - These are source-level findings only. No PostgreSQL suite, Auth API, Storage API, Realtime, cron or worker runtime test was executed. The semantic graph remains partial and the milestone remains OPEN.
+
+
+### 26 December 2026 — Notification dependency graph extended
+
+- Traced notification producer chains from friend requests, messages, group invitations, post reactions/comments, follows, mentions, story views, missed calls, birthdays and system announcements into the shared inbox writer and push queue.
+- Identified a migration-replacement dependency: the later push-block-guard migration gates push enqueue on a successful inbox-writer result, correcting the earlier friend-accept/reaction/comment definitions.
+- Traced the member_notifications audit trigger to the metadata-only diagnostic audit function. The semantic review records dynamic trigger installation timing and runtime assertions still required.
+- Source review only; no PostgreSQL or platform runtime test was executed. Milestone remains OPEN.
