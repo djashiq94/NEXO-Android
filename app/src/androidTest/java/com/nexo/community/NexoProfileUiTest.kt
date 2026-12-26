@@ -199,14 +199,18 @@ class NexoProfileUiTest {
     @Test
     fun ownerCanPinAndUnpinOwnProfilePost() {
         var requestedPinState: Boolean? = null
+        val isPinned = androidx.compose.runtime.mutableStateOf(false)
 
         composeRule.setContent {
             NexoTheme(darkMode = false) {
                 DropdownMenu(expanded = true, onDismissRequest = {}) {
                     NexoProfilePinMenuItem(
                         canPinPost = true,
-                        isPinned = false,
-                        onToggle = { requestedPinState = it }
+                        isPinned = isPinned.value,
+                        onToggle = {
+                            requestedPinState = it
+                            isPinned.value = it
+                        }
                     )
                 }
             }
@@ -215,18 +219,7 @@ class NexoProfileUiTest {
         composeRule.onNodeWithText("Pin to profile").assertIsDisplayed().performClick()
         assertEquals(true, requestedPinState)
 
-        composeRule.setContent {
-            NexoTheme(darkMode = false) {
-                DropdownMenu(expanded = true, onDismissRequest = {}) {
-                    NexoProfilePinMenuItem(
-                        canPinPost = true,
-                        isPinned = true,
-                        onToggle = { requestedPinState = it }
-                    )
-                }
-            }
-        }
-
+        composeRule.waitForIdle()
         composeRule.onNodeWithText("Unpin from profile").assertIsDisplayed().performClick()
         assertEquals(false, requestedPinState)
     }
