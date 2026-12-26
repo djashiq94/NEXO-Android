@@ -2679,3 +2679,11 @@ The repository does not contain the original base schema artifact: `supabase/` c
 - Added a static contract check that each disposable database is created before its matching environment variable is exported, and that the corresponding PostgreSQL acceptance script is invoked only after that export.
 - The guard also verifies that each acceptance script reads its exact dedicated environment variable, preventing accidental fallback to an ambient or shared database target.
 - Verification boundary: committed source only. The Python suite and PostgreSQL runtime were not executed in this environment; no database, APK, or release was touched.
+
+
+## 26 December 2026 — Auth/Storage platform dependency audit
+
+- Expanded the posts-bootstrap source inventory to include Supabase platform dependencies across the migration set: search hits include `auth.users` (14 files), `auth.uid()` (83), `auth.jwt()` / `auth.mfa_factors` (2 each), `auth.sessions` (1), `storage.objects` (11), `storage.buckets` (7), and `storage.foldername(text)` (7). These are source-search hit counts, not runtime verification.
+- Found that MFA/session migrations require more than a synthetic `auth.uid()`: they also reference Auth JWT claims, MFA-factor/session relations, the `authenticator` PostgREST pre-request role setting, and `service_role`.
+- The native runner excludes Auth and Storage services. Its database image's provisioned platform objects remain unknown until inspected on a real disposable stack. A narrow synthetic shim must not be represented as full Supabase compatibility.
+- No bootstrap SQL or PostgreSQL replay was created/executed. Full replay remains blocked pending a complete platform/baseline contract and usable disposable runtime. Production remains untouched; no APK build/release.
