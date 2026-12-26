@@ -212,43 +212,22 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          VERSION_DAY="$(date -u +%Y%m%d)"
-          APPWRITE_MANIFEST_URL="https://sgp.cloud.appwrite.io/v1/tablesdb/nexo_main/tables/nexo_releases/rows/latest"
-          APPWRITE_FILE="$(mktemp)"
-          LEGACY_FILE="$(mktemp)"
-          trap 'rm -f "$APPWRITE_FILE" "$LEGACY_FILE"' EXIT
+          UPDATE_SERVICE="https://jkulhszqwgfuyqnqhnes.supabase.co/functions/v1/nexo-app-update-publisher"
+          CURRENT_FILE="$(mktemp)"
+          trap 'rm -f "$CURRENT_FILE"' EXIT
           LATEST_VERSION_CODE=0
-
-          APPWRITE_STATUS="$(curl --silent --show-error --location --output "$APPWRITE_FILE" --write-out '%{http_code}' \
-            -H "X-Appwrite-Project: 6b2763a8000a2cf88760" \
-            "$APPWRITE_MANIFEST_URL?nocache=$(date +%s)")"
-          if [[ "$APPWRITE_STATUS" == "200" ]]; then
-            APPWRITE_VERSION_CODE="$(python3 - "$APPWRITE_FILE" <<'PY'
+          STATUS="$(curl --silent --show-error --location --output "$CURRENT_FILE" --write-out '%{http_code}' "$UPDATE_SERVICE?nocache=$(date +%s)")"
+          if [[ "$STATUS" == "200" ]]; then
+            LATEST_VERSION_CODE="$(python3 - "$CURRENT_FILE" <<'PY'
           import json,sys
-          row=json.load(open(sys.argv[1]))
-          raw=row.get("manifest_json") or (row.get("data") or {}).get("manifest_json")
-          manifest=json.loads(raw) if isinstance(raw,str) else {}
-          print(int(manifest.get("version_code",0)))
+          print(int(json.load(open(sys.argv[1])).get("version_code",0)))
           PY
           )"
-            LATEST_VERSION_CODE="$APPWRITE_VERSION_CODE"
-          elif [[ "$APPWRITE_STATUS" != "404" ]]; then
-            echo "Could not read the Appwrite release manifest (HTTP $APPWRITE_STATUS)." >&2
+          elif [[ "$STATUS" != "404" ]]; then
+            echo "Could not read the current Supabase release manifest (HTTP $STATUS)." >&2
             exit 1
           fi
-
-          LEGACY_URL="https://ruerfdxpbywfyqtgzopi.supabase.co/storage/v1/object/public/nexo-app-updates/latest.json"
-          LEGACY_STATUS="$(curl --silent --show-error --location --output "$LEGACY_FILE" --write-out '%{http_code}' "$LEGACY_URL?nocache=$(date +%s)")"
-          if [[ "$LEGACY_STATUS" == "200" ]]; then
-            LEGACY_VERSION_CODE="$(python3 -c 'import json,sys; print(int(json.load(open(sys.argv[1])).get("version_code",0)))' "$LEGACY_FILE")"
-            LATEST_VERSION_CODE="$(( LEGACY_VERSION_CODE > LATEST_VERSION_CODE ? LEGACY_VERSION_CODE : LATEST_VERSION_CODE ))"
-          elif [[ "$LEGACY_STATUS" == "402" || "$LEGACY_STATUS" == "403" || "$LEGACY_STATUS" == "404" ]]; then
-            echo "Legacy NEXO update manifest is unavailable (HTTP $LEGACY_STATUS); continuing with the authoritative Appwrite manifest/version formula."
-          else
-            echo "Could not read the legacy NEXO update manifest (HTTP $LEGACY_STATUS)." >&2
-            exit 1
-          fi
-
+          VERSION_DAY="$(date -u +%Y%m%d)"
           VERSION_CODE="$(python3 - "$VERSION_DAY" "$GITHUB_RUN_NUMBER" "$LATEST_VERSION_CODE" <<'PY'
           import sys
           day, run_number, latest = map(int, sys.argv[1:])
@@ -278,93 +257,47 @@ jobs:
 
           exit "$BUILD_STATUS"
 
-      - name: Upload universal APK artifact
+      - name: Publish APK to Supabase Storage
         if: ${{ steps.build.outcome == 'success' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: nexo-universal-debug-apk-${{ github.run_number }}
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 7
-
-
-  cleanup:
-    if: github.event_name == 'schedule'
-    name: Retain recent builds and remove obsolete run records
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      actions: write
-      contents: read
-    steps:
-      - name: Delete completed runs outside the retention window
-        shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
-          WORKFLOW_FILE: "android-debug.yml"
-          KEEP_LATEST_RUNS: "6"
+          GITHUB_TOKEN: ${{ github.token }}
+          UPDATE_SERVICE: https://jkulhszqwgfuyqnqhnes.supabase.co/functions/v1/nexo-app-update-publisher
+        shell: bash
         run: |
           set -euo pipefail
-
-          repo="$GITHUB_REPOSITORY"
-          runs_file="$(mktemp)"
-          trap 'rm -f "$runs_file"' EXIT
-
-          page=1
-          while true; do
-            response="$(gh api "repos/${repo}/actions/workflows/${WORKFLOW_FILE}/runs?per_page=100&page=${page}")"
-            printf '%s\n' "$response" | jq -c '.workflow_runs[] | {id, run_number, status, conclusion, created_at, html_url}' >> "$runs_file"
-
-            page_count="$(printf '%s' "$response" | jq '.workflow_runs | length')"
-            if [ "$page_count" -lt 100 ]; then
-              break
-            fi
-            page=$((page + 1))
-          done
-
-          total_count="$(wc -l < "$runs_file" | tr -d ' ')"
-          echo "Found ${total_count} NEXO Android build workflow runs."
-
-          if [ "$total_count" -le "$KEEP_LATEST_RUNS" ]; then
-            echo "No cleanup required. Keeping all ${total_count} runs."
-            exit 0
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          SIZE="$(stat -c%s "$APK")"
+          if (( SIZE > 49_000_000 )); then
+            echo "APK is $SIZE bytes and exceeds the 49 MB publication limit." >&2
+            exit 1
           fi
+          SHA256="$(sha256sum "$APK" | awk '{print $1}')"
+          PREPARE_FILE="$(mktemp)"
+          trap 'rm -f "$PREPARE_FILE"' EXIT
+          python3 - "$NEXO_VERSION_CODE" "$SHA256" "$SIZE" "$GITHUB_RUN_ID" > publish-prepare.json <<'PY'
+          import json,sys
+          version_code,sha,size,run_id=sys.argv[1:]
+          print(json.dumps({"action":"prepare","version_code":int(version_code),"run_id":int(run_id),"variants":[{"abi":"universal","sha256":sha,"size_bytes":int(size)}]},separators=(",",":")))
+          PY
+          curl --fail-with-body --silent --show-error --location -X POST "$UPDATE_SERVICE" -H "Content-Type: application/json" -H "x-github-actions-token: $GITHUB_TOKEN" --data-binary @publish-prepare.json > "$PREPARE_FILE"
+          UPLOAD_URL="$(python3 - "$PREPARE_FILE" <<'PY'
+          import json,sys
+          print(json.load(open(sys.argv[1]))["apk_upload_url"])
+          PY
+          )"
+          APK_PUBLIC_URL="$(python3 - "$PREPARE_FILE" <<'PY'
+          import json,sys
+          print(json.load(open(sys.argv[1]))["apk_public_url"])
+          PY
+          )"
+          curl --fail-with-body --silent --show-error --location -X PUT "$UPLOAD_URL" -H "Content-Type: application/vnd.android.package-archive" --data-binary "@$APK"
+          python3 - "$NEXO_VERSION_CODE" "$NEXO_VERSION_NAME" "$SHA256" "$SIZE" "$APK_PUBLIC_URL" "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_ID" > publish-final.json <<'PY'
+          import json,sys
+          version_code,version_name,sha,size,url,build_sha,build_number,run_id=sys.argv[1:]
+          print(json.dumps({"action":"publish","version_code":int(version_code),"run_id":int(run_id),"variants":[{"abi":"universal","sha256":sha,"size_bytes":int(size)}],"manifest":{"package_name":"com.nexo.community","version_code":int(version_code),"version_name":version_name,"apk_url":url,"apk_sha256":sha,"apk_size_bytes":int(size),"build_number":int(build_number),"build_sha":build_sha,"release_notes":"NEXO Android release"}},separators=(",",":")))
+          PY
+          curl --fail-with-body --silent --show-error --location -X POST "$UPDATE_SERVICE" -H "Content-Type: application/json" -H "x-github-actions-token: $GITHUB_TOKEN" --data-binary @publish-final.json
+          echo "APK published to Supabase Storage. No GitHub Actions artifact was created."
 
-          mapfile -t delete_ids < <(
-            jq -s --argjson keep "$KEEP_LATEST_RUNS" '
-              sort_by(.run_number)
-              | reverse
-              | .[$keep:]
-              | .[]
-              | select(.status == "completed")
-              | .id
-            ' "$runs_file"
-          )
-
-          deleted=0
-          failed=0
-
-          for run_id in "${delete_ids[@]}"; do
-            if gh api --silent --method DELETE "repos/${repo}/actions/runs/${run_id}"; then
-              echo "Deleted obsolete build run ${run_id} and its associated artifacts."
-              deleted=$((deleted + 1))
-            else
-              echo "::warning::Could not delete run ${run_id}; leaving it in place."
-              failed=$((failed + 1))
-            fi
-          done
-
-          {
-            echo "## NEXO workflow-run cleanup"
-            echo ""
-            echo "- Workflow file: ${WORKFLOW_FILE}"
-            echo "- Retention policy: latest ${KEEP_LATEST_RUNS} run records"
-            echo "- Runs discovered: ${total_count}"
-            echo "- Older completed runs deleted: ${deleted}"
-            echo "- Deletions that failed: ${failed}"
-            echo "- Active runs are never deleted."
-            echo "- Only the Android build workflow's run records are targeted; workflow definitions and source code are untouched."
-          } >> "$GITHUB_STEP_SUMMARY"
-
-          echo "Cleanup finished: deleted ${deleted}; failed ${failed}; retained the latest ${KEEP_LATEST_RUNS} run records."
 
