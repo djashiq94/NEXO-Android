@@ -123,3 +123,13 @@ The push triggered `NEXO Isolated Database Validation` run **51908791738** on co
 - **Safety:** no production database, live data, credentials, migrations, ACLs, billing/quota settings, APK, release or branches changed.
 - **Milestone:** Isolated Database Validation and Migration Readiness remains OPEN.
 - **Next target:** turn this successful ad hoc reproduction into reusable fixture/assertion files; cover public/friends/custom visibility, both directions, inactive target, reciprocal blocks, listed-user redaction and cleanup. Then design a forward-only candidate replacement for disposable replay only; do not apply it to production.
+
+
+## 26 December 2026 — Reusable follow-list acceptance fixture draft
+
+- Added `ci/postgres/follow_list_profile_lock_fixture.sql` and `ci/postgres/follow_list_profile_lock_assertions.sql` as a disposable-database test draft. It uses synthetic accounts and source migration `20261202085012_nexo_member_follow_list_view.sql`, with planned coverage for locked-target access, both list directions, friendship, friends/custom audience gates, reciprocal blocks, inactive target, listed-user field redaction and disposable teardown.
+- Attempted execution against the existing isolated PostgreSQL 17.12 project with all objects redirected into a transaction-scoped test schema and explicit ROLLBACK. The broader assertion script did **not** pass: the source RPC raised `Member follow list is unavailable` during the initial expected-public-list case. The precise mismatch remains unresolved; no passing result is claimed for this draft.
+- The narrower ad hoc two-account reproduction documented above remains separate evidence and was not invalidated by this broader harness issue.
+- Deliberately withheld workflow wiring until the fixture is corrected and passes. The CI workflow was left unchanged apart from reverting the temporary, unverified test step.
+- **Safety:** disposable project only; failed transaction rolled back; no production DB/live data, migration ledger, production ACL, quota/billing, APK, release or branch changes.
+- **Next target:** isolate why the source migration fixture denies the public list in the reusable harness (compare claim scope, inserted target/privacy row and function execution context), correct the fixture, then rerun all assertions before wiring it into CI.
