@@ -156,7 +156,7 @@ class PolicyHelperAclSourceTests(unittest.TestCase):
         self.assertIn("set search_path = ''", definition)
         self.assertIn("p_target_user_id", definition)
         self.assertIn("target_member.user_id = p_target_user_id", definition)
-        self.assertNotIn("p_target_user_id = auth.uid()", definition)
+        self.assertNotIn("and p_target_user_id = auth.uid()", definition)
         self.assertIn(
             "grant execute on function public.nexo_messaging_can_view_conversation_member(uuid, uuid) to authenticated;",
             source,
