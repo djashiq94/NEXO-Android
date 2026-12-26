@@ -1910,7 +1910,7 @@ private fun VerificationErrorScreen(
         Spacer(Modifier.height(12.dp))
 
         Text(
-            message,
+            nexoUserMessage(message, "We couldn’t verify your account. Please try again."),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
