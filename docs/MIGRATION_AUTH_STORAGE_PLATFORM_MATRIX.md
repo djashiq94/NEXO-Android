@@ -34,7 +34,7 @@
 | `20261201162654_nexo_messaging_inbox_rpc_hardening.sql` | Auth identity (`auth.uid()`) |
 | `20261201164809_nexo_discreet_restrict_friend_messaging.sql` | Auth identity (`auth.uid()`) |
 | `20261201165725_20261201223000_nexo_discreet_restrict_direct_conversation.sql` | Auth identity (`auth.uid()`) |
-| `20261201170824_nexo_message_expiry_cleanup_worker.sql` | Auth identity (`auth.uid()`); Vault; `net.http_post` |
+| `20261201170824_nexo_message_expiry_cleanup_worker.sql` | Auth identity (`auth.uid()`); Vault; `net.http_post`; `service_role` |
 | `20261201170949_nexo_message_expiry_lookup_index.sql` | No direct Auth/Storage/platform marker surfaced in targeted source searches |
 | `20261201175904_nexo_messaging_inbox_summaries.sql` | Auth identity (`auth.uid()`) |
 | `20261201181112_nexo_message_gif_mime_support.sql` | Storage platform; `storage.objects` |
@@ -60,7 +60,7 @@
 | `20261202084009_nexo_member_friend_list_view.sql` | Auth identity (`auth.uid()`) |
 | `20261202085012_nexo_member_follow_list_view.sql` | Auth identity (`auth.uid()`) |
 | `20261202094050_nexo_messaging_upload_limit_50mb.sql` | Storage platform; `storage.buckets` |
-| `20261202094527_nexo_stories_foundation.sql` | Auth identity (`auth.uid()`); Auth user relation (`auth.users`); Storage platform; `storage.objects`; `storage.buckets`; Vault; `net.http_post` |
+| `20261202094527_nexo_stories_foundation.sql` | Auth identity (`auth.uid()`); Auth user relation (`auth.users`); Storage platform; `storage.objects`; `storage.buckets`; Vault; `net.http_post`; `service_role` |
 | `20261202094627_nexo_stories_retention_soft_delete.sql` | Auth identity (`auth.uid()`) |
 | `20261202094941_nexo_stories_internal_visibility_helper.sql` | No direct Auth/Storage/platform marker surfaced in targeted source searches |
 | `20261202102802_nexo_contact_qr_discovery.sql` | Auth identity (`auth.uid()`) |
@@ -106,7 +106,7 @@
 | `20261204064855_nexo_security_devices_and_alerts.sql` | Auth identity (`auth.uid()`); Auth user relation (`auth.users`) |
 | `20261204064945_nexo_security_event_access.sql` | Auth identity (`auth.uid()`) |
 | `20261204065511_nexo_per_session_management_and_revocation.sql` | Auth identity (`auth.uid()`); Auth JWT/MFA/session catalog |
-| `20261204070906_nexo_profile_lock_privacy_enforcement.sql` | Auth identity (`auth.uid()`); `service_role` |
+| `20261204070906_nexo_profile_lock_privacy_enforcement.sql` | Auth identity (`auth.uid()`); `service_role`; Storage platform (generic schema reference) |
 | `20261204074458_nexo_profile_pinned_posts.sql` | Auth identity (`auth.uid()`); Auth user relation (`auth.users`) |
 | `20261204074658_nexo_profile_reels.sql` | Auth identity (`auth.uid()`) |
 | `20261204074916_nexo_security_function_execute_hardening.sql` | `service_role` |
@@ -129,8 +129,8 @@
 | `20261205125013_20261205181000_nexo_story_reply_profile_and_reaction_result_fix.sql` | Auth identity (`auth.uid()`) |
 | `20261205125123_20261205181500_nexo_story_reply_execute_privileges.sql` | No direct Auth/Storage/platform marker surfaced in targeted source searches |
 | `20261205125339_20261205182000_nexo_story_owner_viewer_list.sql` | Auth identity (`auth.uid()`) |
-| `20261206034241_nexo_messaging_idempotent_text_send.sql` | Auth identity (`auth.uid()`) |
-| `20261206035038_nexo_messaging_idempotent_text_send_contract_fix.sql` | Auth identity (`auth.uid()`) |
+| `20261206034241_nexo_messaging_idempotent_text_send.sql` | Auth identity (`auth.uid()`); `service_role` |
+| `20261206035038_nexo_messaging_idempotent_text_send_contract_fix.sql` | Auth identity (`auth.uid()`); `service_role` |
 | `20261207090000_nexo_friend_request_group_invitation_push.sql` | No direct Auth/Storage/platform marker surfaced in targeted source searches |
 | `20261221100000_nexo_legacy_feed_privacy_hardening.sql` | Auth identity (`auth.uid()`) |
 
