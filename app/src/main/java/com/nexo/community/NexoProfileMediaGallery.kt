@@ -32,6 +32,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.ContentScale
@@ -242,6 +244,9 @@ fun NexoProfileMediaGallery(
                         modifier = Modifier.weight(1f).aspectRatio(1f)
                             .clip(RoundedCornerShape(10.dp))
                             .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .semantics {
+                                contentDescription = if (item.mediaType == "video") "Play video" else "Open photo"
+                            }
                             .clickable(
                                 onClickLabel = if (item.mediaType == "video") "Play video" else "Open photo",
                                 role = Role.Button,
