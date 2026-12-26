@@ -898,12 +898,18 @@ internal fun NexoStoryReplySendButton(
 ) {
     NexoTextButton(
         enabled = !isSending && canSend,
-        onClick = onSend
+        onClick = onSend,
+        modifier = Modifier.semantics {
+            if (isSending) {
+                contentDescription = "Sending private story reply"
+                stateDescription = "Sending"
+            }
+        }
     ) {
         if (isSending) {
-            NexoInlineProgressIndicator(
-                description = "Sending private story reply",
-                size = 16.dp
+            CircularProgressIndicator(
+                modifier = Modifier.size(16.dp),
+                strokeWidth = 2.dp
             )
         } else {
             Text("Send")
