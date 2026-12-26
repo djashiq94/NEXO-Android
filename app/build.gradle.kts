@@ -37,14 +37,7 @@ android {
 
     // During active development, publish one arm64 APK for the Motorola Edge 50.
     // Add other ABI variants only after NEXO development is complete.
-    splits {
-        abi {
-            isEnable = true
-            reset()
-            include("arm64-v8a")
-            isUniversalApk = false
-        }
-    }
+
 
     // Keep native libraries compressed to reduce the single device APK size.
     packaging {
