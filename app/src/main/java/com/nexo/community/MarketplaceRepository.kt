@@ -102,6 +102,68 @@ object MarketplaceRepository {
         }
     }
 
+    suspend fun loadMyListings(limit: Int = 50): List<NexoMarketplaceListing> {
+        val userId = requireUserId()
+        return NexoSupabase.client.from("marketplace_listings")
+            .select { filter { eq("seller_user_id", userId) } }
+            .decodeList<NexoMarketplaceListing>()
+            .take(limit)
+    }
+
+    suspend fun loadSavedListings(query: String = "", category: String = "For you", limit: Int = 30): List<NexoMarketplaceListing> {
+        val savedIds = loadSavedListingIds()
+        if (savedIds.isEmpty()) return emptyList()
+        return NexoSupabase.client.from("marketplace_listings")
+            .select {
+                filter {
+                    eq("status", "active")
+                    if (category != "For you") eq("category", category)
+                    if (query.isNotBlank()) ilike("title", "%" + query.trim() + "%")
+                    isIn("id", savedIds.toList())
+                }
+            }
+            .decodeList<NexoMarketplaceListing>()
+            .take(limit)
+    }
+
+    suspend fun updateListing(
+        listingId: String,
+        title: String,
+        description: String,
+        category: String,
+        price: Double?,
+        locationText: String?
+    ): NexoMarketplaceListing {
+        val userId = requireUserId()
+        return NexoSupabase.client.from("marketplace_listings")
+            .update(buildJsonObject {
+                put("title", title.trim())
+                put("description", description.trim())
+                put("category", category)
+                if (price != null) put("price", price) else put("price", null as String?)
+                put("location_text", locationText?.trim())
+            }) {
+                filter {
+                    eq("id", listingId)
+                    eq("seller_user_id", userId)
+                }
+                select()
+            }
+            .decodeSingle<NexoMarketplaceListing>()
+    }
+
+    suspend fun setListingStatus(listingId: String, status: String) {
+        val userId = requireUserId()
+        require(status in setOf("draft", "active", "sold", "reserved", "hidden", "removed"))
+        NexoSupabase.client.from("marketplace_listings")
+            .update(buildJsonObject { put("status", status) }) {
+                filter {
+                    eq("id", listingId)
+                    eq("seller_user_id", userId)
+                }
+            }
+    }
+
     suspend fun createListing(title: String, description: String, category: String, price: Double?, locationText: String?): NexoMarketplaceListing {
         val userId = requireUserId()
         val payload = buildJsonObject {
