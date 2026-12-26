@@ -109,3 +109,17 @@ The push triggered `NEXO Isolated Database Validation` run **51908791738** on co
 - Documented the finding, impact hypothesis, and migration-gated remediation/acceptance plan in the semantic dependency review and policy-helper manifest.
 - **Verification:** GitHub source inspection and exact-name repository search only; no SQL/Python/PostgREST/two-account runtime test. No production DB/live data, quota, APK or release changes. Milestone remains OPEN.
 - **Next target:** add a static regression guard for this known source-level gap and continue checking adjacent profile, friend, follow and presence privacy paths.
+
+
+## 26 December 2026 — Follow-list profile-lock gap reproduced on disposable PostgreSQL
+
+- Re-fetched the current follow-list RPC and profile-lock enforcement migration from GitHub `main`. Confirmed the current follow-list definition checks active target, friend-list audience, friendship/custom audience, reciprocal blocks and listed-member field redaction, but does not call the profile-lock helper. The profile-lock migration patches the friends-list RPC only.
+- Checked the existing non-production `NEXO-Isolated-DB-Validation` project: ACTIVE_HEALTHY, PostgreSQL 17.12. The public schema contained no NEXO application tables or follow-list RPC, so the test was run only in a new isolated schema and did not rely on or modify an application schema.
+- Executed a transaction-scoped, synthetic two-account-plus-listed-member fixture using a schema-qualified source-derived copy of the current follow-list RPC and source-derived profile-lock helper. Synthetic viewer A was not friends with locked target B; third user C supplied one follower and one following relation.
+- **Runtime result:** profile-lock helper denied A/B; current follow-list RPC returned C for both `followers` and `following` when B's independent list visibility was public. Eligible A-B friendship allowed access, and an A-B block caused the RPC to reject access. The SQL transaction completed without assertion exceptions and ended with ROLLBACK.
+- **Cleanup result:** post-run catalog query confirmed no residual test schema, zero application tables in public, and `public.profiles` remained absent.
+- Updated the semantic dependency review, policy-helper acceptance manifest and README with the runtime evidence and boundaries.
+- **Evidence limits:** source-derived function logic in a synthetic PostgreSQL schema only; not the original loopback runner, full ordered migration replay, PostgREST API integration, or proof of the production deployed function. The Data API quota restriction, Python runner execution and authoritative baseline provenance blockers remain.
+- **Safety:** no production database, live data, credentials, migrations, ACLs, billing/quota settings, APK, release or branches changed.
+- **Milestone:** Isolated Database Validation and Migration Readiness remains OPEN.
+- **Next target:** turn this successful ad hoc reproduction into reusable fixture/assertion files; cover public/friends/custom visibility, both directions, inactive target, reciprocal blocks, listed-user redaction and cleanup. Then design a forward-only candidate replacement for disposable replay only; do not apply it to production.
