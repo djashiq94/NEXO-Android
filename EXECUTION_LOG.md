@@ -83,3 +83,13 @@ The push triggered `NEXO Isolated Database Validation` run **51908791738** on co
 - The new run 51909023545 for the legacy-feed guard also failed before runner allocation (runner_id=0, empty steps). Neither run executed Python or PostgreSQL tests.
 - During source inspection, corrected an over-escaped regular-expression in the new legacy-feed guard before accepting its result. The corrected source is now on main; workflow run 51909052821 for commit a3e602179b43aceb2d383ab43a3cb93243968d6d also failed before runner allocation (runner_id=0, empty steps); the corrected source guard therefore remains unexecuted.
 - These failures remain hosted-runner allocation failures, not test failures or passes. The milestone remains OPEN.
+
+
+## 26 December 2026 — First disposable PostgreSQL runtime evidence
+
+- Bypassed repeated GitHub runner-allocation failures without weakening the loopback-only Python runner safety guards. Used direct SQL execution on the existing non-production `NEXO-Isolated-DB-Validation` project's PostgreSQL 17.12 engine.
+- Executed the friend/group push fixture, source-derived notification writer overloads and push enqueue helper, pending friend/group migration, and full assertion SQL in a dedicated schema inside an explicit transaction ending in ROLLBACK. All 12 assertion groups completed without a PostgreSQL exception, including the offline Vault/HTTP checks.
+- Executed the legacy-feed privacy fixture, source-derived profile-lock and shared-visibility helpers (including the checked-in runner's profile-lock guard insertion), candidate forward migration and full assertion SQL in a separate dedicated schema/transaction. All 8 assertion groups completed without a PostgreSQL exception.
+- Isolation: namespace-qualified all fixture objects into temporary test schemas; used a schema-local Auth `uid()` shim for the legacy-feed suite. A post-run catalog query showed zero residual test schemas, unchanged 46 user tables and zero `public` tables. The first failed friend/group attempt left no schema behind; the corrected rerun recreated the same schema and passed.
+- Added `docs/DISPOSABLE_POSTGRESQL_EXECUTION_20261226.md` with reproducibility method, exact source inputs, test coverage and evidence limits.
+- **Evidence boundary:** these are real PostgreSQL 17.12 SQL fixture/assertion executions, but not the original loopback Python/psql runners or full Supabase Auth/JWT/PostgREST/Storage/Realtime integration. The database-free Python source regression suite and full migration replay remain unexecuted. No production DB, live data, quota/billing, APK or release was touched. Milestone remains OPEN.
