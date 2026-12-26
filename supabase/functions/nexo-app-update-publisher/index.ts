@@ -31,7 +31,7 @@ function reply(body: unknown, status = 200): Response {
   });
 }
 
-function publicUrl(path: string): string {
+function absoluteSignedUrl(value: string): string {\n  if (value.startsWith("https://")) return value;\n  if (value.startsWith("/storage/v1/")) return SUPABASE_URL + value;\n  if (value.startsWith("/")) return SUPABASE_URL + "/storage/v1" + value;\n  return new URL(value, SUPABASE_URL + "/storage/v1/").toString();\n}\n\nfunction publicUrl(path: string): string {
   return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
 }
 
