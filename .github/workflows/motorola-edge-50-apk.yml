@@ -44,7 +44,7 @@ jobs:
       - name: Build arm64-v8a release APK
         run: >
           ./gradlew
-          :app:assembleArm64Release
+          :app:assembleRelease
           --no-daemon
           --stacktrace
           -PnexoVersionCode=6
