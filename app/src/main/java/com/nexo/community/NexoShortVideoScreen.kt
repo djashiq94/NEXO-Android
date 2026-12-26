@@ -84,7 +84,7 @@ fun NexoShortVideoScreen(
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var loadMoreError by remember { mutableStateOf<String?>(null) }
     var activeIndex by remember { mutableStateOf(0) }
-    var isMuted by remember { mutableStateOf(true) }
+    var isMuted by rememberSaveable { mutableStateOf(true) }
     var commentsTarget by remember { mutableStateOf<NexoShortVideoItem?>(null) }
     var shareTarget by remember { mutableStateOf<NexoShortVideoItem?>(null) }
     var reportTarget by remember { mutableStateOf<NexoShortVideoItem?>(null) }
@@ -393,7 +393,7 @@ fun NexoShortVideoScreen(
                 }
             }
             NexoTextActionButton(
-                text = "Create",
+                text = "Create Reel",
                 onClick = { showReelCreator = true },
                 contentColor = Color.White,
                 leadingIcon = { Text("+", color = Color.White) }
