@@ -1,3 +1,11 @@
+## 26 December 2026 — Semantic platform dependency review and MFA invariant alignment
+
+- Added docs/SEMANTIC_PLATFORM_DEPENDENCY_REVIEW.md with source-traced dependency chains for MFA/session policy helpers, Realtime authorization, private MFA hook configuration, Storage media deletion, Stories expiry, event-driven push dispatch, call expiry scheduling and provider-cleanup queues. This is a partial semantic review, not a complete 113-source call graph.
+- Identified that supabase/tests/security_invariants.sql still referenced public.nexo_mfa_access_allowed() and public.nexo_mfa_pre_request(), although the forward-only hardening migration moves both functions to private. The invariant source also expected the old public-schema hook grant model.
+- Updated the invariant to resolve private helper signatures, assert the old public RPC signatures are absent, verify the intended private hook/helper grants, verify authenticator.pgrst.db_pre_request points to the private hook, and run the existing synthetic revoked-session checks against the private functions.
+- Static review of the edited file confirms no old public helper invocation remains; the two public signature strings are intentional absence checks. No SQL test execution occurred because no usable disposable PostgreSQL runtime/runner is currently available.
+- README and matrix now link the semantic review and preserve the distinction between source analysis and runtime proof. No production DB, live data, production secret, quota/billing setting, APK or release was touched. Milestone remains OPEN.
+
 ## 26 December 2026 — Direct Auth / Storage / platform migration inventory completed
 
 - Reconciled the tracked migration directory: 116 SQL files comprise 112 identities mapped to the live migration ledger, three held tracked-only candidates, and one forward-only MFA hardening migration that is not part of the production ledger.
