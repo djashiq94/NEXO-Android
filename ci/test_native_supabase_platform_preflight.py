@@ -6,6 +6,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFLIGHT = ROOT / "ci/postgres/native_supabase_platform_preflight.sql"
+RUNNER = ROOT / "ci/run_isolated_database_validation_native_postgres.sh"
+WORKFLOW = ROOT / ".github/workflows/isolated-database-validation.yml"
 
 
 class NativeSupabasePlatformPreflightTests(unittest.TestCase):
@@ -52,6 +54,16 @@ class NativeSupabasePlatformPreflightTests(unittest.TestCase):
         ):
             with self.subTest(probe=probe):
                 self.assertIn(probe, self.source)
+
+    def test_preflight_is_wired_after_loopback_validation_and_before_database_creation(self):
+        runner = RUNNER.read_text(encoding="utf-8").lower()
+        self.assertIn("python3 ci/test_native_supabase_platform_preflight.py", runner)
+        self.assertIn("--file ci/postgres/native_supabase_platform_preflight.sql", runner)
+        self.assertLess(runner.index("validate_native_stack_database_url.py \"$admin_url\""), runner.index("--file ci/postgres/native_supabase_platform_preflight.sql"))
+        self.assertLess(runner.index("--file ci/postgres/native_supabase_platform_preflight.sql"), runner.index("create_test_db nexo_friend_group_test"))
+        workflow = WORKFLOW.read_text(encoding="utf-8").lower()
+        self.assertIn("ci/test_native_supabase_platform_preflight.py", workflow)
+        self.assertIn("--file ci/postgres/native_supabase_platform_preflight.sql", workflow)
 
     def test_report_exposes_boolean_availability_without_mutating_objects(self):
         self.assertIn("SELECT probe, available, evidence", self.source)
