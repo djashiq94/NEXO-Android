@@ -14,7 +14,7 @@ This is a newly provisioned disposable project, separate from production NEXO. N
 
 ## Expanded catalog preflight
 
-The expanded SELECT completed successfully and returned **29 probes: 20 available, 9 unavailable**.
+The initial expanded SELECT completed successfully and returned **29 probes: 20 available, 9 unavailable**. The two missing extensions were then installed in the disposable project, and a follow-up catalog query confirmed **27 available, 2 unavailable**.
 
 | Probe | Available | Evidence |
 |---|---:|---|
@@ -34,16 +34,16 @@ The expanded SELECT completed successfully and returned **29 probes: 20 availabl
 | relation: storage.buckets | Yes | `to_regclass` |
 | function: storage.foldername(text) | Yes | `to_regprocedure` |
 | schema: realtime | Yes | `pg_namespace.nspname` |
-| schema: cron | No | `pg_namespace.nspname` |
-| relation: cron.job | No | `to_regclass` |
-| function: cron.schedule | No | `pg_proc.proname` |
-| schema: net | No | `pg_namespace.nspname` |
-| function: net.http_post | No | `pg_proc.proname` |
+| schema: cron | Yes after isolated extension install (initially absent) | `pg_namespace.nspname` |
+| relation: cron.job | Yes after isolated extension install (initially absent) | `to_regclass` |
+| function: cron.schedule | Yes after isolated extension install (initially absent) | `pg_proc.proname` |
+| schema: net | Yes after isolated extension install (initially absent) | `pg_namespace.nspname` |
+| function: net.http_post | Yes after isolated extension install (initially absent) | `pg_proc.proname` |
 | publication: supabase_realtime | Yes | `pg_publication.pubname` |
 | schema: vault | Yes | `pg_namespace.nspname` |
 | relation: vault.decrypted_secrets | Yes | `to_regclass` |
-| extension: pg_net | No | `pg_extension.extname` |
-| extension: pg_cron | No | `pg_extension.extname` |
+| extension: pg_net | Yes after isolated extension install (initially absent) | `pg_extension.extname` |
+| extension: pg_cron | Yes after isolated extension install (initially absent) | `pg_extension.extname` |
 | extension: supabase_vault | Yes | `pg_extension.extname` |
 | PostgREST pre-request setting | No | `current_setting(..., true)` |
 | authenticator role pgrst.db_pre_request config | No | `pg_db_role_setting.setconfig` |
@@ -51,6 +51,8 @@ The expanded SELECT completed successfully and returned **29 probes: 20 availabl
 Additional catalog observations:
 
 - The `authenticator` role has `statement_timeout`, `lock_timeout`, and preload-library settings, but no `pgrst.db_pre_request` entry.
+- `pg_available_extensions` confirmed `pg_cron` 1.6.4 and `pg_net` 0.20.4 were available. Both were installed successfully in the disposable project using a dedicated migration named `enable_isolated_pg_cron_and_pg_net`. Follow-up catalog checks confirmed the `cron` and `net` schemas, `cron.job`, `cron.schedule` / `cron.unschedule`, `net.http_request_queue`, and `net.http_post` now exist.
+- No cron job was scheduled and no `net.http_post` request was submitted by this work. Installing the extensions is not evidence of scheduler execution or HTTP delivery.
 - The `supabase_realtime` publication exists with `puballtables=false`; migration-specific table membership and actual Realtime delivery remain to be tested.
 - Auth and Storage relations are owned by the Supabase platform. They must not be replaced with locally fabricated relations in this Supabase-compatible environment.
 - The Vault schema/relation and extension exist. No Vault secret values were read or inserted by this work.
@@ -61,7 +63,7 @@ Additional catalog observations:
 2. **Storage:** retain real `storage.objects`, `storage.buckets` and helper functions. Use synthetic buckets and objects through the Storage service. Validate policies, ownership, uploads, deletes and cleanup with service requests. Empty fake tables are not an acceptable replacement.
 3. **Realtime:** retain the real publication/schema; assert the required NEXO tables are members after migrations, then validate authorization and delivery through the Realtime service. Publication existence alone is not proof.
 4. **Vault:** retain the platform Vault relation but keep it empty. Tests that need worker configuration should use an isolated no-secret stub or inert synthetic values. Never copy production secrets.
-5. **Cron and pg_net:** absent in the fresh project. Check supported extension enablement in this disposable project before replay. If unavailable, use inert cron/HTTP capture shims only for SQL/function/queue assertions, and label scheduler/HTTP delivery as untested. Do not permit external network calls.
+5. **Cron and pg_net:** initially absent but available and now installed in this disposable project (`pg_cron` 1.6.4 and `pg_net` 0.20.4). Use the real extensions for catalog/DDL compatibility. Keep worker URLs and Vault secrets unset; test scheduling with inert commands and HTTP through a local-only capture path. Actual scheduled execution and outbound delivery remain untested. Do not permit external network calls.
 6. **PostgREST pre-request:** absent from both current setting and authenticator role configuration. Test actual PostgREST role configuration and hook execution in an isolated environment. Direct invocation of the NEXO hook does not prove the request hook is wired.
 
 Source migration groupings:
@@ -76,9 +78,17 @@ Source migration groupings:
 
 ## Verification boundary and next actions
 
-- The expanded catalog SELECT was executed successfully against the disposable project's PostgreSQL database.
+- The expanded catalog SELECT was executed successfully against the disposable project's PostgreSQL database before and after extension installation (20/29, then 27/29 probes available). The extension installation itself completed successfully through Supabase's migration operation.
 - The SELECT body was run through Supabase's SQL execution interface; psql-only `\\pset` client directives were omitted.
 - The Python source guard, psql runner, focused friend/group and legacy-feed PostgreSQL suites, migration replay, rollback, teardown/recovery, Auth API/PostgREST request flow, Storage API, Realtime delivery, cron execution and pg_net delivery remain unexecuted.
 - The full ordered migration replay remains blocked by the missing authoritative pre-history schema baseline and the unresolved provenance of the tracked-only posts foundation. Do not fabricate bootstrap DDL or migration-ledger rows.
 - Keep **Isolated Database Validation and Migration Readiness OPEN**.
 
+
+
+## 26 December 2026 — Disposable extension enablement follow-up
+
+- Read-only `pg_available_extensions` inspection showed `pg_cron` 1.6.4 and `pg_net` 0.20.4 were available to the disposable project but not installed.
+- Installed both extensions only in `NEXO-Isolated-DB-Validation` using the disposable migration `enable_isolated_pg_cron_and_pg_net`. Supabase reported success.
+- Follow-up catalog verification confirmed `cron` and `net` schemas, `cron.job`, `cron.schedule(text,text,text)`, `cron.unschedule`, `net.http_request_queue`, and `net.http_post`. The expanded preflight now reports **27/29 probes available**; the only missing probes are the current-session PostgREST setting and the authenticator role-level `pgrst.db_pre_request` configuration.
+- No cron job was scheduled and no HTTP request was dispatched. No NEXO application migration was replayed. No production resource was touched.
