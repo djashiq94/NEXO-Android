@@ -97,7 +97,7 @@ class NexoDiscoverUiTest {
         composeRule.onNodeWithText("Search People").performClick()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("discover-member-results").performScrollToIndex(20)
+        composeRule.onNodeWithTag("discover-member-results").performScrollToIndex(19)
         composeRule.onNodeWithText("Load more").performClick()
         composeRule.waitForIdle()
 
