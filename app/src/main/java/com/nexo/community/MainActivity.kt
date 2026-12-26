@@ -1451,8 +1451,20 @@ private fun NexoApp(
                                 NexoTab.Marketplace -> {
                                     MarketplaceScreen(
                                         onOpenMemberProfile = { selectedMemberUserId = it },
-                                        onContactSeller = { sellerId ->
-                                            selectedMemberUserId = sellerId
+                                        onContactSeller = { sellerId, sellerName ->
+                                            lifecycleScope.launch {
+                                                try {
+                                                    val result = MessagingRepository.startDirectConversation(recipientId = sellerId)
+                                                    if (result.success && !result.data.isNullOrBlank()) {
+                                                        selectedConversationId = result.data
+                                                        selectedConversationOtherUserName = sellerName
+                                                    } else {
+                                                        selectedMemberUserId = sellerId
+                                                    }
+                                                } catch (_: Exception) {
+                                                    selectedMemberUserId = sellerId
+                                                }
+                                            }
                                         }
                                     )
                                 }
