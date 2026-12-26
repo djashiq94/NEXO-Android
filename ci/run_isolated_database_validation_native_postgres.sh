@@ -37,6 +37,7 @@ python3 ci/test_legacy_feed_privacy_migration.py
 python3 ci/test_legacy_feed_privacy_postgres_runner.py
 python3 ci/test_isolated_database_native_runner.py
 python3 ci/test_validate_native_stack_database_url.py
+python3 ci/test_native_supabase_platform_preflight.py
 python3 ci/test_migration_sql_token_compare.py
 mkdir -p "$STACK_PROJECT_DIR/supabase"
 echo "=== Starting a fresh disposable native PostgreSQL stack ==="
@@ -57,6 +58,8 @@ print(url)
 unset STATUS_JSON
 BASE_URL="$(python3 ci/validate_native_stack_database_url.py "$ADMIN_URL")"
 unset ADMIN_URL
+echo "=== Read-only Supabase platform catalog preflight (diagnostic; missing services do not block focused suites) ==="
+psql -X --no-psqlrc --set=ON_ERROR_STOP=1 --dbname "$BASE_URL/postgres" --file ci/postgres/native_supabase_platform_preflight.sql
 create_test_db() {
   local name="$1" exists
   case "$name" in
