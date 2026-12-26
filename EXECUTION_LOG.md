@@ -1,3 +1,13 @@
+## 26 December 2026 — PostgreSQL runtime recovery remains blocked
+
+- Retried the latest isolated PostgreSQL Actions job once. It again completed with `steps=null` and `logs_url=null`; the connector exposed no runner allocation or step diagnostics. The retry does not establish a runtime execution.
+- Local host recheck: no PostgreSQL server/client binaries, container runtime, or Python PostgreSQL driver; no apt package candidate; DNS for GitHub and container registries unavailable. Installation or container download is not possible in this host.
+- Read-only Supabase account inventory: one organization (`NEXO`), one active project (`NEXO`, PostgreSQL 17.12, ref `ruerfdxpbywfyqtgzopi`), and zero development branches. This is the existing production project; no production SQL/catalog query was issued and no mutation was made.
+- No disposable Supabase project is available. Project creation was not attempted: the user must select the organization, then the cost quote must be checked; any nonzero cost requires explicit user approval. No project or branch was created and no charge incurred.
+- The read-only platform preflight has no runtime output. Therefore the presence/absence of Auth, Storage, Realtime, Vault, pg_net and PostgREST prerequisites on the native stack remains unverified, and no synthetic replacement set can yet be responsibly selected.
+- **Next gate:** user authorization to check/provision a separate disposable project in the NEXO organization only at a $0 quote, or restoration of GitHub Actions runner availability / provision of a user-controlled disposable PostgreSQL runtime. Production remains prohibited as a fallback.
+- No production database, live user data, APK build or release was touched. Isolated Database Validation and Migration Readiness remains OPEN.
+
 ## 26 December 2026 — Supabase platform catalog preflight added
 
 - Added `ci/postgres/native_supabase_platform_preflight.sql` as a strictly read-only catalog report. It checks required Supabase Auth roles and objects (`auth.users`, `auth.uid()`, `auth.jwt()`, MFA factors and sessions), Storage schema/relations/helper, Realtime schema/publication, Vault schema/relation, pg_net and Vault extensions, and the PostgREST pre-request setting.
