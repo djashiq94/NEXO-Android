@@ -1,7 +1,7 @@
 ## 26 December 2026 — Auth / Storage / platform dependency inventory
 
-- Added [Migration Auth, Storage and Platform Dependency Matrix](docs/MIGRATION_AUTH_STORAGE_PLATFORM_DEPENDENCY_MATRIX.md), recording direct source-token inspection of 27 unique mapped migration files and separating Auth identity/MFA, Storage, Realtime, Vault, Cron, pg_net and PostgREST requirements.
-- This is a partial inventory, not a completed 112-migration dependency graph: 86 mapped sources remain to be individually scanned, and indirect dependencies still require review.
+- Added [Migration Auth, Storage and Platform Dependency Matrix](docs/MIGRATION_AUTH_STORAGE_PLATFORM_DEPENDENCY_MATRIX.md), recording direct source-token inspection of all 112 live-ledger-mapped migration files plus one forward-only MFA hardening migration and separating Auth identity/MFA, Storage, Realtime, Vault, Cron, pg_net and PostgREST requirements.
+- The direct token inventory is complete for those 113 sources; indirect dependencies through called functions, triggers and policies still require semantic review. This is not runtime compatibility evidence.
 - The disposable Supabase project's latest issue scan reports no issues, but its Data API remains unproven: the last profile REST request returned HTTP 402 exceed_storage_size_quota. The project owner/platform must resolve that restriction before real PostgREST/Auth API validation.
 - No production DB, live data, billing/quota settings, APK or release was touched. The migration-readiness milestone remains OPEN.
 
