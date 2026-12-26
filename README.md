@@ -156,3 +156,16 @@
 - Inspected the existing legacy cleanup scripts. They target the original production project and contain a hard-coded 316-object inventory and four fixed keeper paths; they were not run. Source APK deletion is separate from destination migration and remains unauthorized.
 - Read-only source project table metadata was inspected for inventory context; no source rows were exported or modified. No destination writes, production data transfer, APK build, release or Android endpoint change occurred.
 - **Next target:** recover authoritative pre-history schema and migration-ledger provenance; prepare the ordered replay manifest. Keep historical APKs out of the migration.
+
+
+### 26 December 2026 — Facebook + Messenger product/UI/UX audit and development plan
+
+- Completed a repository + active Supabase product audit focused on bringing NEXO to Facebook-class social discovery and Messenger-class communication quality.
+- Confirmed the existing NEXO foundation already includes Feed/Discover, Friends, Groups, Stories, Reels/short video, Profiles, Notifications, Channels, Messenger, calls, QR contacts, privacy/security, moderation, media/album flows and a shared responsive Compose design system.
+- Confirmed the active database contains 65 public tables, 277 public functions, 47 public policies, 80 public triggers, 173 public indexes and 129 foreign keys, with dedicated social, messaging, security, notification and media schema families.
+- Identified major product gaps: Marketplace, Events, Live, Pages/business/creator identity, Memories, advanced discovery/Local/Explore, full post tagging/mentions/hashtags/check-ins, scheduled publishing, conversation polls/location sharing, richer message editing/forwarding/unsend, advanced creator analytics and a unified cross-domain search experience.
+- Benchmarked current Meta product direction: cleaner/immersive Feed and search, prominent Reels/Friends/Marketplace/Profile navigation, streamlined Story/post creation, improved comments, Local/Explore surfaces, Messenger Communities and default personal-message end-to-end encryption. See the detailed audit for source references.
+- UX direction: adopt familiar Facebook/Messenger interaction patterns rather than copying proprietary source code, assets, trademarks or a pixel-for-pixel visual identity. NEXO will retain its own visual language and use privacy, security, accessibility, reliability and low-bandwidth behavior as differentiators.
+- Development sequence: (1) navigation/feed/composer foundation, (2) Messenger-quality inbox/chat/calls, (3) unified search/notifications/comments/profile, (4) Marketplace/Events/Live/Pages/Memories, (5) NEXO privacy/security/offline/low-bandwidth differentiation, and (6) full release/security/accessibility acceptance.
+- Added [NEXO Facebook + Messenger Product Audit](docs/NEXO_FACEBOOK_MESSENGER_PRODUCT_AUDIT_20261226.md) with the feature matrix, database contract plan, UX architecture and phased roadmap.
+- This audit did not modify production social feature schema or live user data.
