@@ -352,6 +352,7 @@ begin
         raise exception 'Expected eight SECURITY DEFINER profile-lock helper callers; found %', v_policy_count;
     end if;
 
+    -- Internal security hooks and trigger functions must not be exposed as client RPCs.
     -- MFA helpers must live outside the exposed public RPC schema. The
     -- PostgREST hook remains executable by request roles internally, while
     -- the RLS predicate is limited to authenticated/service-role evaluation.
