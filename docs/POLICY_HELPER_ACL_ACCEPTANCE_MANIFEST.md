@@ -111,3 +111,13 @@ Create synthetic stories for public, friends and followers audiences with owner/
 | Conversation membership RLS | `20261202104816_nexo_broadcast_channels.sql` | `nexo_messaging_can_view_conversation_member(uuid,uuid)` | SECURITY DEFINER, empty search_path, authenticated EXECUTE; referenced by the conversation_members SELECT policy. It checks caller membership and then a supplied target user's membership. Exact-name source search found no caller beyond that policy. | Treat as policy-only. Relocate to an unexposed schema and rewrite the policy together after replay; preserve the RLS evaluator's schema/function privileges. Verify direct PostgREST RPC is unavailable. Do not blindly revoke authenticated EXECUTE while the policy references it. |
 
 Add this helper to catalog/ACL assertions and the policy-helper acceptance suite. Synthetic cases must cover direct conversations, groups, channels, active/left memberships, admin visibility and unrelated target IDs. Validate both policy behavior and the absence of a public RPC endpoint.
+
+
+### Member follow-list profile-lock enforcement
+
+| RPC | Definition | Profile-lock enforcement | Finding |
+|---|---|---|---|
+| `nexo_get_member_friends(uuid,integer,integer)` | `20261202084009_nexo_member_friend_list_view.sql` | Explicitly patched by `20261204070906_nexo_profile_lock_privacy_enforcement.sql` | Expected lock gate present in replacement source. |
+| `nexo_get_member_follow_list(uuid,text,integer,integer)` | `20261202085012_nexo_member_follow_list_view.sql` | No equivalent patch found in the inspected enforcement migration or exact-name repository search. | Potential profile-lock bypass for follower/following lists; runtime behavior not yet tested. |
+
+**Required isolated cases:** locked target with public/friends/custom list visibility; both followers and following; eligible/ineligible friendship; either-direction block; inactive target; field redaction for listed users; verify both RPCs have consistent lock behavior. Keep this gap visible until a forward-only fix passes full replay and two-account PostgreSQL/PostgREST acceptance.
