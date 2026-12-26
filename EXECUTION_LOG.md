@@ -4904,3 +4904,12 @@ Reviewed the Supabase directory tree, backend migration plan, native-stack runne
 - Follow-up PostgreSQL catalog query confirmed the `cron`/`net` schemas, `cron.job`, `cron.schedule`, `cron.unschedule`, `net.http_request_queue`, and `net.http_post`. Expanded catalog preflight now reports **27/29 available**. The two remaining absences are `pgrst.db_pre_request` in the current session and the authenticator role-level configuration.
 - No cron job was scheduled and no HTTP request was dispatched. No NEXO feature migration, full replay, Auth API, PostgREST request, Storage API, or Realtime delivery test was run.
 - This is a disposable-only platform prerequisite step. Production NEXO remains untouched; no APK build/release or branch creation occurred. Milestone remains OPEN.
+
+
+## 26 December 2026 — pg_net schema placement correction and advisor recheck
+
+- Supabase's post-DDL issue scan initially reported one warning: `pg_net` extension registration in `public`. Catalog inspection showed `pg_net` is non-relocatable and both `net.http_request_queue` and `net._http_response` contained zero rows.
+- Consulted current Supabase pg_net guidance and used the documented safe sequence only in the disposable project: create `extensions` schema, drop the empty `pg_net` extension, remove its now-empty `net` schema, and recreate `pg_net` with `SCHEMA extensions`. This avoids unsupported `ALTER EXTENSION SET SCHEMA` on a non-relocatable extension.
+- Verified `pg_net` 0.20.4 is registered in `extensions` and its API is available in `net`; `pg_cron` 1.6.4 and `supabase_vault` 0.3.2 remain installed.
+- Re-ran the Supabase issue scan: zero findings; security, performance and health checks are complete. Re-ran the targeted catalog check: the only remaining missing prerequisite is the authenticator role-level `pgrst.db_pre_request` setting.
+- No cron jobs were scheduled and no outbound HTTP requests were sent. No NEXO application migration or production resource was touched.
