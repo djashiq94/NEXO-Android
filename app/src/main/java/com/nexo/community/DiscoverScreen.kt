@@ -600,7 +600,25 @@ fun DiscoverScreen(
             shape = RoundedCornerShape(NexoRadii.medium)
         )
 
-        Spacer(modifier = Modifier.height(10.dp))
+        if (searchText.isNotBlank()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                NexoTextButton(
+                    onClick = {
+                        searchText = ""
+                        hasSearched = false
+                        hasSearchedChannels = false
+                        searchError = null
+                        channelSearchError = null
+                        errorMessage = null
+                    }
+                ) {
+                    Text("Clear search")
+                }
+            }
+        }
 
         NexoPrimaryButton(
             text = if (searchCategory == "people") "Search People" else "Search Channels",
