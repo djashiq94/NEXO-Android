@@ -65,3 +65,11 @@
 - Exact-name source search found no other caller. This creates a potential direct PostgREST membership-probing endpoint because the helper is in exposed `public`; the RLS policy itself still needs the predicate, so a blind revoke is unsafe.
 - Recorded a migration-gated remediation direction: relocate the helper to an unexposed schema, rewrite the policy in the same forward migration, preserve the role/schema privileges needed for RLS, and verify the public RPC is unavailable.
 - **Verification:** GitHub source inspection and exact-name search only. No Python/SQL test, disposable PostgreSQL replay, PostgREST request or two-account runtime test was executed. No ACL/migration/production resource changed. Milestone remains OPEN.
+
+
+### 26 December 2026 — Member follow-list profile-lock gap
+
+- Compared `nexo_get_member_friends` with `nexo_get_member_follow_list` and traced both Android RPC callers. The profile-lock enforcement migration patches the friends-list RPC to call `nexo_profile_lock_blocks_view`, but no corresponding patch was found for the follow-list RPC.
+- Recorded a potential inconsistency: follower/following lists may remain readable for a locked target when the independent friend-list visibility setting permits access. This is source evidence only, not a demonstrated live disclosure.
+- Recommended a forward-only replacement after baseline reconciliation, preserving RPC signature, audience logic, reciprocal blocks and field redaction; added isolated acceptance requirements for both list directions.
+- **Verification:** source inspection and exact-name repository search only. No Python suite, SQL runtime, PostgREST or two-account acceptance executed. No production changes.
