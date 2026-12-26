@@ -2738,3 +2738,11 @@ The repository does not contain the original base schema artifact: `supabase/` c
 - The Supabase issue scan caught the initial `pg_net` registration in `public`. Verified its request and response queues were empty, then recreated it with `SCHEMA extensions` in the disposable project.
 - Confirmed `pg_net` remains callable through the `net` schema, and the latest Supabase issue scan reports zero findings with security, performance and health checks complete.
 - The only remaining catalog gap is the authenticator `pgrst.db_pre_request` role setting. No cron jobs or outbound HTTP requests were run; production remains untouched.
+
+
+## 26 December 2026 — MFA pre-request platform migration probe
+
+- Applied the exact tracked MFA/AAL migration to the disposable Supabase project. It successfully created the MFA functions, installed the restrictive Storage-object policy, and configured `authenticator` with `pgrst.db_pre_request=public.nexo_mfa_pre_request`.
+- Catalog availability is now 28/29; the remaining false result is the administrative SQL session's own current-setting value, while the authenticator role-level configuration is present.
+- The post-migration Supabase issue scan reports three warnings about direct RPC execution grants on the two SECURITY DEFINER MFA functions. Recorded for security/API exposure review; source migration unchanged.
+- This proves DDL/catalog compatibility only, not an actual signed-JWT PostgREST request, MFA enrollment, Storage API operation or full migration replay.
