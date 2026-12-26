@@ -166,6 +166,39 @@ class PolicyHelperAclSourceTests(unittest.TestCase):
             source,
         )
 
+    def test_member_follow_list_profile_lock_gap_remains_explicit(self):
+        follow_source = compact(
+            migration("20261202085012_nexo_member_follow_list_view.sql")
+        )
+        match = re.search(
+            r"create or replace function public\\.nexo_get_member_follow_list\\(.*?\\$function\\$;",
+            follow_source,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(match)
+        follow_definition = match.group(0)
+        self.assertIn("security definer", follow_definition)
+        self.assertIn("p_target_user_id", follow_definition)
+        # Known source-level gap: keep visible until a forward-only correction
+        # is replayed and accepted with synthetic locked/unlocked accounts.
+        self.assertNotIn("nexo_profile_lock_blocks_view", follow_definition)
+
+        lock_migration = compact(
+            migration("20261204070906_nexo_profile_lock_privacy_enforcement.sql")
+        )
+        self.assertIn(
+            "public.nexo_profile_lock_blocks_view(p_target_user_id, v_viewer_id)",
+            lock_migration,
+        )
+        self.assertIn(
+            "public.nexo_get_member_friends(uuid,integer,integer)",
+            lock_migration,
+        )
+        self.assertNotIn(
+            "public.nexo_get_member_follow_list(uuid,text,integer,integer)",
+            lock_migration,
+        )
+
     def test_legacy_feed_rpc_visibility_gap_is_explicit_and_remediation_gated(self):
         source = compact(
             migration("20261201120000_posts_foundation.sql")
