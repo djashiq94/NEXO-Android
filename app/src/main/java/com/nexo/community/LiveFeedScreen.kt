@@ -2400,6 +2400,20 @@ fun LivePostCard(
                         maxLines = 4,
                         enabled = !submittingComment && !loadingCommentMedia
                     )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        Text(
+                            "${commentDraft.length}/2000",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (commentDraft.length >= 1900) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                    }
                 }
             },
             confirmButton = {
