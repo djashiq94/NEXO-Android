@@ -12,6 +12,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -38,7 +40,7 @@ class NexoStoryCreateUiTest {
             }
         }
 
-        composeRule.onNodeWithText("Share a moment…").performTextInput("A test Story")
+        composeRule.onNode(hasSetTextAction()).performTextInput("A test Story")
         composeRule.onNodeWithText("Share story").performClick()
         composeRule.waitForIdle()
 
@@ -81,7 +83,7 @@ class NexoStoryCreateUiTest {
                 LiveRegionMode.Polite
             )
         )
-        composeRule.onNodeWithText("Share a moment…").assertIsDisplayed()
+        composeRule.onNodeWithText("A test Story").assertIsDisplayed()
         composeRule.onNodeWithText("Share story").assertIsEnabled()
 
         composeRule.onNodeWithText("Share story").performClick()
@@ -110,7 +112,7 @@ class NexoStoryCreateUiTest {
             }
         }
 
-        composeRule.onNodeWithText("Share a moment…").performTextInput("A short update")
+        composeRule.onNode(hasSetTextAction()).performTextInput("A short update")
         composeRule.onNodeWithText("Share story").performClick()
         composeRule.waitForIdle()
 
