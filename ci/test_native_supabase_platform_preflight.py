@@ -33,6 +33,7 @@ class NativeSupabasePlatformPreflightTests(unittest.TestCase):
             "relation: auth.users",
             "function: auth.uid()",
             "function: auth.jwt()",
+            "function: auth.role()",
             "relation: auth.mfa_factors",
             "relation: auth.sessions",
         ):
@@ -45,12 +46,19 @@ class NativeSupabasePlatformPreflightTests(unittest.TestCase):
             "relation: storage.buckets",
             "function: storage.foldername(text)",
             "schema: realtime",
+            "schema: cron",
+            "relation: cron.job",
+            "function: cron.schedule",
+            "schema: net",
+            "function: net.http_post",
             "publication: supabase_realtime",
             "schema: vault",
             "relation: vault.decrypted_secrets",
             "extension: pg_net",
+            "extension: pg_cron",
             "extension: supabase_vault",
             "PostgREST pre-request setting",
+            "authenticator role pgrst.db_pre_request config",
         ):
             with self.subTest(probe=probe):
                 self.assertIn(probe, self.source)
