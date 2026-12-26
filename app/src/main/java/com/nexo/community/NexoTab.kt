@@ -15,6 +15,7 @@ internal enum class NexoTab(val label: String) {
     Messages("Messages"),
     Groups("Communities"),
     Channels("Channels"),
+    Marketplace("Marketplace"),
     Notifications("Alerts"),
     Profile("Profile"),
     Settings("Settings")
@@ -34,6 +35,7 @@ internal val NexoDrawerSecondaryDestinations = listOf(
     NexoTab.Discover,
     NexoTab.Friends,
     NexoTab.Channels,
+    NexoTab.Marketplace,
     NexoTab.Notifications,
     NexoTab.Settings
 )
