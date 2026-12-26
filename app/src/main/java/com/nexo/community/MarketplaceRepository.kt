@@ -61,6 +61,23 @@ object MarketplaceRepository {
         return paths.map { NexoSupabase.client.storage.from("nexo-marketplace-media").createSignedUrl(it, expiresIn = 30.minutes) }
     }
 
+    suspend fun deleteListingImage(listingId: String, storagePath: String) {
+        val userId = requireUserId()
+        require(storagePath.startsWith("$userId/$listingId/")) { "You can only remove your own listing photos." }
+        NexoSupabase.client.storage.from("nexo-marketplace-media").delete(storagePath)
+        NexoSupabase.client.from("marketplace_listing_images").delete { filter { eq("listing_id", listingId); eq("storage_path", storagePath) } }
+    }
+
+    suspend fun reorderListingImages(listingId: String, orderedPaths: List<String>) {
+        val userId = requireUserId()
+        orderedPaths.forEachIndexed { index, path ->
+            require(path.startsWith("$userId/$listingId/")) { "Invalid listing photo." }
+            NexoSupabase.client.from("marketplace_listing_images").update(buildJsonObject { put("sort_order", index) }) {
+                filter { eq("listing_id", listingId); eq("storage_path", path) }
+            }
+        }
+    }
+
     suspend fun uploadListingImages(listingId: String, imageBytes: List<ByteArray>) {
         val userId = requireUserId()
         require(imageBytes.size <= 5) { "You can add up to 5 photos." }
