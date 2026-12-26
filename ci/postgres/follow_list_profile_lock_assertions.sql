@@ -43,12 +43,20 @@ BEGIN
 
  -- Independent audience restrictions still apply when the target is not locked.
  UPDATE public.profile_privacy SET profile_locked=false,friend_list_visibility='friends' WHERE user_id=b;
- SELECT count(*) INTO n FROM public.nexo_get_member_follow_list(b,'followers');
- IF n<>0 THEN RAISE EXCEPTION 'friends-only list unexpectedly allowed non-friend'; END IF;
+ BEGIN
+  PERFORM * FROM public.nexo_get_member_follow_list(b,'followers');
+  RAISE EXCEPTION 'friends-only list unexpectedly allowed non-friend';
+ EXCEPTION WHEN raise_exception THEN
+  IF SQLERRM<>'Member follow list is unavailable.' THEN RAISE; END IF;
+ END;
  INSERT INTO public.friendships VALUES(a,b);
  UPDATE public.profile_privacy SET friend_list_visibility='custom' WHERE user_id=b;
- SELECT count(*) INTO n FROM public.nexo_get_member_follow_list(b,'followers');
- IF n<>0 THEN RAISE EXCEPTION 'custom list unexpectedly allowed non-member'; END IF;
+ BEGIN
+  PERFORM * FROM public.nexo_get_member_follow_list(b,'followers');
+  RAISE EXCEPTION 'custom list unexpectedly allowed non-member';
+ EXCEPTION WHEN raise_exception THEN
+  IF SQLERRM<>'Member follow list is unavailable.' THEN RAISE; END IF;
+ END;
  INSERT INTO public.friend_list_custom_audience VALUES(b,a);
  SELECT count(*) INTO n FROM public.nexo_get_member_follow_list(b,'followers');
  IF n<>2 THEN RAISE EXCEPTION 'custom audience member should see both active followers, got %',n; END IF;
