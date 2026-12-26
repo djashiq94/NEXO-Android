@@ -141,5 +141,26 @@ class PolicyHelperAclSourceTests(unittest.TestCase):
         self.assertIn("public.nexo_profile_albums_can_view_album(a.id)", replacement)
 
 
+    def test_legacy_feed_rpc_visibility_gap_is_explicit_and_remediation_gated(self):
+        source = compact(
+            migration("20261201120000_posts_foundation.sql")
+        )
+        match = re.search(
+            r"create or replace function public\\.nexo_posts_get_feed\\(.*?\\$\\$;",
+            source,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(match)
+        definition = match.group(0)
+        self.assertIn("security definer", definition)
+        self.assertIn("grant execute on function public.nexo_posts_get_feed(integer,integer) to authenticated;", source)
+        # This is a known source-level gap, deliberately asserted until the
+        # unmatched foundation migration is reconciled and a forward fix is tested.
+        self.assertNotIn("nexo_posts_can_view_post", definition)
+        self.assertNotIn("user_blocks", definition)
+        self.assertIn("profile lock", (ROOT / "docs" / "LEGACY_POST_FEED_RPC_REMEDIATION.md").read_text(encoding="utf-8").lower())
+        self.assertIn("do not replay", (ROOT / "docs" / "LEGACY_POST_FEED_RPC_REMEDIATION.md").read_text(encoding="utf-8").lower())
+
+
 if __name__ == "__main__":
     unittest.main()
