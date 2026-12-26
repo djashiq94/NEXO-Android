@@ -57,3 +57,11 @@
 - Executed the focused friend/group push and legacy-feed privacy SQL fixtures, source-derived helper functions, candidate migrations and assertion blocks against the existing isolated Supabase PostgreSQL 17.12 engine in separate namespace-isolated transactions with explicit rollback.
 - Friend/group: all 12 assertion groups completed without exception. Legacy-feed: all 8 assertion groups completed without exception. Post-run catalog checks found no residual test schemas and confirmed the pre-existing user-table count remained 46.
 - This is actual focused PostgreSQL SQL runtime evidence, not execution of the original Python/psql loopback runners or full Supabase platform integration. See [Disposable PostgreSQL execution evidence](docs/DISPOSABLE_POSTGRESQL_EXECUTION_20261226.md). The Python source guard, full migration replay and Auth/JWT/PostgREST/Storage/Realtime gates remain open.
+
+
+### 26 December 2026 — Conversation-member policy helper exposure review
+
+- Traced `nexo_messaging_can_view_conversation_member(uuid,uuid)` from its SECURITY DEFINER definition and authenticated grant to the `conversation_members` SELECT RLS policy. The helper accepts a caller-selected target user and returns membership visibility after confirming the caller belongs to the conversation.
+- Exact-name source search found no other caller. This creates a potential direct PostgREST membership-probing endpoint because the helper is in exposed `public`; the RLS policy itself still needs the predicate, so a blind revoke is unsafe.
+- Recorded a migration-gated remediation direction: relocate the helper to an unexposed schema, rewrite the policy in the same forward migration, preserve the role/schema privileges needed for RLS, and verify the public RPC is unavailable.
+- **Verification:** GitHub source inspection and exact-name search only. No Python/SQL test, disposable PostgreSQL replay, PostgREST request or two-account runtime test was executed. No ACL/migration/production resource changed. Milestone remains OPEN.
