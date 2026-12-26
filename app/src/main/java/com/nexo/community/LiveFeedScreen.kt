@@ -668,7 +668,7 @@ fun LiveFeedScreen(
             Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     NexoHeadingText(
-                        "Your feed",
+                        "Home",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f)
@@ -678,9 +678,9 @@ fun LiveFeedScreen(
                 }
                 val feedTabs = listOf(
                     "all" to "For you",
-                    "latest" to "Latest",
                     "friends" to "Friends",
                     "following" to "Following",
+                    "latest" to "Latest",
                     "favorites" to "Favorites"
                 )
                 ScrollableTabRow(
