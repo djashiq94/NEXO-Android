@@ -102,3 +102,12 @@ Create synthetic stories for public, friends and followers audiences with owner/
 - Full replay remains blocked by authoritative base-schema and posts-foundation provenance gaps.
 
 **Gate status:** no runtime acceptance case above is complete. The milestone remains OPEN.
+
+
+### Conversation-member policy helper
+
+| Family | Migration | Helper | Finding | Safe direction |
+|---|---|---|---|---|
+| Conversation membership RLS | `20261202104816_nexo_broadcast_channels.sql` | `nexo_messaging_can_view_conversation_member(uuid,uuid)` | SECURITY DEFINER, empty search_path, authenticated EXECUTE; referenced by the conversation_members SELECT policy. It checks caller membership and then a supplied target user's membership. Exact-name source search found no caller beyond that policy. | Treat as policy-only. Relocate to an unexposed schema and rewrite the policy together after replay; preserve the RLS evaluator's schema/function privileges. Verify direct PostgREST RPC is unavailable. Do not blindly revoke authenticated EXECUTE while the policy references it. |
+
+Add this helper to catalog/ACL assertions and the policy-helper acceptance suite. Synthetic cases must cover direct conversations, groups, channels, active/left memberships, admin visibility and unrelated target IDs. Validate both policy behavior and the absence of a public RPC endpoint.
