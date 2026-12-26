@@ -4951,3 +4951,14 @@ Reviewed the Supabase directory tree, backend migration plan, native-stack runne
   - Friend/group PostgreSQL integration: `51896178902`
 - Both job records show `runner_id=0`, an empty runner name and `steps=[]`. No Python tests, psql runner, fixture, or PostgreSQL service ran.
 - The successful disposable Supabase migration/catalog/ACL checks are independent database evidence; they do not substitute for the blocked focused CI suites or signed-JWT PostgREST verification.
+
+
+## 26 December 2026 — Actual Data API probe and quota restriction
+
+- Rechecked the disposable project `bltdihxanlahiqbzquvc`: database status `ACTIVE_HEALTHY`, PostgreSQL 17.12.0.012. Read-only catalog query reconfirmed the authenticator role setting `pgrst.db_pre_request=private.nexo_mfa_pre_request` and the expected private function grants.
+- Used installed `pg_net` 0.20.4 to submit real outbound GET requests from the disposable database. The PostgREST root endpoint returned 401 (`Invalid API key`, endpoint hint says service-role key only); this was not used as hook evidence.
+- A GET to `/rest/v1/profiles?select=id&limit=0` with the disposable anon JWT returned HTTP 402 from the platform gateway: service restricted due to `exceed_storage_size_quota`. The request therefore did not produce a usable PostgREST response, and the private-schema pre-request hook remains unverified.
+- Read-only aggregate of `storage.objects` showed 0 objects and 0 bytes represented by object metadata. This does not establish why the platform quota flag is set. No object deletion, quota adjustment, spend-cap change, plan upgrade, or production operation was attempted.
+- Read-only PostgREST log inspection showed config reload/schema-cache events but no attributable request log for the probe. No signed user JWT, synthetic Auth user, or MFA factor was used.
+- **Next blocker/action:** owner/platform resolution of the disposable project's quota restriction is required before repeating the anon Data API request and testing synthetic AAL1/AAL2 behavior. Do not bypass the platform restriction with service-role credentials or another provider. No Appwrite resources were created.
+- Production NEXO untouched. No APK build/release. Isolated Database Validation and Migration Readiness remains OPEN.
