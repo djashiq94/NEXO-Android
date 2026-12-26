@@ -43,3 +43,10 @@
 - Added `ci/test_policy_helper_acl_source.py` to detect the known story internal-revoke/later-grant regression, profile-lock source/invariant mismatch, and comment-media/profile-album helper-to-policy source linkage.
 - Wired the source regression test into the isolated database validation workflow. This is a source-level guard, not a PostgreSQL runtime test or proof of deployed ACLs.
 - The manifest explicitly keeps remediation gated on authoritative migration baseline reconciliation and disposable replay. No corrective migration or production change was made; milestone remains OPEN.
+
+
+### 26 December 2026 — Legacy-feed RPC acceptance guard
+
+- Added [Legacy-feed RPC isolated acceptance plan](docs/LEGACY_FEED_RPC_ACCEPTANCE.md) for the authenticated SECURITY DEFINER legacy offset-feed endpoint.
+- Extended the policy-helper source regression suite to make the tracked foundation's missing shared-visibility/block checks explicit and keep remediation gated on migration-history reconciliation and disposable replay.
+- This guard documents a known source-level gap; it is not a runtime test or evidence of the deployed function body. No migration, ACL, production database or live data was changed. Milestone remains OPEN.
