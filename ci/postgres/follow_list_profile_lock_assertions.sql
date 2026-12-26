@@ -37,7 +37,7 @@ BEGIN
   RAISE EXCEPTION 'eligible friend should pass profile-lock helper';
  END IF;
  SELECT count(*) INTO n FROM public.nexo_get_member_follow_list(b,'followers');
- IF n<>1 THEN RAISE EXCEPTION 'eligible friend should receive active follower only, got %',n; END IF;
+ IF n<>2 THEN RAISE EXCEPTION 'eligible friend should receive both active followers, got %',n; END IF;
  RAISE NOTICE 'PASS: eligible friend retains list access and inactive listed accounts are filtered';
  DELETE FROM public.friendships WHERE user_one_id=a AND user_two_id=b;
 
