@@ -188,9 +188,8 @@ jobs:
       - name: Run Android JVM unit tests
         run: ./gradlew testDebugUnitTest --stacktrace --console=plain
 
-      # Follow android-emulator-runner's documented Linux KVM setup.
-      - name: Build universal debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace --console=plain -PnexoVersionCode=6 -PnexoVersionName=0.2.4
+      - name: Compile Android instrumentation tests
+        run: ./gradlew :app:compileDebugAndroidTestKotlin --stacktrace --console=plain
 
       - name: Validate Android XML files
         run: |
