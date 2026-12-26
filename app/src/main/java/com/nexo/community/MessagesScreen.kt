@@ -111,6 +111,7 @@ fun MessagesScreen(
     var requestActionMessage by remember { mutableStateOf<String?>(null) }
     var requestActionIsError by remember { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    var inboxFilter by rememberSaveable { mutableStateOf("all") }
     var showArchived by rememberSaveable { mutableStateOf(false) }
     var showCallHistory by remember { mutableStateOf(false) }
     var callHistoryLoading by remember { mutableStateOf(false) }
@@ -363,6 +364,12 @@ fun MessagesScreen(
     }
 
     val filteredConversations = filterNexoConversations(conversations, searchQuery)
+        .let { rows ->
+            when (inboxFilter) {
+                "unread" -> rows.filter { it.unreadCount > 0 }
+                else -> rows
+            }
+        }
 
     Column(
         modifier = Modifier
@@ -384,7 +391,7 @@ fun MessagesScreen(
                 )
                 Text(
                     if (showArchived) "Conversations archived only for you"
-                    else "Your direct messages, groups and broadcast channels",
+                    else "Direct messages, groups and broadcast channels",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -408,13 +415,18 @@ fun MessagesScreen(
             horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
         ) {
             FilterChip(
-                selected = !showArchived,
-                onClick = { if (showArchived) showArchived = false },
-                label = { Text("Inbox") }
+                selected = !showArchived && inboxFilter == "all",
+                onClick = { showArchived = false; inboxFilter = "all" },
+                label = { Text("All") }
+            )
+            FilterChip(
+                selected = !showArchived && inboxFilter == "unread",
+                onClick = { showArchived = false; inboxFilter = "unread" },
+                label = { Text("Unread") }
             )
             FilterChip(
                 selected = showArchived,
-                onClick = { if (!showArchived) showArchived = true },
+                onClick = { showArchived = true },
                 label = { Text("Archived") }
             )
         }
@@ -428,7 +440,7 @@ fun MessagesScreen(
                 .testTag("messages-search"),
             singleLine = true,
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            placeholder = { Text("Search loaded conversations or recent messages") },
+            placeholder = { Text("Search conversations") },
             supportingText = {
                 Text(
                     if (hasMore) {
