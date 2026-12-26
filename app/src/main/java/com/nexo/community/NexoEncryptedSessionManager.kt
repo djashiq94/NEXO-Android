@@ -87,7 +87,7 @@ internal class NexoEncryptedSessionManager(
     )
     private val storageKey = "session_$accountSlotId"
     private val keyAlias = "com.nexo.community.auth.${accountSlotId.replace("-", "")}"
-    private val legacySessionKey = "sb-ruerfdxpbywfyqtgzopi-supabase-co-session"
+    private val legacySessionKey = "nexo-legacy-supabase-session"
     private val json = Json {
         encodeDefaults = true
         ignoreUnknownKeys = true
