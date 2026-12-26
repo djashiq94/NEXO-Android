@@ -171,15 +171,6 @@ workflows:
             exit 1
           fi
 
-          LEGACY_STATUS="$(curl --silent --show-error --location --output "$LEGACY_FILE" --write-out '%{http_code}' "$LEGACY_URL?nocache=$(date +%s)")"
-          if [[ "$LEGACY_STATUS" == "200" ]]; then
-            VALUE="$(python3 -c 'import json,sys; print(int(json.load(open(sys.argv[1])).get("version_code",0)))' "$LEGACY_FILE")"
-            if (( VALUE > LATEST_VERSION_CODE )); then LATEST_VERSION_CODE="$VALUE"; fi
-          elif [[ "$LEGACY_STATUS" != "404" ]]; then
-            echo "Legacy manifest lookup failed with HTTP $LEGACY_STATUS."
-            exit 1
-          fi
-
           VERSION_DAY="$(date -u +%Y%m%d)"
           BUILD_SEQUENCE="${BUILD_NUMBER:-1}"
           VERSION_CODE="$(python3 - "$VERSION_DAY" "$BUILD_SEQUENCE" "$LATEST_VERSION_CODE" <<'PY'
