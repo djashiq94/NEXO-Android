@@ -26,7 +26,7 @@ permissions:
   actions: read
 
 jobs:
-  build:
+  android-validation:
     if: github.event_name != 'schedule'
     # Use GitHub's standard hosted Linux runner label. The emulator is configured
     # for TCG software CPU emulation below because hosted Linux runners lack KVM.
