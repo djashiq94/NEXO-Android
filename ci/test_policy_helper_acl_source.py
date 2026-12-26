@@ -171,7 +171,7 @@ class PolicyHelperAclSourceTests(unittest.TestCase):
             migration("20261202085012_nexo_member_follow_list_view.sql")
         )
         match = re.search(
-            r"create or replace function public\\.nexo_get_member_follow_list\\(.*?\\$function\\$;",
+            r"create or replace function public\.nexo_get_member_follow_list\(.*?\$function\$;",
             follow_source,
             re.DOTALL,
         )
