@@ -131,3 +131,25 @@ Runtime acceptance assertions:
 - no client-facing endpoint exposes the helper's arbitrary viewer parameter through another wrapper.
 
 The source-level security invariant exists, but neither it nor the eight caller paths were executed in PostgreSQL during this review. Keep this item classified as **source-confirmed, runtime-unverified, remediation gated by migration reconciliation**.
+
+
+## Storage-policy helper exposure and caller graph (26 December 2026)
+
+Source review of `20261205120435_20261205152000_nexo_post_comment_media.sql` identified three SECURITY DEFINER predicates in the exposed `public` schema:
+
+- `nexo_comments_can_upload_media(text)` checks the caller's Auth identity, the three-segment storage path (caller UUID / post UUID / comment UUID), comment authorship/status, active post state, allowed reply depth and shared post visibility.
+- `nexo_comments_can_view_media(text)` checks whether the supplied path belongs to an active comment attachment whose post passes `nexo_posts_can_view_post()`. It does not independently reject a null Auth identity; its effective identity boundary is inherited from the post-visibility helper.
+- `nexo_comments_can_delete_media(text)` permits deletion for a registered attachment's comment author or post author; otherwise it permits only a caller-owned, unregistered object under the caller's expected path structure.
+
+The same migration grants EXECUTE on all three functions to `authenticated`. Repository-wide exact-name code search found their only source references are the three Storage RLS policies (INSERT, SELECT and DELETE) in that migration; no other migration, RPC or application caller was found. They therefore appear to be Storage-policy implementation helpers rather than intended client RPCs. Because they are in `public` and authenticated-callable, they are eligible for direct PostgREST RPC exposure where the public schema is exposed. The boolean path predicates may provide a narrow path/authorization oracle; this is a hardening candidate, not evidence of exploitation or demonstrated data disclosure.
+
+**Remediation direction (not applied):** after migration provenance is reconciled and isolated replay is available, consider moving these policy-only helpers to the existing unexposed `private` schema and updating the three Storage policy expressions. Preserve the required `USAGE` and `EXECUTE` permissions for the Storage policy evaluation role; do not simply revoke authenticated EXECUTE while the policies still reference the public functions. Verify the actual API schema-exposure configuration before treating schema relocation as sufficient.
+
+Runtime acceptance assertions:
+- the three Storage policies reference the final private helper signatures and preserve their INSERT/SELECT/DELETE scopes;
+- authenticated Storage upload/read/delete requests still pass and fail for the intended synthetic owner, comment author, post author, visible viewer, blocked viewer, and unrelated viewer cases;
+- registered comment media cannot be deleted by an unrelated caller, and unregistered cleanup remains limited to the uploading owner;
+- the helper signatures are not exposed as public PostgREST RPC endpoints, while policy evaluation retains required role/schema privileges;
+- all three functions retain SECURITY DEFINER, an empty search_path, and the intended caller-identity/path checks.
+
+**Evidence boundary:** migration source inspection and exact-name repository search only. No SQL, PostgreSQL, Storage API or PostgREST runtime test was executed. The milestone remains OPEN.
