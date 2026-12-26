@@ -1,3 +1,13 @@
+## 26 December 2026 — Execution-environment recovery attempt
+
+- Rechecked the isolated PostgreSQL GitHub Actions run after the platform preflight changes. The workflow job again completed as failure with `steps=null` and `logs_url=null`; GitHub exposes no step output or runner allocation details through the returned job record. A single retry was requested; it also completed without steps/logs. This is not evidence that the PostgreSQL service or test suites ran.
+- Rechecked the assistant execution host: `psql`, `postgres`, `initdb`, `pg_ctl`, Docker/Podman/nerdctl, and Python PostgreSQL drivers are absent; apt has no PostgreSQL package candidate; DNS lookup for GitHub/container registries returns no address. No local installation or container pull is possible from this host.
+- Read-only Supabase account inventory found one organization named `NEXO`, one active project (`NEXO`, ref `ruerfdxpbywfyqtgzopi`, PostgreSQL 17.12), and zero development branches. That sole project is the production project and was not queried for schema/catalog data or modified.
+- No separate disposable Supabase project exists in the connected organization. Creating one requires the user to select the organization and the Supabase cost quote to be checked; no project/branch was created and no cost was incurred.
+- **Current blocker:** neither GitHub Actions nor this execution host currently provides a runnable disposable PostgreSQL service. The new platform preflight therefore has no runtime output. Auth, Storage, Realtime, Vault, pg_net and PostgREST replacement requirements remain unclassified at runtime; source markers are not sufficient to choose synthetic shims.
+- **Next authorized path:** obtain explicit confirmation to provision a separate disposable project in the `NEXO` organization only if the quoted cost is $0; if the quote is nonzero, stop and present it for explicit approval. Alternatively, restore GitHub Actions runner availability or provide a user-controlled disposable PostgreSQL environment. Never use the production project as a substitute.
+- Milestone remains OPEN. No production SQL, migration, data, storage, auth configuration, branch, APK or release was changed.
+
 ## 26 December 2026 — Read-only Supabase platform preflight
 
 - Added `ci/postgres/native_supabase_platform_preflight.sql`, a catalog-only diagnostic for the disposable native PostgreSQL stack. It reports the presence/absence of Auth roles, `auth.users`, `auth.uid()`, `auth.jwt()`, MFA/session relations, Storage relations/helper, Realtime schema/publication, Vault objects, pg_net/Vault extensions, and the PostgREST pre-request setting.
