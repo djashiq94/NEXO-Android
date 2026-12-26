@@ -23,12 +23,12 @@ BEGIN
         'public.nexo_get_member_follow_list(uuid,text,integer,integer)'::pg_catalog.regprocedure
     );
 
-    IF pg_catalog.position(v_new IN v_definition) > 0 THEN
+    IF pg_catalog.strpos(v_definition, v_new) > 0 THEN
         RAISE NOTICE 'Member follow-list profile-lock gate is already present.';
         RETURN;
     END IF;
 
-    IF pg_catalog.position(v_old IN v_definition) = 0 THEN
+    IF pg_catalog.strpos(v_definition, v_old) = 0 THEN
         RAISE EXCEPTION 'Could not locate expected active-target guard in nexo_get_member_follow_list';
     END IF;
 
