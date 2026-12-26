@@ -3,7 +3,7 @@ name: NEXO Motorola Edge 50 APK
 on:
   push:
     branches:
-      - build/motorola-edge-50-apk
+      - main
     paths:
       - 'app/**'
       - 'gradle/**'
