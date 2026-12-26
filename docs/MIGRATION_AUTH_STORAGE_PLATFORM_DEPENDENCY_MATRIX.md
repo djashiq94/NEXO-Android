@@ -182,7 +182,7 @@ No production database, live data, production secrets, APK build, or release was
 
 ## Effective platform prerequisite overlay — 26 December 2026
 
-This overlay resolves the direct-token inventory into migration-level prerequisites where the source call graph has been traced. It distinguishes direct source references, inherited dependencies through functions/policies/triggers, and service behavior that SQL fixtures cannot prove. The direct-source tables above remain the lexical index for the 112 ledger-mapped files; this section adds the four tracked-only candidates and the transitive platform edges established by the semantic review.
+This overlay resolves the direct-token inventory into migration-level prerequisites where the source call graph has been traced. It distinguishes direct source references, inherited dependencies through functions/policies/triggers, and service behavior that SQL fixtures cannot prove. The direct-source tables above cover the 112 ledger-mapped files plus the forward-only MFA hardening source (113 direct-source rows); this section adds the four tracked-only candidates and the transitive platform edges established by the semantic review.
 
 ### Source inventory reconciliation
 
