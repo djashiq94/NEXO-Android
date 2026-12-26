@@ -61,6 +61,7 @@ fun MarketplaceScreen() {
     var publishing by remember { mutableStateOf(false) }
     var selectedPhotoUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var imageUrls by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
+    var sellerProfiles by remember { mutableStateOf<Map<String, NexoOtherMemberProfile>>(emptyMap()) }
 
     val categories = remember { listOf("For you", "Vehicles", "Electronics", "Home", "Fashion", "Jobs", "Free") }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -73,6 +74,7 @@ fun MarketplaceScreen() {
             listings = MarketplaceRepository.loadListings(searchQuery, selectedCategory)
             savedIds = MarketplaceRepository.loadSavedListingIds()
             imageUrls = listings.associate { listing -> listing.id to runCatching { MarketplaceRepository.loadListingImages(listing.id) }.getOrDefault(emptyList()) }
+            sellerProfiles = listings.mapNotNull { listing -> runCatching { ProfileRepository.loadOtherMemberProfile(listing.sellerUserId) }.getOrNull()?.let { listing.sellerUserId to it } }.toMap()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (e: Exception) {
@@ -166,7 +168,7 @@ fun MarketplaceScreen() {
                                     Text(place, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
-                            Text("Seller · " + listing.sellerUserId.take(8), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Seller · " + (sellerProfiles[listing.sellerUserId]?.let { profile -> listOfNotNull(profile.firstName, profile.lastName).joinToString(" ").ifBlank { profile.username ?: "NEXO member" } } ?: "NEXO member"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             listing.description?.takeIf { it.isNotBlank() }?.let { Text(it, maxLines = 3, style = MaterialTheme.typography.bodyMedium) }
                         }
                     }
