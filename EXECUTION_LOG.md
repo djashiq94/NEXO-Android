@@ -4923,3 +4923,11 @@ Reviewed the Supabase directory tree, backend migration plan, native-stack runne
 - Post-migration Supabase issue scan returned three warning findings for the source migration's direct EXECUTE grants: anon/authenticated can call `public.nexo_mfa_pre_request()`; authenticated can call `public.nexo_mfa_access_allowed()`. Recorded as an API/security exposure review item. No source grants were changed in this validation pass.
 - **Verification limit:** DDL/catalog compatibility passed. No signed JWT or REST request was sent, so PostgREST hook invocation, MFA AAL enforcement and session behavior remain unverified. No Storage upload, Realtime delivery, full migration replay, or Tier B focused PostgreSQL suite ran.
 - Production project untouched; no live user data, no APK build/release, no branch creation. Milestone remains OPEN.
+
+
+## 26 December 2026 — Focused PostgreSQL workflow recheck
+
+- The two isolated database workflow runs triggered by the preflight source changes, `51895387132` and `51895390787`, both failed before runner allocation. Both job records report `runner_id=0`, empty runner name and `steps=[]`.
+- No Python source guard, shell runner, PostgreSQL service, fixture, or acceptance assertion executed in either run. These results confirm the GitHub-hosted runner allocation blocker persists; they are not test failures.
+- The Supabase disposable project is not a safe substitute for Tier B focused fixtures: the fixtures intentionally create synthetic `auth.uid()` and HTTP capture objects, while a genuine Supabase project owns the Auth, Vault and net schemas. The Python runners also explicitly reject non-loopback database URLs. Do not bypass those safety boundaries.
+- Tier B friend/group and legacy-feed PostgreSQL acceptance remain unexecuted. Tier C catalog and the isolated MFA DDL probe have actual PostgreSQL evidence, but no Auth/PostgREST request or Storage/Realtime service flow was tested.
