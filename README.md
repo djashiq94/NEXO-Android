@@ -14,3 +14,10 @@
 - Identified a migration-replacement dependency: the later push-block-guard migration gates push enqueue on a successful inbox-writer result, correcting the earlier friend-accept/reaction/comment definitions.
 - Traced the member_notifications audit trigger to the metadata-only diagnostic audit function. The semantic review records dynamic trigger installation timing and runtime assertions still required.
 - Source review only; no PostgreSQL or platform runtime test was executed. Milestone remains OPEN.
+
+
+### 26 December 2026 — Profile-lock helper privilege dependency
+
+- Added a source-traced security dependency finding for `nexo_profile_lock_blocks_view(uuid,uuid)`: its authenticated EXECUTE grant exposes a caller-selected viewer UUID parameter, while eight postgres-owned SECURITY DEFINER functions depend on it internally.
+- The existing SQL invariant records the intended narrow ACL (deny direct authenticated/anon EXECUTE; retain service_role and all eight owner-context callers). No corrective migration was added because migration provenance/replay remains unresolved.
+- Treat as source-confirmed, runtime-unverified, and remediation-gated. Do not change production ACLs until isolated replay and two-account validation are available.
