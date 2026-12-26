@@ -128,3 +128,11 @@
 - Consolidated the source-confirmed minimum dependencies for `profiles`, `friendships`, `user_follows`, `profile_privacy`, friend requests, and the Auth/Storage/PostgREST platform contracts. The earliest tracked migrations assume these objects already exist; the native runner excludes Auth/Storage/REST.
 - Explicitly distinguished production DDL (not present as an authoritative artifact) from the synthetic legacy-feed/friend-group fixtures and the Appwrite target profile slice. None can be promoted into a production-equivalent baseline.
 - Added [Pre-history base schema and Supabase platform provenance matrix](docs/BASE_SCHEMA_PROVENANCE_MATRIX.md). Full replay remains blocked pending an approved sanitized schema-only artifact, matching ledger snapshot and a compatible disposable platform stack. No production access/export or changes, quota changes, APK build or release occurred; milestone remains OPEN.
+
+
+### 26 December 2026 — Migration-by-migration platform prerequisite classification
+
+- Expanded docs/MIGRATION_AUTH_STORAGE_PLATFORM_DEPENDENCY_MATRIX.md from the 112 mapped migration lexical inventory to a 117-source inventory: 112 ledger-mapped files, four tracked-only candidates and the forward-only MFA hardening source.
+- Added migration-specific effective prerequisites for Auth/JWT/MFA/session, Storage, PostgREST, Realtime, Vault, Cron and pg_net, including inherited dependencies through notification enqueue, story visibility and Storage policy helpers.
+- Explicitly separated focused PostgreSQL assertions from genuine platform API/service acceptance. The matrix does not claim a full transitive call graph or runtime compatibility; unresolved edges remain unverified.
+- The isolated PostgreSQL 17.12 focused runs remain bounded evidence only. Auth/PostgREST is still blocked by the isolated Data API HTTP 402 quota response; Storage API, Realtime delivery and scheduled Vault/pg_net worker execution remain untested. Full replay remains blocked by missing authoritative pre-history DDL and posts-foundation provenance. No production, billing/quota, APK or release action occurred; milestone remains OPEN.
