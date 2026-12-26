@@ -81,3 +81,10 @@
 - Eligible friendship preserved access and a reciprocal block denied it. The transaction rolled back; post-run catalog checks found no residual fixture schema and no application tables or data in the isolated project's public schema.
 - Evidence and limitations are recorded in [Semantic Auth, Storage and Platform Dependency Review](docs/SEMANTIC_PLATFORM_DEPENDENCY_REVIEW.md) and [Policy-helper ACL and Isolated Acceptance Manifest](docs/POLICY_HELPER_ACL_ACCEPTANCE_MANIFEST.md). This is isolated function-logic evidence, not a full migration replay, PostgREST test or proof of production deployed behavior.
 - Do not apply a production fix until migration baseline reconciliation and full disposable replay are complete. Milestone remains OPEN.
+
+
+### 26 December 2026 — Follow-list regression fixture draft
+
+- Added draft disposable PostgreSQL fixture/assertion files under `ci/postgres/follow_list_profile_lock_*`. They are intended to cover locked-target access, both list directions, audience gates, blocks, inactive targets and field redaction.
+- The broader draft did not yet pass its first isolated execution; its expected-public-list case unexpectedly received `Member follow list is unavailable`. It is intentionally not wired into CI until corrected and rerun successfully. See [the policy-helper acceptance manifest](docs/POLICY_HELPER_ACL_ACCEPTANCE_MANIFEST.md).
+- The earlier narrow PostgreSQL reproduction remains documented independently. No production changes were made; milestone remains OPEN.
