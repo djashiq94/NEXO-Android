@@ -2767,3 +2767,8 @@ The repository does not contain the original base schema artifact: `supabase/` c
 ## 26 December 2026 — CI remains blocked after MFA hardening
 
 The new migration triggered both PostgreSQL workflows, but runs [51896178889](https://github.com/djashiq94/NEXO-Android/actions/runs/51896178889) and [51896178902](https://github.com/djashiq94/NEXO-Android/actions/runs/51896178902) failed before runner allocation (`runner_id=0`, `steps=[]`). No test steps executed.
+
+
+### 26 December 2026 — Disposable PostgREST verification blocker
+
+The disposable database's MFA catalog/ACL hardening remains verified, but an actual anon Data API GET is currently blocked by Supabase's HTTP 402 `exceed_storage_size_quota` service restriction. A read-only aggregate query found zero `storage.objects` rows/metadata bytes but does not explain the platform quota flag. No quota, billing, spend-cap, storage, or production settings were changed. Resolve the disposable project's platform restriction before repeating the PostgREST pre-request hook and synthetic AAL1/AAL2 tests. See `docs/DISPOSABLE_SUPABASE_PLATFORM_PREFLIGHT_20261226.md` and `EXECUTION_LOG.md`. Milestone remains OPEN.
