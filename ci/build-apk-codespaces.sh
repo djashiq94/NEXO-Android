@@ -101,7 +101,7 @@ unzip -o NEXO-Android-Icon-Resources.zip -d .
 BUILD_SHA="$(git rev-parse HEAD)"
 VERSION_DAY="$(date -u +%Y%m%d)"
 APPWRITE_MANIFEST_URL="https://sgp.cloud.appwrite.io/v1/tablesdb/nexo_main/tables/nexo_releases/rows/latest"
-LEGACY_MANIFEST_URL="https://ruerfdxpbywfyqtgzopi.supabase.co/storage/v1/object/public/nexo-app-updates/latest.json"
+LEGACY_MANIFEST_URL=""
 LATEST_VERSION_CODE=0
 APPWRITE_MANIFEST_FILE="$(mktemp)"
 LEGACY_MANIFEST_FILE="$(mktemp)"
