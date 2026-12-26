@@ -204,3 +204,18 @@ The push triggered `NEXO Isolated Database Validation` run **51908791738** on co
 - **Verification:** read-only catalog/source inspection only. No migration, DDL, extension install, bucket creation, function deployment, secret write, data export/import, production query/write, Android endpoint change, APK build, release or test run occurred. Original production project remained untouched.
 - **Blockers:** authoritative pre-history DDL for social/profile foundation remains missing; posts-foundation deployment provenance remains unresolved; Auth provider/JWT settings, Storage service settings, Realtime service delivery, Edge Function secrets and network integrations are not exposed by the available connector and remain unverified. Destination is not ready for replay or cutover.
 - **Next target:** recover the approved sanitized pre-history schema-only artifact and matching migration-history evidence; reconcile all held/forward-only sources and produce a deterministic ordered replay manifest before applying anything to the destination.
+
+
+## 26 December 2026 — Destination recheck and APK transfer exclusion
+
+- Rechecked original production project metadata and the distinct destination project. The destination remains ACTIVE_HEALTHY (PostgreSQL 17.12.0.012, Tokyo); the original project remains ACTIVE_HEALTHY.
+- Destination public schema inventory returned no NEXO application tables; destination project migration ledger is empty; no Edge Functions are deployed. The destination extension inventory shows plpgsql, pgcrypto, uuid-ossp, pg_stat_statements and supabase_vault installed; pg_cron and pg_net are available but not installed. No destination configuration was changed.
+- Read-only source public-schema inventory returned the existing NEXO application table names and row-count metadata. No source row contents were exported or changed.
+- GitHub Actions artifact inventory returned zero artifacts; GitHub Releases returned an empty list. This does not establish source Storage bucket contents.
+- Inspected ci/cleanup_old_update_apks.py and ci/cleanup_old_update_apks_s3.py. Both target the original production project, assume 316 APK objects and hard-code four exact keeper filenames. Neither script was executed. Their inventory is not accepted as current without a fresh Storage listing.
+- Recorded the APK migration rule: copy no historical APK archive; allow at most the four newest release-manifest-verified eligible APK files into the destination. Verify version, ABI, checksum and signing identity; if fewer than four are eligible, copy fewer. Do not delete source APKs as part of migration.
+- Updated docs/SUPABASE_CROSS_ACCOUNT_MIGRATION_INVENTORY.md and README.md with the retention boundary.
+- **Verification:** read-only Supabase metadata/catalog checks and GitHub repository/artifact/release inspection. No APK was built, copied or deleted. No production data was exported or modified; no destination writes, migration replay, secret change, quota/billing change, Android endpoint switch, release or branch creation occurred.
+- **Blockers:** authoritative pre-history DDL for social/profile foundations remains missing; posts-foundation deployment provenance remains unresolved; destination Auth/Storage/Realtime service configuration and function secrets remain unverified.
+- **Milestone:** Cross-account Supabase migration readiness remains OPEN; destination is not ready for replay or cutover.
+- **Next target:** recover an approved sanitized schema-only baseline and matching migration-history evidence, then generate a deterministic ordered replay manifest. Keep the original production backend untouched and exclude historical APK archives.
