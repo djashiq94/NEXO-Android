@@ -73,3 +73,31 @@ This is a source correction only. The SQL invariant suite has **not** been execu
 - The disposable Data API remains blocked by the previously observed HTTP 402 exceed_storage_size_quota; hosted PostgreSQL runner allocation remains unavailable.
 - No production database, live data, production secret, billing/quota setting, APK or release was touched.
 - The active Isolated Database Validation and Migration Readiness milestone remains OPEN.
+
+
+## Notification producer and audit-trigger graph (26 December 2026)
+
+Source inspection of the notification migrations adds these producer-to-writer edges:
+
+- Friend-request insert trigger → recipient notification preference → nexo_notifications_record().
+- Friend-request acceptance trigger → sender preference → nexo_notifications_record() → nexo_push_enqueue_to_active_devices() when the writer returns a notification ID. The subsequent push-block-guard migration explicitly changes the earlier implementation so a suppressed inbox event cannot still enqueue a push; final-state analysis must use the replacement function.
+- Group invitation insert trigger → invited-user group preference + conversation title → nexo_notifications_record(). This migration version writes the inbox row; later candidate migrations must be reviewed separately before claiming push coverage.
+- Message insert trigger → conversation type + active conversation members + per-user preferences + conversation mute settings + member mute state + direct-message restriction state → nexo_notifications_record(). This producer does not itself call push enqueue in the inspected definition.
+- Post reaction/comment triggers → active, non-deleted post author + recipient preference → nexo_notifications_record() → push enqueue only when the central writer returns an ID.
+- Follow insert trigger → following-user preference → central writer → push enqueue.
+- Missed-call status transition trigger → unjoined invited participants + calls preference → central writer → push enqueue.
+- Mention triggers on posts/comments → username lookup + post visibility/friendship/follower checks + block checks + mention preference → central writer → push enqueue.
+- Story-view insert trigger → story owner/expiry + story-view preference + reciprocal block check → central writer. The story-view table's intended write path is the story-mark-viewed RPC, which first checks the shared story audience helper.
+- Daily birthday cron → active profiles + member_private DOB + profile_privacy DOB visibility + friendship + recipient preference → central writer → push enqueue. Its date boundary is explicitly Asia/Dhaka; scheduler execution and timezone behavior need isolated runtime assertions.
+- System announcement RPC → admin predicate (nexo_platform_admins + active profile) → announcement row → active recipients/preferences → central writer → push enqueue.
+
+The shared nexo_notifications_record() is a second-line gate: it rejects missing/invalid recipient data, self-events, inactive recipients, inactive actors, and either-direction blocks before inserting/upserting the unread grouped notification. Push callers that test its returned ID inherit that suppression. The first friend-acceptance implementation did not gate push on this return value; the later push-block-guard migration fixes that ordering. This is a concrete migration-replacement dependency, not merely a token match.
+
+The notification audit trigger added to public.member_notifications calls nexo_capture_diagnostic_audit(). That SECURITY DEFINER trigger function calls auth.uid(), records only actor/table/operation/changed-column names/transaction ID, and deliberately omits unauthenticated service/background writes. Its dynamic installation loop attaches the audit trigger to public tables existing at that migration point; later-created tables are not automatically covered unless a later migration adds a trigger explicitly. The separate member_notifications trigger is an explicit later attachment.
+
+Runtime test implications:
+- Verify both the final replacement trigger function and actual trigger bindings after the entire migration sequence; testing the earlier definition alone would miss the push-suppression fix.
+- Exercise notification writer suppression (inactive actor/recipient, self-event, reciprocal block), preference off, mute/restriction, grouped inbox upsert, and push enqueue as separate assertions.
+- Verify cron job registration separately from execution, and use synthetic DOB/privacy/friendship rows only.
+- Validate audit attribution and changed-column metadata with synthetic rows; assert that values and sensitive row payloads are not persisted.
+- None of these producer chains has been runtime-executed in this review.
