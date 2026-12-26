@@ -346,6 +346,7 @@ fun ProfileScreen(
                         "reels" to "Reels",
                         "albums" to "Albums",
                         "friends" to "Friends",
+                        "featured" to "Featured",
                         "about" to "About"
                     )
                     ScrollableTabRow(
@@ -382,6 +383,10 @@ fun ProfileScreen(
                             isOwnProfile = true
                         )
                         "albums" -> NexoProfileAlbumsScreen(
+                            memberUserId = member.id,
+                            isOwnProfile = true
+                        )
+                        "featured" -> NexoProfileFeaturedSection(
                             memberUserId = member.id,
                             isOwnProfile = true
                         )
