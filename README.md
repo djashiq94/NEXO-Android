@@ -2746,3 +2746,11 @@ The repository does not contain the original base schema artifact: `supabase/` c
 - Catalog availability is now 28/29; the remaining false result is the administrative SQL session's own current-setting value, while the authenticator role-level configuration is present.
 - The post-migration Supabase issue scan reports three warnings about direct RPC execution grants on the two SECURITY DEFINER MFA functions. Recorded for security/API exposure review; source migration unchanged.
 - This proves DDL/catalog compatibility only, not an actual signed-JWT PostgREST request, MFA enrollment, Storage API operation or full migration replay.
+
+
+## 26 December 2026 — Focused PostgreSQL workflow recheck
+
+- The two isolated database workflow runs triggered by the preflight source changes, `51895387132` and `51895390787`, both failed before runner allocation. Both job records report `runner_id=0`, empty runner name and `steps=[]`.
+- No Python source guard, shell runner, PostgreSQL service, fixture, or acceptance assertion executed in either run. These results confirm the GitHub-hosted runner allocation blocker persists; they are not test failures.
+- The Supabase disposable project is not a safe substitute for Tier B focused fixtures: the fixtures intentionally create synthetic `auth.uid()` and HTTP capture objects, while a genuine Supabase project owns the Auth, Vault and net schemas. The Python runners also explicitly reject non-loopback database URLs. Do not bypass those safety boundaries.
+- Tier B friend/group and legacy-feed PostgreSQL acceptance remain unexecuted. Tier C catalog and the isolated MFA DDL probe have actual PostgreSQL evidence, but no Auth/PostgREST request or Storage/Realtime service flow was tested.
