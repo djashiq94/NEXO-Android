@@ -104,3 +104,12 @@ Source migration groupings:
 - Re-ran the targeted catalog check: pg_cron, pg_net, `cron.job`, `cron.schedule`, and `net.http_post` are present; the authenticator `pgrst.db_pre_request` role setting remains absent.
 - Re-ran Supabase project issues after the correction: **zero findings**; security, performance and health checks each report complete.
 - No cron jobs or HTTP requests were started. The operation changed only the disposable project's extension registration. Production NEXO remains untouched.
+
+
+## 26 December 2026 — MFA/PostgREST migration-specific platform probe
+
+- Applied the exact tracked migration `20261204064129_nexo_mfa_totp_and_aal_enforcement.sql` to the disposable project under the isolated test migration name `isolated_mfa_pre_request_platform_probe`. Supabase reported success.
+- Read-only catalog verification confirmed `authenticator` now has `pgrst.db_pre_request=public.nexo_mfa_pre_request`; the restrictive `storage.objects` policy `nexo_require_aal2_for_enrolled_users` exists for `authenticated`; both NEXO MFA functions exist as SECURITY DEFINER functions with empty search_path.
+- The platform pre-request role-setting probe is now present. The current-session `current_setting('pgrst.db_pre_request')` probe remains absent because the catalog query runs as the administrative database session, not as the PostgREST authenticator role. Overall: **28/29 probes available**, with that session-scoped probe not applicable to the administrative connection.
+- A post-migration Supabase issue scan returned three warning findings: direct RPC execution of `public.nexo_mfa_pre_request()` by anon/authenticated and `public.nexo_mfa_access_allowed()` by authenticated. These are produced by the tracked migration's grants. They require a security/API exposure review; this validation did not modify the source migration or revoke grants because the hook and RLS policy depend on the intended execution context.
+- **Boundary:** successful DDL/catalog compatibility only. No signed Auth JWT was sent through PostgREST, no MFA factor was enrolled, no request-hook execution or session enforcement was tested end-to-end, and no Storage upload or Realtime delivery was attempted. This isolated migration probe is not full ordered replay.
