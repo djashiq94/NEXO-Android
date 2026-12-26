@@ -1448,6 +1448,10 @@ private fun NexoApp(
                                     )
                                 }
 
+                                NexoTab.Marketplace -> {
+                                    MarketplaceScreen()
+                                }
+
                                 NexoTab.Channels -> {
 
 
