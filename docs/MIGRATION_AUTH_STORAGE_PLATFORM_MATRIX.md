@@ -3,7 +3,7 @@
 **Prepared:** 26 December 2026  
 **Branch:** `main`  
 **Scope:** all 115 tracked SQL migration files in the current repository tree. The live-ledger reconciliation remains 112 mapped identities plus three held tracked-only candidates.  
-**Evidence level:** read-only source search and focused source inspection. This matrix is not a SQL parse, migration replay, runtime catalog inventory, or deployment assertion.
+**Evidence level:** complete tracked-source inventory and focused source inspection, supplemented by a read-only catalog preflight on the disposable Supabase project documented below. This matrix is not a SQL parse, migration replay, end-to-end platform test, or deployment assertion.
 
 ## How to read this matrix
 
@@ -170,7 +170,7 @@
 |---|---|---|---|
 | A — Source/static | Migration filename/order inventory; direct dependency tags; ACL/policy/function source contracts; fixture isolation guards; loopback URL validation; no-ledger-write and cleanup source guards. | Repository + Python | Source inspection only for this expanded matrix; do not count as PostgreSQL acceptance. |
 | B — Focused synthetic PostgreSQL | Friend/group push candidate; legacy-feed privacy candidate; their narrow assertions and offline capture behavior. | Disposable PostgreSQL 17; current fixture and runner | Existing workflow is configured; latest attempts failed before runner allocation. No current-head execution evidence. |
-| C — Supabase platform integration | Auth user lifecycle, verified JWT claims, role mapping, MFA factors/AAL, session revocation, PostgREST pre-request hook, Storage buckets/objects/policies/path helpers, Realtime publication/auth, Vault and pg_net service semantics. | Disposable Supabase-compatible stack with Auth, REST/PostgREST, Storage, Realtime and required extensions/services enabled; synthetic accounts and empty secrets only | Not validated by either focused fixture; runtime unavailable. |
+| C — Supabase platform integration | Auth user lifecycle, verified JWT claims, role mapping, MFA factors/AAL, session revocation, PostgREST pre-request hook, Storage buckets/objects/policies/path helpers, Realtime publication/auth, Vault and pg_net service semantics. | Disposable Supabase-compatible stack with Auth, REST/PostgREST, Storage, Realtime and required extensions/services enabled; synthetic accounts and empty secrets only | Disposable project created; 20/29 catalog probes present. Auth/PostgREST request flows, Storage API, Realtime delivery, cron, pg_net and full service semantics remain untested. |
 | D — Full migration replay | Authoritative pre-history baseline + all 112 ledger-mapped migrations in exact order + separately scoped forward candidates + catalog/data invariants and rollback/recovery. | Disposable full Supabase-compatible environment and authoritative schema baseline | Blocked: authoritative base DDL/provenance remains missing; no full replay bootstrap may be fabricated. |
 
 ## Execution order and gates
@@ -184,7 +184,7 @@
 
 This document was compiled from the complete 115-file GitHub migration tree and targeted repository code-search results, plus inspection of both focused SQL fixtures, their Python runners, the native isolated runner, the isolated workflow, and the MFA/session migrations. Search-hit tags are evidence of direct references; they are not a SQL AST dependency analysis and cannot prove that untagged files have no transitive platform dependencies.
 
-No PostgreSQL service was available in this session. No SQL parser, migration replay, runtime catalog query, Python integration suite, teardown test, Auth/Storage/Realtime service test, production DB access, or production export was executed. Keep the milestone OPEN.
+A disposable Supabase PostgreSQL 17.12.0.012 catalog query was executed successfully (29 probes: 20 present, 9 absent). No SQL parser, migration replay, Python integration suite, teardown test, Auth/PostgREST request flow, Storage API test, Realtime delivery test, cron/pg_net execution, production DB access, or production export was executed. Keep the milestone OPEN.
 
 
 ### Additional source-search results
