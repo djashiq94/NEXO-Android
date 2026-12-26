@@ -278,6 +278,14 @@ jobs:
 
           exit "$BUILD_STATUS"
 
+      - name: Upload universal APK artifact
+        if: ${{ steps.build.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexo-universal-debug-apk-${{ github.run_number }}
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
 
 
   cleanup:
