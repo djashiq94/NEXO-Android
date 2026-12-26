@@ -149,10 +149,8 @@ workflows:
         script: |
           set -euo pipefail
           APPWRITE_URL="$NEXO_APPWRITE_ENDPOINT/tablesdb/nexo_main/tables/nexo_releases/rows/latest"
-          LEGACY_URL="https://ruerfdxpbywfyqtgzopi.supabase.co/storage/v1/object/public/nexo-app-updates/latest.json"
           APPWRITE_FILE="$(mktemp)"
-          LEGACY_FILE="$(mktemp)"
-          trap 'rm -f "$APPWRITE_FILE" "$LEGACY_FILE"' EXIT
+          trap 'rm -f "$APPWRITE_FILE"' EXIT
           LATEST_VERSION_CODE=0
 
           APPWRITE_STATUS="$(curl --silent --show-error --location --output "$APPWRITE_FILE" --write-out '%{http_code}' "$APPWRITE_URL?nocache=$(date +%s)")"
