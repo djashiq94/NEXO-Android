@@ -2714,3 +2714,13 @@ The repository does not contain the original base schema artifact: `supabase/` c
 - Classified the two existing focused PostgreSQL fixtures precisely: friend/group push validates a narrow synthetic trigger/inbox/queue path with inert Vault and local HTTP capture; legacy-feed privacy validates a synthetic claim-backed `auth.uid()` and simplified audience/block/profile-lock rules. Neither validates Auth service lifecycle, Storage service behavior, Realtime, PostgREST MFA hooks or full migration replay.
 - Established four validation tiers: source/static, focused synthetic PostgreSQL, Supabase platform integration, and full migration replay. The last two require a genuine disposable Supabase-compatible environment; full replay additionally requires an authoritative pre-history schema baseline.
 - Source inventory only. No PostgreSQL or platform runtime was available; milestone remains OPEN.
+
+
+## 26 December 2026 — Disposable Supabase platform preflight
+
+- Provisioned a separate, disposable Supabase project `NEXO-Isolated-DB-Validation` in Mumbai after the project quote returned **$0/month**. It reached `ACTIVE_HEALTHY` on PostgreSQL 17.12.0.012. Production NEXO was not queried or modified.
+- Executed a read-only expanded catalog preflight against the disposable database: **29 probes, 20 present, 9 absent**. Auth roles/schema/users/MFA/session relations and Auth helper functions are present; Storage schema/objects/buckets/path helper are present; Realtime schema/publication and Vault schema/relation/extension are present.
+- The fresh project lacks `pg_cron`/`cron`, `pg_net`/`net`, and the authenticator `pgrst.db_pre_request` role setting. These are explicit migration replay prerequisites, not reasons to fabricate Auth or Storage tables. See [Disposable Supabase Platform Preflight](docs/DISPOSABLE_SUPABASE_PLATFORM_PREFLIGHT_20261226.md) and the updated [migration dependency matrix](docs/MIGRATION_AUTH_STORAGE_PLATFORM_MATRIX.md).
+- The existing friend/group HTTP-capture fixture remains suitable only for offline queue assertions; it does not prove pg_net delivery. The Auth, Storage and Realtime catalog objects should be used as platform-owned objects, with synthetic test identities/buckets/objects and end-to-end service checks added separately.
+- **Verification:** actual read-only PostgreSQL catalog query executed on the disposable project. No Python suite, migration replay, Auth/PostgREST request, Storage API, Realtime delivery, cron, pg_net, rollback or teardown suite has run. The milestone remains OPEN; the missing authoritative pre-history schema baseline still blocks full ordered replay.
+- Production database untouched; no APK build/release; only `main` used.
