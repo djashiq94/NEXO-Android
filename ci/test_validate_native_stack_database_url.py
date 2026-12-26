@@ -56,7 +56,7 @@ class NativeStackDatabaseUrlTests(unittest.TestCase):
         values = (
             VALID + "?sslmode=require",
             VALID + "#production",
-            VALID + "?application_name=ruerfdxpbywfyqtgzopi",
+            VALID + "?application_name=jkulhszqwgfuyqnqhnes",
         )
         for value in values:
             with self.subTest(value=value), self.assertRaises(SystemExit):
