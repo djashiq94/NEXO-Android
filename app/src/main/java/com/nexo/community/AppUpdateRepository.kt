@@ -56,11 +56,6 @@ object AppUpdateRepository {
         APPWRITE_ENDPOINT + "/tablesdb/nexo_main/tables/nexo_releases/rows/latest"
     private const val APPWRITE_APK_URL_PREFIX =
         APPWRITE_ENDPOINT + "/storage/buckets/nexo_assets/files/"
-    // Temporary read-only fallback for installed builds that still publish on Supabase.
-    private const val LEGACY_SUPABASE_BUCKET_BASE =
-        "https://ruerfdxpbywfyqtgzopi.supabase.co/storage/v1/object/public/nexo-app-updates/"
-    private const val LEGACY_SUPABASE_APK_PREFIX = LEGACY_SUPABASE_BUCKET_BASE + "releases/"
-    private const val LEGACY_SUPABASE_MANIFEST_URL = LEGACY_SUPABASE_BUCKET_BASE + "latest.json"
     private const val MAX_APK_SIZE_BYTES = 100L * 1024L * 1024L
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -286,40 +281,12 @@ object AppUpdateRepository {
 
         // Keep the old public manifest readable during the rollout. That lets
         // already-installed builds bridge to the first Appwrite-hosted release.
-        try {
-            val connection = (URL(
-                LEGACY_SUPABASE_MANIFEST_URL + "?nocache=" + System.currentTimeMillis()
-            ).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = 15_000
-                readTimeout = 20_000
-                setRequestProperty("Cache-Control", "no-cache")
-                setRequestProperty("Accept", "application/json")
-            }
-            return try {
-                val status = connection.responseCode
-                check(status == HttpURLConnection.HTTP_OK) {
-                    "Legacy update service returned HTTP $status."
-                }
-                connection.inputStream.bufferedReader(Charsets.UTF_8).use {
-                    json.decodeFromString<NexoAppUpdateManifest>(it.readText())
-                }
-            } finally {
-                connection.disconnect()
-            }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (legacyError: Exception) {
-            appwriteFailure?.let(legacyError::addSuppressed)
-            throw legacyError
-        }
     }
 
     private fun isAppwriteApkUrl(url: String): Boolean =
         url.startsWith(APPWRITE_APK_URL_PREFIX)
 
     private fun isTrustedApkUrl(url: String): Boolean {
-        if (url.startsWith(LEGACY_SUPABASE_APK_PREFIX)) return true
         if (!isAppwriteApkUrl(url)) return false
         val fileAndAction = url.removePrefix(APPWRITE_APK_URL_PREFIX)
         return fileAndAction.matches(
