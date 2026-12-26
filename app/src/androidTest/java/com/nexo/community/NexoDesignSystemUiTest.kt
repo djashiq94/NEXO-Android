@@ -19,6 +19,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
@@ -731,22 +732,19 @@ class NexoDesignSystemUiTest {
 
     @Test
     fun sharedSurfaceCardRendersContentInLightAndDarkThemes() {
+        val darkMode = mutableStateOf(false)
         composeRule.setContent {
-            NexoTheme(darkMode = false) {
+            NexoTheme(darkMode = darkMode.value) {
                 NexoSurfaceCard {
-                    androidx.compose.material3.Text("Light NEXO surface")
+                    androidx.compose.material3.Text(
+                        if (darkMode.value) "Dark NEXO surface" else "Light NEXO surface"
+                    )
                 }
             }
         }
         composeRule.onNodeWithText("Light NEXO surface").assertIsDisplayed()
-
-        composeRule.setContent {
-            NexoTheme(darkMode = true) {
-                NexoSurfaceCard {
-                    androidx.compose.material3.Text("Dark NEXO surface")
-                }
-            }
-        }
+        darkMode.value = true
+        composeRule.waitForIdle()
         composeRule.onNodeWithText("Dark NEXO surface").assertIsDisplayed()
     }
 
@@ -1208,9 +1206,10 @@ class NexoDesignSystemUiTest {
     @Test
     fun bodyTextRespondsToSystemFontScaling() {
         var defaultHeight = 0
+        val fontScale = mutableStateOf(1f)
         composeRule.setContent {
             NexoTheme(darkMode = false) {
-                CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
+                CompositionLocalProvider(LocalDensity provides Density(1f, fontScale.value)) {
                     androidx.compose.material3.Text(
                         "Accessible scalable text",
                         style = MaterialTheme.typography.bodyMedium,
@@ -1223,17 +1222,7 @@ class NexoDesignSystemUiTest {
         defaultHeight = composeRule.onNodeWithTag("font-scale-sample")
             .fetchSemanticsNode().size.height
 
-        composeRule.setContent {
-            NexoTheme(darkMode = false) {
-                CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) {
-                    androidx.compose.material3.Text(
-                        "Accessible scalable text",
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.testTag("font-scale-sample")
-                    )
-                }
-            }
-        }
+        fontScale.value = 2f
         composeRule.waitForIdle()
         val enlargedHeight = composeRule.onNodeWithTag("font-scale-sample")
             .fetchSemanticsNode().size.height
@@ -1244,14 +1233,17 @@ class NexoDesignSystemUiTest {
 
     @Test
     fun adaptiveTwoPaneUsesBookHingeBoundaryAndKeepsFlatLayoutStacked() {
+        val foldLayoutInfo = mutableStateOf(
+            NexoFoldLayoutInfo(
+                posture = NexoFoldPosture.BOOK,
+                isSeparating = true,
+                hingeWidth = 24.dp
+            )
+        )
         composeRule.setContent {
             NexoTheme(darkMode = false) {
                 CompositionLocalProvider(
-                    LocalNexoFoldLayoutInfo provides NexoFoldLayoutInfo(
-                        posture = NexoFoldPosture.BOOK,
-                        isSeparating = true,
-                        hingeWidth = 24.dp
-                    )
+                    LocalNexoFoldLayoutInfo provides foldLayoutInfo.value
                 ) {
                     Box(Modifier.requiredWidth(560.dp)) {
                         NexoAdaptiveTwoPane(
@@ -1268,19 +1260,10 @@ class NexoDesignSystemUiTest {
         val bookSecondary = composeRule.onNodeWithTag("book-secondary").fetchSemanticsNode().boundsInRoot
         assertTrue("At the 560dp book breakpoint, the secondary pane should be to the right", bookSecondary.left > bookPrimary.left)
 
-        composeRule.setContent {
-            NexoTheme(darkMode = false) {
-                CompositionLocalProvider(LocalNexoFoldLayoutInfo provides NexoFoldLayoutInfo()) {
-                    Box(Modifier.requiredWidth(560.dp)) {
-                        NexoAdaptiveTwoPane(
-                            modifier = Modifier.requiredWidth(560.dp),
-                            primary = { Box(Modifier.size(20.dp).testTag("flat-primary")) },
-                            secondary = { Box(Modifier.size(20.dp).testTag("flat-secondary")) }
-                        )
-                    }
-                }
-            }
-        }
+        foldLayoutInfo.value = NexoFoldLayoutInfo()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("flat-primary").assertIsDisplayed()
+        composeRule.onNodeWithTag("flat-secondary").assertIsDisplayed()
         composeRule.waitForIdle()
         val flatPrimary = composeRule.onNodeWithTag("flat-primary").fetchSemanticsNode().boundsInRoot
         val flatSecondary = composeRule.onNodeWithTag("flat-secondary").fetchSemanticsNode().boundsInRoot
