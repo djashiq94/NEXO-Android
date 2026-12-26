@@ -170,6 +170,7 @@ fun LiveFeedScreen(
     var feedRequestToken by remember { mutableIntStateOf(0) }
     var posting by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var composerExpanded by rememberSaveable { mutableStateOf(false) }
     var selectedMediaUris by remember { mutableStateOf(emptyList<Uri>()) }
     var friends by remember { mutableStateOf(emptyList<NexoFriendListMember>()) }
     var friendsLoading by remember { mutableStateOf(true) }
@@ -428,7 +429,21 @@ fun LiveFeedScreen(
         item {
             NexoSurfaceCard {
                 Column(Modifier.padding(NexoSpacing.md)) {
-                    Text("Create post", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Create post", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.weight(1f))
+                        if (composerExpanded) {
+                            NexoTextButton(onClick = {
+                                composerExpanded = false
+                                draft = ""
+                                backgroundStyle = null
+                                selectedMediaUris = emptyList()
+                            }) { Text("Clear") }
+                        }
+                    }
                     Spacer(Modifier.height(NexoSpacing.xs))
                     NexoOutlinedTextField(
                         value = draft,
@@ -438,8 +453,9 @@ fun LiveFeedScreen(
                         },
                         modifier = Modifier.fillMaxWidth(),
                         placeholder = { Text("What's on your mind?") },
-                        minLines = 1,
-                        maxLines = 4,
+                        minLines = if (composerExpanded) 3 else 1,
+                        maxLines = if (composerExpanded) 6 else 2,
+                        onFocusChanged = { if (it.isFocused) composerExpanded = true },
                         shape = MaterialTheme.shapes.medium
                     )
                     if (selectedMediaUris.isEmpty() && draft.length <= 280) {
