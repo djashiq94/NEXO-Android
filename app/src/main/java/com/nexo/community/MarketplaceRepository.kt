@@ -8,6 +8,11 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 @Serializable
+data class NexoMarketplaceSavedItem(
+    @SerialName("listing_id") val listingId: String
+)
+
+@Serializable
 data class NexoMarketplaceListing(
     val id: String,
     @SerialName("seller_user_id") val sellerUserId: String,
