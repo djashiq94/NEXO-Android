@@ -199,3 +199,18 @@ The policy needs the predicate to evaluate other rows, so a blind authenticated 
 **Isolated acceptance:** confirm the final policy references the private helper; authenticated users can still select only rows allowed by the policy; direct `/rpc/nexo_messaging_can_view_conversation_member` is unavailable through PostgREST; synthetic direct/group/channel membership cases preserve expected participant visibility; unrelated and non-member targets cannot be probed; owner, SECURITY DEFINER, empty search_path, schema USAGE and effective policy-role EXECUTE are verified after full ordered replay.
 
 **Evidence boundary:** source inspection and exact-name GitHub search only. No SQL/Python suite, PostgreSQL runtime, PostgREST request or two-account test was executed. No migration, ACL, production database or live data was changed. The milestone remains OPEN.
+
+
+## Member follow-list profile-lock enforcement gap (26 December 2026)
+
+Source review found a likely privacy enforcement inconsistency between the member friends-list and member follow-list RPCs:
+
+- `nexo_get_member_friends(uuid,integer,integer)` is explicitly patched in `20261204070906_nexo_profile_lock_privacy_enforcement.sql` to call `nexo_profile_lock_blocks_view(p_target_user_id, v_viewer_id)` and reject access when the target profile is locked for the viewer.
+- `nexo_get_member_follow_list(uuid,text,integer,integer)`, defined in `20261202085012_nexo_member_follow_list_view.sql`, checks account status, friend-list visibility, friendship/custom audience, reciprocal blocks and per-listed-member field redaction, but the inspected function body does not call the profile-lock helper.
+- Exact-name repository search found the follow-list RPC used by `FriendsRepository.loadMemberFollowList`; the profile-lock enforcement migration contains a targeted replacement for the friends-list RPC but no equivalent follow-list replacement.
+
+**Potential impact:** a viewer who should be denied access to a locked member's profile may still obtain the target's follower/following list when the separate friend-list visibility setting permits it. This is a source-level authorization gap candidate; no live request or two-account runtime test has demonstrated exposure. The product contract must confirm whether profile lock is intended to cover follow lists (the adjacent friends-list patch strongly suggests it is).
+
+**Remediation direction (not applied):** after migration baseline reconciliation, add a forward-only replacement of `nexo_get_member_follow_list` that applies the same profile-lock gate immediately after validating that the target profile exists and before returning any relationship rows. Preserve its existing public RPC signature, pagination, audience checks, reciprocal-block checks, and field-level redaction. Validate both `followers` and `following` list types for locked/unlocked profiles, accepted/unaccepted friendship, custom audience, reciprocal blocks, inactive accounts and self-access behavior. Do not edit the historical migration or apply a production change.
+
+**Evidence boundary:** migration and Android caller source inspection plus exact-name repository search only. No Python suite, PostgreSQL runtime, PostgREST request or synthetic two-account test was executed. Milestone remains OPEN.
