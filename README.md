@@ -2731,3 +2731,10 @@ The repository does not contain the original base schema artifact: `supabase/` c
 - Confirmed `pg_cron` 1.6.4 and `pg_net` 0.20.4 were available but not installed in the disposable Supabase project; enabled both there using the isolated migration `enable_isolated_pg_cron_and_pg_net`.
 - Verified the `cron` and `net` schemas, scheduler relation/functions, HTTP request queue and `net.http_post` function. Expanded preflight is now **27/29 present**; only the PostgREST pre-request setting and authenticator role-level configuration remain absent.
 - No cron job or outbound HTTP request was started. No production resources were accessed. Auth/PostgREST, Storage, Realtime, cron execution and pg_net delivery acceptance remain open.
+
+
+## 26 December 2026 — pg_net schema hygiene verified
+
+- The Supabase issue scan caught the initial `pg_net` registration in `public`. Verified its request and response queues were empty, then recreated it with `SCHEMA extensions` in the disposable project.
+- Confirmed `pg_net` remains callable through the `net` schema, and the latest Supabase issue scan reports zero findings with security, performance and health checks complete.
+- The only remaining catalog gap is the authenticator `pgrst.db_pre_request` role setting. No cron jobs or outbound HTTP requests were run; production remains untouched.
