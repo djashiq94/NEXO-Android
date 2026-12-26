@@ -93,3 +93,11 @@ The push triggered `NEXO Isolated Database Validation` run **51908791738** on co
 - Isolation: namespace-qualified all fixture objects into temporary test schemas; used a schema-local Auth `uid()` shim for the legacy-feed suite. A post-run catalog query showed zero residual test schemas, unchanged 46 user tables and zero `public` tables. The first failed friend/group attempt left no schema behind; the corrected rerun recreated the same schema and passed.
 - Added `docs/DISPOSABLE_POSTGRESQL_EXECUTION_20261226.md` with reproducibility method, exact source inputs, test coverage and evidence limits.
 - **Evidence boundary:** these are real PostgreSQL 17.12 SQL fixture/assertion executions, but not the original loopback Python/psql runners or full Supabase Auth/JWT/PostgREST/Storage/Realtime integration. The database-free Python source regression suite and full migration replay remain unexecuted. No production DB, live data, quota/billing, APK or release was touched. Milestone remains OPEN.
+
+
+## 26 December 2026 — Conversation-member RLS helper exposure candidate
+
+- Source review identified `nexo_messaging_can_view_conversation_member(uuid,uuid)` in `20261202104816_nexo_broadcast_channels.sql` as an authenticated-callable SECURITY DEFINER helper used only by the `conversation_members` SELECT policy. Its caller-selected target-user argument allows a direct public RPC caller to probe whether a target is an active member of a known conversation, subject to the caller's own active membership and channel-specific restrictions.
+- Recorded the safe remediation boundary in the semantic dependency review and policy-helper acceptance manifest: move the policy-only helper to an unexposed schema and rewrite the policy together after migration replay; preserve RLS execution privileges. No blind grant revoke or migration was applied.
+- **Verification:** GitHub source inspection and exact-name repository search only. The Python source guard and PostgreSQL/PostgREST/two-account acceptance remain unexecuted. No production DB/live data, quota/billing, APK or release changes; milestone remains OPEN.
+- **Next target:** continue the SECURITY DEFINER policy/trigger caller inventory, prioritizing authenticated-callable helpers that accept caller-selected identity or object identifiers.
