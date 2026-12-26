@@ -43,23 +43,15 @@ BEGIN
 
  -- Independent audience restrictions still apply when the target is not locked.
  UPDATE public.profile_privacy SET profile_locked=false,friend_list_visibility='friends' WHERE user_id=b;
- BEGIN
-  PERFORM * FROM public.nexo_get_member_follow_list(b,'followers');
-  RAISE EXCEPTION 'friends-only list unexpectedly allowed non-friend';
- EXCEPTION WHEN raise_exception THEN
-  IF SQLERRM='friends-only list unexpectedly allowed non-friend' THEN RAISE; END IF;
- END;
+ SELECT count(*) INTO n FROM public.nexo_get_member_follow_list(b,'followers');
+ IF n<>0 THEN RAISE EXCEPTION 'friends-only list unexpectedly allowed non-friend'; END IF;
  INSERT INTO public.friendships VALUES(a,b);
  UPDATE public.profile_privacy SET friend_list_visibility='custom' WHERE user_id=b;
- BEGIN
-  PERFORM * FROM public.nexo_get_member_follow_list(b,'followers');
-  RAISE EXCEPTION 'custom list unexpectedly allowed non-member';
- EXCEPTION WHEN raise_exception THEN
-  IF SQLERRM='custom list unexpectedly allowed non-member' THEN RAISE; END IF;
- END;
+ SELECT count(*) INTO n FROM public.nexo_get_member_follow_list(b,'followers');
+ IF n<>0 THEN RAISE EXCEPTION 'custom list unexpectedly allowed non-member'; END IF;
  INSERT INTO public.friend_list_custom_audience VALUES(b,a);
  SELECT count(*) INTO n FROM public.nexo_get_member_follow_list(b,'followers');
- IF n<>1 THEN RAISE EXCEPTION 'custom audience member should see list, got %',n; END IF;
+ IF n<>2 THEN RAISE EXCEPTION 'custom audience member should see both active followers, got %',n; END IF;
  RAISE NOTICE 'PASS: friends and custom audience gates remain effective';
  DELETE FROM public.friendships WHERE user_one_id=a AND user_two_id=b;
  DELETE FROM public.friend_list_custom_audience WHERE owner_user_id=b AND viewer_user_id=a;
