@@ -1,7 +1,8 @@
 ## 26 December 2026 — Auth / Storage / platform dependency inventory
 
 - Added [Migration Auth, Storage and Platform Dependency Matrix](docs/MIGRATION_AUTH_STORAGE_PLATFORM_DEPENDENCY_MATRIX.md), recording direct source-token inspection of all 112 live-ledger-mapped migration files plus one forward-only MFA hardening migration and separating Auth identity/MFA, Storage, Realtime, Vault, Cron, pg_net and PostgREST requirements.
-- The direct token inventory is complete for those 113 sources; indirect dependencies through called functions, triggers and policies still require semantic review. This is not runtime compatibility evidence.
+- The direct token inventory is complete for those 113 sources. A partial source-level semantic review now traces key MFA/session, Realtime, Storage, Vault, Cron, pg_net and worker chains; it is not a complete call graph or runtime compatibility evidence.
+- Updated the SQL security invariant suite to reference the private MFA helpers introduced by the forward-only hardening migration. The suite has not yet been executed against PostgreSQL.
 - The disposable Supabase project's latest issue scan reports no issues, but its Data API remains unproven: the last profile REST request returned HTTP 402 exceed_storage_size_quota. The project owner/platform must resolve that restriction before real PostgREST/Auth API validation.
 - No production DB, live data, billing/quota settings, APK or release was touched. The migration-readiness milestone remains OPEN.
 
