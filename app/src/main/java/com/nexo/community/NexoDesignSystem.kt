@@ -92,7 +92,7 @@ fun Modifier.nexoResponsiveWidth(maxWidth: Dp = 1200.dp): Modifier = this.then(
             val contentWidth = minOf(
                 constraints.maxWidth,
                 maxWidth.roundToPx()
-            ).coerceAtLeast(constraints.minWidth)
+            )
             val placeable = measurable.measure(
                 constraints.copy(
                     minWidth = contentWidth,
@@ -615,9 +615,6 @@ fun NexoSnackbarHost(
     ) { data ->
         Snackbar(
             snackbarData = data,
-            modifier = Modifier.semantics {
-                liveRegion = LiveRegionMode.Polite
-            },
             containerColor = MaterialTheme.colorScheme.inverseSurface,
             contentColor = MaterialTheme.colorScheme.inverseOnSurface,
             actionColor = MaterialTheme.colorScheme.inversePrimary
