@@ -14,6 +14,8 @@ on:
       - 'ci/test_isolated_database_native_runner.py'
       - 'ci/validate_native_stack_database_url.py'
       - 'ci/test_validate_native_stack_database_url.py'
+      - 'ci/test_native_supabase_platform_preflight.py'
+      - 'ci/postgres/native_supabase_platform_preflight.sql'
       - 'ci/run_isolated_database_validation_native_postgres.sh'
       - 'supabase/migrations/**'
   workflow_dispatch:
@@ -61,6 +63,10 @@ jobs:
         run: python3 ci/test_isolated_database_native_runner.py
       - name: Run native-stack database URL parser regressions
         run: python3 ci/test_validate_native_stack_database_url.py
+      - name: Run read-only Supabase platform preflight contract checks
+        run: python3 ci/test_native_supabase_platform_preflight.py
+      - name: Run read-only Supabase platform catalog preflight
+        run: psql -X --no-psqlrc --set=ON_ERROR_STOP=1 --dbname "$NEXO_FRIEND_GROUP_TEST_DATABASE_URL" --file ci/postgres/native_supabase_platform_preflight.sql
       - name: Run loopback target and source extraction guards
         run: |
           python3 ci/test_friend_group_push_postgres_runner.py
