@@ -1,4 +1,4 @@
-export const NEXO_CONNECTED_LIVE_PROJECT_REF = "ruerfdxpbywfyqtgzopi";
+export const NEXO_CONNECTED_LIVE_PROJECT_REF = "jkulhszqwgfuyqnqhnes";
 
 export type NexoIntegrationTestTarget = {
   url: string | null | undefined;
