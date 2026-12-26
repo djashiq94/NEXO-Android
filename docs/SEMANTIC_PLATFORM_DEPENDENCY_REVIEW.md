@@ -237,3 +237,22 @@ Post-run catalog verification confirmed the temporary schema was absent, the pub
 - **Disposable PostgreSQL 17.12 runtime:** executed the fixture, original function migration, candidate migration twice, catalog/ACL assertions, and complete follow-list acceptance block in one transaction-scoped schema. All completed without exception; the second migration application verified idempotent no-op behavior. Catalog checks confirmed the helper gate exists, authenticated EXECUTE remains granted, and anon EXECUTE remains denied. Explicit ROLLBACK completed.
 - **Scope limits:** the test used schema-qualified adaptation because the disposable Supabase project already owns its `auth` schema; the reusable fixture still needs a native fresh-PostgreSQL runner path and CI execution. This is focused SQL runtime evidence, not authoritative full migration replay, PostgREST/Auth integration, or production deployed-state evidence. The candidate is tracked source only; it has not been applied to production or added to any migration ledger.
 - **Safety:** no production DB/live data, migration ledger, ACL, quota/billing, APK, release or branch was changed. Isolated Database Validation and Migration Readiness remains OPEN.
+
+
+## Migration-level prerequisite closure and remaining untraced edges (26 December 2026)
+
+The linked migration-by-migration platform prerequisite matrix now overlays the lexical inventory with the migration-specific effective dependencies established by this semantic review. It explicitly classifies the four tracked-only candidates and the forward-only MFA hardening source, and separates PostgreSQL fixture coverage from Auth, PostgREST, Storage, Realtime and scheduled-worker requirements.
+
+### Final-state replacement rules for replay
+
+- Resolve the last definition of each replaced function and the last policy/trigger binding after all applicable migrations. In particular: the story helper's internal revoke is later reversed by the story-visibility grant migration; the friend-accept push implementation is corrected by the push-block guard; the per-session migration replaces the original MFA pre-request hook; and the MFA hardening candidate moves the final helper/hook to private.
+- Treat push queue persistence, Vault lookup, pg_net enqueue, scheduled worker execution and external delivery as distinct gates. The friend/group candidate inherits Vault/pg_net requirements through the shared enqueue helper even though those platform tokens are absent from the candidate file itself.
+- Treat Storage object metadata/policy evaluation as distinct from ordinary PostgreSQL tables. A synthetic storage.objects row can test predicate logic but cannot prove Storage API ownership or signed URL behavior.
+- Treat Realtime publication membership, SQL authorization and actual authenticated channel delivery as separate gates; PostgREST request success is not a substitute for Realtime authorization.
+- Treat auth.uid()/claim shims as SQL fixture support only. They do not validate signed JWT trust, Auth factor/session lifecycle, PostgREST role mapping or request-hook invocation.
+
+### Residual semantic work
+
+This pass closes the platform prerequisite classification for the source edges documented above, but it does not claim every transitive call edge across every migration has been exhaustively proven. The remaining semantic audit must still inspect dynamic SQL, all policy-to-function references, all trigger bindings after replacement, extension ownership/configuration, schema exposure, function ACLs and later migration replacements. Any untraced call edge remains unverified rather than being classified as independent.
+
+No migration was reordered, no tracked-only source was inserted into the ledger, no SQL was applied to production, and no runtime gate was inferred from static inspection. The milestone remains OPEN.
