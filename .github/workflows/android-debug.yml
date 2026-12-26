@@ -1,6 +1,14 @@
-name: Build NEXO Android APK
+name: NEXO ANDROID APK BUILD
 
 on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  schedule:
+    - cron: "23 3 * * 1"
   workflow_dispatch:
     inputs:
       publish_update:
@@ -8,28 +16,6 @@ on:
         required: false
         type: boolean
         default: false
-  push:
-    branches:
-      - main
-    paths-ignore:
-      - 'README.md'
-      - 'codemagic.yaml'
-      - 'EXECUTION_LOG.md'
-      - 'docs/**'
-      - 'ci/**'
-      # Backend-only Appwrite source/tests must not start an Android APK build.
-      - 'appwrite/**'
-      - '.devcontainer/**'
-      - '.github/workflows/**'
-      - 'appwrite/schema/**'
-      # Appwrite security adapter changes run the Compose emulator test suite, not APK publication.
-      - 'app/src/main/java/com/nexo/community/NexoEncryptedSessionManager.kt'
-      - 'app/src/main/java/com/nexo/community/NexoAppwrite.kt'
-      - 'app/src/main/java/com/nexo/community/NexoAppwriteCookieStorage.kt'
-      - 'app/src/androidTest/java/com/nexo/community/NexoAppwriteCookieStorageTest.kt'
-      # Database migration/source-test changes must not trigger an APK build.
-      - 'supabase/migrations/**'
-      - 'supabase/tests/**'
 
 concurrency:
   group: nexo-android-${{ github.ref }}
@@ -41,6 +27,7 @@ permissions:
 
 jobs:
   build:
+    if: github.event_name != 'schedule'
     # Use GitHub's standard hosted Linux runner label. The emulator is configured
     # for TCG software CPU emulation below because hosted Linux runners lack KVM.
     runs-on: ubuntu-latest
@@ -392,3 +379,372 @@ jobs:
             exit 1
           fi
           echo "NEXO APK build and update publication completed successfully."
+
+
+  release-publisher:
+    name: Offline publisher and workflow safety tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Compile publisher and regression tests
+        run: |
+          python3 -m py_compile \
+            ci/publish_appwrite_release.py \
+            ci/test_publish_appwrite_release.py
+
+      - name: Run Appwrite publisher regression tests
+        run: python3 ci/test_publish_appwrite_release.py
+
+      - name: Run legacy feed privacy migration source tests
+        run: python3 ci/test_legacy_feed_privacy_migration.py
+
+      - name: Validate Codespaces build script syntax
+        run: bash -n ci/build-apk-codespaces.sh
+
+      - name: Validate Codemagic single-APK workflow YAML
+        run: |
+          ruby -e 'require "yaml"; config = YAML.load_file("codemagic.yaml"); workflow = config.fetch("workflows").fetch("nexo-motorola-edge-50"); abort "wrong builder workflow" unless workflow.fetch("instance_type") == "mac_mini_m2"; puts "Codemagic workflow YAML parsed; Motorola Edge 50 workflow found."'
+          grep -Fq "app-arm64-v8a-debug.apk" codemagic.yaml
+          grep -Fq "nexo-motorola-edge-50-arm64.apk" codemagic.yaml
+
+      - name: Verify publishing never embeds an Appwrite API key
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("ci/publish_appwrite_release.py").read_text()
+          workflow = Path(".github/workflows/android-debug.yml").read_text()
+          assert 'os.environ.get("NEXO_APPWRITE_API_KEY"' in source
+          assert "secrets.NEXO_APPWRITE_API_KEY" in workflow
+          assert "NEXO_APPWRITE_API_KEY=" not in source
+          assert "x-appwrite-key" not in Path(
+              "app/src/main/java/com/nexo/community/AppUpdateRepository.kt"
+          ).read_text().lower()
+          print("Publisher reads the secret from the runner environment only.")
+          PY
+
+
+  compose-ui:
+    name: Compose instrumentation (KVM)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: yes | sdkmanager --licenses
+
+      - name: Install Android compile platform and build tools
+        run: sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
+
+      - name: Enable and verify KVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          if [[ ! -c /dev/kvm || ! -r /dev/kvm || ! -w /dev/kvm ]]; then
+            echo "::error::This GitHub-hosted runner does not expose a usable KVM device. Refusing the unstable TCG fallback."
+            ls -l /dev/kvm 2>&1 || true
+            exit 1
+          fi
+          ls -l /dev/kvm
+          echo "KVM is available to the Actions runner."
+
+      - name: Run Compose UI tests on API 35 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-linux-hw-accel: false
+          emulator-boot-timeout: 600
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader
+          script: ./gradlew connectedDebugAndroidTest --stacktrace --console=plain
+
+      - name: Upload Android instrumentation reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexo-compose-ui-test-reports
+          path: |
+            app/build/reports/androidTests/connected/**
+            app/build/outputs/androidTest-results/connected/**
+            app/build/outputs/connected_android_test_additional_output/**
+          if-no-files-found: ignore
+          retention-days: 7
+
+
+  friend-group-postgres:
+    name: Isolated PostgreSQL trigger integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: nexo_friend_group_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nexo_friend_group_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
+    # Literal loopback-only URI for the disposable service container.
+    # No repository secrets, Supabase project URL or production DB secret is read.
+    env:
+      NEXO_FRIEND_GROUP_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/nexo_friend_group_test
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+          psql --version
+
+      - name: Validate local-target guard and source extraction
+        run: python3 ci/test_friend_group_push_postgres_runner.py
+
+      - name: Run isolated PostgreSQL migration integration
+        run: python3 ci/test_friend_group_push_postgres.py
+
+      - name: Run static migration source contract tests
+        run: python3 ci/test_friend_group_push_migration.py
+
+
+  isolated-postgres:
+    name: Disposable PostgreSQL migration acceptance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: nexo_friend_group_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nexo_friend_group_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      NEXO_FRIEND_GROUP_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/nexo_friend_group_test
+      NEXO_LEGACY_FEED_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/nexo_legacy_feed_test
+      NEXO_FOLLOW_LIST_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/nexo_follow_list_test
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+          psql --version
+      - name: Create second disposable test database
+        run: createdb --host 127.0.0.1 --username postgres --no-password nexo_legacy_feed_test
+        env:
+          PGPASSWORD: postgres
+      - name: Create follow-list disposable test database
+        run: createdb --host 127.0.0.1 --username postgres --no-password nexo_follow_list_test
+        env:
+          PGPASSWORD: postgres
+      - name: Run isolated stack lifecycle safety guard
+        run: python3 ci/test_isolated_database_native_runner.py
+      - name: Run native-stack database URL parser regressions
+        run: python3 ci/test_validate_native_stack_database_url.py
+      - name: Run read-only Supabase platform preflight contract checks
+        run: python3 ci/test_native_supabase_platform_preflight.py
+      - name: Run read-only Supabase platform catalog preflight
+        run: psql -X --no-psqlrc --set=ON_ERROR_STOP=1 --dbname "$NEXO_FRIEND_GROUP_TEST_DATABASE_URL" --file ci/postgres/native_supabase_platform_preflight.sql
+      - name: Run loopback target and source extraction guards
+        run: |
+          python3 ci/test_friend_group_push_postgres_runner.py
+          python3 ci/test_legacy_feed_privacy_postgres_runner.py
+      - name: Run friend/group push PostgreSQL integration
+        run: python3 ci/test_friend_group_push_postgres.py
+      - name: Run legacy-feed privacy PostgreSQL integration
+        run: python3 ci/test_legacy_feed_privacy_postgres.py
+      - name: Run follow-list profile-lock PostgreSQL acceptance
+        run: |
+          psql -X --no-psqlrc --set=ON_ERROR_STOP=1 --dbname "$NEXO_FOLLOW_LIST_TEST_DATABASE_URL" --file ci/postgres/follow_list_profile_lock_fixture.sql
+          psql -X --no-psqlrc --set=ON_ERROR_STOP=1 --dbname "$NEXO_FOLLOW_LIST_TEST_DATABASE_URL" --file supabase/migrations/20261202085012_nexo_member_follow_list_view.sql
+          psql -X --no-psqlrc --set=ON_ERROR_STOP=1 --dbname "$NEXO_FOLLOW_LIST_TEST_DATABASE_URL" --file supabase/migrations/20261226120000_nexo_member_follow_list_profile_lock_enforcement.sql
+          psql -X --no-psqlrc --set=ON_ERROR_STOP=1 --dbname "$NEXO_FOLLOW_LIST_TEST_DATABASE_URL" --file ci/postgres/follow_list_profile_lock_assertions.sql
+      - name: Run policy-helper ACL source regression checks
+        run: python3 ci/test_policy_helper_acl_source.py
+      - name: Run static migration source contracts
+        run: |
+          python3 ci/test_friend_group_push_migration.py
+          python3 ci/test_legacy_feed_privacy_migration.py
+
+
+  build:
+    name: Build arm64-v8a APK for Motorola Edge 50
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Make Gradle executable
+        run: chmod +x ./gradlew
+
+      - name: Build arm64-v8a release APK
+        run: >
+          ./gradlew
+          :app:assembleRelease
+          --no-daemon
+          --stacktrace
+          -PnexoVersionCode=6
+          -PnexoVersionName=0.2.4
+
+      - name: Locate APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find app/build/outputs/apk -type f -name '*arm64-v8a*release*.apk' -print -quit)"
+          if [ -z "$APK" ]; then
+            APK="$(find app/build/outputs/apk -type f -name '*release*.apk' -print -quit)"
+          fi
+          test -n "$APK"
+          cp "$APK" "NEXO-Motorola-Edge-50-v0.2.4-arm64-v8a.apk"
+          sha256sum "NEXO-Motorola-Edge-50-v0.2.4-arm64-v8a.apk" | tee "NEXO-Motorola-Edge-50-v0.2.4-arm64-v8a.apk.sha256"
+          stat -c '%s' "NEXO-Motorola-Edge-50-v0.2.4-arm64-v8a.apk" > "NEXO-Motorola-Edge-50-v0.2.4-arm64-v8a.apk.size"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: NEXO-Motorola-Edge-50-v0.2.4-arm64-v8a
+          path: |
+            NEXO-Motorola-Edge-50-v0.2.4-arm64-v8a.apk
+            NEXO-Motorola-Edge-50-v0.2.4-arm64-v8a.apk.sha256
+            NEXO-Motorola-Edge-50-v0.2.4-arm64-v8a.apk.size
+          if-no-files-found: error
+          retention-days: 30
+
+
+  cleanup:
+    name: Retain recent builds and remove obsolete run records
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Delete completed runs outside the retention window
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORKFLOW_FILE: "android-debug.yml"
+          KEEP_LATEST_RUNS: "6"
+        run: |
+          set -euo pipefail
+
+          repo="$GITHUB_REPOSITORY"
+          runs_file="$(mktemp)"
+          trap 'rm -f "$runs_file"' EXIT
+
+          page=1
+          while true; do
+            response="$(gh api "repos/${repo}/actions/workflows/${WORKFLOW_FILE}/runs?per_page=100&page=${page}")"
+            printf '%s\n' "$response" | jq -c '.workflow_runs[] | {id, run_number, status, conclusion, created_at, html_url}' >> "$runs_file"
+
+            page_count="$(printf '%s' "$response" | jq '.workflow_runs | length')"
+            if [ "$page_count" -lt 100 ]; then
+              break
+            fi
+            page=$((page + 1))
+          done
+
+          total_count="$(wc -l < "$runs_file" | tr -d ' ')"
+          echo "Found ${total_count} NEXO Android build workflow runs."
+
+          if [ "$total_count" -le "$KEEP_LATEST_RUNS" ]; then
+            echo "No cleanup required. Keeping all ${total_count} runs."
+            exit 0
+          fi
+
+          mapfile -t delete_ids < <(
+            jq -s --argjson keep "$KEEP_LATEST_RUNS" '
+              sort_by(.run_number)
+              | reverse
+              | .[$keep:]
+              | .[]
+              | select(.status == "completed")
+              | .id
+            ' "$runs_file"
+          )
+
+          deleted=0
+          failed=0
+
+          for run_id in "${delete_ids[@]}"; do
+            if gh api --silent --method DELETE "repos/${repo}/actions/runs/${run_id}"; then
+              echo "Deleted obsolete build run ${run_id} and its associated artifacts."
+              deleted=$((deleted + 1))
+            else
+              echo "::warning::Could not delete run ${run_id}; leaving it in place."
+              failed=$((failed + 1))
+            fi
+          done
+
+          {
+            echo "## NEXO workflow-run cleanup"
+            echo ""
+            echo "- Workflow file: ${WORKFLOW_FILE}"
+            echo "- Retention policy: latest ${KEEP_LATEST_RUNS} run records"
+            echo "- Runs discovered: ${total_count}"
+            echo "- Older completed runs deleted: ${deleted}"
+            echo "- Deletions that failed: ${failed}"
+            echo "- Active runs are never deleted."
+            echo "- Only the Android build workflow's run records are targeted; workflow definitions and source code are untouched."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          echo "Cleanup finished: deleted ${deleted}; failed ${failed}; retained the latest ${KEEP_LATEST_RUNS} run records."
