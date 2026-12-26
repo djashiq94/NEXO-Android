@@ -241,6 +241,7 @@ fun MarketplaceScreen(onOpenMemberProfile: (String) -> Unit = {}, onContactSelle
     managingPhotosFor?.let { listing ->
         var photoPaths by remember(listing.id) { mutableStateOf<List<String>>(emptyList()) }
         var photoUrls by remember(listing.id) { mutableStateOf<List<String>>(emptyList()) }
+        var photoPaths by remember(listing.id) { mutableStateOf<List<String>>(emptyList()) }
         var photoBusy by remember(listing.id) { mutableStateOf(false) }
         val managerPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(5)) { uris ->
             scope.launch {
@@ -251,6 +252,8 @@ fun MarketplaceScreen(onOpenMemberProfile: (String) -> Unit = {}, onContactSelle
                         runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
                     }
                     if (bytes.isNotEmpty()) MarketplaceRepository.uploadListingImages(listing.id, bytes)
+                    val records = NexoSupabase.client.from("marketplace_listing_images").select { filter { eq("listing_id", listing.id) } }.decodeList<NexoMarketplaceListingImage>().sortedBy { it.sortOrder }
+                    photoPaths = records.map { it.storagePath }
                     photoUrls = MarketplaceRepository.loadListingImages(listing.id)
                     refresh()
                 } catch (e: Exception) { error = e.message ?: "Listing photos could not be updated." }
@@ -259,6 +262,8 @@ fun MarketplaceScreen(onOpenMemberProfile: (String) -> Unit = {}, onContactSelle
         }
         LaunchedEffect(listing.id) {
             runCatching {
+                val records = NexoSupabase.client.from("marketplace_listing_images").select { filter { eq("listing_id", listing.id) } }.decodeList<NexoMarketplaceListingImage>().sortedBy { it.sortOrder }
+                photoPaths = records.map { it.storagePath }
                 photoUrls = MarketplaceRepository.loadListingImages(listing.id)
             }
         }
@@ -272,10 +277,26 @@ fun MarketplaceScreen(onOpenMemberProfile: (String) -> Unit = {}, onContactSelle
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             AsyncImage(model = url, contentDescription = null, modifier = Modifier.weight(1f))
                             Column {
-                                IconButton(onClick = { /* cover ordering handled by repository below */ }, enabled = false) {
+                                IconButton(onClick = {
+                                    if (index > 0) scope.launch {
+                                        val paths = photoPaths.toMutableList(); val t = paths[index - 1]; paths[index - 1] = paths[index]; paths[index] = t
+                                        photoBusy = true
+                                        try { MarketplaceRepository.reorderListingImages(listing.id, paths); photoPaths = paths; photoUrls = MarketplaceRepository.loadListingImages(listing.id); refresh() }
+                                        catch (e: Exception) { error = e.message ?: "Photo order could not be updated." }
+                                        finally { photoBusy = false }
+                                    }
+                                }, enabled = index > 0 && !photoBusy) {
                                     Icon(Icons.Default.ArrowBack, contentDescription = null)
                                 }
-                                IconButton(onClick = { /* cover ordering handled by repository below */ }, enabled = false) {
+                                IconButton(onClick = {
+                                    if (index < photoUrls.lastIndex) scope.launch {
+                                        val paths = photoPaths.toMutableList(); val t = paths[index + 1]; paths[index + 1] = paths[index]; paths[index] = t
+                                        photoBusy = true
+                                        try { MarketplaceRepository.reorderListingImages(listing.id, paths); photoPaths = paths; photoUrls = MarketplaceRepository.loadListingImages(listing.id); refresh() }
+                                        catch (e: Exception) { error = e.message ?: "Photo order could not be updated." }
+                                        finally { photoBusy = false }
+                                    }
+                                }, enabled = index < photoUrls.lastIndex && !photoBusy) {
                                     Icon(Icons.Default.ArrowForward, contentDescription = null)
                                 }
                                 IconButton(onClick = {
