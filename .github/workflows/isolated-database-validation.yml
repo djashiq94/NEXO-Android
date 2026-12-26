@@ -44,6 +44,7 @@ jobs:
     env:
       NEXO_FRIEND_GROUP_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/nexo_friend_group_test
       NEXO_LEGACY_FEED_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/nexo_legacy_feed_test
+      NEXO_FOLLOW_LIST_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/nexo_follow_list_test
     steps:
       - name: Check out source
         uses: actions/checkout@v7
@@ -58,6 +59,10 @@ jobs:
           psql --version
       - name: Create second disposable test database
         run: createdb --host 127.0.0.1 --username postgres --no-password nexo_legacy_feed_test
+        env:
+          PGPASSWORD: postgres
+      - name: Create follow-list disposable test database
+        run: createdb --host 127.0.0.1 --username postgres --no-password nexo_follow_list_test
         env:
           PGPASSWORD: postgres
       - name: Run isolated stack lifecycle safety guard
@@ -76,6 +81,12 @@ jobs:
         run: python3 ci/test_friend_group_push_postgres.py
       - name: Run legacy-feed privacy PostgreSQL integration
         run: python3 ci/test_legacy_feed_privacy_postgres.py
+      - name: Run follow-list profile-lock PostgreSQL acceptance
+        run: |
+          psql -X --no-psqlrc --set=ON_ERROR_STOP=1 --dbname "$NEXO_FOLLOW_LIST_TEST_DATABASE_URL" --file ci/postgres/follow_list_profile_lock_fixture.sql
+          psql -X --no-psqlrc --set=ON_ERROR_STOP=1 --dbname "$NEXO_FOLLOW_LIST_TEST_DATABASE_URL" --file supabase/migrations/20261202085012_nexo_member_follow_list_view.sql
+          psql -X --no-psqlrc --set=ON_ERROR_STOP=1 --dbname "$NEXO_FOLLOW_LIST_TEST_DATABASE_URL" --file supabase/migrations/20261226120000_nexo_member_follow_list_profile_lock_enforcement.sql
+          psql -X --no-psqlrc --set=ON_ERROR_STOP=1 --dbname "$NEXO_FOLLOW_LIST_TEST_DATABASE_URL" --file ci/postgres/follow_list_profile_lock_assertions.sql
       - name: Run policy-helper ACL source regression checks
         run: python3 ci/test_policy_helper_acl_source.py
       - name: Run static migration source contracts
