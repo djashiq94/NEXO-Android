@@ -4895,3 +4895,12 @@ Reviewed the Supabase directory tree, backend migration plan, native-stack runne
 - **Verification:** the expanded read-only SELECT equivalent ran successfully against the disposable Supabase database and returned all 29 probe rows. The repository psql wrapper itself, Python source guard, focused PostgreSQL fixtures, Auth API/PostgREST request flow, Storage API, Realtime delivery, pg_cron, pg_net, migration replay, rollback, and cleanup were not run. No claim is made that these tests passed.
 - **Safety:** no production database connection/query/write/export, no live user data, no production secrets, no APK build/release, no branch creation. The disposable project is retained for the next validation step. Milestone remains OPEN.
 - **Next target:** determine whether the disposable project's supported extension controls can enable `pg_cron` and `pg_net` without nonzero cost; then implement a disposable-only PostgREST pre-request integration test and isolated Auth/Storage/Realtime acceptance probes. Keep full replay blocked until an authoritative pre-history schema baseline is recovered.
+
+
+## 26 December 2026 — Disposable pg_cron and pg_net enablement
+
+- Read-only `pg_available_extensions` inspection showed `pg_cron` 1.6.4 and `pg_net` 0.20.4 were available but not installed in the new disposable Supabase project.
+- Enabled both extensions only in `NEXO-Isolated-DB-Validation` using Supabase migration operation `enable_isolated_pg_cron_and_pg_net`; operation returned success.
+- Follow-up PostgreSQL catalog query confirmed the `cron`/`net` schemas, `cron.job`, `cron.schedule`, `cron.unschedule`, `net.http_request_queue`, and `net.http_post`. Expanded catalog preflight now reports **27/29 available**. The two remaining absences are `pgrst.db_pre_request` in the current session and the authenticator role-level configuration.
+- No cron job was scheduled and no HTTP request was dispatched. No NEXO feature migration, full replay, Auth API, PostgREST request, Storage API, or Realtime delivery test was run.
+- This is a disposable-only platform prerequisite step. Production NEXO remains untouched; no APK build/release or branch creation occurred. Milestone remains OPEN.
