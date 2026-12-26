@@ -185,3 +185,10 @@
 This document was compiled from the complete 115-file GitHub migration tree and targeted repository code-search results, plus inspection of both focused SQL fixtures, their Python runners, the native isolated runner, the isolated workflow, and the MFA/session migrations. Search-hit tags are evidence of direct references; they are not a SQL AST dependency analysis and cannot prove that untagged files have no transitive platform dependencies.
 
 No PostgreSQL service was available in this session. No SQL parser, migration replay, runtime catalog query, Python integration suite, teardown test, Auth/Storage/Realtime service test, production DB access, or production export was executed. Keep the milestone OPEN.
+
+
+### Additional source-search results
+
+The targeted `service_role` search surfaced these 17 migration files: `20261202052806`, `20261202054049`, `20261202055708`, `20261202062555`, `20261202062732`, `20261202064310`, `20261203064624`, `20261203080308`, `20261204064129`, `20261204070906`, `20261204074916`, `20261205120746`, `20261206034241`, `20261206035038`, `20261201170824`, and `20261202094527`. The search result reported 17 matches; the visible result list contained 16 paths, so the seventeenth file is intentionally not guessed here. This illustrates why search-hit totals are not treated as an exhaustive AST-derived inventory.
+
+The broad `storage.` search additionally surfaced `20261204070906_nexo_profile_lock_privacy_enforcement.sql`; it is tagged as a generic Storage platform reference even though it was not in the narrower `storage.objects`, `storage.buckets`, or `storage.foldername` result sets.
