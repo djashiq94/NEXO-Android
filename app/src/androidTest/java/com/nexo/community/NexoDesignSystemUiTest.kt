@@ -64,12 +64,9 @@ class NexoDesignSystemUiTest {
 
     @Test
     fun sharedActionControlsFollowForwardAndReverseKeyboardFocusOrder() {
+        val initialFocusRequester = FocusRequester()
         composeRule.setContent {
             NexoTheme(darkMode = false) {
-                val initialFocusRequester = remember { FocusRequester() }
-                LaunchedEffect(initialFocusRequester) {
-                    initialFocusRequester.requestFocus()
-                }
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -93,6 +90,7 @@ class NexoDesignSystemUiTest {
             }
         }
 
+        composeRule.runOnIdle { initialFocusRequester.requestFocus() }
         composeRule.waitForIdle()
         val first = composeRule.onNodeWithText("First action")
         val settings = composeRule.onNodeWithText("Privacy settings")
