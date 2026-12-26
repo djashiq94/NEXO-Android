@@ -8,6 +8,12 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 @Serializable
+data class NexoMarketplaceListingImage(
+    @SerialName("storage_path") val storagePath: String,
+    @SerialName("sort_order") val sortOrder: Int = 0
+)
+
+@Serializable
 data class NexoMarketplaceSavedItem(
     @SerialName("listing_id") val listingId: String
 )
@@ -45,6 +51,30 @@ object MarketplaceRepository {
             .take(limit)
     }
 
+    suspend fun loadListingImages(listingId: String): List<String> {
+        requireUserId()
+        val paths = NexoSupabase.client.from("marketplace_listing_images")
+            .select { filter { eq("listing_id", listingId) } }
+            .decodeList<NexoMarketplaceListingImage>()
+            .sortedBy { it.sortOrder }
+            .map { it.storagePath }
+        return paths.map { NexoSupabase.client.storage.from("nexo-marketplace-media").createSignedUrl(it, expiresIn = 30.minutes) }
+    }
+
+    suspend fun uploadListingImages(listingId: String, imageBytes: List<ByteArray>) {
+        val userId = requireUserId()
+        require(imageBytes.size <= 5) { "You can add up to 5 photos." }
+        imageBytes.forEachIndexed { index, bytes ->
+            require(bytes.isNotEmpty() && bytes.size <= 10 * 1024 * 1024) { "Each photo must be 10 MB or smaller." }
+            val path = userId + "/" + listingId + "/" + UUID.randomUUID() + ".jpg"
+            NexoSupabase.client.storage.from("nexo-marketplace-media").upload(path = path, data = bytes)
+            NexoSupabase.client.from("marketplace_listing_images").insert(buildJsonObject {
+                put("listing_id", listingId)
+                put("storage_path", path)
+                put("sort_order", index)
+            })
+        }
+    }
     suspend fun loadSavedListingIds(): Set<String> {
         val userId = requireUserId()
         return NexoSupabase.client.from("marketplace_saved_items")
