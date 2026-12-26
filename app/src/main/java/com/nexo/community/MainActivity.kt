@@ -1457,7 +1457,7 @@ private fun NexoApp(
                                                     val result = MessagingRepository.startDirectConversation(recipientId = sellerId)
                                                     if (result.success && !result.data.isNullOrBlank()) {
                                                         selectedConversationId = result.data
-                                                        selectedConversationOtherUserName = sellerName
+                                                        selectedConversationUserName = sellerName
                                                     } else {
                                                         selectedMemberUserId = sellerId
                                                     }
