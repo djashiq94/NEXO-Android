@@ -81,5 +81,5 @@ The push triggered `NEXO Isolated Database Validation` run **51908791738** on co
 
 - Retried workflow run 51908791738 (attempt 2); GitHub again failed before allocating a runner (runner_id=0, no steps).
 - The new run 51909023545 for the legacy-feed guard also failed before runner allocation (runner_id=0, empty steps). Neither run executed Python or PostgreSQL tests.
-- During source inspection, corrected an over-escaped regular-expression in the new legacy-feed guard before accepting its result. The corrected source is now on main; a fresh workflow run 51909052821 was queued for commit a3e602179b43aceb2d383ab43a3cb93243968d6d at the time of this log update.
+- During source inspection, corrected an over-escaped regular-expression in the new legacy-feed guard before accepting its result. The corrected source is now on main; workflow run 51909052821 for commit a3e602179b43aceb2d383ab43a3cb93243968d6d also failed before runner allocation (runner_id=0, empty steps); the corrected source guard therefore remains unexecuted.
 - These failures remain hosted-runner allocation failures, not test failures or passes. The milestone remains OPEN.
