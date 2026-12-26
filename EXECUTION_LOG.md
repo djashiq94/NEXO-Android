@@ -1,9 +1,9 @@
 ## 26 December 2026 — Auth, Storage and platform dependency matrix checkpoint
 
 - Rechecked the latest repository history; the work remains on main. The separate disposable Supabase project reports ACTIVE_HEALTHY and the latest issue scan returned no findings with security/performance/health checks complete.
-- Added docs/MIGRATION_AUTH_STORAGE_PLATFORM_DEPENDENCY_MATRIX.md. Direct source-token inspection now records 26 unique ledger-mapped migration sources across posts/media, stories, albums, broadcast, notifications, push, calls, MFA/session and cleanup paths.
+- Added docs/MIGRATION_AUTH_STORAGE_PLATFORM_DEPENDENCY_MATRIX.md. Direct source-token inspection now records 27 unique ledger-mapped migration sources across posts/media, stories, albums, broadcast, notifications, push, calls, MFA/session and cleanup paths.
 - The matrix separates Auth identity, MFA/AAL, Storage, Realtime, Vault, pg_cron, pg_net and PostgREST requirements, and states what focused PostgreSQL fixtures can and cannot prove.
-- This is explicitly partial: 86 of 112 mapped migration sources remain to be individually scanned; token presence is not a complete semantic dependency graph, and a negative token result does not rule out indirect dependencies.
+- This is explicitly partial: 85 of 112 mapped migration sources remain to be individually scanned; token presence is not a complete semantic dependency graph, and a negative token result does not rule out indirect dependencies.
 - Read-only Supabase issue scan returned no issues and all three check families complete. This does not establish Data API availability. PostgREST logs show service configuration/schema-cache reloads but no successful request; the previous /rest/v1/profiles probe remains blocked by HTTP 402 exceed_storage_size_quota.
 - No production DB access, synthetic Auth/Storage data, billing/quota change, APK build or release occurred. No PostgreSQL acceptance suite or platform API test was executed.
 - Isolated Database Validation and Migration Readiness remains OPEN. Next work: complete the remaining migration source inventory while the owner resolves the disposable Data API quota restriction; then perform genuine Auth/PostgREST, Storage and Realtime tests when the API is available.
