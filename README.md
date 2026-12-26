@@ -21,3 +21,10 @@
 - Added a source-traced security dependency finding for `nexo_profile_lock_blocks_view(uuid,uuid)`: its authenticated EXECUTE grant exposes a caller-selected viewer UUID parameter, while eight postgres-owned SECURITY DEFINER functions depend on it internally.
 - The existing SQL invariant records the intended narrow ACL (deny direct authenticated/anon EXECUTE; retain service_role and all eight owner-context callers). No corrective migration was added because migration provenance/replay remains unresolved.
 - Treat as source-confirmed, runtime-unverified, and remediation-gated. Do not change production ACLs until isolated replay and two-account validation are available.
+
+
+### 26 December 2026 — Comment-media Storage policy helper review
+
+- Traced the three comment-media SECURITY DEFINER predicates used by Storage INSERT/SELECT/DELETE policies. All are authenticated-callable in the public schema, and exact-name source search found no callers outside those policies.
+- Recorded the narrow direct-RPC/path-oracle hardening candidate and a safe migration direction: move policy-only helpers to the unexposed private schema only with policy rewrites and preserved Storage-policy role privileges.
+- Source review only; no SQL, PostgreSQL, PostgREST or Storage API runtime test was executed. No migration or ACL was changed; milestone remains OPEN.
