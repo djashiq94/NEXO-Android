@@ -40,6 +40,33 @@ object MarketplaceRepository {
             .take(limit)
     }
 
+    suspend fun loadSavedListingIds(): Set<String> {
+        val userId = requireUserId()
+        return NexoSupabase.client.from("marketplace_saved_items")
+            .select { filter { eq("user_id", userId) } }
+            .decodeList<NexoMarketplaceSavedItem>()
+            .mapTo(mutableSetOf()) { it.listingId }
+    }
+
+    suspend fun setSaved(listingId: String, saved: Boolean) {
+        val userId = requireUserId()
+        if (saved) {
+            NexoSupabase.client.from("marketplace_saved_items").insert(
+                buildJsonObject {
+                    put("listing_id", listingId)
+                    put("user_id", userId)
+                }
+            )
+        } else {
+            NexoSupabase.client.from("marketplace_saved_items").delete {
+                filter {
+                    eq("listing_id", listingId)
+                    eq("user_id", userId)
+                }
+            }
+        }
+    }
+
     suspend fun createListing(title: String, description: String, category: String, price: Double?, locationText: String?): NexoMarketplaceListing {
         val userId = requireUserId()
         val payload = buildJsonObject {
