@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -347,6 +348,7 @@ fun ProfileScreen(
                         "albums" to "Albums",
                         "friends" to "Friends",
                         "featured" to "Featured",
+                        "marketplace" to "Marketplace",
                         "about" to "About"
                     )
                     ScrollableTabRow(
@@ -390,6 +392,7 @@ fun ProfileScreen(
                             memberUserId = member.id,
                             isOwnProfile = true
                         )
+                        "marketplace" -> NexoProfileMarketplaceSection(member.id)
                         "friends" -> NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                             Column(
                                 modifier = Modifier.fillMaxWidth().padding(18.dp),
@@ -521,5 +524,47 @@ private fun OwnProfileDetail(label: String, value: String) {
             color = MaterialTheme.colorScheme.primary
         )
         Text(value, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+private fun NexoProfileMarketplaceSection(memberUserId: String) {
+    var listings by remember { mutableStateOf<List<NexoMarketplaceListing>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(memberUserId) {
+        try {
+            listings = MarketplaceRepository.loadMyListings()
+                .filter { it.sellerUserId == memberUserId && it.status != "removed" }
+        } catch (e: Exception) {
+            error = e.message ?: "Marketplace listings could not be loaded."
+        } finally {
+            loading = false
+        }
+    }
+
+    NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.ShoppingBag, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(8.dp))
+                NexoHeadingText("Marketplace", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            }
+            when {
+                loading -> Text("Loading your listings…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                error != null -> NexoInlineError(error.orEmpty())
+                listings.isEmpty() -> Text("No Marketplace listings yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else -> listings.take(6).forEach { listing ->
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(listing.title, fontWeight = FontWeight.SemiBold)
+                            Text(listing.price?.let { "৳%.2f".format(it) } ?: "Price not specified", color = MaterialTheme.colorScheme.primary)
+                        }
+                        Text(listing.status.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+        }
     }
 }
