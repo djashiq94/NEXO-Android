@@ -114,3 +114,39 @@ A cross-check of the two focused PostgreSQL fixtures and the Appwrite profile-sl
 - `docs/DATABASE_ACCESS_REVIEW.md` is a read-only catalog/security summary, not a schema-only dump. It provides useful aggregate counts and object-specific security findings but does not supply the complete base DDL needed for replay.
 
 **Decision:** no checked-in artifact reviewed in this cycle can be promoted to the pre-history baseline. Do not copy either fixture or the Appwrite schema JSON into a full-replay bootstrap. Continue to require an approved schema-only source artifact or a deliberately limited synthetic baseline whose scope is explicit and whose acceptance claims do not imply production equivalence. No production export was initiated.
+
+
+## 26 December 2026 — Supabase platform/Auth dependency expansion
+
+A read-only GitHub code-search pass across `supabase/migrations/` expanded the platform contract beyond the original posts foundation. These counts are search-hit counts (files containing the queried token), not unique object counts or a complete SQL parser result:
+
+| Platform dependency | Search hits | Source implications |
+|---|---:|---|
+| `auth.users` | 14 files | Foreign-key targets for posts, stories, albums, device/security and other user-owned records. |
+| `auth.uid()` | 83 files | Caller identity dependency across a broad set of RPCs, policies and triggers. |
+| `auth.jwt()` | 2 files | MFA/session enforcement reads JWT claims, including AAL and role. |
+| `auth.mfa_factors` | 2 files | MFA policy and pre-request enforcement depend on Auth's factor catalog. |
+| `auth.sessions` | 1 file | Per-session management/revocation depends on Auth session records. |
+| `service_role` | 17 files | Several privileged functions explicitly grant or check the Supabase service role. |
+| `storage.objects` | 11 files | Media ownership/metadata, cleanup and access checks depend on Storage's object catalog. |
+| `storage.buckets` | 7 files | Migrations create/update bucket configuration. |
+| `storage.foldername(text)` | 7 files | Storage path policy/function dependency. |
+
+Additional platform-role contract found in source:
+- `anon` and `authenticated` are referenced by the foundation's revoke/grant statements and throughout migration ACL/policy definitions.
+- `authenticator` is altered by `20261204064129_nexo_mfa_totp_and_aal_enforcement.sql` to set `pgrst.db_pre_request`; this is a PostgREST integration contract, not just a PostgreSQL role-existence requirement.
+- `20261204064129_nexo_mfa_totp_and_aal_enforcement.sql` calls `auth.jwt()`, reads `auth.mfa_factors`, and installs restrictive policies including on `storage.objects`.
+- `20261204065511_nexo_per_session_management_and_revocation.sql` also reads Auth MFA/session state and therefore requires more than a stub `auth.uid()` function for meaningful replay.
+- The migrations use `gen_random_uuid()`; no tracked migration contains a `CREATE EXTENSION` statement. PostgreSQL 17 provides `gen_random_uuid()` as a core function, but the target runtime must still verify the function and other expected platform objects directly.
+
+### Native-stack implication
+
+The combined native runner starts PostgreSQL while excluding `auth`, `storage`, `rest`, and other Supabase services. Its configuration is not proof that the database image initializes any Auth or Storage schema objects. No live native-stack catalog was available to inspect. Consequently:
+1. A minimal `auth.uid()` shim alone is insufficient for full replay: the migration set also references `auth.users`, `auth.jwt()`, `auth.mfa_factors`, and `auth.sessions`, and expects role/PostgREST behavior.
+2. A minimal Storage table stub is insufficient for full replay: migrations call Storage path helpers and inspect ownership/metadata, while the MFA migration creates policies on `storage.objects`.
+3. The existing focused PostgreSQL fixtures remain narrow acceptance fixtures. Their success would not prove full Supabase Auth/Storage platform compatibility.
+4. Before any bootstrap SQL is written, enumerate every required Auth/Storage object and behavior by migration phase, then choose either a real isolated Supabase-compatible stack or a deliberately bounded synthetic platform contract. Label synthetic behavior explicitly and do not call it a full Supabase replay.
+
+### Verification boundary
+
+This is source-level discovery only, based on GitHub code-search results and inspection of the MFA, posts foundation, first posts consumer, media, feed-favorites and security migrations. Search counts are indicative; they do not prove absence of unreturned references or runtime availability. No PostgreSQL catalog was queried, no SQL parsed/executed, no migration replayed, and no test suite executed. The native runner remains unverified until a usable disposable runtime is available.
