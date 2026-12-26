@@ -2687,3 +2687,12 @@ The repository does not contain the original base schema artifact: `supabase/` c
 - Found that MFA/session migrations require more than a synthetic `auth.uid()`: they also reference Auth JWT claims, MFA-factor/session relations, the `authenticator` PostgREST pre-request role setting, and `service_role`.
 - The native runner excludes Auth and Storage services. Its database image's provisioned platform objects remain unknown until inspected on a real disposable stack. A narrow synthetic shim must not be represented as full Supabase compatibility.
 - No bootstrap SQL or PostgreSQL replay was created/executed. Full replay remains blocked pending a complete platform/baseline contract and usable disposable runtime. Production remains untouched; no APK build/release.
+
+
+## 26 December 2026 — Migration Auth/Storage/platform dependency matrix
+
+- Added [Migration Auth, Storage and Platform Dependency Matrix](docs/MIGRATION_AUTH_STORAGE_PLATFORM_MATRIX.md), covering all **115 tracked SQL migration files** with direct Auth identity/user relation, Storage, Realtime, Vault, HTTP/pg_net, PostgREST and service-role source markers.
+- Source-search inventory surfaced `auth.uid()` in 83 migration files, `auth.users` in 14, JWT/MFA/session dependencies in the MFA/session migrations, and Storage schema references across media, albums, stories, broadcasts, app-update and comment-media migrations.
+- Classified the two existing focused PostgreSQL fixtures precisely: friend/group push validates a narrow synthetic trigger/inbox/queue path with inert Vault and local HTTP capture; legacy-feed privacy validates a synthetic claim-backed `auth.uid()` and simplified audience/block/profile-lock rules. Neither validates Auth service lifecycle, Storage service behavior, Realtime, PostgREST MFA hooks or full migration replay.
+- Established four validation tiers: source/static, focused synthetic PostgreSQL, Supabase platform integration, and full migration replay. The last two require a genuine disposable Supabase-compatible environment; full replay additionally requires an authoritative pre-history schema baseline.
+- Source inventory only. No PostgreSQL or platform runtime was available; milestone remains OPEN.
