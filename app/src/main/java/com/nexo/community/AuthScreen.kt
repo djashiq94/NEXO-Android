@@ -55,12 +55,12 @@ private const val NEXO_REDIRECT_URL =
     "com.nexo.community://login-callback"
 
 private const val NEXO_AVAILABILITY_URL =
-    "https://ruerfdxpbywfyqtgzopi.supabase.co/functions/v1/nexo-registration-check"
+    "https://jkulhszqwgfuyqnqhnes.supabase.co/functions/v1/nexo-registration-check"
 
 // Keep the same public publishable/anon key used in SupabaseClient.kt.
 // Never put a service-role key here.
 private const val NEXO_PUBLIC_KEY =
-    "sb_publishable_gJ-hFFeg5VaKAU6dFUn_GQ_JuUFbHvK"
+    "sb_publishable_D2pFSPSp10Q8SkmVKifHpw_joZ0ffV0"
 
 private data class NexoCountry(
     val region: String,
