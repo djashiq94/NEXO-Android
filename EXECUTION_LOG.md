@@ -133,3 +133,12 @@ The push triggered `NEXO Isolated Database Validation` run **51908791738** on co
 - Deliberately withheld workflow wiring until the fixture is corrected and passes. The CI workflow was left unchanged apart from reverting the temporary, unverified test step.
 - **Safety:** disposable project only; failed transaction rolled back; no production DB/live data, migration ledger, production ACL, quota/billing, APK, release or branch changes.
 - **Next target:** isolate why the source migration fixture denies the public list in the reusable harness (compare claim scope, inserted target/privacy row and function execution context), correct the fixture, then rerun all assertions before wiring it into CI.
+
+
+### 26 December 2026 — Follow-list reusable fixture audience-denial correction
+
+- Root cause identified: the RPC raises the generic `Member follow list is unavailable.` exception when a viewer fails the friends-only or custom-audience gate; the draft incorrectly expected an empty result set for those denied requests.
+- Corrected both negative audience assertions to require that exact denial exception and to fail if access unexpectedly succeeds or a different exception is raised. Existing positive custom-audience, friendship, reciprocal-block, inactive-target, redaction and both-direction cases remain unchanged.
+- **Runtime verification:** executed the complete transformed fixture, source migration and corrected assertion block against the isolated Supabase PostgreSQL 17.12 project in a transaction-scoped schema, with synthetic identities and explicit `ROLLBACK`. The full assertion block completed without PostgreSQL exception. This validates the SQL logic in the disposable namespace, not a full ordered migration replay or PostgREST/Auth/Storage/Realtime integration.
+- The test was not yet wired into GitHub Actions; runner allocation remains a separate blocker. The reusable fixture is now runtime-passed at the SQL-assertion level, pending making its environment setup compatible with Supabase's pre-existing `auth` schema and wiring it into CI only after native runner execution is available.
+- No production schema/data, migration ledger, ACL, quota/billing, APK, release or branch was changed. Milestone remains OPEN.
