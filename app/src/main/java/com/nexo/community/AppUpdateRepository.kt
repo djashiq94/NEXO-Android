@@ -50,12 +50,10 @@ object AppUpdateRepository {
     const val APK_MIME_TYPE = "application/vnd.android.package-archive"
 
     private const val PACKAGE_NAME = "com.nexo.community"
-    private const val APPWRITE_ENDPOINT = "https://sgp.cloud.appwrite.io/v1"
-    private const val APPWRITE_PROJECT_ID = "6b2763a8000a2cf88760"
-    private const val APPWRITE_MANIFEST_URL =
-        APPWRITE_ENDPOINT + "/tablesdb/nexo_main/tables/nexo_releases/rows/latest"
-    private const val APPWRITE_APK_URL_PREFIX =
-        APPWRITE_ENDPOINT + "/storage/buckets/nexo_assets/files/"
+    private const val SUPABASE_UPDATE_FUNCTION_URL =
+        "https://jkulhszqwgfuyqnqhnes.supabase.co/functions/v1/nexo-app-update-publisher"
+    private const val SUPABASE_STORAGE_PUBLIC_PREFIX =
+        "https://jkulhszqwgfuyqnqhnes.supabase.co/storage/v1/object/public/nexo-app-updates/"
     private const val MAX_APK_SIZE_BYTES = 100L * 1024L * 1024L
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -116,9 +114,6 @@ object AppUpdateRepository {
                 readTimeout = 60_000
                 instanceFollowRedirects = true
                 setRequestProperty("Accept", APK_MIME_TYPE)
-                if (isAppwriteApkUrl(manifest.apkUrl)) {
-                    setRequestProperty("X-Appwrite-Project", APPWRITE_PROJECT_ID)
-                }
             }
 
             try {
@@ -246,75 +241,38 @@ object AppUpdateRepository {
     }
 
     private fun fetchLatestManifest(): NexoAppUpdateManifest {
-        var appwriteFailure: Exception? = null
-        try {
-            val connection = (URL(
-                APPWRITE_MANIFEST_URL
-            ).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = 15_000
-                readTimeout = 20_000
-                setRequestProperty("Cache-Control", "no-cache")
-                setRequestProperty("Accept", "application/json")
-                setRequestProperty("X-Appwrite-Project", APPWRITE_PROJECT_ID)
-            }
-            val row = try {
-                val status = connection.responseCode
-                check(status == HttpURLConnection.HTTP_OK) {
-                    "Appwrite update service returned HTTP $status."
-                }
-                connection.inputStream.bufferedReader(Charsets.UTF_8).use {
-                    json.parseToJsonElement(it.readText()).jsonObject
-                }
-            } finally {
-                connection.disconnect()
-            }
-            val manifestJson = row["manifest_json"]?.jsonPrimitive?.contentOrNull
-                ?: row["data"]?.jsonObject?.get("manifest_json")?.jsonPrimitive?.contentOrNull
-                ?: error("Appwrite release row does not contain manifest_json.")
-            return json.decodeFromString(manifestJson)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            appwriteFailure = error
+        val connection = (URL(SUPABASE_UPDATE_FUNCTION_URL).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 15_000
+            readTimeout = 20_000
+            setRequestProperty("Cache-Control", "no-cache")
+            setRequestProperty("Accept", "application/json")
         }
-
-        // Keep the old public manifest readable during the rollout. That lets
-        // already-installed builds bridge to the first Appwrite-hosted release.
+        try {
+            val status = connection.responseCode
+            check(status == HttpURLConnection.HTTP_OK) {
+                "Supabase update service returned HTTP $status."
+            }
+            val payload = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            return json.decodeFromString(payload)
+        } finally {
+            connection.disconnect()
+        }
     }
 
-    private fun isAppwriteApkUrl(url: String): Boolean =
-        url.startsWith(APPWRITE_APK_URL_PREFIX)
-
-    private fun isTrustedApkUrl(url: String): Boolean {
-        if (!isAppwriteApkUrl(url)) return false
-        val fileAndAction = url.removePrefix(APPWRITE_APK_URL_PREFIX)
-        return fileAndAction.matches(
-            Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,35}/download$")
-        )
-    }
-
-    private val supportedApkAbis = setOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+    private fun isTrustedApkUrl(url: String): Boolean =
+        url.startsWith(SUPABASE_STORAGE_PUBLIC_PREFIX) &&
+            url.removePrefix(SUPABASE_STORAGE_PUBLIC_PREFIX)
+                .matches(Regex("releases/nexo-[0-9]+-[0-9]+-universal\\.apk"))
 
     private fun selectCompatibleVariant(
         manifest: NexoAppUpdateManifest
     ): NexoAppUpdateManifest {
         if (manifest.apkVariants.isEmpty()) return manifest
-
-        require(manifest.apkVariants.map { it.abi }.distinct().size == manifest.apkVariants.size) {
-            "The update manifest contains duplicate device architectures."
+        require(manifest.apkVariants.size == 1 && manifest.apkVariants.single().abi == "universal") {
+            "The update manifest must contain exactly one universal APK."
         }
-        require(manifest.apkVariants.all { it.abi in supportedApkAbis }) {
-            "The update manifest contains an unsupported APK architecture."
-        }
-
-        val selected = Build.SUPPORTED_ABIS.firstNotNullOfOrNull { deviceAbi ->
-            manifest.apkVariants.firstOrNull { it.abi == deviceAbi }
-        } ?: error(
-            "No compatible NEXO update is available for this device. Supported device ABIs: " +
-                Build.SUPPORTED_ABIS.joinToString()
-        )
-
+        val selected = manifest.apkVariants.single()
         return manifest.copy(
             apkUrl = selected.apkUrl,
             apkSha256 = selected.apkSha256,
@@ -339,13 +297,15 @@ object AppUpdateRepository {
             "The update package size is invalid."
         }
         if (manifest.apkVariants.isNotEmpty()) {
-            require(manifest.apkVariants.all { variant ->
-                variant.abi in supportedApkAbis &&
+            val variant = manifest.apkVariants.singleOrNull()
+            require(
+                variant != null &&
+                    variant.abi == "universal" &&
                     isTrustedApkUrl(variant.apkUrl) &&
                     variant.apkSha256.matches(Regex("^[a-fA-F0-9]{64}$")) &&
                     variant.apkSizeBytes in 1L..MAX_APK_SIZE_BYTES
-            }) {
-                "One or more device-specific APK entries are invalid."
+            ) {
+                "The update manifest contains an invalid universal APK entry."
             }
         }
     }
