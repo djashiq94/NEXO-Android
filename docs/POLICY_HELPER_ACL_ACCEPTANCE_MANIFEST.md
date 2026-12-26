@@ -121,3 +121,12 @@ Add this helper to catalog/ACL assertions and the policy-helper acceptance suite
 | `nexo_get_member_follow_list(uuid,text,integer,integer)` | `20261202085012_nexo_member_follow_list_view.sql` | No equivalent patch found in the inspected enforcement migration or exact-name repository search. | Potential profile-lock bypass for follower/following lists; runtime behavior not yet tested. |
 
 **Required isolated cases:** locked target with public/friends/custom list visibility; both followers and following; eligible/ineligible friendship; either-direction block; inactive target; field redaction for listed users; verify both RPCs have consistent lock behavior. Keep this gap visible until a forward-only fix passes full replay and two-account PostgreSQL/PostgREST acceptance.
+
+
+### Follow-list profile-lock runtime reproduction (26 December 2026)
+
+- Disposable PostgreSQL 17.12 test used a transaction-scoped synthetic schema, two accounts (non-friend viewer A and locked target B), and a third listed member C. The source-derived lock helper returned `true` for A/B while the source-derived current follow-list RPC returned one row for both `followers` and `following` under public list visibility.
+- The eligible-friend case retained access; a reciprocal block caused the follow-list RPC to reject access.
+- The transaction ended in ROLLBACK. A post-run catalog query confirmed no temporary schema remained and the public schema remained untouched (zero application tables in this isolated project).
+- This reproduces the function-logic gap in a synthetic PostgreSQL fixture; it is not a full migration replay or PostgREST integration test, and does not prove the production deployed function body.
+- **Required next acceptance:** add a reusable fixture and assertions covering public/friends/custom list visibility, both directions, friend eligibility, reciprocal blocks, inactive target, listed-member field redaction and cleanup. Then validate the friends-list/follow-list parity after a forward-only candidate replacement in a disposable full replay. Keep production remediation gated.
