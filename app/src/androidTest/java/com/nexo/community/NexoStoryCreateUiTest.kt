@@ -13,7 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.onAllNodes
+import androidx.compose.ui.test.onNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -40,7 +40,7 @@ class NexoStoryCreateUiTest {
             }
         }
 
-        composeRule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("A test Story")
+        composeRule.onNode(hasSetTextAction()).performTextInput("A test Story")
         composeRule.onNodeWithText("Share story").performClick()
         composeRule.waitForIdle()
 
