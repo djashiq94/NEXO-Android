@@ -59,7 +59,7 @@ AS $lock$
   WHEN NOT EXISTS (SELECT 1 FROM public.profile_privacy pp WHERE pp.user_id=p_owner_user_id) THEN true
   WHEN EXISTS (SELECT 1 FROM public.user_blocks b
    WHERE (b.blocker_id=p_owner_user_id AND b.blocked_id=p_viewer_user_id)
-      OR (b.blocker_id=p_viewer_id AND b.blocked_id=p_owner_user_id)) THEN true
+      OR (b.blocker_id=p_viewer_user_id AND b.blocked_id=p_owner_user_id)) THEN true
   ELSE coalesce((SELECT pp.profile_locked FROM public.profile_privacy pp
                  WHERE pp.user_id=p_owner_user_id),false)
        AND NOT EXISTS (SELECT 1 FROM public.friendships f
