@@ -65,7 +65,7 @@ internal class NexoAppwriteEncryptedSharedPreferences(
 
         delegate.all.forEach { (key, rawValue) ->
             val value = rawValue ?: return@forEach
-            if (value is String && rawValue.startsWith(ENCRYPTED_PREFIX)) {
+            if (value is String && value.startsWith(ENCRYPTED_PREFIX)) {
                 decoded[key] = decryptValue(key, value)
             } else {
                 decoded[key] = value
