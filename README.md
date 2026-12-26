@@ -2762,3 +2762,8 @@ The repository does not contain the original base schema artifact: `supabase/` c
 - Added forward-only migration `20261226100000_nexo_mfa_internal_function_hardening.sql`: moves both helpers to `private`, retains only role execution required for PostgREST hook and RLS evaluation, updates the Storage and public restrictive policies, and repoints the authenticator pre-request setting.
 - Applied the exact migration to the disposable project. Catalog/ACL checks and anon/authenticated SQL role-context smoke calls succeeded. Supabase security issue scan now reports zero security findings.
 - Historical MFA migration unchanged. No signed-JWT PostgREST request, MFA enrollment/AAL2 denial, Storage upload, Realtime delivery, or production database operation was performed. Milestone remains OPEN.
+
+
+## 26 December 2026 — CI remains blocked after MFA hardening
+
+The new migration triggered both PostgreSQL workflows, but runs [51896178889](https://github.com/djashiq94/NEXO-Android/actions/runs/51896178889) and [51896178902](https://github.com/djashiq94/NEXO-Android/actions/runs/51896178902) failed before runner allocation (`runner_id=0`, `steps=[]`). No test steps executed.
