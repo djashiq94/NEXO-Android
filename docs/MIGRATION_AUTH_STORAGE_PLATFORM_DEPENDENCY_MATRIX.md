@@ -138,7 +138,7 @@ Codes are expanded in the column headers; `Yes` records a literal token match in
 | 20261205125339_20261205182000_nexo_story_owner_viewer_list.sql | — | Yes | — | — | — | — | — | — | — | — |
 | 20261206034241_nexo_messaging_idempotent_text_send.sql | — | Yes | — | — | — | — | — | — | — | — |
 | 20261206035038_nexo_messaging_idempotent_text_send_contract_fix.sql | — | Yes | — | — | — | — | — | — | — | — |
-| 20261226100000_nexo_mfa_internal_function_hardening.sql | Yes | — | Yes | Yes | — | — | — | — | — | Yes |
+| 20261226100000_nexo_mfa_internal_function_hardening.sql | — | — | Yes | Yes | — | — | — | — | — | Yes |
 
 ## Platform dependency contract and validation boundary
 
