@@ -130,3 +130,10 @@ Add this helper to catalog/ACL assertions and the policy-helper acceptance suite
 - The transaction ended in ROLLBACK. A post-run catalog query confirmed no temporary schema remained and the public schema remained untouched (zero application tables in this isolated project).
 - This reproduces the function-logic gap in a synthetic PostgreSQL fixture; it is not a full migration replay or PostgREST integration test, and does not prove the production deployed function body.
 - **Required next acceptance:** add a reusable fixture and assertions covering public/friends/custom list visibility, both directions, friend eligibility, reciprocal blocks, inactive target, listed-member field redaction and cleanup. Then validate the friends-list/follow-list parity after a forward-only candidate replacement in a disposable full replay. Keep production remediation gated.
+
+
+### Reusable follow-list fixture draft (26 December 2026)
+
+- Added `ci/postgres/follow_list_profile_lock_fixture.sql` and `ci/postgres/follow_list_profile_lock_assertions.sql`. The draft builds a synthetic Supabase-shaped schema, installs the source follow-list migration, and covers the known locked-target reproduction, both list directions, friendship, friends/custom audience gates, reciprocal blocks, inactive target, listed-member redaction and cleanup by disposable-database teardown.
+- The draft is **not accepted or wired into CI yet**. Initial direct execution attempts against the isolated PostgreSQL project exposed an unresolved assertion/runtime mismatch. The earlier focused manual reproduction remains valid evidence for the narrow locked non-friend/public-list case, but the broader reusable suite has not passed.
+- Workflow wiring was deliberately withheld until the fixture can pass end-to-end. Do not treat these draft SQL files as a completed regression suite or use them against production.
