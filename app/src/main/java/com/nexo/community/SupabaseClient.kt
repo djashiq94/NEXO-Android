@@ -29,8 +29,8 @@ data class NexoSavedAccount(
 
 object NexoSupabase {
     const val DEFAULT_ACCOUNT_SLOT = "primary"
-    private const val SUPABASE_URL = "https://ruerfdxpbywfyqtgzopi.supabase.co"
-    private const val SUPABASE_KEY = "sb_publishable_gJ-hFFeg5VaKAU6dFUn_GQ_JuUFbHvK"
+    private const val SUPABASE_URL = "https://jkulhszqwgfuyqnqhnes.supabase.co"
+    private const val SUPABASE_KEY = "sb_publishable_D2pFSPSp10Q8SkmVKifHpw_joZ0ffV0"
     private const val ACCOUNT_PREFS = "nexo_account_registry"
     private const val ACTIVE_SLOT_KEY = "active_account_slot"
     private const val ACCOUNTS_KEY = "encrypted_accounts_v1"
