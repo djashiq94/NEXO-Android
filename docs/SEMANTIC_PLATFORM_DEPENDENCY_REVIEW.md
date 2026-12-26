@@ -181,3 +181,21 @@ These helpers are also eligible for direct RPC exposure in the public schema. Th
 - Profile albums: direct RPC access to internal visibility helper denied; Storage upload/view/delete policies still evaluate for owner, eligible viewer, blocked viewer and unrelated viewer; registered media cannot be removed by unrelated callers.
 - Catalog assertions verify owner, SECURITY DEFINER, empty search_path, final ACL, private-schema usage and exact final policy expressions after ordered replay.
 - These are source-level migration findings only. No SQL, PostgreSQL, PostgREST or Storage API runtime test was executed; no migration or ACL was changed.
+
+
+## Conversation-member RLS helper — direct RPC exposure candidate (26 December 2026)
+
+Source inspection of `20261202104816_nexo_broadcast_channels.sql` identified `public.nexo_messaging_can_view_conversation_member(uuid,uuid)` as a policy-only predicate with a broader direct-call surface:
+
+- It is SECURITY DEFINER with an empty search_path and is granted EXECUTE to `authenticated`.
+- The `conversation_members` SELECT policy calls it for each candidate row, passing the row's conversation and target user IDs.
+- Its body verifies that the caller is an active member of the conversation, then returns whether the caller-selected target user is also an active member. For non-channel conversations it returns true for any target member; for channels it additionally restricts target identities to self or channel admins.
+- Exact-name repository search found only the function definition/grant and its RLS policy as source callers. No Android or other RPC caller was found.
+
+The policy needs the predicate to evaluate other rows, so a blind authenticated EXECUTE revoke would break policy evaluation. However, because the same function is exposed in `public`, an authenticated client can call it directly with arbitrary conversation and target-user IDs, turning the RLS helper into a membership-probing RPC. This is a source-confirmed exposure candidate, not evidence of exploitation or a demonstrated disclosure of message content.
+
+**Remediation direction (not applied):** after migration baseline reconciliation and disposable replay, move this policy-only helper into the unexposed `private` schema (or another verified non-API schema), rewrite the SELECT policy to reference it, and grant only the schema/function privileges required for RLS evaluation. Verify the actual PostgREST exposed-schema configuration. Do not simply revoke authenticated execution while the policy still references the public function.
+
+**Isolated acceptance:** confirm the final policy references the private helper; authenticated users can still select only rows allowed by the policy; direct `/rpc/nexo_messaging_can_view_conversation_member` is unavailable through PostgREST; synthetic direct/group/channel membership cases preserve expected participant visibility; unrelated and non-member targets cannot be probed; owner, SECURITY DEFINER, empty search_path, schema USAGE and effective policy-role EXECUTE are verified after full ordered replay.
+
+**Evidence boundary:** source inspection and exact-name GitHub search only. No SQL/Python suite, PostgreSQL runtime, PostgREST request or two-account test was executed. No migration, ACL, production database or live data was changed. The milestone remains OPEN.
