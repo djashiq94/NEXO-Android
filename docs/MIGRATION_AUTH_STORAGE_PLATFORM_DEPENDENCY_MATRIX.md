@@ -2,7 +2,7 @@
 
 **Status: IN PROGRESS — source inventory only; not a runtime compatibility pass.**
 
-Baseline: 115 tracked SQL files, 112 ledger-mapped identities, and 3 held tracked-only candidates. This matrix records direct token inspection of 26 unique mapped migration sources selected from platform-sensitive paths. The remaining mapped sources have not yet been individually classified. Negative findings do not rule out indirect dependencies.
+Baseline: 115 tracked SQL files, 112 ledger-mapped identities, and 3 held tracked-only candidates. This matrix records direct token inspection of 27 unique mapped migration sources selected from platform-sensitive paths. The remaining mapped sources have not yet been individually classified. Negative findings do not rule out indirect dependencies.
 
 ## Classification
 
@@ -72,7 +72,7 @@ The table records literal source-token presence, not full SQL dependency semanti
 
 ## Gates and remaining work
 
-1. Source coverage: inspect the remaining 86 ledger-mapped migration sources with the same token inventory, then review indirect dependencies through called functions/triggers/policies. This file is not yet a complete 112-migration matrix.
+1. Source coverage: inspect the remaining 85 ledger-mapped migration sources with the same token inventory, then review indirect dependencies through called functions/triggers/policies. This file is not yet a complete 112-migration matrix.
 2. Auth/PostgREST runtime: owner/platform must resolve the disposable project's Data API quota restriction without changing production. Then prove hook invocation by an actual request and test synthetic AAL1/AAL2 identities through Auth.
 3. Storage runtime: use only synthetic disposable buckets/objects and Storage API requests.
 4. Realtime runtime: verify migration-specific publication membership and real authenticated event delivery.
