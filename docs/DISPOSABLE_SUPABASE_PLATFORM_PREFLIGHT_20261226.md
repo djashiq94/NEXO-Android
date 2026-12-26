@@ -1,0 +1,84 @@
+# Disposable Supabase Platform Preflight — 26 December 2026
+
+## Environment
+
+- Project: `NEXO-Isolated-DB-Validation`
+- Project ref: `bltdihxanlahiqbzquvc`
+- Region: `ap-south-1` (Mumbai)
+- PostgreSQL: `17.12.0.012`
+- Status at verification: `ACTIVE_HEALTHY`
+- Monthly project quote before creation: `$0`
+- Scope: read-only PostgreSQL catalog inspection only.
+
+This is a newly provisioned disposable project, separate from production NEXO. No production database connection/query/write/export was made. No migrations, schema changes, synthetic records, or secrets were inserted.
+
+## Expanded catalog preflight
+
+The expanded SELECT completed successfully and returned **29 probes: 20 available, 9 unavailable**.
+
+| Probe | Available | Evidence |
+|---|---:|---|
+| role: anon | Yes | `pg_roles.rolname` |
+| role: authenticated | Yes | `pg_roles.rolname` |
+| role: service_role | Yes | `pg_roles.rolname` |
+| role: authenticator | Yes | `pg_roles.rolname` |
+| schema: auth | Yes | `pg_namespace.nspname` |
+| relation: auth.users | Yes | `to_regclass` |
+| function: auth.uid() | Yes | `to_regprocedure` |
+| function: auth.jwt() | Yes | `to_regprocedure` |
+| function: auth.role() | Yes | `to_regprocedure` |
+| relation: auth.mfa_factors | Yes | `to_regclass` |
+| relation: auth.sessions | Yes | `to_regclass` |
+| schema: storage | Yes | `pg_namespace.nspname` |
+| relation: storage.objects | Yes | `to_regclass` |
+| relation: storage.buckets | Yes | `to_regclass` |
+| function: storage.foldername(text) | Yes | `to_regprocedure` |
+| schema: realtime | Yes | `pg_namespace.nspname` |
+| schema: cron | No | `pg_namespace.nspname` |
+| relation: cron.job | No | `to_regclass` |
+| function: cron.schedule | No | `pg_proc.proname` |
+| schema: net | No | `pg_namespace.nspname` |
+| function: net.http_post | No | `pg_proc.proname` |
+| publication: supabase_realtime | Yes | `pg_publication.pubname` |
+| schema: vault | Yes | `pg_namespace.nspname` |
+| relation: vault.decrypted_secrets | Yes | `to_regclass` |
+| extension: pg_net | No | `pg_extension.extname` |
+| extension: pg_cron | No | `pg_extension.extname` |
+| extension: supabase_vault | Yes | `pg_extension.extname` |
+| PostgREST pre-request setting | No | `current_setting(..., true)` |
+| authenticator role pgrst.db_pre_request config | No | `pg_db_role_setting.setconfig` |
+
+Additional catalog observations:
+
+- The `authenticator` role has `statement_timeout`, `lock_timeout`, and preload-library settings, but no `pgrst.db_pre_request` entry.
+- The `supabase_realtime` publication exists with `puballtables=false`; migration-specific table membership and actual Realtime delivery remain to be tested.
+- Auth and Storage relations are owned by the Supabase platform. They must not be replaced with locally fabricated relations in this Supabase-compatible environment.
+- The Vault schema/relation and extension exist. No Vault secret values were read or inserted by this work.
+
+## Migration dependency implications
+
+1. **Auth:** keep real platform roles, Auth relations and helper functions. Add synthetic test identities/factors/sessions only through a disposable Auth path. Validate signed JWT claims, role mapping, MFA and session revocation via actual Auth/PostgREST requests. A hand-written `auth.uid()` function or request-claim GUC is only a narrow SQL fixture.
+2. **Storage:** retain real `storage.objects`, `storage.buckets` and helper functions. Use synthetic buckets and objects through the Storage service. Validate policies, ownership, uploads, deletes and cleanup with service requests. Empty fake tables are not an acceptable replacement.
+3. **Realtime:** retain the real publication/schema; assert the required NEXO tables are members after migrations, then validate authorization and delivery through the Realtime service. Publication existence alone is not proof.
+4. **Vault:** retain the platform Vault relation but keep it empty. Tests that need worker configuration should use an isolated no-secret stub or inert synthetic values. Never copy production secrets.
+5. **Cron and pg_net:** absent in the fresh project. Check supported extension enablement in this disposable project before replay. If unavailable, use inert cron/HTTP capture shims only for SQL/function/queue assertions, and label scheduler/HTTP delivery as untested. Do not permit external network calls.
+6. **PostgREST pre-request:** absent from both current setting and authenticator role configuration. Test actual PostgREST role configuration and hook execution in an isolated environment. Direct invocation of the NEXO hook does not prove the request hook is wired.
+
+Source migration groupings:
+
+- Auth identity: 83 direct `auth.uid()` hits; Auth user relation: 14 files.
+- MFA/AAL: `20261204064129_nexo_mfa_totp_and_aal_enforcement.sql`.
+- Session lifecycle/revocation: `20261204065511_nexo_per_session_management_and_revocation.sql`.
+- Cron scheduling: `20261201170824`, `20261202052806`, `20261202064310`, `20261202094527`, `20261203080308`.
+- Realtime publication/authorization: call and notification migration paths documented in the per-file matrix.
+- Storage: posts/media, messaging, stories, conversation albums, broadcast, profile albums, app-update and comment-media paths.
+- Vault/HTTP: message-expiry, story expiry, call-provider cleanup and push-dispatch paths.
+
+## Verification boundary and next actions
+
+- The expanded catalog SELECT was executed successfully against the disposable project's PostgreSQL database.
+- The SELECT body was run through Supabase's SQL execution interface; psql-only `\\pset` client directives were omitted.
+- The Python source guard, psql runner, focused friend/group and legacy-feed PostgreSQL suites, migration replay, rollback, teardown/recovery, Auth API/PostgREST request flow, Storage API, Realtime delivery, cron execution and pg_net delivery remain unexecuted.
+- The full ordered migration replay remains blocked by the missing authoritative pre-history schema baseline and the unresolved provenance of the tracked-only posts foundation. Do not fabricate bootstrap DDL or migration-ledger rows.
+- Keep **Isolated Database Validation and Migration Readiness OPEN**.
+
