@@ -3587,7 +3587,7 @@ fun ChatScreen(
 
         if (errorMessage != null) {
             Text(
-                text = errorMessage!!,
+                text = nexoUserMessage(errorMessage),
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(
                     horizontal = 14.dp,
