@@ -26,11 +26,19 @@ BEGIN
  IF NOT public.nexo_profile_lock_blocks_view(b,a) THEN
   RAISE EXCEPTION 'fixture invalid: non-friend viewer should be blocked by profile-lock helper';
  END IF;
- SELECT count(*) INTO n FROM public.nexo_get_member_follow_list(b,'followers');
- IF n<>2 THEN RAISE EXCEPTION 'expected source gap for followers (including only active listed member), got %',n; END IF;
- SELECT count(*) INTO n FROM public.nexo_get_member_follow_list(b,'following');
- IF n<>1 THEN RAISE EXCEPTION 'expected source gap for following, got %',n; END IF;
- RAISE NOTICE 'REPRODUCED: locked non-friend receives both follow-list directions despite profile-lock helper denial';
+ BEGIN
+  PERFORM * FROM public.nexo_get_member_follow_list(b,'followers');
+  RAISE EXCEPTION 'locked non-friend unexpectedly received followers list';
+ EXCEPTION WHEN raise_exception THEN
+  IF SQLERRM<>'Member follow list is unavailable.' THEN RAISE; END IF;
+ END;
+ BEGIN
+  PERFORM * FROM public.nexo_get_member_follow_list(b,'following');
+  RAISE EXCEPTION 'locked non-friend unexpectedly received following list';
+ EXCEPTION WHEN raise_exception THEN
+  IF SQLERRM<>'Member follow list is unavailable.' THEN RAISE; END IF;
+ END;
+ RAISE NOTICE 'PASS: profile lock denies both follow-list directions for non-friend';
 
  INSERT INTO public.friendships VALUES(a,b);
  IF public.nexo_profile_lock_blocks_view(b,a) THEN
