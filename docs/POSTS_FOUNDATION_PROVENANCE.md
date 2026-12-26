@@ -98,3 +98,8 @@ Reconcile the authoritative base-schema provenance for `profiles`,
 by the first migration set. If no safe authoritative artifact is available,
 record the precise owner-provided evidence needed and continue the independent
 migration dependency matrix without fabricating a baseline.
+
+
+## Base social schema and platform prerequisite provenance (26 December 2026)
+
+The follow-on [Pre-history base schema and Supabase platform provenance matrix](BASE_SCHEMA_PROVENANCE_MATRIX.md) records the minimum source-confirmed fields referenced by the first migrations and distinguishes those references from authoritative DDL. It also expands the runtime prerequisites to Auth, Storage, PostgREST, Realtime and scheduled worker services. No base DDL artifact was recovered; do not implement a full-history bootstrap or claim production equivalence from synthetic fixtures.
