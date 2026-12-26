@@ -1,8 +1,8 @@
 # Migration-by-Migration Auth, Storage and Platform Dependency Matrix
 
-**Status: DIRECT SOURCE INVENTORY COMPLETE — indirect dependency review and runtime compatibility validation remain OPEN.**
+**Status: SOURCE-LEVEL PLATFORM PREREQUISITE CLASSIFICATION COMPLETE TO THE EVIDENCE BELOW — exhaustive transitive graph and runtime compatibility remain OPEN.**
 
-Baseline at this checkpoint: 116 tracked SQL files, 112 live-ledger-mapped identities, 3 held tracked-only candidates, and 1 forward-only MFA hardening migration not yet part of the production ledger. Direct token inspection now covers 113 sources (112 mapped identities plus the forward-only hardening migration). Negative findings do not rule out indirect dependencies.
+Inventory at this checkpoint: 117 tracked SQL sources comprising 112 live-ledger-mapped identities, four tracked-only candidates, and one forward-only MFA hardening source. The original direct-token table covers the 112 mapped identities plus the MFA hardening source; the four candidate sources are classified in the overlay below. Negative findings do not rule out indirect dependencies.
 
 ## Related semantic review
 
@@ -178,3 +178,69 @@ Codes are expanded in the column headers; `Yes` records a literal token match in
 7. Full replay: remains blocked by missing authoritative pre-history schema provenance and held posts-foundation candidate. Do not fabricate baseline DDL or migration-ledger rows.
 
 No production database, live data, production secrets, APK build, or release was used. Keep Isolated Database Validation and Migration Readiness OPEN.
+
+
+## Effective platform prerequisite overlay — 26 December 2026
+
+This overlay resolves the direct-token inventory into migration-level prerequisites where the source call graph has been traced. It distinguishes direct source references, inherited dependencies through functions/policies/triggers, and service behavior that SQL fixtures cannot prove. The direct-source tables above remain the lexical index for the 112 ledger-mapped files; this section adds the four tracked-only candidates and the transitive platform edges established by the semantic review.
+
+### Source inventory reconciliation
+
+| Source class | Count | Replay disposition |
+|---|---:|---|
+| Live-ledger-mapped migration identities | 112 | Historical order only, after baseline provenance is recovered |
+| Tracked-only candidates held outside the ledger | 4 | Do not replay as historical migrations or insert ledger rows |
+| Forward-only MFA internal-function hardening | 1 | Source candidate; requires ordered disposable replay and API/policy acceptance |
+| **Tracked SQL source total** | **117** | Inventory count, not proof that the set is a clean bootstrap |
+
+The four tracked-only candidates are 20261201120000_posts_foundation.sql, 20261207090000_nexo_friend_request_group_invitation_push.sql, 20261221100000_nexo_legacy_feed_privacy_hardening.sql, and 20261226120000_nexo_member_follow_list_profile_lock_enforcement.sql. The MFA hardening file is 20261226100000_nexo_mfa_internal_function_hardening.sql. The three historical candidates remain held for provenance/replay reasons; the follow-list and MFA files are forward-only candidates and are not evidence of production deployment.
+
+### Additional per-source platform classification
+
+| Migration source | Direct platform dependency | Inherited prerequisite / behavior | Focused PostgreSQL can establish | Genuine platform runtime still required |
+|---|---|---|---|---|
+| 20261201120000_posts_foundation.sql (tracked-only) | auth.users FK; auth.uid() in five RPCs | profiles, friendships, user_follows are pre-history social relations; role grants require Supabase role semantics | Table/function DDL, constraints, RPC logic against explicitly synthetic social/Auth contracts | Auth-managed FK/cascade semantics and signed-JWT identity through PostgREST |
+| 20261207090000_nexo_friend_request_group_invitation_push.sql (tracked-only) | No direct platform token in this replacement source | Replaced triggers call the central notification writer and nexo_push_enqueue_to_active_devices(); that helper reads Vault and queues net.http_post through pg_net | Trigger binding, inbox writer acceptance, queue persistence, suppression, deduplication, inert Vault/HTTP boundary | Actual Vault secret retrieval, pg_net request lifecycle and isolated worker delivery; never external production endpoints |
+| 20261221100000_nexo_legacy_feed_privacy_hardening.sql (tracked-only) | auth.uid() | Calls nexo_posts_can_view_post(); inherits profile status/privacy, profile-lock, reciprocal blocks, friendship/follower audience and recursive-share graph | Return contract, pagination, helper logic, synthetic two-account visibility and redaction | Signed Auth identity and RLS/PostgREST request behavior |
+| 20261226120000_nexo_member_follow_list_profile_lock_enforcement.sql (tracked-only) | No direct Auth/Storage token in the patch | Rewrites an RPC whose existing body uses auth.uid() and calls nexo_profile_lock_blocks_view(); inherits profile/friendship/follow/custom-audience/block state | Function replacement anchor, idempotency, signature/ACL preservation and synthetic lock/audience assertions | Authenticated PostgREST caller identity and real role/RLS request context |
+| 20261226100000_nexo_mfa_internal_function_hardening.sql (forward-only) | Auth JWT/MFA/session objects; Storage policy; PostgREST hook configuration | Moves final helper/hook definitions to private, repoints policies and depends on the final per-session hook body | Catalog/schema/ACL/policy references and direct helper assertions | Actual Auth factor/session lifecycle, signed claims, authenticator request hook, Storage policy request |
+
+### Migration families with transitive platform requirements
+
+| Migration(s) | Effective platform prerequisite | SQL-only evidence boundary | Required platform acceptance |
+|---|---|---|---|
+| 20261202094527_nexo_stories_foundation.sql | Auth identity + profiles/blocks/friendships/follows + Storage objects/buckets/path helper + Vault + Cron + pg_net | Story/feed/path helper logic and synthetic social/object metadata | Auth user identity; Storage upload/read/delete ownership; scheduled expiry; Vault secret read and local-only worker HTTP capture |
+| 20261202094627_nexo_stories_retention_soft_delete.sql, 20261202094941_nexo_stories_internal_visibility_helper.sql, 20261205122248_20261205160000_nexo_story_post_shares.sql, 20261205122651_20261205161000_nexo_story_visibility_grants.sql, 20261205124926_20261205180000_nexo_story_reactions_replies.sql, 20261205125013_20261205181000_nexo_story_reply_profile_and_reaction_result_fix.sql, 20261205125123_20261205181500_nexo_story_reply_execute_privileges.sql, 20261205125339_20261205182000_nexo_story_owner_viewer_list.sql | Inherit story Auth/social audience and, where media paths are involved, Storage policy execution; later grants replace earlier helper ACLs | Function, grant, helper and policy catalog checks; synthetic audience cases | Two-account Auth/PostgREST and Storage API access matrix; confirm final ACL after all replacements |
+| 20261201160600_nexo_posts_media_attachments.sql, 20261201161343_nexo_posts_media_limit_ten.sql, 20261202000333_nexo_posts_unregistered_media_cleanup.sql | Auth identity; Storage objects/buckets/path helper and owner metadata | Attachment metadata, limits, helper logic and cleanup predicates using synthetic objects | Storage API upload, ownership, registered/unregistered deletion and cleanup behavior |
+| 20261202075035_nexo_conversation_shared_albums.sql, 20261202075328_nexo_album_register_existing_uploaded_object.sql, 20261202094050_nexo_messaging_upload_limit_50mb.sql, 20261203170106_nexo_profile_photo_albums.sql, 20261203170656_nexo_profile_album_item_limit.sql, 20261201181112_nexo_message_gif_mime_support.sql, 20261201181149_nexo_message_gif_storage_mime_support.sql, 20261203043614_nexo_public_app_update_bucket.sql | Auth-bound ownership plus Storage bucket/object metadata and policy/helper semantics | Bucket DDL/configuration, path checks, size/MIME constraints and policy predicates | Real Storage bucket/object API, upload/download, signed URL and owner/delete behavior |
+| 20261205120435_20261205152000_nexo_post_comment_media.sql, 20261205120746_20261205153000_nexo_comment_media_orphan_sweep.sql | Auth identity + Storage object/path ownership; comment media policy helpers | Policy expressions and helper logic with synthetic owner/path/object rows | Storage INSERT/SELECT/DELETE policy enforcement and orphan cleanup using synthetic Storage objects |
+| 20261203025712_nexo_in_app_notification_center.sql, 20261202105228_nexo_broadcast_channel_realtime_privacy.sql, 20261202033109_nexo_audio_video_calls.sql, 20261204064551_nexo_mfa_realtime_enforcement.sql | Realtime publication/schema membership and Auth-aware row/channel authorization | Publication membership, SQL policies and row transitions | Authenticated Realtime channel join, authorization denial, and actual event delivery/filtering |
+| 20261203030446_nexo_notification_audit_trigger.sql, 20261202183738_nexo_app_wide_diagnostic_audit.sql, 20261203185358_nexo_diagnostic_trigger_function_not_rpc.sql | Auth actor attribution via auth.uid(); trigger install timing | Trigger presence, synthetic actor/transaction metadata, changed-column-only payload | Verify request actor vs background/service writes through real request roles; inspect persisted audit metadata |
+| 20261203030816_nexo_notification_push_block_guard.sql, 20261203034316_20261203060000_nexo_notification_remaining_features.sql, 20261203035754_nexo_notification_trigger_priority_casts.sql, 20261203055617_nexo_notification_integer_priority_compatibility.sql, 20261203071626_nexo_system_announcement_priority_compatibility.sql, 20261203080308_nexo_mentions_birthdays_story_notifications.sql, 20261203065305_nexo_social_notification_inbox_backfill.sql, 20261203075107_nexo_notification_unread_controls.sql, 20261207090000_nexo_friend_request_group_invitation_push.sql | Inherited Auth identity/social graph/preferences and central notification writer; push paths inherit Vault/pg_net from enqueue helper; birthday path inherits Cron | Trigger/writer logic, preference/block suppression, grouping, durable queue and inert network capture | Real Auth actor context; scheduled birthday execution; Vault/pg_net worker path and controlled local delivery |
+| 20261203064624_nexo_push_event_driven_dispatch.sql, 20261201170824_nexo_message_expiry_cleanup_worker.sql, 20261202064310_nexo_call_provider_cleanup_queue.sql | Vault secret reads + pg_net HTTP queue; Cron for scheduled workers; queue/trigger portions remain PostgreSQL | Queue persistence, idempotent state transitions, job registration and local HTTP capture | Scheduler execution context, Vault secret resolution and pg_net completion/error lifecycle against local capture only |
+| 20261202052806_nexo_call_lifecycle_reliability.sql | pg_cron scheduler invoking expiry routine | Job catalog and expiry routine/idempotency logic | Actual scheduled execution with synthetic stale calls and repeat-run assertions |
+| 20261204064129_nexo_mfa_totp_and_aal_enforcement.sql, 20261204065511_nexo_per_session_management_and_revocation.sql, 20261204064855_nexo_security_devices_and_alerts.sql, 20261204074916_nexo_security_function_execute_hardening.sql, 20261226100000_nexo_mfa_internal_function_hardening.sql | Auth JWT claims, MFA factor records, Auth sessions, Storage policy, PostgREST authenticator hook; later migration replaces helper/hook bodies and schema | Catalog/ACL, helper logic with synthetic claims and session rows | Auth factor enrollment/verification, signed AAL1/AAL2 claims, session revocation invalidation, actual PostgREST hook invocation and Storage request policy |
+| 20261202104816_nexo_broadcast_channels.sql | Auth identity and conversation membership; its row policy calls a SECURITY DEFINER membership helper | Function/policy logic, owner/search_path/ACL and synthetic membership | Authenticated PostgREST query plus proof that helper is not directly exposed as an RPC; Realtime delivery is separately gated |
+| 20261202051440_nexo_incoming_call_push_notifications.sql | Auth identity and notification/push helper chain | Trigger/writer and queue state using synthetic actors | Real request identity and, if delivery is exercised, Vault/pg_net worker boundary |
+
+The remaining migrations whose direct-source matrix contains only PostgreSQL DDL, indexes, constraints, or calls to already-covered Auth-aware RPCs do not require a separate external service merely to parse/apply their SQL. Their transitive caller requirements are inherited from the rows above. A dash in the lexical matrix still must not be interpreted as proof of platform independence where the final function/policy/trigger call graph has not been checked.
+
+### Execution-environment mapping
+
+| Validation layer | Smallest suitable disposable environment | What it proves | Current status |
+|---|---|---|---|
+| PostgreSQL DDL, functions, triggers, constraints, ACL/catalog | PostgreSQL 17 disposable database with synthetic, namespace-isolated fixtures | SQL engine behavior and the explicitly modeled schema contract | Focused PostgreSQL 17.12 runs passed for friend/group push (12 groups), legacy-feed privacy (8 groups), and follow-list profile-lock candidate; not a complete replay |
+| Auth + PostgREST + MFA | Full Supabase-compatible disposable stack with Auth and Data API enabled, separate synthetic users/factors/JWT sessions | Real signed JWT, role mapping, request hook, session revocation and RLS behavior | Blocked: isolated Data API returned HTTP 402 exceed_storage_size_quota; no quota/billing change authorized |
+| Storage | Same disposable Supabase stack with Storage API enabled and synthetic buckets/objects | Platform ownership metadata, API operations and policy evaluation | Catalog preflight only; no Storage API request/objects tested |
+| Realtime | Same stack plus two synthetic authenticated clients | Channel authorization and actual event delivery | Publication/schema preflight only; no clients or event delivery tested |
+| Cron + Vault + pg_net | PostgreSQL 17.12 stack with pg_cron/pg_net and Vault-compatible secrets, plus local capture endpoint | Scheduler, secret access, durable HTTP queue and delivery lifecycle | Extension/catalog preflight and inert SQL evidence only; no scheduled job, secret or HTTP dispatch run |
+| Full ordered replay | Disposable PostgreSQL + Supabase platform services plus authoritative baseline and exact ledger snapshot | Reproducible application of all applicable migrations in recorded order | Blocked by missing authoritative pre-history schema and unresolved posts-foundation provenance |
+
+### Matrix completion criteria and evidence limits
+
+- Direct-source classification now covers the 112 mapped migrations, four tracked-only candidates and one forward-only MFA hardening source (117 SQL files total).
+- Indirect dependency edges above are source-confirmed where the semantic review identifies the called function, policy, trigger or job. They are not runtime proof; untraced edges remain explicitly unresolved.
+- The PostgreSQL-only column does not mean safe to replay without the missing social base schema, migration ordering and final function replacement analysis.
+- The isolated Supabase project has PostgreSQL 17.12, and catalog preflight previously confirmed Auth/Storage/Realtime/Vault objects, pg_cron 1.6.4 and pg_net 0.20.4. That preflight does not demonstrate usable API or worker behavior.
+- The Data API HTTP 402 quota restriction, GitHub Actions runner allocation failure, and missing authoritative baseline remain separate blockers. Do not change billing/quota, relax loopback protections, fabricate baseline DDL, or write production migration-ledger rows.
+- **Disposition:** migration-level platform prerequisites are classified to the source evidence currently available; end-to-end platform compatibility and complete ordered replay remain OPEN.
