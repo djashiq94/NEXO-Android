@@ -44,7 +44,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
-fun MarketplaceScreen() {
+fun MarketplaceScreen(onOpenMemberProfile: (String) -> Unit = {}, onContactSeller: (String) -> Unit = {}) {
     val scope = rememberCoroutineScope()
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedCategory by rememberSaveable { mutableStateOf("For you") }
@@ -61,7 +61,7 @@ fun MarketplaceScreen() {
     var publishing by remember { mutableStateOf(false) }
     var selectedPhotoUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var imageUrls by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
-    var sellerProfiles by remember { mutableStateOf<Map<String, NexoOtherMemberProfile>>(emptyMap()) }
+    var sellerProfiles by remember { mutableStateOf<Map<String, NexoOtherMemberProfile>>(emptyMap()) }\n    var selectedListing by remember { mutableStateOf<NexoMarketplaceListing?>(null) }
 
     val categories = remember { listOf("For you", "Vehicles", "Electronics", "Home", "Fashion", "Jobs", "Free") }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -130,7 +130,7 @@ fun MarketplaceScreen() {
         } else {
             LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(listings, key = { it.id }) { listing ->
-                    Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, tonalElevation = 1.dp) {
+                    Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, tonalElevation = 1.dp, onClick = { selectedListing = listing }) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(listing.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -177,7 +177,7 @@ fun MarketplaceScreen() {
         }
     }
 
-    if (showCreate) {
+    selectedListing?.let { listing ->\n        AlertDialog(\n            onDismissRequest = { selectedListing = null },\n            title = { Text(listing.title) },\n            text = {\n                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {\n                    imageUrls[listing.id]?.forEach { url -> AsyncImage(model = url, contentDescription = listing.title, modifier = Modifier.fillMaxWidth()) }\n                    Text(listing.price?.let { "৳%.2f".format(it) } ?: "Price not specified", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)\n                    listing.locationText?.takeIf { it.isNotBlank() }?.let { Text(it) }\n                    Text(listing.description?.ifBlank { "No description provided." } ?: "No description provided.")\n                    Text("Seller · " + (sellerProfiles[listing.sellerUserId]?.let { profile -> listOfNotNull(profile.firstName, profile.lastName).joinToString(" ").ifBlank { profile.username ?: "NEXO member" } } ?: "NEXO member"))\n                }\n            },\n            confirmButton = { NexoPrimaryButton(text = "Message seller", onClick = { selectedListing = null; onContactSeller(listing.sellerUserId) }) },\n            dismissButton = { NexoTextButton(onClick = { selectedListing = null }) { Text("Close") } }\n        )\n    }\n\n    if (showCreate) {
         AlertDialog(
             onDismissRequest = { if (!publishing) showCreate = false },
             title = { Text("Sell on Marketplace") },
