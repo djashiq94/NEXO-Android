@@ -274,7 +274,7 @@ fun NexoErrorState(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            message,
+            nexoUserMessage(message),
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             color = MaterialTheme.colorScheme.error,
             style = MaterialTheme.typography.bodyMedium,
@@ -553,7 +553,7 @@ fun NexoConfirmationDialog(
                 Text(message)
                 errorMessage?.takeIf { it.isNotBlank() }?.let { error ->
                     Text(
-                        text = error,
+                        text = nexoUserMessage(error),
                         modifier = Modifier.semantics {
                             liveRegion = LiveRegionMode.Polite
                         },
@@ -593,7 +593,7 @@ fun NexoInlineError(
 ) {
     if (message.isBlank()) return
     Text(
-        text = message,
+        text = nexoUserMessage(message),
         modifier = modifier.semantics {
             liveRegion = LiveRegionMode.Polite
         },
