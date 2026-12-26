@@ -2724,3 +2724,10 @@ The repository does not contain the original base schema artifact: `supabase/` c
 - The existing friend/group HTTP-capture fixture remains suitable only for offline queue assertions; it does not prove pg_net delivery. The Auth, Storage and Realtime catalog objects should be used as platform-owned objects, with synthetic test identities/buckets/objects and end-to-end service checks added separately.
 - **Verification:** actual read-only PostgreSQL catalog query executed on the disposable project. No Python suite, migration replay, Auth/PostgREST request, Storage API, Realtime delivery, cron, pg_net, rollback or teardown suite has run. The milestone remains OPEN; the missing authoritative pre-history schema baseline still blocks full ordered replay.
 - Production database untouched; no APK build/release; only `main` used.
+
+
+## 26 December 2026 — Isolated worker-platform prerequisites enabled
+
+- Confirmed `pg_cron` 1.6.4 and `pg_net` 0.20.4 were available but not installed in the disposable Supabase project; enabled both there using the isolated migration `enable_isolated_pg_cron_and_pg_net`.
+- Verified the `cron` and `net` schemas, scheduler relation/functions, HTTP request queue and `net.http_post` function. Expanded preflight is now **27/29 present**; only the PostgREST pre-request setting and authenticator role-level configuration remain absent.
+- No cron job or outbound HTTP request was started. No production resources were accessed. Auth/PostgREST, Storage, Realtime, cron execution and pg_net delivery acceptance remain open.
