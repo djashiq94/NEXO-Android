@@ -50,3 +50,13 @@
 - Updated the semantic dependency review, README and isolated acceptance requirements. No corrective migration, ACL mutation or production action was performed.
 - **Verification:** source inspection and exact-name repository search only. No SQL/Python test, disposable PostgreSQL replay, PostgREST request or Storage API test ran. Milestone remains OPEN.
 - **Next target:** expand the ACL/caller inventory to other public SECURITY DEFINER policy predicates and build a migration-ordered acceptance manifest covering the profile-lock, story-audience, comment-media and profile-album helper families.
+
+
+## 26 December 2026 — Policy-helper ACL acceptance manifest and source guard
+
+- Added `docs/POLICY_HELPER_ACL_ACCEPTANCE_MANIFEST.md` with a family-by-family inventory and ordered acceptance plan for profile-lock, story-audience, story Storage, comment-media Storage and profile-album helpers. It specifies migration-order gates, final catalog/ACL assertions, two-account authorization cases, Storage policy checks, and success/failure cleanup.
+- Added `ci/test_policy_helper_acl_source.py` with six static regression checks for the story internal revoke followed by authenticated re-grant, arbitrary-viewer SECURITY DEFINER definition, profile-lock migration/invariant mismatch, comment-media helper-to-policy grants, profile-album helper grants/policy linkage and featured-item replacement linkage.
+- Updated `.github/workflows/isolated-database-validation.yml` to run the source guard. The workflow still needs an actual runner allocation and execution; no test pass is claimed here.
+- **Verification:** fetched and verified the new manifest, test source and workflow wiring on main. Python test execution, disposable PostgreSQL replay, PostgREST and Storage API runtime tests were not performed. Existing hosted PostgreSQL jobs have failed before runner allocation; disposable Data API quota restriction and migration baseline provenance blockers remain.
+- **Safety:** no corrective migration/ACL applied, no production DB or live data touched, no APK build/release, billing/quota change or branch creation. Isolated Database Validation and Migration Readiness remains OPEN.
+- **Next target:** obtain a successful run of the new static source guard and then continue the migration-replacement audit beyond these four helper families; keep all runtime acceptance gates blocked until a real disposable PostgreSQL/Supabase-compatible environment is available.
