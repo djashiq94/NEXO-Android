@@ -35,3 +35,11 @@
 - Found a migration replacement conflict: the story internal-visibility migration revokes authenticated execution on the arbitrary-viewer story predicate, but a later grant migration restores it. The SECURITY DEFINER helper accepts a caller-supplied viewer UUID without binding it to the caller, creating a potential story-audience relationship oracle.
 - Traced profile-album SECURITY DEFINER visibility and Storage-policy predicates; their authenticated grants also create direct public-schema RPC candidates, with policy execution requiring a coordinated private-schema/policy rewrite rather than a blind revoke.
 - Added source evidence, migration ordering and isolated acceptance requirements to the semantic dependency review. No ACL/migration changes or runtime tests were performed; milestone remains OPEN.
+
+
+### 26 December 2026 — Policy-helper ACL acceptance manifest
+
+- Added [Policy-helper ACL and Isolated Acceptance Manifest](docs/POLICY_HELPER_ACL_ACCEPTANCE_MANIFEST.md), consolidating the profile-lock, story-audience, comment-media and profile-album helper families into an ordered catalog/ACL, two-account, Storage-policy and cleanup acceptance plan.
+- Added `ci/test_policy_helper_acl_source.py` to detect the known story internal-revoke/later-grant regression, profile-lock source/invariant mismatch, and comment-media/profile-album helper-to-policy source linkage.
+- Wired the source regression test into the isolated database validation workflow. This is a source-level guard, not a PostgreSQL runtime test or proof of deployed ACLs.
+- The manifest explicitly keeps remediation gated on authoritative migration baseline reconciliation and disposable replay. No corrective migration or production change was made; milestone remains OPEN.
