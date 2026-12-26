@@ -65,3 +65,13 @@
 ### Workflow result for the policy-helper source guard (26 December 2026)
 
 The push triggered `NEXO Isolated Database Validation` run **51908791738** on commit `d69d82a9a12c1a52988b8782312c80cc66d562df`. GitHub reports the job failed with `runner_id=0` and an empty steps array. The runner was never allocated, so the new Python source guard did not execute. This is an infrastructure/runner-allocation failure, not a test failure and not a passing check. The subsequent documentation commits are later than the workflow's tested SHA and have no workflow run recorded yet.
+
+
+## 26 December 2026 — Legacy-feed RPC acceptance plan and source guard
+
+- Re-read the complete tracked-only `20261201120000_posts_foundation.sql` and confirmed its legacy `nexo_posts_get_feed(integer,integer)` SECURITY DEFINER body filters by the post's own audience and basic friendship/follower relationships, but does not call the later shared `nexo_posts_can_view_post(uuid)` helper or check `user_blocks`.
+- The migration grants EXECUTE to authenticated. The existing remediation report records profile-lock and block privacy gaps and confirms the current Android Home uses the cursor feed, while older installed clients remain a compatibility consideration.
+- Added `docs/LEGACY_FEED_RPC_ACCEPTANCE.md` with a migration-order gate and 12 synthetic two-account acceptance cases covering profile lock, reciprocal blocks, audience direction, shared-source visibility, own posts, deleted posts, function contract and cleanup.
+- Extended `ci/test_policy_helper_acl_source.py` with a static assertion that keeps the source-level gap visible and prevents treating the held foundation as ready for replay/remediation.
+- **Verification:** GitHub main source inspection and repository writes only. The new Python guard has not yet been executed. The tracked foundation's migration provenance remains unresolved; no corrective migration or ACL change was made. The GitHub Actions retry is pending.
+- **Safety:** production DB/live data untouched; no quota/billing changes, APK build/release or branch creation. Isolated Database Validation and Migration Readiness remains OPEN.
