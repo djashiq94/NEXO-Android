@@ -374,9 +374,9 @@ begin
         select 1
         from pg_catalog.pg_db_role_setting s
         join pg_catalog.pg_roles r on r.oid = s.setrole
-        cross join lateral unnest(s.setconfig) setting
+        cross join lateral unnest(s.setconfig) as cfg(setting)
         where r.rolname = 'authenticator'
-          and setting = 'pgrst.db_pre_request=private.nexo_mfa_pre_request'
+          and cfg.setting = 'pgrst.db_pre_request=private.nexo_mfa_pre_request'
     ) then
         raise exception 'Authenticator role is not configured with the private MFA pre-request hook';
     end if;
