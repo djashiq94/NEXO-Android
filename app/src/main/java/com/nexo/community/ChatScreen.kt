@@ -3713,53 +3713,6 @@ fun ChatScreen(
             }
         }
 
-        fun sendPendingStickerMessage() {
-            val stickerBody = pendingStickerBody ?: return
-            if (isSending || isUploadingAttachment) return
-
-            val key = resolveNexoDraftMessageSendKey(
-                currentClientMessageId = pendingStickerClientMessageId,
-                previousBody = pendingStickerClientMessageBody,
-                nextBody = stickerBody,
-                newClientMessageId = UUID.randomUUID().toString()
-            )
-            pendingStickerClientMessageId = key.clientMessageId
-            pendingStickerClientMessageBody = key.body
-            val clientMessageIdForSend = key.clientMessageId
-
-            scope.launch {
-                isSending = true
-                stickerSendErrorMessage = null
-                errorMessage = null
-                try {
-                    val result = MessagingRepository.sendTextMessage(
-                        conversationId = conversationId,
-                        message = stickerBody,
-                        clientMessageId = clientMessageIdForSend
-                    )
-                    if (result.success) {
-                        publishTyping(false)
-                        pendingStickerBody = null
-                        pendingStickerClientMessageBody = null
-                        pendingStickerClientMessageId = UUID.randomUUID().toString()
-                        stickerSendErrorMessage = null
-                        loadConversation()
-                    } else {
-                        stickerSendErrorMessage = safeError(
-                            result.error,
-                            "Sticker could not be sent. Please try again."
-                        )
-                    }
-                } catch (cancelled: CancellationException) {
-                    stickerSendErrorMessage = "Sticker send was interrupted. Retry to confirm delivery."
-                    throw cancelled
-                } catch (_: Exception) {
-                    stickerSendErrorMessage = "Sticker could not be sent. Please try again."
-                } finally {
-                    isSending = false
-                }
-            }
-        }
 
         if (
             textSendErrorMessage != null &&
@@ -3935,6 +3888,54 @@ fun ChatScreen(
             )
         }
     }
+
+        fun sendPendingStickerMessage() {
+            val stickerBody = pendingStickerBody ?: return
+            if (isSending || isUploadingAttachment) return
+
+            val key = resolveNexoDraftMessageSendKey(
+                currentClientMessageId = pendingStickerClientMessageId,
+                previousBody = pendingStickerClientMessageBody,
+                nextBody = stickerBody,
+                newClientMessageId = UUID.randomUUID().toString()
+            )
+            pendingStickerClientMessageId = key.clientMessageId
+            pendingStickerClientMessageBody = key.body
+            val clientMessageIdForSend = key.clientMessageId
+
+            scope.launch {
+                isSending = true
+                stickerSendErrorMessage = null
+                errorMessage = null
+                try {
+                    val result = MessagingRepository.sendTextMessage(
+                        conversationId = conversationId,
+                        message = stickerBody,
+                        clientMessageId = clientMessageIdForSend
+                    )
+                    if (result.success) {
+                        publishTyping(false)
+                        pendingStickerBody = null
+                        pendingStickerClientMessageBody = null
+                        pendingStickerClientMessageId = UUID.randomUUID().toString()
+                        stickerSendErrorMessage = null
+                        loadConversation()
+                    } else {
+                        stickerSendErrorMessage = safeError(
+                            result.error,
+                            "Sticker could not be sent. Please try again."
+                        )
+                    }
+                } catch (cancelled: CancellationException) {
+                    stickerSendErrorMessage = "Sticker send was interrupted. Retry to confirm delivery."
+                    throw cancelled
+                } catch (_: Exception) {
+                    stickerSendErrorMessage = "Sticker could not be sent. Please try again."
+                } finally {
+                    isSending = false
+                }
+            }
+        }
 
     if (showStickerPicker) {
         val filteredStickers = filterNexoStickers(
