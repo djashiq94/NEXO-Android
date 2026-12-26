@@ -1092,6 +1092,15 @@ private fun NexoApp(
                                     modifier = Modifier.padding(horizontal = 12.dp)
                                 )
                             }
+                            if (NexoDrawerSecondaryDestinations.contains(NexoTab.Friends)) {
+                                NavigationDrawerItem(
+                                    label = { Text("Friends") },
+                                    selected = selected == NexoTab.Friends,
+                                    icon = { Icon(Icons.Default.People, contentDescription = null) },
+                                    onClick = { navigateToTab(NexoTab.Friends) },
+                                    modifier = Modifier.padding(horizontal = 12.dp)
+                                )
+                            }
 
                             NexoDivider(modifier = Modifier.padding(vertical = 8.dp))
                             Text(
