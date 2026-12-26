@@ -146,3 +146,13 @@
 - Added [Cross-Account Supabase Migration — Destination Readiness and Source Inventory](docs/SUPABASE_CROSS_ACCOUNT_MIGRATION_INVENTORY.md), covering the 117 SQL sources (112 mapped, four tracked-only candidates, one forward-only hardening candidate), eight Edge Function entrypoints, seven source-referenced Storage buckets, external integrations, platform gaps, and safe migration/cutover sequence.
 - Full replay remains blocked by missing authoritative pre-history social schema DDL and unresolved posts-foundation deployment provenance. Destination Auth/Storage/Realtime/API settings and function secrets remain unverified where not exposed by the connector. No extension, migration, bucket, function, secret, user data, or Android configuration was changed. Original production was not queried or modified; no data export, APK build, or release occurred.
 - **Next target:** recover the approved sanitized pre-history schema and matching migration-history evidence, then produce the ordered replay manifest. Keep destination platform preparation and synthetic service acceptance separate from any production data transfer.
+
+
+### 26 December 2026 — Cross-account APK transfer boundary
+
+- Confirmed the separate destination project is still an empty application shell: no public NEXO tables, project migration entries, or deployed Edge Functions. No APKs or other data were copied.
+- GitHub Actions currently lists zero workflow artifacts and the repository Releases endpoint lists no releases/assets. These checks do not establish the current contents of the original Supabase update bucket.
+- Recorded the owner's APK retention rule in the cross-account migration inventory: do not copy historical APK archives; allow at most the four newest eligible APKs after release-manifest, ABI, checksum and signing-identity verification. If fewer than four are eligible, retain fewer.
+- Inspected the existing legacy cleanup scripts. They target the original production project and contain a hard-coded 316-object inventory and four fixed keeper paths; they were not run. Source APK deletion is separate from destination migration and remains unauthorized.
+- Read-only source project table metadata was inspected for inventory context; no source rows were exported or modified. No destination writes, production data transfer, APK build, release or Android endpoint change occurred.
+- **Next target:** recover authoritative pre-history schema and migration-ledger provenance; prepare the ordered replay manifest. Keep historical APKs out of the migration.
