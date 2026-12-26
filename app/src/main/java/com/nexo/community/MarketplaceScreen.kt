@@ -47,7 +47,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
-fun MarketplaceScreen(onOpenMemberProfile: (String) -> Unit = {}, onContactSeller: (String) -> Unit = {}) {
+fun MarketplaceScreen(onOpenMemberProfile: (String) -> Unit = {}, onContactSeller: (String, String) -> Unit = { _, _ -> }) {
     val scope = rememberCoroutineScope()
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedFilter by rememberSaveable { mutableStateOf("For you") }
@@ -230,7 +230,7 @@ fun MarketplaceScreen(onOpenMemberProfile: (String) -> Unit = {}, onContactSelle
         }
     }
 
-    selectedListing?.let { listing ->\n        AlertDialog(\n            onDismissRequest = { selectedListing = null },\n            title = { Text(listing.title) },\n            text = {\n                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {\n                    imageUrls[listing.id]?.forEach { url -> AsyncImage(model = url, contentDescription = listing.title, modifier = Modifier.fillMaxWidth()) }\n                    Text(listing.price?.let { "৳%.2f".format(it) } ?: "Price not specified", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)\n                    listing.locationText?.takeIf { it.isNotBlank() }?.let { Text(it) }\n                    Text(listing.description?.ifBlank { "No description provided." } ?: "No description provided.")\n                    Text("Seller · " + (sellerProfiles[listing.sellerUserId]?.let { profile -> listOfNotNull(profile.firstName, profile.lastName).joinToString(" ").ifBlank { profile.username ?: "NEXO member" } } ?: "NEXO member"))\n                }\n            },\n            confirmButton = { NexoPrimaryButton(text = "Message seller", onClick = { selectedListing = null; onContactSeller(listing.sellerUserId) }) },\n            dismissButton = { NexoTextButton(onClick = { selectedListing = null }) { Text("Close") } }\n        )\n    }\n\n    if (showCreate) {
+    selectedListing?.let { listing ->\n        AlertDialog(\n            onDismissRequest = { selectedListing = null },\n            title = { Text(listing.title) },\n            text = {\n                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {\n                    imageUrls[listing.id]?.forEach { url -> AsyncImage(model = url, contentDescription = listing.title, modifier = Modifier.fillMaxWidth()) }\n                    Text(listing.price?.let { "৳%.2f".format(it) } ?: "Price not specified", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)\n                    listing.locationText?.takeIf { it.isNotBlank() }?.let { Text(it) }\n                    Text(listing.description?.ifBlank { "No description provided." } ?: "No description provided.")\n                    Text("Seller · " + (sellerProfiles[listing.sellerUserId]?.let { profile -> listOfNotNull(profile.firstName, profile.lastName).joinToString(" ").ifBlank { profile.username ?: "NEXO member" } } ?: "NEXO member"))\n                }\n            },\n            confirmButton = { NexoPrimaryButton(text = "Message seller", onClick = { selectedListing = null; onContactSeller(listing.sellerUserId, sellerName) }) },\n            dismissButton = { NexoTextButton(onClick = { selectedListing = null }) { Text("Close") } }\n        )\n    }\n\n    if (showCreate) {
         AlertDialog(
             onDismissRequest = { if (!publishing) showCreate = false },
             title = { Text("Sell on Marketplace") },
