@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PREFLIGHT = ROOT / "ci/postgres/native_supabase_platform_preflight.sql"
 RUNNER = ROOT / "ci/run_isolated_database_validation_native_postgres.sh"
-WORKFLOW = ROOT / ".github/workflows/isolated-database-validation.yml"
+WORKFLOW = ROOT / ".github/workflows/android-debug.yml"
 
 
 class NativeSupabasePlatformPreflightTests(unittest.TestCase):
