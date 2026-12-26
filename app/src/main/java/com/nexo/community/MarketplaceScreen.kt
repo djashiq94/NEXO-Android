@@ -6,141 +6,166 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddShoppingCart
-import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sell
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
-/**
- * Marketplace UX foundation.
- *
- * Listing/search persistence is intentionally not faked here: the backend
- * listing contract is a separate P1 schema dependency. This screen establishes
- * the Facebook-style discovery surface without exposing placeholder products
- * as real inventory.
- */
 @Composable
 fun MarketplaceScreen() {
+    val scope = rememberCoroutineScope()
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedCategory by rememberSaveable { mutableStateOf("For you") }
-    val categories = remember {
-        listOf("For you", "Vehicles", "Electronics", "Home", "Fashion", "Jobs", "Free")
+    var listings by remember { mutableStateOf<List<NexoMarketplaceListing>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var showCreate by rememberSaveable { mutableStateOf(false) }
+    var title by rememberSaveable { mutableStateOf("") }
+    var description by rememberSaveable { mutableStateOf("") }
+    var price by rememberSaveable { mutableStateOf("") }
+    var location by rememberSaveable { mutableStateOf("") }
+    var category by rememberSaveable { mutableStateOf("Other") }
+    var publishing by remember { mutableStateOf(false) }
+
+    val categories = remember { listOf("For you", "Vehicles", "Electronics", "Home", "Fashion", "Jobs", "Free") }
+
+    suspend fun refresh() {
+        loading = true
+        error = null
+        try {
+            listings = MarketplaceRepository.loadListings(searchQuery, selectedCategory)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            error = e.message ?: "Marketplace listings could not be loaded."
+        } finally {
+            loading = false
+        }
     }
 
+    LaunchedEffect(searchQuery, selectedCategory) { refresh() }
+
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 18.dp, vertical = 12.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                NexoHeadingText(
-                    "Marketplace",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    "Discover local listings and sell safely",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                NexoHeadingText("Marketplace", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text("Discover local listings and sell safely", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Icon(
-                Icons.Default.Sell,
-                contentDescription = "Sell on Marketplace",
-                tint = MaterialTheme.colorScheme.primary
-            )
+            NexoPrimaryButton(text = "Sell", onClick = { error = null; showCreate = true }, loading = publishing)
         }
 
         NexoOutlinedTextField(
             value = searchQuery,
-            onValueChange = { searchQuery = it },
+            onValueChange = { searchQuery = it.take(100) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             placeholder = { Text("Search Marketplace") },
-            trailingIcon = {
-                if (searchQuery.isNotBlank()) {
-                    NexoTextButton(onClick = { searchQuery = "" }) { Text("Clear") }
-                }
-            }
+            trailingIcon = { if (searchQuery.isNotBlank()) NexoTextButton(onClick = { searchQuery = "" }) { Text("Clear") } }
         )
 
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(categories) { category ->
-                FilterChip(
-                    selected = selectedCategory == category,
-                    onClick = { selectedCategory = category },
-                    label = { Text(category) }
-                )
+            items(categories) { item ->
+                FilterChip(selected = selectedCategory == item, onClick = { selectedCategory = item }, label = { Text(item) })
             }
         }
 
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-            tonalElevation = 2.dp
-        ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Icon(
-                    Icons.Default.AddShoppingCart,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    if (searchQuery.isBlank()) "Marketplace is ready for listings"
-                    else "No listings are connected to this search yet",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    "The browsing UI is in place. Listing creation, seller profiles, photos, saved items and location-aware search will be connected after the reviewed Marketplace database contract is added.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Default.LocationOn, contentDescription = null)
-                    Text(
-                        "Local discovery",
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                    Icon(Icons.Default.FavoriteBorder, contentDescription = null)
-                    Text(
-                        "Saved items",
-                        style = MaterialTheme.typography.labelLarge
-                    )
+        error?.let { NexoErrorState(message = it, onRetry = { scope.launch { refresh() } }) }
+
+        if (loading) {
+            NexoLoadingState(message = "Loading Marketplace", modifier = Modifier.weight(1f))
+        } else if (listings.isEmpty() && error == null) {
+            Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, tonalElevation = 2.dp) {
+                Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Default.AddShoppingCart, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Text("No listings yet", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("Be the first to list something for your community.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    NexoTextButton(onClick = { showCreate = true }) { Text("Create a listing") }
+                }
+            }
+        } else {
+            LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(listings, key = { it.id }) { listing ->
+                    Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, tonalElevation = 1.dp) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(listing.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                listing.price?.let { "৳%.2f · %s".format(it, listing.category) } ?: listing.category,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            listing.locationText?.takeIf { it.isNotBlank() }?.let { place ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.LocationOn, contentDescription = null)
+                                    Text(place, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                            listing.description?.takeIf { it.isNotBlank() }?.let { Text(it, maxLines = 3, style = MaterialTheme.typography.bodyMedium) }
+                        }
+                    }
                 }
             }
         }
+    }
+
+    if (showCreate) {
+        AlertDialog(
+            onDismissRequest = { if (!publishing) showCreate = false },
+            title = { Text("Sell on Marketplace") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NexoOutlinedTextField(title, { title = it.take(120) }, label = { Text("Title") }, singleLine = true)
+                    NexoOutlinedTextField(description, { description = it.take(5000) }, label = { Text("Description") }, minLines = 3)
+                    NexoOutlinedTextField(price, { price = it.filter { ch -> ch.isDigit() || ch == "." }.take(12) }, label = { Text("Price in BDT") }, singleLine = true)
+                    NexoOutlinedTextField(location, { location = it.take(160) }, label = { Text("Location") }, singleLine = true)
+                    NexoOutlinedTextField(category, { category = it.take(40) }, label = { Text("Category") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                NexoTextButton(onClick = {
+                    scope.launch {
+                        publishing = true
+                        try {
+                            MarketplaceRepository.createListing(title, description, category.ifBlank { "Other" }, price.toDoubleOrNull(), location)
+                            title = ""; description = ""; price = ""; location = ""; category = "Other"
+                            showCreate = false
+                            refresh()
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (e: Exception) {
+                            error = e.message ?: "Listing could not be published."
+                        } finally { publishing = false }
+                    }
+                }, enabled = title.trim().length >= 3 && !publishing) { Text("Publish") }
+            },
+            dismissButton = { NexoTextButton(onClick = { showCreate = false }, enabled = !publishing) { Text("Cancel") } }
+        )
     }
 }
