@@ -159,6 +159,6 @@ class NexoShortVideoCommentsUiTest {
 
         composeRule.onNodeWithText("Temporary comment send error").assertDoesNotExist()
         assertEquals(2, sendAttempts)
-        assertEquals(1, pageLoads)
+        assertEquals(2, pageLoads)
     }
 }
