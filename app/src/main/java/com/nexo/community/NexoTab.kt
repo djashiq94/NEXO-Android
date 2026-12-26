@@ -7,46 +7,40 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 
-/**
- * App destinations used by the authenticated root navigation.
- *
- * Enum values are saveable by Compose, allowing the selected root destination
- * to survive configuration changes and system process recreation.
- */
 internal enum class NexoTab(val label: String) {
     Home("Home"),
     Videos("Reels"),
     Discover("Discover"),
     Friends("Friends"),
     Messages("Messages"),
-    Groups("Groups"),
+    Groups("Communities"),
     Channels("Channels"),
     Notifications("Alerts"),
     Profile("Profile"),
     Settings("Settings")
 }
 
-/** The five destinations reserved for phone bottom navigation and the wide navigation rail. */
+/** Five phone-first destinations: Home, Reels, Communities, Messages and Profile. */
 internal val NexoPhonePrimaryDestinations = listOf(
     NexoTab.Home,
-    NexoTab.Friends,
     NexoTab.Videos,
     NexoTab.Groups,
+    NexoTab.Messages,
     NexoTab.Profile
 )
 
-/** Secondary destinations kept in the navigation drawer rather than the primary bar. */
+/** Secondary destinations kept in the navigation drawer. */
 internal val NexoDrawerSecondaryDestinations = listOf(
     NexoTab.Discover,
+    NexoTab.Friends,
     NexoTab.Channels,
-    NexoTab.Messages,
     NexoTab.Notifications,
     NexoTab.Settings
 )
 
-/** Full drawer route set, including Profile which is also a primary destination. */
 internal val NexoDrawerDestinations = listOf(
     NexoTab.Discover,
+    NexoTab.Friends,
     NexoTab.Channels,
     NexoTab.Profile,
     NexoTab.Messages,
@@ -54,26 +48,18 @@ internal val NexoDrawerDestinations = listOf(
     NexoTab.Settings
 )
 
-/** Saveable holder shared by the authenticated app shell and navigation restoration tests. */
 @Composable
 internal fun rememberNexoSelectedTab(): MutableState<NexoTab> =
     rememberSaveable { mutableStateOf(NexoTab.Home) }
 
-/**
- * Retains each root tab's saveable Compose state while another tab is displayed.
- * The host must wrap the complete root-route switch so every destination uses the
- * same holder, including the adaptive Messages route.
- * The account key isolates each user's state; inactive destinations are disposed.
- */
 @Composable
-internal fun NexoAccountTabContent(
-    accountId: String?,
-    tab: NexoTab,
+internal fun NexoTabStateHost(
+    selectedTab: NexoTab,
     content: @Composable () -> Unit
 ) {
-    key(accountId) {
-        val stateHolder = rememberSaveableStateHolder()
-        stateHolder.SaveableStateProvider(key = tab.name) {
+    val stateHolder = rememberSaveableStateHolder()
+    stateHolder.SaveableStateProvider(selectedTab.name) {
+        key(selectedTab) {
             content()
         }
     }
