@@ -225,3 +225,13 @@ The `authenticator` role has baseline settings for statement/lock timeout and pr
 - Installed both extensions only in `NEXO-Isolated-DB-Validation` using the disposable migration `enable_isolated_pg_cron_and_pg_net`. Supabase reported success.
 - Follow-up catalog verification confirmed `cron` and `net` schemas, `cron.job`, `cron.schedule(text,text,text)`, `cron.unschedule`, `net.http_request_queue`, and `net.http_post`. The expanded preflight now reports **27/29 probes available**; the only missing probes are the current-session PostgREST setting and the authenticator role-level `pgrst.db_pre_request` configuration.
 - No cron job was scheduled and no HTTP request was dispatched. No NEXO application migration was replayed. No production resource was touched.
+
+
+## 26 December 2026 — pg_net schema placement and advisor recheck
+
+- The first isolated `pg_net` installation registered the non-relocatable extension in `public`, and the Supabase issue scan surfaced one `extension_in_public` warning.
+- Before correction, read-only checks confirmed both `net.http_request_queue` and `net._http_response` were empty. No project migration depended on pg_net yet and no worker requests had been submitted.
+- Following current Supabase guidance, dropped and recreated `pg_net` with `SCHEMA extensions`. Verification confirmed `pg_net` 0.20.4 is registered in `extensions`, while its API remains in the `net` schema. `pg_cron` 1.6.4 and `supabase_vault` 0.3.2 remain installed.
+- Re-ran the targeted catalog check: pg_cron, pg_net, `cron.job`, `cron.schedule`, and `net.http_post` are present; the authenticator `pgrst.db_pre_request` role setting remains absent.
+- Re-ran Supabase project issues after the correction: **zero findings**; security, performance and health checks each report complete.
+- No cron jobs or HTTP requests were started. The operation changed only the disposable project's extension registration. Production NEXO remains untouched.
