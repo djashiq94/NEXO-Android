@@ -1311,6 +1311,11 @@ fun ChatScreen(
         }
     }
     val listState = rememberLazyListState()
+    val showJumpToLatest by remember {
+        derivedStateOf {
+            messages.isNotEmpty() && listState.firstVisibleItemIndex < messages.lastIndex - 2
+        }
+    }
 
     var otherUserOnline by remember(conversationId) {
         mutableStateOf<Boolean?>(null)
@@ -3572,6 +3577,28 @@ fun ChatScreen(
                         }
                     }
                     }
+                }
+            }
+        }
+
+        if (showJumpToLatest) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(horizontal = NexoSpacing.md, vertical = NexoSpacing.xxs),
+                horizontalArrangement = Arrangement.End
+            ) {
+                NexoTextButton(
+                    onClick = {
+                        scope.launch {
+                            if (messages.isNotEmpty()) {
+                                listState.animateScrollToItem(messages.lastIndex)
+                            }
+                        }
+                    }
+                ) {
+                    Text("↓ Newest messages")
                 }
             }
         }
