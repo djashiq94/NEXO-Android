@@ -121,3 +121,10 @@
 - Recorded the repository provenance of `20261201120000_posts_foundation.sql`: introduced as a one-file commit, with no authoritative deployment artifact, migration-ledger evidence or base-schema dump established in the reviewed repository evidence.
 - Mapped the timestamp inversion with the posts-comments read migration and the later background-style migration's table/function prerequisites. A tracked migration is not evidence that it was applied.
 - Added [Posts foundation provenance and replay gate](docs/POSTS_FOUNDATION_PROVENANCE.md). The foundation remains held from ordered replay until an authoritative sanitized baseline and deployment/ledger provenance are reconciled. No migration ledger, production DB, live data, quota, APK or release was changed; milestone remains OPEN.
+
+
+### 26 December 2026 — Pre-history base schema provenance matrix
+
+- Consolidated the source-confirmed minimum dependencies for `profiles`, `friendships`, `user_follows`, `profile_privacy`, friend requests, and the Auth/Storage/PostgREST platform contracts. The earliest tracked migrations assume these objects already exist; the native runner excludes Auth/Storage/REST.
+- Explicitly distinguished production DDL (not present as an authoritative artifact) from the synthetic legacy-feed/friend-group fixtures and the Appwrite target profile slice. None can be promoted into a production-equivalent baseline.
+- Added [Pre-history base schema and Supabase platform provenance matrix](docs/BASE_SCHEMA_PROVENANCE_MATRIX.md). Full replay remains blocked pending an approved sanitized schema-only artifact, matching ledger snapshot and a compatible disposable platform stack. No production access/export or changes, quota changes, APK build or release occurred; milestone remains OPEN.
