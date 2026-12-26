@@ -274,9 +274,11 @@ class AppwriteReleasePublisherTests(unittest.TestCase):
                 self.row = data
 
             def get_public_row(self):
+                manifest = json.loads(self.row["manifest_json"])
+                manifest["version_code"] += 1
                 return {
-                    "manifest_json": self.row["manifest_json"],
-                    "version_code": self.row["version_code"] + 1,
+                    "manifest_json": json.dumps(manifest),
+                    "version_code": self.row["version_code"],
                     "build_sha": self.row["build_sha"],
                 }
 
