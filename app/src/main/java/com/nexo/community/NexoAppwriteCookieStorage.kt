@@ -64,11 +64,12 @@ internal class NexoAppwriteEncryptedSharedPreferences(
         var migrated = false
 
         delegate.all.forEach { (key, rawValue) ->
-            if (rawValue is String && rawValue.startsWith(ENCRYPTED_PREFIX)) {
-                decoded[key] = decryptValue(key, rawValue)
+            val value = rawValue ?: return@forEach
+            if (value is String && rawValue.startsWith(ENCRYPTED_PREFIX)) {
+                decoded[key] = decryptValue(key, value)
             } else {
-                decoded[key] = rawValue
-                editor.putString(key, encryptValue(key, rawValue))
+                decoded[key] = value
+                editor.putString(key, encryptValue(key, value))
                 migrated = true
             }
         }
@@ -135,7 +136,8 @@ internal class NexoAppwriteEncryptedSharedPreferences(
 
         val editor = delegate.edit()
         legacyValues.forEach { (key, value) ->
-            editor.putString(key, encryptValue(key, value))
+            val nonNullValue = value ?: return@forEach
+            editor.putString(key, encryptValue(key, nonNullValue))
         }
         check(editor.commit()) { "Could not securely migrate Appwrite cookie preferences." }
     }
