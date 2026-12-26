@@ -13,7 +13,7 @@ declare
     v_session_id uuid := '00000000-0000-4000-8000-000000000002';
 begin
     -- Verify that PostgREST rejects stale/revoked session IDs before RPC access.
-    select pg_get_functiondef('public.nexo_mfa_pre_request()'::regprocedure)
+    select pg_get_functiondef('private.nexo_mfa_pre_request()'::regprocedure)
       into v_definition;
     if position('auth.sessions' in v_definition) = 0
        or position('NEXO_SESSION_REVOKED' in v_definition) = 0
@@ -37,7 +37,7 @@ begin
     end if;
 
     -- The same live-session and verified-factor predicate protects RLS services.
-    select pg_get_functiondef('public.nexo_mfa_access_allowed()'::regprocedure)
+    select pg_get_functiondef('private.nexo_mfa_access_allowed()'::regprocedure)
       into v_definition;
     if position('auth.sessions' in v_definition) = 0
        or position('auth.mfa_factors' in v_definition) = 0 then
@@ -352,13 +352,33 @@ begin
         raise exception 'Expected eight SECURITY DEFINER profile-lock helper callers; found %', v_policy_count;
     end if;
 
-    -- Internal security hooks and trigger functions must not be exposed as client RPCs.
-    if has_function_privilege('anon', 'public.nexo_mfa_pre_request()', 'EXECUTE')
-       or not has_function_privilege('authenticated', 'public.nexo_mfa_pre_request()', 'EXECUTE')
+    -- MFA helpers must live outside the exposed public RPC schema. The
+    -- PostgREST hook remains executable by request roles internally, while
+    -- the RLS predicate is limited to authenticated/service-role evaluation.
+    if to_regprocedure('public.nexo_mfa_pre_request()') is not null
+       or to_regprocedure('public.nexo_mfa_access_allowed()') is not null
+       or not has_function_privilege('anon', 'private.nexo_mfa_pre_request()', 'EXECUTE')
+       or not has_function_privilege('authenticated', 'private.nexo_mfa_pre_request()', 'EXECUTE')
+       or not has_function_privilege('service_role', 'private.nexo_mfa_pre_request()', 'EXECUTE')
+       or has_function_privilege('anon', 'private.nexo_mfa_access_allowed()', 'EXECUTE')
+       or not has_function_privilege('authenticated', 'private.nexo_mfa_access_allowed()', 'EXECUTE')
+       or not has_function_privilege('service_role', 'private.nexo_mfa_access_allowed()', 'EXECUTE')
        or has_function_privilege('anon', 'public.nexo_security_event_on_device_registration()', 'EXECUTE')
        or has_function_privilege('authenticated', 'public.nexo_security_event_on_device_registration()', 'EXECUTE')
        or has_function_privilege('anon', 'public.nexo_security_events_get_my(integer,integer)', 'EXECUTE') then
         raise exception 'Internal security function grants are not least-privilege';
+    end if;
+
+    -- Confirm PostgREST is configured to invoke the private hook for API requests.
+    if not exists (
+        select 1
+        from pg_catalog.pg_db_role_setting s
+        join pg_catalog.pg_roles r on r.oid = s.setrole
+        cross join lateral unnest(s.setconfig) setting
+        where r.rolname = 'authenticator'
+          and setting = 'pgrst.db_pre_request=private.nexo_mfa_pre_request'
+    ) then
+        raise exception 'Authenticator role is not configured with the private MFA pre-request hook';
     end if;
 
     -- Session RPCs must be callable by authenticated users and not anon/public.
@@ -382,12 +402,12 @@ begin
       true
     );
     perform set_config('request.jwt.claim.sub', v_user_id::text, true);
-    if public.nexo_mfa_access_allowed() then
+    if private.nexo_mfa_access_allowed() then
         raise exception 'Revoked session unexpectedly passed the RLS predicate';
     end if;
 
     begin
-        perform public.nexo_mfa_pre_request();
+        perform private.nexo_mfa_pre_request();
         raise exception 'Revoked session unexpectedly passed the PostgREST pre-request hook';
     exception when insufficient_privilege then
         get stacked diagnostics v_detail = pg_exception_detail;
