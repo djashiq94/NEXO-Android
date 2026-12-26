@@ -22,7 +22,7 @@ DECLARE
  d uuid:='10000000-0000-0000-0000-000000000004';
  n bigint; r record; v_blocked boolean;
 BEGIN
- PERFORM pg_catalog.set_config('request.jwt.claim.sub',a::text,false);
+ PERFORM pg_catalog.set_config('request.jwt.claim.sub',a::text,true);
  IF NOT public.nexo_profile_lock_blocks_view(b,a) THEN
   RAISE EXCEPTION 'fixture invalid: non-friend viewer should be blocked by profile-lock helper';
  END IF;
