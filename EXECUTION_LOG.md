@@ -4942,3 +4942,12 @@ Reviewed the Supabase directory tree, backend migration plan, native-stack runne
 - Supabase security issue scan now returns zero security findings (security check complete).
 - **Unverified:** no signed JWT through PostgREST, no end-to-end confirmation that the private-schema pre-request hook runs after reload, no enrolled MFA factor/AAL2 rejection test, no Storage upload, no Realtime delivery. No full migration replay or Tier B fixture execution.
 - Only disposable project changed; production NEXO untouched. No APK build/release, no branch creation. Milestone remains OPEN.
+
+
+## 26 December 2026 — CI runner allocation recheck after MFA hardening
+
+- Push-triggered runs for the new migration both failed before runner allocation:
+  - Isolated DB validation: `51896178889`
+  - Friend/group PostgreSQL integration: `51896178902`
+- Both job records show `runner_id=0`, an empty runner name and `steps=[]`. No Python tests, psql runner, fixture, or PostgreSQL service ran.
+- The successful disposable Supabase migration/catalog/ACL checks are independent database evidence; they do not substitute for the blocked focused CI suites or signed-JWT PostgREST verification.
