@@ -88,3 +88,12 @@
 - Added draft disposable PostgreSQL fixture/assertion files under `ci/postgres/follow_list_profile_lock_*`. They are intended to cover locked-target access, both list directions, audience gates, blocks, inactive targets and field redaction.
 - The broader draft did not yet pass its first isolated execution; its expected-public-list case unexpectedly received `Member follow list is unavailable`. It is intentionally not wired into CI until corrected and rerun successfully. See [the policy-helper acceptance manifest](docs/POLICY_HELPER_ACL_ACCEPTANCE_MANIFEST.md).
 - The earlier narrow PostgreSQL reproduction remains documented independently. No production changes were made; milestone remains OPEN.
+
+
+### 26 December 2026 — Follow-list reusable fixture audience-denial correction
+
+- Root cause identified: the RPC raises the generic `Member follow list is unavailable.` exception when a viewer fails the friends-only or custom-audience gate; the draft incorrectly expected an empty result set for those denied requests.
+- Corrected both negative audience assertions to require that exact denial exception and to fail if access unexpectedly succeeds or a different exception is raised. Existing positive custom-audience, friendship, reciprocal-block, inactive-target, redaction and both-direction cases remain unchanged.
+- **Runtime verification:** executed the complete transformed fixture, source migration and corrected assertion block against the isolated Supabase PostgreSQL 17.12 project in a transaction-scoped schema, with synthetic identities and explicit `ROLLBACK`. The full assertion block completed without PostgreSQL exception. This validates the SQL logic in the disposable namespace, not a full ordered migration replay or PostgREST/Auth/Storage/Realtime integration.
+- The test was not yet wired into GitHub Actions; runner allocation remains a separate blocker. The reusable fixture is now runtime-passed at the SQL-assertion level, pending making its environment setup compatible with Supabase's pre-existing `auth` schema and wiring it into CI only after native runner execution is available.
+- No production schema/data, migration ledger, ACL, quota/billing, APK, release or branch was changed. Milestone remains OPEN.
