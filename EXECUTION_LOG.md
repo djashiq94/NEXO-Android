@@ -4913,3 +4913,13 @@ Reviewed the Supabase directory tree, backend migration plan, native-stack runne
 - Verified `pg_net` 0.20.4 is registered in `extensions` and its API is available in `net`; `pg_cron` 1.6.4 and `supabase_vault` 0.3.2 remain installed.
 - Re-ran the Supabase issue scan: zero findings; security, performance and health checks are complete. Re-ran the targeted catalog check: the only remaining missing prerequisite is the authenticator role-level `pgrst.db_pre_request` setting.
 - No cron jobs were scheduled and no outbound HTTP requests were sent. No NEXO application migration or production resource was touched.
+
+
+## 26 December 2026 — MFA/PostgREST platform migration probe
+
+- Applied the exact source migration `20261204064129_nexo_mfa_totp_and_aal_enforcement.sql` to the disposable Supabase project as `isolated_mfa_pre_request_platform_probe`. Operation returned success.
+- Verified `authenticator` role config now includes `pgrst.db_pre_request=public.nexo_mfa_pre_request`; verified the restrictive authenticated policy on `storage.objects`; verified both NEXO MFA functions exist as SECURITY DEFINER with empty search_path.
+- The expanded catalog probe now reports 28/29 available. The remaining false value is `current_setting('pgrst.db_pre_request')` from the administrative SQL session; the role-level authenticator setting is present.
+- Post-migration Supabase issue scan returned three warning findings for the source migration's direct EXECUTE grants: anon/authenticated can call `public.nexo_mfa_pre_request()`; authenticated can call `public.nexo_mfa_access_allowed()`. Recorded as an API/security exposure review item. No source grants were changed in this validation pass.
+- **Verification limit:** DDL/catalog compatibility passed. No signed JWT or REST request was sent, so PostgREST hook invocation, MFA AAL enforcement and session behavior remain unverified. No Storage upload, Realtime delivery, full migration replay, or Tier B focused PostgreSQL suite ran.
+- Production project untouched; no live user data, no APK build/release, no branch creation. Milestone remains OPEN.
