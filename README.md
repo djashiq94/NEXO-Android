@@ -2754,3 +2754,11 @@ The repository does not contain the original base schema artifact: `supabase/` c
 - No Python source guard, shell runner, PostgreSQL service, fixture, or acceptance assertion executed in either run. These results confirm the GitHub-hosted runner allocation blocker persists; they are not test failures.
 - The Supabase disposable project is not a safe substitute for Tier B focused fixtures: the fixtures intentionally create synthetic `auth.uid()` and HTTP capture objects, while a genuine Supabase project owns the Auth, Vault and net schemas. The Python runners also explicitly reject non-loopback database URLs. Do not bypass those safety boundaries.
 - Tier B friend/group and legacy-feed PostgreSQL acceptance remain unexecuted. Tier C catalog and the isolated MFA DDL probe have actual PostgreSQL evidence, but no Auth/PostgREST request or Storage/Realtime service flow was tested.
+
+
+## 26 December 2026 — MFA security advisor warnings resolved in disposable validation
+
+- Root cause: the MFA pre-request and policy helper were SECURITY DEFINER functions in exposed `public`, so their required role grants also exposed direct RPC endpoints.
+- Added forward-only migration `20261226100000_nexo_mfa_internal_function_hardening.sql`: moves both helpers to `private`, retains only role execution required for PostgREST hook and RLS evaluation, updates the Storage and public restrictive policies, and repoints the authenticator pre-request setting.
+- Applied the exact migration to the disposable project. Catalog/ACL checks and anon/authenticated SQL role-context smoke calls succeeded. Supabase security issue scan now reports zero security findings.
+- Historical MFA migration unchanged. No signed-JWT PostgREST request, MFA enrollment/AAL2 denial, Storage upload, Realtime delivery, or production database operation was performed. Milestone remains OPEN.
