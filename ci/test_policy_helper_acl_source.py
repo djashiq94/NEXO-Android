@@ -146,7 +146,7 @@ class PolicyHelperAclSourceTests(unittest.TestCase):
             migration("20261201120000_posts_foundation.sql")
         )
         match = re.search(
-            r"create or replace function public\\.nexo_posts_get_feed\\(.*?\\$\\$;",
+            r"create or replace function public\.nexo_posts_get_feed\(.*?\$\$;",
             source,
             re.DOTALL,
         )
