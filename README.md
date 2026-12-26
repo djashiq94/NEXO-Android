@@ -1,3 +1,11 @@
+## 26 December 2026 — Read-only Supabase platform preflight
+
+- Added `ci/postgres/native_supabase_platform_preflight.sql`, a catalog-only diagnostic for the disposable native PostgreSQL stack. It reports the presence/absence of Auth roles, `auth.users`, `auth.uid()`, `auth.jwt()`, MFA/session relations, Storage relations/helper, Realtime schema/publication, Vault objects, pg_net/Vault extensions, and the PostgREST pre-request setting.
+- The probe is read-only: it performs catalog and setting reads only, creates no roles/schemas/tables/functions/extensions, and never writes a migration-ledger row. Missing services are reported rather than silently stubbed or treated as proof of platform support.
+- Wired the diagnostic into the native local runner after loopback URL validation and before disposable database creation. Wired a plain-PostgreSQL diagnostic run and source-contract checks into the isolated Actions workflow. The plain PostgreSQL service is expected to report absent Supabase-specific objects; that report is diagnostic, not a Tier C pass.
+- Added `ci/test_native_supabase_platform_preflight.py` to guard the required catalog probes, read-only boundary, and runner/workflow invocation order.
+- **Verification boundary:** source committed only. The static test, SQL probe, GitHub Actions job, native stack, Auth/Storage/Realtime behavior, and migration replay have not been executed in this environment. No Auth shims or bootstrap SQL were added. Milestone remains OPEN.
+
 ## 21 December 2026 — Fresh migration replay bootstrap design
 
 - Source dependency review confirms that replaying only the 112 ledger-mapped migrations from an empty database has a missing posts prerequisite: `20261201102602_nexo_posts_comments_read.sql` references `public.posts` / `public.post_comments` before the tracked-only 12:00 foundation source, and `20261205100949_nexo_post_background_styles.sql` calls foundation RPC `nexo_posts_create(text,text)`.
