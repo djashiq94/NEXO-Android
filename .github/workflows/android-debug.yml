@@ -4,6 +4,11 @@ on:
   push:
     branches:
       - main
+  pull_request:
+    branches:
+      - main
+  schedule:
+    - cron: "23 3 * * 1"
   workflow_dispatch:
 
 concurrency:
@@ -12,56 +17,371 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  build:
-    name: Build arm64-v8a APK for Motorola Edge 50
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
+  android-validation:
+    if: github.event_name != 'schedule'
+    # Use GitHub's standard hosted Linux runner label. The emulator is configured
+    # for TCG software CPU emulation below because hosted Linux runners lack KVM.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # The hosted runner has no KVM; force the emulator's TCG software CPU.
+      ANDROID_I_WANT_MY_TCG: "yes"
 
     steps:
       - name: Check out source
         uses: actions/checkout@v7
 
-      - name: Set up Java 17
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '17'
-          cache: gradle
-
-      - name: Make Gradle executable
-        run: chmod +x ./gradlew
-
-      - name: Build arm64-v8a release APK
-        run: >
-          ./gradlew
-          :app:assembleRelease
-          --no-daemon
-          --stacktrace
-          -PnexoVersionCode=6
-          -PnexoVersionName=0.2.4
-
-      - name: Locate APK
+      - name: Check migration filename uniqueness
         shell: bash
         run: |
           set -euo pipefail
-          APK="$(find app/build/outputs/apk -type f -name '*arm64-v8a*release*.apk' -print -quit)"
-          if [ -z "$APK" ]; then
-            APK="$(find app/build/outputs/apk -type f -name '*release*.apk' -print -quit)"
-          fi
-          test -n "$APK"
-          cp "$APK" "NEXO-Motorola-Edge-50-v0.2.4-arm64-v8a.apk"
-          sha256sum "NEXO-Motorola-Edge-50-v0.2.4-arm64-v8a.apk" | tee "NEXO-Motorola-Edge-50-v0.2.4-arm64-v8a.apk.sha256"
-          stat -c '%s' "NEXO-Motorola-Edge-50-v0.2.4-arm64-v8a.apk" > "NEXO-Motorola-Edge-50-v0.2.4-arm64-v8a.apk.size"
+          bash ci/test-migration-filenames.sh
+          bash ci/check-migration-filenames.sh
 
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v6
+      - name: Validate migration reconciliation report inventory
+        run: |
+          python3 ci/test_migration_reconciliation_guard.py
+          python3 ci/migration_reconciliation_guard.py
+
+      - name: Test normalized migration SQL token comparison
+        run: python3 ci/test_migration_sql_token_compare.py
+
+      - name: Validate database security-invariant SQL structure
+        run: python3 ci/test_security_invariants_structure.py
+
+      - name: Validate friend and group push migration source contract
+        run: python3 ci/test_friend_group_push_migration.py
+
+      - name: Enforce shared NEXO dialog usage
+        run: python3 ci/test_shared_design_system_dialogs.py
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
         with:
-          name: NEXO-Motorola-Edge-50-v0.2.4-arm64-v8a
-          path: |
-            NEXO-Motorola-Edge-50-v0.2.4-arm64-v8a.apk
-            NEXO-Motorola-Edge-50-v0.2.4-arm64-v8a.apk.sha256
-            NEXO-Motorola-Edge-50-v0.2.4-arm64-v8a.apk.size
-          if-no-files-found: error
-          retention-days: 30
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: |
+          set +o pipefail
+          yes | sdkmanager --licenses
+          status=${PIPESTATUS[1]}
+          set -o pipefail
+          exit "$status"
+
+
+      - name: Install Android packages
+        run: |
+          sdkmanager --channel=3 "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.5.0'
+
+      - name: Restore the shared NEXO signing key
+        env:
+          NEXO_DEBUG_KEYSTORE_BASE64: ${{ secrets.NEXO_DEBUG_KEYSTORE_BASE64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${NEXO_DEBUG_KEYSTORE_BASE64:-}" ]]; then
+            echo "::error::NEXO_DEBUG_KEYSTORE_BASE64 is not configured. Run ci/sync-debug-signing-key.sh from the Codespace that created the currently installed APK."
+            exit 1
+          fi
+          mkdir -p "$HOME/.android"
+          printf '%s' "$NEXO_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"
+          chmod 600 "$HOME/.android/debug.keystore"
+          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
+          echo "The shared NEXO Android debug signing key is ready."
+
+      - name: Set up Deno for Edge Function security tests
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.8
+
+      - name: Run Edge Function security gate tests
+        run: deno test supabase/functions/nexo-call-session/security_test.ts
+
+      - name: Run push payload privacy and delivery contract tests
+        run: deno test supabase/functions/_shared/nexo_push_payload_test.ts
+
+      - name: Run registration rate-limit client IP trust tests
+        run: deno test supabase/functions/_shared/nexo_registration_client_ip_test.ts
+
+      - name: Run destructive integration-test target safety tests
+        run: deno test supabase/tests/integration_test_safety_test.ts
+
+      - name: Run live Supabase security integration tests when test credentials are configured
+        env:
+          NEXO_SECURITY_TEST_SUPABASE_URL: ${{ secrets.NEXO_SECURITY_TEST_SUPABASE_URL }}
+          NEXO_SECURITY_TEST_PUBLISHABLE_KEY: ${{ secrets.NEXO_SECURITY_TEST_PUBLISHABLE_KEY }}
+          NEXO_SECURITY_TEST_EMAIL: ${{ secrets.NEXO_SECURITY_TEST_EMAIL }}
+          NEXO_SECURITY_TEST_PASSWORD: ${{ secrets.NEXO_SECURITY_TEST_PASSWORD }}
+          NEXO_SECURITY_TEST_USER_ID: ${{ secrets.NEXO_SECURITY_TEST_USER_ID }}
+          NEXO_TEST_SUPABASE_PROJECT_REF: ${{ secrets.NEXO_TEST_SUPABASE_PROJECT_REF }}
+          NEXO_TEST_ALLOW_MUTATIONS: ${{ secrets.NEXO_TEST_ALLOW_MUTATIONS }}
+        run: deno test --allow-env --allow-net supabase/tests/security_integration_test.ts
+
+      - name: Run live two-account social and messaging tests when test accounts are configured
+        env:
+          NEXO_SOCIAL_TEST_SUPABASE_URL: ${{ secrets.NEXO_SECURITY_TEST_SUPABASE_URL }}
+          NEXO_SOCIAL_TEST_PUBLISHABLE_KEY: ${{ secrets.NEXO_SECURITY_TEST_PUBLISHABLE_KEY }}
+          NEXO_SOCIAL_TEST_ACCOUNT_A_EMAIL: ${{ secrets.NEXO_SOCIAL_TEST_ACCOUNT_A_EMAIL }}
+          NEXO_SOCIAL_TEST_ACCOUNT_A_PASSWORD: ${{ secrets.NEXO_SOCIAL_TEST_ACCOUNT_A_PASSWORD }}
+          NEXO_SOCIAL_TEST_ACCOUNT_A_USER_ID: ${{ secrets.NEXO_SOCIAL_TEST_ACCOUNT_A_USER_ID }}
+          NEXO_SOCIAL_TEST_ACCOUNT_B_EMAIL: ${{ secrets.NEXO_SOCIAL_TEST_ACCOUNT_B_EMAIL }}
+          NEXO_SOCIAL_TEST_ACCOUNT_B_PASSWORD: ${{ secrets.NEXO_SOCIAL_TEST_ACCOUNT_B_PASSWORD }}
+          NEXO_SOCIAL_TEST_ACCOUNT_B_USER_ID: ${{ secrets.NEXO_SOCIAL_TEST_ACCOUNT_B_USER_ID }}
+          NEXO_TEST_SUPABASE_PROJECT_REF: ${{ secrets.NEXO_TEST_SUPABASE_PROJECT_REF }}
+          NEXO_TEST_ALLOW_MUTATIONS: ${{ secrets.NEXO_TEST_ALLOW_MUTATIONS }}
+        run: deno test --allow-env --allow-net supabase/tests/social_messaging_integration_test.ts
+
+      # Keep dependency diagnostics in the live Actions job log; do not consume artifact storage.
+      - name: Inspect resolved Android networking dependencies
+        if: ${{ success() || failure() }}
+        shell: bash
+        run: |
+          set +e
+          {
+            echo "===== DEBUG RUNTIME CLASSPATH ====="
+            ./gradlew :app:dependencies --configuration debugRuntimeClasspath --console=plain
+            echo
+            echo "===== KTOR CLIENT AND ENGINES ====="
+            ./gradlew :app:dependencyInsight --dependency ktor-client --configuration debugRuntimeClasspath --console=plain
+            echo
+            echo "===== REALTIMEKIT CORE ====="
+            ./gradlew :app:dependencyInsight --dependency com.cloudflare.realtimekit:core-android --configuration debugRuntimeClasspath --console=plain
+            ./gradlew :app:dependencyInsight --dependency com.cloudflare.realtimekit:core --configuration debugRuntimeClasspath --console=plain
+          } > dependency-report.txt 2>&1
+          cat dependency-report.txt
+
+      - name: Verify project files
+        run: |
+          echo "Checking NEXO project..."
+          test -f settings.gradle.kts
+          test -f app/build.gradle.kts
+          test -f app/src/main/java/com/nexo/community/MainActivity.kt
+          test -f NEXO-Android-Icon-Resources.zip
+          echo "Project files verified successfully."
+
+      - name: Install NEXO icon resources
+        run: |
+          unzip -o NEXO-Android-Icon-Resources.zip -d .
+
+          echo "Checking launcher icon resources..."
+          test -f app/src/main/res/mipmap-mdpi/ic_launcher.png
+          test -f app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          test -f app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+          test -f app/src/main/res/drawable-nodpi/ic_launcher_foreground.png
+          test -f app/src/main/res/values/nexo_icon_colors.xml
+
+          echo "NEXO launcher icon resources verified."
+
+      - name: Run Android JVM unit tests
+        run: ./gradlew testDebugUnitTest --stacktrace --console=plain
+
+      # Follow android-emulator-runner's documented Linux KVM setup.
+      - name: Enable KVM group permissions
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          if [[ -e /dev/kvm && -r /dev/kvm && -w /dev/kvm ]]; then
+            echo "KVM is available to the runner."
+          else
+            echo "KVM is not accessible; explicitly allow the emulator's TCG fallback."
+          fi
+          # The emulator binary reads this flag itself when launched with -accel off.
+          echo "ANDROID_I_WANT_MY_TCG=yes" >> "$GITHUB_ENV"
+
+      - name: Run Compose UI tests on an Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # Set on the action process as well as GITHUB_ENV so the emulator binary
+          # receives the explicit opt-in required by recent emulator releases.
+          ANDROID_I_WANT_MY_TCG: "yes"
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-linux-hw-accel: auto
+          script: ./gradlew connectedDebugAndroidTest --stacktrace --console=plain
+
+      - name: Validate Android XML files
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import xml.etree.ElementTree as ET
+
+          files = [pathlib.Path("app/src/main/AndroidManifest.xml")]
+          files += list(pathlib.Path("app/src/main/res").rglob("*.xml"))
+
+          for file in files:
+              print(f"Checking: {file}")
+              ET.parse(file)
+
+          print("All Android XML files are valid.")
+          PY
+
+      - name: Calculate monotonic Android version code
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION_DAY="$(date -u +%Y%m%d)"
+          APPWRITE_MANIFEST_URL="https://sgp.cloud.appwrite.io/v1/tablesdb/nexo_main/tables/nexo_releases/rows/latest"
+          APPWRITE_FILE="$(mktemp)"
+          LEGACY_FILE="$(mktemp)"
+          trap 'rm -f "$APPWRITE_FILE" "$LEGACY_FILE"' EXIT
+          LATEST_VERSION_CODE=0
+
+          APPWRITE_STATUS="$(curl --silent --show-error --location --output "$APPWRITE_FILE" --write-out '%{http_code}' \
+            -H "X-Appwrite-Project: 6b2763a8000a2cf88760" \
+            "$APPWRITE_MANIFEST_URL?nocache=$(date +%s)")"
+          if [[ "$APPWRITE_STATUS" == "200" ]]; then
+            APPWRITE_VERSION_CODE="$(python3 - "$APPWRITE_FILE" <<'PY'
+          import json,sys
+          row=json.load(open(sys.argv[1]))
+          raw=row.get("manifest_json") or (row.get("data") or {}).get("manifest_json")
+          manifest=json.loads(raw) if isinstance(raw,str) else {}
+          print(int(manifest.get("version_code",0)))
+          PY
+          )"
+            LATEST_VERSION_CODE="$APPWRITE_VERSION_CODE"
+          elif [[ "$APPWRITE_STATUS" != "404" ]]; then
+            echo "Could not read the Appwrite release manifest (HTTP $APPWRITE_STATUS)." >&2
+            exit 1
+          fi
+
+          LEGACY_URL="https://ruerfdxpbywfyqtgzopi.supabase.co/storage/v1/object/public/nexo-app-updates/latest.json"
+          LEGACY_STATUS="$(curl --silent --show-error --location --output "$LEGACY_FILE" --write-out '%{http_code}' "$LEGACY_URL?nocache=$(date +%s)")"
+          if [[ "$LEGACY_STATUS" == "200" ]]; then
+            LEGACY_VERSION_CODE="$(python3 -c 'import json,sys; print(int(json.load(open(sys.argv[1])).get("version_code",0)))' "$LEGACY_FILE")"
+            LATEST_VERSION_CODE="$(( LEGACY_VERSION_CODE > LATEST_VERSION_CODE ? LEGACY_VERSION_CODE : LATEST_VERSION_CODE ))"
+          elif [[ "$LEGACY_STATUS" != "404" ]]; then
+            echo "Could not read the legacy NEXO update manifest (HTTP $LEGACY_STATUS)." >&2
+            exit 1
+          fi
+
+          VERSION_CODE="$(python3 - "$VERSION_DAY" "$GITHUB_RUN_NUMBER" "$LATEST_VERSION_CODE" <<'PY'
+          import sys
+          day, run_number, latest = map(int, sys.argv[1:])
+          version_code = max(day * 100 + run_number, latest + 1)
+          if version_code <= 0 or version_code > 2_100_000_000:
+              raise SystemExit(f"Android version code is outside the supported range: {version_code}")
+          print(version_code)
+          PY
+          )"
+          VERSION_NAME="0.2.3+$GITHUB_RUN_NUMBER"
+          echo "NEXO_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "NEXO_VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "NEXO version for this build: $VERSION_NAME (code $VERSION_CODE)"
+
+      - name: Build APK with Kotlin diagnostics
+        id: build
+        continue-on-error: true
+        shell: bash
+        run: |
+          set +e
+          ./gradlew -PnexoVersionCode="$NEXO_VERSION_CODE" -PnexoVersionName="$NEXO_VERSION_NAME" clean assembleDebug --stacktrace --info --console=plain 2>&1 | tee build-log.txt
+          BUILD_STATUS=${PIPESTATUS[0]}
+
+          echo "BUILD_STATUS=$BUILD_STATUS"
+          echo "========== KOTLIN COMPILATION ERRORS =========="
+          grep -n -E '(^e: |\.kt:[0-9]+:[0-9]+: error:|Unresolved reference|Expecting|Type mismatch|Overload resolution ambiguity)' build-log.txt || true
+
+          exit "$BUILD_STATUS"
+
+
+
+  cleanup:
+    if: github.event_name == 'schedule'
+    name: Retain recent builds and remove obsolete run records
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Delete completed runs outside the retention window
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORKFLOW_FILE: "android-debug.yml"
+          KEEP_LATEST_RUNS: "6"
+        run: |
+          set -euo pipefail
+
+          repo="$GITHUB_REPOSITORY"
+          runs_file="$(mktemp)"
+          trap 'rm -f "$runs_file"' EXIT
+
+          page=1
+          while true; do
+            response="$(gh api "repos/${repo}/actions/workflows/${WORKFLOW_FILE}/runs?per_page=100&page=${page}")"
+            printf '%s\n' "$response" | jq -c '.workflow_runs[] | {id, run_number, status, conclusion, created_at, html_url}' >> "$runs_file"
+
+            page_count="$(printf '%s' "$response" | jq '.workflow_runs | length')"
+            if [ "$page_count" -lt 100 ]; then
+              break
+            fi
+            page=$((page + 1))
+          done
+
+          total_count="$(wc -l < "$runs_file" | tr -d ' ')"
+          echo "Found ${total_count} NEXO Android build workflow runs."
+
+          if [ "$total_count" -le "$KEEP_LATEST_RUNS" ]; then
+            echo "No cleanup required. Keeping all ${total_count} runs."
+            exit 0
+          fi
+
+          mapfile -t delete_ids < <(
+            jq -s --argjson keep "$KEEP_LATEST_RUNS" '
+              sort_by(.run_number)
+              | reverse
+              | .[$keep:]
+              | .[]
+              | select(.status == "completed")
+              | .id
+            ' "$runs_file"
+          )
+
+          deleted=0
+          failed=0
+
+          for run_id in "${delete_ids[@]}"; do
+            if gh api --silent --method DELETE "repos/${repo}/actions/runs/${run_id}"; then
+              echo "Deleted obsolete build run ${run_id} and its associated artifacts."
+              deleted=$((deleted + 1))
+            else
+              echo "::warning::Could not delete run ${run_id}; leaving it in place."
+              failed=$((failed + 1))
+            fi
+          done
+
+          {
+            echo "## NEXO workflow-run cleanup"
+            echo ""
+            echo "- Workflow file: ${WORKFLOW_FILE}"
+            echo "- Retention policy: latest ${KEEP_LATEST_RUNS} run records"
+            echo "- Runs discovered: ${total_count}"
+            echo "- Older completed runs deleted: ${deleted}"
+            echo "- Deletions that failed: ${failed}"
+            echo "- Active runs are never deleted."
+            echo "- Only the Android build workflow's run records are targeted; workflow definitions and source code are untouched."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          echo "Cleanup finished: deleted ${deleted}; failed ${failed}; retained the latest ${KEEP_LATEST_RUNS} run records."
+
