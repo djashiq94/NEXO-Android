@@ -153,3 +153,31 @@ Runtime acceptance assertions:
 - all three functions retain SECURITY DEFINER, an empty search_path, and the intended caller-identity/path checks.
 
 **Evidence boundary:** migration source inspection and exact-name repository search only. No SQL, PostgreSQL, Storage API or PostgREST runtime test was executed. The milestone remains OPEN.
+
+
+## Story and profile-album policy helper exposure; migration replacement conflict (26 December 2026)
+
+### Story audience helper — authenticated arbitrary-viewer predicate
+
+The story foundation defines `public.nexo_stories_can_view(p_story_id, p_viewer_id default auth.uid())` as STABLE SECURITY DEFINER with an empty search_path. Its body evaluates the supplied viewer UUID and does not bind it to `auth.uid()`. It returns a boolean after evaluating story expiry, both profiles' active state, reciprocal blocks, friendship orientation or follower direction.
+
+The migration sequence contains a concrete grant regression:
+- `20261202094941_nexo_stories_internal_visibility_helper.sql` revokes EXECUTE from PUBLIC, anon **and authenticated**, explicitly describing the arbitrary-viewer helper as internal.
+- `20261205122651_20261205161000_nexo_story_visibility_grants.sql` later grants EXECUTE back to authenticated on both `nexo_stories_can_view(uuid,uuid)` and `nexo_stories_can_view_storage_path(text)`.
+
+The later migration therefore reverses the earlier internal-only ACL for the arbitrary-viewer helper. Exact-name source search found the helper is used by the story feed, storage-path predicate and SECURITY DEFINER story RPCs (including reactions/replies and viewer listing); no client feature needs to supply an arbitrary viewer UUID. This is a source-confirmed potential story-audience relationship oracle, not evidence of exploitation or story-content disclosure.
+
+**Remediation direction (not applied):** after migration order and provenance are reconciled, prepare a forward-only migration that removes authenticated direct EXECUTE from `nexo_stories_can_view(uuid,uuid)`, retaining the owner-context calls from SECURITY DEFINER functions. Keep the Storage policy's separate path predicate working; consider relocating that policy-only predicate to `private` with a corresponding Storage policy rewrite if schema exposure is verified. Do not revoke the path predicate's role privileges without first preserving policy evaluation.
+
+### Profile-album policy predicates
+
+The profile-album migration defines four SECURITY DEFINER helpers with empty search_path: `nexo_profile_albums_can_view_album(uuid)`, `nexo_profile_albums_can_upload(text)`, `nexo_profile_albums_can_view_media(text)` and `nexo_profile_albums_can_delete_media(text)`. It grants all four to authenticated. Source inspection shows the album-visibility helper is called by SECURITY DEFINER album/featured-item functions and the media-view helper; the other three are used by Storage INSERT/SELECT/DELETE policies. The three Storage predicates bind checks to `auth.uid()` and the caller's path/album owner, while the album visibility predicate uses the current caller's profile visibility, block and friendship/follower state.
+
+These helpers are also eligible for direct RPC exposure in the public schema. The album-visibility helper appears internal and does not require a client direct grant if its SECURITY DEFINER callers retain owner-context execution. The three policy predicates have the same policy-execution constraint as comment-media helpers: move them to an unexposed schema and rewrite the policies together rather than blindly revoking authenticated EXECUTE.
+
+### Isolated acceptance requirements
+
+- Story helper: authenticated direct EXECUTE denied; anon denied; required SECURITY DEFINER callers retain owner-context execution; two-account tests prove story feed, reactions, replies, viewer listing and Storage media access remain correct for public/friends/followers, blocked, expired and inactive-profile cases.
+- Profile albums: direct RPC access to internal visibility helper denied; Storage upload/view/delete policies still evaluate for owner, eligible viewer, blocked viewer and unrelated viewer; registered media cannot be removed by unrelated callers.
+- Catalog assertions verify owner, SECURITY DEFINER, empty search_path, final ACL, private-schema usage and exact final policy expressions after ordered replay.
+- These are source-level migration findings only. No SQL, PostgreSQL, PostgREST or Storage API runtime test was executed; no migration or ACL was changed.
