@@ -12,6 +12,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddShoppingCart
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sell
 import androidx.compose.material3.AlertDialog
@@ -41,6 +43,7 @@ fun MarketplaceScreen() {
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedCategory by rememberSaveable { mutableStateOf("For you") }
     var listings by remember { mutableStateOf<List<NexoMarketplaceListing>>(emptyList()) }
+    var savedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var showCreate by rememberSaveable { mutableStateOf(false) }
@@ -58,6 +61,7 @@ fun MarketplaceScreen() {
         error = null
         try {
             listings = MarketplaceRepository.loadListings(searchQuery, selectedCategory)
+            savedIds = MarketplaceRepository.loadSavedListingIds()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (e: Exception) {
@@ -115,7 +119,28 @@ fun MarketplaceScreen() {
                 items(listings, key = { it.id }) { listing ->
                     Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, tonalElevation = 1.dp) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(listing.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(listing.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                NexoIconButton(
+                                    onClick = {
+                                        scope.launch {
+                                            val next = listing.id !in savedIds
+                                            try {
+                                                MarketplaceRepository.setSaved(listing.id, next)
+                                                savedIds = if (next) savedIds + listing.id else savedIds - listing.id
+                                            } catch (e: Exception) {
+                                                error = e.message ?: "Saved item could not be updated."
+                                            }
+                                        }
+                                    },
+                                    contentDescription = if (listing.id in savedIds) "Remove from saved" else "Save listing"
+                                ) {
+                                    Icon(
+                                        if (listing.id in savedIds) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                        contentDescription = null
+                                    )
+                                }
+                            }
                             Text(
                                 listing.price?.let { "৳%.2f · %s".format(it, listing.category) } ?: listing.category,
                                 style = MaterialTheme.typography.labelLarge,
