@@ -1746,7 +1746,7 @@ private fun PasswordRecoveryScreen(
                 Spacer(Modifier.height(16.dp))
 
                 Text(
-                    errorMessage,
+                    nexoUserMessage(errorMessage, "Password could not be updated. Please try again."),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium
                 )
