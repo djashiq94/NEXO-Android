@@ -141,6 +141,31 @@ class PolicyHelperAclSourceTests(unittest.TestCase):
         self.assertIn("public.nexo_profile_albums_can_view_album(a.id)", replacement)
 
 
+    def test_conversation_member_policy_helper_is_policy_only_and_target_parameterized(self):
+        source = compact(
+            migration("20261202104816_nexo_broadcast_channels.sql")
+        )
+        match = re.search(
+            r"create or replace function public\\.nexo_messaging_can_view_conversation_member\\(.*?\\$function\\$;",
+            source,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(match)
+        definition = match.group(0)
+        self.assertIn("security definer", definition)
+        self.assertIn("set search_path = ''", definition)
+        self.assertIn("p_target_user_id", definition)
+        self.assertIn("target_member.user_id = p_target_user_id", definition)
+        self.assertNotIn("p_target_user_id = auth.uid()", definition)
+        self.assertIn(
+            "grant execute on function public.nexo_messaging_can_view_conversation_member(uuid, uuid) to authenticated;",
+            source,
+        )
+        self.assertIn(
+            "using (public.nexo_messaging_can_view_conversation_member(conversation_id, user_id))",
+            source,
+        )
+
     def test_legacy_feed_rpc_visibility_gap_is_explicit_and_remediation_gated(self):
         source = compact(
             migration("20261201120000_posts_foundation.sql")
