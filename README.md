@@ -28,3 +28,10 @@
 - Traced the three comment-media SECURITY DEFINER predicates used by Storage INSERT/SELECT/DELETE policies. All are authenticated-callable in the public schema, and exact-name source search found no callers outside those policies.
 - Recorded the narrow direct-RPC/path-oracle hardening candidate and a safe migration direction: move policy-only helpers to the unexposed private schema only with policy rewrites and preserved Storage-policy role privileges.
 - Source review only; no SQL, PostgreSQL, PostgREST or Storage API runtime test was executed. No migration or ACL was changed; milestone remains OPEN.
+
+
+### 26 December 2026 — Story and profile-album helper grant review
+
+- Found a migration replacement conflict: the story internal-visibility migration revokes authenticated execution on the arbitrary-viewer story predicate, but a later grant migration restores it. The SECURITY DEFINER helper accepts a caller-supplied viewer UUID without binding it to the caller, creating a potential story-audience relationship oracle.
+- Traced profile-album SECURITY DEFINER visibility and Storage-policy predicates; their authenticated grants also create direct public-schema RPC candidates, with policy execution requiring a coordinated private-schema/policy rewrite rather than a blind revoke.
+- Added source evidence, migration ordering and isolated acceptance requirements to the semantic dependency review. No ACL/migration changes or runtime tests were performed; milestone remains OPEN.
