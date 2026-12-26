@@ -1,3 +1,13 @@
+## 26 December 2026 — Direct Auth / Storage / platform migration inventory completed
+
+- Reconciled the tracked migration directory: 116 SQL files comprise 112 identities mapped to the live migration ledger, three held tracked-only candidates, and one forward-only MFA hardening migration that is not part of the production ledger.
+- Completed direct source-token inspection of 86 previously unclassified files. Together with the earlier 27 rows, the matrix now records 113 sources: all 112 live-ledger-mapped migration sources plus the forward-only MFA hardening migration.
+- The completed direct-source table is in `docs/MIGRATION_AUTH_STORAGE_PLATFORM_DEPENDENCY_MATRIX.md`. This is lexical token evidence only. Indirect dependencies through called functions, triggers, policies, dynamic SQL, and extension behavior still require semantic review; no negative token result is proof of independence.
+- Corrected README milestone wording to distinguish the complete direct-token inventory from the still-open indirect dependency and runtime validation work.
+- Verification performed: GitHub source fetches for all 86 previously unclassified SQL files and programmatic token matching for Auth users/uid/JWT-MFA-sessions, Storage objects/buckets/helpers, Realtime, Vault, Cron, pg_net and PostgREST hook markers. No database tests, migration replay, PostgreSQL fixtures, Auth/API, Storage or Realtime runtime tests were executed.
+- The disposable Data API remains blocked by HTTP 402 `exceed_storage_size_quota`; Tier B PostgreSQL fixtures remain blocked by unavailable hosted runner allocation. The full replay baseline remains blocked by unresolved posts-foundation provenance and missing authoritative base schema.
+- No production DB, live data, billing/quota settings, APK, release, or additional branch was touched. Isolated Database Validation and Migration Readiness remains OPEN.
+
 ## 26 December 2026 — Auth, Storage and platform dependency matrix checkpoint
 
 - Rechecked the latest repository history; the work remains on main. The separate disposable Supabase project reports ACTIVE_HEALTHY and the latest issue scan returned no findings with security/performance/health checks complete.
