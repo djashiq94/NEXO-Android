@@ -1267,7 +1267,7 @@ fun NexoStoryViewerDialog(
                                         } catch (cancelled: CancellationException) {
                                             throw cancelled
                                         } catch (exception: Exception) {
-                                            interactionError = exception.message ?: "Reaction could not be saved."
+                                            interactionError = nexoUserMessage(exception.message, "Reaction could not be saved. Please try again.")
                                         } finally {
                                             reactionSaving = false
                                         }
@@ -1305,7 +1305,7 @@ fun NexoStoryViewerDialog(
                                     } catch (cancelled: CancellationException) {
                                         throw cancelled
                                     } catch (exception: Exception) {
-                                        interactionError = exception.message ?: "Reply could not be sent."
+                                        interactionError = nexoUserMessage(exception.message, "Reply could not be sent. Please try again.")
                                     } finally {
                                         replySending = false
                                     }
