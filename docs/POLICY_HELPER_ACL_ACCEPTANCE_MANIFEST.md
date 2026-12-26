@@ -1,0 +1,104 @@
+# Policy-helper ACL and isolated acceptance manifest
+
+**Status:** source-audited; runtime-unverified; remediation gated  
+**Milestone:** Isolated Database Validation and Migration Readiness (OPEN)  
+**Last reviewed:** 26 December 2026  
+**Branch:** `main`
+
+## Purpose and guardrails
+
+This manifest converts the source-level SECURITY DEFINER findings into a deterministic acceptance plan. It is not an applied migration, a production ACL report, or evidence of successful runtime validation.
+
+- Use only a disposable, isolated PostgreSQL/Supabase-compatible environment with synthetic identities and records.
+- Do not connect these tests to production, import production data, or use live user tokens.
+- Do not change migration history, apply corrective ACL changes, or relocate functions until the baseline/provenance review and clean replay gate are satisfied.
+- Never revoke a helper's execution privilege while an RLS/Storage policy still references it. Policy rewrites and required schema/function privileges must be validated together.
+- Record the exact migration commit/order, PostgreSQL version, role, schema exposure configuration, command, exit status and cleanup outcome for every run.
+
+## Source inventory and required disposition
+
+| Family | Source migration(s) | Helper(s) | Current source-level ACL/call shape | Required disposition |
+|---|---|---|---|---|
+| Profile lock | `20261204070906_nexo_profile_lock_privacy_enforcement.sql` | `nexo_profile_lock_blocks_view(uuid,uuid)` | SECURITY DEFINER, empty search_path; authenticated and service_role grants; eight internal SECURITY DEFINER callers | Deny direct authenticated/anon EXECUTE; preserve service_role and all eight owner-context callers. Existing SQL invariant already describes this contract. |
+| Story audience | `20261202094527_nexo_stories_foundation.sql`; `20261202094941_nexo_stories_internal_visibility_helper.sql`; later `20261205122651_20261205161000_nexo_story_visibility_grants.sql` | `nexo_stories_can_view(uuid,uuid)` | Arbitrary viewer UUID is not bound to auth.uid(); internal revoke is later reversed by authenticated grant; feed/RPC helpers call it internally | Remove direct authenticated/anon EXECUTE in a forward migration after replay; retain owner-context calls. Do not confuse this with the separate Storage path predicate. |
+| Story Storage | Same story foundation and later grant migration | `nexo_stories_can_view_storage_path(text)` | SECURITY DEFINER path predicate; used by Storage SELECT policy; authenticated grant | Preserve policy evaluation. Prefer private-schema relocation plus policy rewrite if PostgREST exposure is confirmed; otherwise document exact exposed-schema decision and test it. |
+| Comment-media Storage | `20261205120435_20261205152000_nexo_post_comment_media.sql` | `nexo_comments_can_upload_media(text)`, `nexo_comments_can_view_media(text)`, `nexo_comments_can_delete_media(text)` | SECURITY DEFINER, empty search_path; authenticated grants; each is referenced by its matching Storage INSERT/SELECT/DELETE policy and no other source caller was found | Treat as policy-only candidates. Move to private and rewrite policies together if supported by role privileges/schema usage; do not simply revoke authenticated EXECUTE. |
+| Profile albums | `20261203170106_nexo_profile_photo_albums.sql` and replacement `20261203172856_nexo_profile_featured_order_by_fix.sql` | `nexo_profile_albums_can_view_album(uuid)`, `nexo_profile_albums_can_upload(text)`, `nexo_profile_albums_can_view_media(text)`, `nexo_profile_albums_can_delete_media(text)` | SECURITY DEFINER, empty search_path; authenticated grants. Album visibility is used by SECURITY DEFINER album/featured functions; upload/view/delete predicates are used by Storage policies. | Deny direct client RPC access to internal album visibility helper where caller chain permits. For Storage predicates, use coordinated private-schema + policy rewrites or justify public exposure explicitly; preserve Storage role execution. |
+
+## Migration-order checkpoints
+
+1. Establish the authoritative pre-migration schema and resolve the untracked `posts_foundation` provenance blocker.
+2. Reconcile the tracked SQL set against the applied migration ledger. Do not treat filename ordering or lexical source scans as proof of replay.
+3. Replay the approved baseline into a newly disposable database and capture a clean catalog snapshot.
+4. Apply migrations in authoritative ledger order, including the story internal-helper revoke followed by the later story grant. Capture effective ACLs after each replacement boundary.
+5. Apply any approved corrective forward migration only after the source/replay mismatch is understood. Keep the migration additive and forward-only; never rewrite historical migration SQL.
+6. Capture final `pg_proc`, `pg_namespace`, `pg_roles`, `pg_class`, `pg_policy`, ownership, ACL and PostgREST exposed-schema evidence.
+7. Run the acceptance cases below, then repeat cleanup on both success and deliberate failure.
+
+## Ordered isolated acceptance cases
+
+### A. Catalog and ACL assertions
+
+- For each helper, assert exact schema, argument signature, SECURITY DEFINER flag, owner, volatility and empty `search_path`.
+- Assert the final direct EXECUTE ACL for PUBLIC, anon, authenticated and service_role independently using `has_function_privilege`.
+- Assert all intended SECURITY DEFINER callers remain owner-controlled and their function definitions still reference the helper.
+- Assert policy-only helpers are not exposed as client-callable RPCs if moved to `private`; verify schema USAGE and function EXECUTE for the role that actually evaluates Storage policies.
+- Assert final policy expressions reference the final helper schema/signature and preserve the intended command, bucket and role scope.
+- Assert no overload with a different signature accidentally remains exposed.
+
+### B. Profile-lock two-account cases
+
+Use synthetic users A and B with active profiles, then vary privacy, friendship and reciprocal block state.
+
+- A's own profile remains readable according to the product's self-access contract.
+- B cannot read A's locked profile-only fields when not an accepted friend.
+- Accepted friendship enables only the fields allowed by the privacy contract.
+- Either-direction block suppresses access.
+- Exercise member profile, DOB/private fields, friend list, profile media, post/feed/Reels, albums and pinned-post paths.
+- Authenticated and anon direct helper EXECUTE are denied; service_role remains allowed; all eight recorded callers continue working.
+
+### C. Story audience cases
+
+Create synthetic stories for public, friends and followers audiences with owner/viewer profile states and relationship variations.
+
+- Owner access, eligible public access, accepted-friend access and follower-direction access match the visibility contract.
+- Reverse follower direction does not grant access.
+- Either-direction block, expired story, inactive owner or inactive viewer denies access.
+- Story feed, reaction, reply and viewer-list RPCs still work for authorized callers.
+- Authenticated direct invocation of the arbitrary-viewer helper is denied; internal SECURITY DEFINER callers continue to work.
+- Storage media SELECT follows the same audience decision; unrelated users cannot infer private story paths through a client RPC.
+
+### D. Comment-media Storage cases
+
+- Upload accepts only the caller's own path and an active eligible comment on a visible active post.
+- Read accepts only registered, active attachments whose post is visible to the current caller.
+- Delete accepts the comment author or post author for registered attachments, and only the uploading owner for eligible unregistered cleanup objects.
+- Blocked, unrelated, inactive, malformed-path and cross-owner requests fail.
+- Verify INSERT/SELECT/DELETE policy roles and helper execution after any private-schema relocation.
+- Confirm direct RPC exposure matches the chosen schema-exposure design.
+
+### E. Profile-album Storage and RPC cases
+
+- Owner can create/manage own albums and upload/remove eligible items.
+- Public/friends/followers album visibility combines with owner profile visibility as implemented.
+- Reciprocal block and ineligible relationship deny reads.
+- Unregistered orphan cleanup remains restricted to the album owner and expected path.
+- Featured-item listing and candidate RPCs continue to honor album visibility and profile-lock rules.
+- Verify all three Storage policy commands after helper relocation and policy rewrite.
+
+### F. Lifecycle and cleanup
+
+- Run the suite from a clean disposable database.
+- Force a deliberate assertion failure after setup and prove cleanup still runs.
+- Prove success and failure leave no temporary database, role, schema, fixture identity or synthetic object behind.
+- Preserve complete logs and machine-readable pass/fail summaries.
+
+## Current evidence and blockers
+
+- Source migrations, existing SQL invariants and exact-name caller searches were inspected.
+- A static regression check is being added for the known story grant reversal and policy/helper linkage.
+- No disposable PostgreSQL migration replay, PostgREST request, Storage API request or two-account runtime suite has been executed for these helper families.
+- GitHub-hosted PostgreSQL jobs previously failed before runner allocation; the disposable Supabase Data API is restricted by `exceed_storage_size_quota`.
+- Full replay remains blocked by authoritative base-schema and posts-foundation provenance gaps.
+
+**Gate status:** no runtime acceptance case above is complete. The milestone remains OPEN.
