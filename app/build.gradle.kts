@@ -35,14 +35,23 @@ android {
         buildConfigField("String", "NEXO_APPWRITE_PROJECT_ID", nexoAppwriteProjectId.asBuildConfigString())
     }
 
-    // During active development, publish one arm64 APK for the Motorola Edge 50.
-    // Add other ABI variants only after NEXO development is complete.
-
-
     // Keep native libraries compressed to reduce the single device APK size.
     packaging {
         jniLibs {
             useLegacyPackaging = true
+        }
+    }
+
+    buildTypes {
+        getByName("debug") {
+            // The debug build is the production update artifact during this phase.
+            // R8 shrinking is required to keep the single Supabase-hosted APK below 49 MB.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
     }
 
@@ -105,9 +114,6 @@ dependencies {
     implementation("io.appwrite:sdk-for-android:32.0.0")
 
     // Cloudflare RealtimeKit audio/video calling UI.
-    // Keep the UI Kit and its bundled Core SDK on the same tested release line.
-    // RealtimeKit UI Kit 3.2.0 is explicitly aligned with Core 3.2.0.
-    // Do not force a newer Core version independently of the UI Kit.
     implementation("com.cloudflare.realtimekit:ui-android:3.2.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 
@@ -121,8 +127,6 @@ dependencies {
     implementation("com.google.firebase:firebase-crashlytics")
 
     testImplementation("junit:junit:4.13.2")
-    // The implementation BOM does not constrain androidTest dependencies.
-    // Keep Compose UI-test artifacts on the same release train as app Compose.
     androidTestImplementation(platform("androidx.compose:compose-bom:2024.12.01"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
