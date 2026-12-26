@@ -15,6 +15,7 @@ on:
       - 'ci/validate_native_stack_database_url.py'
       - 'ci/test_validate_native_stack_database_url.py'
       - 'ci/test_native_supabase_platform_preflight.py'
+      - 'ci/test_policy_helper_acl_source.py'
       - 'ci/postgres/native_supabase_platform_preflight.sql'
       - 'ci/run_isolated_database_validation_native_postgres.sh'
       - 'supabase/migrations/**'
@@ -75,6 +76,8 @@ jobs:
         run: python3 ci/test_friend_group_push_postgres.py
       - name: Run legacy-feed privacy PostgreSQL integration
         run: python3 ci/test_legacy_feed_privacy_postgres.py
+      - name: Run policy-helper ACL source regression checks
+        run: python3 ci/test_policy_helper_acl_source.py
       - name: Run static migration source contracts
         run: |
           python3 ci/test_friend_group_push_migration.py
