@@ -63,7 +63,7 @@ BEGIN
   PERFORM * FROM public.nexo_get_member_follow_list(b,'followers');
   RAISE EXCEPTION 'viewer-to-target block unexpectedly allowed list';
  EXCEPTION WHEN raise_exception THEN
-  IF SQLERRM='viewer-to-target block unexpectedly allowed list' THEN RAISE; END IF;
+  IF SQLERRM<>'Member follow list is unavailable.' THEN RAISE; END IF;
  END;
  DELETE FROM public.user_blocks WHERE blocker_id=a AND blocked_id=b;
  INSERT INTO public.user_blocks VALUES(b,a);
@@ -71,7 +71,7 @@ BEGIN
   PERFORM * FROM public.nexo_get_member_follow_list(b,'following');
   RAISE EXCEPTION 'target-to-viewer block unexpectedly allowed list';
  EXCEPTION WHEN raise_exception THEN
-  IF SQLERRM='target-to-viewer block unexpectedly allowed list' THEN RAISE; END IF;
+  IF SQLERRM<>'Member follow list is unavailable.' THEN RAISE; END IF;
  END;
  DELETE FROM public.user_blocks WHERE blocker_id=b AND blocked_id=a;
  RAISE NOTICE 'PASS: both block directions suppress follow-list access';
@@ -94,7 +94,7 @@ BEGIN
   PERFORM * FROM public.nexo_get_member_follow_list(b,'followers');
   RAISE EXCEPTION 'inactive target unexpectedly allowed list';
  EXCEPTION WHEN raise_exception THEN
-  IF SQLERRM='inactive target unexpectedly allowed list' THEN RAISE; END IF;
+  IF SQLERRM<>'Member follow list is unavailable.' THEN RAISE; END IF;
  END;
  RAISE NOTICE 'PASS: inactive target is unavailable';
 END;
