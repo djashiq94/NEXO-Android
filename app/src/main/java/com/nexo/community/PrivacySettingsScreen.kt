@@ -623,7 +623,7 @@ fun PrivacySettingsScreen(
 
             if (errorMessage != null) {
                 Text(
-                    text = errorMessage!!,
+                    text = nexoUserMessage(errorMessage, "Unable to save privacy settings."),
                     color = MaterialTheme.colorScheme.error
                 )
 
