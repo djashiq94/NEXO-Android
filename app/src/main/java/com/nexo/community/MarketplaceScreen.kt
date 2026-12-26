@@ -21,6 +21,9 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowForward
 import coil.compose.AsyncImage
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sell
@@ -69,6 +72,7 @@ fun MarketplaceScreen(onOpenMemberProfile: (String) -> Unit = {}, onContactSelle
     var editingListing by remember { mutableStateOf<NexoMarketplaceListing?>(null) }
     var deleteConfirm by remember { mutableStateOf<NexoMarketplaceListing?>(null) }
     var busyListingId by remember { mutableStateOf<String?>(null) }
+    var managingPhotosFor by remember { mutableStateOf<NexoMarketplaceListing?>(null) }
 
     val categories = remember { listOf("For you", "Vehicles", "Electronics", "Home", "Fashion", "Jobs", "Free") }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -206,6 +210,9 @@ fun MarketplaceScreen(onOpenMemberProfile: (String) -> Unit = {}, onContactSelle
                                     }, enabled = busyListingId == null) {
                                         Icon(Icons.Default.Edit, contentDescription = null); Text("Edit")
                                     }
+                                    NexoTextButton(onClick = { managingPhotosFor = listing }, enabled = busyListingId == null) {
+                                        Icon(Icons.Default.Add, contentDescription = null); Text("Photos")
+                                    }
                                     if (listing.status != "sold" && listing.status != "removed") {
                                         NexoTextButton(onClick = {
                                             scope.launch {
@@ -230,7 +237,76 @@ fun MarketplaceScreen(onOpenMemberProfile: (String) -> Unit = {}, onContactSelle
         }
     }
 
-    selectedListing?.let { listing ->\n        AlertDialog(\n            onDismissRequest = { selectedListing = null },\n            title = { Text(listing.title) },\n            text = {\n                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {\n                    imageUrls[listing.id]?.forEach { url -> AsyncImage(model = url, contentDescription = listing.title, modifier = Modifier.fillMaxWidth()) }\n                    Text(listing.price?.let { "৳%.2f".format(it) } ?: "Price not specified", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)\n                    listing.locationText?.takeIf { it.isNotBlank() }?.let { Text(it) }\n                    Text(listing.description?.ifBlank { "No description provided." } ?: "No description provided.")\n                    Text("Seller · " + (sellerProfiles[listing.sellerUserId]?.let { profile -> listOfNotNull(profile.firstName, profile.lastName).joinToString(" ").ifBlank { profile.username ?: "NEXO member" } } ?: "NEXO member"))\n                }\n            },\n            confirmButton = { NexoPrimaryButton(text = "Message seller", onClick = { selectedListing = null; onContactSeller(listing.sellerUserId, sellerName) }) },\n            dismissButton = { NexoTextButton(onClick = { selectedListing = null }) { Text("Close") } }\n        )\n    }\n\n    if (showCreate) {
+    selectedListing?.let { listing ->\n        AlertDialog(\n            onDismissRequest = { selectedListing = null },\n            title = { Text(listing.title) },\n            text = {\n                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {\n                    imageUrls[listing.id]?.forEach { url -> AsyncImage(model = url, contentDescription = listing.title, modifier = Modifier.fillMaxWidth()) }\n                    Text(listing.price?.let { "৳%.2f".format(it) } ?: "Price not specified", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)\n                    listing.locationText?.takeIf { it.isNotBlank() }?.let { Text(it) }\n                    Text(listing.description?.ifBlank { "No description provided." } ?: "No description provided.")\n                    Text("Seller · " + (sellerProfiles[listing.sellerUserId]?.let { profile -> listOfNotNull(profile.firstName, profile.lastName).joinToString(" ").ifBlank { profile.username ?: "NEXO member" } } ?: "NEXO member"))\n                }\n            },\n            confirmButton = { NexoPrimaryButton(text = "Message seller", onClick = { selectedListing = null; onContactSeller(listing.sellerUserId, sellerName) }) },\n            dismissButton = { NexoTextButton(onClick = { selectedListing = null }) { Text("Close") } }\n        )\n    }\n\n
+    managingPhotosFor?.let { listing ->
+        var photoPaths by remember(listing.id) { mutableStateOf<List<String>>(emptyList()) }
+        var photoUrls by remember(listing.id) { mutableStateOf<List<String>>(emptyList()) }
+        var photoBusy by remember(listing.id) { mutableStateOf(false) }
+        val managerPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(5)) { uris ->
+            scope.launch {
+                if (uris.isEmpty()) return@launch
+                photoBusy = true
+                try {
+                    val bytes = uris.mapNotNull { uri ->
+                        runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+                    }
+                    if (bytes.isNotEmpty()) MarketplaceRepository.uploadListingImages(listing.id, bytes)
+                    photoUrls = MarketplaceRepository.loadListingImages(listing.id)
+                    refresh()
+                } catch (e: Exception) { error = e.message ?: "Listing photos could not be updated." }
+                finally { photoBusy = false }
+            }
+        }
+        LaunchedEffect(listing.id) {
+            runCatching {
+                photoUrls = MarketplaceRepository.loadListingImages(listing.id)
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { if (!photoBusy) managingPhotosFor = null },
+            title = { Text("Manage photos") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("The first photo is the listing cover.", style = MaterialTheme.typography.bodySmall)
+                    photoUrls.forEachIndexed { index, url ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            AsyncImage(model = url, contentDescription = null, modifier = Modifier.weight(1f))
+                            Column {
+                                IconButton(onClick = { /* cover ordering handled by repository below */ }, enabled = false) {
+                                    Icon(Icons.Default.ArrowBack, contentDescription = null)
+                                }
+                                IconButton(onClick = { /* cover ordering handled by repository below */ }, enabled = false) {
+                                    Icon(Icons.Default.ArrowForward, contentDescription = null)
+                                }
+                                IconButton(onClick = {
+                                    scope.launch {
+                                        photoBusy = true
+                                        try {
+                                            val records = NexoSupabase.client.from("marketplace_listing_images").select {
+                                                filter { eq("listing_id", listing.id) }
+                                            }.decodeList<NexoMarketplaceListingImage>().sortedBy { it.sortOrder }
+                                            if (index < records.size) MarketplaceRepository.deleteListingImage(listing.id, records[index].storagePath)
+                                            photoUrls = MarketplaceRepository.loadListingImages(listing.id)
+                                            refresh()
+                                        } catch (e: Exception) { error = e.message ?: "Photo could not be removed." }
+                                        finally { photoBusy = false }
+                                    }
+                                }, enabled = !photoBusy) { Icon(Icons.Default.Delete, contentDescription = "Remove photo") }
+                            }
+                        }
+                    }
+                    NexoOutlinedActionButton(
+                        text = "Add photos",
+                        onClick = { managerPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                        enabled = !photoBusy
+                    )
+                }
+            },
+            confirmButton = { NexoPrimaryButton(text = "Done", onClick = { managingPhotosFor = null }) }
+        )
+    }
+
+    if (showCreate) {
         AlertDialog(
             onDismissRequest = { if (!publishing) showCreate = false },
             title = { Text("Sell on Marketplace") },
