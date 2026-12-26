@@ -10,7 +10,7 @@
 - Monthly project quote before creation: `$0`
 - Scope: read-only PostgreSQL catalog inspection only.
 
-This is a newly provisioned disposable project, separate from production NEXO. No production database connection/query/write/export was made. No migrations, schema changes, synthetic records, or secrets were inserted.
+This is a newly provisioned disposable project, separate from production NEXO. No production database connection/query/write/export was made. Disposable-only changes include extension installation, the exact MFA DDL compatibility probe, and the forward-only MFA internal-function hardening migration. No synthetic Auth user/factor records or secrets were inserted.
 
 ## Expanded catalog preflight
 
@@ -113,3 +113,45 @@ Source migration groupings:
 - The platform pre-request role-setting probe is now present. The current-session `current_setting('pgrst.db_pre_request')` probe remains absent because the catalog query runs as the administrative database session, not as the PostgREST authenticator role. Overall: **28/29 probes available**, with that session-scoped probe not applicable to the administrative connection.
 - A post-migration Supabase issue scan returned three warning findings: direct RPC execution of `public.nexo_mfa_pre_request()` by anon/authenticated and `public.nexo_mfa_access_allowed()` by authenticated. These are produced by the tracked migration's grants. They require a security/API exposure review; this validation did not modify the source migration or revoke grants because the hook and RLS policy depend on the intended execution context.
 - **Boundary:** successful DDL/catalog compatibility only. No signed Auth JWT was sent through PostgREST, no MFA factor was enrolled, no request-hook execution or session enforcement was tested end-to-end, and no Storage upload or Realtime delivery was attempted. This isolated migration probe is not full ordered replay.
+
+
+## 26 December 2026 — MFA internal-function exposure hardening
+
+### Root cause
+
+The tracked MFA migration placed two `SECURITY DEFINER` functions in the exposed `public` schema:
+
+- `nexo_mfa_pre_request()` must be executable by `anon`, `authenticated`, and `service_role` so PostgREST can run the hook under request roles.
+- `nexo_mfa_access_allowed()` must be executable by `authenticated` and `service_role` because the restrictive RLS policies invoke it.
+
+Their direct grants were intentional for those execution contexts, but keeping them in `public` also exposed them as direct RPC endpoints. Supabase's security advisor correctly flagged one anonymous and two authenticated SECURITY DEFINER RPC surfaces.
+
+### Forward-only correction
+
+Added `supabase/migrations/20261226100000_nexo_mfa_internal_function_hardening.sql`. It:
+
+- Creates/restricts the `private` schema and grants only the schema usage required by request/RLS roles.
+- Moves both existing functions from `public` to `private` without changing their function bodies or SECURITY DEFINER/search_path properties.
+- Restricts `nexo_mfa_access_allowed()` execution to authenticated/service_role.
+- Keeps `nexo_mfa_pre_request()` executable by anon/authenticated/service_role for internal PostgREST pre-request invocation.
+- Repoints the existing NEXO restrictive MFA policies (including Storage objects) to the private helper.
+- Changes the authenticator setting to `private.nexo_mfa_pre_request` and reloads PostgREST configuration.
+
+The historical migration `20261204064129_nexo_mfa_totp_and_aal_enforcement.sql` was not modified.
+
+### Disposable-project execution evidence
+
+Applied the exact new migration to `NEXO-Isolated-DB-Validation`; Supabase returned success. Follow-up PostgreSQL catalog and role checks verified:
+
+- Both functions now reside in `private`, remain SECURITY DEFINER with owner `postgres`, and retain empty search_path.
+- `anon` no longer has EXECUTE on the policy helper; authenticated/service_role retain it.
+- The pre-request function remains executable by anon/authenticated/service_role.
+- `authenticator` now points to `private.nexo_mfa_pre_request`.
+- The Storage restrictive MFA policy now calls `private.nexo_mfa_access_allowed()`.
+- Direct SQL role-context smoke calls to the pre-request function as anon and authenticated both returned normally; the policy helper returned `true` for a session without a user identity, as designed.
+
+The Supabase security issue scan now returns **zero security findings** with the security check complete.
+
+### Remaining verification limits
+
+This is DDL, ACL, policy-catalog and SQL role-context evidence, not an end-to-end API proof. No signed JWT was sent through PostgREST; no actual API request verified that the private-schema pre-request hook runs after configuration reload. No synthetic Auth user/factor was enrolled, so the AAL2 rejection path remains untested. Storage upload and Realtime behavior remain untested. No production project was accessed or changed.
