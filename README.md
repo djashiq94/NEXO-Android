@@ -73,3 +73,11 @@
 - Recorded a potential inconsistency: follower/following lists may remain readable for a locked target when the independent friend-list visibility setting permits access. This is source evidence only, not a demonstrated live disclosure.
 - Recommended a forward-only replacement after baseline reconciliation, preserving RPC signature, audience logic, reciprocal blocks and field redaction; added isolated acceptance requirements for both list directions.
 - **Verification:** source inspection and exact-name repository search only. No Python suite, SQL runtime, PostgREST or two-account acceptance executed. No production changes.
+
+
+### 26 December 2026 — Follow-list profile-lock gap reproduced in disposable PostgreSQL
+
+- A transaction-scoped synthetic PostgreSQL 17.12 test reproduced the suspected gap: a non-friend viewer was blocked by the profile-lock helper but received rows from both the locked target's followers and following RPC paths when list visibility was public.
+- Eligible friendship preserved access and a reciprocal block denied it. The transaction rolled back; post-run catalog checks found no residual fixture schema and no application tables or data in the isolated project's public schema.
+- Evidence and limitations are recorded in [Semantic Auth, Storage and Platform Dependency Review](docs/SEMANTIC_PLATFORM_DEPENDENCY_REVIEW.md) and [Policy-helper ACL and Isolated Acceptance Manifest](docs/POLICY_HELPER_ACL_ACCEPTANCE_MANIFEST.md). This is isolated function-logic evidence, not a full migration replay, PostgREST test or proof of production deployed behavior.
+- Do not apply a production fix until migration baseline reconciliation and full disposable replay are complete. Milestone remains OPEN.
