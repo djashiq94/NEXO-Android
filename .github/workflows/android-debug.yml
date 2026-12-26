@@ -242,7 +242,7 @@ jobs:
           if [[ "$LEGACY_STATUS" == "200" ]]; then
             LEGACY_VERSION_CODE="$(python3 -c 'import json,sys; print(int(json.load(open(sys.argv[1])).get("version_code",0)))' "$LEGACY_FILE")"
             LATEST_VERSION_CODE="$(( LEGACY_VERSION_CODE > LATEST_VERSION_CODE ? LEGACY_VERSION_CODE : LATEST_VERSION_CODE ))"
-          elif [[ "$LEGACY_STATUS == "402" || "$LEGACY_STATUS" == "403" || "$LEGACY_STATUS" == "404" ]]; then
+          elif [[ "$LEGACY_STATUS" == "402" || "$LEGACY_STATUS" == "403" || "$LEGACY_STATUS" == "404" ]]; then
             echo "Legacy NEXO update manifest is unavailable (HTTP $LEGACY_STATUS); continuing with the authoritative Appwrite manifest/version formula."
           else
             echo "Could not read the legacy NEXO update manifest (HTTP $LEGACY_STATUS)." >&2
