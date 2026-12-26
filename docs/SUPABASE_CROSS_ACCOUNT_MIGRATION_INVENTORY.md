@@ -115,6 +115,17 @@ The destination currently has no buckets or objects. The source inventory does n
 
 The update bucket is a legacy Supabase update path; current Appwrite update hosting and the remaining Supabase fallback URLs must be reconciled before deciding whether its objects should be copied.
 
+
+
+### 5.1 APK artifact transfer and retention (owner requirement, 26 December 2026)
+
+- **Do not copy historical APK archives** from the original Supabase project, repository folders, old backups, or other storage providers into the destination.
+- The destination may receive **at most the four newest eligible APK files** required by the currently supported release/update flow. Determine recency from a fresh source Storage object listing and cross-check each candidate against the authoritative release manifest, version, ABI, checksum, and signing identity before transfer. A timestamp alone does not establish that an APK is a supported release.
+- If fewer than four eligible current APKs exist, retain fewer; do not fill the set with obsolete files. If the four newest objects are inconsistent with the current release manifest or ABI policy, stop and reconcile rather than copying them.
+- GitHub Actions currently reports zero retained workflow artifacts, and the repository Releases endpoint currently reports no releases/assets. These are not a substitute for inspecting the source Supabase update bucket.
+- The repository contains legacy APK cleanup scripts that target the original production project and hard-code an expected inventory of 316 APKs plus four exact keeper paths. They were not run. Treat that inventory as stale until a fresh, authorized Storage listing confirms it. Do not run their destructive apply mode as part of destination migration.
+- This retention rule governs **destination migration scope only**. It does not authorize deleting historical APKs from the original production bucket. Source cleanup is a separate destructive operation and remains untouched unless separately authorized.
+
 ## 6. Platform dependency map
 
 | Platform area | NEXO dependency | Destination gap / required acceptance |
@@ -138,14 +149,14 @@ SQL fixtures can validate selected function logic, triggers, catalog state and A
 3. **Prepare destination platform prerequisites.** Confirm supported extension versions and install only the required destination extensions; configure the PostgREST hook, Realtime publication and platform settings from reviewed source. Keep Vault empty and external dispatch inert.
 4. **Replay schema in a disposable/synthetic phase.** Apply the reviewed baseline and ordered migration set to a disposable environment first. Compare object definitions, constraints, indexes, RLS, policies, triggers, grants, functions and migration ledger.
 5. **Run service acceptance.** Use synthetic Auth accounts and dedicated test credentials to verify Auth/PostgREST, Storage, Realtime, Edge Functions, Cron/Vault/pg_net, push payload privacy, and Cloudflare call lifecycle. Verify rollback/recreation.
-6. **Plan data transfer separately.** Only after schema/service acceptance and explicit authorization, plan export/import of production Auth users, application rows, and Storage objects. Preserve stable user IDs and foreign keys; do not copy active sessions or assume existing JWTs remain valid under a new signing configuration. Never copy source Vault secrets blindly.
+6. **Plan data transfer separately.** Only after schema/service acceptance and explicit authorization, plan export/import of production Auth users, application rows, and Storage objects. Preserve stable user IDs and foreign keys; do not copy active sessions or assume existing JWTs remain valid under a new signing configuration. Never copy source Vault secrets blindly. Exclude historical APK archives; transfer no more than the four newest manifest-verified supported APK files, and do not delete source APKs.
 7. **Cut over last.** Update Android endpoint/publishable key and any update-manifest/fallback URLs only after destination parity, backup, rollback, and user-session renewal behavior are approved. Keep the old project available as rollback until acceptance is complete.
 
 ## 8. Current decision and next target
 
 **Decision:** Destination identity and database reachability are verified. The destination is an empty Supabase platform shell, not a migrated NEXO backend. It is not ready for application migration or Android cutover.
 
-**Next engineering target:** recover the authoritative sanitized pre-history schema and matching migration-history evidence, then produce a reviewed ordered replay manifest. In parallel, prepare a destination-only platform prerequisite checklist for `pg_cron`, `pg_net`, PostgREST hook configuration, Realtime publication membership, Auth settings, Storage buckets and Edge Function secret names. Do not apply migrations, install extensions, create buckets, deploy functions, copy data, alter secrets, or switch the Android app until the relevant source and acceptance gates are satisfied.
+**Next engineering target:** recover the authoritative sanitized pre-history schema and matching migration-history evidence, then produce a reviewed ordered replay manifest. Keep the APK transfer allowlist capped at the four newest manifest-verified supported files; no historical APK archive is in migration scope. In parallel, prepare a destination-only platform prerequisite checklist for `pg_cron`, `pg_net`, PostgREST hook configuration, Realtime publication membership, Auth settings, Storage buckets and Edge Function secret names. Do not apply migrations, install extensions, create buckets, deploy functions, copy data, alter secrets, or switch the Android app until the relevant source and acceptance gates are satisfied.
 
 ## 9. Verification and safety record
 
