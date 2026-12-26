@@ -38,7 +38,10 @@ class NexoContentModerationUiTest {
             NexoTheme(darkMode = false) {
                 NexoContentModerationDialog(
                     onDismiss = {},
-                    loadReportsPage = { _, _, _ -> Result.success(listOf(videoReport())) },
+                    loadReportsPage = { _, _, _ ->
+                        if (attempts >= 2) Result.success(emptyList())
+                        else Result.success(listOf(videoReport()))
+                    },
                     reviewReportAction = { _, _, _ -> Result.success(true) }
                 )
             }
