@@ -91,13 +91,15 @@ class NexoReelManagementUiTest {
     @Test
     fun deleteDialogRequiresExplicitConfirmationAndDisablesWhileDeleting() {
         var confirmed = 0
+        val isDeleting = androidx.compose.runtime.mutableStateOf(false)
+        val errorMessage = androidx.compose.runtime.mutableStateOf<String?>("The last deletion attempt failed.")
         composeRule.setContent {
             NexoTheme(darkMode = false) {
                 NexoReelDeleteDialog(
-                    isDeleting = false,
-                    errorMessage = "The last deletion attempt failed.",
+                    isDeleting = isDeleting.value,
+                    errorMessage = errorMessage.value,
                     onDismiss = {},
-                    onConfirm = { confirmed++ }
+                    onConfirm = { confirmed++; isDeleting.value = true; errorMessage.value = null }
                 )
             }
         }
@@ -114,16 +116,7 @@ class NexoReelManagementUiTest {
         composeRule.onNodeWithText("Delete Reel").performClick()
         assertEquals(1, confirmed)
 
-        composeRule.setContent {
-            NexoTheme(darkMode = false) {
-                NexoReelDeleteDialog(
-                    isDeleting = true,
-                    errorMessage = null,
-                    onDismiss = {},
-                    onConfirm = {}
-                )
-            }
-        }
+        composeRule.waitForIdle()
         composeRule.onNodeWithText("Deleting…").assertIsNotEnabled()
         composeRule.onNodeWithText("Cancel").assertIsNotEnabled()
     }
