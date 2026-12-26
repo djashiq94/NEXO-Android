@@ -1449,7 +1449,12 @@ private fun NexoApp(
                                 }
 
                                 NexoTab.Marketplace -> {
-                                    MarketplaceScreen()
+                                    MarketplaceScreen(
+                                        onOpenMemberProfile = { selectedMemberUserId = it },
+                                        onContactSeller = { sellerId ->
+                                            selectedMemberUserId = sellerId
+                                        }
+                                    )
                                 }
 
                                 NexoTab.Channels -> {
