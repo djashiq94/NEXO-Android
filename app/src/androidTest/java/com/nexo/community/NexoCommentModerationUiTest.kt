@@ -5,6 +5,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.onNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -56,9 +59,8 @@ class NexoCommentModerationUiTest {
         }
 
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Load more reports")
-            .performScrollTo()
-            .performClick()
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(50)
+        composeRule.onNodeWithText("Load more reports").performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("Temporary older moderation page error")
