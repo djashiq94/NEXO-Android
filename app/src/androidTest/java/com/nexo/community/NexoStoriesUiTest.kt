@@ -180,7 +180,7 @@ class NexoStoriesUiTest {
 
     @Test
     fun storyReactionExposesNameCountSelectionAndCallback() {
-        var selected = true
+        val selected = androidx.compose.runtime.mutableStateOf(true)
         var taps = 0
 
         composeRule.setContent {
@@ -189,10 +189,10 @@ class NexoStoriesUiTest {
                     label = "Love",
                     emoji = "❤️",
                     count = 4L,
-                    selected = selected,
+                    selected = selected.value,
                     onClick = {
                         taps += 1
-                        selected = false
+                        selected.value = false
                     }
                 )
             }
@@ -265,7 +265,7 @@ class NexoStoriesUiTest {
         composeRule.onNodeWithText("Try again").performClick()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("Play video").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Play video").assertIsDisplayed()
         composeRule.onNodeWithText("Temporary story media error").assertDoesNotExist()
         assertEquals(2, attempts)
         assertEquals("Media retry must not repeat view tracking", 1, viewTrackingAttempts)
