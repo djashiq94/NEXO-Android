@@ -68,7 +68,8 @@ fun MarketplaceScreen(onOpenMemberProfile: (String) -> Unit = {}, onContactSelle
     var publishing by remember { mutableStateOf(false) }
     var selectedPhotoUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var imageUrls by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
-    var sellerProfiles by remember { mutableStateOf<Map<String, NexoOtherMemberProfile>>(emptyMap()) }\n    var selectedListing by remember { mutableStateOf<NexoMarketplaceListing?>(null) }
+    var sellerProfiles by remember { mutableStateOf<Map<String, NexoOtherMemberProfile>>(emptyMap()) }
+    var selectedListing by remember { mutableStateOf<NexoMarketplaceListing?>(null) }
     var editingListing by remember { mutableStateOf<NexoMarketplaceListing?>(null) }
     var deleteConfirm by remember { mutableStateOf<NexoMarketplaceListing?>(null) }
     var busyListingId by remember { mutableStateOf<String?>(null) }
@@ -237,11 +238,29 @@ fun MarketplaceScreen(onOpenMemberProfile: (String) -> Unit = {}, onContactSelle
         }
     }
 
-    selectedListing?.let { listing ->\n        AlertDialog(\n            onDismissRequest = { selectedListing = null },\n            title = { Text(listing.title) },\n            text = {\n                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {\n                    imageUrls[listing.id]?.forEach { url -> AsyncImage(model = url, contentDescription = listing.title, modifier = Modifier.fillMaxWidth()) }\n                    Text(listing.price?.let { "৳%.2f".format(it) } ?: "Price not specified", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)\n                    listing.locationText?.takeIf { it.isNotBlank() }?.let { Text(it) }\n                    Text(listing.description?.ifBlank { "No description provided." } ?: "No description provided.")\n                    Text("Seller · " + (sellerProfiles[listing.sellerUserId]?.let { profile -> listOfNotNull(profile.firstName, profile.lastName).joinToString(" ").ifBlank { profile.username ?: "NEXO member" } } ?: "NEXO member"))\n                }\n            },\n            confirmButton = { NexoPrimaryButton(text = "Message seller", onClick = { selectedListing = null; onContactSeller(listing.sellerUserId, sellerName) }) },\n            dismissButton = { NexoTextButton(onClick = { selectedListing = null }) { Text("Close") } }\n        )\n    }\n\n
+    selectedListing?.let { listing ->
+        val sellerName = sellerProfiles[listing.sellerUserId]?.let { profile -> listOfNotNull(profile.firstName, profile.lastName).joinToString(" ").ifBlank { profile.username ?: "NEXO member" } } ?: "NEXO member"
+        AlertDialog(
+            onDismissRequest = { selectedListing = null },
+            title = { Text(listing.title) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    imageUrls[listing.id]?.forEach { url -> AsyncImage(model = url, contentDescription = listing.title, modifier = Modifier.fillMaxWidth()) }
+                    Text(listing.price?.let { "৳%.2f".format(it) } ?: "Price not specified", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                    listing.locationText?.takeIf { it.isNotBlank() }?.let { Text(it) }
+                    Text(listing.description?.ifBlank { "No description provided." } ?: "No description provided.")
+                    Text("Seller · " + (sellerProfiles[listing.sellerUserId]?.let { profile -> listOfNotNull(profile.firstName, profile.lastName).joinToString(" ").ifBlank { profile.username ?: "NEXO member" } } ?: "NEXO member"))
+                }
+            },
+            confirmButton = { NexoPrimaryButton(text = "Message seller", onClick = { selectedListing = null; onContactSeller(listing.sellerUserId, sellerName) }) },
+            dismissButton = { NexoTextButton(onClick = { selectedListing = null }) { Text("Close") } }
+        )
+    }
+
+
     managingPhotosFor?.let { listing ->
         var photoPaths by remember(listing.id) { mutableStateOf<List<String>>(emptyList()) }
         var photoUrls by remember(listing.id) { mutableStateOf<List<String>>(emptyList()) }
-        var photoPaths by remember(listing.id) { mutableStateOf<List<String>>(emptyList()) }
         var photoBusy by remember(listing.id) { mutableStateOf(false) }
         val managerPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(5)) { uris ->
             scope.launch {
