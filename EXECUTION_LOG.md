@@ -1,3 +1,12 @@
+## 26 December 2026 — Supabase platform catalog preflight added
+
+- Added `ci/postgres/native_supabase_platform_preflight.sql` as a strictly read-only catalog report. It checks required Supabase Auth roles and objects (`auth.users`, `auth.uid()`, `auth.jwt()`, MFA factors and sessions), Storage schema/relations/helper, Realtime schema/publication, Vault schema/relation, pg_net and Vault extensions, and the PostgREST pre-request setting.
+- The query only reads PostgreSQL catalogs and a setting. It does not create synthetic roles or platform objects, mutate migration history, or contact any remote service. Missing objects are reported as unavailable; the output is diagnostic and is not a platform compatibility pass.
+- Wired the probe into the native disposable runner after its loopback URL is validated and before the allowlisted test databases are created. Added the same diagnostic and source-contract test to the isolated Actions workflow; its ordinary PostgreSQL service is expected to report Supabase-only objects as missing.
+- Added `ci/test_native_supabase_platform_preflight.py` to protect the required probes, read-only SQL boundary, and runner/workflow wiring order.
+- **Verification:** GitHub source edits committed. No repository checkout-based Python test, SQL execution, GitHub Actions job, native Supabase stack, Auth/Storage/Realtime integration, migration replay, or teardown test was executed here. The Actions runner-allocation blocker remains unresolved; no fresh successful run evidence is available. Do not interpret this source addition as Tier C execution evidence.
+- No production database, live data, secrets, APK build, or release was touched. The migration-readiness milestone remains OPEN.
+
 ## 21 December 2026 — Fresh replay bootstrap dependency audit
 
 - Inspected the current 112-migration order around the first posts migrations and traced function references into later posts migrations.
