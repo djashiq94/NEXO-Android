@@ -7,7 +7,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.performScrollToIndex
-import androidx.compose.ui.test.onNode
+import androidx.compose.ui.test.onAllNodes
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -59,7 +59,7 @@ class NexoCommentModerationUiTest {
         }
 
         composeRule.waitForIdle()
-        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(50)
+        composeRule.onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToIndex(50)
         composeRule.onNodeWithText("Load more reports").performClick()
         composeRule.waitForIdle()
 
