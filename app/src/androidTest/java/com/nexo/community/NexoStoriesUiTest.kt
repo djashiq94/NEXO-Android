@@ -106,10 +106,11 @@ class NexoStoriesUiTest {
         var nextCalls = 0
         var dismissCalls = 0
 
+        val currentIndex = androidx.compose.runtime.mutableIntStateOf(1)
         composeRule.setContent {
             NexoTheme(darkMode = false) {
                 NexoStoryViewerNavigation(
-                    currentIndex = 1,
+                    currentIndex = currentIndex.intValue,
                     storyCount = 3,
                     onPrevious = {},
                     onNext = { nextCalls++ },
@@ -123,17 +124,8 @@ class NexoStoriesUiTest {
         assertEquals(1, nextCalls)
         assertEquals(0, dismissCalls)
 
-        composeRule.setContent {
-            NexoTheme(darkMode = false) {
-                NexoStoryViewerNavigation(
-                    currentIndex = 2,
-                    storyCount = 3,
-                    onPrevious = {},
-                    onNext = { nextCalls++ },
-                    onDismiss = { dismissCalls++ }
-                )
-            }
-        }
+        currentIndex.intValue = 2
+        composeRule.waitForIdle()
 
         composeRule.onNodeWithContentDescription("Story 3 of 3").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Close story viewer").assertIsDisplayed().performClick()
