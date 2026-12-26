@@ -1,6 +1,10 @@
 package com.nexo.community
 
 import androidx.compose.foundation.layout.Arrangement
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +18,7 @@ import androidx.compose.material.icons.filled.AddShoppingCart
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import coil.compose.AsyncImage
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sell
 import androidx.compose.material3.AlertDialog
@@ -54,8 +59,12 @@ fun MarketplaceScreen() {
     var location by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("Other") }
     var publishing by remember { mutableStateOf(false) }
+    var selectedPhotoUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var imageUrls by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
 
     val categories = remember { listOf("For you", "Vehicles", "Electronics", "Home", "Fashion", "Jobs", "Free") }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(5)) { uris -> selectedPhotoUris = uris.take(5) }
 
     suspend fun refresh() {
         loading = true
@@ -63,6 +72,7 @@ fun MarketplaceScreen() {
         try {
             listings = MarketplaceRepository.loadListings(searchQuery, selectedCategory)
             savedIds = MarketplaceRepository.loadSavedListingIds()
+            imageUrls = listings.associate { listing -> listing.id to runCatching { MarketplaceRepository.loadListingImages(listing.id) }.getOrDefault(emptyList()) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (e: Exception) {
@@ -142,6 +152,9 @@ fun MarketplaceScreen() {
                                     )
                                 }
                             }
+                            imageUrls[listing.id]?.firstOrNull()?.let { url ->
+                                AsyncImage(model = url, contentDescription = listing.title, modifier = Modifier.fillMaxWidth())
+                            }
                             Text(
                                 listing.price?.let { "৳%.2f · %s".format(it, listing.category) } ?: listing.category,
                                 style = MaterialTheme.typography.labelLarge,
@@ -153,6 +166,7 @@ fun MarketplaceScreen() {
                                     Text(place, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
+                            Text("Seller · " + listing.sellerUserId.take(8), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             listing.description?.takeIf { it.isNotBlank() }?.let { Text(it, maxLines = 3, style = MaterialTheme.typography.bodyMedium) }
                         }
                     }
@@ -172,6 +186,9 @@ fun MarketplaceScreen() {
                     NexoOutlinedTextField(price, { price = it.filter { ch -> ch.isDigit() || ch == "." }.take(12) }, label = { Text("Price in BDT") }, singleLine = true)
                     NexoOutlinedTextField(location, { location = it.take(160) }, label = { Text("Location") }, singleLine = true)
                     NexoOutlinedTextField(category, { category = it.take(40) }, label = { Text("Category") }, singleLine = true)
+                    NexoTextButton(onClick = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+                        Text(if (selectedPhotoUris.isEmpty()) "Add up to 5 photos" else selectedPhotoUris.size.toString() + " photos selected")
+                    }
                 }
             },
             confirmButton = {
@@ -179,8 +196,12 @@ fun MarketplaceScreen() {
                     scope.launch {
                         publishing = true
                         try {
-                            MarketplaceRepository.createListing(title, description, category.ifBlank { "Other" }, price.toDoubleOrNull(), location)
-                            title = ""; description = ""; price = ""; location = ""; category = "Other"
+                            val created = MarketplaceRepository.createListing(title, description, category.ifBlank { "Other" }, price.toDoubleOrNull(), location)
+                            val bytes = selectedPhotoUris.mapNotNull { uri ->
+                                runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+                            }
+                            if (bytes.isNotEmpty()) MarketplaceRepository.uploadListingImages(created.id, bytes)
+                            title = ""; description = ""; price = ""; location = ""; category = "Other"; selectedPhotoUris = emptyList()
                             showCreate = false
                             refresh()
                         } catch (cancelled: CancellationException) {
