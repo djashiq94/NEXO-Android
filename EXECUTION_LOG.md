@@ -40,3 +40,13 @@
 - Updated `docs/SEMANTIC_PLATFORM_DEPENDENCY_REVIEW.md` and README with the source evidence, remediation boundary and required Storage/PostgREST runtime assertions.
 - **Verification:** GitHub source inspection and exact-name repository search only. No Python/SQL test, PostgreSQL replay, PostgREST request or Storage API operation ran. No migration/ACL or production resource was changed; no APK/release, billing/quota change or branch creation. Isolated Database Validation and Migration Readiness remains OPEN.
 - **Next target:** inventory all authenticated-callable SECURITY DEFINER functions referenced only by RLS policies, separating policy-required execution from direct RPC exposure; then convert high-risk cases into migration-ordered isolated acceptance tests.
+
+
+## 26 December 2026 — Story and profile-album helper grant regression review
+
+- Traced `nexo_stories_can_view(uuid,uuid)`: it is a SECURITY DEFINER boolean helper with empty search_path; the second argument defaults to auth.uid() but is not bound to the authenticated caller. It evaluates story expiry, active owner/viewer profiles, reciprocal blocks, friendship orientation and follower direction for the supplied viewer.
+- Confirmed a source-level migration replacement conflict. `20261202094941_nexo_stories_internal_visibility_helper.sql` revokes authenticated execution and explicitly describes the helper as internal; later `20261205122651_20261205161000_nexo_story_visibility_grants.sql` re-grants authenticated EXECUTE on that helper and the separate Storage path predicate. The grant reopens a potential arbitrary-viewer story-audience oracle.
+- Traced the profile-album helpers: all four are SECURITY DEFINER with empty search_path and authenticated grants. The album visibility helper is used by SECURITY DEFINER album/featured-item callers; upload/view/delete path predicates are used by Storage policies. Their hardening must distinguish internal RPC helpers from policy-required execution.
+- Updated the semantic dependency review, README and isolated acceptance requirements. No corrective migration, ACL mutation or production action was performed.
+- **Verification:** source inspection and exact-name repository search only. No SQL/Python test, disposable PostgreSQL replay, PostgREST request or Storage API test ran. Milestone remains OPEN.
+- **Next target:** expand the ACL/caller inventory to other public SECURITY DEFINER policy predicates and build a migration-ordered acceptance manifest covering the profile-lock, story-audience, comment-media and profile-album helper families.
