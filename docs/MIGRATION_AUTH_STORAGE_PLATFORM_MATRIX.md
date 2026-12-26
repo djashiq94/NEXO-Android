@@ -294,3 +294,12 @@ The Supabase security issue scan now returns **zero security findings** with the
 ### Remaining verification limits
 
 This is DDL, ACL, policy-catalog and SQL role-context evidence, not an end-to-end API proof. No signed JWT was sent through PostgREST; no actual API request verified that the private-schema pre-request hook runs after configuration reload. No synthetic Auth user/factor was enrolled, so the AAL2 rejection path remains untested. Storage upload and Realtime behavior remain untested. No production project was accessed or changed.
+
+
+## 26 December 2026 — CI runner allocation recheck after MFA hardening
+
+- Push-triggered runs for the new migration both failed before runner allocation:
+  - Isolated DB validation: `51896178889`
+  - Friend/group PostgreSQL integration: `51896178902`
+- Both job records show `runner_id=0`, an empty runner name and `steps=[]`. No Python tests, psql runner, fixture, or PostgreSQL service ran.
+- The successful disposable Supabase migration/catalog/ACL checks are independent database evidence; they do not substitute for the blocked focused CI suites or signed-JWT PostgREST verification.
