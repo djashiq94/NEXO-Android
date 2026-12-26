@@ -101,3 +101,33 @@ Runtime test implications:
 - Verify cron job registration separately from execution, and use synthetic DOB/privacy/friendship rows only.
 - Validate audit attribution and changed-column metadata with synthetic rows; assert that values and sensitive row payloads are not persisted.
 - None of these producer chains has been runtime-executed in this review.
+
+
+## Profile-lock helper privilege and owner-context dependency (26 December 2026)
+
+The profile-lock migration defines `public.nexo_profile_lock_blocks_view(uuid,uuid)` as a `SECURITY DEFINER` helper with an empty search path. Its second argument defaults to `auth.uid()`, but the function body evaluates the supplied viewer UUID and does not require that value to equal the authenticated caller.
+
+The migration explicitly grants EXECUTE to `authenticated` and `service_role` after revoking PUBLIC/anon. That makes the helper directly callable as an authenticated RPC with caller-selected owner/viewer UUID pairs. The read-only catalog review recorded in `docs/DATABASE_ACCESS_REVIEW.md` confirms the live ACL at audit time was authenticated=true, anon=false, service_role=true. This is a narrow privacy-information exposure candidate, not evidence of exploitation.
+
+The helper is an internal dependency of eight SECURITY DEFINER callers, all recorded as postgres-owned in the catalog review:
+
+1. `nexo_can_view_member_profile_media(text)`
+2. `nexo_get_member_friends(uuid,integer,integer)`
+3. `nexo_get_member_profile(uuid)`
+4. `nexo_posts_can_view_post(uuid)`
+5. `nexo_posts_get_member_profile(uuid,integer,integer)`
+6. `nexo_posts_get_member_reels(uuid,integer,integer)`
+7. `nexo_profile_albums_can_view_album(uuid)`
+8. `nexo_profile_pinned_post_get(uuid)`
+
+The existing `supabase/tests/security_invariants.sql` already expresses the intended least-privilege contract: authenticated and anon must not execute the helper directly; service_role retains EXECUTE; all eight callers remain postgres-owned SECURITY DEFINER functions and retain the helper reference. This is a test contract only. The inspected migration history still contains the authenticated grant, and no corrective forward migration has been deployed or added as part of this review.
+
+**Safe remediation boundary:** do not alter the connected production ACL and do not insert an unverified migration into the unreconciled history. Once the migration baseline is reconciled and a disposable replay is available, prepare a narrow forward migration revoking direct authenticated EXECUTE while preserving the owner-context helper calls. Validate both the ACL and all eight caller paths before any production deployment is considered.
+
+Runtime acceptance assertions:
+- authenticated and anon direct EXECUTE are false; service_role EXECUTE is true;
+- each of the eight callers remains SECURITY DEFINER, postgres-owned, and references the helper;
+- two-account tests prove profile, DOB, friend-list, post/feed/Reels, album/media and pinned-post visibility still enforce lock/block/friend rules;
+- no client-facing endpoint exposes the helper's arbitrary viewer parameter through another wrapper.
+
+The source-level security invariant exists, but neither it nor the eight caller paths were executed in PostgreSQL during this review. Keep this item classified as **source-confirmed, runtime-unverified, remediation gated by migration reconciliation**.
