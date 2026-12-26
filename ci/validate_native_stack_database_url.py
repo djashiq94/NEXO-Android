@@ -5,7 +5,7 @@ from __future__ import annotations
 import sys
 from urllib.parse import urlsplit, urlunsplit
 
-PRODUCTION_PROJECT_REF = "ruerfdxpbywfyqtgzopi"
+PRODUCTION_PROJECT_REF = "jkulhszqwgfuyqnqhnes"
 
 
 def validated_base_url(value: str) -> str:
