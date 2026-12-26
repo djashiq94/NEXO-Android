@@ -482,7 +482,11 @@ fun NotificationsScreen(
             FilterChip(
                 selected = unreadOnly,
                 onClick = { unreadOnly = !unreadOnly },
-                label = { Text("Unread") }
+                label = {
+                    Text(
+                        if (unreadCount > 0L) "Unread ($unreadCount)" else "Unread"
+                    )
+                }
             )
         }
 
