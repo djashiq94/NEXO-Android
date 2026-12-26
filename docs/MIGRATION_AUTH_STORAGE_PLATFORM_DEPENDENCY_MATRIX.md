@@ -4,6 +4,10 @@
 
 Baseline at this checkpoint: 116 tracked SQL files, 112 live-ledger-mapped identities, 3 held tracked-only candidates, and 1 forward-only MFA hardening migration not yet part of the production ledger. Direct token inspection now covers 113 sources (112 mapped identities plus the forward-only hardening migration). Negative findings do not rule out indirect dependencies.
 
+## Related semantic review
+
+- [Semantic Auth, Storage and Platform Dependency Review](docs/SEMANTIC_PLATFORM_DEPENDENCY_REVIEW.md): selected indirect function, policy, trigger and scheduled-job dependency chains; partial source-level analysis only.
+
 ## Classification
 
 - Auth users / uid / jwt / MFA / sessions: direct source references.
