@@ -1056,7 +1056,16 @@ fun MessagesScreen(
             title = { Text("Call history") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
+                    val missedCallCount = callHistoryItems.count { item ->
+                        item.call.status == "missed" &&
+                            item.participant.status == "missed" &&
+                            item.call.initiatedBy != currentUserId
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         FilterChip(
                             selected = !showMissedCallsOnly,
                             onClick = { showMissedCallsOnly = false },
@@ -1065,7 +1074,13 @@ fun MessagesScreen(
                         FilterChip(
                             selected = showMissedCallsOnly,
                             onClick = { showMissedCallsOnly = true },
-                            label = { Text("Missed") }
+                            label = { Text(if (missedCallCount > 0) "Missed ($missedCallCount)" else "Missed") }
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            callHistoryItems.size.toString() + " recent",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(Modifier.weight(1f))
                         NexoTextButton(
@@ -1152,7 +1167,12 @@ fun MessagesScreen(
                                                     maxLines = 1
                                                 )
                                                 Text(
-                                                    "$statusLabel · ${if (item.call.callType == "video") "Video" else "Audio"}",
+                                                    buildString {
+                                                        append(statusLabel)
+                                                        append(" · ")
+                                                        append(if (item.call.callType == "video") "Video" else "Audio")
+                                                        if (isMissed) append(" · Tap to chat")
+                                                    },
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = if (isMissed) MaterialTheme.colorScheme.error
                                                     else MaterialTheme.colorScheme.onSurfaceVariant
