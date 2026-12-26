@@ -114,3 +114,10 @@
 - Added a dedicated ephemeral `nexo_follow_list_test` PostgreSQL database to `.github/workflows/isolated-database-validation.yml` and a four-step psql sequence: fixture, original follow-list RPC migration, forward-only profile-lock candidate, and acceptance assertions. The workflow already triggers for SQL fixtures and Supabase migrations, so the candidate and test changes are covered.
 - GitHub Actions run [#51](https://github.com/djashiq94/NEXO-Android/actions/runs/51914552498) failed before runner steps were allocated; the job returned `steps: null`. CI execution therefore remains blocked by runner provisioning and does not confirm or contradict the isolated PostgreSQL pass.
 - The fixture is wired but has not yet run natively on GitHub-hosted PostgreSQL. Its successful runtime evidence remains the schema-adapted PostgreSQL 17.12 execution recorded above. Milestone remains OPEN.
+
+
+### 26 December 2026 — Posts foundation provenance gate
+
+- Recorded the repository provenance of `20261201120000_posts_foundation.sql`: introduced as a one-file commit, with no authoritative deployment artifact, migration-ledger evidence or base-schema dump established in the reviewed repository evidence.
+- Mapped the timestamp inversion with the posts-comments read migration and the later background-style migration's table/function prerequisites. A tracked migration is not evidence that it was applied.
+- Added [Posts foundation provenance and replay gate](docs/POSTS_FOUNDATION_PROVENANCE.md). The foundation remains held from ordered replay until an authoritative sanitized baseline and deployment/ledger provenance are reconciled. No migration ledger, production DB, live data, quota, APK or release was changed; milestone remains OPEN.
