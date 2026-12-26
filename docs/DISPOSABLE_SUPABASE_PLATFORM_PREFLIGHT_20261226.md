@@ -53,9 +53,11 @@ Additional catalog observations:
 - The `authenticator` role has `statement_timeout`, `lock_timeout`, and preload-library settings, but no `pgrst.db_pre_request` entry.
 - `pg_available_extensions` confirmed `pg_cron` 1.6.4 and `pg_net` 0.20.4 were available. Both were installed successfully in the disposable project using a dedicated migration named `enable_isolated_pg_cron_and_pg_net`. Follow-up catalog checks confirmed the `cron` and `net` schemas, `cron.job`, `cron.schedule` / `cron.unschedule`, `net.http_request_queue`, and `net.http_post` now exist.
 - No cron job was scheduled and no `net.http_post` request was submitted by this work. Installing the extensions is not evidence of scheduler execution or HTTP delivery.
+- The Supabase issue scan initially flagged `pg_net` in `public`. After the schema-placement correction, a fresh issue scan returned zero findings and complete security/performance/health check statuses.
 - The `supabase_realtime` publication exists with `puballtables=false`; migration-specific table membership and actual Realtime delivery remain to be tested.
 - Auth and Storage relations are owned by the Supabase platform. They must not be replaced with locally fabricated relations in this Supabase-compatible environment.
 - The Vault schema/relation and extension exist. No Vault secret values were read or inserted by this work.
+- `pg_net` is registered in the `extensions` schema (version 0.20.4); its API objects remain in `net`. The first install briefly registered it in `public`, but after verifying both request and response queues were empty, it was dropped and recreated in `extensions` per current Supabase guidance.
 
 ## Migration dependency implications
 
@@ -92,3 +94,13 @@ Source migration groupings:
 - Installed both extensions only in `NEXO-Isolated-DB-Validation` using the disposable migration `enable_isolated_pg_cron_and_pg_net`. Supabase reported success.
 - Follow-up catalog verification confirmed `cron` and `net` schemas, `cron.job`, `cron.schedule(text,text,text)`, `cron.unschedule`, `net.http_request_queue`, and `net.http_post`. The expanded preflight now reports **27/29 probes available**; the only missing probes are the current-session PostgREST setting and the authenticator role-level `pgrst.db_pre_request` configuration.
 - No cron job was scheduled and no HTTP request was dispatched. No NEXO application migration was replayed. No production resource was touched.
+
+
+## 26 December 2026 — pg_net schema placement and advisor recheck
+
+- The first isolated `pg_net` installation registered the non-relocatable extension in `public`, and the Supabase issue scan surfaced one `extension_in_public` warning.
+- Before correction, read-only checks confirmed both `net.http_request_queue` and `net._http_response` were empty. No project migration depended on pg_net yet and no worker requests had been submitted.
+- Following current Supabase guidance, dropped and recreated `pg_net` with `SCHEMA extensions`. Verification confirmed `pg_net` 0.20.4 is registered in `extensions`, while its API remains in the `net` schema. `pg_cron` 1.6.4 and `supabase_vault` 0.3.2 remain installed.
+- Re-ran the targeted catalog check: pg_cron, pg_net, `cron.job`, `cron.schedule`, and `net.http_post` are present; the authenticator `pgrst.db_pre_request` role setting remains absent.
+- Re-ran Supabase project issues after the correction: **zero findings**; security, performance and health checks each report complete.
+- No cron jobs or HTTP requests were started. The operation changed only the disposable project's extension registration. Production NEXO remains untouched.
