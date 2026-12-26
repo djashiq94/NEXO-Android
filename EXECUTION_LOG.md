@@ -101,3 +101,11 @@ The push triggered `NEXO Isolated Database Validation` run **51908791738** on co
 - Recorded the safe remediation boundary in the semantic dependency review and policy-helper acceptance manifest: move the policy-only helper to an unexposed schema and rewrite the policy together after migration replay; preserve RLS execution privileges. No blind grant revoke or migration was applied.
 - **Verification:** GitHub source inspection and exact-name repository search only. The Python source guard and PostgreSQL/PostgREST/two-account acceptance remain unexecuted. No production DB/live data, quota/billing, APK or release changes; milestone remains OPEN.
 - **Next target:** continue the SECURITY DEFINER policy/trigger caller inventory, prioritizing authenticated-callable helpers that accept caller-selected identity or object identifiers.
+
+
+## 26 December 2026 — Follow-list profile-lock enforcement review
+
+- Found a potential privacy inconsistency: the profile-lock migration patches `nexo_get_member_friends` but does not patch `nexo_get_member_follow_list`. The latter remains an authenticated SECURITY DEFINER RPC with its own friend-list audience and reciprocal-block checks, but no profile-lock helper call in the inspected definition.
+- Documented the finding, impact hypothesis, and migration-gated remediation/acceptance plan in the semantic dependency review and policy-helper manifest.
+- **Verification:** GitHub source inspection and exact-name repository search only; no SQL/Python/PostgREST/two-account runtime test. No production DB/live data, quota, APK or release changes. Milestone remains OPEN.
+- **Next target:** add a static regression guard for this known source-level gap and continue checking adjacent profile, friend, follow and presence privacy paths.
