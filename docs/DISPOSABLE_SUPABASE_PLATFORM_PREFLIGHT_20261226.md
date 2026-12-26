@@ -164,3 +164,23 @@ This is DDL, ACL, policy-catalog and SQL role-context evidence, not an end-to-en
   - Friend/group PostgreSQL integration: `51896178902`
 - Both job records show `runner_id=0`, an empty runner name and `steps=[]`. No Python tests, psql runner, fixture, or PostgreSQL service ran.
 - The successful disposable Supabase migration/catalog/ACL checks are independent database evidence; they do not substitute for the blocked focused CI suites or signed-JWT PostgREST verification.
+
+
+## 26 December 2026 — PostgREST request probe blocked by project service restriction
+
+### Request path and evidence
+
+- Confirmed the disposable project remained `ACTIVE_HEALTHY` for database access and PostgreSQL 17.12.0.012. The `authenticator` role retained `pgrst.db_pre_request=private.nexo_mfa_pre_request`.
+- Confirmed `pg_net` 0.20.4 is installed in `extensions` and its `net` HTTP worker is available. Submitted a read-only GET to the project's Data API through `net.http_get` using the disposable project's legacy anon JWT. This was a real outbound request from the disposable database, not a direct SQL invocation of the hook.
+- A first GET to the PostgREST root returned HTTP 401 with `Invalid API key` and a hint that only a service-role key is accepted for that root endpoint. This response is endpoint-specific and does not establish hook behavior.
+- A second GET targeted `/rest/v1/profiles?select=id&limit=0` with the anon JWT. The gateway returned HTTP **402**: `Service for this project is restricted ... exceed_storage_size_quota`. The response was stored as pg_net request ID 2. This means the Data API request was rejected by the platform restriction before a usable PostgREST response could be observed; the hook's execution is therefore **not verified**.
+- A read-only aggregate query of `storage.objects` returned 0 objects and 0 bytes from object metadata. This does not explain the platform quota flag or prove that all storage accounting is empty; no deletion, quota reset, plan change, or spend-cap change was attempted.
+- PostgREST logs in the inspected 15-minute window contained configuration reload/schema-cache messages but no request record attributable to the two pg_net probes. No signed user JWT or MFA-enrolled identity was used.
+
+### Interpretation and next action
+
+The database connection and SQL execution path remain available, but the project's Data API is currently blocked by the reported storage quota restriction. Do not attempt to bypass the platform restriction with Appwrite, an alternate endpoint, or service-role credentials. Do not upgrade the plan, remove spend caps, delete objects, or otherwise alter quota settings autonomously.
+
+The next prerequisite is owner/platform resolution of the disposable project's `exceed_storage_size_quota` restriction through Supabase project usage/support controls. After the Data API is restored without changing production, repeat the GET using the anon JWT and inspect PostgREST request evidence; then create synthetic Auth user/factor state and verify AAL1 rejection and AAL2 acceptance. Keep all tests in the disposable project.
+
+**Status:** MFA catalog/ACL hardening remains verified; actual PostgREST hook execution and signed-JWT/AAL2 behavior remain blocked and unverified. Milestone remains OPEN. Production was not accessed or modified. No APK build/release occurred.
