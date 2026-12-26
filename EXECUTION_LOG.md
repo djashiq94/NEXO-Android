@@ -19,3 +19,14 @@
 - Traced the explicit member_notifications audit trigger to nexo_capture_diagnostic_audit(), which attributes authenticated actors and stores operation/changed-column metadata rather than row values. The generic trigger-installation loop applies only to public tables existing at that migration point; later tables need explicit trigger coverage.
 - **Verification:** GitHub source inspection and documentation update only. No SQL/Python test, PostgreSQL runtime, migration replay, Auth/Storage/Realtime request, cron execution or pg_net dispatch ran.
 - **Remaining:** verify final trigger bindings, producer suppression/idempotency, cron execution, and audit behavior in disposable PostgreSQL. The disposable Data API quota restriction and hosted runner allocation blocker remain unchanged. Production remains untouched; no APK build/release or branch creation. Milestone remains OPEN.
+
+
+## 26 December 2026 — Profile-lock helper privilege dependency
+
+- Re-inspected `20261204070906_nexo_profile_lock_privacy_enforcement.sql`, the later profile-lock caller definitions, and the existing SQL security invariant. The helper is SECURITY DEFINER with empty search_path and takes an optional caller-supplied viewer UUID defaulting to auth.uid(), but does not itself bind a supplied viewer UUID to the caller.
+- The migration grants EXECUTE to authenticated and service_role. The read-only catalog review documents authenticated=true, anon=false, service_role=true. This is a narrowly scoped potential privacy-information oracle, not evidence of exploitation.
+- Traced the eight internal SECURITY DEFINER callers (profile media, member friends/profile, post visibility/member timeline/Reels, albums and pinned post). Existing SQL invariants specify the desired least-privilege ACL and require all eight callers to remain postgres-owned SECURITY DEFINER functions.
+- Added the finding, safe remediation boundary and runtime acceptance assertions to `docs/SEMANTIC_PLATFORM_DEPENDENCY_REVIEW.md`; synchronized README.
+- **Decision:** do not add an executable corrective migration or alter production ACLs while migration provenance/replay is unresolved. Queue the narrow revoke of authenticated direct EXECUTE for an ordered forward migration after disposable replay, preserving service_role and owner-context callers.
+- **Verification:** source/catalog report inspection and documentation update only. No SQL/Python test, PostgreSQL runtime, migration replay or two-account test was executed. Production DB and live data untouched; no APK/release, quota/billing change, or branch creation. Milestone remains OPEN.
+- **Next target:** perform the remaining migration-replacement and policy/trigger call-graph audit, then turn the profile-lock and other high-risk helper findings into a migration-ordered isolated acceptance suite.
