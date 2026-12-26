@@ -1342,7 +1342,9 @@ fun NexoStoryViewerDialog(
                     onNext = { if (index < stories.lastIndex) index++ else onDismiss() },
                     onDismiss = onDismiss
                 )
-                error?.takeIf { story.storyType != "text" }?.let {
+                error?.takeIf {
+                    story.storyType == "text" || story.storyType == "post_share"
+                }?.let {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         NexoInlineError(it, modifier = Modifier.fillMaxWidth())
                         NexoOutlinedActionButton(
