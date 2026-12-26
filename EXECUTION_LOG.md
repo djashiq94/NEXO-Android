@@ -4931,3 +4931,14 @@ Reviewed the Supabase directory tree, backend migration plan, native-stack runne
 - No Python source guard, shell runner, PostgreSQL service, fixture, or acceptance assertion executed in either run. These results confirm the GitHub-hosted runner allocation blocker persists; they are not test failures.
 - The Supabase disposable project is not a safe substitute for Tier B focused fixtures: the fixtures intentionally create synthetic `auth.uid()` and HTTP capture objects, while a genuine Supabase project owns the Auth, Vault and net schemas. The Python runners also explicitly reject non-loopback database URLs. Do not bypass those safety boundaries.
 - Tier B friend/group and legacy-feed PostgreSQL acceptance remain unexecuted. Tier C catalog and the isolated MFA DDL probe have actual PostgreSQL evidence, but no Auth/PostgREST request or Storage/Realtime service flow was tested.
+
+
+## 26 December 2026 — MFA SECURITY DEFINER API exposure hardening
+
+- Investigated the three Supabase security warnings against the exact tracked migration and disposable database ACLs. Confirmed both MFA SECURITY DEFINER functions were in exposed `public`: the pre-request hook was granted to anon/authenticated/service_role, and the RLS helper was granted to authenticated/service_role. The grants were needed for execution contexts, but the exposed schema also made the functions direct RPC endpoints.
+- Added forward-only migration `supabase/migrations/20261226100000_nexo_mfa_internal_function_hardening.sql`. It creates/restricts `private`, moves the two functions there, keeps pre-request execution available to request roles, limits policy-helper execution to authenticated/service_role, updates all matching public restrictive policies plus the Storage policy, and repoints the authenticator setting. The original 4 December migration remains unchanged.
+- Applied the exact migration to disposable project `bltdihxanlahiqbzquvc`; Supabase returned success.
+- Verified function schema/owner/security-definer/search_path/ACLs, private schema usage, authenticator setting, and Storage policy expression. Verified role privileges: anon can execute the pre-request hook but cannot execute the policy helper; authenticated can execute both. SQL role-context smoke calls as anon and authenticated completed; the helper returned true for a no-identity session.
+- Supabase security issue scan now returns zero security findings (security check complete).
+- **Unverified:** no signed JWT through PostgREST, no end-to-end confirmation that the private-schema pre-request hook runs after reload, no enrolled MFA factor/AAL2 rejection test, no Storage upload, no Realtime delivery. No full migration replay or Tier B fixture execution.
+- Only disposable project changed; production NEXO untouched. No APK build/release, no branch creation. Milestone remains OPEN.
