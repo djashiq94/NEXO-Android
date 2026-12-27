@@ -13,6 +13,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -41,7 +42,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -1693,36 +1693,43 @@ fun LivePostCard(
                             ) {
                                 reactionOptions.forEachIndexed { index, (reaction, label) ->
                                     val emoji = label.substringBefore(' ')
-                                    val itemScale by androidx.compose.animation.core.animateFloatAsState(
-                                        targetValue = if (reactionMenu) 1f else 0.5f,
-                                        animationSpec = spring(
-                                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                                            stiffness = Spring.StiffnessLow
-                                        ),
-                                        label = "reaction-$reaction-scale"
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .size(39.dp)
-                                            .scale(itemScale)
-                                            .clip(CircleShape)
-                                            .background(
-                                                if (post.viewerReaction == reaction) {
-                                                    MaterialTheme.colorScheme.primaryContainer
-                                                } else {
-                                                    Color.Transparent
-                                                }
+                                    AnimatedVisibility(
+                                        visible = reactionMenu,
+                                        enter = fadeIn(
+                                            animationSpec = tween(
+                                                durationMillis = 150,
+                                                delayMillis = index * 32
                                             )
-                                            .clickable {
-                                                reactionMenu = false
-                                                onReact(reaction)
-                                            },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = emoji,
-                                            style = MaterialTheme.typography.headlineSmall
+                                        ) + scaleIn(
+                                            initialScale = 0.35f,
+                                            animationSpec = spring(
+                                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                                stiffness = Spring.StiffnessLow
+                                            )
                                         )
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(39.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    if (post.viewerReaction == reaction) {
+                                                        MaterialTheme.colorScheme.primaryContainer
+                                                    } else {
+                                                        Color.Transparent
+                                                    }
+                                                )
+                                                .clickable {
+                                                    reactionMenu = false
+                                                    onReact(reaction)
+                                                },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = emoji,
+                                                style = MaterialTheme.typography.headlineSmall
+                                            )
+                                        }
                                     }
                                 }
                             }
