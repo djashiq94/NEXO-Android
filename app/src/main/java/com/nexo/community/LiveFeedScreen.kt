@@ -1641,10 +1641,10 @@ fun LivePostCard(
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
                     ) {
                         val selectedReaction = reactionOptions.firstOrNull { it.first == post.viewerReaction }
-                        Icon(
-                            if (selectedReaction == null) Icons.Default.FavoriteBorder else Icons.Default.Favorite,
-                            contentDescription = null,
-                            tint = if (selectedReaction == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
+                        Text(
+                            text = selectedReaction?.second?.substringBefore(' ') ?: "👍",
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1
                         )
                         Spacer(Modifier.width(5.dp))
                         Text(selectedReaction?.second?.substringAfter(' ') ?: "Like", maxLines = 1)
@@ -1673,7 +1673,7 @@ fun LivePostCard(
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null)
+                    Text("💬", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.width(5.dp))
                     Text("Comment", maxLines = 1)
                     if (post.commentCount > 0) {
@@ -1716,7 +1716,7 @@ fun LivePostCard(
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null)
+                    Text("↗", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.width(5.dp))
                     Text("Share", maxLines = 1)
                 }
