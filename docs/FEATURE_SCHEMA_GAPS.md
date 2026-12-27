@@ -163,3 +163,9 @@ On 5 December 2026, the connected project and repository each reported 110 migra
 - Updated the deleted-post cleanup worker to remove derivative objects before deleting attachment metadata, and added Python/Deno CI guards for the registration ACL, processing limits, fixed author/post path, cleanup linkage and helper bounds.
 - A transaction-local SQL preflight applied all three draft thumbnail migrations in one transaction and rolled back. The observed ACL was service_role EXECUTE=true, authenticated=false, anon=false, PUBLIC=false; the six metadata columns and read RPC existed inside the transaction. This is not an isolated replay, Edge Function runtime test, or production deployment.
 - **Not deployed / no production migration or Storage object changed.** The Edge Function still needs a real Edge Runtime/WASM execution test, and deployment must wait until the forward migrations are isolated-replay validated. The Android client currently preserves original-media fallback; no automatic generation invocation is wired until the server function and migrations are deployed.
+
+
+### 27 December 2026 — Feed thumbnail rendering
+- Both Home feed photo layouts now prefer `thumbnailSignedUrl` when the visibility-gated thumbnail RPC returns a valid derivative; they fall back to the existing original signed URL otherwise.
+- Opening a photo still requires and uses the original signed URL, so the full-resolution viewer path is unchanged. Video poster/playback behavior is unchanged.
+- The thumbnail read RPC is still unapplied, so production currently displays original media. This source path becomes active only after the metadata/read migrations and server processor are deployed.
