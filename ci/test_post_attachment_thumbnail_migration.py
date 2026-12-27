@@ -2,6 +2,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATION = ROOT / "supabase" / "migrations" / "20261227112000_nexo_post_attachment_thumbnail_metadata.sql"
+READ_RPC_MIGRATION = ROOT / "supabase" / "migrations" / "20261227113000_nexo_post_attachment_thumbnail_read_rpc.sql"
 
 
 def main() -> None:
@@ -43,7 +44,20 @@ def main() -> None:
 
     assert "begin;" in sql and "commit;" in sql
     assert "if not exists (" in sql
-    print("Post attachment thumbnail metadata contract guard passed.")
+
+    read_rpc = READ_RPC_MIGRATION.read_text(encoding="utf-8").lower()
+    for token in [
+        "nexo_posts_get_attachment_thumbnails(p_post_id uuid)",
+        "security definer",
+        "set search_path = ''",
+        "a.post_id = p_post_id",
+        "a.thumbnail_storage_path is not null",
+        "public.nexo_posts_can_view_post(p_post_id)",
+        "revoke all on function public.nexo_posts_get_attachment_thumbnails(uuid) from public, anon",
+        "grant execute on function public.nexo_posts_get_attachment_thumbnails(uuid) to authenticated",
+    ]:
+        assert token in read_rpc, f"missing authorized thumbnail read contract token: {token}"
+    print("Post attachment thumbnail metadata and visibility-gated read contract guards passed.")
 
 
 if __name__ == "__main__":
