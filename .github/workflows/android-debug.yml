@@ -128,6 +128,9 @@ jobs:
       - name: Run post thumbnail processing bounds tests
         run: deno test supabase/functions/_shared/nexo_post_thumbnail_rules_test.ts
 
+      - name: Run trusted post thumbnail ImageMagick WASM runtime smoke test
+        run: deno run --allow-read ci/test_nexo_post_thumbnail_runtime.ts
+
       - name: Run registration rate-limit client IP trust tests
         run: deno test supabase/functions/_shared/nexo_registration_client_ip_test.ts
 
