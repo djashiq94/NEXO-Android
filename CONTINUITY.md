@@ -4,7 +4,7 @@
 
 ## Current Snapshot
 - **Last updated:** 2026-12-27 (Phase 2 post-thumbnail foundation checkpoint)
-- **Active branch / commit:** `main` @ `2443e123ac8103d0f52e12a65e64cb0cf16edfd3`
+- **Active branch / commit:** `main` (see latest session commit in GitHub; this file is updated in the same checkpoint)
 - **Current phase:** Phase 2 (P1 Feed media foundations); P0 device acceptance deferred by user
 
 ## Architecture Boundaries (Do Not Violate)
@@ -47,7 +47,6 @@
 
 ## Known Blockers / Bugs
 - [P0] **Two-device call/FCM acceptance (deferred by user)** — background incoming-call delivery, RealtimeKit join/media, termination/reconnect, stale-token cleanup and provider-failure recovery still require two real Android devices. **NEEDS LIVE DEVICE; user will perform later.**
-- [P1] **Remaining SECURITY DEFINER review** — 221 authenticated-executable public SECURITY DEFINER functions were inventoried; 26 internal candidates have a draft ACL migration, and the legacy feed RPC needs separate compatibility-safe remediation.
 - [P1] **Remaining SECURITY DEFINER RPC review** — the drafted 26-function internal ACL migration is not applied; isolated replay and post-change security-invariant validation remain required.
 - [P1] **Full destination clean-room replay** — ordered replay remains unproven because authoritative pre-history social DDL and posts-foundation deployment provenance are incomplete.
 - [P1] **Push deployment/source drift must remain watched** — destination `nexo-push-worker` is version 2 with JWT verification enabled; actual FCM delivery remains **NEEDS LIVE DEVICE**.
@@ -205,3 +204,6 @@ A repository implementation, deployment record, or source inspection alone does 
 - Transaction-local Supabase SQL preflight successfully created the six columns, consistency constraint, partial unique index, read RPC and ACL, then rolled back. The returned ACL assertion was `authenticated_execute=true, anon_execute=false`. **VERIFIED BY TRANSACTIONAL SQL PREFLIGHT**, not production deployment or two-account Storage proof.
 - No live migration was applied and no Storage bucket, policy, object, or existing media path was changed.
 - Two-device call/FCM acceptance remains deferred until the user performs the physical-device checks. The exact boundary remains Android → `nexo-call-session` → Cloudflare RealtimeKit REST API.
+
+### CI checkpoint for thumbnail metadata foundation
+- GitHub Actions run `52105374931` / `#2323` on commit `e4af7e760883128d92e20f0adfebf420b5ad81fa`: migration filename/reconciliation guards, normalized SQL comparison, thumbnail contract guard, database security-invariant structure, push migration contract, dialog guard, live Supabase security integration, live two-account integration, Android JVM unit tests and instrumentation compilation all completed successfully. The job was later **CANCELLED during APK build**; APK publication was skipped. Do not count this run as a full build/release pass. A fresh run is required for complete CI verification.
