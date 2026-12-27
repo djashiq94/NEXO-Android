@@ -24,14 +24,22 @@ begin
 
     -- Realtime presence has explicit own-publish and authorized-viewer policies,
     -- and both are additionally constrained by the restrictive AAL2/session policy.
+    -- Policy names are implementation details; assert the current semantic contract
+    -- rather than depending on a stale historical name.
     if not exists (
         select 1 from pg_policies
         where schemaname = 'realtime' and tablename = 'messages'
-          and policyname = 'NEXO users publish own presence' and cmd = 'INSERT'
+          and cmd = 'INSERT'
+          and roles @> array['authenticated']::name[]
+          and coalesce(with_check, '') like '%private.nexo_realtime_presence_can_publish%'
+          and coalesce(with_check, '') like '%private.nexo_mfa_access_allowed%'
     ) or not exists (
         select 1 from pg_policies
         where schemaname = 'realtime' and tablename = 'messages'
-          and policyname = 'NEXO presence authorized viewers' and cmd = 'SELECT'
+          and cmd = 'SELECT'
+          and roles @> array['authenticated']::name[]
+          and coalesce(qual, '') like '%private.nexo_realtime_presence_can_view%'
+          and coalesce(qual, '') like '%private.nexo_mfa_access_allowed%'
     ) then
         raise exception 'Realtime presence authorization policies are missing';
     end if;
