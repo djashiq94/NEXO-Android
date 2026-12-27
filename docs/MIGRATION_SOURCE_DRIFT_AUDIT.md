@@ -48,14 +48,13 @@ The original call-lifecycle statement creates the one-minute expiry scheduler. T
 
 The 14 recovered files solve missing/overwritten SQL source for those individual applied rows; they do not solve the 76 timestamp drifts, establish the original full deployment order, or decide whether either tracked-but-unapplied file should be applied.
 
-## Next safe sequence
+## Runtime connection retirement
 
-1. In Codespaces, first add the user Codespaces secret `NEXO_SUPABASE_DB_URL` and restrict its repository access to `djashiq94/NEXO-Android`. Its value must be the exact **Shared Session Pooler (Supavisor)** connection URL copied from Supabase Dashboard → Connect → Session pooler; use port `5432`, not the transaction pooler's `6543` and not the direct `db.<project-ref>.supabase.co` endpoint. Stop and restart the existing Codespace so the new secret is injected. Never echo, paste or commit the URL. Confirm only that it exists, run `bash -n ci/audit-live-migration-history-codespaces.sh`, then run the helper. The helper fails before CLI bootstrap when the secret is missing or is not a PostgreSQL Session Pooler URL on port 5432; when configured, it uses the URL for both read-only `migration fetch` and `migration list`. It prefers an installed Supabase CLI, then `npx` with Node.js 20+, and finally the official checksum-verifying Linux installer in an isolated `/tmp` directory. It fetches applied SQL into a separate temporary workspace and compares all 112 live statements with CSV-mapped tracked files. Supabase confirms Session Pooler mode is IPv4-compatible on all plans. See [Supabase connection modes](https://supabase.com/docs/guides/database/connecting-to-postgres), [GitHub Codespaces secrets](https://docs.github.com/en/codespaces/managing-your-codespaces/managing-your-account-specific-secrets-for-github-codespaces), [Supabase CLI installation](https://supabase.com/docs/guides/local-development/cli/getting-started), and the [official installer](https://github.com/supabase/cli/blob/develop/install).
-2. Compare fetched output, tracked file names and all 112 live version/name records. Review each diff; do not blindly overwrite or rename the remaining history.
-3. Resolve the four filename collision groups and version/order drift without editing production ledger rows or using migration repair as a shortcut.
-4. Only after the order is understood, replay intended sources in a disposable non-production project and run SQL security, push and two-account tests.
+The historical migration-source audit above was performed against the former production project `ruerfdxpbywfyqtgzopi`. That project is retired as an application/database target. The repository helper `ci/audit-live-migration-history-codespaces.sh` has been removed so a future Codespaces run cannot reconnect to the former project through `NEXO_SUPABASE_DB_URL`.
 
-The connected account currently exposes only the production NEXO project and zero development branches. No paid project/branch was created. No production schema object, function, grant, cron schedule, migration ledger row, Edge Function, Storage policy or user data was changed.
+Do not recreate that helper or restore a connection secret for the former project. The historical 112-row comparison and source-drift findings remain documentation only. Any future live database operation must explicitly target the current production project `jkulhszqwgfuyqnqhnes` or an approved disposable non-production project, with the target validated before connecting. No production migration ledger rows are to be rewritten as part of this retirement.
+
+Old-project identifiers retained elsewhere in this report and in safety tests are historical evidence or negative safety assertions; they are not connection targets.
 
 ## 10 December 2026 — posts_foundation provenance and live-footprint audit
 
