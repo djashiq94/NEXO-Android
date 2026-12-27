@@ -48,7 +48,9 @@ object NexoCommentReactions {
         NexoCommentReactionOption("haha", "Haha", "😂"),
         NexoCommentReactionOption("wow", "Wow", "😮"),
         NexoCommentReactionOption("sad", "Sad", "😢"),
-        NexoCommentReactionOption("angry", "Angry", "😡")
+        NexoCommentReactionOption("angry", "Angry", "😡"),
+        NexoCommentReactionOption("pray", "Pray", "🙏"),
+        NexoCommentReactionOption("clap", "Clap", "👏")
     )
 
     val ids: Set<String> = options.map(NexoCommentReactionOption::id).toSet()
