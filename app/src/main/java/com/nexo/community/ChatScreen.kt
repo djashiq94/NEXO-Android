@@ -55,6 +55,9 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.unit.IntOffset
 import coil.ImageLoader
 import coil.decode.GifDecoder
 import coil.decode.ImageDecoderDecoder
@@ -64,6 +67,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -767,6 +772,9 @@ fun ChatScreen(
 
     var selectedReactionMessage by remember(conversationId) {
         mutableStateOf<NexoMessageRow?>(null)
+    }
+    var selectedReactionAnchor by remember(conversationId) {
+        mutableStateOf<IntOffset?>(null)
     }
 
     var replyingToMessage by remember(conversationId) {
@@ -3152,6 +3160,7 @@ fun ChatScreen(
                                                         editingMessage = null
                                                         selectedActionMessage = null
                                                         selectedReactionMessage = null
+                                                        selectedReactionAnchor = null
                                                     }
                                                 },
                                                 onDragEnd = {
@@ -3164,6 +3173,23 @@ fun ChatScreen(
                                                 }
                                             )
                                         }
+                                        .onGloballyPositioned { coordinates ->
+                                            if (selectedReactionMessage?.id == message.id) {
+                                                val position = coordinates.positionInWindow()
+                                                val density = LocalDensity.current
+                                                val estimatedPickerWidth = with(density) { 336.dp.roundToPx() }
+                                                val screenWidth = with(density) {
+                                                    LocalConfiguration.current.screenWidthDp.dp.roundToPx()
+                                                }
+                                                val centerX = position.x.toInt() + coordinates.size.width / 2
+                                                val x = (centerX - estimatedPickerWidth / 2)
+                                                    .coerceIn(8, (screenWidth - estimatedPickerWidth - 8).coerceAtLeast(8))
+                                                selectedReactionAnchor = IntOffset(
+                                                    x = x,
+                                                    y = position.y.toInt() + coordinates.size.height + with(density) { 8.dp.roundToPx() }
+                                                )
+                                            }
+                                        }
                                         .combinedClickable(
                                             interactionSource = null,
                                             indication = null,
@@ -3173,6 +3199,7 @@ fun ChatScreen(
                                             onDoubleClick = {
                                                 selectedActionMessage = null
                                                 selectedReactionMessage = message
+                                            selectedReactionAnchor = null
                                             },
                                             onLongClick = { selectedActionMessage = message }
                                         )
@@ -4669,9 +4696,14 @@ fun ChatScreen(
         NexoReactionPicker(
             visible = true,
             selectedReaction = null,
-            onDismiss = { selectedReactionMessage = null },
+            anchorOffset = selectedReactionAnchor,
+            onDismiss = {
+                selectedReactionMessage = null
+                selectedReactionAnchor = null
+            },
             onSelect = { reaction ->
                 selectedReactionMessage = null
+                selectedReactionAnchor = null
                 scope.launch {
                     val result = MessagingRepository.addReaction(
                         selectedMessage.id,
