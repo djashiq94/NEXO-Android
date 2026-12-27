@@ -3,13 +3,13 @@
 > Single source of truth for AI coding sessions. Update this file at the end of every meaningful PR or session. Do not invent features or tables not confirmed in the repo.
 
 ## Current Snapshot
-- **Last updated:** 2026-12-27
-- **Active branch / commit:** `main` @ `17e76ff`
+- **Last updated:** 2026-12-27 (fresh Facebook/Messenger gap audit)
+- **Active branch / commit:** `main` @ `a6cc7bd3515ceb8a449aed90d1ce93e6571ad901`
 - **Current phase:** Phase 1 (P0 Stability & Security)
 
 ## Architecture Boundaries (Do Not Violate)
 - **Supabase:** Auth (single source of truth), Postgres + RLS, Storage, Realtime.
-- **Cloudflare (Workers + RealtimeKit / SFU):** Server-side call-session creation & short-lived participant token issuance. Never expose Cloudflare API keys in clients.
+- **Call boundary:** Android → `nexo-call-session` Supabase Edge Function → Cloudflare RealtimeKit REST API. No separate Cloudflare Worker source exists in the repository. Never expose Cloudflare API keys in clients.
 - **Firebase (FCM HTTP v1):** Lightweight wake-up pushes & incoming-call alerts only. Key device tokens to Supabase `user_id`.
 - **GitHub:** Every schema change ships as a SQL migration with RLS enabled.
 
@@ -46,14 +46,12 @@
   - Two-physical-device background delivery remains open.
 
 ## Known Blockers / Bugs
-- `[P0]` **Physical call/push acceptance** — background incoming-call, token issuance, provider join and failure-recovery behavior still require two physical Android devices. This is the current top hard stop because live devices are unavailable to this session.
-- `[P1]` **Live security integration suite** — current GitHub Actions run skips the live Supabase mutation/integration suite because dedicated test credentials are not configured.
-- `[P1]` **Cloudflare Worker source boundary** — no separate Cloudflare Worker source is present in the repository; the current server boundary is Supabase Edge Function → Cloudflare RealtimeKit REST API. Do not invent a Worker implementation without an explicit architecture change.
-- `[P1]` **Full destination clean-room replay** — repository/source migration history is not yet proven replayable from an empty Supabase project.
-- `[P0]` **Physical call/push acceptance** — background incoming-call, token issuance, provider join and failure-recovery behavior still require two physical Android devices.
-- `[P1]` **Live security integration suite** — current GitHub Actions run skips the live Supabase mutation/integration suite because dedicated test credentials are not configured.
-- `[P1]` **Cloudflare Worker source boundary** — no separate Cloudflare Worker source is present in the repository; the current server boundary is Supabase Edge Function → Cloudflare RealtimeKit REST API. Do not invent a Worker implementation without an explicit architecture change.
-- `[P1]` **Full destination clean-room replay** — repository/source migration history is not yet proven replayable from an empty Supabase project.
+- [P0] **Two-device call/FCM acceptance** — background incoming-call delivery, RealtimeKit join/media, termination/reconnect, stale-token cleanup and provider-failure recovery still require two real Android devices. **NEEDS LIVE DEVICE.**
+- [P1] **Remaining SECURITY DEFINER review** — live destination still contains many intentionally public authenticated SECURITY DEFINER RPCs. The policy-only helper family was hardened, but remaining public RPCs require classification and targeted review rather than blanket revocation.
+- [P1] **Live Supabase integration suite** — GitHub Actions run `52093441634` failed at the migration reconciliation inventory guard before Android tests; live Supabase security/social integration tests were skipped because dedicated test credentials are not configured.
+- [P1] **Full destination clean-room replay** — ordered replay remains unproven because authoritative pre-history social DDL and posts-foundation deployment provenance are incomplete.
+- [P1] **Push deployment/source drift must remain watched** — destination `nexo-push-worker` is version 2 with JWT verification enabled; actual FCM delivery remains **NEEDS LIVE DEVICE**.
+- [P2] **Facebook/Messenger parity gaps** — no full post tagging/mentions/hashtags/check-ins, scheduled posts, group-chat polls, location sharing, richer message edit/forward/unsend, Memories, Pages/business/creator identity, Events/Live/Marketplace parity, or unified cross-domain search is established as complete.
 
 ## Completed This Session
 
@@ -90,7 +88,7 @@
 - Destination targeted hardening SQL assertions: **PASS**; transaction rolled back.
 - Full `supabase/tests/security_invariants.sql` destination run: **PASS** after the forward-only fixes; the transaction rolled back and returned no assertion rows/errors.
 - Destination Edge Functions: `nexo-call-session` version 2 and `nexo-push-worker` version 2, both `verify_jwt=true`.
-- Current Android validation run `52091957705` is **IN PROGRESS** and is not counted as completion evidence.
+- Current Android validation run `52093441634` on commit `a6cc7bd` **FAILED** at `Validate migration reconciliation report inventory`; Android build/unit/instrumentation steps were skipped. It is not runtime feature evidence.
 
 ## Verification Gate — 2026-12-27
 
@@ -123,26 +121,22 @@
 - **Current Android validation run:** [GitHub Actions run 52091957705](https://github.com/djashiq94/NEXO-Android/actions/runs/52091957705) — **IN PROGRESS** at this checkpoint. It is not treated as evidence of completion.
 
 ### Still Pending Live / Runtime Verification
-
 - Two physical Android devices for background incoming-call FCM.
 - Real call authorization/token issuance and RealtimeKit audio/video join.
 - Real call termination/reconnect and provider-failure cleanup.
 - Stale FCM-token cleanup against Firebase.
 - Two-account Auth/session acceptance.
 - Full live Supabase security integration suite.
-- Two-physical-device call/push acceptance.
 - Full destination clean-room replay.
-- Live Supabase Auth/JWT/PostgREST/Storage/Realtime integration suite.
-
+- Current Android build/test validation after fixing the migration-reconciliation CI guard.
 ### Evidence rule
 
 A repository implementation, deployment record, or source inspection alone does **not** mark an end-user feature as working. Until runtime/device evidence is attached, those capabilities remain **CODE REVIEWED ONLY** or **NEEDS LIVE DEVICE**.
 
 ## Next 3 Concrete Tasks
-1. **`docs/CALL_PUSH_BOUNDARY_CHECK.md` + Android call/push stack** — execute the two-physical-device acceptance matrix; **Done when:** background incoming-call FCM, authorization/token issuance, RealtimeKit join, call termination, stale-token cleanup and provider-failure cleanup all pass on two real devices. **Current status: BLOCKED — NEEDS LIVE DEVICE.**
-2. **Destination clean-room replay / migration baseline** — prove ordered replay on an empty compatible Supabase project without editing applied history. **Status: OPEN; blocked by missing authoritative pre-history DDL/provenance.**
-3. **Live Supabase integration suite** — run Auth/JWT/PostgREST/Storage/Realtime integration tests using dedicated disposable credentials on an approved non-production project. **Status: OPEN; dedicated test credentials are not configured.**
-
+1. **Phase 1 migration/provenance closure** — keep `20261227100000_nexo_security_definer_policy_helper_hardening.sql` as the immutable applied migration; preserve the live `20261227094157` ↔ tracked `20261227094200` provenance mapping; fix the CI reconciliation-inventory guard and obtain a passing source/reconciliation gate. **Done when:** migration guard passes on current `main`, no applied history is edited, and the provenance note remains explicit.
+2. **Phase 1 remaining SECURITY DEFINER RPC audit/hardening** — classify every remaining public authenticated SECURITY DEFINER RPC into intentional client API, policy-only/internal, or unsafe direct-RPC candidate; add only forward-only migrations for unsafe candidates and rerun the full destination security invariant suite. **Done when:** each candidate has an explicit rationale/ACL/search_path status and the destination invariant suite passes.
+3. **Phase 1 two-device call/FCM acceptance** — execute `docs/CALL_PUSH_BOUNDARY_CHECK.md` on two real Android devices across background FCM, token issuance, RealtimeKit join, termination, stale-token cleanup and provider-failure cleanup. **Done when:** every acceptance row passes with captured device/server evidence. **Current status: NEEDS LIVE DEVICE.**
 ## Do Not Touch / Frozen Decisions
 - Auth provider: Supabase Auth only (do not add Firebase Auth).
 - Existing migrations: never edit applied migrations—always add a new timestamped migration.
@@ -161,3 +155,13 @@ A repository implementation, deployment record, or source inspection alone does 
 - Executed the complete tracked `supabase/tests/security_invariants.sql` directly against destination project `jkulhszqwgfuyqnqhnes`; **PASS** — SQL execution returned `[]` with no assertion exception. This is database-level evidence only, not Android/runtime acceptance.
 - Re-checked registration-trigger provenance: tracked source and live ledger statement are not byte-identical, but the live migration maps to Git commit `8e47074143f1bff747d17226a0875ad19271649c`, created at `09:41:50Z`, seven seconds before the destination ledger version `20261227094157`. The reconciliation is therefore documented as provenance mapping, not byte-for-byte identity.
 - The next unblocked work is now the two-physical-device call/push acceptance. This environment cannot operate two physical Android devices, so no runtime success is claimed. The task remains **NEEDS LIVE DEVICE**.
+
+## 27 December 2026 — Fresh Facebook + Messenger gap audit
+
+- Re-audited the current repository tree, current Supabase destination migration ledger, deployed Edge Function inventory, current call/push sources, feature-gap documentation, and latest GitHub Actions state.
+- Current destination migration ledger reaches `20261227101157 / nexo_normalize_friend_request_accepted_push_route`; `20261227100000` hardening is applied. The registration provenance note is resolved as logical/deployment provenance, not byte equality.
+- Destination `nexo-call-session` and `nexo-push-worker` are both ACTIVE version 2 with `verify_jwt=true`. The call boundary remains exactly Android → `nexo-call-session` Supabase Edge Function → Cloudflare RealtimeKit REST API; no separate Cloudflare Worker source is present.
+- Full destination `supabase/tests/security_invariants.sql` previously passed with no assertion rows/errors. This remains database-level evidence only.
+- Latest Android Actions run `52093441634` failed at the migration reconciliation inventory guard; all Android build/test stages after that guard were skipped. Therefore no current-main Android build or device runtime success is claimed.
+- Current product gap findings: Auth/profile/privacy/friend/follow, feed/post/reaction/comment foundations, messaging core, calling boundary and push contracts are substantially implemented in source; runtime parity remains unverified. Major Facebook/Messenger gaps include richer Messenger edit/forward/unsend, group polls, location sharing, full post tagging/mentions/hashtags/check-ins, scheduled posts, persistent/server-generated media thumbnails, E2EE completion, unified search, and several Facebook surfaces such as Memories, Pages/business/creator identity, Events/Live/Marketplace parity.
+- No feature was promoted from CODE ONLY/NEEDS LIVE DEVICE to runtime-verified based on source inspection.
