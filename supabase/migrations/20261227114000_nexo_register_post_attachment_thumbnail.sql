@@ -27,10 +27,10 @@ begin
     raise exception 'Service role required';
   end if;
 
-  if p_mime_type <> 'image/jpeg'
-     or p_file_size_bytes not between 1 and 5242880
-     or p_width not between 1 and 4096
-     or p_height not between 1 and 4096 then
+  if p_mime_type is distinct from 'image/jpeg'
+     or p_file_size_bytes is null or p_file_size_bytes not between 1 and 5242880
+     or p_width is null or p_width not between 1 and 4096
+     or p_height is null or p_height not between 1 and 4096 then
     raise exception 'Invalid post thumbnail metadata';
   end if;
 
@@ -48,7 +48,7 @@ begin
     raise exception 'Original image is outside thumbnail processing limits';
   end if;
 
-  if p_storage_path !~ (
+  if p_storage_path is null or p_storage_path !~ (
     '^' || v_author_id::text || '/' || v_post_id::text ||
     '/thumb_[A-Za-z0-9._-]{1,180}$'
   ) then
