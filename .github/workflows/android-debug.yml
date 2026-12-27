@@ -52,6 +52,9 @@ jobs:
       - name: Validate post attachment thumbnail migration contract
         run: python3 ci/test_post_attachment_thumbnail_migration.py
 
+      - name: Validate trusted post thumbnail processor contract
+        run: python3 ci/test_nexo_post_thumbnail_function.py
+
       - name: Validate database security-invariant SQL structure
         run: python3 ci/test_security_invariants_structure.py
 
@@ -115,6 +118,9 @@ jobs:
 
       - name: Run push payload privacy and delivery contract tests
         run: deno test supabase/functions/_shared/nexo_push_payload_test.ts
+
+      - name: Run post thumbnail processing bounds tests
+        run: deno test supabase/functions/_shared/nexo_post_thumbnail_rules_test.ts
 
       - name: Run registration rate-limit client IP trust tests
         run: deno test supabase/functions/_shared/nexo_registration_client_ip_test.ts
