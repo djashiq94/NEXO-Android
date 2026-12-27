@@ -129,17 +129,12 @@ begin
     v_public_signature := format('public.%s(%s)', v_name, v_args);
     v_private_signature := format('private.%s(%s)', v_name, v_args);
 
-    revoke all on function public.${v_name}(${v_args}) from public, anon, authenticated;
-    grant execute on function public.${v_name}(${v_args}) to postgres, service_role;
-    revoke all on function private.${v_name}(${v_args}) from public, anon;
-    grant execute on function private.${v_name}(${v_args}) to authenticated, service_role;
-
     execute format('revoke all on function %s from public, anon, authenticated', v_public_signature);
     execute format('grant execute on function %s to postgres, service_role', v_public_signature);
     execute format('revoke all on function %s from public, anon', v_private_signature);
     execute format('grant execute on function %s to authenticated, service_role', v_private_signature);
 
-    execute format('alter function %s set search_path to ''''', v_private_signature);
+    execute format('alter function %s set search_path to %L', v_private_signature, '');
 
     for v_policy in
       select schemaname, tablename, policyname, qual, with_check
