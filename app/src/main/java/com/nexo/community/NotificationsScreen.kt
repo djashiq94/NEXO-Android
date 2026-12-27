@@ -69,6 +69,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
@@ -117,7 +118,13 @@ fun NotificationsScreen(
     }
 ) {
     val scope = rememberCoroutineScope()
-    val userId = currentUserId
+    val resolvedUserIdState = produceState<String?>(initialValue = currentUserId) {
+        value = currentUserId ?: MessagingRepository.currentUserId()
+        NexoSupabase.client.auth.sessionStatus.collect {
+            value = MessagingRepository.currentUserId()
+        }
+    }
+    val userId = resolvedUserIdState.value
     val listState = rememberLazyListState()
 
     var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
@@ -158,12 +165,14 @@ fun NotificationsScreen(
         loadMoreError = null
         pageOffset = 0
         try {
-            val result = loadNotificationsPage(
-                selectedCategory,
-                pageSize,
-                0,
-                unreadOnly
-            )
+            val result = withTimeout(15_000L) {
+                loadNotificationsPage(
+                    selectedCategory,
+                    pageSize,
+                    0,
+                    unreadOnly
+                )
+            }
             if (result.success) {
                 notifications = result.data.orEmpty()
                 pageOffset = notifications.size
@@ -174,6 +183,8 @@ fun NotificationsScreen(
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+            errorMessage = "Notifications are taking too long to load. Please tap refresh and try again."
         } catch (_: Exception) {
             errorMessage = "Notifications could not be loaded. Please try again."
         } finally {
