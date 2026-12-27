@@ -1020,16 +1020,16 @@ fun NexoProfileReelsSection(
                                 onToggleMute = { isMuted = !isMuted },
                                 onOpenMemberProfile = onOpenMemberProfile,
                                 onOpenPost = { onOpenPost(item.postId) },
-                                onLike = {
+                                onReact = { reaction ->
                                     scope.launch {
-                                        val result = PostsRepository.toggleLike(item.postId)
+                                        val result = PostsRepository.toggleReaction(item.postId, reaction)
                                         if (result.isSuccess) {
-                                            val reaction = result.getOrThrow()
+                                            val reactionState = result.getOrThrow()
                                             videos = videos.map { current ->
                                                 if (current.videoAttachmentId == item.videoAttachmentId) {
                                                     current.copy(
-                                                        reactionCount = reaction.reactionCount,
-                                                        viewerReaction = if (reaction.reacted) "like" else null
+                                                        reactionCount = reactionState.reactionCount,
+                                                        viewerReaction = if (reactionState.reacted) reaction else null
                                                     )
                                                 } else current
                                             }
