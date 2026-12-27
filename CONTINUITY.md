@@ -242,3 +242,9 @@ A repository implementation, deployment record, or source inspection alone does 
 - Added draft migration `20261227115000_nexo_posts_thumbnail_storage_visibility.sql`. It replaces only the existing private helper body to match original or thumbnail path and retains `public.nexo_posts_can_view_post(a.post_id)`; the existing Storage policy, helper ACL and schema grants remain untouched.
 - Replayed all four draft thumbnail migrations in order inside a transaction and rolled back. Assertions passed: service_role registration EXECUTE=true; authenticated/anon registration EXECUTE=false; authenticated EXECUTE and private-schema USAGE for the RLS helper remain true; helper contains thumbnail path match; read RPC exists. No live changes persisted.
 - Added the fourth migration to the reconciliation CSV and extended the CI source guard. The migration set remains unapplied pending disposable replay, Edge Function WASM runtime validation and Storage/two-account authorization tests.
+
+
+### Thumbnail processor resource-bound hardening
+- Reduced source decoded pixel budget to 8 MP (per-edge maximum 8192, compressed source maximum 5 MiB).
+- Before downloading an original, the Edge Function now uses Supabase Storage `info(path)` to inspect authoritative object size and rejects mismatches/oversize inputs. Existing thumbnail existence checks also use `info` instead of downloading the object.
+- Added source guards for the metadata-size preflight and 8 MP budget. Supabase JavaScript Storage docs confirm `info(path)` returns object size metadata. This change is source-only and still awaits `deno check` / Edge Runtime execution.
