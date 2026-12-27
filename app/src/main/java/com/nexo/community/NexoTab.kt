@@ -12,11 +12,11 @@ internal enum class NexoTab(val label: String) {
     Videos("Reels"),
     Discover("Discover"),
     Friends("Friends"),
-    Messages("Messages"),
+    Messages("Chats"),
     Groups("Communities"),
     Channels("Channels"),
     Marketplace("Marketplace"),
-    Notifications("Alerts"),
+    Notifications("Notifications"),
     Profile("Profile"),
     Settings("Settings")
 }
