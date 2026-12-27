@@ -11,6 +11,7 @@ def main() -> None:
     function = FUNCTION.read_text(encoding="utf-8")
     rules = RULES.read_text(encoding="utf-8")
     cleanup_worker = (ROOT / "supabase" / "functions" / "nexo-message-expiry-worker" / "index.ts").read_text(encoding="utf-8")
+    feed_screen = (ROOT / "app" / "src" / "main" / "java" / "com" / "nexo" / "community" / "LiveFeedScreen.kt").read_text(encoding="utf-8")
 
     for token in [
         "nexo_posts_register_attachment_thumbnail(",
@@ -52,6 +53,8 @@ def main() -> None:
     normalized_cleanup = cleanup_worker.replace(" ", "").replace("\\n", "")
     assert "thumbnail_storage_bucket,thumbnail_storage_path" in normalized_cleanup, "deleted-post cleanup must include thumbnail objects"
     assert "postMediaPaths.push(item.thumbnail_storage_path)" in cleanup_worker
+    assert feed_screen.count("model = media.thumbnailSignedUrl ?: media.signedUrl") == 2, "both feed photo layouts must prefer thumbnails"
+    assert "if (media.signedUrl.isNullOrBlank())" in feed_screen, "full media viewer must continue requiring the original signed URL"
     print("Trusted post-thumbnail processor and service-role registration guards passed.")
 
 
