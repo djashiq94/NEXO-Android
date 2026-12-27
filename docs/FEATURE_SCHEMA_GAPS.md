@@ -169,3 +169,10 @@ On 5 December 2026, the connected project and repository each reported 110 migra
 - Both Home feed photo layouts now prefer `thumbnailSignedUrl` when the visibility-gated thumbnail RPC returns a valid derivative; they fall back to the existing original signed URL otherwise.
 - Opening a photo still requires and uses the original signed URL, so the full-resolution viewer path is unchanged. Video poster/playback behavior is unchanged.
 - The thumbnail read RPC is still unapplied, so production currently displays original media. This source path becomes active only after the metadata/read migrations and server processor are deployed.
+
+
+### 27 December 2026 — Thumbnail Storage authorization and cleanup dependency
+- Read-only inspection of the live Storage policy showed `Members view permitted post media` delegates to `private.nexo_posts_can_view_media(name)`, and the helper originally matched only `post_attachments.storage_path`. The new client-side thumbnail signing flow would therefore have failed Storage SELECT authorization even though the metadata RPC returned an authorized path.
+- Added draft migration `20261227115000_nexo_posts_thumbnail_storage_visibility.sql` to extend that same private SECURITY DEFINER helper to match either the original path or the registered thumbnail path, while applying the unchanged `public.nexo_posts_can_view_post(a.post_id)` visibility gate. The existing Storage policy, schema grants and helper ACL are not replaced or broadened.
+- A transaction-local preflight ran all four thumbnail migrations in order and rolled back. It confirmed service_role-only registration EXECUTE, authenticated access to the private helper required by the existing Storage policy, private-schema USAGE, thumbnail path matching in the helper and the visibility-gated read RPC. This is SQL preflight evidence, not isolated replay or Storage API/two-account runtime acceptance.
+- Deleted-post cleanup now removes both original and thumbnail object paths before attachment metadata deletion. All four migrations remain unapplied and no Storage policy/object or production schema was changed.
