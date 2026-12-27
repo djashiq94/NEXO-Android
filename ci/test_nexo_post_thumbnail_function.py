@@ -10,6 +10,7 @@ def main() -> None:
     sql = MIGRATION.read_text(encoding="utf-8").lower()
     function = FUNCTION.read_text(encoding="utf-8")
     rules = RULES.read_text(encoding="utf-8")
+    cleanup_worker = (ROOT / "supabase" / "functions" / "nexo-message-expiry-worker" / "index.ts").read_text(encoding="utf-8")
 
     for token in [
         "nexo_posts_register_attachment_thumbnail(",
@@ -18,7 +19,9 @@ def main() -> None:
         "current_setting('request.jwt.claim.role', true) is distinct from 'service_role'",
         "v_post_status <> 'active'",
         "v_original_size not between 1 and 5242880",
-        "p_file_size_bytes not between 1 and 5242880",
+        "p_file_size_bytes is null or p_file_size_bytes not between 1 and 5242880",
+        "p_mime_type is distinct from 'image/jpeg'",
+        "p_storage_path is null or p_storage_path !~",
         "p_storage_path !~",
         "from storage.objects",
         "thumbnail_storage_path = p_storage_path",
@@ -46,6 +49,9 @@ def main() -> None:
     assert "buildPostThumbnailPath" in rules
     assert "drop policy" not in sql and "create policy" not in sql
     assert "delete from storage.objects" not in sql
+    normalized_cleanup = cleanup_worker.replace(" ", "").replace("\\n", "")
+    assert "thumbnail_storage_bucket,thumbnail_storage_path" in normalized_cleanup, "deleted-post cleanup must include thumbnail objects"
+    assert "postMediaPaths.push(item.thumbnail_storage_path)" in cleanup_worker
     print("Trusted post-thumbnail processor and service-role registration guards passed.")
 
 
