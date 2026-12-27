@@ -32,6 +32,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -451,11 +452,10 @@ fun LiveFeedScreen(
                             draft = it.take(5000)
                             if (it.length > 280) backgroundStyle = null
                         },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) composerExpanded = true },
                         placeholder = { Text("What's on your mind?") },
                         minLines = if (composerExpanded) 3 else 1,
                         maxLines = if (composerExpanded) 6 else 2,
-                        onFocusChanged = { if (it.isFocused) composerExpanded = true },
                         shape = MaterialTheme.shapes.medium
                     )
                     if (selectedMediaUris.isEmpty() && draft.length <= 280) {
