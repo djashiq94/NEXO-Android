@@ -34,6 +34,16 @@ async function cloudflareRequest(path: string, method: string, body?: unknown) {
   return payload;
 }
 
+async function deactivateProviderMeeting(meetingId: string): Promise<void> {
+  const accountId = env("CLOUDFLARE_ACCOUNT_ID");
+  const appId = env("CLOUDFLARE_REALTIMEKIT_APP_ID");
+  await cloudflareRequest(
+    `/accounts/${accountId}/realtime/kit/${appId}/meetings/${meetingId}`,
+    "PATCH",
+    { status: "INACTIVE" },
+  );
+}
+
 async function addProviderParticipant(
   meetingId: string,
   userId: string,
@@ -234,7 +244,14 @@ Deno.serve(async (request: Request) => {
         })
         .select("id")
         .single();
-      if (insertCallError) throw insertCallError;
+      if (insertCallError) {
+        try {
+          await deactivateProviderMeeting(meetingId);
+        } catch (_) {
+          console.warn("[nexo-call-session] provider cleanup failed after call-session insert failure.");
+        }
+        throw insertCallError;
+      }
 
       const participantRows = memberIds.map((memberId) => ({
         call_id: call.id,
@@ -245,6 +262,11 @@ Deno.serve(async (request: Request) => {
       const { error: insertParticipantsError } = await admin.from("call_participants").insert(participantRows);
       if (insertParticipantsError) {
         await admin.from("call_sessions").delete().eq("id", call.id);
+        try {
+          await deactivateProviderMeeting(meetingId);
+        } catch (_) {
+          console.warn("[nexo-call-session] provider cleanup failed after participant insert failure.");
+        }
         throw insertParticipantsError;
       }
 
