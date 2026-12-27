@@ -1661,81 +1661,13 @@ fun LivePostCard(
                             Text(post.reactionCount.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    this@Row.AnimatedVisibility(
+                    NexoReactionPicker(
                         visible = reactionMenu,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .offset(y = (-58).dp),
-                        enter = fadeIn() + scaleIn(
-                            initialScale = 0.55f,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessMedium
-                            )
-                        ),
-                        exit = fadeOut() + scaleOut(targetScale = 0.65f)
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(32.dp),
-                            color = MaterialTheme.colorScheme.surface,
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                            shadowElevation = 12.dp,
-                            tonalElevation = 3.dp,
-                            border = BorderStroke(
-                                1.dp,
-                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-                            )
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                reactionOptions.forEachIndexed { index, (reaction, label) ->
-                                    val emoji = label.substringBefore(' ')
-                                    AnimatedVisibility(
-                                        visible = reactionMenu,
-                                        enter = fadeIn(
-                                            animationSpec = tween(
-                                                durationMillis = 150,
-                                                delayMillis = index * 32
-                                            )
-                                        ) + scaleIn(
-                                            initialScale = 0.35f,
-                                            animationSpec = spring(
-                                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                                stiffness = Spring.StiffnessLow
-                                            )
-                                        )
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(39.dp)
-                                                .clip(CircleShape)
-                                                .background(
-                                                    if (post.viewerReaction == reaction) {
-                                                        MaterialTheme.colorScheme.primaryContainer
-                                                    } else {
-                                                        Color.Transparent
-                                                    }
-                                                )
-                                                .clickable {
-                                                    reactionMenu = false
-                                                    onReact(reaction)
-                                                },
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = emoji,
-                                                style = MaterialTheme.typography.headlineSmall
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                        selectedReaction = post.viewerReaction,
+                        onDismiss = { reactionMenu = false },
+                        onSelect = onReact
+                    )
+                }                }
                 NexoTextButton(
                     onClick = { commentDialog = true },
                     modifier = Modifier.weight(1f),
