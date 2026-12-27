@@ -260,3 +260,15 @@ A repository implementation, deployment record, or source inspection alone does 
 - The latest workflow run is #2382 / 52111339507 on commit fbaa730faec3230178c92bba29294e49c79f3766; at checkpoint time it was still in Gradle setup, so no new Android build result is claimed yet.
 - The trusted thumbnail processor remains source-only. Its existing contract includes JWT authentication, active-session validation, author/post ownership, authoritative Storage size preflight, 5 MiB/8 MP input bounds, private JPEG output, service-role-only metadata registration and cleanup on registration failure.
 - Next gate is runtime validation of the WASM processor and disposable replay of all four migrations before any production deployment. If either cannot be safely executed with available infrastructure, keep the migrations unapplied and continue with source/test hardening rather than weakening the trust boundary.
+
+
+### 27 December 2026 — Thumbnail foundation / CI recovery checkpoint
+
+- Re-read the current repository continuity/readme and audited the latest mainline state.
+- Latest Android run #2390 / 52111578531 reached the Android Kotlin compiler and failed on syntax errors caused by two stray closing braces in LiveFeedScreen.kt and StoriesComponents.kt. The failure was unrelated to the thumbnail contract guards.
+- Removed exactly one stray closing brace from each affected Compose block in forward source commits 34acc086718c62c6cf40abb4425ca76fa278b326 and f00b2dbcdee0e12e4105e4b3652dc82cd04b179c.
+- New Android validation run #2392 / 52112124381 is currently IN PROGRESS. Migration reconciliation, thumbnail migration contract, trusted thumbnail processor contract, security structure, push contracts, live Supabase security integration and live two-account social/messaging gates have passed so far; Android JVM tests are currently running. No APK build/publication success is claimed yet.
+- Performed an exact transaction-local replay of the four draft thumbnail migrations against the destination database. The replay passed the schema/ACL/helper assertions and was rolled back. Verified afterward that the thumbnail column, read RPC and all four thumbnail migration versions are absent from the live destination; no production schema or migration ledger change occurred.
+- Transaction-local replay results: metadata constraint present, unique thumbnail-path index present, read RPC anon execute=false / authenticated execute=true, registration RPC authenticated execute=false / service_role execute=true, and private media helper includes thumbnail path authorization.
+- nexo-post-thumbnail is still source-only and not deployed. Destination Edge Function inventory remains unchanged; actual image-processing runtime remains unverified until an isolated runtime smoke test is available.
+- Physical two-device call/FCM acceptance remains NEEDS LIVE DEVICE as explicitly deferred by the user.
