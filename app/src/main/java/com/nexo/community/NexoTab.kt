@@ -66,3 +66,22 @@ internal fun NexoTabStateHost(
         }
     }
 }
+
+
+/**
+ * Retains each root tab's saveable Compose state while another tab is displayed.
+ * The account key isolates restored tab state between authenticated accounts.
+ */
+@Composable
+internal fun NexoAccountTabContent(
+    accountId: String?,
+    tab: NexoTab,
+    content: @Composable () -> Unit
+) {
+    key(accountId) {
+        val stateHolder = rememberSaveableStateHolder()
+        stateHolder.SaveableStateProvider(key = tab.name) {
+            content()
+        }
+    }
+}
