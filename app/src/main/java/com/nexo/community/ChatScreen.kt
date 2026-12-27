@@ -4665,45 +4665,23 @@ fun ChatScreen(
         )
     }
 
-    val reactionOptions = listOf("👍", "❤️", "😂", "😮", "😢", "😡", "🙏", "👏")
     selectedReactionMessage?.let { selectedMessage ->
-        NexoAlertDialog(
-            onDismissRequest = { selectedReactionMessage = null },
-            title = { Text("React to message") },
-            text = {
-                Column {
-                    reactionOptions.chunked(4).forEach { rowOptions ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly
-                        ) {
-                            rowOptions.forEach { reaction ->
-                                NexoTextButton(
-                                    onClick = {
-                                        selectedReactionMessage = null
-                                        scope.launch {
-                                            val result = MessagingRepository.addReaction(
-                                                selectedMessage.id,
-                                                reaction
-                                            )
-                                            if (result.success) {
-                                                refreshMessageReactions(selectedMessage.id)
-                                            } else {
-                                                errorMessage = "Reaction could not be added. Please try again."
-                                            }
-                                        }
-                                    }
-                                ) {
-                                    Text(reaction, style = MaterialTheme.typography.headlineSmall)
-                                }
-                            }
-                        }
+        NexoReactionPicker(
+            visible = true,
+            selectedReaction = null,
+            onDismiss = { selectedReactionMessage = null },
+            onSelect = { reaction ->
+                selectedReactionMessage = null
+                scope.launch {
+                    val result = MessagingRepository.addReaction(
+                        selectedMessage.id,
+                        reaction
+                    )
+                    if (result.success) {
+                        refreshMessageReactions(selectedMessage.id)
+                    } else {
+                        errorMessage = "Reaction could not be added. Please try again."
                     }
-                }
-            },
-            confirmButton = {
-                NexoTextButton(onClick = { selectedReactionMessage = null }) {
-                    Text("Close")
                 }
             }
         )
