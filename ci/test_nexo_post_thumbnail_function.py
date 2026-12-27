@@ -1,0 +1,53 @@
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MIGRATION = ROOT / "supabase" / "migrations" / "20261227114000_nexo_register_post_attachment_thumbnail.sql"
+FUNCTION = ROOT / "supabase" / "functions" / "nexo-post-thumbnail" / "index.ts"
+RULES = ROOT / "supabase" / "functions" / "_shared" / "nexo_post_thumbnail_rules.ts"
+
+
+def main() -> None:
+    sql = MIGRATION.read_text(encoding="utf-8").lower()
+    function = FUNCTION.read_text(encoding="utf-8")
+    rules = RULES.read_text(encoding="utf-8")
+
+    for token in [
+        "nexo_posts_register_attachment_thumbnail(",
+        "security definer",
+        "set search_path = ''",
+        "current_setting('request.jwt.claim.role', true) is distinct from 'service_role'",
+        "v_post_status <> 'active'",
+        "v_original_size not between 1 and 5242880",
+        "p_file_size_bytes not between 1 and 5242880",
+        "p_storage_path !~",
+        "from storage.objects",
+        "thumbnail_storage_path = p_storage_path",
+        "revoke all on function public.nexo_posts_register_attachment_thumbnail(uuid,text,text,bigint,integer,integer)",
+        "to service_role",
+    ]:
+        assert token in sql, f"missing service-only thumbnail registration contract: {token}"
+
+    for token in [
+        "verify_jwt",
+        "auth.getuser()",
+        "nexo_auth_sessions_get_my",
+        '.eq("author_id", userId)',
+        'from("nexo-post-media")',
+        "nexo_posts_register_attachment_thumbnail",
+        "magick-wasm@0.0.47",
+        "image.resize(480, 480)",
+        "uploadedPath",
+    ]:
+        assert token.lower() in function.lower(), f"missing trusted processor contract: {token}"
+
+    assert "sharp" not in function.lower(), "native image processing dependency is not supported in Supabase Edge Functions"
+    assert "MAX_THUMBNAIL_SOURCE_BYTES = 5 * 1024 * 1024" in rules
+    assert "MAX_THUMBNAIL_OUTPUT_BYTES = 5 * 1024 * 1024" in rules
+    assert "buildPostThumbnailPath" in rules
+    assert "drop policy" not in sql and "create policy" not in sql
+    assert "delete from storage.objects" not in sql
+    print("Trusted post-thumbnail processor and service-role registration guards passed.")
+
+
+if __name__ == "__main__":
+    main()
