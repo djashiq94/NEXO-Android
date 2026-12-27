@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import io.github.jan.supabase.realtime.PostgresAction
 import io.github.jan.supabase.realtime.RealtimeChannel
 import io.github.jan.supabase.realtime.channel
@@ -807,16 +808,24 @@ fun MessagesScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Surface(
-                            modifier = Modifier.size(48.dp),
+                            modifier = Modifier.size(52.dp),
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.secondaryContainer
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    if (isGroup) Icons.Default.Groups else Icons.Default.Person,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
+                                if (!isGroup && !conversation.otherUserPhoto.isNullOrBlank()) {
+                                    AsyncImage(
+                                        model = conversation.otherUserPhoto,
+                                        contentDescription = conversation.otherUserName,
+                                        modifier = Modifier.size(52.dp).clip(CircleShape)
+                                    )
+                                } else {
+                                    Icon(
+                                        if (isGroup) Icons.Default.Groups else Icons.Default.Person,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                }
                             }
                         }
                         Spacer(Modifier.width(12.dp))
@@ -832,6 +841,14 @@ fun MessagesScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1
                             )
+                            if (conversation.conversationId in priorityConversationIds) {
+                                Text(
+                                    "Priority",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
                         if (conversation.unreadCount > 0) {
                             Spacer(Modifier.width(8.dp))
