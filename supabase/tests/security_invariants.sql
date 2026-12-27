@@ -315,6 +315,124 @@ begin
         raise exception 'Post comment notification/push grouping contract changed unexpectedly';
     end if;
 
+    -- Policy-only SECURITY DEFINER helpers must be private-schema functions.
+    -- The private copies remain executable by authenticated RLS evaluation, while
+    -- the public copies lose client-role EXECUTE to eliminate direct RPC oracles.
+    declare
+        v_helper record;
+        v_signature text;
+        v_private_signature text;
+        v_policy_expression text;
+    begin
+        for v_helper in
+            select p.proname, pg_get_function_identity_arguments(p.oid) as args
+            from pg_proc p
+            join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'public'
+              and p.prosecdef
+              and p.proname = any(array[
+                'nexo_albums_can_delete',
+                'nexo_albums_can_upload',
+                'nexo_albums_can_view',
+                'nexo_can_view_member_profile_media',
+                'nexo_comments_can_delete_media',
+                'nexo_comments_can_upload_media',
+                'nexo_comments_can_view_media',
+                'nexo_groups_can_delete_avatar',
+                'nexo_groups_can_upload_avatar',
+                'nexo_groups_can_view_avatar',
+                'nexo_messaging_can_delete_unregistered_media',
+                'nexo_messaging_can_upload_to_conversation',
+                'nexo_messaging_can_view_conversation_member',
+                'nexo_messaging_can_view_message',
+                'nexo_messaging_is_active_conversation_member',
+                'nexo_posts_can_delete_unregistered_media',
+                'nexo_posts_can_upload_media',
+                'nexo_posts_can_view_media',
+                'nexo_profile_albums_can_delete_media',
+                'nexo_profile_albums_can_upload',
+                'nexo_profile_albums_can_view_media',
+                'nexo_realtime_presence_can_publish',
+                'nexo_realtime_presence_can_view',
+                'nexo_stories_can_view_storage_path'
+              ])
+        loop
+            v_signature := format('public.%s(%s)', v_helper.proname, v_helper.args);
+            v_private_signature := format('private.%s(%s)', v_helper.proname, v_helper.args);
+            if to_regprocedure(v_private_signature) is null then
+                raise exception 'Private policy helper is missing: %', v_private_signature;
+            end if;
+            if has_function_privilege('anon', v_signature, 'EXECUTE')
+               or has_function_privilege('authenticated', v_signature, 'EXECUTE') then
+                raise exception 'Public policy helper remains client-callable: %', v_signature;
+            end if;
+            if not has_function_privilege('authenticated', v_private_signature, 'EXECUTE') then
+                raise exception 'Authenticated policy evaluation cannot execute: %', v_private_signature;
+            end if;
+            if not exists (
+                select 1
+                from pg_proc p2
+                where p2.oid = to_regprocedure(v_private_signature)
+                  and p2.prosecdef
+                  and coalesce(p2.proconfig, '{}') @> array['search_path=""']::text[]
+            ) then
+                raise exception 'Private policy helper search_path is not locked: %', v_private_signature;
+            end if;
+            if exists (
+                select 1
+                from pg_policies
+                where (coalesce(qual, '') like '%' || v_helper.proname || '(%'
+                    or coalesce(with_check, '') like '%' || v_helper.proname || '(%')
+                  and (coalesce(qual, '') not like '%private.' || v_helper.proname || '(%'
+                    or coalesce(with_check, '') not like '%private.' || v_helper.proname || '(%')
+            ) then
+                raise exception 'Policy still references public helper: %', v_helper.proname;
+            end if;
+        end loop;
+    end;
+
+    -- MFA helpers and arbitrary-viewer predicates must not be public client RPCs.
+    if has_function_privilege('anon', 'public.nexo_mfa_access_allowed()', 'EXECUTE')
+       or has_function_privilege('authenticated', 'public.nexo_mfa_access_allowed()', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_mfa_pre_request()', 'EXECUTE')
+       or has_function_privilege('authenticated', 'public.nexo_mfa_pre_request()', 'EXECUTE') then
+        raise exception 'MFA helpers remain exposed in public schema';
+    end if;
+    if not has_function_privilege('authenticated', 'private.nexo_mfa_access_allowed()', 'EXECUTE')
+       or not has_function_privilege('authenticated', 'private.nexo_mfa_pre_request()', 'EXECUTE') then
+        raise exception 'Private MFA helper execution grants are incomplete';
+    end if;
+
+    if has_function_privilege('anon', 'public.nexo_profile_lock_blocks_view(uuid,uuid)', 'EXECUTE')
+       or has_function_privilege('authenticated', 'public.nexo_profile_lock_blocks_view(uuid,uuid)', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_stories_can_view(uuid,uuid)', 'EXECUTE')
+       or has_function_privilege('authenticated', 'public.nexo_stories_can_view(uuid,uuid)', 'EXECUTE')
+       or has_function_privilege('anon', 'public.nexo_profile_albums_can_view_album(uuid)', 'EXECUTE')
+       or has_function_privilege('authenticated', 'public.nexo_profile_albums_can_view_album(uuid)', 'EXECUTE') then
+        raise exception 'Internal arbitrary-viewer helpers remain client-callable';
+    end if;
+
+    if has_function_privilege('anon', 'public.nexo_check_registration_availability(text,text,text)', 'EXECUTE')
+       or has_function_privilege('authenticated', 'public.nexo_check_registration_availability(text,text,text)', 'EXECUTE') then
+        raise exception 'Registration availability RPC remains directly client-callable';
+    end if;
+
+    if to_regprocedure('public.nexo_realtime_broadcast_feed_hint()') is not null
+       and (has_function_privilege('anon', 'public.nexo_realtime_broadcast_feed_hint()', 'EXECUTE')
+            or has_function_privilege('authenticated', 'public.nexo_realtime_broadcast_feed_hint()', 'EXECUTE')) then
+        raise exception 'Realtime feed trigger helper remains client-callable';
+    end if;
+    if to_regprocedure('public.nexo_realtime_broadcast_message_event()') is not null
+       and (has_function_privilege('anon', 'public.nexo_realtime_broadcast_message_event()', 'EXECUTE')
+            or has_function_privilege('authenticated', 'public.nexo_realtime_broadcast_message_event()', 'EXECUTE')) then
+        raise exception 'Realtime message trigger helper remains client-callable';
+    end if;
+    if to_regprocedure('public.nexo_realtime_broadcast_notification_event()') is not null
+       and (has_function_privilege('anon', 'public.nexo_realtime_broadcast_notification_event()', 'EXECUTE')
+            or has_function_privilege('authenticated', 'public.nexo_realtime_broadcast_notification_event()', 'EXECUTE')) then
+        raise exception 'Realtime notification trigger helper remains client-callable';
+    end if;
+
     -- Profile-lock visibility helper is internal; caller-supplied viewer IDs must not be a client RPC.
     if has_function_privilege(
         'authenticated',
