@@ -3,8 +3,8 @@
 > Single source of truth for AI coding sessions. Update this file at the end of every meaningful PR or session. Do not invent features or tables not confirmed in the repo.
 
 ## Current Snapshot
-- **Last updated:** 2026-12-27 (fresh Facebook/Messenger gap audit)
-- **Active branch / commit:** `main` @ `a6cc7bd3515ceb8a449aed90d1ce93e6571ad901`
+- **Last updated:** 2026-12-27 (autonomous P0/P1 execution checkpoint)
+- **Active branch / commit:** `main` @ `8d13a1e85e4667d89d1c43f74f6bb40af52540c4`
 - **Current phase:** Phase 1 (P0 Stability & Security)
 
 ## Architecture Boundaries (Do Not Violate)
@@ -88,7 +88,9 @@
 - Destination targeted hardening SQL assertions: **PASS**; transaction rolled back.
 - Full `supabase/tests/security_invariants.sql` destination run: **PASS** after the forward-only fixes; the transaction rolled back and returned no assertion rows/errors.
 - Destination Edge Functions: `nexo-call-session` version 2 and `nexo-push-worker` version 2, both `verify_jwt=true`.
-- Current Android validation run `52093441634` on commit `a6cc7bd` **FAILED** at `Validate migration reconciliation report inventory`; Android build/unit/instrumentation steps were skipped. It is not runtime feature evidence.
+- Previous Android validation run `52093441634` on `a6cc7bd` failed at the migration reconciliation inventory guard.
+- Current Android validation run `52096157198` / Actions run `#2315` on the post-fix mainline **PASSED**. Migration reconciliation, normalized migration SQL comparison, security-invariant structure, push migration contract, shared dialog guard, live Supabase security integration, live two-account social/messaging integration, Android JVM unit tests, instrumentation-test compilation, XML validation, APK build, and APK publication all completed successfully.
+- The reconciliation guard now explicitly accepts version/name drift when the CSV marks `version_and_name_exact=no`; run `#2315` reports **183 tracked SQL files / 183 CSV rows / 173 mapped / 170 exact / 3 version-name mismatches / 10 unmapped tracked / 0 live-only rows**. This remains static inventory evidence, not proof of production migration replay.
 
 ## Verification Gate — 2026-12-27
 
@@ -134,9 +136,10 @@
 A repository implementation, deployment record, or source inspection alone does **not** mark an end-user feature as working. Until runtime/device evidence is attached, those capabilities remain **CODE REVIEWED ONLY** or **NEEDS LIVE DEVICE**.
 
 ## Next 3 Concrete Tasks
-1. **Phase 1 migration/provenance closure** — keep `20261227100000_nexo_security_definer_policy_helper_hardening.sql` as the immutable applied migration; preserve the live `20261227094157` ↔ tracked `20261227094200` provenance mapping; fix the CI reconciliation-inventory guard and obtain a passing source/reconciliation gate. **Done when:** migration guard passes on current `main`, no applied history is edited, and the provenance note remains explicit.
-2. **Phase 1 remaining SECURITY DEFINER RPC audit/hardening** — classify every remaining public authenticated SECURITY DEFINER RPC into intentional client API, policy-only/internal, or unsafe direct-RPC candidate; add only forward-only migrations for unsafe candidates and rerun the full destination security invariant suite. **Done when:** each candidate has an explicit rationale/ACL/search_path status and the destination invariant suite passes.
-3. **Phase 1 two-device call/FCM acceptance** — execute `docs/CALL_PUSH_BOUNDARY_CHECK.md` on two real Android devices across background FCM, token issuance, RealtimeKit join, termination, stale-token cleanup and provider-failure cleanup. **Done when:** every acceptance row passes with captured device/server evidence. **Current status: NEEDS LIVE DEVICE.**
+1. **Phase 1 SECURITY DEFINER live-application gate** — the 26-function internal/trigger/worker ACL migration is drafted but **NOT APPLIED**. Validate it in an isolated disposable database when available; then rerun `supabase/tests/security_invariants.sql` and targeted ACL assertions before any production application.
+2. **Phase 1 two-device call/FCM acceptance** — execute `docs/CALL_PUSH_BOUNDARY_CHECK.md` on two real Android devices for background FCM, call token issuance, RealtimeKit join, termination/reconnect, stale-token cleanup and provider-failure cleanup. **NEEDS LIVE DEVICE.**
+3. **Phase 2 media thumbnail contract** — the additive nullable `post_attachments` thumbnail metadata migration and static CI guard are drafted and CI-validated; keep it unapplied until migration reconciliation/isolated replay gates pass, then wire server-generated derivatives and authorized read paths.
+
 ## Do Not Touch / Frozen Decisions
 - Auth provider: Supabase Auth only (do not add Firebase Auth).
 - Existing migrations: never edit applied migrations—always add a new timestamped migration.
@@ -165,3 +168,30 @@ A repository implementation, deployment record, or source inspection alone does 
 - Latest Android Actions run `52093441634` failed at the migration reconciliation inventory guard; all Android build/test stages after that guard were skipped. Therefore no current-main Android build or device runtime success is claimed.
 - Current product gap findings: Auth/profile/privacy/friend/follow, feed/post/reaction/comment foundations, messaging core, calling boundary and push contracts are substantially implemented in source; runtime parity remains unverified. Major Facebook/Messenger gaps include richer Messenger edit/forward/unsend, group polls, location sharing, full post tagging/mentions/hashtags/check-ins, scheduled posts, persistent/server-generated media thumbnails, E2EE completion, unified search, and several Facebook surfaces such as Memories, Pages/business/creator identity, Events/Live/Marketplace parity.
 - No feature was promoted from CODE ONLY/NEEDS LIVE DEVICE to runtime-verified based on source inspection.
+## 27 December 2026 — Autonomous execution checkpoint
+
+### Milestone 1 — Migration reconciliation / Android CI
+- Root cause of run `52093441634`: the reconciliation guard treated an explicitly recorded version/name drift as an error even when `version_and_name_exact=no`. This conflicted with the repository's existing reconciliation model.
+- Fixed `ci/migration_reconciliation_guard.py` to permit explicit non-exact mappings and updated `ci/test_migration_reconciliation_guard.py` with a positive drift case.
+- Added the three already-applied hardening mappings to `docs/MIGRATION_RECONCILIATION.csv`, preserving the live `20261227094157` ↔ repo `20261227094200` provenance and all existing applied history.
+- Added draft-only migration inventory rows for `20261227110000` and `20261227112000`.
+- CI run `52096157198` / `#2315`: **PASS**. The reconciliation suite ran 13 tests and passed; static inventory reported 183 tracked SQL files and 183 CSV rows. Android JVM tests, instrumentation compilation, XML validation, APK build and publication also passed.
+
+### Milestone 2 — SECURITY DEFINER classification/hardening
+- Live read-only catalog enumerated **221** authenticated-executable public SECURITY DEFINER functions.
+- Classification is recorded in `docs/SECURITY_DEFINER_RPC_CLASSIFICATION_20261227.md`: intentional client APIs are retained; 26 trigger/worker/internal routines are marked for ACL hardening; legacy `nexo_posts_get_feed(integer,integer)` remains the separate unsafe compatibility candidate.
+- Drafted `supabase/migrations/20261227110000_nexo_revoke_internal_security_definer_client_execute.sql`. It is **CODE ONLY / NOT APPLIED**.
+- Transaction-local validation of the exact 26-function revoke/retain contract passed and rolled back; legitimate client APIs `nexo_notifications_publish_system` and `nexo_push_deactivate_other_devices` remained executable in the validation transaction.
+- Full `supabase/tests/security_invariants.sql` was rerun against the destination and returned `[]` with no assertion failures. This is database-level evidence; it does not substitute for isolated replay of the new migration.
+
+### Milestone 3 — Phase 2 foundation draft
+- Drafted additive `supabase/migrations/20261227112000_nexo_post_attachment_thumbnail_metadata.sql` with nullable thumbnail bucket/path/MIME/size/width/height fields and a consistency constraint. It does not create Storage objects, alter existing media paths, or change Storage/RLS policy.
+- Added `ci/test_post_attachment_thumbnail_migration.py` and wired it into `.github/workflows/android-debug.yml`.
+- CI `#2315` passed the thumbnail migration contract guard. A transaction-local SQL preflight also created the six columns and rolled them back successfully.
+- This is a **PR-READY DRAFT / NOT APPLIED** foundation; persistent server-side thumbnail generation and authorized read/write RPC integration remain future work.
+
+### Runtime boundary / blockers
+- Two-physical-device calling + FCM acceptance remains **NEEDS LIVE DEVICE**. No device-runtime success is claimed.
+- The automated live Supabase security integration and two-account social/messaging suites now **PASSED in CI #2315**; physical-device runtime behavior remains a separate evidence class.
+- Full destination clean-room replay remains OPEN.
+- The exact call boundary remains **Android → `nexo-call-session` Supabase Edge Function → Cloudflare RealtimeKit REST API**. No separate Cloudflare Worker source exists.
