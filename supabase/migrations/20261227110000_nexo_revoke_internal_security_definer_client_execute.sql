@@ -30,7 +30,6 @@ declare
     'public.nexo_store_registration_metadata()',
     'public.nexo_comments_get_orphan_media_paths(timestamptz,integer)',
     'public.nexo_notifications_daily_birthdays()',
-    'public.nexo_notifications_can_publish_system()',
     'public.nexo_push_claim_batch(integer)',
     'public.nexo_push_defer(uuid,timestamptz,text)',
     'public.nexo_push_enqueue_to_active_devices(uuid,text,text,text,jsonb)',
