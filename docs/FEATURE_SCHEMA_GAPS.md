@@ -176,3 +176,9 @@ On 5 December 2026, the connected project and repository each reported 110 migra
 - Added draft migration `20261227115000_nexo_posts_thumbnail_storage_visibility.sql` to extend that same private SECURITY DEFINER helper to match either the original path or the registered thumbnail path, while applying the unchanged `public.nexo_posts_can_view_post(a.post_id)` visibility gate. The existing Storage policy, schema grants and helper ACL are not replaced or broadened.
 - A transaction-local preflight ran all four thumbnail migrations in order and rolled back. It confirmed service_role-only registration EXECUTE, authenticated access to the private helper required by the existing Storage policy, private-schema USAGE, thumbnail path matching in the helper and the visibility-gated read RPC. This is SQL preflight evidence, not isolated replay or Storage API/two-account runtime acceptance.
 - Deleted-post cleanup now removes both original and thumbnail object paths before attachment metadata deletion. All four migrations remain unapplied and no Storage policy/object or production schema was changed.
+
+
+### 27 December 2026 — Thumbnail processing memory hardening
+- Reduced the maximum decoded source budget from 16 to 8 megapixels while retaining the 8192-pixel per-edge ceiling and 5 MiB compressed-source cap.
+- The Edge Function now calls Supabase Storage `info(path)` before downloading the original, checks the authoritative object size against both the 5 MiB processing cap and registered attachment size, then verifies the downloaded Blob size matches. Existing-thumbnail detection also uses `info` rather than downloading the derivative.
+- This prevents a client-supplied attachment size from causing an oversized object download before the processing cap is enforced. The WASM runtime still requires an Edge Runtime test; no deployment is claimed.
