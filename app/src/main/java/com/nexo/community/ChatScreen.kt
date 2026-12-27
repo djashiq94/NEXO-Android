@@ -2903,7 +2903,7 @@ fun ChatScreen(
             Box {
                 NexoIconActionButton(
                     image = Icons.Default.MoreVert,
-                    contentDescription = "Conversation options",
+                    contentDescription = "Chat info and conversation options",
                     onClick = { showConversationMenu = true },
                     enabled = !isUpdatingMute
                 )
@@ -2912,6 +2912,22 @@ fun ChatScreen(
                     expanded = showConversationMenu,
                     onDismissRequest = { showConversationMenu = false }
                 ) {
+                    DropdownMenuItem(
+                        text = { Text("Chat info") },
+                        onClick = {
+                            showConversationMenu = false
+                            showChatInfoDialog = true
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Pinned messages") },
+                        onClick = {
+                            showConversationMenu = false
+                            showPinnedMessagesDialog = true
+                            scope.launch { loadPinnedMessages() }
+                        }
+                    )
+
                     if (!isBroadcastChannel) {
                         DropdownMenuItem(
                             text = { Text("Shared albums") },
