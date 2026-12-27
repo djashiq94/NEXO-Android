@@ -75,6 +75,7 @@ cd "$ROOT_DIR"
   supabase/functions/nexo-call-session/security_test.ts \
   supabase/functions/_shared/nexo_push_payload_test.ts \
   supabase/functions/_shared/nexo_registration_client_ip_test.ts \
+  supabase/functions/_shared/nexo_post_thumbnail_rules_test.ts \
   supabase/tests/integration_test_safety_test.ts
 
 echo "All pure NEXO Deno unit/security guard tests passed."
