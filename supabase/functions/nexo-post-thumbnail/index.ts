@@ -110,7 +110,7 @@ Deno.serve(async (request: Request) => {
     if (attachment.thumbnail_storage_path === thumbnailPath) {
       const { data: existingObject, error: existingError } = await admin.storage
         .from("nexo-post-media")
-        .download(thumbnailPath);
+        .info(thumbnailPath);
       if (!existingError && existingObject) {
         return json({ generated: true, already_exists: true });
       }
@@ -120,15 +120,26 @@ Deno.serve(async (request: Request) => {
       return json({ generated: false, reason: "source_too_large" }, 202);
     }
 
+    // Check authoritative Storage metadata before downloading bytes. This prevents
+    // a client-supplied attachment size from causing an oversized object download.
+    const { data: sourceInfo, error: sourceInfoError } = await admin.storage
+      .from("nexo-post-media")
+      .info(attachment.storage_path);
+    if (sourceInfoError || !sourceInfo) {
+      return json({ error: "Original post image could not be loaded." }, 404);
+    }
+    const actualSourceSize = Number(sourceInfo.size);
+    if (!Number.isSafeInteger(actualSourceSize) || actualSourceSize < 1 ||
+        actualSourceSize > MAX_THUMBNAIL_SOURCE_BYTES ||
+        actualSourceSize !== Number(attachment.file_size_bytes)) {
+      return json({ generated: false, reason: "source_size_mismatch" }, 202);
+    }
+
     const { data: original, error: downloadError } = await admin.storage
       .from("nexo-post-media")
       .download(attachment.storage_path);
-    if (downloadError || !original) {
+    if (downloadError || !original || original.size !== actualSourceSize) {
       return json({ error: "Original post image could not be loaded." }, 404);
-    }
-    if (original.size < 1 || original.size > MAX_THUMBNAIL_SOURCE_BYTES ||
-        original.size !== Number(attachment.file_size_bytes)) {
-      return json({ generated: false, reason: "source_size_mismatch" }, 202);
     }
 
     const originalBytes = new Uint8Array(await original.arrayBuffer());
