@@ -272,3 +272,12 @@ A repository implementation, deployment record, or source inspection alone does 
 - Transaction-local replay results: metadata constraint present, unique thumbnail-path index present, read RPC anon execute=false / authenticated execute=true, registration RPC authenticated execute=false / service_role execute=true, and private media helper includes thumbnail path authorization.
 - nexo-post-thumbnail is still source-only and not deployed. Destination Edge Function inventory remains unchanged; actual image-processing runtime remains unverified until an isolated runtime smoke test is available.
 - Physical two-device call/FCM acceptance remains NEEDS LIVE DEVICE as explicitly deferred by the user.
+
+
+### 27 December 2026 — Thumbnail WASM runtime gate added
+
+- Android validation run #2392 / 52112124381 completed successfully. All source/SQL guards, live Supabase security/two-account tests, Android JVM tests, instrumentation compilation, XML validation, APK build and APK publication completed successfully.
+- Added `ci/test_nexo_post_thumbnail_runtime.ts`, a real Deno smoke test that initializes the pinned `@imagemagick/magick-wasm@0.0.47`, creates an in-memory image, resizes it, encodes JPEG output and decodes the result again.
+- Added the smoke test to `.github/workflows/android-debug.yml` immediately after the thumbnail bounds tests. This closes the previous gap where `deno check` proved the import graph but not actual WASM initialization/execution.
+- Updated `docs/FEATURE_SCHEMA_GAPS.md` to match the enforced 8-megapixel decoded-source budget.
+- The new runtime gate must pass in CI before any thumbnail migrations or Edge Function deployment is considered. Production thumbnail migrations remain unapplied and the thumbnail Edge Function remains undeployed.
