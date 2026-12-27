@@ -332,7 +332,7 @@ begin
         v_private_signature text;
     begin
         for v_helper in
-            select p.proname, pg_get_function_identity_arguments(p.oid) as args
+            select p.proname, p.oid as public_oid
             from pg_proc p
             join pg_namespace n on n.oid = p.pronamespace
             where n.nspname = 'public'
@@ -364,8 +364,14 @@ begin
                 'nexo_stories_can_view_storage_path'
               ])
         loop
-            v_signature := format('public.%s(%s)', v_helper.proname, v_helper.args);
-            v_private_signature := format('private.%s(%s)', v_helper.proname, v_helper.args);
+            select p2.oid::regprocedure::text into v_signature
+            from pg_proc p2 join pg_namespace n2 on n2.oid = p2.pronamespace
+            where n2.nspname = 'public' and p2.proname = v_helper.proname and p2.proargtypes = (select p3.proargtypes from pg_proc p3 where p3.oid = v_helper.public_oid)
+            order by p2.oid limit 1;
+            select p2.oid::regprocedure::text into v_private_signature
+            from pg_proc p2 join pg_namespace n2 on n2.oid = p2.pronamespace
+            where n2.nspname = 'private' and p2.proname = v_helper.proname and p2.proargtypes = (select p3.proargtypes from pg_proc p3 where p3.oid = v_helper.public_oid)
+            order by p2.oid limit 1;
             if to_regprocedure(v_private_signature) is null then
                 raise exception 'Private policy helper is missing: %', v_private_signature;
             end if;
