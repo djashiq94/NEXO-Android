@@ -114,6 +114,7 @@ jobs:
         with:
           deno-version: v2.9.8
 
+      # Verify the WASM import graph and Storage metadata preflight before other Edge Function tests.
       - name: Type-check trusted post thumbnail Edge Function
         run: deno check supabase/functions/nexo-post-thumbnail/index.ts
 
