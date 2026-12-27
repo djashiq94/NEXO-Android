@@ -1277,7 +1277,7 @@ fun NexoStoryViewerDialog(
                                 }
                             }
                         )
-                    }                    }
+                    }
                 }
                 if (!isOwnStory) {
                     Row(
