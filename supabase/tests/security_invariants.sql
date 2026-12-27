@@ -322,7 +322,6 @@ begin
         v_helper record;
         v_signature text;
         v_private_signature text;
-        v_policy_expression text;
     begin
         for v_helper in
             select p.proname, pg_get_function_identity_arguments(p.oid) as args
@@ -381,10 +380,13 @@ begin
             if exists (
                 select 1
                 from pg_policies
-                where (coalesce(qual, '') like '%' || v_helper.proname || '(%'
-                    or coalesce(with_check, '') like '%' || v_helper.proname || '(%')
-                  and (coalesce(qual, '') not like '%private.' || v_helper.proname || '(%'
-                    or coalesce(with_check, '') not like '%private.' || v_helper.proname || '(%')
+                where (
+                    (qual is not null and qual like '%' || v_helper.proname || '(%'
+                     and qual not like '%private.' || v_helper.proname || '(%')
+                    or
+                    (with_check is not null and with_check like '%' || v_helper.proname || '(%'
+                     and with_check not like '%private.' || v_helper.proname || '(%')
+                )
             ) then
                 raise exception 'Policy still references public helper: %', v_helper.proname;
             end if;
