@@ -114,7 +114,7 @@ fun MarketplaceScreen(onOpenMemberProfile: (String) -> Unit = {}, onContactSelle
         }
 
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("For you", "Saved", "My listings").forEach { item ->
+            items(listOf("For you", "Saved", "My listings")) { item ->
                 FilterChip(selected = selectedFilter == item, onClick = { selectedFilter = item }, label = { Text(item) })
             }
         }
@@ -170,8 +170,7 @@ fun MarketplaceScreen(onOpenMemberProfile: (String) -> Unit = {}, onContactSelle
                                                 error = e.message ?: "Saved item could not be updated."
                                             }
                                         }
-                                    },
-                                    contentDescription = if (listing.id in savedIds) "Remove from saved" else "Save listing"
+                                    }
                                 ) {
                                     Icon(
                                         if (listing.id in savedIds) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
@@ -321,9 +320,7 @@ fun MarketplaceScreen(onOpenMemberProfile: (String) -> Unit = {}, onContactSelle
                                     scope.launch {
                                         photoBusy = true
                                         try {
-                                            val records = NexoSupabase.client.from("marketplace_listing_images").select {
-                                                filter { eq("listing_id", listing.id) }
-                                            }.decodeList<NexoMarketplaceListingImage>().sortedBy { it.sortOrder }
+                                            val records = MarketplaceRepository.loadListingImageRecords(listing.id)
                                             if (index < records.size) MarketplaceRepository.deleteListingImage(listing.id, records[index].storagePath)
                                             photoUrls = MarketplaceRepository.loadListingImages(listing.id)
                                             refresh()
