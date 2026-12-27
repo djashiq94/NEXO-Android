@@ -94,6 +94,9 @@ fun MessagesScreen(
 ) {
     val conversations = remember { mutableStateListOf<NexoConversationSummary>() }
     val requests = remember { mutableStateListOf<NexoMessageRequestRow>() }
+    val friendMembers = remember { mutableStateListOf<NexoFriendListMember>() }
+    val userNotes = remember { mutableStateListOf<NexoUserNoteRow>() }
+    var priorityConversationIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var isLoading by remember { mutableStateOf(true) }
     var isLoadingMore by remember { mutableStateOf(false) }
     var hasMore by remember { mutableStateOf(false) }
@@ -147,6 +150,17 @@ fun MessagesScreen(
                 errorMessage = friendsResult.error ?: "Unable to load conversations. Please try again."
                 return
             }
+            friendMembers.clear()
+            friendMembers.addAll(friendsResult.friends)
+            val notesResult = MessagingRepository.loadActiveUserNotes(
+                listOfNotNull(currentUserId) + friendsResult.friends.map { it.userId }
+            )
+            if (notesResult.success) {
+                userNotes.clear()
+                userNotes.addAll(notesResult.data.orEmpty())
+            }
+            val priorityResult = MessagingRepository.loadPriorityConversationIds()
+            if (priorityResult.success) priorityConversationIds = priorityResult.data.orEmpty()
             val unreadResult = loadUnreadCountsPage()
             val result = loadConversationsPage(
                 friendsResult.friends,
@@ -367,6 +381,8 @@ fun MessagesScreen(
         .let { rows ->
             when (inboxFilter) {
                 "unread" -> rows.filter { it.unreadCount > 0 }
+                "groups" -> rows.filter { it.conversationType != "direct" }
+                "priority" -> rows.filter { it.conversationId in priorityConversationIds }
                 else -> rows
             }
         }
@@ -385,13 +401,13 @@ fun MessagesScreen(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 NexoHeadingText(
-                    if (showArchived) "Archived messages" else "Messages",
+                    if (showArchived) "Archived messages" else "NEXO Messenger",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     if (showArchived) "Conversations archived only for you"
-                    else "Direct messages, groups and broadcast channels",
+                    else "Your conversations, groups and calls",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -420,13 +436,23 @@ fun MessagesScreen(
                 label = { Text("All") }
             )
             FilterChip(
+                selected = !showArchived && inboxFilter == "priority",
+                onClick = { showArchived = false; inboxFilter = "priority" },
+                label = { Text("Priority") }
+            )
+            FilterChip(
                 selected = !showArchived && inboxFilter == "unread",
                 onClick = { showArchived = false; inboxFilter = "unread" },
                 label = { Text("Unread") }
             )
             FilterChip(
+                selected = !showArchived && inboxFilter == "groups",
+                onClick = { showArchived = false; inboxFilter = "groups" },
+                label = { Text("Groups") }
+            )
+            FilterChip(
                 selected = showArchived,
-                onClick = { showArchived = true },
+                onClick = { showArchived = true; inboxFilter = "all" },
                 label = { Text("Archived") }
             )
         }
@@ -440,7 +466,7 @@ fun MessagesScreen(
                 .testTag("messages-search"),
             singleLine = true,
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            placeholder = { Text("Search conversations") },
+            placeholder = { Text("Search NEXO or ask...") },
             supportingText = {
                 Text(
                     if (hasMore) {
@@ -453,6 +479,22 @@ fun MessagesScreen(
             trailingIcon = {
                 if (searchQuery.isNotEmpty()) {
                     NexoTextButton(onClick = { searchQuery = "" }) { Text("Clear") }
+                }
+            }
+        )
+
+        NexoMessengerNotesStrip(
+            friends = friendMembers,
+            currentUserId = currentUserId,
+            notes = userNotes,
+            onSaveNote = { MessagingRepository.saveMyUserNote(it) },
+            onClearNote = { MessagingRepository.clearMyUserNote() },
+            onReload = {
+                val ids = listOfNotNull(currentUserId) + friendMembers.map { it.userId }
+                val result = MessagingRepository.loadActiveUserNotes(ids)
+                if (result.success) {
+                    userNotes.clear()
+                    userNotes.addAll(result.data.orEmpty())
                 }
             }
         )
