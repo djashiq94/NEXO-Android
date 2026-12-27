@@ -239,7 +239,7 @@ fun MarketplaceScreen(onOpenMemberProfile: (String) -> Unit = {}, onContactSelle
 
     selectedListing?.let { listing ->
         val sellerName = sellerProfiles[listing.sellerUserId]?.let { profile -> listOfNotNull(profile.firstName, profile.lastName).joinToString(" ").ifBlank { profile.username ?: "NEXO member" } } ?: "NEXO member"
-        NexoAlertDialog(
+        NexoNexoAlertDialog(
             onDismissRequest = { selectedListing = null },
             title = { Text(listing.title) },
             text = {
@@ -285,7 +285,7 @@ fun MarketplaceScreen(onOpenMemberProfile: (String) -> Unit = {}, onContactSelle
                 photoUrls = MarketplaceRepository.loadListingImages(listing.id)
             }
         }
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = { if (!photoBusy) managingPhotosFor = null },
             title = { Text("Manage photos") },
             text = {
@@ -346,7 +346,7 @@ fun MarketplaceScreen(onOpenMemberProfile: (String) -> Unit = {}, onContactSelle
     }
 
     if (showCreate) {
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = { if (!publishing) showCreate = false },
             title = { Text("Sell on Marketplace") },
             text = {
