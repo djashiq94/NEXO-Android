@@ -2226,9 +2226,15 @@ fun ChatScreen(
             ) {
                 table = "message_receipts"
             }
+            val reactionChanges = updatesChannel.postgresChangeFlow<PostgresAction>(
+                schema = "public"
+            ) {
+                table = "message_reactions"
+            }
 
             // Subscribe to new/edited/deleted messages for this conversation.
             // Receipt changes refresh only receipt state, never the message list.
+            // Reaction changes refresh only reaction metadata.
             val messageCollector = launch {
                 messageChanges.collect {
                     NexoDiagnostics.record(
@@ -2245,6 +2251,22 @@ fun ChatScreen(
                         "table=message_receipts; refresh=queued"
                     )
                     receiptRefreshRequests.trySend(Unit)
+                }
+            }
+            val reactionCollector = launch {
+                reactionChanges.collect {
+                    val ids = messages.map { it.id }
+                    if (ids.isNotEmpty()) {
+                        val result = MessagingRepository.loadMessageReactions(ids)
+                        if (result.success) {
+                            val grouped = result.data.orEmpty().groupBy { it.messageId }
+                            ids.forEach { messageId ->
+                                val rows = grouped[messageId].orEmpty()
+                                if (rows.isEmpty()) messageReactions.remove(messageId)
+                                else messageReactions[messageId] = rows
+                            }
+                        }
+                    }
                 }
             }
             var reconnectState = NexoRealtimeReconnectState()
@@ -2330,6 +2352,7 @@ fun ChatScreen(
                 channelStatusCollector.cancel()
                 messageCollector.cancel()
                 receiptCollector.cancel()
+                reactionCollector.cancel()
                 messageRefreshRequests.close()
                 receiptRefreshRequests.close()
                 messageRefreshWorker.cancel()
