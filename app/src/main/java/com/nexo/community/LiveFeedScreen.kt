@@ -2259,20 +2259,15 @@ fun LivePostCard(
                                                     style = MaterialTheme.typography.labelMedium
                                                 )
                                             }
-                                            DropdownMenu(
-                                                expanded = commentReactionMenuId == comment.commentId,
-                                                onDismissRequest = { commentReactionMenuId = null }
-                                            ) {
-                                                NexoCommentReactions.options.forEach { option ->
-                                                    DropdownMenuItem(
-                                                        text = { Text("${option.emoji} ${option.label}") },
-                                                        onClick = {
-                                                            commentReactionMenuId = null
-                                                            updateCommentReaction(comment.commentId, option.id)
-                                                        }
-                                                    )
+                                            NexoReactionPicker(
+                                                visible = commentReactionMenuId == comment.commentId,
+                                                selectedReaction = comment.viewerReaction,
+                                                onDismiss = { commentReactionMenuId = null },
+                                                onSelect = { reaction ->
+                                                    commentReactionMenuId = null
+                                                    updateCommentReaction(comment.commentId, reaction)
                                                 }
-                                            }
+                                            )
                                         }
                                         if (comment.reactionCount > 0) {
                                             Text(
