@@ -408,10 +408,12 @@ begin
     end;
 
     -- MFA helpers and arbitrary-viewer predicates must not be public client RPCs.
-    if has_function_privilege('anon', 'public.nexo_mfa_access_allowed()', 'EXECUTE')
-       or has_function_privilege('authenticated', 'public.nexo_mfa_access_allowed()', 'EXECUTE')
-       or has_function_privilege('anon', 'public.nexo_mfa_pre_request()', 'EXECUTE')
-       or has_function_privilege('authenticated', 'public.nexo_mfa_pre_request()', 'EXECUTE') then
+    if (to_regprocedure('public.nexo_mfa_access_allowed()') is not null and
+       (has_function_privilege('anon', 'public.nexo_mfa_access_allowed()', 'EXECUTE') or
+        has_function_privilege('authenticated', 'public.nexo_mfa_access_allowed()', 'EXECUTE')))
+       or (to_regprocedure('public.nexo_mfa_pre_request()') is not null and
+       (has_function_privilege('anon', 'public.nexo_mfa_pre_request()', 'EXECUTE') or
+        has_function_privilege('authenticated', 'public.nexo_mfa_pre_request()', 'EXECUTE'))) then
         raise exception 'MFA helpers remain exposed in public schema';
     end if;
     if not has_function_privilege('authenticated', 'private.nexo_mfa_access_allowed()', 'EXECUTE')
