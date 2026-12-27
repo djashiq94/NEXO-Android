@@ -114,6 +114,9 @@ jobs:
         with:
           deno-version: v2.9.8
 
+      - name: Type-check trusted post thumbnail Edge Function
+        run: deno check supabase/functions/nexo-post-thumbnail/index.ts
+
       - name: Run Edge Function security gate tests
         run: deno test supabase/functions/nexo-call-session/security_test.ts
 
