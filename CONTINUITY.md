@@ -235,3 +235,10 @@ A repository implementation, deployment record, or source inspection alone does 
 
 ### CI result — trusted thumbnail source guards
 - GitHub Actions run `52108685007` / `#2347` passed the new Python trusted-processor contract guard, all existing source guards, and the new Deno post-thumbnail processing-bounds tests. The run was later **CANCELLED during the registration client-IP trust test**, before integration safety, Android JVM, instrumentation, XML, APK build or publication. This is partial test evidence only.
+
+
+### 27 December 2026 — Thumbnail Storage authorization dependency closed in draft
+- Read-only inspection confirmed the existing Storage SELECT policy delegates to `private.nexo_posts_can_view_media(name)`, whose current body matched only original `storage_path`. Thumbnail signed URLs would not have passed Storage SELECT authorization from the client.
+- Added draft migration `20261227115000_nexo_posts_thumbnail_storage_visibility.sql`. It replaces only the existing private helper body to match original or thumbnail path and retains `public.nexo_posts_can_view_post(a.post_id)`; the existing Storage policy, helper ACL and schema grants remain untouched.
+- Replayed all four draft thumbnail migrations in order inside a transaction and rolled back. Assertions passed: service_role registration EXECUTE=true; authenticated/anon registration EXECUTE=false; authenticated EXECUTE and private-schema USAGE for the RLS helper remain true; helper contains thumbnail path match; read RPC exists. No live changes persisted.
+- Added the fourth migration to the reconciliation CSV and extended the CI source guard. The migration set remains unapplied pending disposable replay, Edge Function WASM runtime validation and Storage/two-account authorization tests.
