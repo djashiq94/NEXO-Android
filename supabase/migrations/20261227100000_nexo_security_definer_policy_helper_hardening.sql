@@ -10,12 +10,16 @@ revoke all on schema private from public;
 grant usage on schema private to anon, authenticated, service_role;
 
 -- Move the shared MFA/session helpers out of the public API schema.
-if to_regprocedure('public.nexo_mfa_access_allowed()') is not null then
-  alter function public.nexo_mfa_access_allowed() set schema private;
-end if;
-if to_regprocedure('public.nexo_mfa_pre_request()') is not null then
-  alter function public.nexo_mfa_pre_request() set schema private;
-end if;
+do $do$
+begin
+  if to_regprocedure('public.nexo_mfa_access_allowed()') is not null then
+    alter function public.nexo_mfa_access_allowed() set schema private;
+  end if;
+  if to_regprocedure('public.nexo_mfa_pre_request()') is not null then
+    alter function public.nexo_mfa_pre_request() set schema private;
+  end if;
+end;
+$do$;
 
 revoke all on function private.nexo_mfa_access_allowed()
   from public, anon, authenticated, service_role;
