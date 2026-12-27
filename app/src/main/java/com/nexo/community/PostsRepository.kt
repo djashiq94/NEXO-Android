@@ -178,8 +178,52 @@ data class NexoPostAttachment(
     @SerialName("file_size_bytes") val fileSizeBytes: Long,
     @SerialName("sort_order") val sortOrder: Int,
     @SerialName("created_at") val createdAt: String,
-    @kotlinx.serialization.Transient val signedUrl: String? = null
+    @kotlinx.serialization.Transient val signedUrl: String? = null,
+    @kotlinx.serialization.Transient val thumbnailSignedUrl: String? = null,
+    @kotlinx.serialization.Transient val thumbnailMimeType: String? = null,
+    @kotlinx.serialization.Transient val thumbnailWidth: Int? = null,
+    @kotlinx.serialization.Transient val thumbnailHeight: Int? = null
 )
+
+@Serializable
+data class NexoPostAttachmentThumbnailRow(
+    @SerialName("attachment_id") val attachmentId: String,
+    @SerialName("thumbnail_storage_bucket") val storageBucket: String,
+    @SerialName("thumbnail_storage_path") val storagePath: String,
+    @SerialName("thumbnail_mime_type") val mimeType: String,
+    @SerialName("thumbnail_file_size_bytes") val fileSizeBytes: Long,
+    @SerialName("thumbnail_width") val width: Int,
+    @SerialName("thumbnail_height") val height: Int
+)
+
+/** Merge only URLs created from the visibility-gated thumbnail RPC response. */
+internal fun applyNexoPostAttachmentThumbnails(
+    attachments: List<NexoPostAttachment>,
+    thumbnails: List<NexoPostAttachmentThumbnailRow>,
+    signedUrls: Map<String, String>
+): List<NexoPostAttachment> {
+    val byAttachment = thumbnails.associateBy { it.attachmentId }
+    return attachments.map { attachment ->
+        val thumbnail = byAttachment[attachment.attachmentId]
+        val signedUrl = signedUrls[attachment.attachmentId]
+        if (thumbnail == null || signedUrl.isNullOrBlank() ||
+            thumbnail.storageBucket != "nexo-post-media" ||
+            thumbnail.storagePath.isBlank() ||
+            thumbnail.mimeType !in setOf("image/jpeg", "image/png", "image/webp") ||
+            thumbnail.fileSizeBytes !in 1..(5L * 1024 * 1024) ||
+            thumbnail.width !in 1..4096 || thumbnail.height !in 1..4096
+        ) {
+            attachment
+        } else {
+            attachment.copy(
+                thumbnailSignedUrl = signedUrl,
+                thumbnailMimeType = thumbnail.mimeType,
+                thumbnailWidth = thumbnail.width,
+                thumbnailHeight = thumbnail.height
+            )
+        }
+    }
+}
 
 data class NexoPostsResult(
     val success: Boolean,
@@ -1228,7 +1272,7 @@ object PostsRepository {
                 function = "nexo_posts_get_attachments",
                 parameters = buildJsonObject { put("p_post_id", postId) }
             ).decodeList<NexoPostAttachment>()
-            attachments.map { attachment ->
+            val originals = attachments.map { attachment ->
                 require(attachment.storageBucket == "nexo-post-media") {
                     "Invalid post media storage location."
                 }
@@ -1237,6 +1281,45 @@ object PostsRepository {
                     .createSignedUrl(attachment.storagePath, expiresIn = 60.minutes)
                 attachment.copy(signedUrl = signedUrl)
             }
+            if (originals.isEmpty()) return@postsResult originals
+
+            // This RPC is introduced by a forward-only migration. Until it is deployed,
+            // or if thumbnail metadata is temporarily unavailable, original media remains usable.
+            val thumbnailRows = try {
+                NexoSupabase.client.postgrest.rpc(
+                    function = "nexo_posts_get_attachment_thumbnails",
+                    parameters = buildJsonObject { put("p_post_id", postId) }
+                ).decodeList<NexoPostAttachmentThumbnailRow>()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                emptyList()
+            }
+            if (thumbnailRows.isEmpty()) return@postsResult originals
+
+            val signedThumbnailUrls = buildMap {
+                thumbnailRows.forEach { thumbnail ->
+                    if (thumbnail.storageBucket == "nexo-post-media" &&
+                        thumbnail.storagePath.isNotBlank() &&
+                        thumbnail.mimeType in setOf("image/jpeg", "image/png", "image/webp") &&
+                        thumbnail.fileSizeBytes in 1..(5L * 1024 * 1024) &&
+                        thumbnail.width in 1..4096 && thumbnail.height in 1..4096
+                    ) {
+                        try {
+                            put(
+                                thumbnail.attachmentId,
+                                NexoSupabase.client.storage.from(thumbnail.storageBucket)
+                                    .createSignedUrl(thumbnail.storagePath, expiresIn = 15.minutes)
+                            )
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            // A missing/unavailable derivative must not break original media.
+                        }
+                    }
+                }
+            }
+            applyNexoPostAttachmentThumbnails(originals, thumbnailRows, signedThumbnailUrls)
         }
     }
 
