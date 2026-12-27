@@ -3,9 +3,9 @@
 > Single source of truth for AI coding sessions. Update this file at the end of every meaningful PR or session. Do not invent features or tables not confirmed in the repo.
 
 ## Current Snapshot
-- **Last updated:** 2026-12-27 (autonomous P0/P1 execution checkpoint)
-- **Active branch / commit:** `main` @ `8d13a1e85e4667d89d1c43f74f6bb40af52540c4`
-- **Current phase:** Phase 1 (P0 Stability & Security)
+- **Last updated:** 2026-12-27 (Phase 2 post-thumbnail foundation checkpoint)
+- **Active branch / commit:** `main` @ `2443e123ac8103d0f52e12a65e64cb0cf16edfd3`
+- **Current phase:** Phase 2 (P1 Feed media foundations); P0 device acceptance deferred by user
 
 ## Architecture Boundaries (Do Not Violate)
 - **Supabase:** Auth (single source of truth), Postgres + RLS, Storage, Realtime.
@@ -46,9 +46,9 @@
   - Two-physical-device background delivery remains open.
 
 ## Known Blockers / Bugs
-- [P0] **Two-device call/FCM acceptance** — background incoming-call delivery, RealtimeKit join/media, termination/reconnect, stale-token cleanup and provider-failure recovery still require two real Android devices. **NEEDS LIVE DEVICE.**
-- [P1] **Remaining SECURITY DEFINER review** — live destination still contains many intentionally public authenticated SECURITY DEFINER RPCs. The policy-only helper family was hardened, but remaining public RPCs require classification and targeted review rather than blanket revocation.
-- [P1] **Live Supabase integration suite** — GitHub Actions run `52093441634` failed at the migration reconciliation inventory guard before Android tests; live Supabase security/social integration tests were skipped because dedicated test credentials are not configured.
+- [P0] **Two-device call/FCM acceptance (deferred by user)** — background incoming-call delivery, RealtimeKit join/media, termination/reconnect, stale-token cleanup and provider-failure recovery still require two real Android devices. **NEEDS LIVE DEVICE; user will perform later.**
+- [P1] **Remaining SECURITY DEFINER review** — 221 authenticated-executable public SECURITY DEFINER functions were inventoried; 26 internal candidates have a draft ACL migration, and the legacy feed RPC needs separate compatibility-safe remediation.
+- [P1] **Remaining SECURITY DEFINER RPC review** — the drafted 26-function internal ACL migration is not applied; isolated replay and post-change security-invariant validation remain required.
 - [P1] **Full destination clean-room replay** — ordered replay remains unproven because authoritative pre-history social DDL and posts-foundation deployment provenance are incomplete.
 - [P1] **Push deployment/source drift must remain watched** — destination `nexo-push-worker` is version 2 with JWT verification enabled; actual FCM delivery remains **NEEDS LIVE DEVICE**.
 - [P2] **Facebook/Messenger parity gaps** — no full post tagging/mentions/hashtags/check-ins, scheduled posts, group-chat polls, location sharing, richer message edit/forward/unsend, Memories, Pages/business/creator identity, Events/Live/Marketplace parity, or unified cross-domain search is established as complete.
@@ -136,9 +136,9 @@
 A repository implementation, deployment record, or source inspection alone does **not** mark an end-user feature as working. Until runtime/device evidence is attached, those capabilities remain **CODE REVIEWED ONLY** or **NEEDS LIVE DEVICE**.
 
 ## Next 3 Concrete Tasks
-1. **Phase 1 SECURITY DEFINER live-application gate** — the 26-function internal/trigger/worker ACL migration is drafted but **NOT APPLIED**. Validate it in an isolated disposable database when available; then rerun `supabase/tests/security_invariants.sql` and targeted ACL assertions before any production application.
-2. **Phase 1 two-device call/FCM acceptance** — execute `docs/CALL_PUSH_BOUNDARY_CHECK.md` on two real Android devices for background FCM, call token issuance, RealtimeKit join, termination/reconnect, stale-token cleanup and provider-failure cleanup. **NEEDS LIVE DEVICE.**
-3. **Phase 2 media thumbnail contract** — the additive nullable `post_attachments` thumbnail metadata migration and static CI guard are drafted and CI-validated; keep it unapplied until migration reconciliation/isolated replay gates pass, then wire server-generated derivatives and authorized read paths.
+1. **Trusted post-thumbnail generation and upload path** — choose a supported processing runtime, enforce input/output byte and dimension limits, write only to the private `nexo-post-media` bucket under the author/post-scoped thumbnail path, and update metadata through a narrowly scoped registration RPC. Add failure cleanup and isolated Storage/RLS tests. No production objects or policies yet.
+2. **Android thumbnail consumption** — extend `NexoPostAttachment` and `PostsRepository.loadPostAttachments` to request the visibility-gated thumbnail projection, create short-lived signed URLs only after the authorized RPC response, and preserve original media fallback. Add serialization/repository tests.
+3. **SECURITY DEFINER ACL isolated validation** — validate `20261227110000_nexo_revoke_internal_security_definer_client_execute.sql` in a disposable PostgreSQL/Supabase environment, verify trigger/worker paths and service-role execution, and rerun `supabase/tests/security_invariants.sql`. Do not apply to production until this passes.
 
 ## Do Not Touch / Frozen Decisions
 - Auth provider: Supabase Auth only (do not add Firebase Auth).
@@ -195,3 +195,13 @@ A repository implementation, deployment record, or source inspection alone does 
 - The automated live Supabase security integration and two-account social/messaging suites now **PASSED in CI #2315**; physical-device runtime behavior remains a separate evidence class.
 - Full destination clean-room replay remains OPEN.
 - The exact call boundary remains **Android → `nexo-call-session` Supabase Edge Function → Cloudflare RealtimeKit REST API**. No separate Cloudflare Worker source exists.
+
+
+## 27 December 2026 — Phase 2 post-thumbnail foundation checkpoint
+- Strengthened draft migration `20261227112000_nexo_post_attachment_thumbnail_metadata.sql`: metadata must be all-null or complete; populated rows must use private `nexo-post-media`, an author/post-scoped `thumb_*` path, JPEG/PNG/WebP, 1–5 MiB, and dimensions from 1–4096. Added a partial unique index on thumbnail object path.
+- Added draft migration `20261227113000_nexo_post_attachment_thumbnail_read_rpc.sql`. `nexo_posts_get_attachment_thumbnails(uuid)` is SECURITY DEFINER with an empty search path, returns only populated metadata, and gates every result through `nexo_posts_can_view_post`. EXECUTE is revoked from PUBLIC/anon and granted to authenticated.
+- Extended `ci/test_post_attachment_thumbnail_migration.py` to assert the schema constraints, no Storage policy/bucket/object mutation, and the read RPC visibility/ACL contract.
+- Added `20261227113000` to `docs/MIGRATION_RECONCILIATION.csv` and documented the foundation in `docs/FEATURE_SCHEMA_GAPS.md`.
+- Transaction-local Supabase SQL preflight successfully created the six columns, consistency constraint, partial unique index, read RPC and ACL, then rolled back. The returned ACL assertion was `authenticated_execute=true, anon_execute=false`. **VERIFIED BY TRANSACTIONAL SQL PREFLIGHT**, not production deployment or two-account Storage proof.
+- No live migration was applied and no Storage bucket, policy, object, or existing media path was changed.
+- Two-device call/FCM acceptance remains deferred until the user performs the physical-device checks. The exact boundary remains Android → `nexo-call-session` → Cloudflare RealtimeKit REST API.
