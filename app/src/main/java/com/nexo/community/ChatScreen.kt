@@ -776,6 +776,9 @@ fun ChatScreen(
     var selectedReactionAnchor by remember(conversationId) {
         mutableStateOf<IntOffset?>(null)
     }
+    val messageReactionAnchors = remember(conversationId) {
+        mutableStateMapOf<String, IntOffset>()
+    }
 
     var replyingToMessage by remember(conversationId) {
         mutableStateOf<NexoMessageRow?>(null)
@@ -3162,7 +3165,7 @@ fun ChatScreen(
                                                         editingMessage = null
                                                         selectedActionMessage = null
                                                         selectedReactionMessage = null
-                                                        selectedReactionAnchor = null
+                                                        selectedReactionAnchor = messageReactionAnchors[message.id]
                                                     }
                                                 },
                                                 onDragEnd = {
@@ -3176,17 +3179,15 @@ fun ChatScreen(
                                             )
                                         }
                                         .onGloballyPositioned { coordinates ->
-                                            if (selectedReactionMessage?.id == message.id) {
-                                                val position = coordinates.positionInWindow()
-                                                val estimatedPickerWidth = with(density) { 336.dp.roundToPx() }
-                                                val centerX = position.x.toInt() + coordinates.size.width / 2
-                                                val x = (centerX - estimatedPickerWidth / 2)
-                                                    .coerceIn(8, (screenWidthPx - estimatedPickerWidth - 8).coerceAtLeast(8))
-                                                selectedReactionAnchor = IntOffset(
-                                                    x = x,
-                                                    y = position.y.toInt() + coordinates.size.height + with(density) { 8.dp.roundToPx() }
-                                                )
-                                            }
+                                            val position = coordinates.positionInWindow()
+                                            val estimatedPickerWidth = with(density) { 336.dp.roundToPx() }
+                                            val centerX = position.x.toInt() + coordinates.size.width / 2
+                                            val x = (centerX - estimatedPickerWidth / 2)
+                                                .coerceIn(8, (screenWidthPx - estimatedPickerWidth - 8).coerceAtLeast(8))
+                                            messageReactionAnchors[message.id] = IntOffset(
+                                                x = x,
+                                                y = position.y.toInt() + coordinates.size.height + with(density) { 8.dp.roundToPx() }
+                                            )
                                         }
                                         .combinedClickable(
                                             interactionSource = null,
