@@ -52,6 +52,7 @@ jobs:
       - name: Validate post attachment thumbnail migration contract
         run: python3 ci/test_post_attachment_thumbnail_migration.py
 
+      # Run source/SQL contracts before provisioning Android SDK and Gradle.
       - name: Validate trusted post thumbnail processor contract
         run: python3 ci/test_nexo_post_thumbnail_function.py
 
