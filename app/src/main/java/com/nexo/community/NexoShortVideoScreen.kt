@@ -260,7 +260,7 @@ fun NexoShortVideoScreen(
                             onToggleMute = { isMuted = !isMuted },
                             onOpenMemberProfile = onOpenMemberProfile,
                             onOpenPost = { onOpenPost(item.postId) },
-                            onLike = {
+                            onReact = { reaction ->
                                 scope.launch {
                                     val videoId = item.videoAttachmentId
                                     if (videoId in reactingVideoIds) return@launch
@@ -273,7 +273,7 @@ fun NexoShortVideoScreen(
                                     )
                                     val optimisticState = applyOptimisticFeedReaction(
                                         previous = previousState,
-                                        requestedReaction = "like"
+                                        requestedReaction = reaction
                                     )
 
                                     fun rollbackReaction() {
@@ -308,13 +308,13 @@ fun NexoShortVideoScreen(
                                     }
 
                                     try {
-                                        val result = PostsRepository.toggleLike(item.postId)
+                                        val result = PostsRepository.toggleReaction(item.postId, reaction)
                                         val serverState = result.getOrNull()
                                         if (result.isSuccess && serverState != null) {
                                             videos = videos.map { current ->
                                                 if (current.videoAttachmentId == videoId) current.copy(
                                                     reactionCount = serverState.reactionCount,
-                                                    viewerReaction = if (serverState.reacted) "like" else null
+                                                    viewerReaction = if (serverState.reacted) reaction else null
                                                 ) else current
                                             }
                                         } else {
@@ -660,7 +660,7 @@ private fun NexoShortVideoPage(
     onToggleMute: () -> Unit,
     onOpenMemberProfile: (String) -> Unit,
     onOpenPost: () -> Unit,
-    onLike: () -> Unit,
+    onReact: (String) -> Unit,
     onComments: () -> Unit,
     onShare: () -> Unit,
     onReport: () -> Unit,
@@ -673,6 +673,7 @@ private fun NexoShortVideoPage(
     var isReady by remember(item.videoAttachmentId) { mutableStateOf(false) }
     var hasError by remember(item.videoAttachmentId) { mutableStateOf(false) }
     var retryCount by remember(item.videoAttachmentId) { mutableStateOf(0) }
+    var reactionPickerVisible by remember(item.videoAttachmentId) { mutableStateOf(false) }
 
     Box(modifier.background(Color.Black)) {
         val attachment = item.asAttachment()
@@ -808,11 +809,25 @@ private fun NexoShortVideoPage(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
         ) {
-            NexoTextButton(onClick = onLike) {
-                Text(
-                    (if (item.viewerReaction == "like") "♥" else "♡") + "\n" + item.reactionCount,
-                    color = if (item.viewerReaction == "like") Color(0xFFFF6B7A) else Color.White,
-                    fontWeight = FontWeight.Bold
+            Box {
+                val selectedReaction = NexoCommentReactions.find(item.viewerReaction)
+                NexoTextButton(
+                    onClick = { reactionPickerVisible = true }
+                ) {
+                    Text(
+                        (selectedReaction?.emoji ?: "👍") + "\n" + item.reactionCount,
+                        color = if (selectedReaction != null) MaterialTheme.colorScheme.primary else Color.White,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                NexoReactionPicker(
+                    visible = reactionPickerVisible,
+                    selectedReaction = item.viewerReaction,
+                    onDismiss = { reactionPickerVisible = false },
+                    onSelect = { reaction ->
+                        reactionPickerVisible = false
+                        onReact(reaction)
+                    }
                 )
             }
             NexoTextButton(onClick = onComments) {
