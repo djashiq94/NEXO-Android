@@ -1549,7 +1549,7 @@ fun LivePostCard(
                     ) {
                         rowMedia.forEach { media ->
                             SubcomposeAsyncImage(
-                                model = media.signedUrl,
+                                model = media.thumbnailSignedUrl ?: media.signedUrl,
                                 contentDescription = "Photo: ${media.fileName}",
                                 modifier = Modifier.weight(1f).aspectRatio(1f)
                                     .clip(RoundedCornerShape(NexoRadii.small))
@@ -1580,7 +1580,7 @@ fun LivePostCard(
                 postMedia.forEach { media ->
                     if (media.mediaType == "image" && !media.signedUrl.isNullOrBlank()) {
                         SubcomposeAsyncImage(
-                            model = media.signedUrl,
+                            model = media.thumbnailSignedUrl ?: media.signedUrl,
                             contentDescription = "Photo: ${media.fileName}",
                             modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 360.dp)
                                 .clip(RoundedCornerShape(NexoRadii.small))
