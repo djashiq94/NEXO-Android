@@ -239,7 +239,7 @@ fun MarketplaceScreen(onOpenMemberProfile: (String) -> Unit = {}, onContactSelle
 
     selectedListing?.let { listing ->
         val sellerName = sellerProfiles[listing.sellerUserId]?.let { profile -> listOfNotNull(profile.firstName, profile.lastName).joinToString(" ").ifBlank { profile.username ?: "NEXO member" } } ?: "NEXO member"
-        NexoNexoAlertDialog(
+        NexoAlertDialog(
             onDismissRequest = { selectedListing = null },
             title = { Text(listing.title) },
             text = {
@@ -270,7 +270,7 @@ fun MarketplaceScreen(onOpenMemberProfile: (String) -> Unit = {}, onContactSelle
                         runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
                     }
                     if (bytes.isNotEmpty()) MarketplaceRepository.uploadListingImages(listing.id, bytes)
-                    val records = NexoSupabase.client.from("marketplace_listing_images").select { filter { eq("listing_id", listing.id) } }.decodeList<NexoMarketplaceListingImage>().sortedBy { it.sortOrder }
+                    val records = MarketplaceRepository.loadListingImageRecords(listing.id)
                     photoPaths = records.map { it.storagePath }
                     photoUrls = MarketplaceRepository.loadListingImages(listing.id)
                     refresh()
@@ -280,7 +280,7 @@ fun MarketplaceScreen(onOpenMemberProfile: (String) -> Unit = {}, onContactSelle
         }
         LaunchedEffect(listing.id) {
             runCatching {
-                val records = NexoSupabase.client.from("marketplace_listing_images").select { filter { eq("listing_id", listing.id) } }.decodeList<NexoMarketplaceListingImage>().sortedBy { it.sortOrder }
+                val records = MarketplaceRepository.loadListingImageRecords(listing.id)
                 photoPaths = records.map { it.storagePath }
                 photoUrls = MarketplaceRepository.loadListingImages(listing.id)
             }
