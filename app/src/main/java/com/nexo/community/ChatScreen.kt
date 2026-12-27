@@ -2913,18 +2913,12 @@ fun ChatScreen(
                     onDismissRequest = { showConversationMenu = false }
                 ) {
                     DropdownMenuItem(
-                        text = { Text("Chat info") },
+                        text = { Text("View media, files & links") },
                         onClick = {
                             showConversationMenu = false
-                            showChatInfoDialog = true
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Pinned messages") },
-                        onClick = {
-                            showConversationMenu = false
-                            showPinnedMessagesDialog = true
-                            scope.launch { loadPinnedMessages() }
+                            showMediaGallery = true
+                            mediaGalleryFilter = "All"
+                            scope.launch { loadConversationMedia() }
                         }
                     )
 
