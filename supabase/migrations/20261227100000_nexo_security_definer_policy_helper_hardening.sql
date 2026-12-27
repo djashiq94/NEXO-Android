@@ -64,7 +64,7 @@ begin
         v_policy.policyname,
         v_policy.schemaname,
         v_policy.tablename,
-        replace(v_policy.qual, 'nexo_mfa_access_allowed(', 'private.nexo_mfa_access_allowed(')
+        case when v_policy.qual like '%private.nexo_mfa_access_allowed(%' then v_policy.qual else replace(v_policy.qual, 'nexo_mfa_access_allowed(', 'private.nexo_mfa_access_allowed(') end
       );
     end if;
     if v_policy.with_check is not null then
@@ -73,7 +73,7 @@ begin
         v_policy.policyname,
         v_policy.schemaname,
         v_policy.tablename,
-        replace(v_policy.with_check, 'nexo_mfa_access_allowed(', 'private.nexo_mfa_access_allowed(')
+        case when v_policy.with_check like '%private.nexo_mfa_access_allowed(%' then v_policy.with_check else replace(v_policy.with_check, 'nexo_mfa_access_allowed(', 'private.nexo_mfa_access_allowed(') end
       );
     end if;
   end loop;
@@ -160,14 +160,14 @@ begin
          or coalesce(with_check, '') like '%' || v_name || '(%'
     loop
       if v_policy.qual is not null then
-        v_policy_expr := replace(v_policy.qual, v_name || '(', 'private.' || v_name || '(');
+        v_policy_expr := case when v_policy.qual like '%private.' || v_name || '(%' then v_policy.qual else replace(v_policy.qual, v_name || '(', 'private.' || v_name || '(') end;
         execute format(
           'alter policy %I on %I.%I using (%s)',
           v_policy.policyname, v_policy.schemaname, v_policy.tablename, v_policy_expr
         );
       end if;
       if v_policy.with_check is not null then
-        v_policy_expr := replace(v_policy.with_check, v_name || '(', 'private.' || v_name || '(');
+        v_policy_expr := case when v_policy.with_check like '%private.' || v_name || '(%' then v_policy.with_check else replace(v_policy.with_check, v_name || '(', 'private.' || v_name || '(') end;
         execute format(
           'alter policy %I on %I.%I with check (%s)',
           v_policy.policyname, v_policy.schemaname, v_policy.tablename, v_policy_expr
