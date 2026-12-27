@@ -1555,6 +1555,7 @@ private fun NexoApp(
 
                                 NexoTab.Notifications -> {
                                     NotificationsScreen(
+                                        currentUserId = MessagingRepository.currentUserId(),
                                         onOpenNotification = { notification ->
                                             if (notification.notificationType == "missed_call") {
                                                 onCallHistoryRequested()
