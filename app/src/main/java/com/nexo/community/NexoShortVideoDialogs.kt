@@ -229,20 +229,15 @@ internal fun NexoShortVideoCommentsDialog(
                                 ) {
                                     Text(selected?.let { "${it.emoji} ${it.label}" } ?: "React")
                                 }
-                                DropdownMenu(
-                                    expanded = reactionMenuCommentId == comment.commentId,
-                                    onDismissRequest = { reactionMenuCommentId = null }
-                                ) {
-                                    NexoCommentReactions.options.forEach { option ->
-                                        DropdownMenuItem(
-                                            text = { Text("${option.emoji} ${option.label}") },
-                                            onClick = {
-                                                reactionMenuCommentId = null
-                                                toggleCommentReaction(comment.commentId, option.id)
-                                            }
-                                        )
+                                NexoReactionPicker(
+                                    visible = reactionMenuCommentId == comment.commentId,
+                                    selectedReaction = comment.viewerReaction,
+                                    onDismiss = { reactionMenuCommentId = null },
+                                    onSelect = { reaction ->
+                                        reactionMenuCommentId = null
+                                        toggleCommentReaction(comment.commentId, reaction)
                                     }
-                                }
+                                )
                             }
                             if (comment.reactionCount > 0) {
                                 Text(
