@@ -964,6 +964,7 @@ fun NexoStoryViewerDialog(
     ).joinToString(" ").ifBlank { story.username ?: "NEXO member" }
     var reactionSummary by remember(story.storyId) { mutableStateOf<List<NexoStoryReactionSummary>>(emptyList()) }
     var reactionSaving by remember(story.storyId) { mutableStateOf(false) }
+    var reactionPickerVisible by remember(story.storyId) { mutableStateOf(false) }
     var replyDraft by remember(story.storyId) { mutableStateOf("") }
     var storyReplies by remember(story.storyId) { mutableStateOf<List<NexoStoryReply>>(emptyList()) }
     var replySending by remember(story.storyId) { mutableStateOf(false) }
@@ -1233,49 +1234,50 @@ fun NexoStoryViewerDialog(
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
                     Text("Reactions", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        listOf(
-                            Triple("like", "Like", "👍"),
-                            Triple("love", "Love", "❤️"),
-                            Triple("haha", "Haha", "😂"),
-                            Triple("wow", "Wow", "😮"),
-                            Triple("sad", "Sad", "😢"),
-                            Triple("angry", "Angry", "😠")
-                        ).forEach { (value, label, emoji) ->
-                            val selected = reactionSummary.firstOrNull()?.viewerReaction == value
-                            val count = reactionSummary.firstOrNull { it.reaction == value }?.reactionCount ?: 0L
-                            NexoStoryReactionButton(
-                                label = label,
-                                emoji = emoji,
-                                count = count,
-                                selected = selected,
-                                enabled = !reactionSaving,
-                                onClick = {
-                                    scope.launch {
-                                        if (reactionSaving) return@launch
-                                        reactionSaving = true
-                                        interactionError = null
-                                        try {
-                                            reactionSummary = onSetReaction(
-                                                story.storyId,
-                                                if (selected) null else value
-                                            )
-                                        } catch (cancelled: CancellationException) {
-                                            throw cancelled
-                                        } catch (exception: Exception) {
-                                            interactionError = nexoUserMessage(exception.message, "Reaction could not be saved. Please try again.")
-                                        } finally {
-                                            reactionSaving = false
-                                        }
+                    Box {
+                        val selectedReaction = reactionSummary.firstOrNull()?.viewerReaction
+                        val selectedOption = NexoCommentReactions.find(selectedReaction)
+                        NexoTextButton(
+                            enabled = !reactionSaving,
+                            onClick = { reactionPickerVisible = true }
+                        ) {
+                            Text(selectedOption?.emoji ?: "👍", style = MaterialTheme.typography.titleMedium)
+                            Spacer(Modifier.width(5.dp))
+                            Text(selectedOption?.label ?: "React")
+                            val total = reactionSummary.sumOf { it.reactionCount }
+                            if (total > 0L) {
+                                Spacer(Modifier.width(NexoSpacing.xxs))
+                                Text(total.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        NexoReactionPicker(
+                            visible = reactionPickerVisible,
+                            selectedReaction = selectedReaction,
+                            onDismiss = { reactionPickerVisible = false },
+                            onSelect = { value ->
+                                scope.launch {
+                                    if (reactionSaving) return@launch
+                                    reactionSaving = true
+                                    interactionError = null
+                                    try {
+                                        reactionSummary = onSetReaction(
+                                            story.storyId,
+                                            if (selectedReaction == value) null else value
+                                        )
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (exception: Exception) {
+                                        interactionError = nexoUserMessage(
+                                            exception.message,
+                                            "Reaction could not be saved. Please try again."
+                                        )
+                                    } finally {
+                                        reactionSaving = false
                                     }
                                 }
-                            )
-                        }
-                    }
+                            }
+                        )
+                    }                    }
                 }
                 if (!isOwnStory) {
                     Row(
