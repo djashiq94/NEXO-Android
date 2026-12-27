@@ -44,6 +44,7 @@ internal val NexoDrawerDestinations = listOf(
     NexoTab.Discover,
     NexoTab.Friends,
     NexoTab.Channels,
+    NexoTab.Marketplace,
     NexoTab.Profile,
     NexoTab.Messages,
     NexoTab.Notifications,
