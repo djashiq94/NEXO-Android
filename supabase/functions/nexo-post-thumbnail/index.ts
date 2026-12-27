@@ -102,7 +102,7 @@ Deno.serve(async (request: Request) => {
       .maybeSingle();
     if (postError) throw postError;
     if (!post || post.author_id !== userId ||
-        !["draft", "active"].includes(post.status) || post.deleted_at !== null) {
+        post.status !== "active" || post.deleted_at !== null) {
       return json({ error: "Post is unavailable." }, 404);
     }
 
