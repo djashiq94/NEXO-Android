@@ -4703,9 +4703,10 @@ fun ChatScreen(
                 selectedReactionMessage = null
                 selectedReactionAnchor = null
                 scope.launch {
+                    val reactionValue = NexoCommentReactions.find(reaction)?.emoji ?: reaction
                     val result = MessagingRepository.addReaction(
                         selectedMessage.id,
-                        reaction
+                        reactionValue
                     )
                     if (result.success) {
                         refreshMessageReactions(selectedMessage.id)
