@@ -3,6 +3,7 @@ import {
   initializeImageMagickx64,
   MagickColor,
   MagickFormat,
+  MagickImage,
 } from "npm:@imagemagick/magick-wasm@0.0.47";
 
 const wasmSpecifier = "npm:@imagemagick/magick-wasm@0.0.47/x64/magick.wasm";
@@ -11,21 +12,26 @@ const wasmBytes = await Deno.readFile(
 );
 await initializeImageMagickx64(wasmBytes);
 
-const output = await ImageMagick.read(
-  new MagickColor("red"),
-  64,
-  32,
-  async (image) => {
-    image.resize(32, 32);
-    const bytes = await new Promise<Uint8Array>((resolve) => {
-      image.write(MagickFormat.Jpeg, (data) => resolve(new Uint8Array(data)));
+const source = MagickImage.create(new MagickColor("red"), 64, 32);
+const output = await (async () => {
+  try {
+    return await source.write(MagickFormat.Png, async (data) => {
+      const input = Uint8Array.from(data);
+      return await ImageMagick.read(input, async (image) => {
+        image.resize(32, 32);
+        const bytes = await new Promise<Uint8Array>((resolve) => {
+          image.write(MagickFormat.Jpeg, (data) => resolve(Uint8Array.from(data)));
+        });
+        if (bytes.byteLength <= 0) {
+          throw new Error("ImageMagick produced empty JPEG output.");
+        }
+        return bytes;
+      });
     });
-    if (bytes.byteLength <= 0) {
-      throw new Error("ImageMagick produced empty JPEG output.");
-    }
-    return bytes;
-  },
-);
+  } finally {
+    source.dispose();
+  }
+})();
 
 await ImageMagick.read(output, async (decoded) => {
   if (decoded.width !== 32 || decoded.height !== 32) {
