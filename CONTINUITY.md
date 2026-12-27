@@ -253,3 +253,10 @@ A repository implementation, deployment record, or source inspection alone does 
 ### CI #2375 result and Compose scope correction
 - On commit `b500356779b96a33e505bd8652443a4b565e1f5d`, all migration/source guards passed; `deno check supabase/functions/nexo-post-thumbnail/index.ts` passed; Edge Function security, push payload, thumbnail bounds, registration IP trust and destructive-test safety suites passed; live Supabase security and two-account social/messaging integration steps passed.
 - Android JVM step failed before completing because Kotlin compilation found a DSL scope violation at `LiveFeedScreen.kt:1664`: `RowScope.AnimatedVisibility` was being resolved from a nested `Box` without an explicit receiver. Updated that call to `this@Row.AnimatedVisibility` in commit `be92f65a4b7ed66e101189ba14d42b6ef4c6bcca`. A new run is required to verify the compile fix and thumbnail JVM tests.
+
+
+### 27 December 2026 — Continued thumbnail runtime gate
+- Re-read the current continuity/repository state before continuing. All four thumbnail migrations remain draft/unapplied; no production Storage policy, object, or schema change was made.
+- The latest workflow run is #2382 / 52111339507 on commit fbaa730faec3230178c92bba29294e49c79f3766; at checkpoint time it was still in Gradle setup, so no new Android build result is claimed yet.
+- The trusted thumbnail processor remains source-only. Its existing contract includes JWT authentication, active-session validation, author/post ownership, authoritative Storage size preflight, 5 MiB/8 MP input bounds, private JPEG output, service-role-only metadata registration and cleanup on registration failure.
+- Next gate is runtime validation of the WASM processor and disposable replay of all four migrations before any production deployment. If either cannot be safely executed with available infrastructure, keep the migrations unapplied and continue with source/test hardening rather than weakening the trust boundary.
