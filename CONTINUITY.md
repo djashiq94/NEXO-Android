@@ -4,7 +4,7 @@
 
 ## Current Snapshot
 - **Last updated:** 2026-12-27
-- **Active branch / commit:** `main` @ `ffae7a0`
+- **Active branch / commit:** `main` @ `b85495d`
 - **Current phase:** Phase 1 (P0 Stability & Security)
 
 ## Architecture Boundaries (Do Not Violate)
