@@ -4,6 +4,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MIGRATION = ROOT / "supabase" / "migrations" / "20261227114000_nexo_register_post_attachment_thumbnail.sql"
 FUNCTION = ROOT / "supabase" / "functions" / "nexo-post-thumbnail" / "index.ts"
 RULES = ROOT / "supabase" / "functions" / "_shared" / "nexo_post_thumbnail_rules.ts"
+STORAGE_VISIBILITY = ROOT / "supabase" / "migrations" / "20261227115000_nexo_posts_thumbnail_storage_visibility.sql"
 
 
 def main() -> None:
@@ -11,6 +12,7 @@ def main() -> None:
     function = FUNCTION.read_text(encoding="utf-8")
     rules = RULES.read_text(encoding="utf-8")
     cleanup_worker = (ROOT / "supabase" / "functions" / "nexo-message-expiry-worker" / "index.ts").read_text(encoding="utf-8")
+    storage_visibility = STORAGE_VISIBILITY.read_text(encoding="utf-8").lower()
     feed_screen = (ROOT / "app" / "src" / "main" / "java" / "com" / "nexo" / "community" / "LiveFeedScreen.kt").read_text(encoding="utf-8")
 
     for token in [
@@ -52,6 +54,17 @@ def main() -> None:
     assert "MAX_THUMBNAIL_OUTPUT_BYTES = 5 * 1024 * 1024" in rules
     assert "buildPostThumbnailPath" in rules
     assert "drop policy" not in sql and "create policy" not in sql
+    for token in [
+        "private.nexo_posts_can_view_media(p_storage_path text)",
+        "security definer",
+        "set search_path = ''",
+        "a.storage_path = p_storage_path",
+        "a.thumbnail_storage_bucket = 'nexo-post-media'",
+        "a.thumbnail_storage_path = p_storage_path",
+        "public.nexo_posts_can_view_post(a.post_id)",
+    ]:
+        assert token in storage_visibility, f"missing private Storage thumbnail authorization contract: {token}"
+    assert "create policy" not in storage_visibility and "drop policy" not in storage_visibility
     assert "delete from storage.objects" not in sql
     normalized_cleanup = cleanup_worker.replace(" ", "").replace("\\n", "")
     assert "thumbnail_storage_bucket,thumbnail_storage_path" in normalized_cleanup, "deleted-post cleanup must include thumbnail objects"
