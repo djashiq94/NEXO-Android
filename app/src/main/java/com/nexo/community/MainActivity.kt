@@ -1285,6 +1285,7 @@ private fun NexoApp(
                                                     NexoTab.Messages -> Icons.Default.Chat
                                                     NexoTab.Groups -> Icons.Default.Groups
                                                     NexoTab.Channels -> Icons.Default.Groups
+                                                    NexoTab.Marketplace -> Icons.Default.Store
                                                     NexoTab.Notifications -> Icons.Default.Notifications
                                                     NexoTab.Profile -> Icons.Default.Person
                                                     NexoTab.Settings -> Icons.Default.Settings
