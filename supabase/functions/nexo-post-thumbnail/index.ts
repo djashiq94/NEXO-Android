@@ -15,6 +15,7 @@ const wasmBytes = await Deno.readFile(
 );
 await initializeImageMagick(wasmBytes);
 
+// Deploy this authenticated endpoint with verify_jwt = true.
 const json = (body: Record<string, unknown>, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
