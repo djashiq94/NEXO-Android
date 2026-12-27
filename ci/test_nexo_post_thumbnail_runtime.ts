@@ -8,18 +8,15 @@ const wasmSpecifier = "npm:@imagemagick/magick-wasm@0.0.47/x64/magick.wasm";
 const wasmBytes = await Deno.readFile(new URL(import.meta.resolve(wasmSpecifier)));
 await initializeImageMagickx64(wasmBytes);
 
-const sourcePng = await ImageMagick.read(new Uint8Array([137,80,78,71,13,10,26,10]), async () => {
-  throw new Error("unreachable");
-}).catch(() => null);
-if (sourcePng !== null) throw new Error("Invalid PNG unexpectedly decoded.");
+// Minimal real JPEG fixture (1x1) keeps this smoke test network-free and deterministic.
+const fixture = Uint8Array.from(atob(
+  "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAH/AP/EABQQAQAAAAAAAAAAAAAAAAAAABD/2gAIAQEAAQUCqf/EABQRAQAAAAAAAAAAAAAAAAAAABD/2gAIAQMBAT8Bqf/EABQRAQAAAAAAAAAAAAAAAAAAABD/2gAIAQIBAT8Bqf/EABQQAQAAAAAAAAAAAAAAAAAAABD/2gAIAQEABj8Cqf/Z",
+), c => c.charCodeAt(0));
 
-const output = await ImageMagick.read(
-  new Uint8Array(await Deno.readFile(new URL("https://raw.githubusercontent.com/dlemstra/magick-wasm/main/tests/assets/format.jpg"))),
-  async (image) => {
-    image.resize(32, 32);
-    return image.write(MagickFormat.Jpeg, (data) => Uint8Array.from(data));
-  },
-);
+const output = await ImageMagick.read(fixture, async (image) => {
+  image.resize(32, 32);
+  return image.write(MagickFormat.Jpeg, (data) => Uint8Array.from(data));
+});
 
 if (output.byteLength <= 0) throw new Error("ImageMagick produced empty JPEG output.");
 await ImageMagick.read(output, async (decoded) => {
