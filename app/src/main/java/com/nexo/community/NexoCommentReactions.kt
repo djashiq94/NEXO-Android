@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 
@@ -62,12 +63,14 @@ fun NexoReactionPicker(
     selectedReaction: String?,
     onDismiss: () -> Unit,
     onSelect: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    anchorOffset: IntOffset? = null
 ) {
     if (!visible) return
 
     Popup(
-        alignment = Alignment.TopCenter,
+        alignment = Alignment.TopStart,
+        offset = anchorOffset ?: IntOffset.Zero,
         onDismissRequest = onDismiss,
         properties = PopupProperties(
             focusable = true,
