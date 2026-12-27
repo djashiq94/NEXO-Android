@@ -10,6 +10,23 @@ import {
 import { ImageMagick, initializeImageMagick, MagickFormat } from "npm:@imagemagick/magick-wasm@0.0.47";
 
 const wasmSpecifier = "npm:@imagemagick/magick-wasm@0.0.47";
+
+type ProfileRecord = { account_status: string | null };
+type AttachmentRecord = {
+  id: string;
+  post_id: string;
+  author_id: string;
+  mime_type: string;
+  file_size_bytes: number;
+  storage_bucket: string;
+  storage_path: string;
+  thumbnail_storage_path: string | null;
+};
+type PostRecord = {
+  author_id: string;
+  status: string;
+  deleted_at: string | null;
+};
 const wasmBytes = await Deno.readFile(
   new URL("magick.wasm", import.meta.resolve(wasmSpecifier)),
 );
@@ -73,34 +90,37 @@ Deno.serve(async (request: Request) => {
     }
 
     const userId = authData.user.id;
-    const { data: profile, error: profileError } = await admin
+    const { data: profileData, error: profileError } = await admin
       .from("profiles")
       .select("account_status")
       .eq("id", userId)
       .maybeSingle();
     if (profileError) throw profileError;
+    const profile = profileData as ProfileRecord | null;
     if (!profile || profile.account_status !== "active") {
       return json({ error: "This account cannot process post media." }, 403);
     }
 
-    const { data: attachment, error: attachmentError } = await admin
+    const { data: attachmentData, error: attachmentError } = await admin
       .from("post_attachments")
       .select("id,post_id,author_id,mime_type,file_size_bytes,storage_bucket,storage_path,thumbnail_storage_path")
       .eq("id", attachmentId)
       .eq("author_id", userId)
       .maybeSingle();
     if (attachmentError) throw attachmentError;
+    const attachment = attachmentData as AttachmentRecord | null;
     if (!attachment || attachment.storage_bucket !== "nexo-post-media" ||
         !isSupportedPostImageMime(attachment.mime_type)) {
       return json({ error: "Post image attachment is unavailable." }, 404);
     }
 
-    const { data: post, error: postError } = await admin
+    const { data: postData, error: postError } = await admin
       .from("posts")
       .select("author_id,status,deleted_at")
       .eq("id", attachment.post_id)
       .maybeSingle();
     if (postError) throw postError;
+    const post = postData as PostRecord | null;
     if (!post || post.author_id !== userId ||
         post.status !== "active" || post.deleted_at !== null) {
       return json({ error: "Post is unavailable." }, 404);
@@ -183,7 +203,7 @@ Deno.serve(async (request: Request) => {
     if (uploadError) throw uploadError;
     uploadedPath = thumbnailPath;
 
-    const { data: registered, error: registerError } = await admin.rpc(
+    const { data: registered, error: registerError } = await (admin as any).rpc(
       "nexo_posts_register_attachment_thumbnail",
       {
         p_attachment_id: attachment.id,
