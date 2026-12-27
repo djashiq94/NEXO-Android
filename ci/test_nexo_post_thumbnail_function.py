@@ -46,12 +46,15 @@ def main() -> None:
         "magick-wasm@0.0.47",
         "image.resize(480, 480)",
         "uploadedPath",
+        ".info(attachment.storage_path)",
+        "sourceInfo.size",
     ]:
         assert token.lower() in function.lower(), f"missing trusted processor contract: {token}"
 
     assert "sharp" not in function.lower(), "native image processing dependency is not supported in Supabase Edge Functions"
     assert "MAX_THUMBNAIL_SOURCE_BYTES = 5 * 1024 * 1024" in rules
     assert "MAX_THUMBNAIL_OUTPUT_BYTES = 5 * 1024 * 1024" in rules
+    assert "MAX_SOURCE_PIXELS = 8_000_000" in rules
     assert "buildPostThumbnailPath" in rules
     assert "drop policy" not in sql and "create policy" not in sql
     for token in [
