@@ -52,6 +52,14 @@ object MarketplaceRepository {
             .take(limit)
     }
 
+    suspend fun loadListingImageRecords(listingId: String): List<NexoMarketplaceListingImage> {
+        requireUserId()
+        return NexoSupabase.client.from("marketplace_listing_images")
+            .select { filter { eq("listing_id", listingId) } }
+            .decodeList<NexoMarketplaceListingImage>()
+            .sortedBy { it.sortOrder }
+    }
+
     suspend fun loadListingImages(listingId: String): List<String> {
         requireUserId()
         val paths = NexoSupabase.client.from("marketplace_listing_images")
