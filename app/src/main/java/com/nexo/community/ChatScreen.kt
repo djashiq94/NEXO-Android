@@ -967,6 +967,8 @@ fun ChatScreen(
     var isSubmittingReport by remember(conversationId) { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val screenWidthPx = with(density) { LocalConfiguration.current.screenWidthDp.dp.roundToPx() }
 
 
     val context = LocalContext.current
@@ -3176,14 +3178,10 @@ fun ChatScreen(
                                         .onGloballyPositioned { coordinates ->
                                             if (selectedReactionMessage?.id == message.id) {
                                                 val position = coordinates.positionInWindow()
-                                                val density = LocalDensity.current
                                                 val estimatedPickerWidth = with(density) { 336.dp.roundToPx() }
-                                                val screenWidth = with(density) {
-                                                    LocalConfiguration.current.screenWidthDp.dp.roundToPx()
-                                                }
                                                 val centerX = position.x.toInt() + coordinates.size.width / 2
                                                 val x = (centerX - estimatedPickerWidth / 2)
-                                                    .coerceIn(8, (screenWidth - estimatedPickerWidth - 8).coerceAtLeast(8))
+                                                    .coerceIn(8, (screenWidthPx - estimatedPickerWidth - 8).coerceAtLeast(8))
                                                 selectedReactionAnchor = IntOffset(
                                                     x = x,
                                                     y = position.y.toInt() + coordinates.size.height + with(density) { 8.dp.roundToPx() }
