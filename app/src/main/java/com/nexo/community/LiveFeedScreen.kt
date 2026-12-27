@@ -1667,7 +1667,7 @@ fun LivePostCard(
                         onDismiss = { reactionMenu = false },
                         onSelect = onReact
                     )
-                }                }
+                }
                 NexoTextButton(
                     onClick = { commentDialog = true },
                     modifier = Modifier.weight(1f),
