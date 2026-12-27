@@ -353,7 +353,7 @@ fun MarketplaceScreen(onOpenMemberProfile: (String) -> Unit = {}, onContactSelle
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     NexoOutlinedTextField(title, { title = it.take(120) }, label = { Text("Title") }, singleLine = true)
                     NexoOutlinedTextField(description, { description = it.take(5000) }, label = { Text("Description") }, minLines = 3)
-                    NexoOutlinedTextField(price, { price = it.filter { ch -> ch.isDigit() || ch == "." }.take(12) }, label = { Text("Price in BDT") }, singleLine = true)
+                    NexoOutlinedTextField(price, { price = it.filter { ch -> ch.isDigit() || ch == '.' }.take(12) }, label = { Text("Price in BDT") }, singleLine = true)
                     NexoOutlinedTextField(location, { location = it.take(160) }, label = { Text("Location") }, singleLine = true)
                     NexoOutlinedTextField(category, { category = it.take(40) }, label = { Text("Category") }, singleLine = true)
                     NexoTextButton(onClick = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
