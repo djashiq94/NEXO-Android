@@ -146,3 +146,11 @@ On 5 December 2026, the connected project and repository each reported 110 migra
 - Added `nexo_posts_get_attachment_thumbnails(uuid)`, a SECURITY DEFINER read RPC with an empty search path. It returns only populated thumbnail metadata for attachments whose parent post currently passes `nexo_posts_can_view_post`; EXECUTE is granted only to authenticated users.
 - Added CI source guards for the metadata constraints, RPC visibility predicate and ACL. A transaction-local Supabase SQL preflight created the columns/index/function and checked the ACL, then rolled back.
 - **Not deployed / no thumbnail objects generated.** The next implementation milestone is a trusted thumbnail generation/upload path plus client consumption using signed URLs. Existing private media access remains unchanged. The SQL preflight does not prove Storage object authorization or two-account PostgREST behavior.
+
+
+### 27 December 2026 — Android post-thumbnail consumption (source checkpoint)
+- Extended `NexoPostAttachment` with transient thumbnail URL/type/dimension fields and added a typed DTO for the visibility-gated `nexo_posts_get_attachment_thumbnails` RPC.
+- `PostsRepository.loadPostAttachments` now loads and signs original media first, then requests thumbnail metadata, and signs only validated derivative rows returned by that authorized RPC. Thumbnail RPC/signing failures preserve the original signed media path; coroutine cancellation is still propagated.
+- Added JVM tests for valid metadata mapping, missing metadata, wrong bucket, missing signed URL, mismatched attachment IDs, oversized derivatives and invalid dimensions.
+- The RPC/migration is still draft-only and unapplied. Until deployed, its lookup fails closed to original media. This is client consumption/source work only; no thumbnail generation, Storage object creation, or runtime acceptance is claimed.
+- Repository inspection found no existing image-processing runtime or dependency in Supabase Edge Functions. Do not describe Android-generated files as trusted server-generated derivatives. The server-side generation mechanism remains the next design/implementation gate.
