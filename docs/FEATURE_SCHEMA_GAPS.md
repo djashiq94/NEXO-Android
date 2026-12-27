@@ -139,3 +139,10 @@ On 5 December 2026, the connected project and repository each reported 110 migra
 - Added channel pagination through the RPC's existing `p_limit`/`p_offset` parameters, stable conversation-ID de-duplication, follow through `nexo_channels_join`, and open through the existing channel conversation UI. No backend change or new privilege was required.
 - Posts, groups, Pages, Reels, Events, listings and hashtags remain outside unified Discover search: no matching viewer-authorized cross-entity search RPC was found in the tracked source audit. Do not substitute direct client table queries or loosen RLS. Revisit each only after migration reconciliation and an explicit per-content authorization contract.
 - Current batch is source/test only. Gradle, JVM, Compose and two-account channel visibility tests remain pending in the owner's Codespaces/device environment.
+
+
+### 27 December 2026 — Persistent post-thumbnail metadata foundation (draft)
+- Extended the draft-only `post_attachments` contract with nullable thumbnail bucket/path/MIME/size/dimensions. The consistency constraint requires the private `nexo-post-media` bucket, an author/post-scoped `thumb_*` path, image MIME allowlisting, a 5 MiB maximum and bounded dimensions. A partial unique index prevents duplicate thumbnail object paths.
+- Added `nexo_posts_get_attachment_thumbnails(uuid)`, a SECURITY DEFINER read RPC with an empty search path. It returns only populated thumbnail metadata for attachments whose parent post currently passes `nexo_posts_can_view_post`; EXECUTE is granted only to authenticated users.
+- Added CI source guards for the metadata constraints, RPC visibility predicate and ACL. A transaction-local Supabase SQL preflight created the columns/index/function and checked the ACL, then rolled back.
+- **Not deployed / no thumbnail objects generated.** The next implementation milestone is a trusted thumbnail generation/upload path plus client consumption using signed URLs. Existing private media access remains unchanged. The SQL preflight does not prove Storage object authorization or two-account PostgREST behavior.
