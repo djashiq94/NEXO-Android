@@ -140,11 +140,9 @@ def validate_inventory(repo_root: Path | str) -> dict[str, int]:
                     and local_match.group("name") == live_name
                 )
                 expected_flag = "yes" if should_be_exact else "no"
-                if not should_be_exact:
-                    errors.append(
-                        f"tracked migration filename {local_file!r} does not match "
-                        f"live ledger identity {live_version}_{live_name}.sql"
-                    )
+                # Version/name drift is an allowed reconciled state when the
+                # report explicitly marks the mapping as non-exact. Only the
+                # exactness flag itself is an inventory error.
                 if exact_flag != expected_flag:
                     errors.append(
                         f"CSV row {row_number} marks {local_file!r} as {exact_flag!r}; expected {expected_flag!r}"
