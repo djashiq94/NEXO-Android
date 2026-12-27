@@ -305,6 +305,11 @@ object ProfileRepository {
                 }
             }
 
+        val savedProfile = loadCurrentProfile()
+        check(savedProfile.profilePhotoUrl == path) {
+            "The profile photo uploaded, but its profile link was not saved. Please retry."
+        }
+
         return path
     }
 
@@ -343,6 +348,11 @@ object ProfileRepository {
                     eq("id", userId)
                 }
             }
+
+        val savedProfile = loadCurrentProfile()
+        check(savedProfile.coverPhotoUrl == path) {
+            "The cover photo uploaded, but its profile link was not saved. Please retry."
+        }
 
         return path
     }
