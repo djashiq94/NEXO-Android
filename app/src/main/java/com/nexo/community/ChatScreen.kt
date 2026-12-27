@@ -43,6 +43,7 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.*
@@ -4014,10 +4015,17 @@ fun ChatScreen(
             Spacer(Modifier.width(8.dp))
 
             NexoIconActionButton(
-                image = Icons.AutoMirrored.Filled.Send,
-                contentDescription = "Send message",
-                onClick = { sendDraftMessage() },
-                enabled = messageDraft.isNotBlank() && !isSending && !isUploadingAttachment,
+                image = if (messageDraft.isBlank()) Icons.Default.ThumbUp else Icons.AutoMirrored.Filled.Send,
+                contentDescription = if (messageDraft.isBlank()) "Send quick like" else "Send message",
+                onClick = {
+                    if (messageDraft.isBlank()) {
+                        messageDraft = "👍"
+                        sendDraftMessage()
+                    } else {
+                        sendDraftMessage()
+                    }
+                },
+                enabled = !isSending && !isUploadingAttachment && !isRecordingVoice && voiceRecordingFile == null,
                 loading = isSending,
                 loadingDescription = "Sending message",
                 tint = MaterialTheme.colorScheme.primary
