@@ -4,7 +4,7 @@
 
 ## Current Snapshot
 - **Last updated:** 2026-12-27
-- **Active branch / commit:** `main` @ `b85495d`
+- **Active branch / commit:** `main` @ `356a7d3`
 - **Current phase:** Phase 1 (P0 Stability & Security)
 
 ## Architecture Boundaries (Do Not Violate)
@@ -44,8 +44,11 @@
   - Two-physical-device background delivery remains open.
 
 ## Known Blockers / Bugs
-- `[P0]` **Destination SECURITY DEFINER hardening not yet applied** — new migration `20261227100000_nexo_security_definer_policy_helper_hardening.sql` passes an isolated PostgreSQL fixture, but has not yet been applied through the normal destination migration mechanism.
-- `[P0]` **Destination migration provenance mismatch** — live ledger contains `20261227094157_nexo_auth_registration_trigger_login_fix`; tracked source is `20261227094200_nexo_auth_registration_trigger_login_fix.sql`. Do not rename/edit/delete the applied history until byte-level provenance is resolved.
+- `[P0]` **Physical call/push acceptance** — background incoming-call, token issuance, provider join and failure-recovery behavior still require two physical Android devices.
+- `[P1]` **Live security integration suite** — current GitHub Actions run skips the live Supabase mutation/integration suite because dedicated test credentials are not configured.
+- `[P1]` **Cloudflare Worker source boundary** — no separate Cloudflare Worker source is present in the repository; the current server boundary is Supabase Edge Function → Cloudflare RealtimeKit REST API. Do not invent a Worker implementation without an explicit architecture change.
+- `[P1]` **Full destination clean-room replay** — repository/source migration history is not yet proven replayable from an empty Supabase project.
+- `[P1]` **Full `security_invariants.sql` destination suite** — the complete suite now reaches the destination but fails at the pre-existing Realtime presence policy assertion (`Realtime presence authorization policies are missing`); the new hardening-specific assertions pass separately.
 - `[P0]` **Physical call/push acceptance** — background incoming-call, token issuance, provider join and failure-recovery behavior still require two physical Android devices.
 - `[P1]` **Live security integration suite** — current GitHub Actions run skips the live Supabase mutation/integration suite because dedicated test credentials are not configured.
 - `[P1]` **Cloudflare Worker source boundary** — no separate Cloudflare Worker source is present in the repository; the current server boundary is Supabase Edge Function → Cloudflare RealtimeKit REST API. Do not invent a Worker implementation without an explicit architecture change.
@@ -63,10 +66,10 @@
 
 ### Task 2 — SECURITY DEFINER Hardening
 - Added `supabase/migrations/20261227100000_nexo_security_definer_policy_helper_hardening.sql`.
-- The migration moves shared MFA helpers behind `private`, copies policy-only SECURITY DEFINER helpers into the private schema, repoints policies, locks `search_path`, revokes client EXECUTE from public helper RPCs, and hardens registration/realtime trigger helpers.
-- Updated `supabase/tests/security_invariants.sql` with policy-helper/private-schema/least-privilege assertions.
-- Executed a transaction-scoped fixture against `NEXO-Isolated-DB-Validation`; the hardening migration and assertions completed successfully and were rolled back.
-- A read-only production/destination security-invariant probe currently fails at the expected pre-hardening condition: `private.nexo_mfa_pre_request()` is not present in the destination yet.
+- Applied it to the destination through the normal Supabase migration mechanism; the destination ledger now records `20261227100841 / nexo_security_definer_policy_helper_hardening`.
+- Post-apply targeted destination assertions passed: private MFA helpers exist, public MFA helpers are absent, 24 policy-only helpers exist in `private`, all 24 have locked `search_path`, registration/realtime/profile-lock client EXECUTE is removed.
+- The full `supabase/tests/security_invariants.sql` was executed against the destination and **failed at an unrelated pre-existing Realtime presence-policy assertion** (`Realtime presence authorization policies are missing`). This is not counted as a hardening pass; the targeted hardening assertions are the evidence for this migration.
+- The isolated PostgreSQL hardening fixture remains passed and rolled back.
 
 ### Task 3 — Call & Push Boundary
 - Patched `supabase/functions/nexo-call-session/index.ts` to deactivate the Cloudflare meeting when call-session or participant persistence fails after provider meeting creation.
@@ -81,6 +84,9 @@
 - GitHub Actions run `#2287` (run `52091619297`) passed the migration, security-structure, Edge Function, push-payload, registration-IP and destructive-test safety gates listed in the Verification Gate below.
 - The same run skipped live Supabase security integration and live two-account tests because dedicated test credentials were not configured.
 - Isolated PostgreSQL hardening fixture: **PASS**; transaction rolled back.
+- Destination migration ledger now includes `20261227100841 / nexo_security_definer_policy_helper_hardening`.
+- Destination targeted hardening SQL assertions: **PASS**; transaction rolled back.
+- Full `supabase/tests/security_invariants.sql` destination run: **FAIL** at `Realtime presence authorization policies are missing`; this is recorded honestly and is not attributed to the new hardening migration.
 - Destination Edge Functions: `nexo-call-session` version 2 and `nexo-push-worker` version 2, both `verify_jwt=true`.
 - Current Android validation run `52091957705` is **IN PROGRESS** and is not counted as completion evidence.
 
