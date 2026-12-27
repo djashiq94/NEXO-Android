@@ -158,7 +158,7 @@ On 5 December 2026, the connected project and repository each reported 110 migra
 
 ### 27 December 2026 — Trusted post-thumbnail processor (draft, not deployed)
 - Added `supabase/functions/nexo-post-thumbnail/index.ts` using the Supabase-documented WebAssembly `@imagemagick/magick-wasm` runtime (pinned to 0.0.47). The endpoint requires a valid JWT, verifies the current user and active session, requires an active account, and loads only an image attachment owned by that user and its active post.
-- Processing is deliberately bounded to source files at or below 5 MiB, dimensions no larger than 8192 per edge and 16 million source pixels; generated JPEG output is capped at 480 px per edge and 5 MiB. Larger source files are skipped with a non-error response so original media remains usable.
+- Processing is deliberately bounded to source files at or below 5 MiB, dimensions no larger than 8192 per edge and 8 million source pixels; generated JPEG output is capped at 480 px per edge and 5 MiB. Larger source files are skipped with a non-error response so original media remains usable.
 - Added service-role-only `nexo_posts_register_attachment_thumbnail` in draft migration `20261227114000`. It derives author/post identity from the attachment row, accepts only active posts and registered JPEG derivatives, verifies the private Storage object exists, and denies PUBLIC/anon/authenticated EXECUTE.
 - Updated the deleted-post cleanup worker to remove derivative objects before deleting attachment metadata, and added Python/Deno CI guards for the registration ACL, processing limits, fixed author/post path, cleanup linkage and helper bounds.
 - A transaction-local SQL preflight applied all three draft thumbnail migrations in one transaction and rolled back. The observed ACL was service_role EXECUTE=true, authenticated=false, anon=false, PUBLIC=false; the six metadata columns and read RPC existed inside the transaction. This is not an isolated replay, Edge Function runtime test, or production deployment.
@@ -181,7 +181,7 @@ On 5 December 2026, the connected project and repository each reported 110 migra
 ### 27 December 2026 — Thumbnail processing memory hardening
 - Reduced the maximum decoded source budget from 16 to 8 megapixels while retaining the 8192-pixel per-edge ceiling and 5 MiB compressed-source cap.
 - The Edge Function now calls Supabase Storage `info(path)` before downloading the original, checks the authoritative object size against both the 5 MiB processing cap and registered attachment size, then verifies the downloaded Blob size matches. Existing-thumbnail detection also uses `info` rather than downloading the derivative.
-- This prevents a client-supplied attachment size from causing an oversized object download before the processing cap is enforced. The WASM runtime still requires an Edge Runtime test; no deployment is claimed.
+- This prevents a client-supplied attachment size from causing an oversized object download before the processing cap is enforced. A CI ImageMagick WASM runtime smoke test is now required before deployment; no deployment is claimed.
 
 
 ### 27 December 2026 — Compose build blocker found and fixed
