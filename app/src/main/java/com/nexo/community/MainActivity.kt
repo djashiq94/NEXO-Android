@@ -1242,7 +1242,9 @@ private fun NexoApp(
                                                     NexoTab.Friends -> Icons.Default.People
                                                     NexoTab.Messages -> Icons.Default.Chat
                                                     NexoTab.Groups -> Icons.Default.Groups
-                                                     NexoTab.Channels -> Icons.Default.Groups
+                                                    NexoTab.Channels -> Icons.Default.Groups
+                                                    NexoTab.Marketplace -> Icons.Default.Store
+                                                    NexoTab.Marketplace -> Icons.Default.Store
                                                     NexoTab.Notifications -> Icons.Default.Notifications
                                                     NexoTab.Profile -> Icons.Default.Person
                                                     NexoTab.Settings -> Icons.Default.Settings
@@ -1452,7 +1454,7 @@ private fun NexoApp(
                                     MarketplaceScreen(
                                         onOpenMemberProfile = { selectedMemberUserId = it },
                                         onContactSeller = { sellerId, sellerName ->
-                                            lifecycleScope.launch {
+                                            coroutineScope.launch {
                                                 try {
                                                     val result = MessagingRepository.startDirectConversation(recipientId = sellerId)
                                                     if (result.success && !result.data.isNullOrBlank()) {
