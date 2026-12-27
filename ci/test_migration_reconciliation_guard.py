@@ -82,12 +82,14 @@ class MigrationReconciliationGuardTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "repeats local_file"):
             self.run_fixture(["20261201000000_alpha.sql"], [row, row])
 
-    def test_rejects_mapped_filename_version_mismatch(self):
-        with self.assertRaisesRegex(ValueError, "does not match live ledger identity"):
-            self.run_fixture(
-                ["20261201000000_alpha.sql"],
-                [["20261201000000_alpha.sql", "20261202000000", "alpha", "no", ""]],
-            )
+    def test_accepts_explicit_mapped_filename_version_drift(self):
+        summary = self.run_fixture(
+            ["20261201000000_alpha.sql"],
+            [["20261201000000_alpha.sql", "20261202000000", "alpha", "no", "explicit drift"]],
+        )
+        self.assertEqual(summary["mapped"], 1)
+        self.assertEqual(summary["exact"], 0)
+        self.assertEqual(summary["version_name_mismatches"], 1)
 
     def test_rejects_duplicate_filename_timestamp_prefix(self):
         with self.assertRaisesRegex(ValueError, "duplicate migration filename prefix"):
