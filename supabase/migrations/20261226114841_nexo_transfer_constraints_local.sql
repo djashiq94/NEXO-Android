@@ -1,0 +1,3 @@
+-- NEXO migration-history synchronization placeholder.
+-- Production already contains this migration and its resulting schema/data.
+-- Intentionally no-op: no production data or secrets are copied into source control.
