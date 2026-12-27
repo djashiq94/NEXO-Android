@@ -11,9 +11,9 @@ class NexoNavigationDestinationsTest {
         assertEquals(
             listOf(
                 NexoTab.Home,
-                NexoTab.Friends,
                 NexoTab.Videos,
                 NexoTab.Groups,
+                NexoTab.Messages,
                 NexoTab.Profile
             ),
             NexoPhonePrimaryDestinations
@@ -26,8 +26,9 @@ class NexoNavigationDestinationsTest {
         assertEquals(
             listOf(
                 NexoTab.Discover,
+                NexoTab.Friends,
                 NexoTab.Channels,
-                NexoTab.Messages,
+                NexoTab.Marketplace,
                 NexoTab.Notifications,
                 NexoTab.Settings
             ),
@@ -36,7 +37,9 @@ class NexoNavigationDestinationsTest {
         assertEquals(
             listOf(
                 NexoTab.Discover,
+                NexoTab.Friends,
                 NexoTab.Channels,
+                NexoTab.Marketplace,
                 NexoTab.Profile,
                 NexoTab.Messages,
                 NexoTab.Notifications,
