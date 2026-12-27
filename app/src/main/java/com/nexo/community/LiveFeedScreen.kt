@@ -7,6 +7,13 @@ import java.time.Instant
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -1653,18 +1661,71 @@ fun LivePostCard(
                             Text(post.reactionCount.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    DropdownMenu(
-                        expanded = reactionMenu,
-                        onDismissRequest = { reactionMenu = false }
-                    ) {
-                        reactionOptions.forEach { (reaction, label) ->
-                            DropdownMenuItem(
-                                text = { Text(label) },
-                                onClick = {
-                                    reactionMenu = false
-                                    onReact(reaction)
-                                }
+                    AnimatedVisibility(
+                        visible = reactionMenu,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .offset(y = (-58).dp),
+                        enter = fadeIn() + scaleIn(
+                            initialScale = 0.55f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMedium
                             )
+                        ),
+                        exit = fadeOut() + scaleOut(targetScale = 0.65f)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(32.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            shadowElevation = 12.dp,
+                            tonalElevation = 3.dp,
+                            border = BorderStroke(
+                                1.dp,
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                reactionOptions.forEachIndexed { index, (reaction, label) ->
+                                    val emoji = label.substringBefore(' ')
+                                    val itemScale by androidx.compose.animation.core.animateFloatAsState(
+                                        targetValue = if (reactionMenu) 1f else 0.5f,
+                                        animationSpec = spring(
+                                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                                            stiffness = Spring.StiffnessLow
+                                        ),
+                                        label = "reaction-$reaction-scale"
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(39.dp)
+                                            .scale(itemScale)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (post.viewerReaction == reaction) {
+                                                    MaterialTheme.colorScheme.primaryContainer
+                                                } else {
+                                                    Color.Transparent
+                                                }
+                                            )
+                                            .clickable {
+                                                reactionMenu = false
+                                                onReact(reaction)
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = emoji,
+                                            style = MaterialTheme.typography.headlineSmall
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
