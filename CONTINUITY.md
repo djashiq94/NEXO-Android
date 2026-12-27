@@ -4,7 +4,7 @@
 
 ## Current Snapshot
 - **Last updated:** 2026-12-27
-- **Active branch / commit:** `main` @ `434a721`
+- **Active branch / commit:** `main` @ `17e76ff`
 - **Current phase:** Phase 1 (P0 Stability & Security)
 
 ## Architecture Boundaries (Do Not Violate)
@@ -25,8 +25,10 @@
 
 ## Automated / Deployment Evidence
 - [ ] Auth / Login / Session restore
-  - The registration-trigger login regression is fixed in a new migration source.
-  - The destination live ledger contains the fix under version `20261227094157`; the tracked source is currently `20261227094200`, so byte-level provenance remains unresolved.
+  - The registration-trigger login regression is fixed in tracked source `20261227094200_nexo_auth_registration_trigger_login_fix.sql`.
+  - Destination ledger identity is `20261227094157 / nexo_auth_registration_trigger_login_fix`.
+  - Byte-level comparison is **not equal**: live ledger statement length/MD5 differs from the tracked file (`2579` bytes / `a095567014d9b0098bf885f84bcda63e` vs tracked source `3311` bytes / `f78415ad7190914324fbdec40027268e`).
+  - Provenance mapping is resolved as the same logical change: the live migration was deployed seven seconds after Git commit `8e47074143f1bff747d17226a0875ad19271649c`, which introduced the tracked SQL. No applied migration or ledger row was edited/deleted.
   - Full physical-device login/session acceptance remains open.
 - [ ] Feed (create, paginate, react, comment)
   - Repository implementation exists.
@@ -57,7 +59,7 @@
 
 ### Task 1 — Migration Ledger Reconciliation
 - Read the repository migration/reconciliation artifacts and current destination ledger.
-- Current destination ledger: **64 rows**, latest `20261227094157 / nexo_auth_registration_trigger_login_fix`.
+- Current destination ledger now contains the forward hardening sequence through `20261227101157 / nexo_normalize_friend_request_accepted_push_route`.
 - Recorded the complete destination ledger snapshot in `docs/DESTINATION_MIGRATION_LEDGER.csv`.
 - Recorded reconciliation procedure and verification status in `docs/DESTINATION_MIGRATION_LEDGER_RECONCILIATION.md`.
 - Added the current tracked-only login-fix source and new hardening migration to `docs/MIGRATION_RECONCILIATION.csv`.
@@ -128,17 +130,18 @@
 - Stale FCM-token cleanup against Firebase.
 - Two-account Auth/session acceptance.
 - Full live Supabase security integration suite.
-- Destination application of the SECURITY DEFINER hardening migration through the normal migration path.
-- Final resolution of the destination migration provenance mismatch.
+- Two-physical-device call/push acceptance.
+- Full destination clean-room replay.
+- Live Supabase Auth/JWT/PostgREST/Storage/Realtime integration suite.
 
 ### Evidence rule
 
 A repository implementation, deployment record, or source inspection alone does **not** mark an end-user feature as working. Until runtime/device evidence is attached, those capabilities remain **CODE REVIEWED ONLY** or **NEEDS LIVE DEVICE**.
 
 ## Next 3 Concrete Tasks
-1. **`supabase/migrations/20261227100000_nexo_security_definer_policy_helper_hardening.sql` + destination migration deployment path** — apply the hardening migration through the normal Supabase migration mechanism without editing the existing ledger; **Done when:** destination ledger records the new migration identity, private MFA/policy helpers exist, public client EXECUTE is removed, and `supabase/tests/security_invariants.sql` passes against the destination.
-2. **`docs/DESTINATION_MIGRATION_LEDGER_RECONCILIATION.md` + live ledger/source provenance** — resolve the `20261227094157` vs `20261227094200` registration-trigger identity mismatch using byte-level comparison and deployment provenance; **Done when:** the repository records an authoritative mapping without editing/deleting the applied migration or inventing a ledger row.
-3. **`docs/CALL_PUSH_BOUNDARY_CHECK.md` + Android call/push stack** — execute the two-physical-device acceptance matrix; **Done when:** background incoming-call FCM, authorization/token issuance, RealtimeKit join, call termination, stale-token cleanup and provider-failure cleanup all pass on two real devices.
+1. **`docs/CALL_PUSH_BOUNDARY_CHECK.md` + Android call/push stack** — execute the two-physical-device acceptance matrix; **Done when:** background incoming-call FCM, authorization/token issuance, RealtimeKit join, call termination, stale-token cleanup and provider-failure cleanup all pass on two real devices. **Current status: BLOCKED — NEEDS LIVE DEVICE.**
+2. **Destination clean-room replay / migration baseline** — prove ordered replay on an empty compatible Supabase project without editing applied history. **Status: OPEN; blocked by missing authoritative pre-history DDL/provenance.**
+3. **Live Supabase integration suite** — run Auth/JWT/PostgREST/Storage/Realtime integration tests using dedicated disposable credentials on an approved non-production project. **Status: OPEN; dedicated test credentials are not configured.**
 
 ## Do Not Touch / Frozen Decisions
 - Auth provider: Supabase Auth only (do not add Firebase Auth).
@@ -149,3 +152,12 @@ A repository implementation, deployment record, or source inspection alone does 
 - Do not delete migration files or alter the live migration ledger to make histories appear aligned.
 - Do not claim runtime feature verification based solely on source-code presence.
 - Do not claim Messenger-level E2EE until the complete implementation and validation are finished.
+
+
+### 27 December 2026 — Continuation verification checkpoint
+
+- Re-read `CONTINUITY.md` and `README.md` before resuming.
+- Verified destination migration ledger now contains `20261227100000` hardening and the subsequent forward-only notification/push fixes through `20261227101157`.
+- Executed the complete tracked `supabase/tests/security_invariants.sql` directly against destination project `jkulhszqwgfuyqnqhnes`; **PASS** — SQL execution returned `[]` with no assertion exception. This is database-level evidence only, not Android/runtime acceptance.
+- Re-checked registration-trigger provenance: tracked source and live ledger statement are not byte-identical, but the live migration maps to Git commit `8e47074143f1bff747d17226a0875ad19271649c`, created at `09:41:50Z`, seven seconds before the destination ledger version `20261227094157`. The reconciliation is therefore documented as provenance mapping, not byte-for-byte identity.
+- The next unblocked work is now the two-physical-device call/push acceptance. This environment cannot operate two physical Android devices, so no runtime success is claimed. The task remains **NEEDS LIVE DEVICE**.
