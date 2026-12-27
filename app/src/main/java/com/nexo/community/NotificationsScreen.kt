@@ -159,21 +159,26 @@ fun NotificationsScreen(
         loadMoreError = null
         pageOffset = 0
         try {
-            val result = withTimeout(15_000L) {
-                loadNotificationsPage(
+            withTimeout(15_000L) {
+                val result = loadNotificationsPage(
                     selectedCategory,
                     pageSize,
                     0,
                     unreadOnly
                 )
-            }
-            if (result.success) {
-                notifications = result.data.orEmpty()
-                pageOffset = notifications.size
-                hasMore = notifications.size == pageSize
-                refreshUnreadCount()
-            } else {
-                errorMessage = result.error ?: "Notifications could not be loaded."
+                if (result.success) {
+                    notifications = result.data.orEmpty()
+                    pageOffset = notifications.size
+                    hasMore = notifications.size == pageSize
+                    try {
+                        withTimeout(5_000L) { refreshUnreadCount() }
+                    } catch (_: Exception) {
+                        // The feed is already usable; unread-count refresh must not
+                        // keep the entire notification screen in a loading state.
+                    }
+                } else {
+                    errorMessage = result.error ?: "Notifications could not be loaded."
+                }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
