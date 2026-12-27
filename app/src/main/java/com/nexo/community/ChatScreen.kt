@@ -844,6 +844,11 @@ fun ChatScreen(
         mutableStateOf(false)
     }
 
+    var showPinnedMessagesDialog by remember(conversationId) { mutableStateOf(false) }
+    var pinnedMessages by remember(conversationId) { mutableStateOf<List<NexoPinnedMessageRow>>(emptyList()) }
+    var isLoadingPinnedMessages by remember(conversationId) { mutableStateOf(false) }
+    var pinnedMessagesLoadError by remember(conversationId) { mutableStateOf<String?>(null) }
+
     var showMediaGallery by remember(conversationId) { mutableStateOf(false) }
     var galleryAttachments by remember(conversationId) { mutableStateOf<List<NexoMessageAttachmentRow>>(emptyList()) }
     var isLoadingMediaGallery by remember(conversationId) { mutableStateOf(false) }
@@ -2913,6 +2918,22 @@ fun ChatScreen(
                     onDismissRequest = { showConversationMenu = false }
                 ) {
                     DropdownMenuItem(
+                        text = { Text("Pinned messages") },
+                        onClick = {
+                            showConversationMenu = false
+                            showPinnedMessagesDialog = true
+                            isLoadingPinnedMessages = true
+                            pinnedMessagesLoadError = null
+                            scope.launch {
+                                val result = MessagingRepository.loadPinnedMessages(conversationId)
+                                if (result.success) pinnedMessages = result.data.orEmpty()
+                                else pinnedMessagesLoadError = safeError(result.error, "Pinned messages could not be loaded.")
+                                isLoadingPinnedMessages = false
+                            }
+                        }
+                    )
+
+                    DropdownMenuItem(
                         text = { Text("View media, files & links") },
                         onClick = {
                             showConversationMenu = false
@@ -4261,6 +4282,72 @@ fun ChatScreen(
                 }
             },
             confirmButton = { NexoTextButton(onClick = { showAlbumItemsDialog = false }) { Text("Close") } }
+        )
+    }
+
+    if (showPinnedMessagesDialog) {
+        NexoAlertDialog(
+            onDismissRequest = { showPinnedMessagesDialog = false },
+            title = { Text("Pinned messages") },
+            text = {
+                when {
+                    isLoadingPinnedMessages -> NexoLoadingState(
+                        message = "Loading pinned messages…",
+                        modifier = Modifier.height(100.dp)
+                    )
+                    pinnedMessagesLoadError != null -> NexoErrorState(
+                        message = pinnedMessagesLoadError ?: "Pinned messages could not be loaded.",
+                        onRetry = {
+                            scope.launch {
+                                isLoadingPinnedMessages = true
+                                val result = MessagingRepository.loadPinnedMessages(conversationId)
+                                if (result.success) {
+                                    pinnedMessages = result.data.orEmpty()
+                                    pinnedMessagesLoadError = null
+                                } else {
+                                    pinnedMessagesLoadError = safeError(result.error, "Pinned messages could not be loaded.")
+                                }
+                                isLoadingPinnedMessages = false
+                            }
+                        }
+                    )
+                    pinnedMessages.isEmpty() -> Text(
+                        "No pinned messages in this conversation.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    else -> LazyColumn(
+                        modifier = Modifier.heightIn(max = 360.dp),
+                        verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
+                    ) {
+                        items(pinnedMessages, key = { it.messageId }) { pinned ->
+                            ListItem(
+                                headlineContent = {
+                                    Text(
+                                        pinned.messageBody.ifBlank { "Attachment or system message" },
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                supportingContent = {
+                                    Text(pinned.messageCreatedAt)
+                                },
+                                modifier = Modifier.clickable {
+                                    val index = messages.indexOfFirst { it.id == pinned.messageId }
+                                    if (index >= 0) {
+                                        scope.launch { listState.animateScrollToItem(index) }
+                                    }
+                                    showPinnedMessagesDialog = false
+                                }
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                NexoTextButton(onClick = { showPinnedMessagesDialog = false }) {
+                    Text("Close")
+                }
+            }
         )
     }
 
