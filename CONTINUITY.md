@@ -231,3 +231,7 @@ A repository implementation, deployment record, or source inspection alone does 
 ### Live ledger recheck — thumbnail deployment gate
 - Read-only Supabase migration listing confirms the destination ledger still ends at `20261227101157 / nexo_normalize_friend_request_accepted_push_route`. None of the three thumbnail migrations (`20261227112000`, `20261227113000`, `20261227114000`) is applied.
 - All thumbnail SQL and Edge Function work remains source-only. The earlier SQL preflight was transaction-scoped and explicitly rolled back; it did not change the ledger or leave schema objects behind.
+
+
+### CI result — trusted thumbnail source guards
+- GitHub Actions run `52108685007` / `#2347` passed the new Python trusted-processor contract guard, all existing source guards, and the new Deno post-thumbnail processing-bounds tests. The run was later **CANCELLED during the registration client-IP trust test**, before integration safety, Android JVM, instrumentation, XML, APK build or publication. This is partial test evidence only.
