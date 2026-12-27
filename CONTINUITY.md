@@ -248,3 +248,8 @@ A repository implementation, deployment record, or source inspection alone does 
 - Reduced source decoded pixel budget to 8 MP (per-edge maximum 8192, compressed source maximum 5 MiB).
 - Before downloading an original, the Edge Function now uses Supabase Storage `info(path)` to inspect authoritative object size and rejects mismatches/oversize inputs. Existing thumbnail existence checks also use `info` instead of downloading the object.
 - Added source guards for the metadata-size preflight and 8 MP budget. Supabase JavaScript Storage docs confirm `info(path)` returns object size metadata. This change is source-only and still awaits `deno check` / Edge Runtime execution.
+
+
+### CI #2375 result and Compose scope correction
+- On commit `b500356779b96a33e505bd8652443a4b565e1f5d`, all migration/source guards passed; `deno check supabase/functions/nexo-post-thumbnail/index.ts` passed; Edge Function security, push payload, thumbnail bounds, registration IP trust and destructive-test safety suites passed; live Supabase security and two-account social/messaging integration steps passed.
+- Android JVM step failed before completing because Kotlin compilation found a DSL scope violation at `LiveFeedScreen.kt:1664`: `RowScope.AnimatedVisibility` was being resolved from a nested `Box` without an explicit receiver. Updated that call to `this@Row.AnimatedVisibility` in commit `be92f65a4b7ed66e101189ba14d42b6ef4c6bcca`. A new run is required to verify the compile fix and thumbnail JVM tests.
