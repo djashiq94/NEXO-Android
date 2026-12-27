@@ -27,7 +27,6 @@ import androidx.compose.material.icons.filled.ArrowForward
 import coil.compose.AsyncImage
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sell
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -240,7 +239,7 @@ fun MarketplaceScreen(onOpenMemberProfile: (String) -> Unit = {}, onContactSelle
 
     selectedListing?.let { listing ->
         val sellerName = sellerProfiles[listing.sellerUserId]?.let { profile -> listOfNotNull(profile.firstName, profile.lastName).joinToString(" ").ifBlank { profile.username ?: "NEXO member" } } ?: "NEXO member"
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = { selectedListing = null },
             title = { Text(listing.title) },
             text = {
