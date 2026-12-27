@@ -25,10 +25,10 @@ Deno.test("allows only supported post image MIME types", () => {
 
 Deno.test("enforces source byte, dimension and pixel budgets", () => {
   if (!isSafeSourceImage(1, 1, 1)) throw new Error("minimum source rejected");
-  if (!isSafeSourceImage(MAX_THUMBNAIL_SOURCE_BYTES, 4000, 4000)) throw new Error("valid source rejected");
+  if (!isSafeSourceImage(MAX_THUMBNAIL_SOURCE_BYTES, 2800, 2800)) throw new Error("valid source rejected");
   if (isSafeSourceImage(MAX_THUMBNAIL_SOURCE_BYTES + 1, 100, 100)) throw new Error("oversized source accepted");
   if (isSafeSourceImage(100, 8193, 1)) throw new Error("oversized width accepted");
-  if (isSafeSourceImage(100, 4096, 4096)) throw new Error("pixel budget exceeded");
+  if (isSafeSourceImage(100, 3000, 3000)) throw new Error("pixel budget exceeded");
   if (isSafeSourceImage(100, 0, 10)) throw new Error("zero dimension accepted");
 });
 
