@@ -100,7 +100,7 @@ Deno.serve(async (request: Request) => {
     if (postIds.length) {
       const { data: postAttachments, error: postAttachmentError } = await supabase
         .from("post_attachments")
-        .select("id,storage_bucket,storage_path")
+        .select("id,post_id,storage_bucket,storage_path,thumbnail_storage_bucket,thumbnail_storage_path")
         .in("post_id", postIds);
       if (postAttachmentError) throw postAttachmentError;
 
@@ -112,6 +112,17 @@ Deno.serve(async (request: Request) => {
         }
         attachmentIds.push(item.id);
         postMediaPaths.push(item.storage_path);
+
+        if (item.thumbnail_storage_path) {
+          const expectedPrefix = item.storage_path.split("/").slice(0, 2).join("/") + "/thumb_";
+          if (item.thumbnail_storage_bucket !== "nexo-post-media" ||
+              !item.thumbnail_storage_path.startsWith(expectedPrefix)) {
+            throw new Error("Unexpected post thumbnail storage location");
+          }
+          postMediaPaths.push(item.thumbnail_storage_path);
+        } else if (item.thumbnail_storage_bucket) {
+          throw new Error("Incomplete post thumbnail storage metadata");
+        }
       }
 
       for (let offset = 0; offset < postMediaPaths.length; offset += 100) {
