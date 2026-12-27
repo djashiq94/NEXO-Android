@@ -118,7 +118,22 @@ fun NotificationsScreen(
     }
 ) {
     val scope = rememberCoroutineScope()
-    val userId = currentUserId ?: MessagingRepository.currentUserId()
+    var resolvedUserId by remember(currentUserId) { mutableStateOf(currentUserId) }
+    LaunchedEffect(currentUserId) {
+        if (!currentUserId.isNullOrBlank()) {
+            resolvedUserId = currentUserId
+            return@LaunchedEffect
+        }
+        repeat(20) {
+            val id = MessagingRepository.currentUserId()
+            if (!id.isNullOrBlank()) {
+                resolvedUserId = id
+                return@LaunchedEffect
+            }
+            delay(250)
+        }
+    }
+    val userId = resolvedUserId
     val listState = rememberLazyListState()
 
     var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
