@@ -13,7 +13,17 @@
 - **Firebase (FCM HTTP v1):** Lightweight wake-up pushes & incoming-call alerts only. Key device tokens to Supabase `user_id`.
 - **GitHub:** Every schema change ships as a SQL migration with RLS enabled.
 
-## What Is Working (Verified)
+## Feature Verification Status
+
+> **Important:** The following statuses are intentionally conservative. Code presence/deployment is not treated as end-user runtime verification.
+
+- **Auth / Login / Session restore — CODE REVIEWED ONLY / NEEDS LIVE DEVICE**
+- **Feed (create, paginate, react, comment) — CODE REVIEWED ONLY / NEEDS LIVE DEVICE**
+- **Chat (1:1, group, attachments, read receipts) — CODE REVIEWED ONLY / NEEDS LIVE DEVICE**
+- **Calling (1:1 voice/video) — CODE REVIEWED ONLY / NEEDS LIVE DEVICE**
+- **Push notifications — CODE REVIEWED + AUTOMATED CONTRACT TESTED / NEEDS LIVE DEVICE**
+
+## Automated / Deployment Evidence
 - [ ] Auth / Login / Session restore
   - The registration-trigger login regression is fixed in a new migration source.
   - The destination live ledger contains the fix under version `20261227094157`; the tracked source is currently `20261227094200`, so byte-level provenance remains unresolved.
@@ -67,22 +77,57 @@
 - Added `docs/CALL_PUSH_BOUNDARY_CHECK.md` with exact architecture boundary and two-device acceptance checklist.
 
 ## Verification Evidence
-- GitHub Actions run `#2287` (run `52091619297`) reached and passed:
-  - migration filename guard
-  - migration reconciliation inventory guard
-  - normalized migration SQL token comparison
-  - database security-invariant SQL structure guard
-  - friend/group push migration source contract
-  - Edge Function security gate tests
-  - push payload privacy/delivery contract tests
-  - registration client-IP trust tests
-  - destructive integration-test target safety guard
-- The same run skipped the live Supabase security integration and live two-account tests because dedicated test credentials are not configured.
-- Android JVM/build stages were still running at the last checkpoint.
-- Isolated PostgreSQL hardening fixture: **passed**; transaction rolled back.
-- Destination Edge Functions:
-  - `nexo-call-session`: version 2, `verify_jwt=true`
-  - `nexo-push-worker`: version 2, `verify_jwt=true`
+
+- GitHub Actions run `#2287` (run `52091619297`) passed the migration, security-structure, Edge Function, push-payload, registration-IP and destructive-test safety gates listed in the Verification Gate below.
+- The same run skipped live Supabase security integration and live two-account tests because dedicated test credentials were not configured.
+- Isolated PostgreSQL hardening fixture: **PASS**; transaction rolled back.
+- Destination Edge Functions: `nexo-call-session` version 2 and `nexo-push-worker` version 2, both `verify_jwt=true`.
+- Current Android validation run `52091957705` is **IN PROGRESS** and is not counted as completion evidence.
+
+## Verification Gate — 2026-12-27
+
+### Status
+
+- [x] **No unverified claims:** feature sections below distinguish **CODE REVIEWED ONLY / NEEDS LIVE DEVICE** from verified automated checks. No end-user feature is marked runtime-verified without evidence.
+- [x] **Source-only changes marked honestly:** Auth, Feed, Chat, Calling and Push remain runtime-unverified where physical/device acceptance is required.
+- [x] **Database / RLS safety:** the SECURITY DEFINER change is a new forward-only migration: `supabase/migrations/20261227100000_nexo_security_definer_policy_helper_hardening.sql`. No applied migration was edited or deleted. The hardening migration and security assertions passed in the isolated PostgreSQL fixture and were rolled back.
+- [x] **Secrets & boundaries:** repository search found server-only secret *references* only in server/Edge Function code via environment variables; no literal Supabase service-role key, Cloudflare API token, or Firebase service-account private-key value was found in the searched source. FCM source uses the explicit data-only allowlist. This is source/repository evidence, not proof of Git history or deployed-secret configuration.
+
+### Evidence Attached
+
+- **CI / test run:** [GitHub Actions run #2287 / 52091619297](https://github.com/djashiq94/NEXO-Android/actions/runs/52091619297)
+  - migration filename guard — **PASS**
+  - migration reconciliation inventory guard — **PASS**
+  - normalized migration SQL token comparison — **PASS**
+  - database security-invariant SQL structure guard — **PASS**
+  - friend/group push migration source contract — **PASS**
+  - Edge Function security gates — **PASS (6/6)**
+  - push payload privacy/delivery contract — **PASS (5/5)**
+  - registration client-IP trust — **PASS (7/7)**
+  - destructive integration-target safety — **PASS (7/7)**
+  - live Supabase security integration — **SKIPPED: dedicated test credentials not configured**
+  - live two-account social/messaging — **SKIPPED: dedicated test credentials not configured**
+
+- **Isolated PostgreSQL fixture:** hardening migration + assertions — **PASS**, transaction rolled back.
+
+- **Deployed Edge Functions:** destination `nexo-call-session` version 2 and `nexo-push-worker` version 2, both with `verify_jwt=true`.
+
+- **Current Android validation run:** [GitHub Actions run 52091957705](https://github.com/djashiq94/NEXO-Android/actions/runs/52091957705) — **IN PROGRESS** at this checkpoint. It is not treated as evidence of completion.
+
+### Still Pending Live / Runtime Verification
+
+- Two physical Android devices for background incoming-call FCM.
+- Real call authorization/token issuance and RealtimeKit audio/video join.
+- Real call termination/reconnect and provider-failure cleanup.
+- Stale FCM-token cleanup against Firebase.
+- Two-account Auth/session acceptance.
+- Full live Supabase security integration suite.
+- Destination application of the SECURITY DEFINER hardening migration through the normal migration path.
+- Final resolution of the destination migration provenance mismatch.
+
+### Evidence rule
+
+A repository implementation, deployment record, or source inspection alone does **not** mark an end-user feature as working. Until runtime/device evidence is attached, those capabilities remain **CODE REVIEWED ONLY** or **NEEDS LIVE DEVICE**.
 
 ## Next 3 Concrete Tasks
 1. **`supabase/migrations/20261227100000_nexo_security_definer_policy_helper_hardening.sql` + destination migration deployment path** — apply the hardening migration through the normal Supabase migration mechanism without editing the existing ledger; **Done when:** destination ledger records the new migration identity, private MFA/policy helpers exist, public client EXECUTE is removed, and `supabase/tests/security_invariants.sql` passes against the destination.
