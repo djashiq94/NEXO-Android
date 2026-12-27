@@ -91,7 +91,7 @@ private val notificationFilters = listOf(
 @Composable
 fun NotificationsScreen(
     onOpenNotification: (NexoNotificationItem) -> Unit,
-    currentUserId: String? = MessagingRepository.currentUserId(),
+    currentUserId: String? = null,
     enableRealtime: Boolean = true,
     loadNotificationsPage: suspend (String?, Int, Int, Boolean) -> NexoNotificationResult<List<NexoNotificationItem>> = {
             category, limit, offset, unreadOnly ->
