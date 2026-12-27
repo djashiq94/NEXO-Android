@@ -182,3 +182,8 @@ On 5 December 2026, the connected project and repository each reported 110 migra
 - Reduced the maximum decoded source budget from 16 to 8 megapixels while retaining the 8192-pixel per-edge ceiling and 5 MiB compressed-source cap.
 - The Edge Function now calls Supabase Storage `info(path)` before downloading the original, checks the authoritative object size against both the 5 MiB processing cap and registered attachment size, then verifies the downloaded Blob size matches. Existing-thumbnail detection also uses `info` rather than downloading the derivative.
 - This prevents a client-supplied attachment size from causing an oversized object download before the processing cap is enforced. The WASM runtime still requires an Edge Runtime test; no deployment is claimed.
+
+
+### 27 December 2026 — Compose build blocker found and fixed
+- CI `#2375` passed the new Edge Function `deno check`, thumbnail bounds tests, existing Edge Function tests, destructive-test safety and live Supabase security/two-account integration steps.
+- Android Kotlin compilation then failed at the pre-existing reaction-menu `AnimatedVisibility` call nested in a `Row`/ `Box` scope. Changed it to the explicit `this@Row.AnimatedVisibility` receiver, matching the compiler's DSL-scope diagnostic. The fix awaits a fresh Android compile/CI run.
