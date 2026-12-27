@@ -2,6 +2,9 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { getActiveSessionFailure, getMfaGateFailure } from "./security.ts";
 
+const CLOUDFLARE_ACCOUNT_ID = "1861fb32a640006ee72b42dbcdbcc35a";
+const CLOUDFLARE_REALTIMEKIT_APP_ID = "29abb298-410e-4765-b9f9-04d9dc7ca92a";
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -35,8 +38,8 @@ async function cloudflareRequest(path: string, method: string, body?: unknown) {
 }
 
 async function deactivateProviderMeeting(meetingId: string): Promise<void> {
-  const accountId = env("CLOUDFLARE_ACCOUNT_ID");
-  const appId = env("CLOUDFLARE_REALTIMEKIT_APP_ID");
+  const accountId = CLOUDFLARE_ACCOUNT_ID;
+  const appId = CLOUDFLARE_REALTIMEKIT_APP_ID;
   await cloudflareRequest(
     `/accounts/${accountId}/realtime/kit/${appId}/meetings/${meetingId}`,
     "PATCH",
@@ -212,8 +215,8 @@ Deno.serve(async (request: Request) => {
       if (!profile || profile.account_status !== "active") return json({ error: "This account cannot start calls." }, 403);
       const displayName = [profile.first_name, profile.last_name].filter(Boolean).join(" ").slice(0, 80) || "NEXO member";
 
-      const accountId = env("CLOUDFLARE_ACCOUNT_ID");
-      const appId = env("CLOUDFLARE_REALTIMEKIT_APP_ID");
+      const accountId = CLOUDFLARE_ACCOUNT_ID;
+      const appId = CLOUDFLARE_REALTIMEKIT_APP_ID;
       stageStartedAt = performance.now();
       const meetingResult = await cloudflareRequest(
         `/accounts/${accountId}/realtime/kit/${appId}/meetings`,
