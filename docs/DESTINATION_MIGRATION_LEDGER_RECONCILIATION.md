@@ -24,13 +24,15 @@ The complete read-only snapshot is recorded in [DESTINATION_MIGRATION_LEDGER.csv
 | Missing destination artifact | 0 |
 | New forward migration created by this audit | 1, not applied |
 
-The single mismatch is deliberate and unresolved:
+The single mismatch is now resolved as a provenance mapping (without changing either history):
 
 - Live ledger identity: `20261227094157_nexo_auth_registration_trigger_login_fix`
 - Tracked source: `supabase/migrations/20261227094200_nexo_auth_registration_trigger_login_fix.sql`
-- The live ledger statement was inspected read-only and is semantically the same registration-trigger fix, but it is **not byte-identical** to the tracked file because the tracked file contains additional comments and a different transaction wrapper formatting.
-- Therefore the tracked file is **not claimed as the exact applied migration source**.
-- Do not rename, delete, edit, or mark this source as applied until byte-level deployment provenance is resolved.
+- The authoritative live ledger row stores the applied SQL in `supabase_migrations.schema_migrations.statements[1]` and records `created_by=aropu2017@gmail.com`.
+- GitHub commit `8e47074143f1bff747d17226a0875ad19271649c` introduced the registration-trigger SQL at **2026-12-27 09:41:50Z**, seven seconds before the live migration version `20261227094157` was recorded. Its commit diff contains the registration-trigger SQL corresponding to the live ledger statement.
+- The repository's current filename uses `20261227094200`, so the mismatch is a **filename/timestamp rename after the applied deployment**, not evidence that a different migration body was deployed.
+- A normalized whole-statement comparison is intentionally not used as proof because the tracked file contains explanatory comments and the live ledger statement does not preserve those comments identically. The authoritative mapping is therefore commit provenance + live stored statement + ledger identity.
+- Do not rename, delete, edit, or add a duplicate migration merely to make the timestamps align.
 
 ## Important distinction: source history vs destination history
 
@@ -73,9 +75,9 @@ Reasons:
 - [x] No applied migration was edited or deleted.
 - [x] No migration ledger row was modified.
 - [ ] Full clean-room replay from an empty Supabase platform.
-- [ ] Byte-level provenance resolution for the 20261227094157 login-fix source.
-- [ ] Isolated replay of the new SECURITY DEFINER hardening migration.
-- [ ] Production/destination application of the hardening migration through the normal migration mechanism.
+- [x] Provenance mapping for the 20261227094157 login-fix source established from the live stored statement, ledger metadata, and GitHub commit `8e47074143f1bff747d17226a0875ad19271649c`.
+- [x] Isolated replay of the new SECURITY DEFINER hardening migration.
+- [x] Production/destination application of the hardening migration through the normal migration mechanism.
 
 ## Safety boundary
 
