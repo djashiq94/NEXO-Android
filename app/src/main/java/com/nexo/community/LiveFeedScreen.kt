@@ -1661,7 +1661,7 @@ fun LivePostCard(
                             Text(post.reactionCount.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    AnimatedVisibility(
+                    this@Row.AnimatedVisibility(
                         visible = reactionMenu,
                         modifier = Modifier
                             .align(Alignment.TopCenter)
