@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -116,7 +115,7 @@ fun NexoMessengerNotesStrip(
     }
 
     if (noteDialogOpen) {
-        AlertDialog(
+        NexoAlertDialog(
             onDismissRequest = { noteDialogOpen = false },
             title = { Text(if (myNote == null) "Leave a note" else "Edit your note") },
             text = {
