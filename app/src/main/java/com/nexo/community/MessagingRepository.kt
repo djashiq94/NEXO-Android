@@ -175,6 +175,13 @@ data class NexoMessagingResult<T>(
 
 
 @Serializable
+data class NexoUserNoteRow(
+    @SerialName("user_id") val userId: String,
+    @SerialName("note_text") val noteText: String,
+    @SerialName("expires_at") val expiresAt: String
+)
+
+@Serializable
 data class NexoMessageReactionRow(
     @SerialName("message_id") val messageId: String,
     @SerialName("user_id") val userId: String,
@@ -273,6 +280,85 @@ object MessagingRepository {
     fun currentUserId(): String? {
         return NexoSupabase.client.auth.currentUserOrNull()?.id
     }
+
+    suspend fun loadActiveUserNotes(userIds: List<String>): NexoMessagingResult<List<NexoUserNoteRow>> {
+        return try {
+            val ids = userIds.filter { it.isNotBlank() }.distinct()
+            if (ids.isEmpty()) return NexoMessagingResult(true, emptyList())
+            val rows = NexoSupabase.client.postgrest
+                .from("user_notes")
+                .select {
+                    filter {
+                        isIn("user_id", ids)
+                    }
+                }
+                .decodeList<NexoUserNoteRow>()
+            NexoMessagingResult(true, rows)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Notes could not be loaded."))
+        }
+    }
+
+    suspend fun saveMyUserNote(text: String): NexoMessagingResult<Boolean> {
+        return try {
+            val userId = currentUserId() ?: return NexoMessagingResult(false, error = "Please sign in again.")
+            val value = text.trim()
+            if (value.isEmpty() || value.length > 80) {
+                return NexoMessagingResult(false, error = "Your note must be 1–80 characters.")
+            }
+            NexoSupabase.client.postgrest
+                .from("user_notes")
+                .upsert(buildJsonObject {
+                    put("user_id", userId)
+                    put("note_text", value)
+                    put("expires_at", java.time.Instant.now().plusSeconds(24 * 60 * 60).toString())
+                    put("updated_at", java.time.Instant.now().toString())
+                }) {
+                    onConflict = "user_id"
+                }
+            NexoMessagingResult(true, true)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Your note could not be saved."))
+        }
+    }
+
+    suspend fun clearMyUserNote(): NexoMessagingResult<Boolean> {
+        return try {
+            val userId = currentUserId() ?: return NexoMessagingResult(false, error = "Please sign in again.")
+            NexoSupabase.client.postgrest
+                .from("user_notes")
+                .delete { filter { eq("user_id", userId) } }
+            NexoMessagingResult(true, true)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Your note could not be cleared."))
+        }
+    }
+
+    suspend fun loadPriorityConversationIds(): NexoMessagingResult<Set<String>> {
+        return try {
+            val rows = NexoSupabase.client.postgrest
+                .from("conversations")
+                .select {
+                    filter { eq("is_priority", true) }
+                }
+                .decodeList<NexoPriorityConversationRow>()
+            NexoMessagingResult(true, rows.map { it.id }.toSet())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Priority conversations could not be loaded."))
+        }
+    }
+
+    @Serializable
+    private data class NexoPriorityConversationRow(val id: String)
+
 
     suspend fun loadMyMessageRequests(): NexoMessagingResult<List<NexoMessageRequestRow>> {
         return try {
