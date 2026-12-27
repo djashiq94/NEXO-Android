@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -2837,6 +2838,13 @@ fun ChatScreen(
             }
 
             if (!isBroadcastChannel) {
+                NexoIconActionButton(
+                    image = Icons.Default.Info,
+                    contentDescription = "Chat info",
+                    onClick = { showConversationMenu = true },
+                    enabled = !isUpdatingMute
+                )
+
                 NexoIconActionButton(
                     image = Icons.Default.Call,
                     contentDescription = "Start audio call",
