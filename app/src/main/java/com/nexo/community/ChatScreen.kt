@@ -3198,7 +3198,7 @@ fun ChatScreen(
                                             onDoubleClick = {
                                                 selectedActionMessage = null
                                                 selectedReactionMessage = message
-                                            selectedReactionAnchor = null
+                                                selectedReactionAnchor = messageReactionAnchors[message.id]
                                             },
                                             onLongClick = { selectedActionMessage = message }
                                         )
@@ -3368,6 +3368,7 @@ fun ChatScreen(
                                                 onClick = {
                                                     selectedActionMessage = null
                                                     selectedReactionMessage = message
+                                                    selectedReactionAnchor = messageReactionAnchors[message.id]
                                                 },
                                                 contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
                                             ) { Text("React", style = MaterialTheme.typography.labelSmall) }
