@@ -843,6 +843,13 @@ fun ChatScreen(
     }
 
     var showNotificationSettingsDialog by remember(conversationId) { mutableStateOf(false) }
+    var showMemberPreferencesDialog by remember(conversationId) { mutableStateOf(false) }
+    var memberNickname by remember(conversationId) { mutableStateOf("") }
+    var typingIndicatorEnabled by remember(conversationId) { mutableStateOf(true) }
+    var autoSavePhotosEnabled by remember(conversationId) { mutableStateOf(false) }
+    var isLoadingMemberPreferences by remember(conversationId) { mutableStateOf(false) }
+    var isSavingMemberPreferences by remember(conversationId) { mutableStateOf(false) }
+    var memberPreferencesError by remember(conversationId) { mutableStateOf<String?>(null) }
     var showReadReceiptDialog by remember(conversationId) { mutableStateOf(false) }
     var showReadReceipts by remember(conversationId) { mutableStateOf(true) }
     var selectedReadReceipts by remember(conversationId) { mutableStateOf(true) }
@@ -2393,8 +2400,11 @@ fun ChatScreen(
         }
     }
 
-        LaunchedEffect(conversationId, isBroadcastChannel) {
-        if (isBroadcastChannel) return@LaunchedEffect
+        LaunchedEffect(conversationId, isBroadcastChannel, typingIndicatorEnabled) {
+        if (isBroadcastChannel || !typingIndicatorEnabled) {
+            typingUsers.clear()
+            return@LaunchedEffect
+        }
 
         // Resolve the authenticated user directly instead of restarting this effect
         // when loadConversation() later updates its Compose state copy.
@@ -2411,7 +2421,7 @@ fun ChatScreen(
             )
             NexoDiagnostics.expect(typingTraceId, "typing_channel_subscribed", 15000L)
 
-            val channel = NexoSupabase.client.channel("nexo:typing:$conversationId") {
+            val channel = NexoSupabase.client.channel("conversation:$conversationId") {
                 isPrivate = true
                 broadcast {
                     receiveOwnBroadcasts = false
@@ -2566,7 +2576,7 @@ fun ChatScreen(
     }
 
     fun publishTyping(isTyping: Boolean) {
-        if (isBroadcastChannel) return
+        if (isBroadcastChannel || !typingIndicatorEnabled) return
         typingBroadcastState = typingBroadcastState.onDraftChanged(isTyping)
         val myUserId = currentUserId ?: MessagingRepository.currentUserId() ?: return
         val channel = typingChannel ?: return
@@ -2853,7 +2863,7 @@ fun ChatScreen(
                 modifier = Modifier.weight(1f)
             ) {
                 NexoHeadingText(
-                    text = otherUserName,
+                    text = memberNickname.takeIf { it.isNotBlank() } ?: otherUserName,
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.titleMedium
                 )
@@ -2989,6 +2999,30 @@ fun ChatScreen(
                                     )
                                 }
                                 isLoadingReadReceipts = false
+                            }
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Nicknames & privacy") },
+                        onClick = {
+                            showConversationMenu = false
+                            showMemberPreferencesDialog = true
+                            isLoadingMemberPreferences = true
+                            memberPreferencesError = null
+                            scope.launch {
+                                val result = MessagingRepository.loadConversationMemberPreferences(conversationId)
+                                if (result.success) {
+                                    val preferences = result.data
+                                    memberNickname = preferences?.nickname.orEmpty()
+                                    typingIndicatorEnabled = preferences?.typingIndicatorEnabled ?: true
+                                    autoSavePhotosEnabled = preferences?.autoSavePhotos ?: false
+                                } else {
+                                    memberPreferencesError = safeError(
+                                        result.error,
+                                        "Conversation preferences could not be loaded."
+                                    )
+                                }
+                                isLoadingMemberPreferences = false
                             }
                         }
                     )
@@ -3829,7 +3863,7 @@ fun ChatScreen(
                 if (isGroupConversation) {
                     if (typingCount == 1) "1 member is typing…"
                     else "$typingCount members are typing…"
-                } else "$otherUserName is typing…",
+                } else "${memberNickname.takeIf { it.isNotBlank() } ?: otherUserName} is typing…",
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(MaterialTheme.colorScheme.surface)
@@ -4417,6 +4451,64 @@ fun ChatScreen(
                     enabled = !isUpdatingMute,
                     onClick = { showNotificationSettingsDialog = false }
                 ) { Text("Close") }
+            }
+        )
+    }
+
+    if (showMemberPreferencesDialog) {
+        NexoAlertDialog(
+            onDismissRequest = {
+                if (!isSavingMemberPreferences) showMemberPreferencesDialog = false
+            },
+            title = { Text("Nicknames & privacy") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)) {
+                    Text(
+                        "Set a name for this contact in your inbox. Privacy options apply to this conversation on your account.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    NexoOutlinedTextField(
+                        value = memberNickname,
+                        onValueChange = { memberNickname = it.take(40) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        placeholder = { Text("Nickname (optional)") }
+                    )
+                    Text("Typing indicator", style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
+                        FilterChip(selected = typingIndicatorEnabled, onClick = { typingIndicatorEnabled = true }, label = { Text("On") }, enabled = !isSavingMemberPreferences)
+                        FilterChip(selected = !typingIndicatorEnabled, onClick = { typingIndicatorEnabled = false }, label = { Text("Off") }, enabled = !isSavingMemberPreferences)
+                    }
+                    Text("Auto-save photos", style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
+                        FilterChip(selected = autoSavePhotosEnabled, onClick = { autoSavePhotosEnabled = true }, label = { Text("On") }, enabled = !isSavingMemberPreferences)
+                        FilterChip(selected = !autoSavePhotosEnabled, onClick = { autoSavePhotosEnabled = false }, label = { Text("Off") }, enabled = !isSavingMemberPreferences)
+                    }
+                    if (isLoadingMemberPreferences) NexoLoadingState(message = "Loading conversation preferences…", modifier = Modifier.height(72.dp))
+                    memberPreferencesError?.let { NexoInlineError(it, modifier = Modifier.fillMaxWidth()) }
+                }
+            },
+            confirmButton = {
+                NexoTextButton(
+                    enabled = !isLoadingMemberPreferences && !isSavingMemberPreferences && memberPreferencesError == null,
+                    onClick = {
+                        scope.launch {
+                            isSavingMemberPreferences = true
+                            val result = MessagingRepository.updateConversationMemberPreferences(
+                                conversationId, memberNickname, typingIndicatorEnabled, autoSavePhotosEnabled
+                            )
+                            if (result.success && result.data == true) {
+                                statusMessage = "Conversation preferences saved."
+                                showMemberPreferencesDialog = false
+                            } else memberPreferencesError = safeError(result.error, "Conversation preferences could not be saved.")
+                            isSavingMemberPreferences = false
+                        }
+                    }
+                ) { Text(if (isSavingMemberPreferences) "Saving…" else "Save") }
+            },
+            dismissButton = {
+                NexoTextButton(enabled = !isSavingMemberPreferences, onClick = { showMemberPreferencesDialog = false }) { Text("Cancel") }
             }
         )
     }
