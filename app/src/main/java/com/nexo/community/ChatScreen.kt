@@ -842,6 +842,13 @@ fun ChatScreen(
         mutableStateOf(false)
     }
 
+    var showReadReceiptDialog by remember(conversationId) { mutableStateOf(false) }
+    var showReadReceipts by remember(conversationId) { mutableStateOf(true) }
+    var selectedReadReceipts by remember(conversationId) { mutableStateOf(true) }
+    var isLoadingReadReceipts by remember(conversationId) { mutableStateOf(false) }
+    var isUpdatingReadReceipts by remember(conversationId) { mutableStateOf(false) }
+    var readReceiptSettingsError by remember(conversationId) { mutableStateOf<String?>(null) }
+
     var showConversationMenu by remember(conversationId) {
         mutableStateOf(false)
     }
@@ -2956,6 +2963,28 @@ fun ChatScreen(
                         )
                     }
                     DropdownMenuItem(
+                        text = { Text("Read receipts") },
+                        onClick = {
+                            showConversationMenu = false
+                            showReadReceiptDialog = true
+                            isLoadingReadReceipts = true
+                            readReceiptSettingsError = null
+                            scope.launch {
+                                val result = MessagingRepository.loadReadReceiptPreference()
+                                if (result.success) {
+                                    showReadReceipts = result.data ?: true
+                                    selectedReadReceipts = showReadReceipts
+                                } else {
+                                    readReceiptSettingsError = safeError(
+                                        result.error,
+                                        "Read receipt settings could not be loaded."
+                                    )
+                                }
+                                isLoadingReadReceipts = false
+                            }
+                        }
+                    )
+                    DropdownMenuItem(
                         text = { Text("Chat theme") },
                         onClick = {
                             selectedChatTheme = chatTheme
@@ -4284,6 +4313,104 @@ fun ChatScreen(
                 }
             },
             confirmButton = { NexoTextButton(onClick = { showAlbumItemsDialog = false }) { Text("Close") } }
+        )
+    }
+
+    if (showReadReceiptDialog) {
+        NexoAlertDialog(
+            onDismissRequest = {
+                if (!isUpdatingReadReceipts) showReadReceiptDialog = false
+            },
+            title = { Text("Read receipts") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)) {
+                    Text(
+                        "When enabled, people you message can see when you've read their messages. This setting applies to your account across conversations.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    when {
+                        isLoadingReadReceipts -> NexoLoadingState(
+                            message = "Loading privacy setting…",
+                            modifier = Modifier.height(76.dp)
+                        )
+                        readReceiptSettingsError != null -> NexoErrorState(
+                            message = readReceiptSettingsError ?: "Read receipt settings could not be loaded.",
+                            onRetry = {
+                                scope.launch {
+                                    isLoadingReadReceipts = true
+                                    readReceiptSettingsError = null
+                                    val result = MessagingRepository.loadReadReceiptPreference()
+                                    if (result.success) {
+                                        showReadReceipts = result.data ?: true
+                                        selectedReadReceipts = showReadReceipts
+                                    } else {
+                                        readReceiptSettingsError = safeError(
+                                            result.error,
+                                            "Read receipt settings could not be loaded."
+                                        )
+                                    }
+                                    isLoadingReadReceipts = false
+                                }
+                            }
+                        )
+                        else -> Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            FilterChip(
+                                selected = selectedReadReceipts,
+                                onClick = { selectedReadReceipts = true },
+                                label = { Text("On") },
+                                enabled = !isUpdatingReadReceipts
+                            )
+                            FilterChip(
+                                selected = !selectedReadReceipts,
+                                onClick = { selectedReadReceipts = false },
+                                label = { Text("Off") },
+                                enabled = !isUpdatingReadReceipts
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                NexoTextButton(
+                    enabled = !isLoadingReadReceipts &&
+                        readReceiptSettingsError == null &&
+                        !isUpdatingReadReceipts,
+                    onClick = {
+                        scope.launch {
+                            isUpdatingReadReceipts = true
+                            val result = MessagingRepository.updateReadReceiptPreference(selectedReadReceipts)
+                            if (result.success) {
+                                showReadReceipts = selectedReadReceipts
+                                statusMessage = if (showReadReceipts) {
+                                    "Read receipts turned on."
+                                } else {
+                                    "Read receipts turned off."
+                                }
+                                showReadReceiptDialog = false
+                            } else {
+                                readReceiptSettingsError = safeError(
+                                    result.error,
+                                    "Read receipt settings could not be updated."
+                                )
+                            }
+                            isUpdatingReadReceipts = false
+                        }
+                    }
+                ) {
+                    Text(if (isUpdatingReadReceipts) "Saving…" else "Save")
+                }
+            },
+            dismissButton = {
+                NexoTextButton(
+                    enabled = !isUpdatingReadReceipts,
+                    onClick = { showReadReceiptDialog = false }
+                ) { Text("Cancel") }
+            }
         )
     }
 
