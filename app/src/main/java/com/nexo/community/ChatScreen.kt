@@ -160,8 +160,8 @@ internal fun NexoStickerPackAction(
 
 @Serializable
 private data class NexoTypingPayload(
-    @SerialName("userId") val userId: String,
-    @SerialName("isTyping") val isTyping: Boolean
+    @SerialName("user_id") val userId: String,
+    @SerialName("is_typing") val isTyping: Boolean
 )
 
 private data class PendingCallAction(
@@ -172,8 +172,8 @@ private data class PendingCallAction(
 
 private fun typingPayloadJson(userId: String, isTyping: Boolean): JsonObject =
     buildJsonObject {
-        put("userId", userId)
-        put("isTyping", isTyping)
+        put("user_id", userId)
+        put("is_typing", isTyping)
     }
 
 
