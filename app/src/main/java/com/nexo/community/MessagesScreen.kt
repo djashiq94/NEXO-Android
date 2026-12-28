@@ -461,7 +461,10 @@ fun MessagesScreen(
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = NexoSpacing.md),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = NexoSpacing.md),
             horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
         ) {
             FilterChip(
