@@ -22,6 +22,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,8 +33,72 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
+
+@Composable
+private fun NexoMessengerFriendNoteItem(
+    friend: NexoFriendListMember,
+    note: NexoUserNoteRow?,
+    onClick: () -> Unit
+) {
+    val isOnline by remember(friend.userId) {
+        PresenceRepository.observeOnlineStatus(friend.userId)
+    }.collectAsState(initial = false)
+
+    Column(
+        modifier = Modifier
+            .size(width = 76.dp, height = 104.dp)
+            .clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        if (note != null) {
+            Surface(
+                color = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    note.noteText,
+                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 3.dp),
+                    maxLines = 2,
+                    style = MaterialTheme.typography.labelSmall.copy(lineHeight = 18.sp)
+                )
+            }
+        } else {
+            Spacer(Modifier.height(28.dp))
+        }
+        Box {
+            Surface(
+                modifier = Modifier.size(52.dp).clip(CircleShape),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceVariant
+            ) {
+                AsyncImage(
+                    model = friend.profilePhotoUrl,
+                    contentDescription = friend.username ?: "NEXO member",
+                    modifier = Modifier.size(52.dp).clip(CircleShape)
+                )
+            }
+            if (isOnline) {
+                Surface(
+                    modifier = Modifier.align(Alignment.BottomEnd).size(14.dp),
+                    shape = CircleShape,
+                    color = Color(0xFF31A24C),
+                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.background)
+                ) {}
+            }
+        }
+        Text(
+            listOfNotNull(friend.firstName, friend.lastName).joinToString(" ").ifBlank { "Friend" },
+            maxLines = 1,
+            style = MaterialTheme.typography.labelSmall
+        )
+    }
+}
 
 @Composable
 fun NexoMessengerNotesStrip(
@@ -42,7 +107,8 @@ fun NexoMessengerNotesStrip(
     notes: List<NexoUserNoteRow>,
     onSaveNote: suspend (String) -> NexoMessagingResult<Boolean>,
     onClearNote: suspend () -> NexoMessagingResult<Boolean>,
-    onReload: suspend () -> Unit
+    onReload: suspend () -> Unit,
+    onOpenFriend: (NexoFriendListMember) -> Unit = {}
 ) {
     var noteDialogOpen by remember { mutableStateOf(false) }
     var noteText by remember { mutableStateOf("") }
@@ -107,47 +173,12 @@ fun NexoMessengerNotesStrip(
                     )
                 }
             }
-            items(friends.take(20), key = { it.userId }) { friend ->
-                val note = notes.firstOrNull { it.userId == friend.userId }
-                Column(
-                    modifier = Modifier.size(width = 76.dp, height = 104.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    if (note != null) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.tertiaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                            shape = MaterialTheme.shapes.medium,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                note.noteText,
-                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 3.dp),
-                                maxLines = 2,
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                        }
-                    } else {
-                        Spacer(Modifier.height(28.dp))
-                    }
-                    Surface(
-                        modifier = Modifier.size(52.dp).clip(CircleShape),
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceVariant
-                    ) {
-                        AsyncImage(
-                            model = friend.profilePhotoUrl,
-                            contentDescription = friend.username ?: "NEXO member",
-                            modifier = Modifier.size(52.dp).clip(CircleShape)
-                        )
-                    }
-                    Text(
-                        listOfNotNull(friend.firstName, friend.lastName).joinToString(" ").ifBlank { "Friend" },
-                        maxLines = 1,
-                        style = MaterialTheme.typography.labelSmall
-                    )
-                }
+            items(friends.take(12), key = { it.userId }) { friend ->
+                NexoMessengerFriendNoteItem(
+                    friend = friend,
+                    note = notes.firstOrNull { it.userId == friend.userId },
+                    onClick = { onOpenFriend(friend) }
+                )
             }
         }
     }

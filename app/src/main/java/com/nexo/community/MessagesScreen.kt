@@ -120,6 +120,9 @@ fun MessagesScreen(
     var messageSearchResults by remember { mutableStateOf<List<NexoInboxMessageSearchResult>>(emptyList()) }
     var isSearchingMessages by remember { mutableStateOf(false) }
     var messageSearchError by remember { mutableStateOf<String?>(null) }
+    var peopleSearchResults by remember { mutableStateOf<List<NexoDiscoverMember>>(emptyList()) }
+    var isSearchingPeople by remember { mutableStateOf(false) }
+    var peopleSearchError by remember { mutableStateOf<String?>(null) }
     var inboxFilter by rememberSaveable { mutableStateOf("all") }
     var showArchived by rememberSaveable { mutableStateOf(false) }
     var showNewChatDialog by remember { mutableStateOf(false) }
@@ -223,6 +226,43 @@ fun MessagesScreen(
         loadInboxPage(reset = true)
     }
 
+    suspend fun refreshUserNotes() {
+        val ids = listOfNotNull(currentUserId) + friendMembers.map { it.userId }
+        val result = MessagingRepository.loadActiveUserNotes(ids)
+        if (result.success) {
+            userNotes.clear()
+            userNotes.addAll(result.data.orEmpty())
+        }
+    }
+
+    fun openPersonConversation(userId: String) {
+        if (userId.isBlank() || creatingConversationFor != null) return
+        val existing = conversations.firstOrNull {
+            it.conversationType == "direct" && it.otherUserId == userId
+        }
+        if (existing != null) {
+            onOpenConversation(existing)
+            return
+        }
+        creatingConversationFor = userId
+        scope.launch {
+            try {
+                val result = MessagingRepository.startDirectConversation(userId)
+                if (result.success && !result.data.isNullOrBlank()) {
+                    onOpenConversationById(result.data!!)
+                } else {
+                    errorMessage = result.error ?: "Conversation could not be opened."
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                errorMessage = "Conversation could not be opened. Please try again."
+            } finally {
+                creatingConversationFor = null
+            }
+        }
+    }
+
     fun loadCallHistory(reset: Boolean) {
         if (reset && callHistoryLoading) return
         if (!reset && (callHistoryLoadingMore || !callHistoryHasMore)) return
@@ -296,6 +336,19 @@ fun MessagesScreen(
                 table = "conversation_members"
                 filter("user_id", FilterOperator.EQ, userId)
             }
+            val noteInserts = inboxChannel.postgresChangeFlow<PostgresAction.Insert>(schema = "public") {
+                table = "user_notes"
+            }
+            val noteUpdates = inboxChannel.postgresChangeFlow<PostgresAction.Update>(schema = "public") {
+                table = "user_notes"
+            }
+            val noteDeletes = inboxChannel.postgresChangeFlow<PostgresAction.Delete>(schema = "public") {
+                table = "user_notes"
+            }
+
+            val noteInsertCollector = launch { noteInserts.collect { refreshUserNotes() } }
+            val noteUpdateCollector = launch { noteUpdates.collect { refreshUserNotes() } }
+            val noteDeleteCollector = launch { noteDeletes.collect { refreshUserNotes() } }
 
             val messageCollector = launch {
                 newMessages.collect {
@@ -349,6 +402,9 @@ fun MessagesScreen(
                 statusCollector.cancel()
                 messageCollector.cancel()
                 membershipCollector.cancel()
+                noteInsertCollector.cancel()
+                noteUpdateCollector.cancel()
+                noteDeleteCollector.cancel()
                 try {
                     NexoSupabase.client.realtime.removeChannel(inboxChannel)
                 } catch (_: Exception) {
@@ -382,6 +438,27 @@ fun MessagesScreen(
                 messageSearchError = result.error ?: "Message search could not be completed."
             }
             isSearchingMessages = false
+        }
+    }
+
+    LaunchedEffect(searchQuery) {
+        val query = searchQuery.trim()
+        if (query.length < 2) {
+            peopleSearchResults = emptyList()
+            peopleSearchError = null
+            isSearchingPeople = false
+        } else {
+            delay(350)
+            isSearchingPeople = true
+            peopleSearchError = null
+            val result = DiscoverRepository.searchMembers(query, limit = 12)
+            if (result.success) {
+                peopleSearchResults = result.members.filter { it.userId != currentUserId }
+            } else {
+                peopleSearchResults = emptyList()
+                peopleSearchError = result.error ?: "People search could not be completed."
+            }
+            isSearchingPeople = false
         }
     }
 
@@ -523,14 +600,8 @@ fun MessagesScreen(
             notes = userNotes,
             onSaveNote = { MessagingRepository.saveMyUserNote(it) },
             onClearNote = { MessagingRepository.clearMyUserNote() },
-            onReload = {
-                val ids = listOfNotNull(currentUserId) + friendMembers.map { it.userId }
-                val result = MessagingRepository.loadActiveUserNotes(ids)
-                if (result.success) {
-                    userNotes.clear()
-                    userNotes.addAll(result.data.orEmpty())
-                }
-            }
+            onReload = { refreshUserNotes() },
+            onOpenFriend = { friend -> openPersonConversation(friend.userId) }
         )
 
         if (searchQuery.trim().length >= 2) {
@@ -538,6 +609,66 @@ fun MessagesScreen(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = NexoSpacing.md),
                 verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
             ) {
+                Text("People", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                when {
+                    isSearchingPeople -> NexoLoadingState(
+                        message = "Searching people…",
+                        modifier = Modifier.fillMaxWidth().height(64.dp)
+                    )
+                    peopleSearchError != null -> NexoInlineError(
+                        peopleSearchError ?: "People search failed.",
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    peopleSearchResults.isEmpty() -> Text(
+                        "No matching people found.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    else -> peopleSearchResults.forEach { member ->
+                        val displayName = listOfNotNull(member.firstName, member.lastName)
+                            .joinToString(" ").ifBlank { member.username ?: "NEXO member" }
+                        NexoSurfaceCard(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                openPersonConversation(member.userId)
+                            }
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(NexoSpacing.sm),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
+                            ) {
+                                AsyncImage(
+                                    model = member.profilePhotoUrl,
+                                    contentDescription = displayName,
+                                    modifier = Modifier.size(42.dp).clip(CircleShape)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(displayName, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                    Text(
+                                        member.username?.let { "@$it" } ?: "NEXO member",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                if (creatingConversationFor == member.userId) {
+                                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                } else {
+                                    Text(
+                                        when {
+                                            member.isFriend -> "Friend"
+                                            member.outgoingRequestPending -> "Request sent"
+                                            member.incomingRequestPending -> "Request received"
+                                            else -> "Message"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(NexoSpacing.xs))
                 Text("Messages", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 when {
                     isSearchingMessages -> NexoLoadingState(
