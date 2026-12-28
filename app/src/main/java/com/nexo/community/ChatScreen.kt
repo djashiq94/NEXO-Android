@@ -4359,9 +4359,21 @@ fun ChatScreen(
                 "Videos" -> attachment.mimeType.orEmpty().startsWith("video/")
                 "Files" -> !attachment.mimeType.orEmpty().startsWith("image/") &&
                     !attachment.mimeType.orEmpty().startsWith("video/")
+                "Links" -> false
                 else -> true
             }
         }
+        val visibleLinks = if (mediaGalleryFilter == "Links") {
+            messages.asSequence()
+                .filter { it.deletedAt == null && !it.body.isNullOrBlank() }
+                .flatMap { message ->
+                    Regex("https?://[^\\s<>]+", RegexOption.IGNORE_CASE)
+                        .findAll(message.body.orEmpty())
+                        .map { match -> message to match.value.trimEnd('.', ',', ')', ']', '!', '?') }
+                }
+                .distinctBy { it.second }
+                .toList()
+        } else emptyList()
         NexoAlertDialog(
             onDismissRequest = { showMediaGallery = false },
             title = { Text("Shared media") },
@@ -4371,7 +4383,7 @@ fun ChatScreen(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xxs)
                     ) {
-                        listOf("All", "Photos", "Videos", "Files").forEach { filter ->
+                        listOf("All", "Photos", "Videos", "Files", "Links").forEach { filter ->
                             FilterChip(
                                 selected = mediaGalleryFilter == filter,
                                 onClick = { mediaGalleryFilter = filter },
@@ -4390,7 +4402,31 @@ fun ChatScreen(
                             onRetry = { scope.launch { loadConversationMedia() } },
                             modifier = Modifier.heightIn(min = 160.dp)
                         )
-                        visibleMedia.isEmpty() -> Column(modifier = Modifier.fillMaxWidth()) {
+                        mediaGalleryFilter == "Links" && visibleLinks.isNotEmpty() -> LazyColumn(
+                            modifier = Modifier.heightIn(max = 420.dp)
+                        ) {
+                            items(visibleLinks, key = { it.second }) { (message, url) ->
+                                ListItem(
+                                    headlineContent = {
+                                        Text(url, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    },
+                                    supportingContent = {
+                                        Text(message.body.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    },
+                                    leadingContent = {
+                                        Icon(Icons.Default.Link, contentDescription = null)
+                                    },
+                                    modifier = Modifier.clickable {
+                                        runCatching {
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                        }.onFailure {
+                                            errorMessage = "This link could not be opened."
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                        visibleMedia.isEmpty() && (mediaGalleryFilter != "Links" || visibleLinks.isEmpty()) -> Column(modifier = Modifier.fillMaxWidth()) {
                             if (mediaGalleryLoadError != null) {
                                 NexoErrorState(
                                     message = mediaGalleryLoadError ?: "Some shared media could not be loaded.",
