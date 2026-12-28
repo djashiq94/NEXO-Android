@@ -214,6 +214,22 @@ data class NexoMessageSearchResult(
 )
 
 @Serializable
+data class NexoConversationMemberPreferencesRow(
+    val nickname: String? = null,
+    @SerialName("typing_indicator_enabled") val typingIndicatorEnabled: Boolean = true,
+    @SerialName("auto_save_photos") val autoSavePhotos: Boolean = false
+)
+
+@Serializable
+data class NexoInboxMessageSearchResult(
+    @SerialName("message_id") val messageId: String,
+    @SerialName("conversation_id") val conversationId: String,
+    @SerialName("conversation_title") val conversationTitle: String? = null,
+    @SerialName("message_body") val messageBody: String,
+    @SerialName("message_created_at") val messageCreatedAt: String
+)
+
+@Serializable
 data class NexoPinnedMessageRow(
     @SerialName("message_id") val messageId: String,
     @SerialName("conversation_id") val conversationId: String,
@@ -990,6 +1006,78 @@ object MessagingRepository {
         }
     }
 
+
+    suspend fun loadConversationMemberPreferences(
+        conversationId: String
+    ): NexoMessagingResult<NexoConversationMemberPreferencesRow> {
+        if (conversationId.isBlank()) return NexoMessagingResult(false, error = "Invalid conversation.")
+        return try {
+            val rows = callRpc<List<NexoConversationMemberPreferencesRow>>(
+                "nexo_messaging_get_my_member_preferences",
+                buildJsonObject { put("p_conversation_id", conversationId) }
+            )
+            val row = rows.firstOrNull()
+                ?: return NexoMessagingResult(false, error = "Conversation preferences are unavailable.")
+            NexoMessagingResult(true, data = row)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Conversation preferences could not be loaded."))
+        }
+    }
+
+    suspend fun updateConversationMemberPreferences(
+        conversationId: String,
+        nickname: String,
+        typingIndicatorEnabled: Boolean,
+        autoSavePhotos: Boolean
+    ): NexoMessagingResult<Boolean> {
+        if (conversationId.isBlank() || nickname.trim().length > 40) {
+            return NexoMessagingResult(false, error = "Nickname must be 40 characters or fewer.")
+        }
+        return try {
+            val updated = callRpc<Boolean>(
+                "nexo_messaging_update_member_preferences",
+                buildJsonObject {
+                    put("p_conversation_id", conversationId)
+                    put("p_nickname", nickname.trim())
+                    put("p_typing_indicator_enabled", typingIndicatorEnabled)
+                    put("p_auto_save_photos", autoSavePhotos)
+                }
+            )
+            NexoMessagingResult(true, data = updated)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Conversation preferences could not be saved."))
+        }
+    }
+
+    suspend fun searchMyMessages(
+        query: String,
+        limit: Int = 30,
+        offset: Int = 0
+    ): NexoMessagingResult<List<NexoInboxMessageSearchResult>> {
+        val normalized = query.trim()
+        if (normalized.length < 2 || normalized.length > 200) {
+            return NexoMessagingResult(false, error = "Enter at least 2 characters to search messages.")
+        }
+        return try {
+            val rows = callRpc<List<NexoInboxMessageSearchResult>>(
+                "nexo_messaging_search_my_messages",
+                buildJsonObject {
+                    put("p_search_query", normalized)
+                    put("p_limit", limit.coerceIn(1, 100))
+                    put("p_offset", offset.coerceAtLeast(0))
+                }
+            )
+            NexoMessagingResult(true, data = rows)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Message search could not be completed."))
+        }
+    }
 
     suspend fun searchMessages(
         conversationId: String,
