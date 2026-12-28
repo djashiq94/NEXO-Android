@@ -147,7 +147,7 @@ class NexoFirebaseMessagingService : FirebaseMessagingService() {
 
         val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             android.app.Notification.Builder(this, NEXO_CHANNEL_ID)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_nexo_notification)
                 .setContentTitle(title)
                 .setContentText(body)
                 .setStyle(
