@@ -120,6 +120,8 @@ fun MessagesScreen(
     var messageSearchError by remember { mutableStateOf<String?>(null) }
     var inboxFilter by rememberSaveable { mutableStateOf("all") }
     var showArchived by rememberSaveable { mutableStateOf(false) }
+    var showNewChatDialog by remember { mutableStateOf(false) }
+    var creatingConversationFor by remember { mutableStateOf<String?>(null) }
     var showCallHistory by remember { mutableStateOf(false) }
     var callHistoryLoading by remember { mutableStateOf(false) }
     var callHistoryLoadingMore by remember { mutableStateOf(false) }
@@ -437,6 +439,12 @@ fun MessagesScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            NexoIconActionButton(
+                image = Icons.Default.Chat,
+                contentDescription = "New message",
+                onClick = { showNewChatDialog = true },
+                enabled = !isLoading
+            )
             NexoIconActionButton(
                 image = Icons.Default.Call,
                 contentDescription = "Call history",
@@ -1179,6 +1187,58 @@ fun MessagesScreen(
                     onClick = { reportingRequest = null },
                     enabled = !isSubmittingRequestReport
                 ) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showNewChatDialog) {
+        NexoAlertDialog(
+            onDismissRequest = { if (creatingConversationFor == null) showNewChatDialog = false },
+            title = { Text("New message") },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
+                ) {
+                    Text("Choose a friend to start a conversation.", style = MaterialTheme.typography.bodySmall)
+                    if (friendMembers.isEmpty()) {
+                        Text("No friends are available yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        friendMembers.forEach { friend ->
+                            val name = listOfNotNull(friend.firstName, friend.lastName)
+                                .joinToString(" ").ifBlank { friend.username ?: "NEXO member" }
+                            NexoTextButton(
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = creatingConversationFor == null,
+                                onClick = {
+                                    creatingConversationFor = friend.userId
+                                    scope.launch {
+                                        val result = MessagingRepository.startDirectConversation(friend.userId)
+                                        if (result.success && !result.data.isNullOrBlank()) {
+                                            showNewChatDialog = false
+                                            onOpenConversationById(result.data!!)
+                                        } else {
+                                            errorMessage = result.error ?: "Conversation could not be started."
+                                        }
+                                        creatingConversationFor = null
+                                    }
+                                }
+                            ) {
+                                Text(
+                                    if (creatingConversationFor == friend.userId) "Opening…" else name,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Start
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                NexoTextButton(
+                    enabled = creatingConversationFor == null,
+                    onClick = { showNewChatDialog = false }
+                ) { Text("Close") }
             }
         )
     }
