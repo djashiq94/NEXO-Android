@@ -842,6 +842,7 @@ fun ChatScreen(
         mutableStateOf(false)
     }
 
+    var showNotificationSettingsDialog by remember(conversationId) { mutableStateOf(false) }
     var showReadReceiptDialog by remember(conversationId) { mutableStateOf(false) }
     var showReadReceipts by remember(conversationId) { mutableStateOf(true) }
     var selectedReadReceipts by remember(conversationId) { mutableStateOf(true) }
@@ -2963,6 +2964,13 @@ fun ChatScreen(
                         )
                     }
                     DropdownMenuItem(
+                        text = { Text("Notifications & sounds") },
+                        onClick = {
+                            showConversationMenu = false
+                            showNotificationSettingsDialog = true
+                        }
+                    )
+                    DropdownMenuItem(
                         text = { Text("Read receipts") },
                         onClick = {
                             showConversationMenu = false
@@ -4313,6 +4321,64 @@ fun ChatScreen(
                 }
             },
             confirmButton = { NexoTextButton(onClick = { showAlbumItemsDialog = false }) { Text("Close") } }
+        )
+    }
+
+    if (showNotificationSettingsDialog) {
+        NexoAlertDialog(
+            onDismissRequest = {
+                if (!isUpdatingMute) showNotificationSettingsDialog = false
+            },
+            title = { Text("Notifications & sounds") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)) {
+                    Text(
+                        if (isConversationMuted) {
+                            "Notifications for this conversation are currently muted."
+                        } else {
+                            "Choose how long to mute notifications for this conversation. Other conversations remain unaffected."
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (isConversationMuted) {
+                        NexoTextButton(
+                            enabled = !isUpdatingMute,
+                            onClick = {
+                                showNotificationSettingsDialog = false
+                                updateConversationMute(null)
+                            }
+                        ) { Text("Turn notifications back on") }
+                    } else {
+                        listOf(
+                            "Mute for 1 hour" to (60L * 60L),
+                            "Mute for 8 hours" to (8L * 60L * 60L),
+                            "Mute for 24 hours" to (24L * 60L * 60L),
+                            "Mute for 7 days" to (7L * 24L * 60L * 60L)
+                        ).forEach { (label, seconds) ->
+                            NexoTextButton(
+                                enabled = !isUpdatingMute,
+                                onClick = {
+                                    showNotificationSettingsDialog = false
+                                    updateConversationMute(seconds)
+                                }
+                            ) { Text(label) }
+                        }
+                    }
+                    if (isUpdatingMute) {
+                        NexoLoadingState(
+                            message = "Updating notifications…",
+                            modifier = Modifier.height(56.dp)
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                NexoTextButton(
+                    enabled = !isUpdatingMute,
+                    onClick = { showNotificationSettingsDialog = false }
+                ) { Text("Close") }
+            }
         )
     }
 
