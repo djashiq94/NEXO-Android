@@ -661,6 +661,10 @@ private fun NexoApp(
                 conversationId = conversationId,
                 otherUserName = selectedConversationUserName,
                 otherUserId = selectedConversationOtherUserId,
+                onOpenProfile = { memberUserId ->
+                    selectedConversationId = null
+                    selectedMemberUserId = memberUserId
+                },
                 isGroupConversation = selectedConversationIsGroup,
                 isBroadcastChannel = selectedConversationIsChannel,
                 onOpenPost = { postId ->
