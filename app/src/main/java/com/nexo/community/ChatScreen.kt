@@ -70,6 +70,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -778,6 +779,10 @@ fun ChatScreen(
     }
     var messageDetailsTarget by remember(conversationId) { mutableStateOf<NexoMessageRow?>(null) }
     var translateMessageTarget by remember(conversationId) { mutableStateOf<NexoMessageRow?>(null) }
+    var translationTargetLanguage by remember(conversationId) { mutableStateOf("bn") }
+    var translationResult by remember(conversationId) { mutableStateOf<String?>(null) }
+    var translationError by remember(conversationId) { mutableStateOf<String?>(null) }
+    var isTranslating by remember(conversationId) { mutableStateOf(false) }
 
     var selectedReactionMessage by remember(conversationId) {
         mutableStateOf<NexoMessageRow?>(null)
@@ -812,6 +817,9 @@ fun ChatScreen(
     var currentUserId by remember(conversationId) {
         mutableStateOf<String?>(null)
     }
+    var groupMemberProfiles by remember(conversationId) {
+        mutableStateOf<Map<String, NexoOtherMemberProfile>>(emptyMap())
+    }
 
     var typingChannel by remember(conversationId) {
         mutableStateOf<RealtimeChannel?>(null)
@@ -834,6 +842,21 @@ fun ChatScreen(
     // receiver expires silent indicators after six seconds.
     var typingHeartbeatJob by remember(conversationId) {
         mutableStateOf<Job?>(null)
+    }
+
+    LaunchedEffect(conversationId, isGroupConversation) {
+        groupMemberProfiles = emptyMap()
+        if (isGroupConversation) {
+            try {
+                groupMemberProfiles = GroupRepository.loadGroupMembers(conversationId)
+                    .mapNotNull { it.profile }
+                    .associateBy { it.userId }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Message content remains available if a member avatar cannot be loaded.
+            }
+        }
     }
 
     var canPinGroupMessages by remember(conversationId) {
@@ -1733,7 +1756,8 @@ fun ChatScreen(
                                         limit = 100
                                     )
                                     if (isLatestRequest() && pinnedResult.success) {
-                                        pinnedMessageIds = pinnedResult.data.orEmpty()
+                                        pinnedMessages = pinnedResult.data.orEmpty()
+                                        pinnedMessageIds = pinnedMessages
                                             .map { it.messageId }
                                             .toSet()
                                     }
@@ -2867,8 +2891,10 @@ fun ChatScreen(
             errorMessage = null
             statusMessage = null
             try {
-                val mutedUntil = durationSeconds?.let {
-                    Instant.now().plusSeconds(it).toString()
+                val mutedUntil = when {
+                    durationSeconds == null -> null
+                    durationSeconds < 0L -> Instant.parse("9999-12-31T23:59:59Z").toString()
+                    else -> Instant.now().plusSeconds(durationSeconds).toString()
                 }
                 val result = MessagingRepository.setConversationMuted(
                     conversationId = conversationId,
@@ -2876,10 +2902,10 @@ fun ChatScreen(
                 )
                 if (result.success && result.data == true) {
                     isConversationMuted = durationSeconds != null
-                    statusMessage = if (isConversationMuted) {
-                        "Conversation notifications muted."
-                    } else {
-                        "Conversation notifications unmuted."
+                    statusMessage = when {
+                        !isConversationMuted -> "Conversation notifications unmuted."
+                        durationSeconds < 0L -> "Notifications muted until you turn them back on."
+                        else -> "Conversation notifications muted."
                     }
                 } else {
                     errorMessage = safeError(
@@ -2921,6 +2947,8 @@ fun ChatScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(chatCanvasColor)
+            .imePadding()
+            .imePadding()
     ) {
 
         Row(
@@ -3287,6 +3315,11 @@ fun ChatScreen(
                         )
                     } else {
                         DropdownMenuItem(
+                            text = { Text("Mute for 15 minutes") },
+                            onClick = { updateConversationMute(15L * 60L) },
+                            enabled = !isUpdatingMute
+                        )
+                        DropdownMenuItem(
                             text = { Text("Mute for 1 hour") },
                             onClick = { updateConversationMute(60L * 60L) },
                             enabled = !isUpdatingMute
@@ -3302,8 +3335,8 @@ fun ChatScreen(
                             enabled = !isUpdatingMute
                         )
                         DropdownMenuItem(
-                            text = { Text("Mute for 7 days") },
-                            onClick = { updateConversationMute(7L * 24L * 60L * 60L) },
+                            text = { Text("Mute until unmuted") },
+                            onClick = { updateConversationMute(-1L) },
                             enabled = !isUpdatingMute
                         )
                     }
@@ -3416,6 +3449,45 @@ fun ChatScreen(
                             }
                         }
                     }
+                }
+            }
+        }
+
+        if (pinnedMessages.isNotEmpty()) {
+            val pinnedPreview = pinnedMessages.first()
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = NexoSpacing.md, vertical = NexoSpacing.xs)
+                    .clip(RoundedCornerShape(NexoRadii.medium))
+                    .clickable {
+                        val targetIndex = messages.indexOfFirst { it.id == pinnedPreview.messageId }
+                        if (targetIndex >= 0) {
+                            scope.launch {
+                                listState.animateScrollToItem(targetIndex + if (hasProfileIntro) 1 else 0)
+                            }
+                        } else {
+                            statusMessage = "Pinned message is not in the loaded part of this conversation yet."
+                        }
+                    },
+                color = MaterialTheme.colorScheme.primaryContainer
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = NexoSpacing.md, vertical = NexoSpacing.sm),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.PushPin, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(NexoSpacing.sm))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Pinned message", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            pinnedPreview.messageBody.ifBlank { "Attachment" },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Text("Jump", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
@@ -3546,6 +3618,15 @@ fun ChatScreen(
                                 sharedPostLoaded = true
                             }
 
+                            val messagePosition = messages.indexOfFirst { it.id == message.id }
+                            val previousSenderId = messages.getOrNull(messagePosition - 1)?.senderId
+                            val nextSenderId = messages.getOrNull(messagePosition + 1)?.senderId
+                            val showGroupSenderLabel = isGroupConversation && !isMine && previousSenderId != message.senderId
+                            val showGroupSenderAvatar = isGroupConversation && !isMine && nextSenderId != message.senderId
+                            val senderProfile = message.senderId?.let { groupMemberProfiles[it] }
+                            val senderDisplayName = listOfNotNull(senderProfile?.firstName, senderProfile?.lastName)
+                                .joinToString(" ").ifBlank { senderProfile?.username ?: "Group member" }
+
                             val receipt =
                                 if (isMine) {
                                     messageReceipts[message.id]
@@ -3579,6 +3660,18 @@ fun ChatScreen(
                                     Arrangement.Start
                                 }
                             ) {
+                                if (!isMine && isGroupConversation) {
+                                    if (showGroupSenderAvatar) {
+                                        AsyncImage(
+                                            model = senderProfile?.profilePhotoUrl,
+                                            contentDescription = senderDisplayName,
+                                            modifier = Modifier.size(26.dp).clip(CircleShape)
+                                        )
+                                    } else {
+                                        Spacer(Modifier.size(26.dp))
+                                    }
+                                    Spacer(Modifier.width(6.dp))
+                                }
                                 Column(
                                     modifier = Modifier
                                         .pointerInput(message.id, currentUserId) {
@@ -3654,16 +3747,33 @@ fun ChatScreen(
                                         )
                                         .padding(
                                             horizontal = 14.dp,
-                                            vertical = 10.dp
+                                            vertical = 12.dp
                                         )
                                 ) {
+                                    if (showGroupSenderLabel) {
+                                        Text(
+                                            senderDisplayName,
+                                            color = if (isMine) NexoColors.ChatOutgoingText else MaterialTheme.colorScheme.primary,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1
+                                        )
+                                    }
                                     message.replyToMessageId?.let { replyId ->
                                         val original = messages.firstOrNull { it.id == replyId }
                                         if (original != null) {
                                             Text(
                                                 "↪ Replying to: " + (original.body ?: "Attachment"),
+                                                modifier = Modifier.clickable {
+                                                    val originalIndex = messages.indexOfFirst { it.id == original.id }
+                                                    if (originalIndex >= 0) {
+                                                        scope.launch {
+                                                            listState.animateScrollToItem(originalIndex + if (hasProfileIntro) 1 else 0)
+                                                        }
+                                                    }
+                                                },
                                                 color = if (isMine) NexoColors.ChatOutgoingText else MaterialTheme.colorScheme.primary,
-                                                style = MaterialTheme.typography.labelSmall,
+                                                style = MaterialTheme.typography.labelSmall.copy(lineHeight = 18.sp),
                                                 maxLines = 2
                                             )
                                         }
@@ -3756,7 +3866,7 @@ fun ChatScreen(
                                             style = if (messageBody in NEXO_STICKERS) {
                                                 MaterialTheme.typography.displaySmall
                                             } else {
-                                                MaterialTheme.typography.bodyLarge
+                                                MaterialTheme.typography.bodyLarge.copy(lineHeight = 28.sp)
                                             }
                                         )
                                         if (message.editedAt != null) {
@@ -3822,6 +3932,10 @@ fun ChatScreen(
                                                 NexoTextButton(
                                                     onClick = {
                                                         selectedActionMessage = null
+                                                        translationTargetLanguage = "bn"
+                                                        translationResult = null
+                                                        translationError = null
+                                                        isTranslating = false
                                                         translateMessageTarget = message
                                                     },
                                                     contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
@@ -3902,6 +4016,13 @@ fun ChatScreen(
                                                                     pinnedMessageIds - message.id
                                                                 } else {
                                                                     pinnedMessageIds + message.id
+                                                                }
+                                                                val refreshedPins = MessagingRepository.loadPinnedMessages(
+                                                                    conversationId = conversationId,
+                                                                    limit = 100
+                                                                )
+                                                                if (refreshedPins.success) {
+                                                                    pinnedMessages = refreshedPins.data.orEmpty()
                                                                 }
                                                             } else {
                                                                 errorMessage = "Message pin could not be updated. Please try again."
@@ -4713,10 +4834,11 @@ fun ChatScreen(
                         ) { Text("Turn notifications back on") }
                     } else {
                         listOf(
+                            "Mute for 15 minutes" to (15L * 60L),
                             "Mute for 1 hour" to (60L * 60L),
                             "Mute for 8 hours" to (8L * 60L * 60L),
                             "Mute for 24 hours" to (24L * 60L * 60L),
-                            "Mute for 7 days" to (7L * 24L * 60L * 60L)
+                            "Mute until unmuted" to -1L
                         ).forEach { (label, seconds) ->
                             NexoTextButton(
                                 enabled = !isUpdatingMute,
@@ -4769,30 +4891,76 @@ fun ChatScreen(
 
     translateMessageTarget?.let { target ->
         NexoAlertDialog(
-            onDismissRequest = { translateMessageTarget = null },
+            onDismissRequest = { if (!isTranslating) translateMessageTarget = null },
             title = { Text("Translate message") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
-                    Text(target.body.orEmpty())
-                    Text(
-                        "Translation isn't connected to a translation provider yet. Your original message is unchanged.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall
+                Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)) {
+                    Text(target.body.orEmpty(), style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 24.sp))
+                    Text("Translate to", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
+                    ) {
+                        listOf("bn" to "বাংলা", "en" to "English", "hi" to "हिन्दी", "es" to "Español", "fr" to "Français")
+                            .forEach { (code, label) ->
+                                FilterChip(
+                                    selected = translationTargetLanguage == code,
+                                    onClick = { translationTargetLanguage = code; translationResult = null; translationError = null },
+                                    label = { Text(label) },
+                                    enabled = !isTranslating
+                                )
+                            }
+                    }
+                    NexoPrimaryButton(
+                        text = if (isTranslating) "Translating…" else "Translate",
+                        onClick = {
+                            if (!isTranslating) {
+                                scope.launch {
+                                    isTranslating = true
+                                    translationError = null
+                                    translationResult = null
+                                    val result = MessagingRepository.translateMessage(target.id, translationTargetLanguage)
+                                    if (result.success) translationResult = result.data
+                                    else translationError = result.error ?: "Translation could not be completed."
+                                    isTranslating = false
+                                }
+                            }
+                        },
+                        enabled = !isTranslating
                     )
+                    if (isTranslating) {
+                        NexoLoadingState(message = "Translating message…", modifier = Modifier.fillMaxWidth().height(56.dp))
+                    }
+                    translationError?.let { NexoInlineError(it, modifier = Modifier.fillMaxWidth()) }
+                    translationResult?.let { translated ->
+                        NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                translated,
+                                modifier = Modifier.padding(NexoSpacing.md),
+                                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 24.sp)
+                            )
+                        }
+                    }
                 }
             },
             confirmButton = {
-                NexoTextButton(onClick = { translateMessageTarget = null }) { Text("Close") }
+                Row(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
+                    translationResult?.let { translated ->
+                        NexoTextButton(onClick = {
+                            val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                            clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("NEXO translation", translated))
+                            statusMessage = "Translation copied."
+                        }) { Text("Copy translation") }
+                    }
+                    NexoTextButton(onClick = { if (!isTranslating) translateMessageTarget = null }) { Text("Close") }
+                }
             },
             dismissButton = {
-                NexoTextButton(
-                    onClick = {
-                        val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
-                        clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("NEXO message", target.body.orEmpty()))
-                        translateMessageTarget = null
-                        statusMessage = "Original message copied."
-                    }
-                ) { Text("Copy original") }
+                NexoTextButton(onClick = {
+                    val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                    clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("NEXO message", target.body.orEmpty()))
+                    statusMessage = "Original message copied."
+                }) { Text("Copy original") }
             }
         )
     }
