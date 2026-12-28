@@ -733,6 +733,14 @@ object MessagingRepository {
         }
     }
 
+    suspend fun deleteConversationForMe(conversationId: String): NexoMessagingResult<Boolean> {
+        if (conversationId.isBlank()) return NexoMessagingResult(false, error = "Invalid conversation.")
+        return runMessageAction(
+            "nexo_messaging_delete_conversation_for_me",
+            buildJsonObject { put("p_conversation_id", conversationId) }
+        )
+    }
+
     suspend fun setConversationArchived(
         conversationId: String,
         archived: Boolean
