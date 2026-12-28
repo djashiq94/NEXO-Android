@@ -865,6 +865,13 @@ fun ChatScreen(
     var isLoadingReadReceipts by remember(conversationId) { mutableStateOf(false) }
     var isUpdatingReadReceipts by remember(conversationId) { mutableStateOf(false) }
     var readReceiptSettingsError by remember(conversationId) { mutableStateOf<String?>(null) }
+    var showMessagingPermissionsDialog by remember(conversationId) { mutableStateOf(false) }
+    var messagingPrivacy by remember(conversationId) { mutableStateOf("friends_only") }
+    var selectedMessagingPrivacy by remember(conversationId) { mutableStateOf("friends_only") }
+    var isLoadingMessagingPrivacy by remember(conversationId) { mutableStateOf(false) }
+    var isUpdatingMessagingPrivacy by remember(conversationId) { mutableStateOf(false) }
+    var messagingPrivacyError by remember(conversationId) { mutableStateOf<String?>(null) }
+    var showEncryptionInfoDialog by remember(conversationId) { mutableStateOf(false) }
 
     var showConversationMenu by remember(conversationId) {
         mutableStateOf(false)
@@ -3070,6 +3077,35 @@ fun ChatScreen(
                         }
                     )
                     DropdownMenuItem(
+                        text = { Text("Message permissions") },
+                        onClick = {
+                            showConversationMenu = false
+                            showMessagingPermissionsDialog = true
+                            isLoadingMessagingPrivacy = true
+                            messagingPrivacyError = null
+                            scope.launch {
+                                val result = MessagingRepository.loadMessagingPrivacy()
+                                if (result.success) {
+                                    messagingPrivacy = result.data ?: "friends_only"
+                                    selectedMessagingPrivacy = messagingPrivacy
+                                } else {
+                                    messagingPrivacyError = safeError(
+                                        result.error,
+                                        "Message permissions could not be loaded."
+                                    )
+                                }
+                                isLoadingMessagingPrivacy = false
+                            }
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("End-to-end encryption") },
+                        onClick = {
+                            showConversationMenu = false
+                            showEncryptionInfoDialog = true
+                        }
+                    )
+                    DropdownMenuItem(
                         text = { Text("Nicknames & privacy") },
                         onClick = {
                             showConversationMenu = false
@@ -3101,7 +3137,41 @@ fun ChatScreen(
                             showConversationMenu = false
                         }
                     )
+                    DropdownMenuItem(
+                        text = { Text("Open chat head") },
+                        onClick = {
+                            showConversationMenu = false
+                            statusMessage = "Floating chat heads are not enabled in this Android build. This conversation remains available in NEXO Messenger."
+                        }
+                    )
                     if (!isGroupConversation && !isBroadcastChannel && !otherUserId.isNullOrBlank()) {
+                        DropdownMenuItem(
+                            text = { Text("Share contact") },
+                            onClick = {
+                                showConversationMenu = false
+                                val contactText = buildString {
+                                    append("NEXO contact: ")
+                                    append(otherUserName)
+                                    otherMemberProfile?.username?.takeIf { it.isNotBlank() }?.let {
+                                        append("\n@")
+                                        append(it)
+                                    }
+                                }
+                                try {
+                                    context.startActivity(
+                                        Intent.createChooser(
+                                            Intent(Intent.ACTION_SEND).apply {
+                                                type = "text/plain"
+                                                putExtra(Intent.EXTRA_TEXT, contactText)
+                                            },
+                                            "Share NEXO contact"
+                                        )
+                                    )
+                                } catch (_: Exception) {
+                                    errorMessage = "No app is available to share this contact."
+                                }
+                            }
+                        )
                         DropdownMenuItem(
                             text = { Text("Report person") },
                             onClick = {
@@ -4974,6 +5044,118 @@ fun ChatScreen(
                     enabled = !isUpdatingReadReceipts,
                     onClick = { showReadReceiptDialog = false }
                 ) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showMessagingPermissionsDialog) {
+        NexoAlertDialog(
+            onDismissRequest = {
+                if (!isUpdatingMessagingPrivacy) showMessagingPermissionsDialog = false
+            },
+            title = { Text("Message permissions") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)) {
+                    Text(
+                        "Choose who can start a new conversation with you. This is an account-wide privacy setting.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    when {
+                        isLoadingMessagingPrivacy -> NexoLoadingState(
+                            message = "Loading message permissions…",
+                            modifier = Modifier.height(72.dp)
+                        )
+                        messagingPrivacyError != null -> NexoErrorState(
+                            message = messagingPrivacyError ?: "Message permissions could not be loaded.",
+                            onRetry = {
+                                scope.launch {
+                                    isLoadingMessagingPrivacy = true
+                                    messagingPrivacyError = null
+                                    val result = MessagingRepository.loadMessagingPrivacy()
+                                    if (result.success) {
+                                        messagingPrivacy = result.data ?: "friends_only"
+                                        selectedMessagingPrivacy = messagingPrivacy
+                                    } else {
+                                        messagingPrivacyError = safeError(
+                                            result.error,
+                                            "Message permissions could not be loaded."
+                                        )
+                                    }
+                                    isLoadingMessagingPrivacy = false
+                                }
+                            }
+                        )
+                        else -> {
+                            listOf(
+                                "everyone" to "Everyone",
+                                "friends_only" to "Friends only",
+                                "nobody" to "Nobody"
+                            ).forEach { (value, label) ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable(enabled = !isUpdatingMessagingPrivacy) {
+                                            selectedMessagingPrivacy = value
+                                        },
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    RadioButton(
+                                        selected = selectedMessagingPrivacy == value,
+                                        onClick = { selectedMessagingPrivacy = value },
+                                        enabled = !isUpdatingMessagingPrivacy
+                                    )
+                                    Text(label)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                NexoTextButton(
+                    enabled = !isLoadingMessagingPrivacy &&
+                        messagingPrivacyError == null &&
+                        !isUpdatingMessagingPrivacy,
+                    onClick = {
+                        scope.launch {
+                            isUpdatingMessagingPrivacy = true
+                            val result = MessagingRepository.updateMessagingPrivacy(selectedMessagingPrivacy)
+                            if (result.success && result.data == true) {
+                                messagingPrivacy = selectedMessagingPrivacy
+                                statusMessage = "Message permissions updated."
+                                showMessagingPermissionsDialog = false
+                            } else {
+                                messagingPrivacyError = safeError(
+                                    result.error,
+                                    "Message permissions could not be updated."
+                                )
+                            }
+                            isUpdatingMessagingPrivacy = false
+                        }
+                    }
+                ) { Text(if (isUpdatingMessagingPrivacy) "Saving…" else "Save") }
+            },
+            dismissButton = {
+                NexoTextButton(
+                    enabled = !isUpdatingMessagingPrivacy,
+                    onClick = { showMessagingPermissionsDialog = false }
+                ) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showEncryptionInfoDialog) {
+        NexoAlertDialog(
+            onDismissRequest = { showEncryptionInfoDialog = false },
+            title = { Text("Message encryption") },
+            text = {
+                Text(
+                    "NEXO protects connections with transport encryption (HTTPS/TLS). True end-to-end encryption, where only the devices in this conversation hold the message keys, is not enabled yet. Do not treat this chat as end-to-end encrypted."
+                )
+            },
+            confirmButton = {
+                NexoTextButton(onClick = { showEncryptionInfoDialog = false }) { Text("Close") }
             }
         )
     }
