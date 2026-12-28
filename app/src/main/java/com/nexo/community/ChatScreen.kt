@@ -3094,7 +3094,7 @@ fun ChatScreen(
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text("Chat theme") },
+                        text = { Text("Customize") },
                         onClick = {
                             selectedChatTheme = chatTheme
                             showChatThemeDialog = true
