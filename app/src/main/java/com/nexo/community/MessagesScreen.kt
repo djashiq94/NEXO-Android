@@ -115,6 +115,9 @@ fun MessagesScreen(
     var requestActionMessage by remember { mutableStateOf<String?>(null) }
     var requestActionIsError by remember { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    var messageSearchResults by remember { mutableStateOf<List<NexoInboxMessageSearchResult>>(emptyList()) }
+    var isSearchingMessages by remember { mutableStateOf(false) }
+    var messageSearchError by remember { mutableStateOf<String?>(null) }
     var inboxFilter by rememberSaveable { mutableStateOf("all") }
     var showArchived by rememberSaveable { mutableStateOf(false) }
     var showCallHistory by remember { mutableStateOf(false) }
@@ -357,6 +360,27 @@ fun MessagesScreen(
         }
     }
 
+    LaunchedEffect(searchQuery) {
+        val query = searchQuery.trim()
+        if (query.length < 2) {
+            messageSearchResults = emptyList()
+            messageSearchError = null
+            isSearchingMessages = false
+        } else {
+            delay(350)
+            isSearchingMessages = true
+            messageSearchError = null
+            val result = MessagingRepository.searchMyMessages(query, limit = 30)
+            if (result.success) {
+                messageSearchResults = result.data.orEmpty()
+            } else {
+                messageSearchResults = emptyList()
+                messageSearchError = result.error ?: "Message search could not be completed."
+            }
+            isSearchingMessages = false
+        }
+    }
+
     LaunchedEffect(showArchived) {
         refreshInbox()
     }
@@ -499,6 +523,57 @@ fun MessagesScreen(
                 }
             }
         )
+
+        if (searchQuery.trim().length >= 2) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = NexoSpacing.md),
+                verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
+            ) {
+                Text("Messages", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                when {
+                    isSearchingMessages -> NexoLoadingState(
+                        message = "Searching messages…",
+                        modifier = Modifier.fillMaxWidth().height(64.dp)
+                    )
+                    messageSearchError != null -> NexoInlineError(
+                        messageSearchError ?: "Message search failed.",
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    messageSearchResults.isEmpty() -> Text(
+                        "No matching messages found.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    else -> messageSearchResults.forEach { result ->
+                        val conversation = conversations.firstOrNull { it.conversationId == result.conversationId }
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(NexoRadii.medium))
+                                .clickable { onOpenConversationById(result.conversationId) },
+                            color = MaterialTheme.colorScheme.surfaceVariant
+                        ) {
+                            Column(modifier = Modifier.padding(NexoSpacing.sm)) {
+                                Text(
+                                    result.conversationTitle?.takeIf { it.isNotBlank() }
+                                        ?: conversation?.otherUserName
+                                        ?: "Conversation",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    result.messageBody,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 2,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
         NexoDivider()
 
