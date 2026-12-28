@@ -174,7 +174,7 @@ async function signDownload(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const conversationId = url.searchParams.get("conversation_id") ?? "";
   const path = url.searchParams.get("storage_path") ?? "";
-  if (!validObjectPath(path) || path.split("/")[0] !== userId || path.split("/")[1] !== conversationId) return json({ error: "Invalid attachment path." }, 400);
+  if (!validObjectPath(path) || path.split("/")[1] !== conversationId) return json({ error: "Invalid attachment path." }, 400);
   if (!await isConversationMember(request, env, userId, conversationId)) return json({ error: "You are not an active member of this conversation." }, 403);
   const object = await env.MESSENGER_MEDIA.get(path);
   if (!object || object.customMetadata?.conversationId !== conversationId) return json({ error: "Attachment is no longer available." }, 404);
