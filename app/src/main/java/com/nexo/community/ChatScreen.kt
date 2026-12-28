@@ -2892,11 +2892,12 @@ fun ChatScreen(
                 listState.scrollToItem(targetIndex, preservedFirstVisibleOffset)
                 pendingPrependCount = 0
             } else {
-                listState.animateScrollToItem(messages.lastIndex)
+                listState.animateScrollToItem(messages.lastIndex + if (hasProfileIntro) 1 else 0)
             }
         }
     }
 
+    val hasProfileIntro = !isGroupConversation && !isBroadcastChannel && !otherUserId.isNullOrBlank()
     val activeChatPalette = chatThemePalette(chatTheme)
     val ownBubbleColor = activeChatPalette.first
     val otherBubbleColor = if (chatTheme == "default") MaterialTheme.colorScheme.surfaceVariant else activeChatPalette.second
@@ -3308,7 +3309,7 @@ fun ChatScreen(
                                 val index = messages.indexOfFirst { it.id == item.messageId }
                                 if (index >= 0) {
                                     scope.launch {
-                                        listState.animateScrollToItem(index)
+                                        listState.animateScrollToItem(index + if (hasProfileIntro) 1 else 0)
                                     }
                                 } else {
                                     errorMessage = "Message found, but it is outside the messages currently loaded. Refresh or load older messages to view it."
