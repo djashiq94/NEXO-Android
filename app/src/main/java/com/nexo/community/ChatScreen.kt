@@ -997,6 +997,7 @@ fun ChatScreen(
     var isSubmittingReport by remember(conversationId) { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     LaunchedEffect(conversationId) {
         val preferences = MessagingRepository.loadConversationMemberPreferences(conversationId)
@@ -1043,7 +1044,6 @@ fun ChatScreen(
     val screenWidthPx = with(density) { LocalConfiguration.current.screenWidthDp.dp.roundToPx() }
 
 
-    val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var appInForeground by remember(lifecycleOwner) {
         mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
