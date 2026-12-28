@@ -1281,7 +1281,7 @@ object MessagingRepository {
                 "nexo-message-media" -> NexoSupabase.client.storage
                     .from(attachment.storageBucket)
                     .createSignedUrl(attachment.storagePath, expiresIn = 60.minutes)
-                "nexo-r2" -> NexoCloudflareMediaClient.signedUrl(attachment.conversationId, attachment.storagePath)
+                "nexo-r2" -> NexoCloudflareMediaClient.signedUrl(attachment.storagePath.split("/").getOrNull(1).orEmpty(), attachment.storagePath)
                 else -> throw IllegalStateException("Invalid attachment storage location.")
             }
             NexoMessagingResult(true, data = url)

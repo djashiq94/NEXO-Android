@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -46,6 +47,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -2904,7 +2906,7 @@ fun ChatScreen(
                     isConversationMuted = durationSeconds != null
                     statusMessage = when {
                         !isConversationMuted -> "Conversation notifications unmuted."
-                        durationSeconds < 0L -> "Notifications muted until you turn them back on."
+                        durationSeconds != null && durationSeconds < 0L -> "Notifications muted until you turn them back on."
                         else -> "Conversation notifications muted."
                     }
                 } else {
@@ -2947,7 +2949,6 @@ fun ChatScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(chatCanvasColor)
-            .imePadding()
             .imePadding()
     ) {
 
