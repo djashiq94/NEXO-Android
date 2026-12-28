@@ -443,6 +443,12 @@ private fun NexoApp(
         mutableStateOf(AuthUiState.Loading)
     }
 
+    // Guards the authenticated-session notification permission request so the
+    // Android 13+ system prompt is launched at most once per Activity lifetime.
+    var notificationPermissionRequested by remember {
+        mutableStateOf(false)
+    }
+
     // Android 13+ requires an explicit runtime grant before NEXO can display
     // notifications. Ask once after the user is authenticated, not during the
     // sign-in screen, and never loop the prompt after a denial.
