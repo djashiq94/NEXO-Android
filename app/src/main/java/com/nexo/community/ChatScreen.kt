@@ -3000,6 +3000,45 @@ fun ChatScreen(
                             showConversationMenu = false
                         }
                     )
+                    DropdownMenuItem(
+                        text = { Text("Mark as unread") },
+                        onClick = {
+                            showConversationMenu = false
+                            scope.launch {
+                                val result = MessagingRepository.markConversationUnread(conversationId)
+                                if (result.success && result.data == true) {
+                                    statusMessage = "Conversation marked as unread."
+                                    onBack()
+                                } else {
+                                    errorMessage = safeError(
+                                        result.error,
+                                        "Conversation could not be marked as unread."
+                                    )
+                                }
+                            }
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Archive conversation") },
+                        onClick = {
+                            showConversationMenu = false
+                            scope.launch {
+                                val result = MessagingRepository.setConversationArchived(
+                                    conversationId = conversationId,
+                                    archived = true
+                                )
+                                if (result.success && result.data == true) {
+                                    statusMessage = "Conversation archived."
+                                    onBack()
+                                } else {
+                                    errorMessage = safeError(
+                                        result.error,
+                                        "Conversation could not be archived."
+                                    )
+                                }
+                            }
+                        }
+                    )
                     if (!isBroadcastChannel && (!isGroupConversation || canPinGroupMessages)) {
                         DropdownMenuItem(
                             text = { Text("Disappearing messages") },
