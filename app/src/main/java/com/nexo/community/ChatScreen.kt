@@ -843,6 +843,7 @@ fun ChatScreen(
     }
 
     var showNotificationSettingsDialog by remember(conversationId) { mutableStateOf(false) }
+    var showConversationReportDialog by remember(conversationId) { mutableStateOf(false) }
     var showDeleteConversationDialog by remember(conversationId) { mutableStateOf(false) }
     var isDeletingConversation by remember(conversationId) { mutableStateOf(false) }
     var showMemberPreferencesDialog by remember(conversationId) { mutableStateOf(false) }
@@ -3038,6 +3039,15 @@ fun ChatScreen(
                     )
                     if (!isGroupConversation && !isBroadcastChannel && !otherUserId.isNullOrBlank()) {
                         DropdownMenuItem(
+                            text = { Text("Report person") },
+                            onClick = {
+                                showConversationMenu = false
+                                reportReason = "other"
+                                reportDetails = ""
+                                showConversationReportDialog = true
+                            }
+                        )
+                        DropdownMenuItem(
                             text = { Text("Block person") },
                             onClick = {
                                 showConversationMenu = false
@@ -4486,6 +4496,82 @@ fun ChatScreen(
                     enabled = !isUpdatingMute,
                     onClick = { showNotificationSettingsDialog = false }
                 ) { Text("Close") }
+            }
+        )
+    }
+
+    if (showConversationReportDialog && !otherUserId.isNullOrBlank()) {
+        val reportReasons = listOf(
+            "harassment_bullying" to "Harassment or bullying",
+            "hate_discrimination" to "Hate or discrimination",
+            "threats_intimidation" to "Threats or intimidation",
+            "spam_scam" to "Spam or scam",
+            "impersonation" to "Impersonation",
+            "privacy_violation" to "Privacy violation",
+            "inappropriate_content" to "Inappropriate content",
+            "other" to "Other"
+        )
+        NexoAlertDialog(
+            onDismissRequest = { if (!isSubmittingReport) showConversationReportDialog = false },
+            title = { Text("Report person") },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
+                ) {
+                    Text("Choose a reason. Reports are reviewed by NEXO moderation.")
+                    reportReasons.forEach { (value, label) ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable(
+                                enabled = !isSubmittingReport,
+                                role = Role.RadioButton
+                            ) { reportReason = value },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = reportReason == value,
+                                onClick = { reportReason = value },
+                                enabled = !isSubmittingReport
+                            )
+                            Text(label)
+                        }
+                    }
+                    NexoOutlinedTextField(
+                        value = reportDetails,
+                        onValueChange = { reportDetails = it.take(2000) },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("Additional details (optional)") }
+                    )
+                }
+            },
+            confirmButton = {
+                NexoTextButton(
+                    enabled = !isSubmittingReport && reportReason.isNotBlank(),
+                    onClick = {
+                        scope.launch {
+                            isSubmittingReport = true
+                            val result = MessagingRepository.submitMessageReport(
+                                reason = reportReason,
+                                details = reportDetails,
+                                messageId = null,
+                                reportedUserId = otherUserId
+                            )
+                            if (result.success && !result.data.isNullOrBlank()) {
+                                statusMessage = "Report submitted. Thank you for helping keep NEXO safe."
+                                showConversationReportDialog = false
+                            } else {
+                                errorMessage = safeError(result.error, "Report could not be submitted.")
+                            }
+                            isSubmittingReport = false
+                        }
+                    }
+                ) { Text(if (isSubmittingReport) "Submitting…" else "Submit report") }
+            },
+            dismissButton = {
+                NexoTextButton(
+                    enabled = !isSubmittingReport,
+                    onClick = { showConversationReportDialog = false }
+                ) { Text("Cancel") }
             }
         )
     }
