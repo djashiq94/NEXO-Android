@@ -500,14 +500,10 @@ fun MessagesScreen(
                 .testTag("messages-search"),
             singleLine = true,
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            placeholder = { Text("Search NEXO or ask...") },
+            placeholder = { Text("Search people, conversations or messages...") },
             supportingText = {
                 Text(
-                    if (hasMore) {
-                        "Load more to search additional conversation pages."
-                    } else {
-                        "Searches all conversations currently loaded."
-                    }
+                    "Searches conversations and message contents across your chats."
                 )
             },
             trailingIcon = {
