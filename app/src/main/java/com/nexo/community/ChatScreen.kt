@@ -748,7 +748,8 @@ fun ChatScreen(
     isGroupConversation: Boolean = false,
     otherUserId: String? = null,
     isBroadcastChannel: Boolean = false,
-    onOpenPost: (String) -> Unit = {}
+    onOpenPost: (String) -> Unit = {},
+    onOpenProfile: (String) -> Unit = {}
 ) {
     val messages = remember(conversationId) {
         mutableStateListOf<NexoMessageRow>()
@@ -850,6 +851,8 @@ fun ChatScreen(
     var isDeletingConversation by remember(conversationId) { mutableStateOf(false) }
     var showMemberPreferencesDialog by remember(conversationId) { mutableStateOf(false) }
     var memberNickname by remember(conversationId) { mutableStateOf("") }
+    var otherMemberProfile by remember(conversationId) { mutableStateOf<NexoOtherMemberProfile?>(null) }
+    var isLoadingOtherMemberProfile by remember(conversationId) { mutableStateOf(false) }
     var typingIndicatorEnabled by remember(conversationId) { mutableStateOf(true) }
     var autoSavePhotosEnabled by remember(conversationId) { mutableStateOf(false) }
     var isLoadingMemberPreferences by remember(conversationId) { mutableStateOf(false) }
@@ -1000,6 +1003,22 @@ fun ChatScreen(
 
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+
+    LaunchedEffect(conversationId, otherUserId) {
+        if (isGroupConversation || isBroadcastChannel || otherUserId.isNullOrBlank()) {
+            otherMemberProfile = null
+            return@LaunchedEffect
+        }
+        isLoadingOtherMemberProfile = true
+        otherMemberProfile = try {
+            ProfileRepository.loadOtherMemberProfile(otherUserId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+        isLoadingOtherMemberProfile = false
+    }
 
     LaunchedEffect(conversationId) {
         val preferences = MessagingRepository.loadConversationMemberPreferences(conversationId)
@@ -3357,6 +3376,68 @@ fun ChatScreen(
                         ),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        if (!isGroupConversation && !isBroadcastChannel && !otherUserId.isNullOrBlank()) {
+                            item(key = "nexo_profile_intro") {
+                                val profile = otherMemberProfile
+                                val profileName = memberNickname.takeIf { it.isNotBlank() }
+                                    ?: listOfNotNull(profile?.firstName, profile?.lastName)
+                                        .joinToString(" ").ifBlank { otherUserName }
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth().padding(bottom = NexoSpacing.sm),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    shape = RoundedCornerShape(NexoRadii.large),
+                                    tonalElevation = 1.dp
+                                ) {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth().padding(NexoSpacing.lg),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
+                                    ) {
+                                        if (!profile?.profilePhotoUrl.isNullOrBlank()) {
+                                            AsyncImage(
+                                                model = profile?.profilePhotoUrl,
+                                                contentDescription = "$profileName profile photo",
+                                                modifier = Modifier.size(88.dp).clip(RoundedCornerShape(44.dp)),
+                                                contentScale = ContentScale.Crop
+                                            )
+                                        } else {
+                                            Box(
+                                                modifier = Modifier.size(88.dp)
+                                                    .clip(RoundedCornerShape(44.dp))
+                                                    .background(MaterialTheme.colorScheme.secondaryContainer),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    profileName.take(1).uppercase(),
+                                                    style = MaterialTheme.typography.headlineMedium,
+                                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                                )
+                                            }
+                                        }
+                                        Text(profileName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                        profile?.username?.takeIf { it.isNotBlank() }?.let {
+                                            Text("@$it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                        Text(
+                                            buildString {
+                                                append(if (profile?.isFriend == true) "Friends on NEXO" else "NEXO member")
+                                                if (profile?.canViewProfileDetails == true && !profile.city.isNullOrBlank()) {
+                                                    append(" · ")
+                                                    append(profile.city)
+                                                }
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        NexoTextButton(
+                                            onClick = { onOpenProfile(otherUserId) },
+                                            enabled = !isLoadingOtherMemberProfile
+                                        ) { Text("Profile") }
+                                    }
+                                }
+                            }
+                        }
+
                         items(
                             items = messages,
                             key = { it.id }
