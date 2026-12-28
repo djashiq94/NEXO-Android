@@ -452,9 +452,6 @@ private fun NexoApp(
     // Android 13+ requires an explicit runtime grant before NEXO can display
     // notifications. Ask once after the user is authenticated, not during the
     // sign-in screen, and never loop the prompt after a denial.
-    val notificationPermissionPreferences = remember(context) {
-        context.getSharedPreferences("nexo_push_preferences", android.content.Context.MODE_PRIVATE)
-    }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -482,18 +479,6 @@ private fun NexoApp(
             return@LaunchedEffect
         }
 
-        val alreadyAsked = notificationPermissionPreferences.getBoolean(
-            "post_notifications_permission_requested",
-            false
-        )
-        if (alreadyAsked) {
-            NexoDiagnostics.record("push_notification_permission", "status=denied_or_not_requested_again")
-            return@LaunchedEffect
-        }
-
-        notificationPermissionPreferences.edit()
-            .putBoolean("post_notifications_permission_requested", true)
-            .apply()
         // Let the authenticated home UI settle before showing the system prompt.
         delay(700)
         notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
