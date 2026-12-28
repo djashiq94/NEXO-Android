@@ -13,6 +13,10 @@ val nexoAppwriteEndpoint = providers.gradleProperty("nexoAppwriteEndpoint")
     .orElse(providers.environmentVariable("NEXO_APPWRITE_ENDPOINT"))
     .orNull
     .orEmpty()
+val nexoMessengerMediaWorkerUrl = providers.gradleProperty("NEXO_MESSENGER_MEDIA_WORKER_URL")
+    .orElse(providers.environmentVariable("NEXO_MESSENGER_MEDIA_WORKER_URL"))
+    .orNull
+    .orEmpty()
 val nexoAppwriteProjectId = providers.gradleProperty("nexoAppwriteProjectId")
     .orElse(providers.environmentVariable("NEXO_APPWRITE_PROJECT_ID"))
     .orNull
@@ -33,6 +37,7 @@ android {
         versionName = providers.gradleProperty("nexoVersionName").orNull ?: "0.2.3"
         buildConfigField("String", "NEXO_APPWRITE_ENDPOINT", nexoAppwriteEndpoint.asBuildConfigString())
         buildConfigField("String", "NEXO_APPWRITE_PROJECT_ID", nexoAppwriteProjectId.asBuildConfigString())
+        buildConfigField("String", "NEXO_MESSENGER_MEDIA_WORKER_URL", nexoMessengerMediaWorkerUrl.asBuildConfigString())
     }
 
     // Keep native libraries compressed to reduce the single device APK size.

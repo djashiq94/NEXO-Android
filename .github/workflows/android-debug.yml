@@ -29,6 +29,7 @@ jobs:
     env:
       # The hosted runner has no KVM; force the emulator's TCG software CPU.
       ANDROID_I_WANT_MY_TCG: "yes"
+      NEXO_MESSENGER_MEDIA_WORKER_URL: ${{ secrets.NEXO_MESSENGER_MEDIA_WORKER_URL }}
 
     steps:
       - name: Check out source
@@ -118,6 +119,9 @@ jobs:
       # Keep the Edge Function PostgREST row projections explicitly typed; verify Android compile after the RowScope fix.
       - name: Type-check trusted post thumbnail Edge Function
         run: deno check supabase/functions/nexo-post-thumbnail/index.ts
+
+      - name: Type-check Messenger translation Edge Function
+        run: deno check supabase/functions/nexo-message-translate/index.ts
 
       - name: Run Edge Function security gate tests
         run: deno test supabase/functions/nexo-call-session/security_test.ts
