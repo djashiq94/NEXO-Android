@@ -665,6 +665,15 @@ private fun NexoApp(
                     selectedConversationId = null
                     selectedMemberUserId = memberUserId
                 },
+                onOpenGroupConversation = { groupId, groupTitle ->
+                    selectedMemberUserId = null
+                    selectedConversationId = groupId
+                    selectedConversationUserName = groupTitle
+                    selectedConversationOtherUserId = null
+                    selectedConversationIsGroup = true
+                    selectedConversationIsChannel = false
+                    selected = NexoTab.Messages
+                },
                 isGroupConversation = selectedConversationIsGroup,
                 isBroadcastChannel = selectedConversationIsChannel,
                 onOpenPost = { postId ->
