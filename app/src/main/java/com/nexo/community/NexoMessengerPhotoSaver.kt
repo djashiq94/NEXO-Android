@@ -35,7 +35,7 @@ internal object NexoMessengerPhotoSaver {
             "Automatic photo saving requires Android 10 or later."
         }
         require(signedUrl.startsWith("https://")) { "Invalid photo URL." }
-        require(mimeType in setOf("image/jpeg", "image/png", "image/webp", "image/gif")) {
+        require(mimeType != null && mimeType in setOf("image/jpeg", "image/png", "image/webp", "image/gif")) {
             "Unsupported photo format."
         }
 
