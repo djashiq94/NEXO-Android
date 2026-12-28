@@ -4384,7 +4384,7 @@ fun ChatScreen(
                         scope.launch {
                             isUpdatingReadReceipts = true
                             val result = MessagingRepository.updateReadReceiptPreference(selectedReadReceipts)
-                            if (result.success) {
+                            if (result.success && result.data == true) {
                                 showReadReceipts = selectedReadReceipts
                                 statusMessage = if (showReadReceipts) {
                                     "Read receipts turned on."
