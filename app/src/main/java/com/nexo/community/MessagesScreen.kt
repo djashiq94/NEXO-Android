@@ -881,8 +881,11 @@ fun MessagesScreen(
                                             scope.launch {
                                                 isUpdating = true
                                                 val result = MessagingRepository.markConversationUnread(conversation.conversationId)
-                                                if (result.success) refreshInbox()
-                                                else errorMessage = result.error ?: "Could not mark conversation unread."
+                                                if (result.success && result.data == true) {
+                                                    refreshInbox()
+                                                } else {
+                                                    errorMessage = result.error ?: "Could not mark conversation unread."
+                                                }
                                                 isUpdating = false
                                             }
                                         }
@@ -898,8 +901,11 @@ fun MessagesScreen(
                                                 conversation.conversationId,
                                                 archived = !showArchived
                                             )
-                                            if (result.success) refreshInbox()
-                                            else errorMessage = result.error ?: "Could not update archive status."
+                                            if (result.success && result.data == true) {
+                                                refreshInbox()
+                                            } else {
+                                                errorMessage = result.error ?: "Could not update archive status."
+                                            }
                                             isUpdating = false
                                         }
                                     }
