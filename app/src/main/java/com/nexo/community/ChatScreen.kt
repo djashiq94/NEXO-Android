@@ -3998,7 +3998,7 @@ fun ChatScreen(
                     onClick = {
                         scope.launch {
                             if (messages.isNotEmpty()) {
-                                listState.animateScrollToItem(messages.lastIndex)
+                                listState.animateScrollToItem(messages.lastIndex + if (hasProfileIntro) 1 else 0)
                             }
                         }
                     }
@@ -5027,7 +5027,7 @@ fun ChatScreen(
                                 modifier = Modifier.clickable {
                                     val index = messages.indexOfFirst { it.id == pinned.messageId }
                                     if (index >= 0) {
-                                        scope.launch { listState.animateScrollToItem(index) }
+                                        scope.launch { listState.animateScrollToItem(index + if (hasProfileIntro) 1 else 0) }
                                     }
                                     showPinnedMessagesDialog = false
                                 }
