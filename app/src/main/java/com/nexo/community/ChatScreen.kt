@@ -749,7 +749,8 @@ fun ChatScreen(
     otherUserId: String? = null,
     isBroadcastChannel: Boolean = false,
     onOpenPost: (String) -> Unit = {},
-    onOpenProfile: (String) -> Unit = {}
+    onOpenProfile: (String) -> Unit = {},
+    onOpenGroupConversation: (String, String) -> Unit = { _, _ -> }
 ) {
     val hasProfileIntro = !isGroupConversation && !isBroadcastChannel && !otherUserId.isNullOrBlank()
     val messages = remember(conversationId) {
@@ -872,6 +873,12 @@ fun ChatScreen(
     var isUpdatingMessagingPrivacy by remember(conversationId) { mutableStateOf(false) }
     var messagingPrivacyError by remember(conversationId) { mutableStateOf<String?>(null) }
     var showEncryptionInfoDialog by remember(conversationId) { mutableStateOf(false) }
+    var showCreateGroupDialog by remember(conversationId) { mutableStateOf(false) }
+    var createGroupTitle by remember(conversationId) {
+        mutableStateOf("Group with $otherUserName")
+    }
+    var isCreatingGroup by remember(conversationId) { mutableStateOf(false) }
+    var createGroupError by remember(conversationId) { mutableStateOf<String?>(null) }
 
     var showConversationMenu by remember(conversationId) {
         mutableStateOf(false)
@@ -3173,6 +3180,15 @@ fun ChatScreen(
                             }
                         )
                         DropdownMenuItem(
+                            text = { Text("Create group chat with $otherUserName") },
+                            onClick = {
+                                showConversationMenu = false
+                                createGroupTitle = "Group with $otherUserName"
+                                createGroupError = null
+                                showCreateGroupDialog = true
+                            }
+                        )
+                        DropdownMenuItem(
                             text = { Text("Report person") },
                             onClick = {
                                 showConversationMenu = false
@@ -5140,6 +5156,69 @@ fun ChatScreen(
                 NexoTextButton(
                     enabled = !isUpdatingMessagingPrivacy,
                     onClick = { showMessagingPermissionsDialog = false }
+                ) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showCreateGroupDialog && !otherUserId.isNullOrBlank()) {
+        NexoAlertDialog(
+            onDismissRequest = {
+                if (!isCreatingGroup) showCreateGroupDialog = false
+            },
+            title = { Text("Create group chat") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)) {
+                    Text("Create a new group and send $otherUserName an invitation.")
+                    NexoOutlinedTextField(
+                        value = createGroupTitle,
+                        onValueChange = { createGroupTitle = it.take(100) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Group name") }
+                    )
+                    createGroupError?.let { NexoInlineError(it, modifier = Modifier.fillMaxWidth()) }
+                }
+            },
+            confirmButton = {
+                NexoTextButton(
+                    enabled = !isCreatingGroup && createGroupTitle.isNotBlank(),
+                    onClick = {
+                        scope.launch {
+                            isCreatingGroup = true
+                            createGroupError = null
+                            try {
+                                val groupId = GroupRepository.createGroup(createGroupTitle.trim(), null)
+                                var invitationSent = true
+                                try {
+                                    GroupRepository.inviteMember(groupId, otherUserId)
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    invitationSent = false
+                                }
+                                showCreateGroupDialog = false
+                                onOpenGroupConversation(groupId, createGroupTitle.trim())
+                                statusMessage = if (invitationSent) {
+                                    "Group created and invitation sent to $otherUserName."
+                                } else {
+                                    "Group created, but the invitation could not be sent. You can invite this person from group settings."
+                                }
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (error: Exception) {
+                                createGroupError = safeError(error.message, "Group could not be created. Please try again.")
+                            } finally {
+                                isCreatingGroup = false
+                            }
+                        }
+                    }
+                ) { Text(if (isCreatingGroup) "Creating…" else "Create group") }
+            },
+            dismissButton = {
+                NexoTextButton(
+                    enabled = !isCreatingGroup,
+                    onClick = { showCreateGroupDialog = false }
                 ) { Text("Cancel") }
             }
         )
