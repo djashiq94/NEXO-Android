@@ -2,6 +2,8 @@
 package com.nexo.community
 
 import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.functions.functions
+import io.ktor.client.statement.bodyAsText
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Order
@@ -18,6 +20,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.Json
 import java.util.UUID
 import kotlin.time.Duration.Companion.minutes
 
@@ -1215,6 +1218,27 @@ object MessagingRepository {
                 .replace(Regex("[^A-Za-z0-9._-]"), "_")
                 .take(100)
                 .ifBlank { "attachment" }
+
+            if (NexoCloudflareMediaClient.isConfigured()) {
+                val uploaded = NexoCloudflareMediaClient.upload(conversationId, safeName, mimeType, file)
+                try {
+                    val messageId = callRpc<String>(
+                        "nexo_messaging_send_r2_attachment",
+                        buildJsonObject {
+                            put("p_conversation_id", conversationId)
+                            put("p_storage_path", uploaded.storagePath)
+                            put("p_file_name", safeName)
+                            put("p_mime_type", mimeType)
+                            put("p_file_size_bytes", uploaded.fileSizeBytes)
+                        }
+                    )
+                    return NexoMessagingResult(true, data = messageId)
+                } catch (sendError: Exception) {
+                    try { NexoCloudflareMediaClient.delete(conversationId, uploaded.storagePath) } catch (_: Exception) {}
+                    throw sendError
+                }
+            }
+
             val storagePath = "$userId/$conversationId/${UUID.randomUUID()}_$safeName"
             val messageBucket = NexoSupabase.client.storage.from("nexo-message-media")
             retryNexoResumableUpload {
@@ -1253,17 +1277,51 @@ object MessagingRepository {
         attachment: NexoMessageAttachmentRow
     ): NexoMessagingResult<String> {
         return try {
-            require(attachment.storageBucket == "nexo-message-media") {
-                "Invalid attachment storage location."
+            val url = when (attachment.storageBucket) {
+                "nexo-message-media" -> NexoSupabase.client.storage
+                    .from(attachment.storageBucket)
+                    .createSignedUrl(attachment.storagePath, expiresIn = 60.minutes)
+                "nexo-r2" -> NexoCloudflareMediaClient.signedUrl(attachment.conversationId, attachment.storagePath)
+                else -> throw IllegalStateException("Invalid attachment storage location.")
             }
-            val url = NexoSupabase.client.storage
-                .from(attachment.storageBucket)
-                .createSignedUrl(attachment.storagePath, expiresIn = 60.minutes)
             NexoMessagingResult(true, data = url)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Attachment could not be opened."))
+        }
+    }
+
+    @Serializable
+    private data class NexoMessageTranslationResponse(
+        val translation: String,
+        @SerialName("source_language") val sourceLanguage: String? = null,
+        @SerialName("target_language") val targetLanguage: String? = null
+    )
+
+    suspend fun translateMessage(messageId: String, targetLanguage: String = "bn"): NexoMessagingResult<String> {
+        if (messageId.isBlank() || targetLanguage !in setOf("en", "bn", "hi", "es", "fr")) {
+            return NexoMessagingResult(false, error = "Choose a valid message and translation language.")
+        }
+        return try {
+            val response = NexoSupabase.client.functions.invoke(
+                function = "nexo-message-translate",
+                body = buildJsonObject {
+                    put("message_id", messageId)
+                    put("target_language", targetLanguage)
+                }
+            )
+            val payload = Json { ignoreUnknownKeys = true }
+                .decodeFromString<NexoMessageTranslationResponse>(response.bodyAsText())
+            if (payload.translation.isBlank()) NexoMessagingResult(false, error = "The translation service returned an empty result.")
+            else NexoMessagingResult(true, data = payload.translation)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            NexoMessagingResult(false, error = nexoSafeMessagingError(
+                error.message,
+                "Translation could not be completed. Check the Cloudflare AI configuration and try again."
+            ))
         }
     }
 

@@ -63,9 +63,24 @@ Deno.serve(async (request: Request) => {
       for (const [bucket, paths] of grouped.entries()) {
         for (let offset = 0; offset < paths.length; offset += 100) {
           const chunk = paths.slice(offset, offset + 100);
-          const { error } = await supabase.storage.from(bucket).remove(chunk);
-          if (error) throw new Error("Expired attachment cleanup failed");
-          deletedFiles += chunk.length;
+          if (bucket === "nexo-r2") {
+            const workerUrl = (Deno.env.get("NEXO_MESSENGER_MEDIA_WORKER_URL") || "").replace(/\\/+$/, "");
+            const internalSecret = Deno.env.get("NEXO_MESSENGER_MEDIA_INTERNAL_SECRET") || "";
+            if (!workerUrl || !internalSecret) throw new Error("Cloudflare R2 cleanup is not configured");
+            const response = await fetch(`${workerUrl}/v1/internal/delete`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "X-NEXO-Internal-Secret": internalSecret },
+              body: JSON.stringify({ paths: chunk }),
+            });
+            if (!response.ok) throw new Error("Cloudflare R2 attachment cleanup failed");
+            deletedFiles += chunk.length;
+          } else if (bucket === "nexo-message-media") {
+            const { error } = await supabase.storage.from(bucket).remove(chunk);
+            if (error) throw new Error("Expired attachment cleanup failed");
+            deletedFiles += chunk.length;
+          } else {
+            throw new Error("Unexpected message attachment storage bucket");
+          }
         }
       }
 
