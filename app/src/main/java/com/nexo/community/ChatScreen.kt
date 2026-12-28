@@ -843,6 +843,8 @@ fun ChatScreen(
     }
 
     var showNotificationSettingsDialog by remember(conversationId) { mutableStateOf(false) }
+    var showDeleteConversationDialog by remember(conversationId) { mutableStateOf(false) }
+    var isDeletingConversation by remember(conversationId) { mutableStateOf(false) }
     var showMemberPreferencesDialog by remember(conversationId) { mutableStateOf(false) }
     var memberNickname by remember(conversationId) { mutableStateOf("") }
     var typingIndicatorEnabled by remember(conversationId) { mutableStateOf(true) }
@@ -3034,6 +3036,39 @@ fun ChatScreen(
                             showConversationMenu = false
                         }
                     )
+                    if (!isGroupConversation && !isBroadcastChannel && !otherUserId.isNullOrBlank()) {
+                        DropdownMenuItem(
+                            text = { Text("Block person") },
+                            onClick = {
+                                showConversationMenu = false
+                                scope.launch {
+                                    val blocked = ProfileRepository.blockUser(otherUserId)
+                                    if (blocked) {
+                                        statusMessage = "Person blocked."
+                                        onBack()
+                                    } else errorMessage = "This person could not be blocked. Please try again."
+                                }
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Restrict person") },
+                            onClick = {
+                                showConversationMenu = false
+                                scope.launch {
+                                    val restricted = ProfileRepository.restrictUser(otherUserId)
+                                    if (restricted) statusMessage = "Person restricted."
+                                    else errorMessage = "This person could not be restricted. Please try again."
+                                }
+                            }
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text("Delete conversation") },
+                        onClick = {
+                            showConversationMenu = false
+                            showDeleteConversationDialog = true
+                        }
+                    )
                     DropdownMenuItem(
                         text = { Text("Mark as unread") },
                         onClick = {
@@ -4451,6 +4486,41 @@ fun ChatScreen(
                     enabled = !isUpdatingMute,
                     onClick = { showNotificationSettingsDialog = false }
                 ) { Text("Close") }
+            }
+        )
+    }
+
+    if (showDeleteConversationDialog) {
+        NexoAlertDialog(
+            onDismissRequest = { if (!isDeletingConversation) showDeleteConversationDialog = false },
+            title = { Text("Delete conversation?") },
+            text = {
+                Text("This removes the conversation from your inbox only. Other participants keep their messages and conversation history.")
+            },
+            confirmButton = {
+                NexoTextButton(
+                    enabled = !isDeletingConversation,
+                    onClick = {
+                        scope.launch {
+                            isDeletingConversation = true
+                            val result = MessagingRepository.deleteConversationForMe(conversationId)
+                            if (result.success && result.data == true) {
+                                statusMessage = "Conversation deleted from your inbox."
+                                showDeleteConversationDialog = false
+                                onBack()
+                            } else {
+                                errorMessage = safeError(result.error, "Conversation could not be deleted.")
+                            }
+                            isDeletingConversation = false
+                        }
+                    }
+                ) { Text(if (isDeletingConversation) "Deleting…" else "Delete for me") }
+            },
+            dismissButton = {
+                NexoTextButton(
+                    enabled = !isDeletingConversation,
+                    onClick = { showDeleteConversationDialog = false }
+                ) { Text("Cancel") }
             }
         )
     }
