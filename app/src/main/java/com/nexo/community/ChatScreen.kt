@@ -773,6 +773,8 @@ fun ChatScreen(
     var selectedActionMessage by remember(conversationId) {
         mutableStateOf<NexoMessageRow?>(null)
     }
+    var messageDetailsTarget by remember(conversationId) { mutableStateOf<NexoMessageRow?>(null) }
+    var translateMessageTarget by remember(conversationId) { mutableStateOf<NexoMessageRow?>(null) }
 
     var selectedReactionMessage by remember(conversationId) {
         mutableStateOf<NexoMessageRow?>(null)
@@ -3626,6 +3628,38 @@ fun ChatScreen(
                                                 ) { Text("Reply", style = MaterialTheme.typography.labelSmall) }
                                             }
 
+                                            if (message.messageType == "text" && !message.body.isNullOrBlank()) {
+                                                NexoTextButton(
+                                                    onClick = {
+                                                        selectedActionMessage = null
+                                                        val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                                                        clipboard?.setPrimaryClip(
+                                                            android.content.ClipData.newPlainText("NEXO message", message.body.orEmpty())
+                                                        )
+                                                        statusMessage = "Message copied."
+                                                    },
+                                                    contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
+                                                ) { Text("Copy", style = MaterialTheme.typography.labelSmall) }
+                                            }
+
+                                            NexoTextButton(
+                                                onClick = {
+                                                    selectedActionMessage = null
+                                                    messageDetailsTarget = message
+                                                },
+                                                contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
+                                            ) { Text("Details", style = MaterialTheme.typography.labelSmall) }
+
+                                            if (message.messageType == "text" && !message.body.isNullOrBlank()) {
+                                                NexoTextButton(
+                                                    onClick = {
+                                                        selectedActionMessage = null
+                                                        translateMessageTarget = message
+                                                    },
+                                                    contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
+                                                ) { Text("Translate", style = MaterialTheme.typography.labelSmall) }
+                                            }
+
                                             NexoTextButton(
                                                 onClick = {
                                                     selectedActionMessage = null
@@ -4538,6 +4572,59 @@ fun ChatScreen(
                     enabled = !isUpdatingMute,
                     onClick = { showNotificationSettingsDialog = false }
                 ) { Text("Close") }
+            }
+        )
+    }
+
+    messageDetailsTarget?.let { target ->
+        val receipt = messageReceipts[target.id]
+        NexoAlertDialog(
+            onDismissRequest = { messageDetailsTarget = null },
+            title = { Text("Message details") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
+                    Text("Sent: ${formatMessageTime(target.createdAt).ifBlank { "Unavailable" }}")
+                    target.editedAt?.let { Text("Edited: ${formatMessageTime(it).ifBlank { "Unavailable" }}") }
+                    if (target.senderId == currentUserId) {
+                        Text("Delivered: ${formatMessageTime(receipt?.deliveredAt).ifBlank { "Not confirmed" }}")
+                        Text("Seen: ${formatMessageTime(receipt?.readAt).ifBlank { "Not seen" }}")
+                    } else {
+                        Text("Delivery details are visible to the sender.")
+                    }
+                }
+            },
+            confirmButton = {
+                NexoTextButton(onClick = { messageDetailsTarget = null }) { Text("Close") }
+            }
+        )
+    }
+
+    translateMessageTarget?.let { target ->
+        NexoAlertDialog(
+            onDismissRequest = { translateMessageTarget = null },
+            title = { Text("Translate message") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
+                    Text(target.body.orEmpty())
+                    Text(
+                        "Translation isn't connected to a translation provider yet. Your original message is unchanged.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            },
+            confirmButton = {
+                NexoTextButton(onClick = { translateMessageTarget = null }) { Text("Close") }
+            },
+            dismissButton = {
+                NexoTextButton(
+                    onClick = {
+                        val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                        clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("NEXO message", target.body.orEmpty()))
+                        translateMessageTarget = null
+                        statusMessage = "Original message copied."
+                    }
+                ) { Text("Copy original") }
             }
         )
     }
