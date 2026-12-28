@@ -755,17 +755,6 @@ private fun NexoApp(
         )
     }
 
-    var notificationPermissionRequested by remember {
-        mutableStateOf(false)
-    }
-
-    val notificationPermissionLauncher =
-        rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.RequestPermission()
-        ) { isGranted ->
-            NexoDiagnostics.record("push_notification_permission_result", "granted=$isGranted")
-        }
-
     // AUTHENTICATION SESSION. Capture the client/slot pair so a late event from the old account cannot be recorded under a newly selected slot.
     val sessionAccountSlotId = NexoSupabase.activeAccountSlotId()
     val sessionSupabaseClient = NexoSupabase.client
