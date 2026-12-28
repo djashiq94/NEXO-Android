@@ -997,6 +997,48 @@ fun ChatScreen(
     var isSubmittingReport by remember(conversationId) { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(conversationId) {
+        val preferences = MessagingRepository.loadConversationMemberPreferences(conversationId)
+        if (preferences.success) {
+            memberNickname = preferences.data?.nickname.orEmpty()
+            typingIndicatorEnabled = preferences.data?.typingIndicatorEnabled ?: true
+            autoSavePhotosEnabled = preferences.data?.autoSavePhotos ?: false
+        }
+    }
+
+    val autoSavePhotoAttachments = messageAttachments.values
+        .flatten()
+        .filter { it.mimeType in setOf("image/jpeg", "image/png", "image/webp", "image/gif") }
+    LaunchedEffect(
+        conversationId,
+        autoSavePhotosEnabled,
+        autoSavePhotoAttachments.map { it.id }.joinToString("|")
+    ) {
+        if (autoSavePhotosEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            for (attachment in autoSavePhotoAttachments) {
+                if (NexoMessengerPhotoSaver.wasSaved(context, attachment.id)) continue
+                val message = messages.firstOrNull { it.id == attachment.messageId } ?: continue
+                if (message.senderId == currentUserId) continue
+                val signed = MessagingRepository.getAttachmentSignedUrl(attachment)
+                val url = signed.data?.takeIf { signed.success && it.startsWith("https://") } ?: continue
+                try {
+                    NexoMessengerPhotoSaver.save(
+                        context = context,
+                        signedUrl = url,
+                        fileName = attachment.fileName,
+                        mimeType = attachment.mimeType
+                    )
+                    NexoMessengerPhotoSaver.markSaved(context, attachment.id)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Auto-save is best-effort and must never block message reading.
+                }
+            }
+        }
+    }
+
     val density = LocalDensity.current
     val screenWidthPx = with(density) { LocalConfiguration.current.screenWidthDp.dp.roundToPx() }
 
