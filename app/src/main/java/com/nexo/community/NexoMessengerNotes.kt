@@ -57,16 +57,34 @@ fun NexoMessengerNotesStrip(
         ) {
             item {
                 Column(
-                    modifier = Modifier.size(width = 72.dp, height = 96.dp).clickable {
+                    modifier = Modifier.size(width = 76.dp, height = 104.dp).clickable {
                         noteText = myNote?.noteText.orEmpty()
                         noteError = null
                         noteDialogOpen = true
                     },
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
+                    if (myNote != null) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.tertiaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                myNote.noteText,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 3.dp),
+                                maxLines = 2,
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    } else {
+                        Spacer(Modifier.height(28.dp))
+                    }
                     Box(contentAlignment = Alignment.BottomEnd) {
                         Surface(
-                            modifier = Modifier.size(60.dp),
+                            modifier = Modifier.size(52.dp),
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.primaryContainer
                         ) {
@@ -82,31 +100,51 @@ fun NexoMessengerNotesStrip(
                             Icon(Icons.Default.Add, contentDescription = "Leave a note", tint = MaterialTheme.colorScheme.onPrimary)
                         }
                     }
-                    Spacer(Modifier.height(4.dp))
-                    Text(myNote?.noteText ?: "Leave a note", maxLines = 2, style = MaterialTheme.typography.labelSmall)
+                    Text(
+                        if (myNote == null) "Leave a note" else "Your note",
+                        maxLines = 1,
+                        style = MaterialTheme.typography.labelSmall
+                    )
                 }
             }
             items(friends.take(20), key = { it.userId }) { friend ->
                 val note = notes.firstOrNull { it.userId == friend.userId }
                 Column(
-                    modifier = Modifier.size(width = 72.dp, height = 96.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    modifier = Modifier.size(width = 76.dp, height = 104.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
+                    if (note != null) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.tertiaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                note.noteText,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 3.dp),
+                                maxLines = 2,
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    } else {
+                        Spacer(Modifier.height(28.dp))
+                    }
                     Surface(
-                        modifier = Modifier.size(60.dp).clip(CircleShape),
+                        modifier = Modifier.size(52.dp).clip(CircleShape),
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.surfaceVariant
                     ) {
                         AsyncImage(
                             model = friend.profilePhotoUrl,
                             contentDescription = friend.username ?: "NEXO member",
-                            modifier = Modifier.size(60.dp).clip(CircleShape)
+                            modifier = Modifier.size(52.dp).clip(CircleShape)
                         )
                     }
-                    Spacer(Modifier.height(4.dp))
                     Text(
-                        note?.noteText ?: listOfNotNull(friend.firstName, friend.lastName).joinToString(" ").ifBlank { "Friend" },
-                        maxLines = 2,
+                        listOfNotNull(friend.firstName, friend.lastName).joinToString(" ").ifBlank { "Friend" },
+                        maxLines = 1,
                         style = MaterialTheme.typography.labelSmall
                     )
                 }
