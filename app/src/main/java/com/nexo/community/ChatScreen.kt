@@ -751,6 +751,7 @@ fun ChatScreen(
     onOpenPost: (String) -> Unit = {},
     onOpenProfile: (String) -> Unit = {}
 ) {
+    val hasProfileIntro = !isGroupConversation && !isBroadcastChannel && !otherUserId.isNullOrBlank()
     val messages = remember(conversationId) {
         mutableStateListOf<NexoMessageRow>()
     }
@@ -2897,7 +2898,6 @@ fun ChatScreen(
         }
     }
 
-    val hasProfileIntro = !isGroupConversation && !isBroadcastChannel && !otherUserId.isNullOrBlank()
     val activeChatPalette = chatThemePalette(chatTheme)
     val ownBubbleColor = activeChatPalette.first
     val otherBubbleColor = if (chatTheme == "default") MaterialTheme.colorScheme.surfaceVariant else activeChatPalette.second
