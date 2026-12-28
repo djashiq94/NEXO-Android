@@ -443,6 +443,56 @@ private fun NexoApp(
         mutableStateOf(AuthUiState.Loading)
     }
 
+    // Android 13+ requires an explicit runtime grant before NEXO can display
+    // notifications. Ask once after the user is authenticated, not during the
+    // sign-in screen, and never loop the prompt after a denial.
+    val notificationPermissionPreferences = remember(context) {
+        context.getSharedPreferences("nexo_push_preferences", android.content.Context.MODE_PRIVATE)
+    }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        NexoDiagnostics.record(
+            "push_notification_permission_result",
+            "granted=$granted"
+        )
+        if (granted) {
+            NexoPushManager.ensureNotificationChannel(context.applicationContext)
+            NexoPushManager.syncToken(context.applicationContext)
+        }
+    }
+
+    LaunchedEffect(authUiState) {
+        if (authUiState != AuthUiState.SignedIn || Build.VERSION.SDK_INT < 33) {
+            return@LaunchedEffect
+        }
+        val permissionGranted =
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        if (permissionGranted) {
+            NexoDiagnostics.record("push_notification_permission", "status=granted")
+            return@LaunchedEffect
+        }
+
+        val alreadyAsked = notificationPermissionPreferences.getBoolean(
+            "post_notifications_permission_requested",
+            false
+        )
+        if (alreadyAsked) {
+            NexoDiagnostics.record("push_notification_permission", "status=denied_or_not_requested_again")
+            return@LaunchedEffect
+        }
+
+        notificationPermissionPreferences.edit()
+            .putBoolean("post_notifications_permission_requested", true)
+            .apply()
+        // Let the authenticated home UI settle before showing the system prompt.
+        delay(700)
+        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
     LaunchedEffect(notificationTargetDestination, authUiState) {
         val destination = notificationTargetDestination ?: return@LaunchedEffect
         if (authUiState != AuthUiState.SignedIn) return@LaunchedEffect
