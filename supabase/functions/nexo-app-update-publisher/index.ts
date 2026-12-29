@@ -13,6 +13,7 @@ const ALLOWED_ABIS = ["arm64-v8a", "armeabi-v7a", "x86_64", "x86"] as const;
 
 type AbiName = typeof ALLOWED_ABIS[number];
 type VariantInput = { abi: AbiName; sha256: string; size_bytes: number };
+type BootstrapInput = { sha256: string; size_bytes: number };
 
 const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -173,6 +174,8 @@ async function publishRelease(
   buildNumber: number,
   runId: number,
   variants: VariantInput[],
+  bootstrap: BootstrapInput | null,
+  bootstrapPublicUrl: string | null,
   releaseNotes: string,
 ) {
   const publishedAt = new Date().toISOString();
@@ -186,13 +189,16 @@ async function publishRelease(
     };
   });
   const primary = apkVariants.find((item) => item.abi === "arm64-v8a")!;
+  const primaryUrl = bootstrapPublicUrl ?? primary.apk_url;
+  const primarySha256 = bootstrap?.sha256 ?? primary.apk_sha256;
+  const primarySizeBytes = bootstrap?.size_bytes ?? primary.apk_size_bytes;
   const manifest = {
     package_name: PACKAGE_NAME,
     version_code: versionCode,
     version_name: versionName,
-    apk_url: primary.apk_url,
-    apk_sha256: primary.apk_sha256,
-    apk_size_bytes: primary.apk_size_bytes,
+    apk_url: primaryUrl,
+    apk_sha256: primarySha256,
+    apk_size_bytes: primarySizeBytes,
     release_notes: releaseNotes.slice(0, 300),
     build_number: buildNumber,
     build_sha: buildSha,
@@ -200,6 +206,16 @@ async function publishRelease(
     apk_variants: apkVariants,
     storage_provider: "supabase",
   };
+
+  if (bootstrap) {
+    const bootstrapFilename = releasePath(versionCode, runId, "universal").split("/").pop()!;
+    const { data: bootstrapInfo, error: bootstrapError } = await supabase.storage
+      .from(BUCKET)
+      .list("releases", { search: bootstrapFilename, limit: 10 });
+    if (bootstrapError || !bootstrapInfo?.some((item) => item.name === bootstrapFilename)) {
+      throw new Error("Universal bootstrap APK was not found in Supabase Storage.");
+    }
+  }
 
   for (const variant of variants) {
     const filename = releasePath(versionCode, runId, variant.abi).split("/").pop()!;
@@ -274,6 +290,18 @@ Deno.serve(async (request: Request) => {
 
     const versionCode = Number(body.version_code);
     const variants = parseVariants(body.variants);
+    const bootstrapBody = body.bootstrap ?? null;
+    const bootstrap: BootstrapInput | null = bootstrapBody
+      ? { sha256: String(bootstrapBody.sha256 ?? "").toLowerCase(), size_bytes: Number(bootstrapBody.size_bytes) }
+      : null;
+    if (bootstrap) {
+      if (!/^[a-f0-9]{64}$/.test(bootstrap.sha256) ||
+          !Number.isSafeInteger(bootstrap.size_bytes) ||
+          bootstrap.size_bytes <= 0 ||
+          bootstrap.size_bytes > MAX_APK_BYTES) {
+        throw new Error("Invalid universal bootstrap APK metadata.");
+      }
+    }
     const runId = Number(body.run_id);
     const run = await validateGitHubRun(githubToken, runId, versionCode);
     const latestVersion = await getLatestVersionCode();
@@ -296,6 +324,21 @@ Deno.serve(async (request: Request) => {
           apk_public_url: publicUrl(apkPath),
         });
       }
+      if (bootstrap) {
+        const apkPath = releasePath(versionCode, runId, "universal");
+        const { data, error } = await supabase.storage
+          .from(BUCKET)
+          .createSignedUploadUrl(apkPath, { upsert: true });
+        if (error || !data?.signedUrl) {
+          throw new Error("Could not create the secure universal bootstrap APK upload URL.");
+        }
+        uploads.push({
+          abi: "universal",
+          apk_path: apkPath,
+          apk_upload_url: absoluteSignedUrl(data.signedUrl),
+          apk_public_url: publicUrl(apkPath),
+        });
+      }
       return reply({
         version_code: versionCode,
         run_id: runId,
@@ -309,6 +352,8 @@ Deno.serve(async (request: Request) => {
     const expectedVersionName = `${BASE_VERSION_NAME}+${run.run_number}`;
     const primary = variants.find((item) => item.abi === "arm64-v8a")!;
     const primaryPath = releasePath(versionCode, runId, "arm64-v8a");
+    const bootstrapPath = bootstrap ? releasePath(versionCode, runId, "universal") : null;
+    const expectedPrimaryUrl = bootstrap ? publicUrl(bootstrapPath!) : publicUrl(primaryPath);
     const variantsMatch = manifestVariants.length === variants.length && variants.every((variant) => {
       const published = manifestVariants.find((item: any) => item?.abi === variant.abi);
       const expectedUrl = publicUrl(releasePath(versionCode, runId, variant.abi));
@@ -323,9 +368,9 @@ Deno.serve(async (request: Request) => {
       manifest.version_name !== expectedVersionName ||
       manifest.build_number !== run.run_number ||
       manifest.build_sha !== run.head_sha ||
-      manifest.apk_url !== publicUrl(primaryPath) ||
-      manifest.apk_sha256 !== primary.sha256 ||
-      manifest.apk_size_bytes !== primary.size_bytes ||
+      manifest.apk_url !== expectedPrimaryUrl ||
+      manifest.apk_sha256 !== (bootstrap?.sha256 ?? primary.sha256) ||
+      manifest.apk_size_bytes !== (bootstrap?.size_bytes ?? primary.size_bytes) ||
       !variantsMatch
     ) {
       return reply({ error: "Release metadata does not match the verified four-ABI GitHub build." }, 400);
@@ -338,6 +383,8 @@ Deno.serve(async (request: Request) => {
       run.run_number,
       runId,
       variants,
+      bootstrap,
+      bootstrap ? publicUrl(bootstrapPath!) : null,
       String(manifest.release_notes ?? ""),
     );
     return reply({ ...result, published: true });
