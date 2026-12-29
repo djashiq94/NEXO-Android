@@ -4125,7 +4125,7 @@ fun ChatScreen(
                                                 ) { Text("Report", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error) }
                                             }
 
-                                            if (message.messageType == "text") {
+                                            if (message.messageType == "text" || messageAttachments[message.id].orEmpty().isNotEmpty()) {
                                                 NexoTextButton(
                                                     onClick = {
                                                         selectedActionMessage = null
@@ -6013,7 +6013,12 @@ fun ChatScreen(
             text = {
                 Column {
                     Text(
-                        sourceMessage.body.orEmpty(),
+                        if (!sourceMessage.body.isNullOrBlank()) {
+                            sourceMessage.body.orEmpty()
+                        } else {
+                            val count = messageAttachments[sourceMessage.id].orEmpty().size
+                            if (count == 1) "Attachment" else count.toString() + " attachments"
+                        },
                         maxLines = 3,
                         style = MaterialTheme.typography.bodyMedium
                     )
@@ -6049,13 +6054,17 @@ fun ChatScreen(
                                                     errorMessage = null
                                                     statusMessage = null
                                                     try {
-                                                        val result = MessagingRepository.forwardTextMessage(
-                                                            sourceMessageId = sourceMessage.id,
+                                                        val result = MessagingRepository.forwardMessageContent(
+                                                            sourceMessage = sourceMessage,
                                                             destinationConversationId = destination.conversationId
                                                         )
                                                         if (result.success) {
                                                             forwardingMessage = null
-                                                            statusMessage = "Message forwarded to ${destination.otherUserName}."
+                                                            statusMessage = if ((result.data ?: 0) > 1) {
+                                                                "Message and ${(result.data ?: 1) - 1} attachment(s) forwarded to ${destination.otherUserName}."
+                                                            } else {
+                                                                "Message forwarded to ${destination.otherUserName}."
+                                                            }
                                                         } else {
                                                             errorMessage = safeError(
                                                                 result.error,
