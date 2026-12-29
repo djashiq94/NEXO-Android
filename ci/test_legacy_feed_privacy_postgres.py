@@ -11,6 +11,7 @@ PROD_REF="ruerfdxpbywfyqtgzopi"
 FIXTURE=ROOT/"ci/postgres/legacy_feed_privacy_fixture.sql"
 ASSERTIONS=ROOT/"ci/postgres/legacy_feed_privacy_assertions.sql"
 TARGET=ROOT/"supabase/migrations/20261221100000_nexo_legacy_feed_privacy_hardening.sql"
+INTERACTIONS=ROOT/"supabase/migrations/20261229120000_nexo_post_interaction_visibility_hardening.sql"
 VISIBILITY=ROOT/"supabase/migrations/20261203164635_nexo_feed_reposts.sql"
 LOCK=ROOT/"supabase/migrations/20261204070906_nexo_profile_lock_privacy_enforcement.sql"
 
@@ -56,7 +57,7 @@ def main()->int:
  url=os.environ.get(ENV_NAME,"")
  if not url: raise SystemExit(f"Set {ENV_NAME} to a loopback-only disposable database URL.")
  validate_database_url(url)
- for path in (FIXTURE,ASSERTIONS,TARGET,VISIBILITY,LOCK):
+ for path in (FIXTURE,ASSERTIONS,TARGET,INTERACTIONS,VISIBILITY,LOCK):
   if not path.is_file(): raise SystemExit(f"Required source missing: {path.relative_to(ROOT)}")
  ready=False
  for _ in range(30):
@@ -70,7 +71,9 @@ def main()->int:
  run_psql(url,sql=install_visibility_helpers())
  print("3/4 Applying legacy-feed privacy candidate migration...")
  run_psql(url,file=TARGET)
- print("4/4 Running legacy-feed privacy and compatibility assertions...")
+ print("4/5 Applying post reaction/comment visibility correction...")
+ run_psql(url,file=INTERACTIONS)
+ print("5/5 Running legacy-feed and post-interaction privacy assertions...")
  run_psql(url,file=ASSERTIONS)
  print("PASS: isolated legacy-feed PostgreSQL integration completed.")
  print("Synthetic identities only; no remote Supabase, production credentials, or external services used.")
