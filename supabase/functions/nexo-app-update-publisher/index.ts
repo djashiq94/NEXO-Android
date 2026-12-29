@@ -152,7 +152,7 @@ async function cleanupOldApks(): Promise<number> {
       .slice(0, 2),
   );
   const obsolete = recognized
-    .filter((file) => !retainedVersions.has(file.version) || file.abi === "universal")
+    .filter((file) => !retainedVersions.has(file.version) || (file.abi === "universal" && file.version !== Math.max(...retainedVersions)))
     .map((file) => `${RELEASE_PREFIX}${file.name}`);
 
   let deleted = 0;
