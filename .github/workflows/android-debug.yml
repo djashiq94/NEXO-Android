@@ -411,13 +411,16 @@ jobs:
           bootstrap["apk_sha256"] = bootstrap_digest
           if bootstrap_size > 49_000_000:
               raise SystemExit("Universal bootstrap APK exceeds the 49 MB Supabase upload limit.")
+          # Keep the universal APK in Storage as a legacy artifact, but the
+          # authoritative manifest must point to a supported ABI APK. This
+          # prevents the updater from seeing a mixed universal+ABI manifest.
           manifest = {
               "package_name": "com.nexo.community",
               "version_code": version_code,
               "version_name": version_name,
-              "apk_url": bootstrap["apk_public_url"],
-              "apk_sha256": bootstrap_digest,
-              "apk_size_bytes": bootstrap_size,
+              "apk_url": primary["apk_url"],
+              "apk_sha256": primary["apk_sha256"],
+              "apk_size_bytes": primary["apk_size_bytes"],
               "build_number": build_number,
               "build_sha": build_sha,
               "release_notes": "NEXO Android release",
