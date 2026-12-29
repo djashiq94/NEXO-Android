@@ -172,7 +172,7 @@ object ProfileRepository {
 
         val profiles = NexoSupabase.client.postgrest
             .rpc(
-                function = "nexo_get_member_profile",
+                function = "nexo_get_member_profile_v2",
                 parameters = buildJsonObject {
                     put("p_member_user_id", memberUserId)
                 }
@@ -196,7 +196,7 @@ object ProfileRepository {
 
         val profiles = NexoSupabase.client.postgrest
             .rpc(
-                function = "nexo_get_my_profile_preview",
+                function = "nexo_get_my_profile_preview_v2",
                 parameters = buildJsonObject {
                     put(
                         "p_viewer_user_id",
@@ -278,6 +278,31 @@ object ProfileRepository {
             }
 
         return loadCurrentProfile()
+    }
+
+    suspend fun savePrivateProfileDetails(
+        education: String?,
+        workplace: String?
+    ): NexoPrivateInfo {
+        val userId = requireUserId()
+
+        NexoSupabase.client
+            .from("member_private")
+            .update(
+                NexoPrivateProfileDetailsUpdate(
+                    education = education,
+                    workplace = workplace
+                )
+            ) {
+                filter {
+                    eq("user_id", userId)
+                }
+            }
+
+        return loadPrivateInfoOrNull(userId)
+            ?: throw IllegalStateException(
+                "Your private profile details are not initialized yet. Please refresh your profile and try again."
+            )
     }
 
     suspend fun savePrivateInfo(
