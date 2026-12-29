@@ -1167,14 +1167,19 @@ fun OtherUserProfileScreen(
                                         if (!member.dateOfBirth.isNullOrBlank()) {
                                             ProfileDetailRow("Date of birth", member.dateOfBirth)
                                         }
-                                        if (
+                                        if (!member.canViewProfileDetails) {
+                                            Text(
+                                                "This member limits profile details to an audience that includes you.",
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        } else if (
                                             member.bio.isNullOrBlank() &&
                                             member.city.isNullOrBlank() &&
                                             member.hometown.isNullOrBlank() &&
                                             member.dateOfBirth.isNullOrBlank()
                                         ) {
                                             Text(
-                                                "No additional information available.",
+                                                "This member hasn't added any additional profile information yet.",
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
