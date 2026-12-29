@@ -619,3 +619,10 @@ A repository implementation, deployment record, or source inspection alone does 
 - P0 provenance remains partially mapped: Dec 26 stored transfer SQL maps the active feed objects, but the original Dec 3–5 per-file applied-history lineage remains unresolved; the Dec 3 interaction-hardening source is specifically missing from the current live add-comment/reaction definitions.
 - P2+ post-composition work remains gated.
 - Latest repository head observed before this continuity update: `c8ce6375f64651ae527a3bb16c6a3b4ef2ec3a43`.
+
+
+### CI cancellation clarification — News Feed source gates
+- GitHub Actions build **#2796 / run 52516399487** was associated with continuity commit `68921d7a643690fcecdaa4b0b9c104757adfbf8f`.
+- The job ended **cancelled** with `steps=null`; checkout and no test/build step ran. This is neither a pass nor a source/test failure. The cancellation occurred while additional mainline commits were arriving.
+- Therefore the new News Feed source guards, Android JVM tests, Android compilation and native PostgreSQL fixture remain **CODE ONLY / NOT RUN**.
+- Latest mainline head observed at this follow-up: `948669f1ed87f43dc5715ffafea8fb6bc32394c9`.
