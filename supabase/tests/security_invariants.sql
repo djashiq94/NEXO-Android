@@ -15,6 +15,21 @@ declare
     v_poll_message_id uuid;
     v_location_message_id uuid;
 begin
+    -- Passwords must never be represented in NEXO's custom public/private schema.
+    if exists (
+        select 1
+        from information_schema.columns
+        where table_schema in ('public', 'private')
+          and (
+            column_name ilike '%password%'
+            or column_name ilike '%passwd%'
+            or column_name ilike '%password_hash%'
+            or column_name ilike '%password_digest%'
+          )
+    ) then
+        raise exception 'Custom NEXO schema contains a password-like column';
+    end if;
+
     -- Verify that PostgREST rejects stale/revoked session IDs before RPC access.
     select pg_get_functiondef('private.nexo_mfa_pre_request()'::regprocedure)
       into v_definition;
