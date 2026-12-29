@@ -86,6 +86,54 @@ object NexoCloudflareMediaClient {
         }
     }
 
+    suspend fun downloadSignedUrlToFile(
+        signedUrl: String,
+        destination: File,
+        maxBytes: Long = 50L * 1024L * 1024L
+    ): File {
+        require(signedUrl.startsWith("https://")) { "Invalid media download URL." }
+        return withContext(Dispatchers.IO) {
+            val connection = (URL(signedUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 20_000
+                readTimeout = 120_000
+                instanceFollowRedirects = true
+            }
+            try {
+                val status = connection.responseCode
+                if (status !in 200..299) {
+                    throw IllegalStateException("Cloudflare media download failed (HTTP $status).")
+                }
+                val declaredLength = connection.contentLengthLong
+                if (declaredLength > maxBytes) {
+                    throw IllegalStateException("Attachment is too large to forward.")
+                }
+                destination.parentFile?.mkdirs()
+                var total = 0L
+                connection.inputStream.use { input ->
+                    destination.outputStream().use { output ->
+                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            if (total > maxBytes) {
+                                throw IllegalStateException("Attachment is too large to forward.")
+                            }
+                            output.write(buffer, 0, count)
+                        }
+                    }
+                }
+                destination
+            } catch (error: Exception) {
+                runCatching { destination.delete() }
+                throw error
+            } finally {
+                connection.disconnect()
+            }
+        }
+    }
+
     suspend fun delete(conversationId: String, storagePath: String) {
         val token = accessToken()
         withContext(Dispatchers.IO) {
