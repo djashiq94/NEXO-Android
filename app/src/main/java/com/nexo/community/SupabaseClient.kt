@@ -133,8 +133,8 @@ object NexoSupabase {
         // Registry updates must be based on the latest registry contents. Otherwise
         // a concurrent auth callback can save another account while activateSlot()
         // is suspended, and the old snapshot would overwrite that entry.
+        NexoEncryptedSessionManager(context, slotId).deleteSession()
         synchronized(this) {
-            NexoEncryptedSessionManager(context, slotId).deleteSession()
             val remaining = readAccountRegistry().filterNot { it.slotId == slotId }
             writeAccountRegistry(remaining)
         }
