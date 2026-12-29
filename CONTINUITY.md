@@ -653,3 +653,55 @@ A repository implementation, deployment record, or source inspection alone does 
 - Android workflow **#2812 / run 52517044116**, associated with commit `8c5253603c3b0c117fa2a2368c21daf29e416364`, also completed **cancelled** with no jobs returned (`steps=null`). Subsequent mainline pushes arrived while it was queued.
 - No News Feed source guard, JVM test, Gradle compile or APK build step has produced output in this run. Treat all new source/JVM tests as **CODE ONLY / NOT RUN**.
 - Latest mainline head observed at this checkpoint: `1e4bf76dfd80c5f85c4dc921da5081b9ce410876`.
+
+
+## 29 December 2026 — Settings & Privacy P0 content-audience implementation
+
+### Audit baseline
+- Read README.md, CONTINUITY.md, and supabase/tests/security_invariants.sql before changing this workstream.
+- Added docs/CONTENT_AUDIENCE_PRIVACY_AUDIT_20261229.md with the live catalog/RPC and Android source map.
+- Live catalog: posts and stories have RLS enabled; authenticated direct SELECT is false for posts, stories and post_attachments. These are RPC-mediated surfaces, so SECURITY DEFINER read/mutation RPCs must all share the same visibility predicate.
+- Reels are not a separate table: they are video post_attachments on posts, returned by nexo_posts_get_member_reels. Reels must inherit Post visibility.
+- Existing friend_list_custom_audience is specifically for friend-list disclosure. It is not repurposed for Post/Story audiences.
+- Existing shared helpers were already strong foundations: nexo_posts_can_view_post checked active author, profile lock, reciprocal blocks, friends/followers and shared-source recursion; nexo_stories_can_view checked active owner/viewer, expiry/deletion, profile lock, reciprocal blocks, friends/followers and original-post visibility.
+- Confirmed gaps: no Post/Story custom allowlist; Stories lacked only_me; legacy offset feed and comment/reaction mutations have their own forward-only prerequisites below.
+
+### Forward-only source changes
+- New migration supabase/migrations/20261229160000_nexo_content_audience_privacy_enforcement.sql:
+  - Adds private post_custom_audience and story_custom_audience allowlists with foreign keys, RLS enabled and no direct anon/authenticated table grants.
+  - Adds custom to existing Post/Story visibility constraints and only_me to Story.
+  - Extends shared Post/Story visibility helpers with friend-only custom allowlist checks while retaining profile-lock, active-account, reciprocal-block and shared-post checks.
+  - Adds owner-scoped custom-audience write/create/update RPCs; audience writes accept only 1–500 unique, active, unblocked friends.
+  - Adds default_post_visibility and default_story_visibility to the existing profile_privacy row.
+  - Leaves the existing legacy feed and interaction replacement migrations as prerequisites rather than duplicating their RPC definitions.
+- Prerequisite forward migrations retained unchanged:
+  1. 20261221100000_nexo_legacy_feed_privacy_hardening.sql — legacy offset feed uses shared Post visibility and retains profile-discovery filtering/active-viewer checks.
+  2. 20261229120000_nexo_post_interaction_visibility_hardening.sql — comment/reaction mutations use shared Post visibility and active-viewer checks.
+  3. 20261229160000_nexo_content_audience_privacy_enforcement.sql — custom/Only me audiences and defaults.
+- Android source:
+  - PostsRepository.kt adds custom create/background/draft audience RPC calls.
+  - LiveFeedScreen.kt adds per-post custom friend selection and loads all friends for the picker.
+  - StoriesRepository.kt adds custom audience and Only me Story RPC calls.
+  - StoriesComponents.kt adds custom Story audience picker.
+  - ProfileModels.kt and PrivacySettingsScreen.kt add saved default Post/Story audience preferences in the existing profile_privacy model.
+- Regression artifacts:
+  - supabase/tests/content_audience_security.sql
+  - ci/test_content_audience_privacy.py (wired into .github/workflows/android-debug.yml)
+  - Extended supabase/tests/security_invariants.sql for audience table RLS/ACL, defaults, shared helpers, feed/profile/Reels/media and Storage paths.
+
+### Verification evidence
+- VERIFIED BY TEST: Replayed all three migrations in dependency order against the destination schema inside one transaction; executed the Post/Story audience invariant block and content_audience_security.sql; result returned [] with no SQL exceptions.
+- Positive cases: owner and included friend can access custom Post/Story; included friend can read custom Post through legacy feed and Story through Story feed; included friend can retrieve custom Story media through the Storage authorization helper.
+- Negative cases: excluded member denied custom Post/Story and Story media; Only me Post/Story denied to non-owners; legacy feed and by-ID Post RPC do not disclose restricted Post; excluded member cannot comment/react; non-friend cannot be added to custom Post audience; reciprocal block revokes previously included Post/Story access; authenticated direct SELECT of custom audience tables is denied.
+- VERIFIED BY TEST: A read-only catalog check after rollback showed the new audience tables and default_post_visibility column absent, and migration 20261229160000 absent from the live ledger. No production schema/data/Storage changes were retained.
+- NOT PASSED — pre-existing invariant: Full security_invariants.sql replay stopped earlier at Member profile RPC does not safely handle missing companion rows and profile locks (DO block line 745), before reaching the new audience block. The new audience block passed independently after ordered migration replay. Full suite must be repaired before the migrations are eligible for production application.
+- CODE ONLY: Android Post/Story composer and Privacy Settings wiring. The workflow has been repeatedly cancelled while mainline commits arrive; no completed Android JVM/compile/APK result for these changes yet.
+- NEEDS LIVE DEVICE: Two-account Post/Story/Reels view, custom audience changes, media preview/download and unfriend/block acceptance. No device runtime claim is made.
+- NOT DEPLOYED: All three prerequisite/content audience migrations remain unapplied to production. The migration replay was rolled back.
+
+### Next unblocked actions
+1. Resolve the pre-existing member-profile invariant failure; rerun the complete security_invariants.sql in a disposable project.
+2. Run ci/test_content_audience_privacy.py and obtain a stable full Android CI run.
+3. Add custom audience selection to Post edit and Story post-share/repost UI; verify the current creation paths compile.
+4. Add authenticated two-account integration coverage for custom audiences, unfriend, block, direct RPC and Storage.
+5. Only after full disposable security/CI success, apply the three forward migrations in order and verify live ledger, RPC ACLs and Storage authorization.
