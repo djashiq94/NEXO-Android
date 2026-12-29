@@ -699,6 +699,26 @@ begin
         end if;
     end if;
 
+    -- "View as others" is an owner-only preview API. It may evaluate only
+    -- public audience or an actual active, unblocked friend of the owner.
+    if to_regprocedure('public.nexo_get_my_profile_preview(uuid)') is null then
+        raise exception 'Owner profile preview RPC is missing';
+    end if;
+    select pg_get_functiondef('public.nexo_get_my_profile_preview(uuid)'::regprocedure)
+      into v_definition;
+    if position('v_owner_id uuid := auth.uid()' in lower(v_definition)) = 0
+       or position('from public.friendships f' in lower(v_definition)) = 0
+       or position('from public.user_blocks b' in lower(v_definition)) = 0
+       or position('coalesce(pp.profile_visibility, ''friends'')' in lower(v_definition)) = 0
+       or position('coalesce(pp.dob_visibility, ''only_me'')' in lower(v_definition)) = 0
+       or position('coalesce(pp.friend_list_visibility, ''friends'')' in lower(v_definition)) = 0 then
+        raise exception 'Owner profile preview does not enforce the live profile audience rules';
+    end if;
+    if has_function_privilege('anon', 'public.nexo_get_my_profile_preview(uuid)', 'EXECUTE')
+       or not has_function_privilege('authenticated', 'public.nexo_get_my_profile_preview(uuid)', 'EXECUTE') then
+        raise exception 'Owner profile preview RPC grants are not least-privilege';
+    end if;
+
     -- Profile-lock visibility helper is internal; caller-supplied viewer IDs must not be a client RPC.
     if has_function_privilege(
         'authenticated',
