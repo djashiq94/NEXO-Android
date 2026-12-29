@@ -282,9 +282,17 @@ class MainActivity : AppCompatActivity() {
                 }
         }
 
-        NexoSupabase.client.handleDeeplinks(
+        // Bind this one-shot deep-link exchange to the account/client that
+        // received it. A delayed callback must not change the UI after a switch.
+        val callbackClient = NexoSupabase.client
+        val callbackSlotId = NexoSupabase.activeAccountSlotId()
+        callbackClient.handleDeeplinks(
             intent = intent,
             onSessionSuccess = {
+                if (
+                    callbackSlotId != NexoSupabase.activeAccountSlotId() ||
+                    callbackClient !== NexoSupabase.client
+                ) return@handleDeeplinks
                 if (isPasswordRecovery) {
                     passwordRecoveryRequested.value = true
                     verificationCompleted.value = false
