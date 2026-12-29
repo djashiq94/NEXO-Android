@@ -6,6 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MIGRATION = ROOT / "supabase/migrations/20261229100000_nexo_messenger_polls_and_location.sql"
 READ_HARDENING = ROOT / "supabase/migrations/20261229100300_nexo_messenger_poll_location_read_rpc_hardening.sql"
 REALTIME = ROOT / "supabase/migrations/20261229123000_nexo_realtime_message_locations.sql"
+BLOCK_HARDENING = ROOT / "supabase/migrations/20261229125000_nexo_messenger_poll_location_block_hardening.sql"
 
 class MessengerPollLocationMigrationContractTest(unittest.TestCase):
     @classmethod
@@ -13,6 +14,7 @@ class MessengerPollLocationMigrationContractTest(unittest.TestCase):
         cls.sql = MIGRATION.read_text(encoding="utf-8")
         cls.read_sql = READ_HARDENING.read_text(encoding="utf-8")
         cls.realtime_sql = REALTIME.read_text(encoding="utf-8")
+        cls.block_sql = BLOCK_HARDENING.read_text(encoding="utf-8")
 
     def test_message_types_and_tables_are_present(self):
         self.assertIn("'poll'", self.sql)
@@ -39,6 +41,12 @@ class MessengerPollLocationMigrationContractTest(unittest.TestCase):
         self.assertIn("expires_at > now()", self.sql)
         self.assertIn("cm.left_at IS NULL", self.sql)
         self.assertIn("public.nexo_messaging_can_view_message(m.id)", self.read_sql)
+
+    def test_block_boundary_is_explicit_for_poll_and_location_reads(self):
+        self.assertIn("FROM public.user_blocks ub", self.block_sql)
+        self.assertIn("Poll is unavailable", self.block_sql)
+        self.assertIn("m.sender_id", self.block_sql)
+        self.assertIn("ml.expires_at > pg_catalog.now()", self.block_sql)
 
     def test_client_table_privileges_are_revoked(self):
         self.assertIn("REVOKE ALL ON TABLE public.message_polls, public.message_poll_options, public.message_poll_votes FROM anon, authenticated", self.sql)
