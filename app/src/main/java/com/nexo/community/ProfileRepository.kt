@@ -60,6 +60,8 @@ data class NexoOtherMemberProfile(
     val bio: String? = null,
     val city: String? = null,
     val hometown: String? = null,
+    val workplace: String? = null,
+    val education: String? = null,
 
     @SerialName("date_of_birth")
     val dateOfBirth: String? = null,
