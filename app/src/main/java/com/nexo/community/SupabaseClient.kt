@@ -143,10 +143,6 @@ object NexoSupabase {
         }
     }
 
-    private suspend fun activateSlot(slotId: String) = accountSwitchMutex.withLock {
-        activateSlotLocked(slotId)
-    }
-
     private suspend fun activateSlotLocked(slotId: String) {
         val preferences = accountPreferences()
         val oldClient = activeClient
