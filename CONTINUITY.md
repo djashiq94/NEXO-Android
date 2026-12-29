@@ -3,9 +3,9 @@
 > Single source of truth for AI coding sessions. Update this file at the end of every meaningful PR or session. Do not invent features or tables not confirmed in the repo.
 
 ## Current Snapshot
-- **Last updated:** 2026-12-29 (Messenger poll/location authorization and private broadcast verification)
-- **Active branch / commit:** `main` / `b8174de0be02249f695a1855eb22d575116006c2` (HEAD immediately before this continuity checkpoint commit)
-- **Current phase:** Nexo Messenger P1 core-parity track; P0 CI/security gates remain monitored; live-device acceptance remains separate
+- **Last updated:** 2026-12-29 (NEXO Profile P0 reliability and privacy-safe About implementation)
+- **Active branch / commit:** `main` / `bd9ade69ddb955adabb99fbf35a50e00732b3a7d` (HEAD immediately before this profile checkpoint commit)
+- **Current phase:** NEXO Profile P0 reliability/privacy hardening; Messenger P1 and global CI/security gates remain monitored
 
 ## Architecture Boundaries (Do Not Violate)
 - **Supabase:** Auth (single source of truth), Postgres + RLS, Storage, Realtime.
@@ -505,3 +505,42 @@ A repository implementation, deployment record, or source inspection alone does 
 - Real Android location permission/map behavior and two-device Messenger realtime/call/FCM acceptance remain **NEEDS LIVE DEVICE**.
 - Latest full Android build evidence remains #2657 (APK assembly passed; publisher step failed). Latest later validation #2696 passed JVM tests but was cancelled before instrumentation compilation. No current-main complete APK build/publication is claimed.
 - E2EE remains plaintext-capable and **NOT COMPLETE**.
+
+
+## 29 December 2026 — NEXO Profile P0 implementation checkpoint
+
+### Step 1 — Profile companion-row reliability
+
+- Added forward-only migration `supabase/migrations/20261229160000_nexo_profile_companion_row_reliability.sql`.
+- The migration installs an INSERT-only, idempotent `profiles` trigger that provisions missing `member_private` and `profile_privacy` companion rows for future profile inserts. The trigger function is SECURITY DEFINER with an empty search path and no client EXECUTE grant.
+- Replaced `nexo_get_member_profile(uuid)` without changing its return signature. It now LEFT JOINs optional companion rows and uses conservative fallbacks when privacy is absent: profile visibility `friends`, DOB visibility `only_me`, friend-list visibility `friends`, and name/username discovery disabled. Profile details, DOB and friend/follow counts remain gated by the profile-lock helper and existing friendship/custom-audience rules.
+- Android `ProfileRepository.loadPrivateInfo()` now returns an empty owner-scoped `NexoPrivateInfo` when the optional row is absent rather than throwing. `loadPrivacySettings()` similarly returns documented model defaults when its row is absent. Save paths explicitly fail if the expected row is missing instead of silently reporting success after a zero-row update.
+- Added JVM test `app/src/test/java/com/nexo/community/NexoProfileCompanionRowsTest.kt` for empty private-info and privacy defaults.
+- Added `ci/test_profile_companion_migration.py` and wired it into `.github/workflows/android-debug.yml`. Added profile-specific assertions to `supabase/tests/security_invariants.sql` and expanded `supabase/tests/social_messaging_integration_test.ts` for profile lock, blocks, directional follows, and friend-visible relationship counts.
+- Updated `docs/MIGRATION_RECONCILIATION.csv` with the new source-only migration row.
+
+**SQL runtime evidence:** executed the exact migration body inside a transaction against the NEXO destination, then called the replaced `nexo_get_member_profile(uuid)` using an existing active target missing its privacy companion and a non-friend viewer. The RPC returned one row and failed closed: no profile details, DOB, friend-list permission or relationship counts. The transaction was rolled back successfully.
+
+**Post-rollback verification:** the destination still has exactly 2 active profiles missing `profile_privacy`, 2 active profiles missing `member_private`, 0 persisted companion-row triggers from the test migration, and 0 migration-ledger rows for `20261229160000`. No existing production rows were inserted, updated or deleted. The migration is **CODE ONLY / NOT APPLIED**.
+
+### Step 2 — Complete the About section
+
+- `ProfileScreen.kt` now loads the signed-in owner's private profile details independently of the public profile shell and displays DOB, gender, education and workplace only in the owner's own About section. Missing optional private data no longer blocks the profile shell.
+- `OtherUserProfileScreen.kt` now distinguishes details hidden by privacy settings from a member who has not added any additional profile information.
+- Other-member private fields remain absent from the payload until the field-level privacy migration in P1 is implemented and verified.
+
+### Verification status at this checkpoint
+
+- Destination transaction-scoped missing-privacy RPC test: **PASS**, rolled back; no persistent schema/data change.
+- JVM fallback tests: **CODE ONLY / CI PENDING**.
+- Migration Python contract test and security-invariant source checks: **CODE ONLY / CI PENDING**.
+- Two-account block/profile-lock/follow integration extension: **CODE ONLY / NEEDS DEDICATED NON-PRODUCTION CREDENTIALS**.
+- Companion-trigger INSERT execution: **NEEDS ISOLATED INSERT FIXTURE**; no production profile insert was attempted.
+- Physical Android profile/privacy UI acceptance: **NEEDS LIVE DEVICE**.
+- GitHub Actions run `52515248479` was **PENDING** at checkpoint time; earlier runs were cancelled by subsequent main-branch pushes, not reported as test failures. No build or JVM pass is claimed.
+
+### Next profile queue items
+
+1. Finish P0 verification from the current mainline CI result; then add a safe owner-only "View as others" preview backed by backend audience evaluation.
+2. Add explicit field-level privacy controls for workplace and education before exposing those values in other-member payloads.
+3. Continue the remaining P1 profile presentation work only after P0 security/verification gates are green.
