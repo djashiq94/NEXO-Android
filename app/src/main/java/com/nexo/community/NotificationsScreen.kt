@@ -119,8 +119,6 @@ fun NotificationsScreen(
 ) {
     val scope = rememberCoroutineScope()
     val resolvedUserId = currentUserId
-    LaunchedEffect(Unit) {
-    }
     val userId = resolvedUserId
     val listState = rememberLazyListState()
 
