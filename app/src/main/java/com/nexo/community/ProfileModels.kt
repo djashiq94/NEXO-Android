@@ -112,8 +112,8 @@ data class NexoPrivateInfoUpdate(
 
 @Serializable
 data class NexoPrivateProfileDetailsUpdate(
-    val education: String? = null,
-    val workplace: String? = null
+    val education: String?,
+    val workplace: String?
 )
 
 @Serializable
@@ -125,9 +125,9 @@ data class NexoProfilePrivacyUpdate(
     @SerialName("friend_list_visibility")
     val friendListVisibility: String,
     @SerialName("workplace_visibility")
-    val workplaceVisibility: String = "only_me",
+    val workplaceVisibility: String,
     @SerialName("education_visibility")
-    val educationVisibility: String = "only_me",
+    val educationVisibility: String,
     @SerialName("online_status_visibility")
     val onlineStatusVisibility: String,
     @SerialName("last_active_visibility")
