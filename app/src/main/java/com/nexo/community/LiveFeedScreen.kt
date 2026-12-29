@@ -589,18 +589,33 @@ fun LiveFeedScreen(
                         }
                         NexoPrimaryButton(
                             text = if (posting) "Posting" else "Post",
-                            enabled = (draft.isNotBlank() || selectedMediaUris.isNotEmpty()) && !posting,
+                            enabled = (draft.isNotBlank() || selectedMediaUris.isNotEmpty()) &&
+                                !posting && (visibility != "custom" || customPostAudienceIds.isNotEmpty()),
                             loading = posting,
                             onClick = {
                                 val mediaToUpload = selectedMediaUris.toList()
                                 val caption = draft
                                 val selectedBackground = backgroundStyle
+                                val selectedCustomAudience = customPostAudienceIds.toSet()
                                 scope.launch {
                                     posting = true
                                     error = null
                                     try {
                                         if (mediaToUpload.isEmpty()) {
-                                            if (selectedBackground != null) {
+                                            if (visibility == "custom") {
+                                                if (selectedBackground != null) {
+                                                    PostsRepository.createPostWithBackgroundCustom(
+                                                        content = caption,
+                                                        backgroundStyle = selectedBackground,
+                                                        viewerUserIds = selectedCustomAudience
+                                                    ).getOrThrow()
+                                                } else {
+                                                    PostsRepository.createPostCustom(
+                                                        content = caption,
+                                                        viewerUserIds = selectedCustomAudience
+                                                    ).getOrThrow()
+                                                }
+                                            } else if (selectedBackground != null) {
                                                 PostsRepository.createPostWithBackground(
                                                     content = caption,
                                                     visibility = visibility,
@@ -610,7 +625,8 @@ fun LiveFeedScreen(
                                                 PostsRepository.createPost(caption, visibility).getOrThrow()
                                             }
                                         } else {
-                                            val postId = PostsRepository.createPostDraft(caption, visibility).getOrThrow()
+                                            val draftVisibility = if (visibility == "custom") "only_me" else visibility
+                                            val postId = PostsRepository.createPostDraft(caption, draftVisibility).getOrThrow()
                                             try {
                                                 mediaToUpload.forEachIndexed { index, uri ->
                                                     val file = withContext(Dispatchers.IO) {
@@ -625,6 +641,13 @@ fun LiveFeedScreen(
                                                         sortOrder = index
                                                     ).getOrThrow()
                                                 }
+                                                if (visibility == "custom") {
+                                                    val audienceSaved = PostsRepository.setPostCustomAudience(
+                                                        postId,
+                                                        selectedCustomAudience
+                                                    ).getOrThrow()
+                                                    check(audienceSaved) { "Your custom audience could not be saved." }
+                                                }
                                                 val published = PostsRepository.publishPostDraft(postId).getOrThrow()
                                                 check(published) { "Your post could not be published." }
                                             } catch (uploadError: Exception) {
@@ -637,6 +660,8 @@ fun LiveFeedScreen(
                                         draft = ""
                                         backgroundStyle = null
                                         selectedMediaUris = emptyList()
+                                        customPostAudienceIds = emptySet()
+                                        visibility = "friends"
                                         refresh()
                                     } catch (cancelled: CancellationException) {
                                         throw cancelled
