@@ -70,6 +70,9 @@ data class NexoProfilePrivacy(
     val profileLocked: Boolean = false
 )
 
+internal fun defaultNexoProfilePrivacy(userId: String): NexoProfilePrivacy =
+    NexoProfilePrivacy(userId = userId)
+
 @Serializable
 data class NexoProfileUpdate(
     @SerialName("first_name")
