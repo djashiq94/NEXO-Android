@@ -513,7 +513,7 @@ private fun NexoApp(
     var mfaRequiredFactors by remember { mutableStateOf<List<NexoMfaFactorOption>>(emptyList()) }
 
     // Keep the Alerts badge current even while another tab is visible.
-    LaunchedEffect(authUiState, appInForeground) {
+    LaunchedEffect(authUiState, appInForeground, NexoSupabase.activeAccountSlotId()) {
         if (authUiState != AuthUiState.SignedIn || !appInForeground) {
             if (authUiState != AuthUiState.SignedIn) notificationUnreadCount = 0L
             return@LaunchedEffect
@@ -563,7 +563,7 @@ private fun NexoApp(
     // Keep the Messages badge current across tabs using the authenticated,
     // privacy-filtered unread-count RPC. Realtime events trigger an immediate
     // refresh; the periodic refresh recovers from missed/disconnected events.
-    LaunchedEffect(authUiState, appInForeground) {
+    LaunchedEffect(authUiState, appInForeground, NexoSupabase.activeAccountSlotId()) {
         if (authUiState != AuthUiState.SignedIn || !appInForeground) {
             if (authUiState != AuthUiState.SignedIn) messageUnreadCount = 0L
             return@LaunchedEffect
@@ -934,7 +934,7 @@ private fun NexoApp(
     // Supabase Realtime also removes presence when the connection
     // is disconnected unexpectedly.
 
-    LaunchedEffect(authUiState, appInForeground) {
+    LaunchedEffect(authUiState, appInForeground, NexoSupabase.activeAccountSlotId()) {
 
         if (
             authUiState == AuthUiState.SignedIn &&
