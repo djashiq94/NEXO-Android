@@ -1164,18 +1164,26 @@ fun OtherUserProfileScreen(
                                         if (!member.hometown.isNullOrBlank()) {
                                             ProfileDetailRow("Hometown", member.hometown)
                                         }
+                                        if (!member.workplace.isNullOrBlank()) {
+                                            ProfileDetailRow("Workplace", member.workplace)
+                                        }
+                                        if (!member.education.isNullOrBlank()) {
+                                            ProfileDetailRow("Education", member.education)
+                                        }
                                         if (!member.dateOfBirth.isNullOrBlank()) {
                                             ProfileDetailRow("Date of birth", member.dateOfBirth)
                                         }
                                         if (!member.canViewProfileDetails) {
                                             Text(
-                                                "This member limits profile details to an audience that includes you.",
+                                                "This member's profile details are hidden by their privacy settings.",
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         } else if (
                                             member.bio.isNullOrBlank() &&
                                             member.city.isNullOrBlank() &&
                                             member.hometown.isNullOrBlank() &&
+                                            member.workplace.isNullOrBlank() &&
+                                            member.education.isNullOrBlank() &&
                                             member.dateOfBirth.isNullOrBlank()
                                         ) {
                                             Text(
