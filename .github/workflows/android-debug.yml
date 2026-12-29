@@ -79,6 +79,9 @@ jobs:
       - name: Validate profile companion-row migration contract
         run: python3 ci/test_profile_companion_migration.py
 
+      - name: Validate profile preview migration contract
+        run: python3 ci/test_profile_preview_migration.py
+
       - name: Validate NEXO APK publisher contract
         run: python3 ci/test_nexo_app_update_publisher.py
 
