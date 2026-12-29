@@ -124,13 +124,20 @@ fun NotificationsScreen(
             resolvedUserId = currentUserId
             return@LaunchedEffect
         }
-        repeat(20) {
+        // MainActivity can enter the authenticated UI before its first
+        // composition has a non-null currentUserId. Keep resolving the
+        // Supabase session long enough for auth/session restore to settle.
+        repeat(80) {
             val id = MessagingRepository.currentUserId()
             if (!id.isNullOrBlank()) {
                 resolvedUserId = id
                 return@LaunchedEffect
             }
             delay(250)
+        }
+        if (resolvedUserId.isNullOrBlank()) {
+            errorMessage = "Your session is still loading. Please refresh and try again."
+            isLoading = false
         }
     }
     val userId = resolvedUserId
@@ -390,6 +397,8 @@ fun NotificationsScreen(
     }
 
     LaunchedEffect(userId, selectedCategory, unreadOnly) {
+        // Do not issue the feed RPC while authentication is still restoring.
+        if (userId.isNullOrBlank()) return@LaunchedEffect
         val preservePosition = lastLoadedNotificationFilterKey == notificationFilterKey
         reloadNotifications(preservePosition = preservePosition)
     }
