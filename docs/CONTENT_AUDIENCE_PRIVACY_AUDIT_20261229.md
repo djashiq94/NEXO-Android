@@ -51,7 +51,7 @@ Migration: `supabase/migrations/20261229160000_nexo_content_audience_privacy_enf
 - Adds `custom` to existing Post/Story visibility constraints; adds Story `only_me`.
 - Extends `nexo_posts_can_view_post` and `nexo_stories_can_view` with custom-audience membership while retaining friendship validation, profile-lock checks, reciprocal blocks, active-account checks and shared-post recursion.
 - Adds owner-scoped custom audience write RPCs; the write paths accept only 1–500 unique, active, unblocked friends. Custom Story creation and post-share wrappers register the audience atomically with the visibility transition.
-- Rewrites the legacy Post feed, comment and reaction RPCs to call the shared visibility helper.
+- Depends on the already-tracked forward-only prerequisites `20261221100000_nexo_legacy_feed_privacy_hardening.sql` and `20261229120000_nexo_post_interaction_visibility_hardening.sql` for the legacy offset feed, comment and reaction RPCs. The new audience migration deliberately does not duplicate those replacements.
 - Adds `default_post_visibility` and `default_story_visibility` to the existing `profile_privacy` row. These are composer defaults, not authorization shortcuts.
 - Android source adds Post/Story custom audience pickers, custom RPC calls, full friend-list loading for the audience picker, and saved default audience controls in Privacy Settings.
 
@@ -62,8 +62,9 @@ Regression artifacts:
 
 ## Verification status
 
-- **VERIFIED BY TEST:** The full migration was replayed against the destination schema inside a transaction, followed by the positive/negative audience SQL test. It returned no SQL errors/assertion exceptions. The test checked owner access, included-friend access, excluded-member denial, legacy feed and by-ID denial, comment/reaction denial, and reciprocal-block revocation for both Post and Story.
+- **VERIFIED BY TEST:** The three ordered forward migrations (legacy feed hardening, post interaction hardening, then content audiences) were replayed against the destination schema inside a transaction. The dedicated positive/negative audience SQL test and the new Post/Story security-invariant block returned no SQL errors/assertion exceptions. The test checked owner access, included-friend access, excluded-member denial, legacy feed and by-ID denial, comment/reaction denial, Only me Post/Story denial, Story media Storage denial, rejection of non-friends in custom audiences, direct audience-table privilege denial, and reciprocal-block revocation for both Post and Story.
 - **VERIFIED BY TEST:** A read-only post-replay catalog check confirmed the transaction rolled back: both audience tables absent, default privacy column absent, and migration version `20261229160000` absent from the live migration ledger.
+- **NOT PASSED (unrelated existing invariant):** Running the entire `security_invariants.sql` in the same replay stopped earlier at `Member profile RPC does not safely handle missing companion rows and profile locks` (PL/pgSQL DO block line 745), before reaching the new audience assertions. The new audience assertion block was separately executed after the three migrations and passed. This pre-existing profile RPC invariant must be resolved before the full security suite can be marked green.
 - **CODE ONLY:** Android composer, Story creator and Privacy Settings wiring. CI/JVM/instrumentation compilation is still required before considering source integration validated.
 - **NEEDS LIVE DEVICE:** Real two-account Post/Story/Reels viewing, signed media retrieval, share/repost paths and audience changes after unfriend/block.
 - **NOT DEPLOYED:** The migration is tracked but not applied to production. No production schema or user content was changed.
@@ -71,7 +72,7 @@ Regression artifacts:
 ## Remaining P0 acceptance
 
 1. Run the new Python source guard and full Android CI on a stable main commit.
-2. Run the updated `security_invariants.sql` after applying the migration in a disposable test project.
-3. Add/execute a two-account integration test through authenticated PostgREST clients, including direct RPC, Storage path, unfriend and reciprocal-block cases.
+2. Resolve the unrelated existing member-profile invariant failure, then run the entire updated `security_invariants.sql` in a disposable test project.
+3. Add/execute a two-account authenticated PostgREST integration test, including direct RPC, Storage path, unfriend and reciprocal-block cases.
 4. Wire custom audience selection into Post edit and Story post-share UI; the initial Post and Story creation paths are implemented in source.
-5. Apply the migration only after clean CI and disposable-project replay; then verify the live migration ledger and ACLs.
+5. Apply the three ordered migrations only after clean CI and full disposable-project security replay; then verify the live migration ledger and ACLs.
