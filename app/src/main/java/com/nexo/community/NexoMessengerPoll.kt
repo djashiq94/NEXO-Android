@@ -27,11 +27,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import java.time.Instant
 
 @Composable
 internal fun NexoPollMessageCard(
     messageId: String,
     isMine: Boolean,
+    canClose: Boolean,
+    refreshKey: Int = 0,
     onStatus: (String) -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
@@ -54,7 +57,7 @@ internal fun NexoPollMessageCard(
         loading = false
     }
 
-    LaunchedEffect(messageId) { refresh() }
+    LaunchedEffect(messageId, refreshKey) { refresh() }
 
     fun closePoll() {
         if (voting) return
@@ -92,7 +95,21 @@ internal fun NexoPollMessageCard(
                 else -> {
                     val total = rows.sumOf { it.voteCount }.coerceAtLeast(1L)
                     val closed = rows.first().closedAt != null
-                    canClose = !closed && isMine
+                    val closesAt = rows.first().closesAt
+                    val closeLabel = if (closed) "Poll closed" else {
+                        closesAt?.let {
+                            runCatching {
+                                val seconds = java.time.Duration.between(Instant.now(), Instant.parse(it)).seconds
+                                when {
+                                    seconds <= 0 -> "Poll closed"
+                                    seconds < 60 -> "Closes in " + seconds + "s"
+                                    seconds < 3600 -> "Closes in " + (seconds / 60) + "m"
+                                    seconds < 86400 -> "Closes in " + (seconds / 3600) + "h"
+                                    else -> "Closes in " + (seconds / 86400) + "d"
+                                }
+                            }.getOrNull()
+                        } ?: "No closing time"
+                    }
                     rows.forEach { option ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -171,10 +188,10 @@ internal fun NexoPollMessageCard(
                         "Total votes: " + rows.sumOf { it.voteCount },
                         style = MaterialTheme.typography.labelSmall
                     )
+                    Text(closeLabel, style = MaterialTheme.typography.labelSmall)
                     if (!closed && canClose) {
                         NexoTextButton(onClick = { closePoll() }, enabled = !voting) { Text("Close poll") }
                     }
-                    if (closed) Text("Poll closed", style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
