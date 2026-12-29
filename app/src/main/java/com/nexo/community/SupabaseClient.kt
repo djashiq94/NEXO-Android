@@ -86,6 +86,13 @@ object NexoSupabase {
     fun rememberCurrentAccount(userId: String?, email: String?, accountSlotId: String = activeSlotId) {
         val validUserId = userId?.takeIf { it.isNotBlank() } ?: return
         val validEmail = email?.trim()?.takeIf { it.isNotBlank() } ?: return
+
+        // Auth callbacks can arrive late from a client that has already been
+        // replaced. Only the currently active slot/client may repopulate the
+        // saved-account registry after sign-in or session restoration.
+        if (accountSlotId != activeSlotId) return
+        if (activeClient?.auth?.currentUserOrNull()?.id != validUserId) return
+
         val current = readAccountRegistry().filterNot { it.slotId == accountSlotId }
         val account = NexoSavedAccount(
             slotId = accountSlotId,
@@ -151,9 +158,12 @@ object NexoSupabase {
                 "Could not detach this device from the current account's notifications."
             }
         }
-        activeSlotId = slotId
-        preferences.edit().putString(ACTIVE_SLOT_KEY, slotId).apply()
-        activeClient = createClient(slotId)
+        val newClient = createClient(slotId)
+        synchronized(this) {
+            activeSlotId = slotId
+            preferences.edit().putString(ACTIVE_SLOT_KEY, slotId).apply()
+            activeClient = newClient
+        }
         if (oldClient != null) {
             withContext(NonCancellable) {
                 try {
