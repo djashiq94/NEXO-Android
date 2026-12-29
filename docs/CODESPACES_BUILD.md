@@ -38,7 +38,10 @@ The script runs Android JVM unit tests, builds the four ABI-specific debug APKs,
 
 The release build produces four ABI-specific APKs: `nexo-arm64-v8a.apk`, `nexo-armeabi-v7a.apk`, `nexo-x86_64.apk`, and `nexo-x86.apk`.
 
-    artifacts/nexo-arm64-v8a-debug.apk, artifacts/nexo-armeabi-v7a-debug.apk, artifacts/nexo-x86_64-debug.apk, and artifacts/nexo-x86-debug.apk
+    artifacts/nexo-arm64-v8a-debug.apk
+    artifacts/nexo-armeabi-v7a-debug.apk
+    artifacts/nexo-x86_64-debug.apk
+    artifacts/nexo-x86-debug.apk
 
 For normal updates, use **NEXO → Settings → App updates → Check now** after the script confirms publication. The Explorer download is available for manual testing, but the in-app updater is the preferred installation route.
 
@@ -99,8 +102,8 @@ The owner reported a successful run of `bash ci/build-apk-codespaces.sh` from th
 | Version code | `2026120800` |
 | Migration filename fixture suite | Passed |
 | Full repository migration filename check | Passed: 113 files, only the four documented legacy collision groups |
-| Gradle JVM unit-test task | `:app:testDebugUnitTest` — BUILD SUCCESSFUL |
-| APK assembly | `:app:assembleDebug` — BUILD SUCCESSFUL |
+| Gradle JVM unit-test task | `:app:testArm64V8aDebugUnitTest` — BUILD SUCCESSFUL |
+| APK assembly | `:app:assembleArm64V8aDebug` plus the three remaining ABI assemble tasks — BUILD SUCCESSFUL |
 | Universal debug APK | `artifacts/nexo-universal-debug.apk` (61 MB) |
 | ABI APK publication | arm64-v8a (44,910,538 bytes); armeabi-v7a (43,097,536 bytes); x86 (44,829,336 bytes); x86_64 (46,252,719 bytes) |
 | Update manifest | `nexo-app-updates/latest.json` uploaded, read back and verified |
@@ -139,7 +142,7 @@ On 8 December 2026, the checked-in `ci/test-deno-codespaces.sh` content was mirr
 
 ## JVM test result summary
 
-After `:app:testDebugUnitTest` succeeds, the Codespaces builder parses all `app/build/test-results/testDebugUnitTest/TEST-*.xml` reports and prints the aggregate test count, failures, errors, skipped count, suite count and report count. It fails closed if no reports or no test cases are found, any report is malformed, or failures/errors are present. This makes the next build's JVM test count available for the README acceptance record.
+After `:app:testDebugUnitTest` succeeds, the Codespaces builder parses all `app/build/test-results/testArm64V8aDebugUnitTest/TEST-*.xml` reports and prints the aggregate test count, failures, errors, skipped count, suite count and report count. It fails closed if no reports or no test cases are found, any report is malformed, or failures/errors are present. This makes the next build's JVM test count available for the README acceptance record.
 
 The summarizer's aggregation logic was checked with synthetic JUnit XML fixtures (two suites, five tests, one skipped, zero failures/errors). This is only a parser/aggregation check; it is not evidence that the NEXO JVM test suite has run after the latest source changes.
 
@@ -154,7 +157,7 @@ The summarizer's aggregation logic was checked with synthetic JUnit XML fixtures
 - **Pinned Deno:** 2.9.8 installed and executed; all four pure suites passed **24/24**.
 - **Android JVM:** `:app:testDebugUnitTest` passed; **207 tests, 0 failures, 0 errors, 0 skipped; 32 suites / 32 XML reports**.
 - **APK:** `:app:assembleDebug` passed and produced `artifacts/nexo-universal-debug.apk` (reported 61 MB).
-- **Release publication:** all four ABI APKs (arm64-v8a, armeabi-v7a, x86, x86_64) uploaded; `latest.json` published and read back; publisher reported successful verification of all four ABI records.
+- **Release publication:** all four ABI APKs (arm64-v8a, armeabi-v7a, x86_64, x86) uploaded; `latest.json` published and read back; publisher reported successful verification of all four ABI records.
 - **Warnings:** Kotlin API/deprecation/redundant-nullability warnings remain in LiveFeedScreen, NexoProfileAlbumsScreen and OtherUserProfileScreen. Native libraries that could not be stripped were packaged unchanged; Gradle still completed successfully.
 - **Scope boundary:** This command does not execute Compose instrumentation, SQL/live integration tests or physical-device acceptance. No production migration or Edge Function deployment was performed.
 
