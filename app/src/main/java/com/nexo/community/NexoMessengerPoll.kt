@@ -67,7 +67,29 @@ internal fun NexoPollMessageCard(
     }
 
     LaunchedEffect(messageId, refreshKey) { refresh() }
-\n    LaunchedEffect(messageId) {\n        val channel = NexoSupabase.client.channel("nexo:poll:$messageId")\n        val changes = channel.postgresChangeFlow<PostgresAction>(schema = "public") {\n            table = "message_poll_votes"\n            filter("poll_message_id", FilterOperator.EQ, messageId)\n        }\n        val collector = launch { changes.collect { refresh() } }\n        try {\n            channel.subscribe(blockUntilSubscribed = true)\n            awaitCancellation()\n        } catch (cancelled: CancellationException) {\n            throw cancelled\n        } catch (_: Exception) {\n            onStatus("Live poll updates are reconnecting.")\n        } finally {\n            collector.cancel()\n            withContext(NonCancellable) {\n                runCatching { NexoSupabase.client.realtime.removeChannel(channel) }\n            }\n        }\n    }\n
+
+    LaunchedEffect(messageId) {
+        val channel = NexoSupabase.client.channel("nexo:poll:$messageId")
+        val changes = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
+            table = "message_poll_votes"
+            filter("poll_message_id", FilterOperator.EQ, messageId)
+        }
+        val collector = launch { changes.collect { refresh() } }
+        try {
+            channel.subscribe(blockUntilSubscribed = true)
+            awaitCancellation()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            onStatus("Live poll updates are reconnecting.")
+        } finally {
+            collector.cancel()
+            withContext(NonCancellable) {
+                runCatching { NexoSupabase.client.realtime.removeChannel(channel) }
+            }
+        }
+    }
+
     fun closePoll() {
         if (voting) return
         voting = true
