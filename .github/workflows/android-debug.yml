@@ -66,6 +66,12 @@ jobs:
       - name: Validate database security-invariant SQL structure
         run: python3 ci/test_security_invariants_structure.py
 
+      - name: Validate News Feed cursor and legacy RPC privacy contracts
+        run: |
+          python3 ci/test_legacy_feed_privacy_migration.py
+          python3 ci/test_legacy_feed_privacy_postgres_runner.py
+          python3 ci/test_news_feed_cursor_contract.py
+
       - name: Validate profile companion-row migration contract
         run: python3 ci/test_profile_companion_migration.py
 
