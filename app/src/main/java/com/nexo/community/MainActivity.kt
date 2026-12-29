@@ -181,6 +181,21 @@ class MainActivity : AppCompatActivity() {
             NexoPushDestination.None -> Unit
             else -> notificationTargetDestination.value = destination
         }
+
+        // A push Intent is a one-shot navigation event. Consume its routing
+        // extras after applying them so an account switch/recreate cannot
+        // replay a notification that belonged to the previous account.
+        if (intent != null) {
+            val consumedIntent = Intent(intent).apply {
+                removeExtra("event_type")
+                removeExtra("notification_type")
+                removeExtra("conversation_id")
+                removeExtra("target_type")
+                removeExtra("target_id")
+                removeExtra("notification_id")
+            }
+            setIntent(consumedIntent)
+        }
     }
 
     private fun handleAuthIntent(intent: Intent?) {
