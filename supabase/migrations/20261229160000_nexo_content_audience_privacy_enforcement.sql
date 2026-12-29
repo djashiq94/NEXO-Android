@@ -36,6 +36,14 @@ alter table public.stories drop constraint if exists stories_visibility_check;
 alter table public.stories add constraint stories_visibility_check
     check (visibility = any (array['public','friends','followers','only_me','custom']));
 
+-- Persist the user's default composer choices in the existing profile privacy row.
+alter table public.profile_privacy
+    add column if not exists default_post_visibility text not null default 'friends'
+        check (default_post_visibility in ('public','friends','followers','only_me'));
+alter table public.profile_privacy
+    add column if not exists default_story_visibility text not null default 'friends'
+        check (default_story_visibility in ('public','friends','followers','only_me'));
+
 create or replace function public.nexo_posts_can_view_post(p_post_id uuid)
 returns boolean
 language sql
