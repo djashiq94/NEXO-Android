@@ -121,39 +121,8 @@ function releasePath(versionCode: number, runId: number, abi: AbiName): string {
 }
 
 async function cleanupOldApks(): Promise<number> {
-  // Retain exactly the four supported ABI files for each of the two newest
-  // distinct release versions. Only recognized NEXO APK names are eligible.
-  const allFiles: Array<{ name: string }> = [];
-  for (let offset = 0; offset < 10000; offset += 1000) {
-    const { data, error } = await supabase.storage.from(BUCKET).list("releases", {
-      limit: 1000,
-      offset,
-    });
-    if (error || !data) throw new Error("Could not inventory NEXO release APKs for safe retention.");
-    allFiles.push(...data.filter((item) => typeof item.name === "string"));
-    if (data.length < 1000) break;
-  }
-
-  const recognized = allFiles.flatMap((file) => {
-    const match = /^nexo-(\\d+)-(\\d+)-(arm64-v8a|armeabi-v7a|x86_64|x86|universal)\\.apk$/.exec(file.name);
-    return match ? [{ name: file.name, version: Number(match[1]), abi: match[3] }] : [];
-  });
-  const retainedVersions = new Set(
-    [...new Set(recognized.map((file) => file.version))]
-      .sort((a, b) => b - a)
-      .slice(0, 2),
-  );
-  const obsolete = recognized
-    .filter((file) => !retainedVersions.has(file.version) || file.abi === "universal")
-    .map((file) => `${RELEASE_PREFIX}${file.name}`);
-
-  let deleted = 0;
-  for (let index = 0; index < obsolete.length; index += 100) {
-    const { error } = await supabase.storage.from(BUCKET).remove(obsolete.slice(index, index + 100));
-    if (error) throw new Error("NEXO APK retention cleanup failed; remaining objects were preserved.");
-    deleted += Math.min(100, obsolete.length - index);
-  }
-  return deleted;
+  // Preserve all existing APK/update artifacts. No automatic deletion is allowed.
+  return 0;
 }
 
 async function publishRelease(
