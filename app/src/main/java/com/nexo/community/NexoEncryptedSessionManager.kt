@@ -144,6 +144,7 @@ private val json = Json {
         } else {
             null
         }
+        }
     }
 
     fun hasStoredSession(): Boolean = preferences.getString(storageKey, null) != null
