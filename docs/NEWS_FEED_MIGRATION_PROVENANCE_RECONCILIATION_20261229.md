@@ -43,7 +43,7 @@ The tracked Dec 26 transfer SQL files are intentionally no-op synchronization pl
 |---|---|---|---|
 | `20261203164215_nexo_post_shares.sql` | `nexo_posts_can_view_post(uuid)`, share-related message/post linkage | `functions_v2_1`; table definitions/constraints in transfer schema/constraint stages | Object-level mapped; original per-file ledger lineage unresolved |
 | `20261203164635_nexo_feed_reposts.sql` | Shared-post visibility and repost/feed RPC foundations | `functions_v2_1`; `posts.shared_post_id` in `schema_tables`; constraints/indexes in transfer stages | Object-level mapped; exact historical migration application not proven |
-| `20261203165034_nexo_repost_interaction_authorization.sql` | Shared-visibility authorization in post interactions | Consolidated RPC definitions in `functions_v2_1` | Object-level mapped; exact historical migration application not proven |
+| `20261203165034_nexo_repost_interaction_authorization.sql` | Expected shared-visibility authorization for `nexo_posts_add_comment`, `nexo_posts_toggle_reaction`, and the internal comments reader | The live internal comments reader uses the shared helper, but the live add-comment/reaction RPCs still contain the older direct audience predicates; the Dec 26 `functions_v2_1` snapshot preserves those older bodies | **PARTIAL / MISMATCH** — the expected mutation hardening is not represented in the current live definitions; see the P1 correction candidate below |
 | `20261203180703_nexo_transparent_for_you_recommendations.sql` | Recommended feed base and recommendation metadata | `functions_v2_1` | Object-level mapped; exact historical migration application not proven |
 | `20261203181117_nexo_feed_preferences_favorites.sql` | `feed_member_favorites`, `feed_post_feedback`, `feed_member_snoozes`; favorite/feedback/snooze/reset RPCs | Tables in `schema_tables`; functions in `functions_v2_1`; RLS/ACL stages | Object-level mapped; exact historical migration application not proven |
 | `20261203181528_nexo_feed_preferences_apply_all_scopes.sql` | Scoped/recommended feed wrappers and hidden/snoozed filtering | `functions_v2_1` | Object-level mapped; exact historical migration application not proven |
@@ -78,17 +78,23 @@ The existing forward-only candidate `supabase/migrations/20261221100000_nexo_leg
 
 The candidate remains **CODE ONLY / NOT APPLIED**. The local container available in this session has no PostgreSQL server/client or Supabase CLI, and no dedicated non-production database credentials/branch were available. Production was not used for synthetic writes or candidate application. The existing loopback-only native PostgreSQL runner remains the intended validation path.
 
-## 4. Remaining P0 gates
+## 4. P1 post-interaction visibility defect discovered during live audit
+
+The live catalog definitions of `public.nexo_posts_add_comment(uuid,text)` and `public.nexo_posts_toggle_reaction(uuid,text)` still contain the original direct audience checks. Neither calls `public.nexo_posts_can_view_post(uuid)`; both omit the active-viewer profile check. This differs from the tracked `20261203165034_nexo_repost_interaction_authorization.sql` source, which delegates both mutations to the shared helper. The current live internal comments reader does use the shared helper, and the threaded comment cursor, comment reaction, comment update/delete, and background-style read paths inspected also delegate to it.
+
+Added the forward-only candidate `supabase/migrations/20261229120000_nexo_post_interaction_visibility_hardening.sql`. It preserves the two existing mutation signatures/results, SECURITY DEFINER + empty search_path context and authenticated ACL, while adding active-viewer enforcement and the shared visibility helper. Added synthetic profile-lock, mutual-block, hidden shared-source, active-viewer and reaction-toggle assertions to the loopback-only PostgreSQL fixture. The candidate is **CODE ONLY / NOT APPLIED** pending isolated PostgreSQL execution.
+
+## 5. Remaining P0 gates
 
 1. Run `ci/run_isolated_database_validation_native_postgres.sh` on a host with the Supabase CLI native stack and PostgreSQL support. It creates only allowlisted loopback databases and runs synthetic legacy-feed acceptance.
 2. Expand/execute the cursor RPC two-identity fixture for page-boundary stability, ranking snapshot stability, hidden/snoozed filtering and block/profile-lock/shared-post visibility.
 3. Run the guarded Deno two-account social suite on a dedicated non-production project after credentials and mutation opt-in are configured.
 4. After isolated tests pass, review the migration against the exact live catalog signature/owner/ACL and migration order; do not apply it to production until the baseline is reconciled and the owner explicitly authorizes deployment.
 
-## 5. Final classification
+## 6. Final classification
 
 - Initial posts foundation ledger identity: **LIVE_MAPPED** (version/name match; 28 stored statements). Its earlier repository provenance note has been superseded.
-- Dec 3–5 feed migration objects: **OBJECT-LEVEL TRANSFER MAPPED** where listed above; original per-file applied-history lineage remains **UNRESOLVED**.
+- Dec 3–5 feed migration objects: **OBJECT-LEVEL TRANSFER MAPPED** where listed above; original per-file applied-history lineage remains **UNRESOLVED**. The 3 Dec interaction-hardening migration is a specific mismatch for the live post-comment/reaction mutation definitions.
 - Dec 26 transfer migrations: **LIVE_MAPPED** by version/name; tracked SQL files are no-op placeholders, not the production DDL/data payloads.
 - Legacy offset RPC privacy correction: **CODE ONLY / NOT APPLIED**; isolated runtime validation pending.
 - Production schema/data/Storage/RLS/ACL/migration ledger: **UNCHANGED** by this reconciliation.
