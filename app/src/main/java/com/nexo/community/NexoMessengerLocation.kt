@@ -27,45 +27,47 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
-internal suspend fun nexoGetCurrentLocation(context: Context): android.location.Location? =
-    suspendCancellableCoroutine { continuation ->
-        val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
-        if (manager == null) {
-            continuation.resume(null)
-            return@suspendCancellableCoroutine
-        }
-        val provider = listOf(
-            LocationManager.GPS_PROVIDER,
-            LocationManager.NETWORK_PROVIDER
-        ).firstOrNull { providerName ->
-            runCatching { manager.isProviderEnabled(providerName) }.getOrDefault(false)
-        }
-        if (provider == null) {
-            continuation.resume(null)
-            return@suspendCancellableCoroutine
-        }
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-            val cancellation = android.os.CancellationSignal()
-            continuation.invokeOnCancellation { cancellation.cancel() }
-            runCatching {
-                manager.getCurrentLocation(
-                    provider,
-                    cancellation,
-                    context.mainExecutor
-                ) { location ->
-                    if (continuation.isActive) continuation.resume(location)
-                }
-            }.onFailure {
-                if (continuation.isActive) {
-                    continuation.resume(runCatching { manager.getLastKnownLocation(provider) }.getOrNull())
+internal suspend fun nexoGetCurrentLocation(context: Context): android.location.Location? {
+    val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
+    // Prefer the network provider for a quick indoor fix, then fall back to GPS.
+    val providers = listOf(
+        LocationManager.NETWORK_PROVIDER,
+        LocationManager.GPS_PROVIDER
+    ).filter { provider ->
+        runCatching { manager.isProviderEnabled(provider) }.getOrDefault(false)
+    }
+    if (providers.isEmpty()) return null
+
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+        for (provider in providers) {
+            val current = withTimeoutOrNull(8_000L) {
+                suspendCancellableCoroutine<android.location.Location?> { continuation ->
+                    val cancellation = android.os.CancellationSignal()
+                    continuation.invokeOnCancellation { cancellation.cancel() }
+                    try {
+                        manager.getCurrentLocation(provider, cancellation, context.mainExecutor) { location ->
+                            if (continuation.isActive) continuation.resume(location)
+                        }
+                    } catch (_: SecurityException) {
+                        if (continuation.isActive) continuation.resume(null)
+                    } catch (_: RuntimeException) {
+                        if (continuation.isActive) continuation.resume(null)
+                    }
                 }
             }
-        } else {
-            continuation.resume(runCatching { manager.getLastKnownLocation(provider) }.getOrNull())
+            if (current != null) return current
         }
     }
+
+    // Some devices cannot obtain a fresh fix (indoors or with weak GPS). Use the
+    // freshest available cached fix only after trying every enabled provider.
+    return providers.mapNotNull { provider ->
+        runCatching { manager.getLastKnownLocation(provider) }.getOrNull()
+    }.maxByOrNull { it.time }
+}
 
 @Composable
 internal fun NexoLocationMessageCard(
