@@ -386,7 +386,7 @@ jobs:
                   raise SystemExit(f"Incomplete signed upload response for {abi}.")
               variants.append({
                   "abi": abi,
-                  "apk_path": item["apk_path"],
+                  "apk_path": str(apk),
                   "apk_upload_url": item["apk_upload_url"],
                   "apk_url": item["apk_public_url"],
                   "apk_sha256": digest,
