@@ -28,9 +28,15 @@ class AppUpdatePublisherContractTests(unittest.TestCase):
         self.assertIn('response.get("uploads", [])', WORKFLOW)
         self.assertIn("All four ABI APKs published to Supabase Storage.", WORKFLOW)
 
-    def test_publisher_never_deletes_existing_apk_artifacts(self):
-        self.assertIn("Preserve all existing APK/update artifacts. No automatic deletion is allowed.", SOURCE)
-        self.assertNotIn("storage.from(BUCKET).remove(", SOURCE)
+    def test_publisher_retains_four_apks_for_two_latest_releases(self):
+        self.assertIn("Retain exactly four supported ABI files for each of the two newest", SOURCE)
+        self.assertIn(".slice(0, 2)", SOURCE)
+        self.assertIn("supabase.storage.from(BUCKET).remove(batch)", SOURCE)
+        self.assertIn("Published NEXO manifest read-back failed; previous APK releases were retained.", SOURCE)
+
+    def test_cleanup_only_targets_known_nexo_apk_names(self):
+        self.assertIn("arm64-v8a|armeabi-v7a|x86_64|x86|universal", SOURCE)
+        self.assertIn("file.abi === \"universal\"", SOURCE)
 
 
 if __name__ == "__main__":
