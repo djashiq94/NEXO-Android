@@ -526,7 +526,8 @@ private fun NexoApp(
             if (result.success) notificationUnreadCount = result.data ?: 0L
         }
 
-        val channel = NexoSupabase.client.channel("nexo:notifications-badge:$userId")
+        val realtimeClient = NexoSupabase.client
+        val channel = realtimeClient.channel("nexo:notifications-badge:$userId")
         val changes = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
             table = "member_notifications"
             filter("recipient_id", FilterOperator.EQ, userId)
@@ -552,7 +553,7 @@ private fun NexoApp(
             collector.cancel()
             withContext(NonCancellable) {
                 try {
-                    NexoSupabase.client.realtime.removeChannel(channel)
+                    realtimeClient.realtime.removeChannel(channel)
                 } catch (_: Exception) {
                     // Best-effort channel cleanup must not replace the effect's cancellation.
                 }
@@ -581,7 +582,8 @@ private fun NexoApp(
             }
         }
 
-        val channel = NexoSupabase.client.channel("nexo:messages-badge:$userId")
+        val realtimeClient = NexoSupabase.client
+        val channel = realtimeClient.channel("nexo:messages-badge:$userId")
         val newMessages = channel.postgresChangeFlow<PostgresAction.Insert>(schema = "public") {
             table = "messages"
         }
@@ -615,7 +617,7 @@ private fun NexoApp(
             membershipCollector.cancel()
             withContext(NonCancellable) {
                 try {
-                    NexoSupabase.client.realtime.removeChannel(channel)
+                    realtimeClient.realtime.removeChannel(channel)
                 } catch (_: Exception) {
                     // Best-effort channel cleanup must not replace the effect's cancellation.
                 }
