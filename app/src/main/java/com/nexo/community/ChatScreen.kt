@@ -2004,7 +2004,7 @@ fun ChatScreen(
         }
     }
     val galleryPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent()
+        ActivityResultContracts.OpenDocument()
     ) { uri -> if (uri != null) uploadAttachmentUri(uri) }
 
     val attachmentPicker = rememberLauncherForActivityResult(
@@ -4539,7 +4539,7 @@ fun ChatScreen(
                 contentDescription = "Choose photos or videos",
                 onClick = {
                     if (!isUploadingAttachment && !isSending && !isRecordingVoice) {
-                        galleryPicker.launch("image/*")
+                        galleryPicker.launch(arrayOf("image/*", "video/mp4"))
                     }
                 },
                 enabled = !isUploadingAttachment && !isSending && !isRecordingVoice,
