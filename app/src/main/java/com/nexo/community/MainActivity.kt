@@ -290,17 +290,18 @@ class MainActivity : AppCompatActivity() {
             intent = intent,
             onSessionSuccess = {
                 if (
-                    callbackSlotId != NexoSupabase.activeAccountSlotId() ||
-                    callbackClient !== NexoSupabase.client
-                ) return@handleDeeplinks
-                if (isPasswordRecovery) {
-                    passwordRecoveryRequested.value = true
-                    verificationCompleted.value = false
-                    verificationError.value = null
-                } else {
-                    verificationCompleted.value = true
-                    verificationError.value = null
-                    passwordRecoveryRequested.value = false
+                    callbackSlotId == NexoSupabase.activeAccountSlotId() &&
+                    callbackClient === NexoSupabase.client
+                ) {
+                    if (isPasswordRecovery) {
+                        passwordRecoveryRequested.value = true
+                        verificationCompleted.value = false
+                        verificationError.value = null
+                    } else {
+                        verificationCompleted.value = true
+                        verificationError.value = null
+                        passwordRecoveryRequested.value = false
+                    }
                 }
             }
         )
