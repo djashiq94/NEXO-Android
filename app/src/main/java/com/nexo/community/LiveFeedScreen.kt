@@ -163,6 +163,7 @@ fun LiveFeedScreen(
     var backgroundStyle by remember { mutableStateOf<String?>(null) }
     var visibility by remember { mutableStateOf("friends") }
     var visibilityMenu by remember { mutableStateOf(false) }
+    var customPostAudienceIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var loading by remember { mutableStateOf(true) }
     var loadingMore by remember { mutableStateOf(false) }
     var hasMorePosts by remember { mutableStateOf(true) }
@@ -565,6 +566,7 @@ fun LiveFeedScreen(
                                         "public" -> "Public"
                                         "followers" -> "Followers"
                                         "only_me" -> "Only me"
+                                        "custom" -> "Custom"
                                         else -> "Friends"
                                     },
                                     maxLines = 1
@@ -575,7 +577,8 @@ fun LiveFeedScreen(
                                     "public" to "Public",
                                     "friends" to "Friends",
                                     "followers" to "Followers",
-                                    "only_me" to "Only me"
+                                    "only_me" to "Only me",
+                                    "custom" to "Custom"
                                 ).forEach { option ->
                                     DropdownMenuItem(
                                         text = { Text(option.second) },
