@@ -4,6 +4,12 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATION = (ROOT / "supabase/migrations/20261229160000_nexo_content_audience_privacy_enforcement.sql").read_text()
 SQL_TEST = (ROOT / "supabase/tests/content_audience_security.sql").read_text()
+POST_REPOSITORY = (ROOT / "app/src/main/java/com/nexo/community/PostsRepository.kt").read_text()
+STORY_REPOSITORY = (ROOT / "app/src/main/java/com/nexo/community/StoriesRepository.kt").read_text()
+FEED_UI = (ROOT / "app/src/main/java/com/nexo/community/LiveFeedScreen.kt").read_text()
+STORY_UI = (ROOT / "app/src/main/java/com/nexo/community/StoriesComponents.kt").read_text()
+PRIVACY_UI = (ROOT / "app/src/main/java/com/nexo/community/PrivacySettingsScreen.kt").read_text()
+PROFILE_MODELS = (ROOT / "app/src/main/java/com/nexo/community/ProfileModels.kt").read_text()
 
 
 class ContentAudiencePrivacyTests(unittest.TestCase):
@@ -58,6 +64,26 @@ class ContentAudiencePrivacyTests(unittest.TestCase):
             "Reciprocal block did not revoke custom story access",
         ):
             self.assertIn(marker, SQL_TEST)
+
+    def test_android_post_composer_calls_custom_audience_rpcs(self):
+        self.assertIn('"nexo_posts_create_custom"', POST_REPOSITORY)
+        self.assertIn('"nexo_posts_set_custom_audience"', POST_REPOSITORY)
+        self.assertIn('visibility == "custom"', FEED_UI)
+        self.assertIn("Custom audience", FEED_UI)
+
+    def test_android_story_composer_calls_custom_audience_rpcs(self):
+        self.assertIn('"nexo_stories_create_with_custom_audience"', STORY_REPOSITORY)
+        self.assertIn('"nexo_stories_create_post_share_custom"', STORY_REPOSITORY)
+        self.assertIn("onSubmitCustom", STORY_UI)
+        self.assertIn('visibility == "custom"', STORY_UI)
+
+    def test_default_content_audiences_extend_existing_profile_privacy(self):
+        self.assertIn("defaultPostVisibility", PROFILE_MODELS)
+        self.assertIn("defaultStoryVisibility", PROFILE_MODELS)
+        self.assertIn("Default post audience", PRIVACY_UI)
+        self.assertIn("Default Story audience", PRIVACY_UI)
+        self.assertIn("defaultPostVisibility = settings.defaultPostVisibility", PRIVACY_UI)
+        self.assertIn("defaultStoryVisibility = settings.defaultStoryVisibility", PRIVACY_UI)
 
     def test_migration_has_no_destructive_data_or_storage_operations(self):
         lowered = MIGRATION.lower()
