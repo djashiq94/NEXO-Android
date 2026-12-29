@@ -33,6 +33,17 @@ begin
         return;
     end if;
 
+    -- Match the cursor RPC's active-viewer boundary. SECURITY DEFINER bypasses
+    -- table RLS, so the caller's profile status must be checked explicitly.
+    if not exists (
+        select 1
+          from public.profiles viewer_profile
+         where viewer_profile.id = v_viewer_id
+           and viewer_profile.account_status = 'active'
+    ) then
+        raise exception 'Active profile required' using errcode = '42501';
+    end if;
+
     return query
     select
         p.id,
