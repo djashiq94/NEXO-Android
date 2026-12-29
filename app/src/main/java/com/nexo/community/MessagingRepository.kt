@@ -13,6 +13,8 @@ import io.github.jan.supabase.storage.createOrContinueUpload
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import io.ktor.http.ContentType
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -1376,6 +1378,111 @@ object MessagingRepository {
             throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Attachment could not be sent."))
+        }
+    }
+
+    private suspend fun downloadAttachmentToTempFile(
+        signedUrl: String,
+        fileName: String,
+        expectedSize: Long
+    ): File = withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val safeName = fileName.substringAfterLast('/').substringAfterLast('\\')
+            .replace(Regex("[^A-Za-z0-9._-]"), "_")
+            .take(100)
+            .ifBlank { "attachment" }
+        val temp = File.createTempFile("nexo_forward_", "_$safeName")
+        var connection: HttpURLConnection? = null
+        try {
+            connection = (URL(signedUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 15_000
+                readTimeout = 60_000
+                instanceFollowRedirects = true
+            }
+            if (connection.responseCode !in 200..299) {
+                throw IllegalStateException("Attachment download failed.")
+            }
+            val contentLength = connection.contentLengthLong
+            if (contentLength > 50L * 1024L * 1024L || (expectedSize > 0 && contentLength > 0 && contentLength != expectedSize)) {
+                throw IllegalStateException("Attachment size could not be validated.")
+            }
+            connection.inputStream.use { input ->
+                temp.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        total += read
+                        if (total > 50L * 1024L * 1024L) {
+                            throw IllegalStateException("Attachment exceeds the 50 MB limit.")
+                        }
+                        output.write(buffer, 0, read)
+                    }
+                    if (total <= 0L) throw IllegalStateException("Attachment is empty.")
+                    if (expectedSize > 0 && total != expectedSize) {
+                        throw IllegalStateException("Attachment size could not be validated.")
+                    }
+                }
+            }
+            temp
+        } catch (cancelled: CancellationException) {
+            temp.delete()
+            throw cancelled
+        } catch (error: Exception) {
+            temp.delete()
+            throw error
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
+    suspend fun forwardMessageContent(
+        sourceMessage: NexoMessageRow,
+        destinationConversationId: String
+    ): NexoMessagingResult<Int> {
+        return try {
+            if (sourceMessage.id.isBlank() || destinationConversationId.isBlank() ||
+                sourceMessage.conversationId == destinationConversationId || sourceMessage.deletedAt != null
+            ) {
+                return NexoMessagingResult(false, error = "This message cannot be forwarded.")
+            }
+            val attachments = loadMessageAttachments(listOf(sourceMessage.id)).data.orEmpty()
+            var forwardedCount = 0
+            if (!sourceMessage.body.isNullOrBlank() && sourceMessage.messageType == "text") {
+                val textResult = forwardTextMessage(sourceMessage.id, destinationConversationId)
+                if (!textResult.success) return NexoMessagingResult(false, error = textResult.error)
+                forwardedCount++
+            }
+            for (attachment in attachments) {
+                val signed = getAttachmentSignedUrl(attachment)
+                val url = signed.data?.takeIf { signed.success && it.isNotBlank() }
+                    ?: return NexoMessagingResult(false, error = signed.error ?: "Attachment could not be opened for forwarding.")
+                val temp = downloadAttachmentToTempFile(url, attachment.fileName, attachment.fileSizeBytes)
+                try {
+                    val sent = uploadAndSendAttachment(
+                        conversationId = destinationConversationId,
+                        originalFileName = attachment.fileName,
+                        mimeType = attachment.mimeType,
+                        file = temp
+                    )
+                    if (!sent.success) {
+                        return NexoMessagingResult(false, error = sent.error ?: "Attachment could not be forwarded.")
+                    }
+                    forwardedCount++
+                } finally {
+                    temp.delete()
+                }
+            }
+            if (forwardedCount == 0) {
+                NexoMessagingResult(false, error = "This message has no forwardable content.")
+            } else {
+                NexoMessagingResult(true, data = forwardedCount)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            NexoMessagingResult(false, error = nexoSafeMessagingError(error.message, "Message could not be forwarded."))
         }
     }
 
