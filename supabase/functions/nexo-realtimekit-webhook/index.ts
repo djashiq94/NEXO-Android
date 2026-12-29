@@ -78,8 +78,7 @@ Deno.serve(async (request: Request) => {
       left_at: typeof participant?.leftAt === "string" ? participant.leftAt : null,
       received_at: new Date().toISOString(),
     };
-    console.info("[nexo-realtimekit-webhook]", JSON.stringify(diagnostic));
-
+    
     const meetingId = diagnostic.meeting_id;
     if (meetingId) {
       const { data: call } = await supabase
