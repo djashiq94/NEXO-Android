@@ -3,8 +3,8 @@
 > Single source of truth for AI coding sessions. Update this file at the end of every meaningful PR or session. Do not invent features or tables not confirmed in the repo.
 
 ## Current Snapshot
-- **Last updated:** 2026-12-29 (autonomous application-security audit and hardening pass)
-- **Active branch / commit:** `main` / `57b04812ccd03a6303dda29133113022f8a8b991`
+- **Last updated:** 2026-12-29 (APK Storage retains latest two release versions)
+- **Active branch / commit:** `main` / `fa01a4baecdd63764ef14211289eaf931705bb16`
 - **Current phase:** Nexo Messenger P1 core-parity track; P0 CI/security gates remain monitored; live-device acceptance remains separate
 
 ## Architecture Boundaries (Do Not Violate)
@@ -370,3 +370,16 @@ A repository implementation, deployment record, or source inspection alone does 
 ### Final runtime status
 - Auth, messaging, calling and push remain source/automated-test verified where documented, but real background FCM delivery, Cloudflare RealtimeKit media join/termination/reconnect, and physical-device session behavior remain NEEDS LIVE DEVICE.
 - No destructive live database action was performed and no Storage APK/update artifact was deleted.
+
+ 
+## 29 December 2026 — APK Storage retention policy
+
+- User explicitly changed the prior APK-retention decision: retain the **latest two distinct APK release versions total** (the newly published current release plus the immediately previous release).
+- Updated `ci/publish_appwrite_release.py`: after successful upload and public manifest read-back, cleanup now groups release objects by numeric version code, retains every ABI/object belonging to the two newest distinct version codes, and only selects older versioned APKs for deletion.
+- The current uploaded file IDs are always protected. Unrecognized/malformed filenames and unrelated Storage objects are preserved fail-safe. Invalid retention counts are rejected.
+- Updated `ci/test_publish_appwrite_release.py` with cases proving current + previous release retention, deletion selection for older versions including all ABI objects, and fail-closed handling of invalid retention configuration.
+- Updated `docs/APPWRITE_STORAGE_PLAN.md` and `docs/APPWRITE_ANDROID_ADAPTER.md` to document the two-version policy.
+- The Supabase `nexo-app-update-publisher` path remains non-deleting; this retention cleanup applies to the Appwrite publisher used by Codespaces/Codemagic. No live Storage objects were deleted or changed during this code update.
+- Verification: retention algorithm scenario checks passed locally (current + previous retained; older-version ABI files selected; unrelated/malformed objects preserved; invalid count rejected). The complete committed Python publisher test suite has **not yet been executed** in this environment.
+- No APK build or release publication was triggered. Next real publication will apply the new retention policy only after the new APK and public manifest are verified.
+- Current mainline at this checkpoint: `fa01a4baecdd63764ef14211289eaf931705bb16`.
