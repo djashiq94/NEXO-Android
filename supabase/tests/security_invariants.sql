@@ -880,6 +880,49 @@ begin
         raise exception 'Owner profile preview RPC grants are not least-privilege';
     end if;
 
+    -- Work and education remain owner-only unless their individual audience
+    -- settings explicitly allow the current friend/public viewer.
+    if not exists (
+        select 1 from information_schema.columns
+        where table_schema = 'public' and table_name = 'profile_privacy'
+          and column_name = 'workplace_visibility'
+          and is_nullable = 'YES' and column_default is null
+    ) or not exists (
+        select 1 from information_schema.columns
+        where table_schema = 'public' and table_name = 'profile_privacy'
+          and column_name = 'education_visibility'
+          and is_nullable = 'YES' and column_default is null
+    ) then
+        raise exception 'Work and education privacy columns must be nullable without backfill defaults';
+    end if;
+
+    if to_regprocedure('public.nexo_get_member_profile_v2(uuid)') is null
+       or to_regprocedure('public.nexo_get_my_profile_preview_v2(uuid)') is null then
+        raise exception 'Field-level profile and preview RPCs are missing';
+    end if;
+    select pg_get_functiondef('public.nexo_get_member_profile_v2(uuid)'::regprocedure)
+      into v_definition;
+    if position('public.nexo_get_member_profile(p_member_user_id)' in lower(v_definition)) = 0
+       or position('v_profile.can_view_profile_details' in lower(v_definition)) = 0
+       or position('coalesce(pp.workplace_visibility, ''only_me'')' in lower(v_definition)) = 0
+       or position('coalesce(pp.education_visibility, ''only_me'')' in lower(v_definition)) = 0 then
+        raise exception 'Other-member work and education fields do not reuse profile visibility';
+    end if;
+
+    select pg_get_functiondef('public.nexo_get_my_profile_preview_v2(uuid)'::regprocedure)
+      into v_definition;
+    if position('public.nexo_get_my_profile_preview(p_viewer_user_id)' in lower(v_definition)) = 0
+       or position('v_profile.can_view_profile_details' in lower(v_definition)) = 0 then
+        raise exception 'Work and education preview does not reuse owner-only audience evaluation';
+    end if;
+
+    if has_function_privilege('anon','public.nexo_get_member_profile_v2(uuid)','EXECUTE')
+       or not has_function_privilege('authenticated','public.nexo_get_member_profile_v2(uuid)','EXECUTE')
+       or has_function_privilege('anon','public.nexo_get_my_profile_preview_v2(uuid)','EXECUTE')
+       or not has_function_privilege('authenticated','public.nexo_get_my_profile_preview_v2(uuid)','EXECUTE') then
+        raise exception 'Field-level profile RPC grants are not least-privilege';
+    end if;
+
     -- Profile-lock visibility helper is internal; caller-supplied viewer IDs must not be a client RPC.
     if has_function_privilege(
         'authenticated',
