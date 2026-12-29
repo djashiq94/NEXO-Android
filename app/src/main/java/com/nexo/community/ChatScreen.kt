@@ -2444,9 +2444,15 @@ fun ChatScreen(
 
             val realtimeClient = NexoSupabase.client
             val updatesChannel = realtimeClient.channel(
-                "conversation:$conversationId"
+                "nexo:chat-updates:$conversationId"
+            )
+            val pollBroadcastChannel = realtimeClient.channel(
+                "conversation-poll:$conversationId"
             ) {
                 isPrivate = true
+                broadcast {
+                    receiveOwnBroadcasts = false
+                }
             }
             val wasPreviouslySubscribed = everSubscribed.get()
             val disconnectedSignal = CompletableDeferred<Unit>()
@@ -2508,7 +2514,7 @@ fun ChatScreen(
             // poll/location rows through a second client-side subscription path.
             // Poll votes and closure use a private conversation broadcast.
             // Raw vote rows are deliberately not exposed through Postgres Changes.
-            val pollBroadcastChanges = updatesChannel.broadcastFlow("messenger_poll_changed")
+            val pollBroadcastChanges = pollBroadcastChannel.broadcastFlow("messenger_poll_changed")
             val pollBroadcastCollector = launch {
                 pollBroadcastChanges.collect {
                     pollRefreshNonce += 1
@@ -2516,6 +2522,22 @@ fun ChatScreen(
                 }
             }
             var reconnectState = NexoRealtimeReconnectState()
+            val pollBroadcastEverSubscribed = AtomicBoolean(false)
+            val pollBroadcastStatusCollector = launch {
+                pollBroadcastChannel.status.collect { status ->
+                    val ready = status == RealtimeChannel.Status.SUBSCRIBED
+                    if (ready) {
+                        pollBroadcastEverSubscribed.set(true)
+                    } else if (
+                        shouldRestartNexoRealtimeChannel(
+                            hasEverSubscribed = pollBroadcastEverSubscribed.get(),
+                            isCurrentlySubscribed = ready
+                        )
+                    ) {
+                        disconnectedSignal.complete(Unit)
+                    }
+                }
+            }
             val channelStatusCollector = launch {
                 updatesChannel.status.collect { channelStatus ->
                     val channelReady =
@@ -2544,6 +2566,7 @@ fun ChatScreen(
 
             var shouldRetry = false
             try {
+                pollBroadcastChannel.subscribe(blockUntilSubscribed = true)
                 updatesChannel.subscribe(blockUntilSubscribed = true)
                 everSubscribed.set(true)
                 if (wasPreviouslySubscribed) {
@@ -2596,6 +2619,7 @@ fun ChatScreen(
                 shouldRetry = true
             } finally {
                 channelStatusCollector.cancel()
+                pollBroadcastStatusCollector.cancel()
                 messageCollector.cancel()
                 receiptCollector.cancel()
                 reactionCollector.cancel()
@@ -2606,6 +2630,7 @@ fun ChatScreen(
                 receiptRefreshWorker.cancel()
                 try {
                     realtimeClient.realtime.removeChannel(updatesChannel)
+                    realtimeClient.realtime.removeChannel(pollBroadcastChannel)
                 } catch (_: Exception) {
                     // Best-effort cleanup before the next attempt or when leaving.
                 }
