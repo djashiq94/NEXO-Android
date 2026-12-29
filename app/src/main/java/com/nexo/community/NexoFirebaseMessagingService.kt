@@ -393,6 +393,22 @@ object NexoPushManager {
                         ).decodeAs<String>()
                     }
     
+                    // The account can change while the RPC is in flight. Never
+                    // persist an account-A device id into account-B's local slot.
+                    if (NexoSupabase.activeAccountSlotId() != accountSlotId || client.auth.currentUserOrNull() == null) {
+                        runCatching {
+                            client.postgrest.rpc(
+                                function = "nexo_push_remove_device",
+                                parameters = buildJsonObject { put("p_device_id", deviceId) }
+                            ).decodeAs<Boolean>()
+                        }
+                        NexoDiagnostics.record(
+                            "push_device_registration_skipped",
+                            "reason=account_changed_after_registration"
+                        )
+                        return@withLock
+                    }
+
                     context.getSharedPreferences(
                         NEXO_PUSH_PREFS,
                         Context.MODE_PRIVATE
