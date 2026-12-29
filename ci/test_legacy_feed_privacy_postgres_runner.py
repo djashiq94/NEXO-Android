@@ -50,6 +50,10 @@ class HelperSourceTests(unittest.TestCase):
  def test_owner_can_view_own_only_me_post(self):
   sql=ASSERTIONS.read_text(encoding="utf-8").lower()
   self.assertIn("owner could not see own only-me post",sql)
+ def test_inactive_viewer_is_rejected(self):
+  sql=ASSERTIONS.read_text(encoding="utf-8").lower()
+  self.assertIn("inactive viewer unexpectedly accessed the legacy feed",sql)
+  self.assertIn("pass: inactive viewer denied",sql)
  def test_profile_photo_visibility_has_positive_and_negative_cases(self):
   sql=ASSERTIONS.read_text(encoding="utf-8").lower()
   for fragment in (
