@@ -234,7 +234,6 @@ data class NexoInboxMessageSearchResult(
 )
 
 @Serializable
-@Serializable
 data class NexoPollOptionRow(
     @SerialName("option_id") val optionId: String,
     @SerialName("option_index") val optionIndex: Int,
