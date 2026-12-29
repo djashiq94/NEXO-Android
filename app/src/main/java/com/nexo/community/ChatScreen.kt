@@ -2288,12 +2288,16 @@ fun ChatScreen(
     }
 
     var isSharingLocation by remember(conversationId) { mutableStateOf(false) }
+    var showLocationTtlDialog by remember(conversationId) { mutableStateOf(false) }
+    var selectedLocationTtlSeconds by remember(conversationId) { mutableStateOf(3600) }
     lateinit var shareCurrentLocation: () -> Unit
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        ) {
             shareCurrentLocation()
         } else {
             errorMessage = "Location permission is needed to share your current location."
@@ -2306,9 +2310,20 @@ fun ChatScreen(
             context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
             context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED
         ) {
-            locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+            locationPermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
             return@shareCurrentLocation
         }
+        showLocationTtlDialog = true
+    }
+
+    fun shareLocationWithTtl(ttlSeconds: Int) {
+        if (isSharingLocation || isBroadcastChannel) return
+        showLocationTtlDialog = false
         scope.launch {
             isSharingLocation = true
             val location = try {
@@ -2317,17 +2332,24 @@ fun ChatScreen(
                 null
             }
             if (location == null) {
-                errorMessage = "Your current location could not be determined. Please enable location and try again."
+                errorMessage = "Your current location could not be determined. Please enable location services and try again."
             } else {
                 val result = MessagingRepository.sendLocation(
                     conversationId = conversationId,
                     latitude = location.latitude,
                     longitude = location.longitude,
                     accuracyMeters = location.accuracy.takeIf { it > 0f }?.toDouble(),
-                    ttlSeconds = 3600
+                    ttlSeconds = ttlSeconds
                 )
                 if (result.success) {
-                    statusMessage = "Location shared for 1 hour."
+                    val label = when (ttlSeconds) {
+                        300 -> "5 minutes"
+                        900 -> "15 minutes"
+                        3600 -> "1 hour"
+                        28800 -> "8 hours"
+                        else -> "24 hours"
+                    }
+                    statusMessage = "Location shared for $label."
                     loadConversation()
                 } else {
                     errorMessage = safeError(result.error, "Location could not be shared. Please try again.")
@@ -4791,7 +4813,63 @@ fun ChatScreen(
         }
     }
 
-        if (showPollComposer) {
+        if (showLocationTtlDialog) {
+        NexoAlertDialog(
+            onDismissRequest = { if (!isSharingLocation) showLocationTtlDialog = false },
+            title = { Text("Share current location") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Choose how long your location should remain available to this conversation.")
+                    listOf(
+                        300 to "5 minutes",
+                        900 to "15 minutes",
+                        3600 to "1 hour",
+                        28800 to "8 hours",
+                        86400 to "24 hours"
+                    ).forEach { option ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .selectable(
+                                    selected = selectedLocationTtlSeconds == option.first,
+                                    enabled = !isSharingLocation,
+                                    role = Role.RadioButton,
+                                    onClick = { selectedLocationTtlSeconds = option.first }
+                                ),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = selectedLocationTtlSeconds == option.first,
+                                onClick = null,
+                                enabled = !isSharingLocation
+                            )
+                            Text(option.second)
+                        }
+                    }
+                    Text(
+                        "Android may provide approximate or precise coordinates depending on the permission granted.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                NexoPrimaryButton(
+                    text = if (isSharingLocation) "Sharing…" else "Share location",
+                    enabled = !isSharingLocation,
+                    onClick = { shareLocationWithTtl(selectedLocationTtlSeconds) }
+                )
+            },
+            dismissButton = {
+                NexoTextButton(
+                    enabled = !isSharingLocation,
+                    onClick = { showLocationTtlDialog = false }
+                ) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showPollComposer) {
         NexoPollComposerDialog(
             onDismiss = { showPollComposer = false },
             onCreate = { question, options, multiple ->
