@@ -33,7 +33,6 @@ internal suspend fun nexoGetCurrentLocation(context: Context): android.location.
             return@suspendCancellableCoroutine
         }
         val provider = listOf(
-            LocationManager.FUSED_PROVIDER,
             LocationManager.GPS_PROVIDER,
             LocationManager.NETWORK_PROVIDER
         ).firstOrNull { providerName ->
