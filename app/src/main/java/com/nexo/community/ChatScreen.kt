@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Mic
@@ -911,6 +912,7 @@ fun ChatScreen(
     var showConversationMenu by remember(conversationId) {
         mutableStateOf(false)
     }
+    var showPollComposer by remember(conversationId) { mutableStateOf(false) }
 
     var showPinnedMessagesDialog by remember(conversationId) { mutableStateOf(false) }
     var pinnedMessages by remember(conversationId) { mutableStateOf<List<NexoPinnedMessageRow>>(emptyList()) }
@@ -3886,6 +3888,12 @@ fun ChatScreen(
                                                 }
                                             }
                                         }
+                                    } else if (message.messageType == "poll") {
+                                        NexoPollMessageCard(
+                                            messageId = message.id,
+                                            isMine = isMine,
+                                            onStatus = { statusMessage = it }
+                                        )
                                     } else if (!message.body.isNullOrBlank()) {
                                         val messageBody = message.body.orEmpty()
                                         Text(
@@ -4565,6 +4573,20 @@ fun ChatScreen(
                 loadingDescription = "Uploading attachment"
             )
 
+            if (isGroupConversation && !isBroadcastChannel) {
+                NexoIconActionButton(
+                    image = Icons.Default.MoreHoriz,
+                    contentDescription = "Create poll",
+                    onClick = {
+                        if (!isUploadingAttachment && !isSending && !isRecordingVoice) {
+                            showPollComposer = true
+                        }
+                    },
+                    enabled = !isUploadingAttachment && !isSending && !isRecordingVoice,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+
             NexoIconActionButton(
                 image = if (isRecordingVoice) Icons.Default.Stop else Icons.Default.Mic,
                 contentDescription = if (isRecordingVoice) "Stop voice recording" else "Record voice message",
@@ -4649,7 +4671,26 @@ fun ChatScreen(
         }
     }
 
-        if (showStickerPicker) {
+        if (showPollComposer) {
+        NexoPollComposerDialog(
+            onDismiss = { showPollComposer = false },
+            onCreate = { question, options, multiple ->
+                val result = MessagingRepository.createPoll(
+                    conversationId = conversationId,
+                    question = question,
+                    options = options,
+                    allowsMultiple = multiple
+                )
+                if (result.success) {
+                    showPollComposer = false
+                    loadConversation()
+                }
+                result
+            }
+        )
+    }
+
+    if (showStickerPicker) {
         val filteredStickers = filterNexoStickers(
             query = stickerSearchQuery,
             selectedPack = selectedStickerPack
