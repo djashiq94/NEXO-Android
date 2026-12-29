@@ -815,6 +815,10 @@ private fun NexoApp(
     val sessionAccountSlotId = NexoSupabase.activeAccountSlotId()
     val sessionSupabaseClient = NexoSupabase.client
 
+    fun isCurrentSessionOwner(): Boolean =
+        sessionAccountSlotId == NexoSupabase.activeAccountSlotId() &&
+            sessionSupabaseClient === NexoSupabase.client
+
     suspend fun evaluateMfaGate() {
         val assurance = sessionSupabaseClient.auth.mfa.getAuthenticatorAssuranceLevel()
         if (
@@ -844,6 +848,12 @@ private fun NexoApp(
 
     LaunchedEffect(sessionAccountSlotId, sessionSupabaseClient) {
         sessionSupabaseClient.auth.sessionStatus.collect { status ->
+            // A closed/old Supabase client can still have a queued auth event.
+            // Never let that event mutate the newly selected account's UI or registry.
+            if (!isCurrentSessionOwner()) {
+                return@collect
+            }
+
             when (status) {
 
                 is SessionStatus.Authenticated -> {
@@ -860,6 +870,10 @@ private fun NexoApp(
                             "mfa_security_check_failed",
                             "reason=${securityError::class.simpleName}"
                         )
+                    }
+
+                    if (!isCurrentSessionOwner()) {
+                        return@collect
                     }
 
                     val authenticatedUser = status.session.user
@@ -955,7 +969,15 @@ private fun NexoApp(
                                 "reason=" + securityError::class.simpleName
                             )
                         }
+                        }
+
+                        if (!isCurrentSessionOwner()) {
+                            return@collect
+                        }
                     } else {
+                        if (!isCurrentSessionOwner()) {
+                            return@collect
+                        }
                         NexoDiagnostics.record("auth_restore_refresh_failed_no_local_session")
                         rememberedAccountId = null
                         mfaRequiredFactors = emptyList()
@@ -969,6 +991,9 @@ private fun NexoApp(
     // Startup safety net: an auth storage/refresh failure must never strand the UI in Loading forever.
     LaunchedEffect(sessionAccountSlotId, sessionSupabaseClient) {
         delay(8_000)
+        if (!isCurrentSessionOwner()) {
+            return@LaunchedEffect
+        }
         if (authUiState == AuthUiState.Loading) {
             NexoDiagnostics.record("auth_restore_timeout")
             try {
