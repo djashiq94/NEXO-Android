@@ -516,7 +516,7 @@ private fun NexoApp(
         notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
-    LaunchedEffect(notificationTargetDestination, authUiState) {
+    LaunchedEffect(notificationTargetDestination, authUiState, activeAccountSlotId) {
         val destination = notificationTargetDestination ?: return@LaunchedEffect
         if (authUiState != AuthUiState.SignedIn) return@LaunchedEffect
 
