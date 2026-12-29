@@ -1870,6 +1870,7 @@ private fun PasswordRecoveryScreen(
     var errorMessage by remember { mutableStateOf("") }
 
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current.applicationContext
 
     val passwordPattern = remember {
         Regex(
@@ -2015,7 +2016,11 @@ private fun PasswordRecoveryScreen(
                                         password = newPassword
                                     }
 
-                                    NexoSupabase.client.auth.signOut()
+                                    check(
+                                        NexoPushManager.unregisterDeviceAndSignOut(context)
+                                    ) {
+                                        "Could not safely sign out after the password was updated."
+                                    }
 
                                     onCompleted()
 
@@ -2023,8 +2028,7 @@ private fun PasswordRecoveryScreen(
                                     throw cancelled
                                 } catch (e: Exception) {
                                     errorMessage =
-                                        e.message
-                                            ?: "Password could not be updated. Your recovery link may have expired. Please request a new one."
+                                        "Password could not be updated. Your recovery link may have expired. Please request a new one."
                                 } finally {
                                     isLoading = false
                                 }
