@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -43,6 +44,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun MessagesScreen(
@@ -100,6 +104,7 @@ fun MessagesScreen(
     val friendMembers = remember { mutableStateListOf<NexoFriendListMember>() }
     val userNotes = remember { mutableStateListOf<NexoUserNoteRow>() }
     var priorityConversationIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var mutedConversationIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var isLoading by remember { mutableStateOf(true) }
     var isLoadingMore by remember { mutableStateOf(false) }
     var hasMore by remember { mutableStateOf(false) }
@@ -172,6 +177,8 @@ fun MessagesScreen(
             }
             val priorityResult = MessagingRepository.loadPriorityConversationIds()
             if (priorityResult.success) priorityConversationIds = priorityResult.data.orEmpty()
+            val mutedResult = MessagingRepository.loadMutedConversations()
+            if (mutedResult.success) mutedConversationIds = mutedResult.data.orEmpty().map { it.conversationId }.toSet()
             val unreadResult = loadUnreadCountsPage()
             val result = loadConversationsPage(
                 friendsResult.friends,
@@ -1045,17 +1052,46 @@ fun MessagesScreen(
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                conversation.otherUserName,
-                                fontWeight = if (conversation.unreadCount > 0) FontWeight.Bold else FontWeight.SemiBold,
-                                maxLines = 1
-                            )
-                            Text(
-                                conversation.lastMessage?.takeIf { it.isNotBlank() } ?: "No messages yet",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    conversation.otherUserName,
+                                    modifier = Modifier.weight(1f),
+                                    fontWeight = if (conversation.unreadCount > 0) FontWeight.Bold else FontWeight.SemiBold,
+                                    maxLines = 1
+                                )
+                                conversation.lastMessageTime?.let { timestamp ->
+                                    Text(
+                                        formatNexoInboxTimestamp(timestamp),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                if (conversation.conversationId in mutedConversationIds) {
+                                    Icon(
+                                        Icons.Default.VolumeOff,
+                                        contentDescription = "Notifications muted",
+                                        modifier = Modifier.size(15.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Text(
+                                    conversation.lastMessage?.takeIf { it.isNotBlank() } ?: "No messages yet",
+                                    modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
                             if (conversation.conversationId in priorityConversationIds) {
                                 Text(
                                     "Priority",
@@ -1566,3 +1602,22 @@ private fun formatCallHistoryTime(value: String): String =
             .withZone(java.time.ZoneId.systemDefault())
             .format(java.time.Instant.parse(value))
     }.getOrElse { value.take(16).replace('T', ' ') }
+
+
+private fun formatNexoInboxTimestamp(value: String): String {
+    return try {
+        val instant = Instant.parse(value)
+        val local = instant.atZone(ZoneId.systemDefault())
+        val now = java.time.ZonedDateTime.now()
+        when {
+            local.toLocalDate() == now.toLocalDate() ->
+                local.format(DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.getDefault()))
+            local.year == now.year ->
+                local.format(DateTimeFormatter.ofPattern("MMM d", java.util.Locale.getDefault()))
+            else ->
+                local.format(DateTimeFormatter.ofPattern("MMM d, yyyy", java.util.Locale.getDefault()))
+        }
+    } catch (_: Exception) {
+        ""
+    }
+}
