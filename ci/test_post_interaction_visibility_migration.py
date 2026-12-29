@@ -57,7 +57,7 @@ class PostInteractionVisibilityMigrationTests(unittest.TestCase):
 
     def test_security_context_and_authenticated_acl_are_preserved(self) -> None:
         for header in (self.add_header, self.react_header):
-            self.assertIn("language plpgsql", header)
+            self.assertRegex(header, r"language\\s+plpgsql")
             self.assertIn("security definer", header)
             self.assertIn("set search_path = ''", header)
         self.assertIn("revoke all on function public.nexo_posts_add_comment(uuid, text) from public, anon", self.lower)
