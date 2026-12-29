@@ -37,6 +37,7 @@ Deno.test("forwards only the explicit push payload allowlist", () => {
     "fcm-token",
     {
       id: "queue-job-2",
+      recipient_id: "recipient-1",
       notification_type: "message",
       title: "Private message preview",
       body: "must not be forwarded",
