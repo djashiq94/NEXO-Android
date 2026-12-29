@@ -65,17 +65,17 @@ def main()->int:
   if result.returncode==0 and result.stdout.strip()=="nexo_legacy_feed_test": ready=True; break
   time.sleep(1)
  if not ready: raise SystemExit("Disposable legacy-feed PostgreSQL database did not become ready.")
- print("1/4 Creating synthetic Supabase-shaped fixture...")
+ print("1/5 Creating synthetic Supabase-shaped fixture...")
  run_psql(url,file=FIXTURE)
- print("2/4 Installing source-derived audience/block/profile-lock helpers...")
+ print("2/5 Installing source-derived audience/block/profile-lock helpers...")
  run_psql(url,sql=install_visibility_helpers())
- print("3/4 Applying legacy-feed privacy candidate migration...")
+ print("3/5 Applying legacy-feed privacy candidate migration...")
  run_psql(url,file=TARGET)
  print("4/5 Applying post reaction/comment visibility correction...")
  run_psql(url,file=INTERACTIONS)
  print("5/5 Running legacy-feed and post-interaction privacy assertions...")
  run_psql(url,file=ASSERTIONS)
- print("PASS: isolated legacy-feed PostgreSQL integration completed.")
+ print("PASS: isolated feed and post-interaction PostgreSQL integration completed.")
  print("Synthetic identities only; no remote Supabase, production credentials, or external services used.")
  return 0
 
