@@ -13,6 +13,8 @@ import io.ktor.client.engine.cio.CIO
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.decodeFromString
@@ -35,6 +37,8 @@ object NexoSupabase {
     private const val ACTIVE_SLOT_KEY = "active_account_slot"
     private const val ACCOUNTS_KEY = "encrypted_accounts_v1"
     private const val REGISTRY_ALIAS = "com.nexo.community.account.registry"
+
+    private val accountSwitchMutex = Mutex()
 
     private val registryJson = Json {
         encodeDefaults = true
@@ -121,7 +125,7 @@ object NexoSupabase {
         writeAccountRegistry(remaining)
     }
 
-    private suspend fun activateSlot(slotId: String) {
+    private suspend fun activateSlot(slotId: String) = accountSwitchMutex.withLock {
         val preferences = accountPreferences()
         val oldClient = activeClient
         if (oldClient != null) {
