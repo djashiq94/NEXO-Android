@@ -41,6 +41,9 @@ data class NexoPrivateInfo(
     val mobileNumber: String? = null
 )
 
+internal fun emptyNexoPrivateInfo(userId: String): NexoPrivateInfo =
+    NexoPrivateInfo(userId = userId)
+
 @Serializable
 data class NexoProfilePrivacy(
     @SerialName("user_id")
