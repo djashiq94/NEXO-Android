@@ -544,15 +544,15 @@ fun PrivacySettingsScreen(
                         result.username?.let { Text("@$it", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         if (result.canViewProfileDetails) {
                             result.bio?.takeIf { it.isNotBlank() }?.let { Text(it) }
-                            result.city?.takeIf { it.isNotBlank() }?.let { ProfileDetailRow("Current city", it) }
-                            result.hometown?.takeIf { it.isNotBlank() }?.let { ProfileDetailRow("Hometown", it) }
+                            result.city?.takeIf { it.isNotBlank() }?.let { Text("Current city: $it") }
+                            result.hometown?.takeIf { it.isNotBlank() }?.let { Text("Hometown: $it") }
                         } else {
                             Text(
                                 "Profile details are hidden from this audience.",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        result.dateOfBirth?.let { ProfileDetailRow("Date of birth", it) }
+                        result.dateOfBirth?.let { Text("Date of birth: $it") }
                         if (result.canViewFriendList) {
                             Text(
                                 "Friends: ${result.friendsCount ?: 0} · Followers: ${result.followersCount ?: 0} · Following: ${result.followingCount ?: 0}",
