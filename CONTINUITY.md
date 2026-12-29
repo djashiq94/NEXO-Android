@@ -3,8 +3,8 @@
 > Single source of truth for AI coding sessions. Update this file at the end of every meaningful PR or session. Do not invent features or tables not confirmed in the repo.
 
 ## Current Snapshot
-- **Last updated:** 2026-12-29 (Nexo Messenger focused audit + polls/location foundation checkpoint)
-- **Active branch / commit:** `main` / `89b229a5578fdc9cbebccef12d49150a3145bf61`
+- **Last updated:** 2026-12-29 (Messenger polls/location foundation + Android UI integration checkpoint)
+- **Active branch / commit:** `main` / `352b29666831bd813be5cc155dfdd64b5e2dae57`
 - **Current phase:** Nexo Messenger P1 core-parity track; P0 CI/security gates remain monitored; live-device acceptance remains separate
 
 ## Architecture Boundaries (Do Not Violate)
@@ -310,3 +310,14 @@ A repository implementation, deployment record, or source inspection alone does 
 - Applied through the normal Supabase migration mechanism; destination recorded live version `20261229074541`.
 - Added group-only poll creation/voting/closing RPCs, member-scoped poll RLS, expiring location-message storage/RPCs, and Realtime publication entries for poll tables.
 - No existing migration, APK/update artifact, legacy CI file or production data migration was edited/deleted.
+
+
+## 29 December 2026 — Messenger P1 execution checkpoint
+
+- Latest completed Android validation evidence remains **run #2515 / 52473796960**: full validation and APK publication passed on commit `9320746abe1bb386f5a9288af990c7380de14c3a`.
+- Run **#2526 / 52476044087** was cancelled after a newer commit superseded it; its completed pre-build gates were green and Android JVM tests were cancelled before execution. It is not treated as a failure.
+- Current mainline validation **run #2528 / 52476403883** is **QUEUED** for commit `352b29666831bd813be5cc155dfdd64b5e2dae57`. No compile/APK result is claimed for this run yet.
+- Applied live migration `nexo_messenger_polls_and_location` is recorded by Supabase as `20261229074541`. Function ACL verification passed: all five new Messenger RPCs have `anon_exec=false`, `authenticated_exec=true`, and `service_role_exec=true`. New poll/location tables have member-scoped SELECT policies and client table privileges remain revoked.
+- Android source now contains poll creation/voting repository calls and an integrated group-poll composer/card, including single-answer and multi-answer selection. This is **CODE ONLY / CI PENDING / NEEDS LIVE DEVICE**.
+- Location sharing backend is **CODE + LIVE DB FOUNDATION**; Android capture/UI is still not implemented. Do not mark location sharing complete.
+- E2EE remains **PLAINTEXT-CAPABLE / NOT COMPLETE**; no E2EE client protocol implementation or claim was introduced.
