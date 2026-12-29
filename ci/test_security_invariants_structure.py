@@ -32,6 +32,26 @@ class SecurityInvariantSqlStructureTests(unittest.TestCase):
             "Unexpected SQL text appears after the transaction rollback.",
         )
 
+    def test_news_feed_rpc_and_table_privacy_contracts_are_present(self):
+        expected = (
+            "public.nexo_posts_get_feed_cursor(text,integer,double precision,integer,integer,timestamptz,uuid,timestamptz)",
+            "public.nexo_posts_get_feed(integer,integer)",
+            "public.nexo_posts_add_comment(uuid,text)",
+            "public.nexo_posts_toggle_reaction(uuid,text)",
+            "viewer_profile.account_status = ''active''",
+            "nexo_posts_can_view_post(p.id)",
+            "nexo_posts_can_view_post(p_post_id)",
+            "feed_post_feedback",
+            "feed_member_snoozes",
+            "nexo_profile_lock_blocks_view",
+            "has_table_privilege('authenticated'",
+            "has_table_privilege('anon'",
+            "News Feed table",
+        )
+        for value in expected:
+            with self.subTest(value=value):
+                self.assertIn(value, self.sql)
+
     def test_social_notification_contracts_are_present_once(self):
         expected = (
             "nexo_notifications_on_friend_request()",
