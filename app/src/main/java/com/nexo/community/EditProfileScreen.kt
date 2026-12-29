@@ -470,6 +470,14 @@ fun EditProfileScreen(
         mutableStateOf("")
     }
 
+    var education by remember {
+        mutableStateOf("")
+    }
+
+    var workplace by remember {
+        mutableStateOf("")
+    }
+
     var savedProfilePhoto by remember {
         mutableStateOf<Bitmap?>(null)
     }
@@ -532,6 +540,10 @@ fun EditProfileScreen(
     }
 
     var isSaving by remember {
+        mutableStateOf(false)
+    }
+
+    var isSavingPrivateDetails by remember {
         mutableStateOf(false)
     }
 
@@ -670,6 +682,17 @@ fun EditProfileScreen(
             bio = loaded.bio.orEmpty()
             city = loaded.city.orEmpty()
             hometown = loaded.hometown.orEmpty()
+
+            try {
+                val privateInfo = ProfileRepository.loadPrivateInfo()
+                education = privateInfo.education.orEmpty()
+                workplace = privateInfo.workplace.orEmpty()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (privateInfoError: Exception) {
+                errorMessage = privateInfoError.message
+                    ?: "Private work and education details could not be loaded."
+            }
 
             savedProfilePhoto = loadSavedPhoto(
                 loaded.profilePhotoUrl,
@@ -1111,6 +1134,71 @@ fun EditProfileScreen(
                     Text("Hometown")
                 },
                 singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            NexoDivider()
+
+            NexoHeadingText(
+                "Work & Education",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                "These details are private by default. Choose their audience in Privacy Settings.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            NexoOutlinedTextField(
+                value = workplace,
+                onValueChange = { workplace = it },
+                label = { Text("Workplace") },
+                singleLine = true,
+                supportingText = { Text("Up to 160 characters") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            NexoOutlinedTextField(
+                value = education,
+                onValueChange = { education = it },
+                label = { Text("Education") },
+                singleLine = true,
+                supportingText = { Text("Up to 160 characters") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            NexoPrimaryButton(
+                text = "Save Work & Education",
+                onClick = {
+                    val cleanWorkplace = workplace.trim()
+                    val cleanEducation = education.trim()
+                    when {
+                        cleanWorkplace.length > 160 || cleanEducation.length > 160 -> {
+                            errorMessage = "Workplace and education must each be 160 characters or fewer."
+                        }
+                        else -> scope.launch {
+                            isSavingPrivateDetails = true
+                            errorMessage = null
+                            successMessage = null
+                            try {
+                                val saved = ProfileRepository.savePrivateProfileDetails(
+                                    education = cleanEducation.ifBlank { null },
+                                    workplace = cleanWorkplace.ifBlank { null }
+                                )
+                                education = saved.education.orEmpty()
+                                workplace = saved.workplace.orEmpty()
+                                successMessage = "Work and education details saved."
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (exception: Exception) {
+                                errorMessage = exception.message
+                                    ?: "Unable to save work and education details."
+                            } finally {
+                                isSavingPrivateDetails = false
+                            }
+                        }
+                    }
+                },
+                enabled = !isSavingPrivateDetails && !isSaving,
+                loading = isSavingPrivateDetails,
                 modifier = Modifier.fillMaxWidth()
             )
 
