@@ -54,6 +54,69 @@ class NexoFeedCursorTest {
     }
 
     @Test
+    fun recommendedCursorRowPreservesTheRankingSnapshotForTheNextPage() {
+        val row = NexoFeedCursorRow(
+            postId = "post-1",
+            authorId = "member-1",
+            content = "Hello",
+            visibility = "public",
+            createdAt = "2026-12-05T10:00:00Z",
+            pageHasMore = true,
+            nextCursorScore = 321.75,
+            nextCursorFavoritePriority = 0,
+            nextCursorFeedbackPriority = 2,
+            nextCursorRankedAt = "2026-12-05T10:05:00Z",
+            nextCursorCreatedAt = "2026-12-05T09:55:00Z",
+            nextCursorPostId = "post-2"
+        )
+
+        val cursor = row.toNextCursor("all")
+
+        assertTrue(cursor != null)
+        assertEquals("2026-12-05T10:05:00Z", cursor?.rankingAsOf)
+        assertEquals(321.75, cursor?.score)
+        assertEquals(0, cursor?.favoritePriority)
+        assertEquals(2, cursor?.feedbackPriority)
+        assertTrue(cursor!!.isValidFor("all"))
+    }
+
+    @Test
+    fun chronologicalCursorRowOmitsRecommendationRankingFields() {
+        val row = NexoFeedCursorRow(
+            postId = "post-1",
+            authorId = "member-1",
+            content = "Hello",
+            visibility = "friends",
+            createdAt = "2026-12-05T10:00:00Z",
+            nextCursorCreatedAt = "2026-12-05T09:55:00Z",
+            nextCursorPostId = "post-2",
+            nextCursorRankedAt = "2026-12-05T10:05:00Z",
+            nextCursorScore = 321.75
+        )
+
+        val cursor = row.toNextCursor("latest")
+
+        assertTrue(cursor != null)
+        assertEquals(null, cursor?.rankingAsOf)
+        assertEquals(null, cursor?.score)
+        assertTrue(cursor!!.isValidFor("latest"))
+    }
+
+    @Test
+    fun missingNextCursorIdentityReturnsNull() {
+        val row = NexoFeedCursorRow(
+            postId = "post-1",
+            authorId = "member-1",
+            content = "Hello",
+            visibility = "public",
+            createdAt = "2026-12-05T10:00:00Z",
+            nextCursorCreatedAt = "2026-12-05T09:55:00Z"
+        )
+
+        assertEquals(null, row.toNextCursor("all"))
+    }
+
+    @Test
     fun cursorRowMapsPostFieldsWithoutLosingRecommendationMetadata() {
         val row = NexoFeedCursorRow(
             postId = "post-1",
