@@ -422,7 +422,7 @@ jobs:
           }
           print(json.dumps({"action":"publish","version_code":version_code,"run_id":run_id,
               "variants":[{"abi":v["abi"],"sha256":v["apk_sha256"],"size_bytes":v["apk_size_bytes"]} for v in variants],
-              "manifest":manifest,"uploads":variants},separators=(",",":")))
+              "manifest":manifest,"uploads":variants + [bootstrap]},separators=(",",":")))
           PY
 
           python3 - <<'PY'
