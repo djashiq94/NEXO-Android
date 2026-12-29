@@ -3,6 +3,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATION = (ROOT / "supabase/migrations/20261229160000_nexo_content_audience_privacy_enforcement.sql").read_text()
+LEGACY_FEED_MIGRATION = (ROOT / "supabase/migrations/20261221100000_nexo_legacy_feed_privacy_hardening.sql").read_text()
+INTERACTION_MIGRATION = (ROOT / "supabase/migrations/20261229120000_nexo_post_interaction_visibility_hardening.sql").read_text()
 SQL_TEST = (ROOT / "supabase/tests/content_audience_security.sql").read_text()
 POST_REPOSITORY = (ROOT / "app/src/main/java/com/nexo/community/PostsRepository.kt").read_text()
 STORY_REPOSITORY = (ROOT / "app/src/main/java/com/nexo/community/StoriesRepository.kt").read_text()
@@ -30,14 +32,14 @@ class ContentAudiencePrivacyTests(unittest.TestCase):
         self.assertIn("default_story_visibility", MIGRATION)
         self.assertIn("public.friendships", MIGRATION)
 
-    def test_legacy_post_rpc_and_mutations_use_shared_authorization(self):
-        for rpc in (
-            "nexo_posts_get_feed",
-            "nexo_posts_add_comment",
-            "nexo_posts_toggle_reaction",
-        ):
-            body = MIGRATION.split(f"function public.{rpc}(", 1)[1]
-            self.assertIn("public.nexo_posts_can_view_post", body.split("$function$;", 1)[0])
+    def test_existing_forward_migrations_harden_legacy_post_rpc_and_mutations(self):
+        self.assertIn("public.nexo_posts_can_view_post(p.id)", LEGACY_FEED_MIGRATION)
+        self.assertIn("public.nexo_posts_can_view_post(p_post_id)", INTERACTION_MIGRATION)
+        self.assertIn("viewer_profile.account_status = 'active'", LEGACY_FEED_MIGRATION)
+        self.assertIn("viewer_profile.account_status = 'active'", INTERACTION_MIGRATION)
+        self.assertNotIn("create or replace function public.nexo_posts_get_feed(", MIGRATION)
+        self.assertNotIn("create or replace function public.nexo_posts_add_comment(", MIGRATION)
+        self.assertNotIn("create or replace function public.nexo_posts_toggle_reaction(", MIGRATION)
 
     def test_custom_audience_writes_are_owner_scoped_and_friend_only(self):
         for rpc in (
