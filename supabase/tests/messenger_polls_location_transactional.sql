@@ -115,7 +115,25 @@ BEGIN
       AND NOT (rm.payload ? 'longitude')
   ) THEN RAISE EXCEPTION 'location insert did not emit a private, coordinate-free broadcast'; END IF;
   SET LOCAL ROLE authenticated;
+  PERFORM set_config('request.jwt.claims', json_build_object('sub',b::text,'role','authenticated')::text,true);
+  SELECT count(*) INTO rows_count
+  FROM public.nexo_messaging_get_location(location_id)
+  WHERE latitude=23.8103 AND longitude=90.4125;
+  IF rows_count <> 1 THEN RAISE EXCEPTION 'active group member could not read the shared location coordinates'; END IF;
+
+  -- An active group member who is removed must lose coordinate access immediately.
   SET LOCAL ROLE postgres;
+  UPDATE public.conversation_members SET left_at=now()
+  WHERE conversation_id=group_id AND user_id=b;
+  SET LOCAL ROLE authenticated;
+  PERFORM set_config('request.jwt.claims', json_build_object('sub',b::text,'role','authenticated')::text,true);
+  SELECT count(*) INTO rows_count FROM public.nexo_messaging_get_location(location_id);
+  IF rows_count <> 0 THEN RAISE EXCEPTION 'non-member location returned % rows',rows_count; END IF;
+
+  -- Restore membership only to isolate the independent TTL-expiry assertion.
+  SET LOCAL ROLE postgres;
+  UPDATE public.conversation_members SET left_at=NULL
+  WHERE conversation_id=group_id AND user_id=b;
   UPDATE public.message_locations SET expires_at=now()-interval '1 minute' WHERE message_id=location_id;
   UPDATE public.messages SET expires_at=now()-interval '1 minute' WHERE id=location_id;
   SET LOCAL ROLE authenticated;
