@@ -454,6 +454,23 @@ private fun NexoApp(
     var openGroupInvitationsFromNotification by remember { mutableStateOf(false) }
     var postNotificationTargetId by remember { mutableStateOf<String?>(null) }
 
+    // All transient navigation/selection state below belongs to the active
+    // account. Clear it when the saved-account slot changes so a destination
+    // from the previous account cannot survive account recreation.
+    val activeAccountSlotId = NexoSupabase.activeAccountSlotId()
+    LaunchedEffect(activeAccountSlotId) {
+        conversationToOpenFromNotification = null
+        selectedMemberUserId = null
+        selectedConversationId = null
+        selectedConversationUserName = ""
+        selectedConversationOtherUserId = null
+        selectedConversationIsGroup = false
+        selectedConversationIsChannel = false
+        openGroupInvitationsFromNotification = false
+        postNotificationTargetId = null
+        focusDiscoverSearch = false
+    }
+
     var authUiState by remember {
         mutableStateOf(AuthUiState.Loading)
     }
