@@ -38,7 +38,7 @@ class NewsFeedCursorContractTests(unittest.TestCase):
     def test_cursor_requires_active_viewer_and_shared_visibility_helper(self) -> None:
         self.assertIn("p.id = v_viewer_id and p.account_status = 'active'", self.cursor)
         self.assertIn("public.nexo_posts_can_view_post(p.id)", self.cursor)
-        self.assertIn("public.nexo_posts_can_view_post(p.shared_post_id)", self.cursor)
+        self.assertIn("public.nexo_posts_can_view_post(original.id)", self.cursor)
 
     def test_mutual_blocks_hidden_posts_and_snoozes_are_filtered(self) -> None:
         self.assertIn("b.blocker_id = v_viewer_id and b.blocked_id = p.author_id", self.cursor)
