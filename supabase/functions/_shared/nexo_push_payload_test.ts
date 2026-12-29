@@ -9,6 +9,7 @@ Deno.test("builds data-only Android messages for custom notification handling", 
     "fcm-token",
     {
       id: "queue-job-1",
+      recipient_id: "recipient-1",
       notification_type: "post_comment",
       title: "New comment",
       body: "Someone commented on your post.",
@@ -23,6 +24,7 @@ Deno.test("builds data-only Android messages for custom notification handling", 
 
   assert(!("notification" in request.message), "FCM must not auto-display a background notification.");
   assert(request.message.data.title === "New comment", "Expected title in the data payload.");
+  assert(request.message.data.recipient_id === "recipient-1", "Expected recipient identity in the data payload.");
   assert(
     request.message.data.body === "Someone commented on your post.",
     "Expected body in the data payload.",
@@ -55,6 +57,7 @@ Deno.test("forwards only the explicit push payload allowlist", () => {
   const expected = [
     "body",
     "conversation_id",
+    "recipient_id",
     "event_id",
     "event_type",
     "notification_id",
