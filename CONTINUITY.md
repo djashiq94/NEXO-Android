@@ -511,7 +511,7 @@ A repository implementation, deployment record, or source inspection alone does 
 
 ### Step 1 — Profile companion-row reliability
 
-- Added forward-only migration `supabase/migrations/20261229160000_nexo_profile_companion_row_reliability.sql`.
+- Added forward-only migration `supabase/migrations/20261229160100_nexo_profile_companion_row_reliability.sql`.
 - The migration installs an INSERT-only, idempotent `profiles` trigger that provisions missing `member_private` and `profile_privacy` companion rows for future profile inserts. The trigger function is SECURITY DEFINER with an empty search path and no client EXECUTE grant.
 - Replaced `nexo_get_member_profile(uuid)` without changing its return signature. It now LEFT JOINs optional companion rows and uses conservative fallbacks when privacy is absent: profile visibility `friends`, DOB visibility `only_me`, friend-list visibility `friends`, and name/username discovery disabled. Profile details, DOB and friend/follow counts remain gated by the profile-lock helper and existing friendship/custom-audience rules.
 - Android `ProfileRepository.loadPrivateInfo()` now returns an empty owner-scoped `NexoPrivateInfo` when the optional row is absent rather than throwing. `loadPrivacySettings()` similarly returns documented model defaults when its row is absent. Save paths explicitly fail if the expected row is missing instead of silently reporting success after a zero-row update.
