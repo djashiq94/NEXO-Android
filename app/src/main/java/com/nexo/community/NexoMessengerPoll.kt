@@ -26,17 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import io.github.jan.supabase.postgrest.query.filter.FilterOperator
-import io.github.jan.supabase.realtime.PostgresAction
-import io.github.jan.supabase.realtime.channel
-import io.github.jan.supabase.realtime.postgresChangeFlow
-import io.github.jan.supabase.realtime.realtime
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.time.Instant
 
 @Composable
@@ -68,27 +58,6 @@ internal fun NexoPollMessageCard(
 
     LaunchedEffect(messageId, refreshKey) { refresh() }
 
-    LaunchedEffect(messageId) {
-        val channel = NexoSupabase.client.channel("nexo:poll:$messageId")
-        val changes = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
-            table = "message_poll_votes"
-            filter("poll_message_id", FilterOperator.EQ, messageId)
-        }
-        val collector = launch { changes.collect { refresh() } }
-        try {
-            channel.subscribe(blockUntilSubscribed = true)
-            awaitCancellation()
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            onStatus("Live poll updates are reconnecting.")
-        } finally {
-            collector.cancel()
-            withContext(NonCancellable) {
-                runCatching { NexoSupabase.client.realtime.removeChannel(channel) }
-            }
-        }
-    }
 
     fun closePoll() {
         if (voting) return

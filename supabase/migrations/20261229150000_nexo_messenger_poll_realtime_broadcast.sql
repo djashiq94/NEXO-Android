@@ -57,6 +57,7 @@ REVOKE ALL ON FUNCTION private.nexo_broadcast_messenger_poll_change()
 FROM PUBLIC, anon, authenticated;
 
 -- A separate private topic avoids colliding with the existing typing channel.
+DROP POLICY IF EXISTS nexo_rt_select_conversation_poll ON realtime.messages;
 CREATE POLICY nexo_rt_select_conversation_poll
 ON realtime.messages
 FOR SELECT
@@ -72,16 +73,19 @@ USING (
   )
 );
 
+DROP TRIGGER IF EXISTS nexo_messenger_poll_state_broadcast ON public.message_polls;
 CREATE TRIGGER nexo_messenger_poll_state_broadcast
 AFTER UPDATE OF closed_at ON public.message_polls
 FOR EACH ROW
 EXECUTE FUNCTION private.nexo_broadcast_messenger_poll_change();
 
+DROP TRIGGER IF EXISTS nexo_messenger_poll_vote_broadcast ON public.message_poll_votes;
 CREATE TRIGGER nexo_messenger_poll_vote_broadcast
 AFTER INSERT OR UPDATE OR DELETE ON public.message_poll_votes
 FOR EACH ROW
 EXECUTE FUNCTION private.nexo_broadcast_messenger_poll_change();
 
+DROP TRIGGER IF EXISTS nexo_messenger_location_broadcast ON public.message_locations;
 CREATE TRIGGER nexo_messenger_location_broadcast
 AFTER INSERT OR UPDATE OR DELETE ON public.message_locations
 FOR EACH ROW
