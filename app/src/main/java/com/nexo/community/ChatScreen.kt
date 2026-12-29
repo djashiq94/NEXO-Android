@@ -2327,14 +2327,20 @@ fun ChatScreen(
         showLocationTtlDialog = false
         scope.launch {
             isSharingLocation = true
-            val location = try {
-                nexoGetCurrentLocation(context)
-            } catch (_: SecurityException) {
-                null
-            }
-            if (location == null) {
-                errorMessage = "Your current location could not be determined. Please enable location services and try again."
-            } else {
+            errorMessage = null
+            try {
+                val location = try {
+                    nexoGetCurrentLocation(context)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: SecurityException) {
+                    null
+                }
+                if (location == null) {
+                    errorMessage = "Couldn't get a location fix. Turn on Location and try again, preferably outdoors."
+                    return@launch
+                }
+
                 val result = MessagingRepository.sendLocation(
                     conversationId = conversationId,
                     latitude = location.latitude,
@@ -2353,10 +2359,15 @@ fun ChatScreen(
                     statusMessage = "Location shared for $label."
                     loadConversation()
                 } else {
-                    errorMessage = safeError(result.error, "Location could not be shared. Please try again.")
+                    errorMessage = safeError(result.error, "Location couldn't be shared. Check your connection and try again.")
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                errorMessage = safeError(e.message, "Location couldn't be shared. Please try again.")
+            } finally {
+                isSharingLocation = false
             }
-            isSharingLocation = false
         }
     }
 
