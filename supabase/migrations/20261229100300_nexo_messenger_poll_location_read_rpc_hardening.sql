@@ -1,6 +1,6 @@
--- Harden Messenger poll/location read paths after table-level client grants were revoked.
--- Forward-only: preserve the existing RLS contract while exposing only authorization-aware RPC results.
-
+-- Source record of the already-applied destination migration 20261229090317.
+-- Do not edit the live migration ledger. This file preserves the forward-only
+-- poll/location read-RPC hardening in repository history.
 CREATE OR REPLACE FUNCTION public.nexo_messaging_get_poll(
   p_message_id uuid
 )
