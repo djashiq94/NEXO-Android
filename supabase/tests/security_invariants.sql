@@ -17,6 +17,8 @@ declare
     v_target_user_id uuid;
     v_viewer_user_id uuid;
     v_profile_record record;
+    v_private_count integer;
+    v_privacy_count integer;
     v_table_name text;
     v_rls_enabled boolean;
     v_feed_function_oid oid;
@@ -768,6 +770,48 @@ begin
         'EXECUTE'
     ) then
         raise exception 'Profile companion-row trigger function is exposed as a client RPC';
+    end if;
+
+    -- Exercise the actual provisioning trigger against isolated fixture
+    -- tables in this transaction; no production profile rows are inserted.
+    execute 'create schema nexo_profile_companion_fixture';
+    execute 'create table nexo_profile_companion_fixture.profiles(id uuid primary key)';
+    execute 'create table nexo_profile_companion_fixture.member_private(user_id uuid primary key)';
+    execute 'create table nexo_profile_companion_fixture.profile_privacy(user_id uuid primary key)';
+
+    v_definition := pg_get_functiondef('public.nexo_ensure_profile_companion_rows()'::regprocedure);
+    v_definition := replace(
+        v_definition,
+        'public.nexo_ensure_profile_companion_rows',
+        'nexo_profile_companion_fixture.nexo_ensure_profile_companion_rows'
+    );
+    v_definition := replace(v_definition, 'public.member_private', 'nexo_profile_companion_fixture.member_private');
+    v_definition := replace(v_definition, 'public.profile_privacy', 'nexo_profile_companion_fixture.profile_privacy');
+    execute v_definition;
+    execute 'create trigger ensure_companion_rows after insert on nexo_profile_companion_fixture.profiles for each row execute function nexo_profile_companion_fixture.nexo_ensure_profile_companion_rows()';
+
+    execute 'insert into nexo_profile_companion_fixture.profiles(id) values (''10000000-0000-0000-0000-000000000001'')';
+    execute 'select count(*) from nexo_profile_companion_fixture.member_private' into v_private_count;
+    execute 'select count(*) from nexo_profile_companion_fixture.profile_privacy' into v_privacy_count;
+    if v_private_count <> 1 or v_privacy_count <> 1 then
+        raise exception 'New profile did not receive both companion rows';
+    end if;
+
+    execute 'insert into nexo_profile_companion_fixture.member_private(user_id) values (''10000000-0000-0000-0000-000000000002'')';
+    execute 'insert into nexo_profile_companion_fixture.profile_privacy(user_id) values (''10000000-0000-0000-0000-000000000002'')';
+    execute 'insert into nexo_profile_companion_fixture.profiles(id) values (''10000000-0000-0000-0000-000000000002'')';
+    execute 'select count(*) from nexo_profile_companion_fixture.member_private' into v_private_count;
+    execute 'select count(*) from nexo_profile_companion_fixture.profile_privacy' into v_privacy_count;
+    if v_private_count <> 2 or v_privacy_count <> 2 then
+        raise exception 'Companion provisioning was not idempotent for pre-existing rows';
+    end if;
+
+    execute 'insert into nexo_profile_companion_fixture.member_private(user_id) values (''10000000-0000-0000-0000-000000000003'')';
+    execute 'insert into nexo_profile_companion_fixture.profiles(id) values (''10000000-0000-0000-0000-000000000003'')';
+    execute 'select count(*) from nexo_profile_companion_fixture.member_private' into v_private_count;
+    execute 'select count(*) from nexo_profile_companion_fixture.profile_privacy' into v_privacy_count;
+    if v_private_count <> 3 or v_privacy_count <> 3 then
+        raise exception 'Companion provisioning did not create a single missing companion row';
     end if;
 
     -- Exercise a real active profile that lacks its privacy companion, if one
