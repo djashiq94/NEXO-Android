@@ -7,6 +7,7 @@ MIGRATION = ROOT / "supabase/migrations/20261229100000_nexo_messenger_polls_and_
 READ_HARDENING = ROOT / "supabase/migrations/20261229100300_nexo_messenger_poll_location_read_rpc_hardening.sql"
 REALTIME = ROOT / "supabase/migrations/20261229123000_nexo_realtime_message_locations.sql"
 BLOCK_HARDENING = ROOT / "supabase/migrations/20261229125000_nexo_messenger_poll_location_block_hardening.sql"
+BROADCAST = ROOT / "supabase/migrations/20261229150000_nexo_messenger_poll_realtime_broadcast.sql"
 
 class MessengerPollLocationMigrationContractTest(unittest.TestCase):
     @classmethod
@@ -15,6 +16,7 @@ class MessengerPollLocationMigrationContractTest(unittest.TestCase):
         cls.read_sql = READ_HARDENING.read_text(encoding="utf-8")
         cls.realtime_sql = REALTIME.read_text(encoding="utf-8")
         cls.block_sql = BLOCK_HARDENING.read_text(encoding="utf-8")
+        cls.broadcast_sql = BROADCAST.read_text(encoding="utf-8")
 
     def test_message_types_and_tables_are_present(self):
         self.assertIn("'poll'", self.sql)
@@ -51,6 +53,18 @@ class MessengerPollLocationMigrationContractTest(unittest.TestCase):
     def test_client_table_privileges_are_revoked(self):
         self.assertIn("REVOKE ALL ON TABLE public.message_polls, public.message_poll_options, public.message_poll_votes FROM anon, authenticated", self.sql)
         self.assertIn("REVOKE ALL ON TABLE public.message_locations FROM anon, authenticated", self.sql)
+
+    def test_poll_and_location_updates_use_private_member_scoped_broadcast(self):
+        self.assertIn("realtime.send(", self.broadcast_sql)
+        self.assertIn("'conversation-poll:' || v_conversation_id::text", self.broadcast_sql)
+        self.assertIn("'messenger_poll_changed'", self.broadcast_sql)
+        self.assertIn("'messenger_location_changed'", self.broadcast_sql)
+        self.assertIn("private.nexo_messaging_is_active_conversation_member", self.broadcast_sql)
+        self.assertIn("private.nexo_mfa_access_allowed()", self.broadcast_sql)
+        self.assertNotIn("'user_id'", self.broadcast_sql)
+        self.assertNotIn("'latitude'", self.broadcast_sql)
+        self.assertNotIn("'longitude'", self.broadcast_sql)
+        self.assertIn("DROP TRIGGER IF EXISTS nexo_messenger_poll_vote_broadcast", self.broadcast_sql)
 
     def test_realtime_scope_contains_only_required_poll_location_tables(self):
         for table in ("message_polls", "message_poll_options", "message_poll_votes"):
