@@ -52,11 +52,11 @@ The isolated project now has a public-read release manifest table at `nexo_main.
 The app updater now:
 
 1. Reads the Appwrite release row from the public TablesDB endpoint using the public project ID.
-2. Parses `manifest_json`, selects the ABI matching the device, and accepts APK URLs only from the configured Appwrite `nexo_assets` bucket or the temporary legacy Supabase release prefix.
+2. Parses `manifest_json`, selects the first compatible ABI in Android's device-preference order (`Build.SUPPORTED_ABIS`), and accepts APK URLs only from the configured Appwrite `nexo_assets` bucket or the temporary legacy Supabase release prefix.
 3. Downloads the APK and verifies byte count, SHA-256, package ID, version code and signing certificate before handing it to Android's installer flow.
 4. Uses the legacy Supabase `latest.json` manifest only as a transition fallback when the Appwrite manifest cannot be read. Keep this fallback until at least one Appwrite release has been installed and verified on a real device.
 
-The release publisher is source-controlled at `ci/publish_appwrite_release.py`. It is shared by GitHub Actions and the Codespaces build script. It uploads four ABI variants (not the >50 MB universal APK), verifies each file's metadata and public-read permission, writes the release manifest, reads it back, and deletes older release files only after verification. It uses a server-side Appwrite API key from the GitHub secret `NEXO_APPWRITE_API_KEY`; no API key is embedded in the Android application.
+The release publisher is source-controlled at `ci/publish_appwrite_release.py`. It is shared by GitHub Actions and the Codespaces build script. It uploads exactly four ABI variants (`arm64-v8a`, `armeabi-v7a`, `x86_64`, and `x86`), with no universal APK, verifies each file's metadata and public-read permission, writes the release manifest, reads it back, and retains the four variants from the newest two release versions (eight APKs total) and only removes older recognized release APKs after public manifest read-back. It uses a server-side Appwrite API key from the GitHub secret `NEXO_APPWRITE_API_KEY`; no API key is embedded in the Android application.
 
 **Verification status:** The source and offline regression tests are committed, but the first Appwrite release-check workflow run failed before any job steps started. Kotlin compilation, the Appwrite upload flow and an in-app update installation have not yet been verified. The key has not been configured in GitHub Actions or Codespaces secrets, and the Storage bucket and release table remain empty. Do not call Appwrite the active update channel until the first real release and device installation pass.
 
