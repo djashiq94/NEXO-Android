@@ -60,6 +60,9 @@ jobs:
       - name: Validate database security-invariant SQL structure
         run: python3 ci/test_security_invariants_structure.py
 
+      - name: Validate NEXO APK publisher contract
+        run: python3 ci/test_nexo_app_update_publisher.py
+
       - name: Validate friend and group push migration source contract
         run: python3 ci/test_friend_group_push_migration.py
 
