@@ -318,7 +318,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          ./gradlew -PnexoVersionCode="$NEXO_VERSION_CODE" -PnexoVersionName="$NEXO_VERSION_NAME" clean assembleArm64V8aDebug assembleArmeabiV7aDebug assembleX86_64Debug assembleX86Debug --stacktrace --info --console=plain 2>&1 | tee build-log.txt
+          ./gradlew -PnexoVersionCode="$NEXO_VERSION_CODE" -PnexoVersionName="$NEXO_VERSION_NAME" assembleArm64V8aDebug assembleArmeabiV7aDebug assembleX86_64Debug assembleX86Debug assembleUniversalDebug --stacktrace --info --console=plain 2>&1 | tee build-log.txt
           BUILD_STATUS=${PIPESTATUS[0]}
 
           echo "BUILD_STATUS=$BUILD_STATUS"
@@ -354,7 +354,16 @@ jobs:
                   raise SystemExit(f"{abi} APK exceeds the 49 MB Supabase upload limit: {size}")
               digest = hashlib.sha256(apk.read_bytes()).hexdigest()
               variants.append({"abi": abi, "sha256": digest, "size_bytes": size})
-          print(json.dumps({"action":"prepare","version_code":version_code,"run_id":run_id,"variants":variants},separators=(",",":")))
+          universal = pathlib.Path("app/build/outputs/apk") / "universal" / "debug" / "app-universal-debug.apk"
+          if not universal.is_file() or universal.stat().st_size <= 0:
+              raise SystemExit(f"Missing universal bootstrap APK: {universal}")
+          if universal.stat().st_size > 49_000_000:
+              raise SystemExit(f"Universal bootstrap APK exceeds the 49 MB Supabase upload limit: {universal.stat().st_size}")
+          universal_digest = hashlib.sha256(universal.read_bytes()).hexdigest()
+          print(json.dumps({"action":"prepare","version_code":version_code,"run_id":run_id,
+              "variants":variants,
+              "bootstrap":{"sha256":universal_digest,"size_bytes":universal.stat().st_size}},
+              separators=(",",":")))
           PY
 
           curl --fail-with-body --silent --show-error --location -X POST "$UPDATE_SERVICE" \
@@ -374,8 +383,8 @@ jobs:
               "x86": "x86",
           }
           uploads = {item["abi"]: item for item in response.get("uploads", [])}
-          if set(uploads) != set(flavors):
-              raise SystemExit("Publisher did not return exactly four ABI upload URLs.")
+          if set(uploads) != set(flavors) | {"universal"}:
+              raise SystemExit("Publisher did not return the four ABI uploads plus the universal bootstrap upload.")
           variants = []
           for abi, flavor in flavors.items():
               apk = pathlib.Path("app/build/outputs/apk") / flavor / "debug" / f"app-{flavor}-debug.apk"
@@ -393,13 +402,19 @@ jobs:
                   "apk_size_bytes": size,
               })
           primary = next(item for item in variants if item["abi"] == "arm64-v8a")
+          bootstrap = uploads["universal"]
+          bootstrap_apk = pathlib.Path(bootstrap["apk_path"])
+          bootstrap_size = bootstrap_apk.stat().st_size
+          bootstrap_digest = hashlib.sha256(bootstrap_apk.read_bytes()).hexdigest()
+          if bootstrap_size > 49_000_000:
+              raise SystemExit("Universal bootstrap APK exceeds the 49 MB Supabase upload limit.")
           manifest = {
               "package_name": "com.nexo.community",
               "version_code": version_code,
               "version_name": version_name,
-              "apk_url": primary["apk_url"],
-              "apk_sha256": primary["apk_sha256"],
-              "apk_size_bytes": primary["apk_size_bytes"],
+              "apk_url": bootstrap["apk_public_url"],
+              "apk_sha256": bootstrap_digest,
+              "apk_size_bytes": bootstrap_size,
               "build_number": build_number,
               "build_sha": build_sha,
               "release_notes": "NEXO Android release",
@@ -429,7 +444,7 @@ jobs:
             -H "Content-Type: application/json" \
             -H "x-github-actions-token: $GITHUB_TOKEN" \
             --data-binary @publish-final.json
-          echo "All four ABI APKs published to Supabase Storage."
+          echo "Four ABI APKs plus the one-time universal bootstrap were published to Supabase Storage."
 
       - name: Publish four-ABI release automatically on successful main pushes
         if: ${{ steps.build.outcome == 'success' && vars.NEXO_ENABLE_ABI_APK_PUBLICATION != 'true' && !(github.event_name == 'workflow_dispatch' && inputs.publish_release) }}
