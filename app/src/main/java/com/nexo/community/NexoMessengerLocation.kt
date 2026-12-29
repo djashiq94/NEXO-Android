@@ -1,0 +1,104 @@
+package com.nexo.community
+
+import android.content.Context
+import android.content.Intent
+import android.location.LocationManager
+import android.net.Uri
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+
+internal suspend fun nexoGetCurrentLocation(context: Context): android.location.Location? =
+    suspendCancellableCoroutine { continuation ->
+        val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+        if (manager == null) {
+            continuation.resume(null)
+            return@suspendCancellableCoroutine
+        }
+        val provider = listOf(
+            LocationManager.FUSED_PROVIDER,
+            LocationManager.GPS_PROVIDER,
+            LocationManager.NETWORK_PROVIDER
+        ).firstOrNull { providerName ->
+            runCatching { manager.isProviderEnabled(providerName) }.getOrDefault(false)
+        }
+        if (provider == null) {
+            continuation.resume(null)
+            return@suspendCancellableCoroutine
+        }
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            val cancellation = android.os.CancellationSignal()
+            continuation.invokeOnCancellation { cancellation.cancel() }
+            runCatching {
+                manager.getCurrentLocation(
+                    provider,
+                    cancellation,
+                    context.mainExecutor
+                ) { location ->
+                    if (continuation.isActive) continuation.resume(location)
+                }
+            }.onFailure {
+                if (continuation.isActive) {
+                    continuation.resume(runCatching { manager.getLastKnownLocation(provider) }.getOrNull())
+                }
+            }
+        } else {
+            continuation.resume(runCatching { manager.getLastKnownLocation(provider) }.getOrNull())
+        }
+    }
+
+@Composable
+internal fun NexoLocationMessageCard(
+    location: NexoMessageLocationRow,
+    isMine: Boolean
+) {
+    val context = LocalContext.current
+    val label = "%.5f, %.5f".format(location.latitude, location.longitude)
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = if (isMine) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+        else MaterialTheme.colorScheme.surfaceVariant
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.LocationOn, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Shared location", style = MaterialTheme.typography.titleSmall)
+            }
+            Text(label, style = MaterialTheme.typography.bodySmall)
+            NexoTextButton(
+                onClick = {
+                    val uri = Uri.parse(
+                        "geo:${location.latitude},${location.longitude}?q=${location.latitude},${location.longitude}"
+                    )
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+                }
+            ) { Text("Open in maps") }
+            Text(
+                "Expires ${location.expiresAt}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
