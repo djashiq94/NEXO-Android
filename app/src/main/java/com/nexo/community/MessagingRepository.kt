@@ -1427,6 +1427,22 @@ object MessagingRepository {
         }
     }
 
+    suspend fun loadMessageLocation(messageId: String): NexoMessagingResult<NexoMessageLocationRow?> {
+        return try {
+            val rows = NexoSupabase.client.postgrest
+                .from("message_locations")
+                .select {
+                    filter { eq("message_id", messageId) }
+                }
+                .decodeList<NexoMessageLocationRow>()
+            NexoMessagingResult(true, data = rows.firstOrNull())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Location could not be loaded."))
+        }
+    }
+
     suspend fun sendLocation(
         conversationId: String,
         latitude: Double,
