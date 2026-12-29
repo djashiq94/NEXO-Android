@@ -11,3 +11,6 @@ BEGIN
     END IF;
 END
 $$;
+
+-- Guardrail: this migration only changes Realtime publication membership.
+-- It does not create, alter, or delete data, tables, policies, or functions.
