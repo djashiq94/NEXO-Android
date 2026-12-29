@@ -563,9 +563,9 @@ private fun NexoApp(
     // Keep the Messages badge current across tabs using the authenticated,
     // privacy-filtered unread-count RPC. Realtime events trigger an immediate
     // refresh; the periodic refresh recovers from missed/disconnected events.
-    LaunchedEffect(authUiState) {
-        if (authUiState != AuthUiState.SignedIn) {
-            messageUnreadCount = 0L
+    LaunchedEffect(authUiState, appInForeground) {
+        if (authUiState != AuthUiState.SignedIn || !appInForeground) {
+            if (authUiState != AuthUiState.SignedIn) messageUnreadCount = 0L
             return@LaunchedEffect
         }
         val userId = MessagingRepository.currentUserId()
