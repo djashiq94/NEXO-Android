@@ -114,15 +114,30 @@ object NexoSupabase {
     /** Remove one saved session and its encrypted account metadata. */
     suspend fun removeAccount(slotId: String) {
         val context = requireApplicationContext()
-        val remaining = readAccountRegistry().filterNot { it.slotId == slotId }
-        // If this is the active account, first detach its push token and activate another slot.
-        // Do not delete its encrypted session if safe account switching cannot complete.
-        if (activeSlotId == slotId) {
-            val nextSlot = remaining.firstOrNull()?.slotId ?: UUID.randomUUID().toString()
-            activateSlot(nextSlot)
+
+        // Determine the fallback before switching away from the account, but do not
+        // retain a stale registry snapshot across the suspension in activateSlot().
+        val nextSlot = synchronized(this) {
+            readAccountRegistry()
+                .filterNot { it.slotId == slotId }
+                .firstOrNull()
+                ?.slotId
         }
-        NexoEncryptedSessionManager(context, slotId).deleteSession()
-        writeAccountRegistry(remaining)
+
+        // If this is the active account, first detach its push token and activate
+        // another slot. Do not delete its encrypted session if safe switching fails.
+        if (activeSlotId == slotId) {
+            activateSlot(nextSlot ?: UUID.randomUUID().toString())
+        }
+
+        // Registry updates must be based on the latest registry contents. Otherwise
+        // a concurrent auth callback can save another account while activateSlot()
+        // is suspended, and the old snapshot would overwrite that entry.
+        synchronized(this) {
+            NexoEncryptedSessionManager(context, slotId).deleteSession()
+            val remaining = readAccountRegistry().filterNot { it.slotId == slotId }
+            writeAccountRegistry(remaining)
+        }
     }
 
     private suspend fun activateSlot(slotId: String) = accountSwitchMutex.withLock {
