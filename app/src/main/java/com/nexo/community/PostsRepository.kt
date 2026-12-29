@@ -623,6 +623,72 @@ object PostsRepository {
         }
     }
 
+    suspend fun createPostCustom(content: String, viewerUserIds: Set<String>): Result<Unit> {
+        return postsResult {
+            requireUserId()
+            val cleanContent = content.trim()
+            require(cleanContent.isNotEmpty()) { "Write something before posting." }
+            require(cleanContent.length <= 5000) { "Posts can contain up to 5,000 characters." }
+            require(viewerUserIds.size in 1..500 && viewerUserIds.none(String::isBlank)) {
+                "Choose between 1 and 500 friends for your custom audience."
+            }
+            NexoSupabase.client.postgrest.rpc(
+                function = "nexo_posts_create_custom",
+                parameters = buildJsonObject {
+                    put("p_content", cleanContent)
+                    put("p_viewer_user_ids", JsonArray(viewerUserIds.map(::JsonPrimitive)))
+                }
+            ).decodeAs<String>()
+            Unit
+        }
+    }
+
+    suspend fun createPostWithBackgroundCustom(
+        content: String,
+        backgroundStyle: String,
+        viewerUserIds: Set<String>
+    ): Result<Unit> {
+        return postsResult {
+            requireUserId()
+            val cleanContent = content.trim()
+            require(cleanContent.isNotEmpty() && cleanContent.length <= 280) {
+                "Background posts must contain between 1 and 280 characters."
+            }
+            require(backgroundStyle in NexoPostBackgroundStyles.ids) {
+                "Choose a valid post background."
+            }
+            require(viewerUserIds.size in 1..500 && viewerUserIds.none(String::isBlank)) {
+                "Choose between 1 and 500 friends for your custom audience."
+            }
+            NexoSupabase.client.postgrest.rpc(
+                function = "nexo_posts_create_with_background_custom",
+                parameters = buildJsonObject {
+                    put("p_content", cleanContent)
+                    put("p_background_style", backgroundStyle)
+                    put("p_viewer_user_ids", JsonArray(viewerUserIds.map(::JsonPrimitive)))
+                }
+            ).decodeAs<String>()
+            Unit
+        }
+    }
+
+    suspend fun setPostCustomAudience(postId: String, viewerUserIds: Set<String>): Result<Boolean> {
+        return postsResult {
+            requireUserId()
+            require(postId.isNotBlank()) { "Choose a post." }
+            require(viewerUserIds.size in 1..500 && viewerUserIds.none(String::isBlank)) {
+                "Choose between 1 and 500 friends for your custom audience."
+            }
+            NexoSupabase.client.postgrest.rpc(
+                function = "nexo_posts_set_custom_audience",
+                parameters = buildJsonObject {
+                    put("p_post_id", postId)
+                    put("p_viewer_user_ids", JsonArray(viewerUserIds.map(::JsonPrimitive)))
+                }
+            ).decodeAs<Boolean>()
+        }
+    }
+
     suspend fun createPostWithBackground(
         content: String,
         visibility: String,
