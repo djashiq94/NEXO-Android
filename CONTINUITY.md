@@ -3,8 +3,8 @@
 > Single source of truth for AI coding sessions. Update this file at the end of every meaningful PR or session. Do not invent features or tables not confirmed in the repo.
 
 ## Current Snapshot
-- **Last updated:** 2026-12-29 (Messenger polls/location foundation + Android UI integration checkpoint)
-- **Active branch / commit:** `main` / `352b29666831bd813be5cc155dfdd64b5e2dae57`
+- **Last updated:** 2026-12-29 (autonomous application-security audit and hardening pass)
+- **Active branch / commit:** `main` / `57b04812ccd03a6303dda29133113022f8a8b991`
 - **Current phase:** Nexo Messenger P1 core-parity track; P0 CI/security gates remain monitored; live-device acceptance remains separate
 
 ## Architecture Boundaries (Do Not Violate)
@@ -321,3 +321,52 @@ A repository implementation, deployment record, or source inspection alone does 
 - Android source now contains poll creation/voting repository calls and an integrated group-poll composer/card, including single-answer and multi-answer selection. This is **CODE ONLY / CI PENDING / NEEDS LIVE DEVICE**.
 - Location sharing backend is **CODE + LIVE DB FOUNDATION**; Android capture/UI is still not implemented. Do not mark location sharing complete.
 - E2EE remains **PLAINTEXT-CAPABLE / NOT COMPLETE**; no E2EE client protocol implementation or claim was introduced.
+
+
+## 29 December 2026 — Autonomous application-security audit / hardening pass
+
+### Scope and hard constraints
+- Re-read CONTINUITY.md and README.md before the audit.
+- Audited the Android Kotlin app, supabase/migrations/, supabase/functions/, workers/, CI workflow contracts, Storage/RLS/Realtime catalog state and password/session handling.
+- Preserved all frozen decisions: Supabase Auth only; applied migrations immutable; no old APK/update artifact deletion; no deletion of Appwrite/Codemagic/AppCircle/legacy CI files; no E2EE claim; runtime/device verification remains separate.
+- The repository also advanced through concurrent session-persistence hardening commits while this audit was running. Final state was re-read from current main before this entry was written.
+
+### Confirmed fixes shipped
+- Added forward-only supabase/migrations/20261229140000_nexo_messaging_private_helper_repoint.sql; destination migration ledger records the applied change as 20261229110235 / nexo_messaging_private_helper_repoint. The migration repoints Messenger RLS/RPC authorization from the legacy public.nexo_messaging_can_view_message helper to the locked private helper without editing prior migrations.
+- Hardened supabase/tests/security_invariants.sql with negative Messenger message/poll/location authorization checks using rollback-only fixtures, a no-legacy-public-helper policy/RPC assertion, and a custom-schema password-like-column invariant.
+- Android auth deep-link handling now accepts only the exact NEXO callback scheme/host, requires ACTION_VIEW, rejects untrusted callbacks, and consumes handled callback data.
+- Auth/password-recovery UI no longer surfaces raw backend exception messages. Password recovery now unregisters the device and clears the locally cached FCM token before completing logout.
+- Messenger media upload now enforces the actual streamed byte count rather than trusting Content-Length; upload object-name length was tightened to remain inside the worker signing/deletion path contract; outbound media auth remains membership-gated.
+- Added 10-second upstream timeouts to the Cloudflare call-session REST path, Firebase OAuth/FCM sends, and RealtimeKit webhook public-key fetch.
+- Redacted backend exception details from call-session, push-worker, registration-check and RealtimeKit webhook logs; push-worker queue failure reasons now persist only stable error categories.
+- Disabled automatic historical APK cleanup in nexo-app-update-publisher; existing update artifacts are never deleted by the publisher.
+- Added the custom password-storage invariant to the database security suite.
+
+### Database / API security results
+- Current public/private SECURITY DEFINER functions have locked search_path; the only anon-executable SECURITY DEFINER exception is private.nexo_mfa_pre_request(), the PostgREST pre-request hook, which is not a public RPC surface and is required for request-time session/MFA enforcement.
+- No public/storage/realtime RLS policy uses USING (true) or WITH CHECK (true) in the audited catalog.
+- All public tables with direct anon/authenticated table privileges were confirmed RLS-enabled and policy-backed.
+- Private Storage buckets retain ownership/membership-gated object policies; the public update bucket remains intentionally public for release distribution, with direct client upload/delete blocked.
+- Realtime publications remain limited to explicitly published tables whose data access is constrained by table RLS/restrictive AAL2/session policies.
+- The current generic Supabase linter still reports 200 authenticated SECURITY DEFINER warnings because NEXO intentionally exposes many authorization-checked RPCs; the audit did not find a new IDOR/oracle in the remaining exposed surface. The private pre-request hook is the sole anon-executable SECURITY DEFINER exception and is infrastructure-bound.
+- Supabase Auth Leaked Password Protection remains disabled and should be enabled in the Auth dashboard as configuration hardening. This was not changed because it is a dashboard-level policy change with signup/password-update regression implications.
+
+### Password / zero-visibility audit
+- No password-like columns exist in NEXO public or private custom tables.
+- No custom password hash/digest table or password field in custom user metadata was found in the audited source/schema.
+- No Android SharedPreferences/session-storage writes store passwords; encrypted local auth storage contains Supabase session tokens only.
+- No password or token values are written to FCM payloads, analytics/diagnostic records, or application logs. CallDiagnostics applies explicit password/token/JWT redaction.
+- Supabase Auth remains the authentication source of truth; legacy Appwrite account code is present only as frozen, isolated legacy adapter code and has no current production call site in the audited source.
+- Password reset/update, logout, device deregistration and FCM-token cleanup paths were reviewed. Full physical-device/session acceptance remains NEEDS LIVE DEVICE.
+
+### Verification evidence
+- supabase/tests/security_invariants.sql executed directly against the NEXO Supabase destination after the final tracked source changes: PASS — returned no rows/exceptions; transaction-local negative fixtures rolled back.
+- Destination migration ledger confirms 20261229110235 / nexo_messaging_private_helper_repoint.
+- Live security catalog checks: PASS for locked SECURITY DEFINER search paths, no public true RLS policies, policy-backed direct client table grants, and private Storage policy boundaries.
+- GitHub Actions workflow run #2632 on the then-current mainline was repeatedly cancelled before completing because the repository concurrency group has cancel-in-progress enabled and concurrent commits landed on main. The cancellation occurred at CI orchestration / SDK setup, not from a reported source-test failure. This run is not counted as a full verification pass.
+- The latest previously completed full validation evidence remains documented above (run #2515); it is not claimed as verification of this final hardening commit.
+- No two-physical-device call/FCM or credential-dependent runtime acceptance was claimed.
+
+### Final runtime status
+- Auth, messaging, calling and push remain source/automated-test verified where documented, but real background FCM delivery, Cloudflare RealtimeKit media join/termination/reconnect, and physical-device session behavior remain NEEDS LIVE DEVICE.
+- No destructive live database action was performed and no Storage APK/update artifact was deleted.
