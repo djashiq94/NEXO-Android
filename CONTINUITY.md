@@ -408,3 +408,15 @@ A repository implementation, deployment record, or source inspection alone does 
 - Keep the compatibility gate open: the previously shipped updater only accepts a single universal APK. Obtain an explicit decision on a one-time universal bootstrap (temporary additional artifact) versus a manual one-time install before enabling four-ABI publication.
 
 - Follow-up GitHub Actions run `52512616892` on the continuity checkpoint repeated all source/contract gates successfully, including the four-ABI publisher contract. GitHub cancelled the job during Gradle setup; no signing, Deno, Kotlin, JVM, instrumentation, APK assembly or Storage publication step ran. Treat Gradle/build verification as still pending.
+
+
+## 29 December 2026 — NEXO News Feed development plan and baseline audit
+
+- Added `docs/NEXO_NEWS_FEED_DEVELOPMENT_PLAN_AND_AUDIT_20261229.md` with P0–P4 roadmap and source/live-database audit.
+- Read-only Android review confirmed `LiveFeedScreen` uses the cursor-based feed and exposes For You, Friends, Following, Latest and Favorites. `PostsRepository` validates and passes the fixed ranking snapshot cursor and exposes favorite/feedback/snooze/reset RPCs.
+- Live Supabase review confirmed RLS enabled and no direct anon/authenticated table grants for posts, reactions, comments, attachments and feed preference tables; the current client boundary is RPC-only.
+- Live `nexo_posts_get_feed_cursor` is SECURITY DEFINER with empty search_path and includes active-account, shared visibility, mutual-block, scope, hide/snooze and cursor checks.
+- Confirmed P0 legacy privacy gap: live authenticated-callable `nexo_posts_get_feed(integer,integer)` is SECURITY DEFINER but lacks the shared post-visibility, mutual-block and active-account checks. Current Android Home does not call it; older clients/direct authenticated RPC callers still can.
+- Confirmed migration provenance blocker: historical 3–5 December feed migrations are not individually matched in the current destination ledger; the feed objects/functions exist alongside the 26 December transfer/baseline sequence. Reconcile transfer SQL and final live definitions before any new feed migration.
+- Live social dataset is tiny; no performance conclusion can be drawn from current row counts. Current physical-device/two-account acceptance remains pending.
+- **No implementation started.** No schema, policy, RPC, data, Storage, or deployment changes were made. Next task is P0 migration-provenance reconciliation and isolated legacy-feed privacy validation before new News Feed schema/UI work.
