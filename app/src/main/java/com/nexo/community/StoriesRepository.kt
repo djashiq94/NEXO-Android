@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.File
@@ -97,18 +99,31 @@ object StoriesRepository {
 
     suspend fun createTextStory(
         caption: String,
-        visibility: String
+        visibility: String,
+        customAudienceUserIds: Set<String> = emptySet()
     ): String {
         require(caption.isNotBlank()) { "Write something before sharing your story." }
         require(caption.length <= 1000) { "Stories can contain up to 1,000 characters." }
+        require(visibility in setOf("public", "friends", "followers", "only_me", "custom")) {
+            "Choose a valid Story audience."
+        }
+        require(visibility != "custom" || customAudienceUserIds.size in 1..500) {
+            "Choose between 1 and 500 friends for your custom Story audience."
+        }
+        val function = if (visibility == "custom") {
+            "nexo_stories_create_with_custom_audience"
+        } else "nexo_stories_create"
         return NexoSupabase.client.postgrest.rpc(
-            "nexo_stories_create",
+            function,
             buildJsonObject {
                 put("p_story_type", "text")
                 put("p_caption", caption.trim())
-                put("p_visibility", visibility)
+                put("p_visibility", if (visibility == "custom") "friends" else visibility)
                 put("p_media_path", JsonNull)
                 put("p_mime_type", JsonNull)
+                if (visibility == "custom") {
+                    put("p_viewer_user_ids", JsonArray(customAudienceUserIds.map(::JsonPrimitive)))
+                }
             }
         ).decodeAs<String>()
     }
@@ -118,6 +133,7 @@ object StoriesRepository {
         uri: Uri,
         caption: String,
         visibility: String,
+        customAudienceUserIds: Set<String> = emptySet(),
         photoEdits: NexoStoryPhotoEdits? = null,
         videoEdits: NexoStoryVideoEdits? = null
     ): String {
@@ -315,14 +331,26 @@ object StoriesRepository {
             coroutineContext.ensureActive()
 
             try {
+                require(visibility in setOf("public", "friends", "followers", "only_me", "custom")) {
+                    "Choose a valid Story audience."
+                }
+                require(visibility != "custom" || customAudienceUserIds.size in 1..500) {
+                    "Choose between 1 and 500 friends for your custom Story audience."
+                }
+                val function = if (visibility == "custom") {
+                    "nexo_stories_create_with_custom_audience"
+                } else "nexo_stories_create"
                 NexoSupabase.client.postgrest.rpc(
-                    "nexo_stories_create",
+                    function,
                     buildJsonObject {
                         put("p_story_type", storyType)
                         put("p_caption", caption.trim())
-                        put("p_visibility", visibility)
+                        put("p_visibility", if (visibility == "custom") "friends" else visibility)
                         put("p_media_path", path)
                         put("p_mime_type", uploadMimeType)
+                        if (visibility == "custom") {
+                            put("p_viewer_user_ids", JsonArray(customAudienceUserIds.map(::JsonPrimitive)))
+                        }
                     }
                 ).decodeAs<String>()
             } catch (cancelled: CancellationException) {
@@ -360,20 +388,30 @@ object StoriesRepository {
     suspend fun createPostShareStory(
         postId: String,
         caption: String,
-        visibility: String
+        visibility: String,
+        customAudienceUserIds: Set<String> = emptySet()
     ): String {
         require(postId.isNotBlank()) { "The original post is unavailable." }
         require(caption.length <= 1000) { "Story captions can contain up to 1,000 characters." }
-        require(visibility in setOf("public", "friends", "followers")) {
+        require(visibility in setOf("public", "friends", "followers", "only_me", "custom")) {
             "Choose a valid story audience."
         }
+        require(visibility != "custom" || customAudienceUserIds.size in 1..500) {
+            "Choose between 1 and 500 friends for your custom Story audience."
+        }
         require(currentUserId() != null) { "Please sign in again." }
+        val function = if (visibility == "custom") {
+            "nexo_stories_create_post_share_custom"
+        } else "nexo_stories_create_post_share"
         return NexoSupabase.client.postgrest.rpc(
-            "nexo_stories_create_post_share",
+            function,
             buildJsonObject {
                 put("p_post_id", postId)
                 put("p_caption", caption.trim())
-                put("p_visibility", visibility)
+                put("p_visibility", if (visibility == "custom") "friends" else visibility)
+                if (visibility == "custom") {
+                    put("p_viewer_user_ids", JsonArray(customAudienceUserIds.map(::JsonPrimitive)))
+                }
             }
         ).decodeAs<String>()
     }
