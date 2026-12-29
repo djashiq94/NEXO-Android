@@ -34,7 +34,7 @@ data class NexoAppUpdateVariant(
 @Serializable
 data class NexoAppUpdateManifest(
     @SerialName("package_name") val packageName: String,
-    @SerialName("version_code") val versionCode: Int,
+    @SerialName("version_code") val versionCode: Long,
     @SerialName("version_name") val versionName: String,
     @SerialName("apk_url") val apkUrl: String,
     @SerialName("apk_sha256") val apkSha256: String,
@@ -69,7 +69,7 @@ object AppUpdateRepository {
                 validateManifest(manifest)
 
                 val installed = context.packageManager.getPackageInfo(context.packageName, 0)
-                val installedCode = PackageInfoCompat.getLongVersionCode(installed).toInt()
+                val installedCode = PackageInfoCompat.getLongVersionCode(installed)
                 coroutineContext.ensureActive()
 
                 Result.success(if (manifest.versionCode > installedCode) manifest else null)
@@ -179,7 +179,7 @@ object AppUpdateRepository {
                 }
                 requireMatchingSigningCertificate(context, archiveInfo)
 
-                val archiveCode = PackageInfoCompat.getLongVersionCode(archiveInfo).toInt()
+                val archiveCode = PackageInfoCompat.getLongVersionCode(archiveInfo)
                 require(archiveCode == manifest.versionCode) {
                     "The APK version does not match the published update."
                 }
