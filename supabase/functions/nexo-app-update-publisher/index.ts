@@ -142,7 +142,7 @@ async function cleanupOldApks(): Promise<number> {
   }
 
   const recognized = allFiles.flatMap((file) => {
-    const match = /^nexo-(\\d+)-(\\d+)-(arm64-v8a|armeabi-v7a|x86_64|x86|universal)\\.apk$/.exec(file.name);
+    const match = /^nexo-(\d+)-(\d+)-(arm64-v8a|armeabi-v7a|x86_64|x86|universal)\.apk$/.exec(file.name);
     return match ? [{ name: file.name, version: Number(match[1]), abi: match[3] }] : [];
   });
   const retainedVersions = new Set(
