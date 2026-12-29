@@ -9,6 +9,8 @@ import io.github.jan.supabase.auth.SettingsSessionManager
 import io.github.jan.supabase.auth.user.UserSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.decodeFromString
@@ -88,18 +90,23 @@ internal class NexoEncryptedSessionManager(
     private val storageKey = "session_$accountSlotId"
     private val keyAlias = "com.nexo.community.auth.${accountSlotId.replace("-", "")}"
     private val legacySessionKey = "nexo-legacy-supabase-session"
-    private val json = Json {
+    private val nexoSessionPersistenceMutex = Mutex()
+
+private val json = Json {
         encodeDefaults = true
         ignoreUnknownKeys = true
     }
 
     override suspend fun saveSession(session: UserSession) = withContext(Dispatchers.IO) {
-        val serialized = json.encodeToString(session)
-        val encrypted = NexoKeystoreCrypto.encrypt(keyAlias, serialized)
-        preferences.edit().putString(storageKey, encrypted).apply()
+        nexoSessionPersistenceMutex.withLock {
+            val serialized = json.encodeToString(session)
+            val encrypted = NexoKeystoreCrypto.encrypt(keyAlias, serialized)
+            preferences.edit().putString(storageKey, encrypted).apply()
+        }
     }
 
     override suspend fun loadSession(): UserSession? = withContext(Dispatchers.IO) {
+        nexoSessionPersistenceMutex.withLock {
         val encrypted = preferences.getString(storageKey, null)
         if (encrypted != null) {
             runCatching {
@@ -142,7 +149,9 @@ internal class NexoEncryptedSessionManager(
     fun hasStoredSession(): Boolean = preferences.getString(storageKey, null) != null
 
     override suspend fun deleteSession() = withContext(Dispatchers.IO) {
-        preferences.edit().remove(storageKey).apply()
-        NexoKeystoreCrypto.deleteKey(keyAlias)
+        nexoSessionPersistenceMutex.withLock {
+            preferences.edit().remove(storageKey).apply()
+            NexoKeystoreCrypto.deleteKey(keyAlias)
+        }
     }
 }
