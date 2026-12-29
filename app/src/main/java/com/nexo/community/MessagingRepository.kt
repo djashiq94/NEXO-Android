@@ -1449,7 +1449,11 @@ object MessagingRepository {
             ) {
                 return NexoMessagingResult(false, error = "This message cannot be forwarded.")
             }
-            val attachments = loadMessageAttachments(listOf(sourceMessage.id)).data.orEmpty()
+            val attachmentResult = loadMessageAttachments(listOf(sourceMessage.id))
+            if (!attachmentResult.success) {
+                return NexoMessagingResult(false, error = attachmentResult.error ?: "Attachments could not be loaded for forwarding.")
+            }
+            val attachments = attachmentResult.data.orEmpty()
             var forwardedCount = 0
             if (!sourceMessage.body.isNullOrBlank() && sourceMessage.messageType == "text") {
                 val textResult = forwardTextMessage(sourceMessage.id, destinationConversationId)
