@@ -1127,11 +1127,33 @@ fun LiveFeedScreen(
     if (showStoryCreator) {
         NexoStoryCreateDialog(
             onDismiss = { showStoryCreator = false },
+            friends = friends,
             onSubmit = { mediaUri, caption, audience, photoEdits, videoEdits ->
                 if (mediaUri == null) {
                     StoriesRepository.createTextStory(caption, audience)
                 } else {
                     StoriesRepository.createMediaStory(context, mediaUri, caption, audience, photoEdits, videoEdits)
+                }
+                stories = StoriesRepository.loadFeed()
+                storiesError = null
+            },
+            onSubmitCustom = { mediaUri, caption, audienceUserIds, photoEdits, videoEdits ->
+                if (mediaUri == null) {
+                    StoriesRepository.createTextStory(
+                        caption,
+                        "custom",
+                        customAudienceUserIds = audienceUserIds
+                    )
+                } else {
+                    StoriesRepository.createMediaStory(
+                        context = context,
+                        uri = mediaUri,
+                        caption = caption,
+                        visibility = "custom",
+                        photoEdits = photoEdits,
+                        videoEdits = videoEdits,
+                        customAudienceUserIds = audienceUserIds
+                    )
                 }
                 stories = StoriesRepository.loadFeed()
                 storiesError = null
