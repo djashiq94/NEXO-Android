@@ -144,6 +144,10 @@ class LegacyFeedPrivacyMigrationTests(unittest.TestCase):
         self.assertIn("blockedlegacyfeed", integration)
         self.assertIn("profile-locked member", integration)
         self.assertIn("after the author blocked the viewer", integration)
+        self.assertIn("lockedcommentattempt", integration)
+        self.assertIn("lockedreactionattempt", integration)
+        self.assertIn("blockedcommentattempt", integration)
+        self.assertIn("blockedreactionattempt", integration)
 
     def test_migration_is_forward_only_and_does_not_mutate_schema(self) -> None:
         self.assertTrue(self.lower.lstrip().startswith("--"))
