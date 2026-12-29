@@ -12,8 +12,8 @@ ASSERTIONS = ROOT / "ci/postgres/legacy_feed_privacy_assertions.sql"
 def extract(source: str, name: str) -> tuple[str, str, str]:
     pattern = re.compile(
         rf"create\s+or\s+replace\s+function\s+public\.{re.escape(name)}\s*"
-        rf"\(.*?\)\s*returns\s+(?P<result>.*?)(?P<header>.*?)as\s+\$function\$"
-        rf"(?P<body>.*?)\$function\$;",
+        rf"\(.*?\)\s*returns\s+(?P<result>.*?)\blanguage\b"
+        rf"(?P<header>.*?)as\s+\$function\$(?P<body>.*?)\$function\$;",
         re.IGNORECASE | re.DOTALL,
     )
     matches = list(pattern.finditer(source))
