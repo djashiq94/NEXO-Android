@@ -66,8 +66,10 @@ object PresenceRepository {
         }
     }
 
-    private suspend fun createTrackedPresenceChannel(userId: String): RealtimeChannel {
-        val client = NexoSupabase.client
+    private suspend fun createTrackedPresenceChannel(
+        client: io.github.jan.supabase.SupabaseClient,
+        userId: String
+    ): RealtimeChannel {
         val channel = client.channel("nexo:presence:$userId") {
             isPrivate = true
         }
@@ -100,12 +102,12 @@ object PresenceRepository {
 
     private fun monitorPresenceConnection(
         userId: String,
+        owningClient: io.github.jan.supabase.SupabaseClient,
         initialChannel: RealtimeChannel
     ) {
         reconnectJob?.cancel()
         reconnectJob = heartbeatScope.launch {
             val retryDelaysMs = listOf(1_000L, 2_000L, 4_000L, 8_000L, 16_000L)
-            val owningClient = activeClient ?: NexoSupabase.client
             var reconnectAttempt = 0
             var channel = initialChannel
 
@@ -149,7 +151,7 @@ object PresenceRepository {
                     if (activeUserId != userId) break
 
                     try {
-                        replacement = createTrackedPresenceChannel(userId)
+                        replacement = createTrackedPresenceChannel(owningClient, userId)
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (error: Exception) {
@@ -192,14 +194,21 @@ object PresenceRepository {
 
         stopTracking()
 
+        // Bind the long-lived publisher work to the client/account that started it.
+        // This prevents an account switch during connection/retry from allowing
+        // a heartbeat or reconnect to use the newly active account's client.
+        val owningClient = NexoSupabase.client
+        activeClient = owningClient
+        activeUserId = userId
+
         // Record activity before connecting to Realtime. This keeps last-seen
         // useful even when a transient websocket/subscription error occurs.
-        updateLastActiveSafely()
+        updateLastActiveSafely(owningClient)
 
         try {
             val channel = connectNexoPresenceWithRetry(
                 retryDelaysMs = INITIAL_CONNECT_RETRY_DELAYS_MS,
-                connect = { createTrackedPresenceChannel(userId) },
+                connect = { createTrackedPresenceChannel(owningClient, userId) }
                 onRetry = { attempt, retryDelayMs, error ->
                     NexoDiagnostics.record(
                         "presence_publisher_initial_connect_retry",
@@ -208,9 +217,7 @@ object PresenceRepository {
                 }
             )
             activeChannel = channel
-            activeClient = NexoSupabase.client
-            activeUserId = userId
-            monitorPresenceConnection(userId, channel)
+            monitorPresenceConnection(userId, owningClient, channel)
 
             // Refresh last_active_at while the app remains in the foreground.
             // This also preserves a useful timestamp if Android kills the app
@@ -220,7 +227,7 @@ object PresenceRepository {
                 while (activeUserId == userId) {
                     delay(HEARTBEAT_INTERVAL_MS)
                     if (activeUserId == userId) {
-                        updateLastActiveSafely()
+                        updateLastActiveSafely(owningClient)
                     }
                 }
             }
@@ -230,9 +237,9 @@ object PresenceRepository {
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            activeUserId = null
-            activeChannel = null
-            activeClient = null
+            if (activeUserId == userId) activeUserId = null
+            if (activeChannel == null || activeUserId == null) activeChannel = null
+            if (activeClient === owningClient || activeUserId == null) activeClient = null
             reconnectJob?.cancel()
             reconnectJob = null
             Log.e(TAG, "Could not start online presence.", error)
@@ -259,7 +266,7 @@ object PresenceRepository {
         activeClient = null
 
         try {
-            updateLastActiveSafely()
+            updateLastActiveSafely(client)
         } finally {
             if (client != null) {
                 removeChannelSafely(client, channel, "Could not remove presence channel.")
@@ -388,9 +395,11 @@ object PresenceRepository {
         }
     }
 
-    private suspend fun updateLastActiveSafely() {
+    private suspend fun updateLastActiveSafely(
+        client: io.github.jan.supabase.SupabaseClient = NexoSupabase.client
+    ) {
         try {
-            val result = NexoSupabase.client.postgrest.rpc(
+            val result = client.postgrest.rpc(
                 "nexo_presence_update_last_active"
             )
             Log.d(TAG, "Last-active timestamp refreshed.")
