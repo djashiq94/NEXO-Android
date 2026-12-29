@@ -102,7 +102,7 @@ Supabase Free currently includes 1 GB Storage. The existing over-quota state is 
 
 - `ci/publish_appwrite_release.py` uploads all four ABI-specific APKs in Appwrite Storage chunks, validates size and SHA-256 locally, verifies uploaded file metadata and public per-file reads, writes the `latest` TablesDB row, reads it back publicly, and only then deletes older NEXO APK release objects.
 - `.github/workflows/android-debug.yml` calls the publisher only after the Android build, signature checks and four-APK preparation pass. A normal push without the Appwrite secret skips publication; a manually requested publish fails clearly when the secret is missing.
-- `codemagic.yaml` provides an alternate cloud build path for the same four ABI APKs, with the same signing-certificate check and optional Appwrite publisher. It is committed but has not yet been executed.
+- `codemagic.yaml` provides an alternate cloud build path for four ABI APKs, with the same signing-certificate check and optional Appwrite publisher. It is committed but has not yet been executed.
 - `ci/build-apk-codespaces.sh` now calls the same publisher instead of the Supabase update publisher. It reads the Appwrite and legacy Supabase version codes to keep the next release monotonic.
 - `AppUpdateRepository.kt` reads Appwrite first, validates the release URL, and downloads with project header, byte-count, SHA-256, package, version and signing-certificate checks. It retains a temporary legacy Supabase manifest fallback for installed versions.
 - `ci/test_publish_appwrite_release.py` and `.github/workflows/appwrite-release-checks.yml` add offline publisher checks without requiring an APK build or Appwrite API key.
