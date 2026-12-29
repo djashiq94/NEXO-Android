@@ -204,6 +204,12 @@ begin
         raise exception 'Choose between 1 and 500 unique friends for the custom audience' using errcode = '22023';
     end if;
     if not exists (
+        select 1 from public.profiles pr
+        where pr.id = v_owner and pr.account_status = 'active'
+    ) then
+        raise exception 'Active account required' using errcode = '42501';
+    end if;
+    if not exists (
         select 1 from public.posts p
         where p.id = p_post_id and p.author_id = v_owner
           and p.status in ('draft','active') and p.deleted_at is null
@@ -238,6 +244,47 @@ begin
     select p_post_id, v_owner, x from pg_catalog.unnest(p_viewer_user_ids) x;
     get diagnostics v_count = row_count;
     return v_count = pg_catalog.cardinality(p_viewer_user_ids);
+end;
+$function$;
+
+create or replace function public.nexo_posts_update(
+    p_post_id uuid,
+    p_content text,
+    p_visibility text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+    v_user_id uuid := auth.uid();
+    v_content text := pg_catalog.btrim(coalesce(p_content, ''));
+begin
+    if v_user_id is null then
+        raise exception 'Authentication required' using errcode = '28000';
+    end if;
+    if pg_catalog.char_length(v_content) > 5000 then
+        raise exception 'Post text can contain up to 5,000 characters' using errcode = '22023';
+    end if;
+    if p_visibility not in ('public','friends','followers','only_me') then
+        raise exception 'Invalid post visibility' using errcode = '22023';
+    end if;
+    update public.posts p
+    set content = v_content, visibility = p_visibility, updated_at = pg_catalog.now()
+    where p.id = p_post_id
+      and p.author_id = v_user_id
+      and p.status = 'active'
+      and p.deleted_at is null
+      and (
+          pg_catalog.char_length(v_content) > 0
+          or exists (select 1 from public.post_attachments a where a.post_id = p.id)
+      );
+    if not found then
+        return false;
+    end if;
+    delete from public.post_custom_audience where post_id = p_post_id;
+    return true;
 end;
 $function$;
 
