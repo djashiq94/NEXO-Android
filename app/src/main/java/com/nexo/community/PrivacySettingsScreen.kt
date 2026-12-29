@@ -344,6 +344,43 @@ fun PrivacySettingsScreen(
                 }
             )
 
+            NexoHeadingText(
+                text = "Content audiences",
+                style = MaterialTheme.typography.titleMedium
+            )
+
+            NexoPrivacyChoice(
+                title = "Default post audience",
+                description = "Preselects the audience for new posts. You can still choose a different audience for each post.",
+                selectedValue = current.defaultPostVisibility,
+                options = listOf(
+                    "public" to "Public",
+                    "friends" to "Friends",
+                    "followers" to "Followers",
+                    "only_me" to "Only me"
+                ),
+                onSelect = {
+                    privacy = current.copy(defaultPostVisibility = it)
+                    successMessage = null
+                }
+            )
+
+            NexoPrivacyChoice(
+                title = "Default Story audience",
+                description = "Preselects the audience for new Stories. You can still choose a different audience for each Story.",
+                selectedValue = current.defaultStoryVisibility,
+                options = listOf(
+                    "public" to "Public",
+                    "friends" to "Friends",
+                    "followers" to "Followers",
+                    "only_me" to "Only me"
+                ),
+                onSelect = {
+                    privacy = current.copy(defaultStoryVisibility = it)
+                    successMessage = null
+                }
+            )
+
             SwitchSetting(
                 title = "Lock your profile",
                 description = "Only friends can view your full profile, timeline posts, stories, photos, videos, albums and friend list. Basic discovery details and friend requests still follow your other settings.",
@@ -824,7 +861,9 @@ fun PrivacySettingsScreen(
                                     followingPermission = settings.followingPermission,
                                     allowNameDiscovery = settings.allowNameDiscovery,
                                     allowUsernameDiscovery = settings.allowUsernameDiscovery,
-                                    profileLocked = settings.profileLocked
+                                    profileLocked = settings.profileLocked,
+                                    defaultPostVisibility = settings.defaultPostVisibility,
+                                    defaultStoryVisibility = settings.defaultStoryVisibility
                                 )
                             )
 
