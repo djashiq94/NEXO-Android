@@ -215,6 +215,13 @@ object ProfileRepository {
     suspend fun loadPrivacySettings(): NexoProfilePrivacy {
         val userId = requireUserId()
 
+        return loadPrivacySettingsOrNull(userId)
+            ?: defaultNexoProfilePrivacy(userId)
+    }
+
+    private suspend fun loadPrivacySettingsOrNull(
+        userId: String
+    ): NexoProfilePrivacy? {
         return NexoSupabase.client
             .from("profile_privacy")
             .select {
@@ -222,7 +229,8 @@ object ProfileRepository {
                     eq("user_id", userId)
                 }
             }
-            .decodeSingle<NexoProfilePrivacy>()
+            .decodeList<NexoProfilePrivacy>()
+            .singleOrNull()
     }
 
     // =====================================================
@@ -277,7 +285,10 @@ object ProfileRepository {
                 }
             }
 
-        return loadPrivacySettings()
+        return loadPrivacySettingsOrNull(userId)
+            ?: throw IllegalStateException(
+                "Your profile privacy settings are not initialized yet. Please refresh your profile and try again."
+            )
     }
 
     // =====================================================
