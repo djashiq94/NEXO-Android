@@ -12,12 +12,22 @@ DECLARE
   v_row jsonb;
   v_message_id uuid;
   v_conversation_id uuid;
+  v_event text;
+  v_kind text;
 BEGIN
   v_row := CASE WHEN TG_OP = 'DELETE' THEN to_jsonb(OLD) ELSE to_jsonb(NEW) END;
   v_message_id := (v_row ->> CASE
     WHEN TG_TABLE_NAME = 'message_poll_votes' THEN 'poll_message_id'
     ELSE 'message_id'
   END)::uuid;
+  v_event := CASE
+    WHEN TG_TABLE_NAME = 'message_locations' THEN 'messenger_location_changed'
+    ELSE 'messenger_poll_changed'
+  END;
+  v_kind := CASE
+    WHEN TG_TABLE_NAME = 'message_locations' THEN 'location_changed'
+    ELSE 'poll_changed'
+  END;
 
   SELECT m.conversation_id
     INTO v_conversation_id
@@ -27,8 +37,8 @@ BEGIN
 
   IF v_conversation_id IS NOT NULL THEN
     PERFORM realtime.send(
-      jsonb_build_object('message_id', v_message_id, 'kind', 'poll_changed'),
-      'messenger_poll_changed',
+      jsonb_build_object('message_id', v_message_id, 'kind', v_kind),
+      v_event,
       'conversation-poll:' || v_conversation_id::text,
       true
     );
@@ -75,5 +85,10 @@ EXECUTE FUNCTION private.nexo_broadcast_messenger_poll_change();
 
 CREATE TRIGGER nexo_messenger_poll_vote_broadcast
 AFTER INSERT OR UPDATE OR DELETE ON public.message_poll_votes
+FOR EACH ROW
+EXECUTE FUNCTION private.nexo_broadcast_messenger_poll_change();
+
+CREATE TRIGGER nexo_messenger_location_broadcast
+AFTER INSERT OR UPDATE OR DELETE ON public.message_locations
 FOR EACH ROW
 EXECUTE FUNCTION private.nexo_broadcast_messenger_poll_change();
