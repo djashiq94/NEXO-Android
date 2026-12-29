@@ -11,6 +11,8 @@ import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.storage.storage
 import io.github.jan.supabase.storage.createOrContinueUpload
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
@@ -1029,29 +1031,11 @@ object MessagingRepository {
                     )
                 ) { "This attachment type cannot be forwarded." }
 
-                val signedUrl = when (attachment.storageBucket) {
-                    "nexo-message-media" -> NexoSupabase.client.storage
-                        .from(attachment.storageBucket)
-                        .createSignedUrl(attachment.storagePath, expiresIn = 10.minutes)
-                    "nexo-r2" -> NexoCloudflareMediaClient.signedUrl(
-                        sourceConversationId,
-                        attachment.storagePath
-                    )
-                    else -> throw IllegalStateException("Invalid attachment storage location.")
-                }
-
-                val safeName = fileName
-                    .substringAfterLast('/')
-                    .substringAfterLast('\\')
-                    .replace(Regex("[^A-Za-z0-9._-]"), "_")
-                    .take(100)
-                    .ifBlank { "attachment" }
-                val tempFile = File.createTempFile("nexo-forward-", "-$safeName")
+                val tempFile = downloadAttachmentWithRefresh(attachment)
                 try {
-                    NexoCloudflareMediaClient.downloadSignedUrlToFile(signedUrl, tempFile)
                     val result = uploadAndSendAttachment(
                         conversationId = destinationConversationId,
-                        originalFileName = safeName,
+                        originalFileName = fileName,
                         mimeType = mimeType,
                         file = tempFile
                     )
@@ -1399,6 +1383,41 @@ object MessagingRepository {
         }
     }
 
+    private class AttachmentDownloadHttpException(val statusCode: Int) :
+        IllegalStateException("Attachment download failed (HTTP $statusCode).")
+
+    /** Fetch a fresh short-lived URL for every retry; partial files are deleted by the downloader. */
+    private suspend fun downloadAttachmentWithRefresh(
+        attachment: NexoMessageAttachmentRow
+    ): File {
+        var lastError: Exception? = null
+        repeat(3) { attempt ->
+            currentCoroutineContext().ensureActive()
+            val signed = getAttachmentSignedUrl(attachment)
+            val url = signed.data?.takeIf { signed.success && it.isNotBlank() }
+                ?: throw IllegalStateException(signed.error ?: "Attachment could not be opened.")
+            try {
+                return downloadAttachmentToTempFile(
+                    signedUrl = url,
+                    fileName = attachment.fileName ?: "attachment",
+                    expectedSize = attachment.fileSizeBytes ?: 0L
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                lastError = error
+                val retryable = when (error) {
+                    is AttachmentDownloadHttpException ->
+                        error.statusCode in setOf(401, 403, 408, 429) || error.statusCode in 500..599
+                    is java.io.IOException -> true
+                    else -> false
+                }
+                if (!retryable || attempt == 2) throw error
+                kotlinx.coroutines.delay(350L * (attempt + 1))
+            }
+        }
+        throw lastError ?: IllegalStateException("Attachment download failed.")
+    }
     private suspend fun downloadAttachmentToTempFile(
         signedUrl: String,
         fileName: String,
@@ -1417,8 +1436,9 @@ object MessagingRepository {
                 readTimeout = 60_000
                 instanceFollowRedirects = true
             }
-            if (connection.responseCode !in 200..299) {
-                throw IllegalStateException("Attachment download failed.")
+            val responseCode = connection.responseCode
+            if (responseCode !in 200..299) {
+                throw AttachmentDownloadHttpException(responseCode)
             }
             val contentLength = connection.contentLengthLong
             if (contentLength > 50L * 1024L * 1024L || (expectedSize > 0 && contentLength > 0 && contentLength != expectedSize)) {
@@ -1477,14 +1497,7 @@ object MessagingRepository {
                 forwardedCount++
             }
             for (attachment in attachments) {
-                val signed = getAttachmentSignedUrl(attachment)
-                val url = signed.data?.takeIf { signed.success && it.isNotBlank() }
-                    ?: return NexoMessagingResult(false, error = signed.error ?: "Attachment could not be opened for forwarding.")
-                val temp = downloadAttachmentToTempFile(
-                    url,
-                    attachment.fileName ?: "attachment",
-                    attachment.fileSizeBytes ?: 0L
-                )
+                val temp = downloadAttachmentWithRefresh(attachment)
                 try {
                     val sent = uploadAndSendAttachment(
                         conversationId = destinationConversationId,
