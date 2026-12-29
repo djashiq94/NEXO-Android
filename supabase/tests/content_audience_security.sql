@@ -13,9 +13,31 @@ declare
     v_only_me_story_id uuid;
     v_denied boolean := false;
 begin
-    select id into v_owner from public.profiles where account_status='active' order by id limit 1;
-    select id into v_friend from public.profiles where account_status='active' and id<>v_owner order by id limit 1;
-    select id into v_stranger from public.profiles where account_status='active' and id not in (v_owner,v_friend) order by id limit 1;
+    select p.id into v_owner
+    from public.profiles p
+    where p.account_status='active'
+      and exists (
+          select 1 from public.friendships f
+          where f.user_one_id=p.id or f.user_two_id=p.id
+      )
+    order by p.id limit 1;
+    select case when f.user_one_id=v_owner then f.user_two_id else f.user_one_id end
+    into v_friend
+    from public.friendships f
+    join public.profiles fp on fp.id = case when f.user_one_id=v_owner then f.user_two_id else f.user_one_id end
+    where (f.user_one_id=v_owner or f.user_two_id=v_owner)
+      and fp.account_status='active'
+    order by f.id limit 1;
+    select p.id into v_stranger
+    from public.profiles p
+    where p.account_status='active'
+      and p.id not in (v_owner,v_friend)
+      and not exists (
+          select 1 from public.friendships f
+          where (f.user_one_id=v_owner and f.user_two_id=p.id)
+             or (f.user_two_id=v_owner and f.user_one_id=p.id)
+      )
+    order by p.id limit 1;
     if v_owner is null or v_friend is null or v_stranger is null then
         raise exception 'Audience security test requires three active profiles';
     end if;
