@@ -69,6 +69,11 @@ class NewsFeedCursorContractTests(unittest.TestCase):
         self.assertIn("rankingAsOf", self.repository)
         self.assertIn("isValidFor(scope)", self.repository)
 
+    def test_android_maps_ranking_snapshot_into_the_next_cursor(self) -> None:
+        self.assertIn("fun NexoFeedCursorRow.toNextCursor(scope: String)", self.repository)
+        self.assertIn('nextCursorRankedAt.takeIf { scope == "all" }', self.repository)
+        self.assertIn("rows.firstOrNull()?.toNextCursor(scope)", self.repository)
+
     def test_home_retains_existing_feed_scope_labels(self) -> None:
         for label in ("For You", "Friends", "Following", "Latest", "Favorites"):
             with self.subTest(label=label):
