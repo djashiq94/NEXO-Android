@@ -75,7 +75,11 @@ data class NexoProfilePrivacy(
 )
 
 internal fun defaultNexoProfilePrivacy(userId: String): NexoProfilePrivacy =
-    NexoProfilePrivacy(userId = userId)
+    NexoProfilePrivacy(
+        userId = userId,
+        allowNameDiscovery = false,
+        allowUsernameDiscovery = false
+    )
 
 @Serializable
 data class NexoProfileUpdate(
