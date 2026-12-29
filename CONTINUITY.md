@@ -647,3 +647,9 @@ A repository implementation, deployment record, or source inspection alone does 
 ### Migration reconciliation cross-document correction
 - Updated `docs/MIGRATION_RECONCILIATION.csv` to align its 1 December posts-foundation row with the live destination ledger: `20261201120000 / posts_foundation`, 28 stored statements, 8,618 statement characters, version/name match = `yes`. The older 10 December “no live ledger row” text is superseded; byte-for-byte source equivalence is not claimed.
 - `docs/MIGRATION_PROVENANCE_MATRIX_20261229.csv` continues to mark that foundation `LIVE_MAPPED`, and classifies the new post-interaction candidate `SOURCE_ONLY_NOT_APPLIED`. The Dec 3–5 feed migration entries remain unresolved individually.
+
+
+### CI cancellation follow-up
+- Android workflow **#2812 / run 52517044116**, associated with commit `8c5253603c3b0c117fa2a2368c21daf29e416364`, also completed **cancelled** with no jobs returned (`steps=null`). Subsequent mainline pushes arrived while it was queued.
+- No News Feed source guard, JVM test, Gradle compile or APK build step has produced output in this run. Treat all new source/JVM tests as **CODE ONLY / NOT RUN**.
+- Latest mainline head observed at this checkpoint: `1e4bf76dfd80c5f85c4dc921da5081b9ce410876`.
