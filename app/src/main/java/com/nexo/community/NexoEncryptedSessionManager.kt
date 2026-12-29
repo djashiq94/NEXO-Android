@@ -92,6 +92,7 @@ internal class NexoEncryptedSessionManager(
         Context.MODE_PRIVATE
     )
     private val storageKey = "session_$accountSlotId"
+    private val revokedKey = "session_revoked_$accountSlotId"
     private val keyAlias = "com.nexo.community.auth.${accountSlotId.replace("-", "")}"
     private val legacySessionKey = "nexo-legacy-supabase-session"
     private val json = Json {
@@ -101,6 +102,9 @@ internal class NexoEncryptedSessionManager(
 
     override suspend fun saveSession(session: UserSession) = withContext(Dispatchers.IO) {
         nexoSessionPersistenceMutex.withLock {
+            // A late refresh from a client belonging to a removed account must
+            // never recreate its encrypted session after account removal.
+            if (preferences.getBoolean(revokedKey, false)) return@withLock
             val serialized = json.encodeToString(session)
             val encrypted = NexoKeystoreCrypto.encrypt(keyAlias, serialized)
             preferences.edit().putString(storageKey, encrypted).apply()
@@ -109,6 +113,7 @@ internal class NexoEncryptedSessionManager(
 
     override suspend fun loadSession(): UserSession? = withContext(Dispatchers.IO) {
         nexoSessionPersistenceMutex.withLock {
+            if (preferences.getBoolean(revokedKey, false)) return@withLock null
             val encrypted = preferences.getString(storageKey, null)
         if (encrypted != null) {
             runCatching {
@@ -148,7 +153,19 @@ internal class NexoEncryptedSessionManager(
         }
     }
 
-    fun hasStoredSession(): Boolean = preferences.getString(storageKey, null) != null
+    fun hasStoredSession(): Boolean =
+        !preferences.getBoolean(revokedKey, false) && preferences.getString(storageKey, null) != null
+
+    /** Permanently fences late saves for a slot that the user removed. */
+    suspend fun revokeSession() = withContext(Dispatchers.IO) {
+        nexoSessionPersistenceMutex.withLock {
+            preferences.edit()
+                .putBoolean(revokedKey, true)
+                .remove(storageKey)
+                .apply()
+            NexoKeystoreCrypto.deleteKey(keyAlias)
+        }
+    }
 
     override suspend fun deleteSession() = withContext(Dispatchers.IO) {
         nexoSessionPersistenceMutex.withLock {
