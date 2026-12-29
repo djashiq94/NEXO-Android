@@ -250,6 +250,9 @@ workflows:
             --release-notes "$(git log -1 --pretty=%s | cut -c1-300)"
 
     artifacts:
-      - release-apks/nexo-motorola-edge-50-arm64.apk
-      - app/build/test-results/testDebugUnitTest/**/*.xml
-      - app/build/reports/tests/testDebugUnitTest/**
+      - release-apks/nexo-arm64-v8a.apk
+      - release-apks/nexo-armeabi-v7a.apk
+      - release-apks/nexo-x86_64.apk
+      - release-apks/nexo-x86.apk
+      - app/build/test-results/testArm64V8aDebugUnitTest/**/*.xml
+      - app/build/reports/tests/testArm64V8aDebugUnitTest/**
