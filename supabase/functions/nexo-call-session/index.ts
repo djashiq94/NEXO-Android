@@ -28,6 +28,7 @@ async function cloudflareRequest(path: string, method: string, body?: unknown) {
       Authorization: `Bearer ${env("CLOUDFLARE_API_TOKEN")}`,
       "Content-Type": "application/json",
     },
+    signal: AbortSignal.timeout(10000),
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const payload = await response.json();

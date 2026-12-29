@@ -40,7 +40,7 @@ function json(data: Record<string, unknown>, status = 200): Response {
   });
 }
 function safeFileName(value: string): string {
-  const name = value.split(/[\\/]/).pop()?.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 100) ?? "";
+  const name = value.split(/[\\/]/).pop()?.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 80) ?? "";
   return name || "attachment";
 }
 function decodeBase64Url(value: string): Uint8Array {
@@ -106,25 +106,91 @@ async function isConversationMember(request: Request, env: Env, userId: string, 
 async function peekStream(stream: ReadableStream<Uint8Array>): Promise<{ prefix: Uint8Array; body: ReadableStream<Uint8Array> }> {
   const reader = stream.getReader();
   const chunks: Uint8Array[] = [];
+  let bufferedRemainder: Uint8Array | null = null;
   let total = 0;
+
   while (total < 16) {
     const next = await reader.read();
     if (next.done) break;
-    chunks.push(next.value);
-    total += next.value.length;
+
+    const needed = 16 - total;
+    if (next.value.byteLength <= needed) {
+      chunks.push(next.value);
+      total += next.value.byteLength;
+      continue;
+    }
+
+    chunks.push(next.value.slice(0, needed));
+    bufferedRemainder = next.value.slice(needed);
+    total += needed;
+    break;
   }
+
   const prefix = new Uint8Array(total);
   let offset = 0;
-  for (const chunk of chunks) { prefix.set(chunk, offset); offset += chunk.length; }
+  for (const chunk of chunks) {
+    prefix.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
   const body = new ReadableStream<Uint8Array>({
-    start(controller) { if (prefix.length) controller.enqueue(prefix); },
+    start(controller) {
+      if (prefix.length) controller.enqueue(prefix);
+      if (bufferedRemainder?.length) controller.enqueue(bufferedRemainder);
+    },
     async pull(controller) {
       const next = await reader.read();
-      if (next.done) controller.close(); else controller.enqueue(next.value);
+      if (next.done) controller.close();
+      else controller.enqueue(next.value);
     },
-    cancel(reason) { return reader.cancel(reason); },
+    cancel(reason) {
+      return reader.cancel(reason);
+    },
   });
+
   return { prefix, body };
+}
+
+function boundedUploadStream(
+  stream: ReadableStream<Uint8Array>,
+  maxBytes: number,
+): { stream: ReadableStream<Uint8Array>; size: () => number } {
+  const reader = stream.getReader();
+  let total = 0;
+  let failed = false;
+
+  const bounded = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      if (failed) return;
+
+      try {
+        const next = await reader.read();
+        if (next.done) {
+          controller.close();
+          return;
+        }
+
+        total += next.value.byteLength;
+        if (total > maxBytes) {
+          failed = true;
+          await reader.cancel("upload exceeds size limit");
+          controller.error(new Error("Upload exceeds size limit."));
+          return;
+        }
+
+        controller.enqueue(next.value);
+      } catch (error) {
+        failed = true;
+        controller.error(error);
+      }
+    },
+    cancel(reason) {
+      failed = true;
+      return reader.cancel(reason);
+    },
+  });
+
+  return { stream: bounded, size: () => total };
 }
 function hasValidMagic(mimeType: string, bytes: Uint8Array): boolean {
   const ascii = (start: number, length: number) => new TextDecoder().decode(bytes.slice(start, start + length));
@@ -153,20 +219,37 @@ async function upload(request: Request, env: Env): Promise<Response> {
   const conversationId = url.searchParams.get("conversation_id") ?? "";
   const fileName = safeFileName(url.searchParams.get("file_name") ?? "");
   const mimeType = (request.headers.get("Content-Type") ?? "").split(";")[0].trim().toLowerCase();
-  const size = Number(request.headers.get("Content-Length") ?? 0);
-  if (!/^[0-9a-f-]{36}$/i.test(conversationId)) return json({ error: "Invalid conversation." }, 400);
-  if (!ALLOWED_TYPES.has(mimeType)) return json({ error: "This file type is not supported." }, 415);
-  if (!Number.isSafeInteger(size) || size < 1 || size > MAX_UPLOAD_BYTES) return json({ error: "Attachments must be between 1 byte and 50 MB." }, 413);
+  const contentLengthHeader = request.headers.get("Content-Length");
+  const declaredSize = contentLengthHeader === null ? null : Number(contentLengthHeader);
+  if (contentLengthHeader !== null &&
+      (!Number.isSafeInteger(declaredSize) || declaredSize < 1 || declaredSize > MAX_UPLOAD_BYTES)) {
+    return json({ error: "Attachments must be between 1 byte and 50 MB." }, 413);
+  }
   if (!request.body) return json({ error: "Upload body is missing." }, 400);
   if (!await isConversationMember(request, env, userId, conversationId)) return json({ error: "You are not an active member of this conversation." }, 403);
   const peeked = await peekStream(request.body);
   if (!hasValidMagic(mimeType, peeked.prefix)) return json({ error: "The file contents do not match the declared file type." }, 415);
+
+  const bounded = boundedUploadStream(peeked.body, MAX_UPLOAD_BYTES);
   const storagePath = userId + "/" + conversationId + "/" + crypto.randomUUID() + "_" + fileName;
-  await env.MESSENGER_MEDIA.put(storagePath, peeked.body, {
+
+  await env.MESSENGER_MEDIA.put(storagePath, bounded.stream, {
     httpMetadata: { contentType: mimeType },
     customMetadata: { ownerId: userId, conversationId, fileName },
   });
-  return json({ storage_path: storagePath, file_name: fileName, mime_type: mimeType, file_size_bytes: size });
+
+  const actualSize = bounded.size();
+  if (actualSize < 1 || actualSize > MAX_UPLOAD_BYTES) {
+    await env.MESSENGER_MEDIA.delete(storagePath).catch(() => undefined);
+    return json({ error: "Attachments must be between 1 byte and 50 MB." }, 413);
+  }
+
+  return json({
+    storage_path: storagePath,
+    file_name: fileName,
+    mime_type: mimeType,
+    file_size_bytes: actualSize,
+  });
 }
 async function signDownload(request: Request, env: Env): Promise<Response> {
   const userId = await authenticatedUser(request, env);

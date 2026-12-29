@@ -61,6 +61,9 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 
+private const val NEXO_AUTH_CALLBACK_SCHEME = "com.nexo.community"
+private const val NEXO_AUTH_CALLBACK_HOST = "login-callback"
+
 class MainActivity : AppCompatActivity() {
 
     private val verificationCompleted = mutableStateOf(false)
@@ -232,10 +235,23 @@ class MainActivity : AppCompatActivity() {
     private fun handleAuthIntent(intent: Intent?) {
         if (intent == null) return
 
-        val callbackUri = intent.data
+        val callbackUri = intent.data ?: return
+        val trustedCallback =
+            intent.action == Intent.ACTION_VIEW &&
+                callbackUri.scheme.equals(NEXO_AUTH_CALLBACK_SCHEME, ignoreCase = true) &&
+                callbackUri.host.equals(NEXO_AUTH_CALLBACK_HOST, ignoreCase = true) &&
+                (callbackUri.path.isNullOrEmpty() || callbackUri.path == "/")
+
+        if (!trustedCallback) {
+            NexoDiagnostics.record(
+                "auth_deeplink_rejected",
+                "reason=untrusted_scheme_or_host"
+            )
+            return
+        }
 
         val fragmentUri = Uri.parse(
-            "https://nexo.invalid/?${callbackUri?.fragment.orEmpty()}"
+            "https://nexo.invalid/?${callbackUri.fragment.orEmpty()}"
         )
 
         val authType =
@@ -280,6 +296,10 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         )
+
+        setIntent(Intent(intent).apply {
+            data = null
+        })
     }
 }
 

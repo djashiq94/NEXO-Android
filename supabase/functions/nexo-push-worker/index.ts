@@ -116,6 +116,7 @@ async function getFirebaseAccessToken(): Promise<string> {
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
       },
+      signal: AbortSignal.timeout(10000),
       body: new URLSearchParams({
         grant_type:
           "urn:ietf:params:oauth:grant-type:jwt-bearer",
@@ -368,6 +369,7 @@ async function sendFCM(
         Authorization: `Bearer ${accessToken}`,
         "Content-Type": "application/json",
       },
+      signal: AbortSignal.timeout(10000),
       body: JSON.stringify(
         buildNexoFcmRequest(token, notification),
       ),

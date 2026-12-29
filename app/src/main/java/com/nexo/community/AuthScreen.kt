@@ -640,7 +640,7 @@ fun AuthScreen(
                 throw cancelled
             } catch (e: Exception) {
                 showMessage(
-                    e.message ?: "Registration failed. Please try again."
+                    "Registration failed. Please try again."
                 )
             } finally {
                 isLoading = false
@@ -678,7 +678,7 @@ fun AuthScreen(
                 throw cancelled
             } catch (e: Exception) {
                 showMessage(
-                    e.message ?: "Login failed. Check your email and password."
+                    "Login failed. Check your email and password."
                 )
             } finally {
                 isLoading = false
@@ -738,7 +738,7 @@ fun AuthScreen(
                 throw cancelled
             } catch (e: Exception) {
                 showMessage(
-                    e.message ?: "Could not request password recovery."
+                    "Could not request password recovery. Please try again."
                 )
             } finally {
                 isLoading = false

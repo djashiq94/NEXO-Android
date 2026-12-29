@@ -307,12 +307,16 @@ object NexoPushManager {
     suspend fun unregisterDeviceAndSignOut(context: Context): Boolean =
         deviceRegistrationMutex.withLock {
             val client = NexoSupabase.client
-            if (!unregisterCurrentDeviceLocked(context, client)) return@withLock false
+            if (!unregisterCurrentDeviceLocked(context, client, clearLocalToken = true)) return@withLock false
             client.auth.signOut()
             true
         }
 
-    private suspend fun unregisterCurrentDeviceLocked(context: Context, client: io.github.jan.supabase.SupabaseClient): Boolean {
+    private suspend fun unregisterCurrentDeviceLocked(
+        context: Context,
+        client: io.github.jan.supabase.SupabaseClient,
+        clearLocalToken: Boolean = false
+    ): Boolean {
         val preferences = context.getSharedPreferences(
             NEXO_PUSH_PREFS,
             Context.MODE_PRIVATE
@@ -326,7 +330,11 @@ object NexoPushManager {
                 parameters = buildJsonObject { put("p_device_id", deviceId) }
             ).decodeAs<Boolean>()
             if (!removed) return false
-            preferences.edit().remove(NEXO_DEVICE_ID_KEY).apply()
+            val editor = preferences.edit().remove(NEXO_DEVICE_ID_KEY)
+            if (clearLocalToken) {
+                editor.remove(NEXO_FCM_TOKEN_KEY)
+            }
+            editor.apply()
             true
         } catch (cancelled: CancellationException) {
             throw cancelled

@@ -11,6 +11,9 @@ declare
     v_message text;
     v_user_id uuid := '00000000-0000-4000-8000-000000000001';
     v_session_id uuid := '00000000-0000-4000-8000-000000000002';
+    v_message_id uuid;
+    v_poll_message_id uuid;
+    v_location_message_id uuid;
 begin
     -- Verify that PostgREST rejects stale/revoked session IDs before RPC access.
     select pg_get_functiondef('private.nexo_mfa_pre_request()'::regprocedure)
@@ -406,6 +409,88 @@ begin
             end if;
         end loop;
     end;
+
+    -- The hardened Messenger surface must not depend on the legacy public
+    -- policy helper, even when a SECURITY DEFINER RPC remains client-callable.
+    if exists (
+        select 1
+        from pg_policies
+        where (coalesce(qual, '') like '%nexo_messaging_can_view_message(%'
+               and coalesce(qual, '') not like '%private.nexo_messaging_can_view_message(%')
+           or (coalesce(with_check, '') like '%nexo_messaging_can_view_message(%'
+               and coalesce(with_check, '') not like '%private.nexo_messaging_can_view_message(%')
+    ) then
+        raise exception 'RLS policy still references the legacy public Messenger helper';
+    end if;
+
+    if exists (
+        select 1
+        from pg_proc p
+        join pg_namespace n on n.oid = p.pronamespace
+        where n.nspname = 'public'
+          and p.prokind = 'f'
+          and p.prosecdef
+          and p.proname <> 'nexo_messaging_can_view_message'
+          and has_function_privilege('authenticated', p.oid, 'EXECUTE')
+          and pg_get_functiondef(p.oid) like '%public.nexo_messaging_can_view_message(%'
+    ) then
+        raise exception 'Client-callable SECURITY DEFINER Messenger RPC still references public helper';
+    end if;
+
+    -- Negative authorization case: an unrelated authenticated subject must not
+    -- be able to view an existing message through the shared private helper.
+    select id into v_message_id
+    from public.messages
+    order by id
+    limit 1;
+
+    if v_message_id is not null then
+        perform set_config(
+          'request.jwt.claims',
+          json_build_object(
+            'sub', '00000000-0000-4000-8000-000000000099',
+            'role', 'authenticated',
+            'session_id', v_session_id::text,
+            'aal', 'aal2'
+          )::text,
+          true
+        );
+        perform set_config(
+          'request.jwt.claim.sub',
+          '00000000-0000-4000-8000-000000000099',
+          true
+        );
+
+        if private.nexo_messaging_can_view_message(v_message_id) then
+            raise exception 'Unauthorized synthetic user can view a Messenger message';
+        end if;
+    end if;
+
+    select message_id into v_poll_message_id
+    from public.message_polls
+    order by message_id
+    limit 1;
+
+    if v_poll_message_id is not null
+       and exists (
+         select 1
+         from public.nexo_messaging_get_poll(v_poll_message_id)
+       ) then
+        raise exception 'Unauthorized synthetic user can read a Messenger poll';
+    end if;
+
+    select message_id into v_location_message_id
+    from public.message_locations
+    order by message_id
+    limit 1;
+
+    if v_location_message_id is not null
+       and exists (
+         select 1
+         from public.nexo_messaging_get_location(v_location_message_id)
+       ) then
+        raise exception 'Unauthorized synthetic user can read a Messenger location';
+    end if;
 
     -- MFA helpers and arbitrary-viewer predicates must not be public client RPCs.
     if (to_regprocedure('public.nexo_mfa_access_allowed()') is not null and

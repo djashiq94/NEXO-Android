@@ -113,31 +113,10 @@ function releasePath(versionCode: number, runId: number): string {
   return `${RELEASE_PREFIX}nexo-${versionCode}-${runId}-universal.apk`;
 }
 
-async function cleanupOldApks(keepPath: string) {
-  const oldPaths: string[] = [];
-  let offset = 0;
-
-  while (true) {
-    const { data, error } = await supabase.storage
-      .from(BUCKET)
-      .list(RELEASE_PREFIX.slice(0, -1), { limit: 1000, offset, sortBy: { column: "name", order: "asc" } });
-    if (error) throw new Error(`Could not list old NEXO APKs: ${error.message}`);
-    if (!data?.length) break;
-
-    for (const item of data) {
-      const path = `${RELEASE_PREFIX}${item.name}`;
-      if (path !== keepPath && item.name.endsWith(".apk")) oldPaths.push(path);
-    }
-    if (data.length < 1000) break;
-    offset += data.length;
-  }
-
-  for (let i = 0; i < oldPaths.length; i += 1000) {
-    const batch = oldPaths.slice(i, i + 1000);
-    const { error } = await supabase.storage.from(BUCKET).remove(batch);
-    if (error) throw new Error(`Could not remove previous NEXO APKs: ${error.message}`);
-  }
-  return oldPaths.length;
+async function cleanupOldApks(_keepPath: string): Promise<number> {
+  // Frozen NEXO release policy: existing APK/update artifacts must never be
+  // deleted automatically. Preserve every previously published artifact.
+  return 0;
 }
 
 async function publishRelease(
@@ -207,7 +186,7 @@ Deno.serve(async (request: Request) => {
         .select("manifest_json")
         .eq("id", "current")
         .maybeSingle();
-      if (error) return reply({ error: error.message }, 500);
+      if (error) return reply({ error: "Could not read the current NEXO release." }, 500);
       if (!data) return reply({ error: "No NEXO app release is published yet." }, 404);
       return reply(data.manifest_json);
     }
