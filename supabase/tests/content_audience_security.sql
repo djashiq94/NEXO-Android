@@ -8,6 +8,9 @@ declare
     v_stranger uuid;
     v_post_id uuid;
     v_story_id uuid;
+    v_media_story_id uuid;
+    v_only_me_post_id uuid;
+    v_only_me_story_id uuid;
     v_denied boolean := false;
 begin
     select id into v_owner from public.profiles where account_status='active' order by id limit 1;
@@ -39,6 +42,15 @@ begin
         raise exception 'Story owner cannot view own custom story';
     end if;
 
+    insert into public.stories(user_id,story_type,caption,media_path,mime_type,visibility,expires_at)
+    values(v_owner,'image','Audience test media',v_owner::text || '/audience-test.jpg','image/jpeg','custom',pg_catalog.now()+interval '1 hour')
+    returning id into v_media_story_id;
+    insert into public.story_custom_audience(story_id,owner_user_id,viewer_user_id)
+    values(v_media_story_id,v_owner,v_friend);
+
+    v_only_me_post_id := public.nexo_posts_create('Only me test post','only_me');
+    v_only_me_story_id := public.nexo_stories_create('text','Only me test story','only_me',null,null);
+
     perform pg_catalog.set_config('request.jwt.claims',jsonb_build_object('sub',v_friend::text,'role','authenticated')::text,true);
     perform pg_catalog.set_config('request.jwt.claim.sub',v_friend::text,true);
     if not public.nexo_posts_can_view_post(v_post_id) then
@@ -46,6 +58,15 @@ begin
     end if;
     if not public.nexo_stories_can_view(v_story_id,v_friend) then
         raise exception 'Included friend cannot view custom story';
+    end if;
+    if not public.nexo_stories_can_view_storage_path(v_owner::text || '/audience-test.jpg') then
+        raise exception 'Included friend cannot retrieve custom Story media';
+    end if;
+    if public.nexo_posts_can_view_post(v_only_me_post_id) then
+        raise exception 'Friend can view an Only me Post';
+    end if;
+    if public.nexo_stories_can_view(v_only_me_story_id,v_friend) then
+        raise exception 'Friend can view an Only me Story';
     end if;
     if not exists(select 1 from public.nexo_posts_get_feed(50,0) f where f.post_id=v_post_id) then
         raise exception 'Included friend cannot retrieve custom post through legacy feed';
@@ -61,6 +82,19 @@ begin
     end if;
     if public.nexo_stories_can_view(v_story_id,v_stranger) then
         raise exception 'Excluded member can view custom story';
+    end if;
+    if public.nexo_stories_can_view_storage_path(v_owner::text || '/audience-test.jpg') then
+        raise exception 'Excluded member can retrieve custom Story media through Storage authorization';
+    end if;
+    if public.nexo_posts_can_view_post(v_only_me_post_id) then
+        raise exception 'Excluded member can view an Only me Post';
+    end if;
+    if public.nexo_stories_can_view(v_only_me_story_id,v_stranger) then
+        raise exception 'Excluded member can view an Only me Story';
+    end if;
+    if has_table_privilege('authenticated','public.post_custom_audience','SELECT')
+       or has_table_privilege('authenticated','public.story_custom_audience','SELECT') then
+        raise exception 'Authenticated user can directly select private audience membership rows';
     end if;
     if exists(select 1 from public.nexo_posts_get_feed(50,0) f where f.post_id=v_post_id) then
         raise exception 'Excluded member can retrieve custom post through legacy feed';
@@ -84,6 +118,16 @@ begin
         v_denied := true;
     end;
     if not v_denied then raise exception 'Excluded member could react to custom post'; end if;
+
+    perform pg_catalog.set_config('request.jwt.claims',jsonb_build_object('sub',v_owner::text,'role','authenticated')::text,true);
+    perform pg_catalog.set_config('request.jwt.claim.sub',v_owner::text,true);
+    v_denied := false;
+    begin
+        perform public.nexo_posts_set_custom_audience(v_post_id,array[v_stranger]);
+    exception when invalid_parameter_value then
+        v_denied := true;
+    end;
+    if not v_denied then raise exception 'Owner could add a non-friend to a custom Post audience'; end if;
 
     insert into public.user_blocks(blocker_id,blocked_id) values(v_friend,v_owner)
     on conflict do nothing;
