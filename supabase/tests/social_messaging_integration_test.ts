@@ -244,14 +244,27 @@ Deno.test({
         "A non-friend could read the pinned post from a locked profile.",
       );
 
-      const lockedMemberProfile = await rpc<Array<{ can_view_profile_details: boolean }>>(
+      const lockedMemberProfile = await rpc<Array<{
+        can_view_profile_details: boolean;
+        can_view_friend_list: boolean;
+        date_of_birth: string | null;
+        friends_count: number | null;
+        followers_count: number | null;
+        following_count: number | null;
+      }>>(
         b.client,
         "nexo_get_member_profile",
         { p_member_user_id: a.userId },
       );
       assert(
-        lockedMemberProfile.length === 1 && lockedMemberProfile[0].can_view_profile_details === false,
-        "The non-friend unexpectedly received profile details while the profile was locked.",
+        lockedMemberProfile.length === 1 &&
+          lockedMemberProfile[0].can_view_profile_details === false &&
+          lockedMemberProfile[0].can_view_friend_list === false &&
+          lockedMemberProfile[0].date_of_birth === null &&
+          lockedMemberProfile[0].friends_count === null &&
+          lockedMemberProfile[0].followers_count === null &&
+          lockedMemberProfile[0].following_count === null,
+        "The non-friend received profile, DOB or relationship-list details while the profile was locked.",
       );
 
       const ownerTimeline = await rpc<Array<{ post_id: string }>>(
@@ -358,14 +371,25 @@ Deno.test({
 
       await rpc(a.client, "nexo_block_user", { p_blocked_user_id: b.userId });
 
-      const blockedMemberProfile = await rpc<Array<{ can_view_profile_details: boolean }>>(
+      const blockedMemberProfile = await rpc<Array<{
+        can_view_profile_details: boolean;
+        can_view_friend_list: boolean;
+        friends_count: number | null;
+        followers_count: number | null;
+        following_count: number | null;
+      }>>(
         b.client,
         "nexo_get_member_profile",
         { p_member_user_id: a.userId },
       );
       assert(
-        blockedMemberProfile.length === 1 && blockedMemberProfile[0].can_view_profile_details === false,
-        "A blocked account unexpectedly received public profile details.",
+        blockedMemberProfile.length === 1 &&
+          blockedMemberProfile[0].can_view_profile_details === false &&
+          blockedMemberProfile[0].can_view_friend_list === false &&
+          blockedMemberProfile[0].friends_count === null &&
+          blockedMemberProfile[0].followers_count === null &&
+          blockedMemberProfile[0].following_count === null,
+        "A blocked account unexpectedly received profile details or relationship-list counts.",
       );
       const blockedTimeline = await rpc<Array<{ post_id: string }>>(
         b.client,
@@ -486,6 +510,34 @@ Deno.test({
         { p_other_user_id: a.userId },
       );
       assert(aFriendState.is_friend && bFriendState.is_friend, "The accepted friendship did not appear for both accounts.");
+
+      // Follow state is directional and independent from friendship.
+      await rpc(a.client, "nexo_follow_user", { p_following_id: b.userId });
+      await rpc(b.client, "nexo_follow_user", { p_following_id: a.userId });
+      const mutualFollowProfile = await rpc<Array<{
+        is_friend: boolean;
+        is_following: boolean;
+        is_followed_by: boolean;
+        can_view_friend_list: boolean;
+        friends_count: number | null;
+        followers_count: number | null;
+        following_count: number | null;
+      }>>(
+        b.client,
+        "nexo_get_member_profile",
+        { p_member_user_id: a.userId },
+      );
+      assert(
+        mutualFollowProfile.length === 1 &&
+          mutualFollowProfile[0].is_friend &&
+          mutualFollowProfile[0].is_following &&
+          mutualFollowProfile[0].is_followed_by &&
+          mutualFollowProfile[0].can_view_friend_list &&
+          mutualFollowProfile[0].friends_count !== null &&
+          mutualFollowProfile[0].followers_count !== null &&
+          mutualFollowProfile[0].following_count !== null,
+        "The profile RPC did not preserve directional follow state and friend-visible relationship counts.",
+      );
 
       // Friends retain access to a locked profile, its timeline and pinned post.
       const privacyBeforeFriendLock = await a.client
