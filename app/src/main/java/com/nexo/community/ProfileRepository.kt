@@ -200,7 +200,7 @@ object ProfileRepository {
                 parameters = buildJsonObject {
                     put(
                         "p_viewer_user_id",
-                        viewerUserId?.let(::JsonPrimitive) ?: JsonNull
+                        viewerUserId?.let { JsonPrimitive(it) } ?: JsonNull
                     )
                 }
             )
