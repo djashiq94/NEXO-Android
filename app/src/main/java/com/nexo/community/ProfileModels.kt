@@ -67,7 +67,11 @@ data class NexoProfilePrivacy(
     @SerialName("allow_username_discovery")
     val allowUsernameDiscovery: Boolean = true,
     @SerialName("profile_locked")
-    val profileLocked: Boolean = false
+    val profileLocked: Boolean = false,
+    @SerialName("default_post_visibility")
+    val defaultPostVisibility: String = "friends",
+    @SerialName("default_story_visibility")
+    val defaultStoryVisibility: String = "friends"
 )
 
 internal fun defaultNexoProfilePrivacy(userId: String): NexoProfilePrivacy =
@@ -117,7 +121,11 @@ data class NexoProfilePrivacyUpdate(
     @SerialName("allow_username_discovery")
     val allowUsernameDiscovery: Boolean,
     @SerialName("profile_locked")
-    val profileLocked: Boolean
+    val profileLocked: Boolean,
+    @SerialName("default_post_visibility")
+    val defaultPostVisibility: String = "friends",
+    @SerialName("default_story_visibility")
+    val defaultStoryVisibility: String = "friends"
 )
 
 // =====================================================
