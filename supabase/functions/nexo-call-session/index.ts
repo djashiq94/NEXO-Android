@@ -130,8 +130,6 @@ Deno.serve(async (request: Request) => {
       if (!conversationId || !["audio", "video"].includes(callType)) {
         return json({ error: "Choose a valid conversation and call type." }, 400);
       }
-
-      let stageStartedAt = performance.now();
       const [
         { data: conversation, error: conversationError },
         { data: members, error: membersError },
@@ -145,11 +143,7 @@ Deno.serve(async (request: Request) => {
           .eq("conversation_id", conversationId)
           .is("left_at", null),
       ]);
-      console.info("[nexo-call-session] start timing", JSON.stringify({
-        stage: "conversation_and_members",
-        duration_ms: Math.round(performance.now() - stageStartedAt),
-      }));
-      if (conversationError || !conversation) return json({ error: "Conversation not found." }, 404);
+            if (conversationError || !conversation) return json({ error: "Conversation not found." }, 404);
       if (membersError) throw membersError;
       const memberIds = [...new Set((members ?? []).map((row: { user_id: string }) => row.user_id))];
       if (!memberIds.includes(userId)) return json({ error: "You are not an active member of this conversation." }, 403);
@@ -161,7 +155,6 @@ Deno.serve(async (request: Request) => {
 
         // One-to-one calls are limited to established friends. Accepted
         // message requests alone do not grant permission to call.
-        stageStartedAt = performance.now();
         const [
           { data: friendship },
           { data: blocks },
@@ -184,17 +177,11 @@ Deno.serve(async (request: Request) => {
             .in("status", ["pending", "declined"])
             .limit(1),
         ]);
-        console.info("[nexo-call-session] start timing", JSON.stringify({
-          stage: "direct_call_permissions",
-          duration_ms: Math.round(performance.now() - stageStartedAt),
-        }));
-        if (!friendship?.length) return json({ error: "One-to-one calls are available between friends only." }, 403);
+                if (!friendship?.length) return json({ error: "One-to-one calls are available between friends only." }, 403);
         if (blocks?.length) return json({ error: "This conversation is unavailable for calls." }, 403);
         if (restrictions?.length) return json({ error: "Calls are unavailable in this conversation." }, 403);
         if (pendingRequests?.length) return json({ error: "Accept the message request before calling." }, 403);
       }
-
-      stageStartedAt = performance.now();
       const [
         { count: recentCalls },
         { data: profile },
@@ -208,17 +195,12 @@ Deno.serve(async (request: Request) => {
           .eq("id", userId)
           .maybeSingle(),
       ]);
-      console.info("[nexo-call-session] start timing", JSON.stringify({
-        stage: "rate_limit_and_profile",
-        duration_ms: Math.round(performance.now() - stageStartedAt),
-      }));
-      if ((recentCalls ?? 0) >= 5) return json({ error: "Please wait before starting another call." }, 429);
+            if ((recentCalls ?? 0) >= 5) return json({ error: "Please wait before starting another call." }, 429);
       if (!profile || profile.account_status !== "active") return json({ error: "This account cannot start calls." }, 403);
       const displayName = [profile.first_name, profile.last_name].filter(Boolean).join(" ").slice(0, 80) || "NEXO member";
 
       const accountId = CLOUDFLARE_ACCOUNT_ID;
       const appId = CLOUDFLARE_REALTIMEKIT_APP_ID;
-      stageStartedAt = performance.now();
       const meetingResult = await cloudflareRequest(
         `/accounts/${accountId}/realtime/kit/${appId}/meetings`,
         "POST",
@@ -231,11 +213,7 @@ Deno.serve(async (request: Request) => {
           summarize_on_end: false,
         },
       );
-      console.info("[nexo-call-session] start timing", JSON.stringify({
-        stage: "provider_meeting_create",
-        duration_ms: Math.round(performance.now() - stageStartedAt),
-      }));
-      const meetingId = meetingResult?.data?.id;
+            const meetingId = meetingResult?.data?.id;
       if (typeof meetingId !== "string" || !meetingId) throw new Error("Calling service did not create a meeting.");
 
       const { data: call, error: insertCallError } = await admin.from("call_sessions")
@@ -275,13 +253,7 @@ Deno.serve(async (request: Request) => {
       }
 
       try {
-        stageStartedAt = performance.now();
         const authToken = await addProviderParticipant(meetingId, userId, displayName, "group_call_host");
-        console.info("[nexo-call-session] start timing", JSON.stringify({
-          stage: "provider_host_token",
-          duration_ms: Math.round(performance.now() - stageStartedAt),
-        }));
-        stageStartedAt = performance.now();
         const { error: activateCallError } = await admin.from("call_sessions")
           .update({ status: "active", started_at: new Date().toISOString() })
           .eq("id", call.id);
@@ -290,7 +262,6 @@ Deno.serve(async (request: Request) => {
         // Record the call invitation in the in-app notification feed as well as
         // the push queue. This keeps Notifications and the OS notification path
         // consistent; the shared recorder handles deduplication and blocking.
-        stageStartedAt = performance.now();
         const callTitle = "Incoming NEXO call";
         const callBody = callType === "video" ? "Incoming video call" : "Incoming audio call";
         const notificationResults = await Promise.all(memberIds
@@ -346,11 +317,7 @@ Deno.serve(async (request: Request) => {
         if (notificationResults.some((result) => result.error)) {
           console.warn("[nexo-call-session] one or more incoming call notifications could not be recorded or queued.");
         }
-        console.info("[nexo-call-session] start timing", JSON.stringify({
-          stage: "activate_and_enqueue",
-          duration_ms: Math.round(performance.now() - stageStartedAt),
-        }));
-
+        
         return json({ success: true, call_id: call.id, call_type: callType, auth_token: authToken });
       } catch (error) {
         await admin.from("call_sessions").update({ status: "cancelled", ended_at: new Date().toISOString() }).eq("id", call.id);
@@ -429,8 +396,7 @@ Deno.serve(async (request: Request) => {
       if (transitionError) throw transitionError;
       if (!transition?.success) return json({ error: "This invitation is no longer available." }, 409);
       if (transition.provider_cleanup) {
-        console.info("[nexo-call-session] provider deactivation requested", JSON.stringify({ action: "decline", call_id: callId, actor_user_id: userId, initiated_by: call.initiated_by, call_status: call.status, provider_meeting_id: call.provider_meeting_id, at: new Date().toISOString() }));
-        try {
+                try {
           const accountId = CLOUDFLARE_ACCOUNT_ID;
           const appId = CLOUDFLARE_REALTIMEKIT_APP_ID;
           await cloudflareRequest(
@@ -459,8 +425,7 @@ Deno.serve(async (request: Request) => {
         return json({ error: message }, status);
       }
       if (transition.provider_cleanup) {
-        console.info("[nexo-call-session] provider deactivation requested", JSON.stringify({ action: "cancel", call_id: callId, actor_user_id: userId, initiated_by: call.initiated_by, call_status: call.status, provider_meeting_id: call.provider_meeting_id, at: new Date().toISOString() }));
-        try {
+                try {
           const accountId = CLOUDFLARE_ACCOUNT_ID;
           const appId = CLOUDFLARE_REALTIMEKIT_APP_ID;
           await cloudflareRequest(
@@ -485,8 +450,7 @@ Deno.serve(async (request: Request) => {
         return json({ error: "This call is no longer active." }, 409);
       }
       if (transition.provider_cleanup) {
-        console.info("[nexo-call-session] provider deactivation requested", JSON.stringify({ action: "end", call_id: callId, actor_user_id: userId, initiated_by: call.initiated_by, call_status: call.status, provider_meeting_id: call.provider_meeting_id, at: new Date().toISOString() }));
-        try {
+                try {
           const accountId = CLOUDFLARE_ACCOUNT_ID;
           const appId = CLOUDFLARE_REALTIMEKIT_APP_ID;
           await cloudflareRequest(
