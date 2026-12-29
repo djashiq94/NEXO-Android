@@ -15,10 +15,10 @@ class SecurityInvariantSqlStructureTests(unittest.TestCase):
         cls.sql = SQL_PATH.read_text(encoding="utf-8")
         cls.lines = cls.sql.splitlines()
 
-    def test_single_transaction_do_block_and_rollback(self):
+    def test_single_transaction_two_do_blocks_and_rollback(self):
         self.assertEqual(sum(line == "begin;" for line in self.lines), 1)
-        self.assertEqual(sum(line == "do $$" for line in self.lines), 1)
-        self.assertEqual(sum(line == "$$;" for line in self.lines), 1)
+        self.assertEqual(sum(line == "do $" for line in self.lines), 2)
+        self.assertEqual(sum(line == "$;" for line in self.lines), 2)
         self.assertEqual(sum(line == "rollback;" for line in self.lines), 1)
         self.assertEqual(self.lines[0], "-- NEXO security integration invariants.")
         self.assertEqual(self.lines[-1], "rollback;")
