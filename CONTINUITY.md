@@ -705,3 +705,9 @@ A repository implementation, deployment record, or source inspection alone does 
 3. Add custom audience selection to Post edit and Story post-share/repost UI; verify the current creation paths compile.
 4. Add authenticated two-account integration coverage for custom audiences, unfriend, block, direct RPC and Storage.
 5. Only after full disposable security/CI success, apply the three forward migrations in order and verify live ledger, RPC ACLs and Storage authorization.
+
+
+### Additional live News Feed RPC contract evidence
+- Read-only live catalog query confirmed `nexo_posts_get_feed(integer,integer)` remains STABLE, SECURITY DEFINER, empty-search-path, authenticated-executable, with its original 11-column return table.
+- The cursor RPC remains STABLE, SECURITY DEFINER, empty-search-path and authenticated-executable, with the expanded cursor return contract including ranking snapshot/next-cursor fields.
+- Separate read-only live function-body query confirmed both `nexo_posts_add_comment(uuid,text)` and `nexo_posts_toggle_reaction(uuid,text)` are SECURITY DEFINER/empty-search-path/authenticated-executable but have **no** active-viewer or shared-visibility-helper check. This is now **VERIFIED BY READ-ONLY SQL** evidence of the P1 interaction defect.
