@@ -657,6 +657,63 @@ fun LiveFeedScreen(
                             }
                         )
                     }
+                    if (visibility == "custom") {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 190.dp)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                "Custom audience · choose friends who can see this post",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (friends.isEmpty()) {
+                                Text(
+                                    "Add friends before creating a custom audience.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else {
+                                friends.forEach { friend ->
+                                    val selected = friend.userId in customPostAudienceIds
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().clickable {
+                                            customPostAudienceIds = if (selected) {
+                                                customPostAudienceIds - friend.userId
+                                            } else if (customPostAudienceIds.size < 500) {
+                                                customPostAudienceIds + friend.userId
+                                            } else customPostAudienceIds
+                                        }.padding(vertical = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Checkbox(
+                                            checked = selected,
+                                            onCheckedChange = { checked ->
+                                                customPostAudienceIds = when {
+                                                    checked && customPostAudienceIds.size < 500 ->
+                                                        customPostAudienceIds + friend.userId
+                                                    !checked -> customPostAudienceIds - friend.userId
+                                                    else -> customPostAudienceIds
+                                                }
+                                            },
+                                            enabled = !posting
+                                        )
+                                        Text(
+                                            listOfNotNull(friend.firstName, friend.lastName)
+                                                .joinToString(" ").ifBlank { friend.username ?: "NEXO member" },
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                "${customPostAudienceIds.size}/500 selected",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
             }
         }
