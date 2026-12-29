@@ -3,9 +3,9 @@
 > Single source of truth for AI coding sessions. Update this file at the end of every meaningful PR or session. Do not invent features or tables not confirmed in the repo.
 
 ## Current Snapshot
-- **Last updated:** 2026-12-27 (Phase 2 post-thumbnail foundation checkpoint)
-- **Active branch / commit:** `main` (see latest session commit in GitHub; this file is updated in the same checkpoint)
-- **Current phase:** Phase 2 (P1 Feed media foundations); P0 device acceptance deferred by user
+- **Last updated:** 2026-12-29 (Nexo Messenger focused audit + polls/location foundation checkpoint)
+- **Active branch / commit:** `main` / `89b229a5578fdc9cbebccef12d49150a3145bf61`
+- **Current phase:** Nexo Messenger P1 core-parity track; P0 CI/security gates remain monitored; live-device acceptance remains separate
 
 ## Architecture Boundaries (Do Not Violate)
 - **Supabase:** Auth (single source of truth), Postgres + RLS, Storage, Realtime.
@@ -281,3 +281,32 @@ A repository implementation, deployment record, or source inspection alone does 
 - Added the smoke test to `.github/workflows/android-debug.yml` immediately after the thumbnail bounds tests. This closes the previous gap where `deno check` proved the import graph but not actual WASM initialization/execution.
 - Updated `docs/FEATURE_SCHEMA_GAPS.md` to match the enforced 8-megapixel decoded-source budget.
 - The new runtime gate must pass in CI before any thumbnail migrations or Edge Function deployment is considered. Production thumbnail migrations remain unapplied and the thumbnail Edge Function remains undeployed.
+
+
+## 29 December 2026 — Nexo Messenger focused continuation checkpoint
+
+### Repository / CI evidence
+- Re-read `CONTINUITY.md`, `README.md`, current repository tree and the Messenger-specific Android/Supabase/Cloudflare sources before making changes.
+- Latest completed Android validation run **#2515 / 52473796960** on commit `9320746abe1bb386f5a9288af990c7380de14c3a` **PASSED**. Migration filename/reconciliation guards, normalized SQL comparison, database-security structure, Edge Function security gates, push privacy/delivery contracts, Android JVM unit tests, instrumentation compilation, XML validation, APK build and APK publication all passed.
+- Run #2515 published **NEXO Android 0.2.3+2515**, version code `2026125415`, APK SHA-256 `75b2f74fb6e3b16a3fd89e69c7428941ef773daa8e0d35a2e98c3a453896ba7f`, size 41,237,328 bytes.
+- The newest mainline run **#2523 / 52475631738** for commit `89b229a5578fdc9cbebccef12d49150a3145bf61` is currently **QUEUED**; no test/build result from that run is claimed yet.
+
+### Messenger status — verified vs code-only
+- **1:1/group messaging, delivery/read receipts, message lifecycle, attachments, inbox/search/request controls, chat settings, translation and report flows:** implementation is present in tracked Android/Supabase source. Runtime acceptance remains **NEEDS LIVE DEVICE** unless explicitly backed by the completed CI/integration evidence above.
+- **R2/Cloudflare Messenger media path:** source integration exists in `NexoCloudflareMediaClient.kt` and `workers/nexo-messenger-media/src/index.ts`; production R2 enablement/credentials remain deployment-bound and are not claimed as device-verified.
+- **FCM push:** `nexo-push-worker` v2 is deployed with JWT verification and the repository contract/privacy tests pass; actual background Android delivery remains **NEEDS LIVE DEVICE**.
+- **E2EE:** **NOT COMPLETE**. The repository contains architecture/schema groundwork and explicit plaintext-capable messaging; the current app does not invoke the E2EE key RPCs. No E2EE claim is permitted.
+- **Group polls:** new forward-only foundation added in `supabase/migrations/20261229100000_nexo_messenger_polls_and_location.sql`; live destination ledger records it as `20261229074541 / nexo_messenger_polls_and_location`. Android repository methods are source-wired, but poll composer/message-card UI and live two-account voting acceptance are still open.
+- **Location sharing:** the same migration adds expiring, membership-gated location messages and RPCs. Android UI/device permission/location capture is still open; no live location sharing claim is made.
+
+### New P0/P1 findings
+- **P0:** none newly discovered in this focused audit. The completed #2515 validation gate is green; the current #2523 run is queued after the latest Messenger source changes.
+- **P1:** Messenger poll/location UI integration is incomplete after the backend foundation; implement it before calling the feature complete.
+- **P1:** E2EE remains a separate protocol/library qualification and client-encryption track; do not convert plaintext messages or existing Storage objects in place.
+- **P1:** Push/calling and complete two-account Messenger acceptance still require real devices/credentials; CI cannot substitute for physical background FCM or media-call verification.
+
+### Forward-only Messenger migration applied
+- Added `supabase/migrations/20261229100000_nexo_messenger_polls_and_location.sql`.
+- Applied through the normal Supabase migration mechanism; destination recorded live version `20261229074541`.
+- Added group-only poll creation/voting/closing RPCs, member-scoped poll RLS, expiring location-message storage/RPCs, and Realtime publication entries for poll tables.
+- No existing migration, APK/update artifact, legacy CI file or production data migration was edited/deleted.
