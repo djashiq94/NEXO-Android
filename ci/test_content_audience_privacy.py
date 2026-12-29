@@ -20,6 +20,8 @@ class ContentAudiencePrivacyTests(unittest.TestCase):
         self.assertIn("public.nexo_stories_can_view", MIGRATION)
         self.assertIn("not exists (", MIGRATION)
         self.assertIn("public.user_blocks", MIGRATION)
+        self.assertIn("default_post_visibility", MIGRATION)
+        self.assertIn("default_story_visibility", MIGRATION)
         self.assertIn("public.friendships", MIGRATION)
 
     def test_legacy_post_rpc_and_mutations_use_shared_authorization(self):
@@ -42,7 +44,7 @@ class ContentAudiencePrivacyTests(unittest.TestCase):
             self.assertIn(f"function public.{rpc}(", MIGRATION)
         self.assertIn("Custom audiences can contain only active, unblocked friends", MIGRATION)
         self.assertIn("p.author_id = v_owner", MIGRATION)
-        self.assertIn("s.user_id = v_owner", MIGRATION)
+        self.assertIn("where id = v_story_id and user_id = v_owner", MIGRATION)
 
     def test_negative_and_positive_runtime_cases_are_present(self):
         for marker in (
