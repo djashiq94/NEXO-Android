@@ -66,6 +66,10 @@ android {
             dimension = "abi"
             ndk { abiFilters += "x86" }
         }
+        // One-time universal bootstrap for installations that predate ABI-specific updates.
+        create("universal") {
+            dimension = "abi"
+        }
     }
 
     buildTypes {
