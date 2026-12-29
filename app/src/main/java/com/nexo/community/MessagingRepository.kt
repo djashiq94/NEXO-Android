@@ -233,6 +233,39 @@ data class NexoInboxMessageSearchResult(
 )
 
 @Serializable
+@Serializable
+data class NexoPollOptionRow(
+    @SerialName("option_id") val optionId: String,
+    @SerialName("option_index") val optionIndex: Int,
+    @SerialName("option_text") val optionText: String,
+    @SerialName("vote_count") val voteCount: Long = 0,
+    @SerialName("viewer_voted") val viewerVoted: Boolean = false
+)
+
+@Serializable
+data class NexoPollRow(
+    @SerialName("message_id") val messageId: String,
+    val question: String,
+    @SerialName("allows_multiple") val allowsMultiple: Boolean,
+    @SerialName("closes_at") val closesAt: String? = null,
+    @SerialName("closed_at") val closedAt: String? = null,
+    @SerialName("option_id") val optionId: String,
+    @SerialName("option_index") val optionIndex: Int,
+    @SerialName("option_text") val optionText: String,
+    @SerialName("vote_count") val voteCount: Long = 0,
+    @SerialName("viewer_voted") val viewerVoted: Boolean = false
+)
+
+@Serializable
+data class NexoMessageLocationRow(
+    @SerialName("message_id") val messageId: String,
+    val latitude: Double,
+    val longitude: Double,
+    @SerialName("accuracy_meters") val accuracyMeters: Double? = null,
+    @SerialName("expires_at") val expiresAt: String,
+    @SerialName("created_by") val createdBy: String
+)
+
 data class NexoPinnedMessageRow(
     @SerialName("message_id") val messageId: String,
     @SerialName("conversation_id") val conversationId: String,
@@ -1322,6 +1355,99 @@ object MessagingRepository {
                 error.message,
                 "Translation could not be completed. Check the Cloudflare AI configuration and try again."
             ))
+        }
+    }
+
+    suspend fun createPoll(
+        conversationId: String,
+        question: String,
+        options: List<String>,
+        allowsMultiple: Boolean,
+        closesAt: String? = null
+    ): NexoMessagingResult<String> {
+        return try {
+            val normalizedOptions = options.map { it.trim() }.filter { it.isNotBlank() }
+            if (conversationId.isBlank() || question.trim().isBlank() || normalizedOptions.size !in 2..10) {
+                return NexoMessagingResult(false, error = "A poll needs a question and 2–10 options.")
+            }
+            val messageId = callRpc<String>(
+                "nexo_messaging_create_poll",
+                buildJsonObject {
+                    put("p_conversation_id", conversationId)
+                    put("p_question", question.trim())
+                    putJsonArray("p_options") {
+                        normalizedOptions.forEach { add(it) }
+                    }
+                    put("p_allows_multiple", allowsMultiple)
+                    closesAt?.let { put("p_closes_at", it) } ?: put("p_closes_at", JsonNull)
+                }
+            )
+            NexoMessagingResult(true, data = messageId)
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Poll could not be created."))
+        }
+    }
+
+    suspend fun loadPoll(messageId: String): NexoMessagingResult<List<NexoPollRow>> {
+        return try {
+            val rows = callRpc<List<NexoPollRow>>(
+                "nexo_messaging_get_poll",
+                buildJsonObject { put("p_message_id", messageId) }
+            )
+            NexoMessagingResult(true, data = rows)
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Poll could not be loaded."))
+        }
+    }
+
+    suspend fun votePoll(messageId: String, optionId: String): NexoMessagingResult<Boolean> {
+        return try {
+            val result = callRpc<Boolean>(
+                "nexo_messaging_vote_poll",
+                buildJsonObject {
+                    put("p_message_id", messageId)
+                    put("p_option_id", optionId)
+                }
+            )
+            NexoMessagingResult(true, data = result)
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Poll vote could not be saved."))
+        }
+    }
+
+    suspend fun closePoll(messageId: String): NexoMessagingResult<Boolean> {
+        return try {
+            val result = callRpc<Boolean>(
+                "nexo_messaging_close_poll",
+                buildJsonObject { put("p_message_id", messageId) }
+            )
+            NexoMessagingResult(true, data = result)
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Poll could not be closed."))
+        }
+    }
+
+    suspend fun sendLocation(
+        conversationId: String,
+        latitude: Double,
+        longitude: Double,
+        accuracyMeters: Double?,
+        ttlSeconds: Int = 3600
+    ): NexoMessagingResult<String> {
+        return try {
+            val messageId = callRpc<String>(
+                "nexo_messaging_send_location",
+                buildJsonObject {
+                    put("p_conversation_id", conversationId)
+                    put("p_latitude", latitude)
+                    put("p_longitude", longitude)
+                    accuracyMeters?.let { put("p_accuracy_meters", it) } ?: put("p_accuracy_meters", JsonNull)
+                    put("p_ttl_seconds", ttlSeconds)
+                }
+            )
+            NexoMessagingResult(true, data = messageId)
+        } catch (e: Exception) {
+            NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Location could not be shared."))
         }
     }
 
