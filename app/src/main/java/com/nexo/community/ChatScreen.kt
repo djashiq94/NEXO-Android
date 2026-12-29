@@ -2514,7 +2514,7 @@ fun ChatScreen(
             // poll/location rows through a second client-side subscription path.
             // Poll votes and closure use a private conversation broadcast.
             // Raw vote rows are deliberately not exposed through Postgres Changes.
-            val pollBroadcastChanges = pollBroadcastChannel.broadcastFlow("messenger_poll_changed")
+            val pollBroadcastChanges = pollBroadcastChannel.broadcastFlow<JsonObject>("messenger_poll_changed")
             val pollBroadcastCollector = launch {
                 pollBroadcastChanges.collect {
                     pollRefreshNonce += 1
@@ -2522,7 +2522,7 @@ fun ChatScreen(
                 }
             }
             val locationBroadcastChanges =
-                pollBroadcastChannel.broadcastFlow("messenger_location_changed")
+                pollBroadcastChannel.broadcastFlow<JsonObject>("messenger_location_changed")
             val locationBroadcastCollector = launch {
                 locationBroadcastChanges.collect {
                     messageRefreshRequests.trySend(Unit)
