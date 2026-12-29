@@ -20,7 +20,7 @@ def extract(source: str, name: str) -> tuple[str, str, str]:
     if len(matches) != 1:
         raise AssertionError(f"Expected exactly one {name} replacement; found {len(matches)}")
     match = matches[0]
-    return match.group("result").lower(), match.group("header").lower(), match.group("body").lower()
+    return match.group("result").lower(), ("language " + match.group("header")).lower(), match.group("body").lower()
 
 
 class PostInteractionVisibilityMigrationTests(unittest.TestCase):
