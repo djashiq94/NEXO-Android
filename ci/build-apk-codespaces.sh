@@ -194,8 +194,8 @@ echo "Stopping stale Gradle daemons..."
 
 GRADLE_BUILD_ARGS=(--no-daemon --max-workers=2 --stacktrace --console=plain)
 
-echo "Running Android JVM unit tests..."
-"$GRADLE" "${GRADLE_BUILD_ARGS[@]}" testDebugUnitTest
+echo "Running Android JVM unit tests for the primary arm64 flavor..."
+"$GRADLE" "${GRADLE_BUILD_ARGS[@]}" testArm64V8aDebugUnitTest
 
 echo "Summarizing Android JVM unit-test results..."
 python3 - <<'PY'
@@ -203,93 +203,73 @@ from pathlib import Path
 import sys
 import xml.etree.ElementTree as ET
 
-results_dir = Path("app/build/test-results/testDebugUnitTest")
+results_dir = Path("app/build/test-results/testArm64V8aDebugUnitTest")
 reports = sorted(results_dir.glob("TEST-*.xml"))
 if not reports:
     raise SystemExit(f"No JUnit XML reports found in {results_dir}.")
-
 totals = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
-suite_count = 0
 for report in reports:
-    try:
-        root = ET.parse(report).getroot()
-    except (OSError, ET.ParseError) as error:
-        raise SystemExit(f"Could not parse JVM test report {report}: {error}") from error
-
+    root = ET.parse(report).getroot()
     suites = [root] if root.tag.rsplit("}", 1)[-1] == "testsuite" else [
         node for node in root.iter() if node.tag.rsplit("}", 1)[-1] == "testsuite"
     ]
-    if not suites:
-        raise SystemExit(f"No testsuite entries found in JVM test report {report}.")
-
     for suite in suites:
-        suite_count += 1
         for key in totals:
-            try:
-                totals[key] += int(suite.attrib.get(key, "0"))
-            except ValueError as error:
-                raise SystemExit(f"Invalid {key} count in JVM test report {report}.") from error
-
-if totals["tests"] <= 0:
-    raise SystemExit("Gradle produced JUnit reports but no JVM test cases were recorded.")
-
-print(
-    "JVM unit tests: "
-    f"{totals['tests']} executed; {totals['failures']} failures; "
-    f"{totals['errors']} errors; {totals['skipped']} skipped; "
-    f"{suite_count} test suites across {len(reports)} XML reports."
-)
-if totals["failures"] or totals["errors"]:
-    raise SystemExit("JVM unit-test report contains failures or errors.")
+            totals[key] += int(suite.attrib.get(key, "0"))
+if totals["tests"] <= 0 or totals["failures"] or totals["errors"]:
+    raise SystemExit(f"Android JVM tests did not pass: {totals}")
+print(f"Android JVM tests passed: {totals}")
 PY
 
-echo "Building the single Motorola Edge 50 arm64 APK..."
+echo "Building all four ABI-specific APKs..."
 "$GRADLE" "${GRADLE_BUILD_ARGS[@]}" \
   -PnexoVersionCode="$VERSION_CODE" \
   -PnexoVersionName="$VERSION_NAME" \
-  clean assembleDebug
+  clean assembleArm64V8aDebug assembleArmeabiV7aDebug assembleX86_64Debug assembleX86Debug
 
-OUTPUT_DIR="app/build/outputs/apk/debug"
+APK_DIR="app/build/outputs/apk"
 APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -perm -u+x 2>/dev/null | sort -V | tail -n 1)"
 if [[ -z "$APKSIGNER" ]]; then
   echo "Android apksigner was not found; cannot verify the release signature." >&2
   exit 1
 fi
-for APK in "$OUTPUT_DIR/app-universal-debug.apk" "$OUTPUT_DIR"/app-*-debug.apk; do
-  [[ -s "$APK" ]] || continue
-  APK_FINGERPRINT="$("$APKSIGNER" verify --print-certs "$APK" 2>/dev/null | awk '/certificate SHA-256 digest:/ {sub(/^.*certificate SHA-256 digest:[[:space:]]*/, ""); print; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
-  if [[ -z "$KEY_FINGERPRINT" || "$APK_FINGERPRINT" != "$KEY_FINGERPRINT" ]]; then
-    echo "APK signature mismatch for $APK; refusing to publish an update." >&2
-    exit 1
-  fi
-done
 
 RELEASE_DIR="release-apks"
 ARTIFACT_DIR="artifacts"
 mkdir -p "$RELEASE_DIR" "$ARTIFACT_DIR"
-SOURCE="$OUTPUT_DIR/app-arm64-v8a-debug.apk"
-test -s "$SOURCE"
-cp "$SOURCE" "$ARTIFACT_DIR/nexo-motorola-edge-50-arm64-debug.apk"
-SIZE="$(stat -c%s "$SOURCE")"
-if (( SIZE > 49_000_000 )); then
-  echo "The Motorola Edge 50 APK is ${SIZE} bytes and exceeds the 49 MB publication limit." >&2
-  exit 1
-fi
-cp "$SOURCE" "$RELEASE_DIR/nexo-motorola-edge-50-arm64.apk"
-python3 - <<'PY' > apk-variants.json
-import hashlib, json, os
-path = "release-apks/nexo-motorola-edge-50-arm64.apk"
-with open(path, "rb") as stream:
-    digest = hashlib.sha256(stream.read()).hexdigest()
-print(json.dumps([{
-    "abi": "arm64-v8a",
-    "sha256": digest,
-    "size_bytes": os.path.getsize(path),
-}], separators=(",", ":")))
-PY
+declare -A FLAVORS=(
+  ["arm64-v8a"]="arm64V8a"
+  ["armeabi-v7a"]="armeabiV7a"
+  ["x86_64"]="x86_64"
+  ["x86"]="x86"
+)
+for ABI in arm64-v8a armeabi-v7a x86_64 x86; do
+  FLAVOR="${FLAVORS[$ABI]}"
+  APK="$APK_DIR/$FLAVOR/debug/app-$FLAVOR-debug.apk"
+  test -s "$APK"
+  APK_FINGERPRINT="$("$APKSIGNER" verify --print-certs "$APK" 2>/dev/null | awk '/certificate SHA-256 digest:/ {sub(/^.*certificate SHA-256 digest:[[:space:]]*/, ""); print; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+  if [[ -z "$KEY_FINGERPRINT" || "$APK_FINGERPRINT" != "$KEY_FINGERPRINT" ]]; then
+    echo "APK signature mismatch for $ABI; refusing to publish an update." >&2
+    exit 1
+  fi
+  SIZE="$(stat -c%s "$APK")"
+  if (( SIZE <= 0 || SIZE > 49_000_000 )); then
+    echo "$ABI APK is $SIZE bytes and exceeds the 49 MB publication limit." >&2
+    exit 1
+  fi
+  cp "$APK" "$ARTIFACT_DIR/nexo-$ABI-debug.apk"
+  case "$ABI" in
+    arm64-v8a) NAME="nexo-arm64-v8a.apk" ;;
+    armeabi-v7a) NAME="nexo-armeabi-v7a.apk" ;;
+    x86_64) NAME="nexo-x86_64.apk" ;;
+    x86) NAME="nexo-x86.apk" ;;
+  esac
+  cp "$APK" "$RELEASE_DIR/$NAME"
+  echo "Verified $ABI APK ($SIZE bytes); signing certificate matches."
+done
 
 if [[ -n "${NEXO_APPWRITE_API_KEY:-}" ]]; then
-  echo "Publishing the single Motorola Edge 50 arm64 APK to Appwrite..."
+  echo "Publishing all four ABI APKs to Appwrite..."
   NEXO_APPWRITE_ENDPOINT="${NEXO_APPWRITE_ENDPOINT:-https://sgp.cloud.appwrite.io/v1}" \
   NEXO_APPWRITE_PROJECT_ID="${NEXO_APPWRITE_PROJECT_ID:-6b2763a8000a2cf88760}" \
   python3 ci/publish_appwrite_release.py \
