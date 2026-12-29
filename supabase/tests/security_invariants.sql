@@ -17,6 +17,11 @@ declare
     v_target_user_id uuid;
     v_viewer_user_id uuid;
     v_profile_record record;
+    v_table_name text;
+    v_rls_enabled boolean;
+    v_feed_function_oid oid;
+    v_feed_security_definer boolean;
+    v_feed_config text[];
 begin
     -- Passwords must never be represented in NEXO's custom public/private schema.
     if exists (
@@ -164,6 +169,118 @@ begin
        or position('0,' in v_definition) = 0
        or position('conversation' in v_definition) = 0 then
         raise exception 'Message notification trigger contract changed unexpectedly';
+    end if;
+
+    -- News Feed tables stay behind the RPC boundary: RLS remains enabled and
+    -- anon/authenticated receive no direct table privileges.
+    foreach v_table_name in array array[
+        'posts',
+        'post_reactions',
+        'post_comments',
+        'post_attachments',
+        'post_comment_reactions',
+        'post_background_styles',
+        'feed_member_favorites',
+        'feed_post_feedback',
+        'feed_member_snoozes'
+    ] loop
+        select c.relrowsecurity
+          into v_rls_enabled
+          from pg_catalog.pg_class c
+          join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+         where n.nspname = 'public'
+           and c.relname = v_table_name
+           and c.relkind = 'r';
+        if not found or not coalesce(v_rls_enabled, false) then
+            raise exception 'News Feed table % is missing or has RLS disabled', v_table_name;
+        end if;
+        if has_table_privilege('anon', format('public.%I', v_table_name), 'SELECT')
+           or has_table_privilege('anon', format('public.%I', v_table_name), 'INSERT')
+           or has_table_privilege('anon', format('public.%I', v_table_name), 'UPDATE')
+           or has_table_privilege('anon', format('public.%I', v_table_name), 'DELETE')
+           or has_table_privilege('authenticated', format('public.%I', v_table_name), 'SELECT')
+           or has_table_privilege('authenticated', format('public.%I', v_table_name), 'INSERT')
+           or has_table_privilege('authenticated', format('public.%I', v_table_name), 'UPDATE')
+           or has_table_privilege('authenticated', format('public.%I', v_table_name), 'DELETE') then
+            raise exception 'News Feed table % has a direct client grant; use its RPC boundary', v_table_name;
+        end if;
+    end loop;
+
+    -- Cursor and legacy offset feeds must enforce the same active-viewer and
+    -- shared-post visibility boundary. This assertion intentionally fails until
+    -- the forward-only legacy RPC correction is applied.
+    select p.oid, p.prosecdef, p.proconfig
+      into v_feed_function_oid, v_feed_security_definer, v_feed_config
+      from pg_catalog.pg_proc p
+      join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public'
+       and p.oid = 'public.nexo_posts_get_feed_cursor(text,integer,double precision,integer,integer,timestamptz,uuid,timestamptz)'::regprocedure;
+    if v_feed_function_oid is null or not v_feed_security_definer
+       or not coalesce(v_feed_config @> ARRAY['search_path=""']::text[], false)
+       or not has_function_privilege('authenticated', v_feed_function_oid, 'EXECUTE')
+       or has_function_privilege('anon', v_feed_function_oid, 'EXECUTE') then
+        raise exception 'News Feed cursor RPC execution/ACL contract is incomplete';
+    end if;
+    select pg_get_functiondef(v_feed_function_oid) into v_definition;
+    if position('account_status = ''active''' in v_definition) = 0
+       or position('nexo_posts_can_view_post' in v_definition) = 0
+       or position('user_blocks' in v_definition) = 0
+       or position('feed_post_feedback' in v_definition) = 0
+       or position('feed_member_snoozes' in v_definition) = 0
+       or position('ranking_as_of' in v_definition) = 0
+       or position('limit (p_limit + 1)' in v_definition) = 0 then
+        raise exception 'News Feed cursor visibility/filter/pagination contract is incomplete';
+    end if;
+
+    select p.oid, p.prosecdef, p.proconfig
+      into v_feed_function_oid, v_feed_security_definer, v_feed_config
+      from pg_catalog.pg_proc p
+      join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public'
+       and p.oid = 'public.nexo_posts_get_feed(integer,integer)'::regprocedure;
+    if v_feed_function_oid is null or not v_feed_security_definer
+       or not coalesce(v_feed_config @> ARRAY['search_path=""']::text[], false)
+       or not has_function_privilege('authenticated', v_feed_function_oid, 'EXECUTE')
+       or has_function_privilege('anon', v_feed_function_oid, 'EXECUTE') then
+        raise exception 'Legacy News Feed RPC execution/ACL contract is incomplete';
+    end if;
+    select pg_get_functiondef(v_feed_function_oid) into v_definition;
+    if position('viewer_profile.account_status = ''active''' in v_definition) = 0
+       or position('nexo_posts_can_view_post(p.id)' in v_definition) = 0 then
+        raise exception 'Legacy News Feed RPC does not enforce active viewer and shared post visibility';
+    end if;
+
+    -- Post mutations use the same helper as the cursor feed and reject inactive viewers.
+    foreach v_table_name in array array['nexo_posts_add_comment', 'nexo_posts_toggle_reaction'] loop
+        if v_table_name = 'nexo_posts_add_comment' then
+            v_feed_function_oid := 'public.nexo_posts_add_comment(uuid,text)'::regprocedure;
+        else
+            v_feed_function_oid := 'public.nexo_posts_toggle_reaction(uuid,text)'::regprocedure;
+        end if;
+        select p.prosecdef, p.proconfig
+          into v_feed_security_definer, v_feed_config
+          from pg_catalog.pg_proc p
+         where p.oid = v_feed_function_oid;
+        if not v_feed_security_definer
+           or not coalesce(v_feed_config @> ARRAY['search_path=""']::text[], false)
+           or not has_function_privilege('authenticated', v_feed_function_oid, 'EXECUTE')
+           or has_function_privilege('anon', v_feed_function_oid, 'EXECUTE') then
+            raise exception 'News Feed mutation % execution/ACL contract is incomplete', v_table_name;
+        end if;
+        select pg_get_functiondef(v_feed_function_oid) into v_definition;
+        if position('viewer_profile.account_status = ''active''' in v_definition) = 0
+           or position('nexo_posts_can_view_post(p_post_id)' in v_definition) = 0 then
+            raise exception 'News Feed mutation % does not enforce active viewer and shared post visibility', v_table_name;
+        end if;
+    end loop;
+
+    select pg_get_functiondef('public.nexo_posts_can_view_post(uuid)'::regprocedure)
+      into v_definition;
+    if position('user_blocks' in v_definition) = 0
+       or position('profile_locked' in v_definition) = 0
+       or position('shared_post_id is null or public.nexo_posts_can_view_post' in v_definition) = 0
+       or position('account_status = ''active''' in v_definition) = 0 then
+        raise exception 'Shared News Feed visibility helper is missing block/profile-lock/shared-source checks';
     end if;
 
     -- Feed social notifications must remain attached to both event tables.
