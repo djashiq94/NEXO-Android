@@ -47,7 +47,7 @@ The release publisher must:
 5. Read the uploaded file's metadata back and compare ID, name and size.
 6. Publish the manifest row only after the upload passes verification.
 7. Read the public manifest row back and validate its version, build SHA, APK ID/URL, hash and size.
-8. Only after successful manifest read-back, delete older NEXO APK release objects.
+8. Only after successful manifest read-back, retain the current release and the immediately previous distinct version; delete older APK objects only.
 9. If any step fails, do not delete the previous release and do not publish an unverified manifest.
 
 The Android updater fetches the public Appwrite manifest row first and uses the single arm64-v8a APK for the Motorola Edge 50, while retaining package-name, version-code, SHA-256 and signing-certificate checks. A temporary read-only Supabase manifest fallback remains so already-installed builds can bridge to the first Appwrite release. Do not remove the fallback until Appwrite publication and a real in-app update have passed acceptance testing. Do not build or publish an APK merely to test the pipeline.
