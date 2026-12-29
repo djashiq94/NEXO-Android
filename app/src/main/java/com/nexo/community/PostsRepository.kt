@@ -322,6 +322,19 @@ data class NexoFeedCursorRow(
     )
 }
 
+internal fun NexoFeedCursorRow.toNextCursor(scope: String): NexoFeedCursor? {
+    val cursorCreatedAt = nextCursorCreatedAt ?: return null
+    val cursorPostId = nextCursorPostId ?: return null
+    return NexoFeedCursor(
+        score = nextCursorScore.takeIf { scope == "all" },
+        favoritePriority = nextCursorFavoritePriority.takeIf { scope == "all" },
+        feedbackPriority = nextCursorFeedbackPriority.takeIf { scope == "all" },
+        rankingAsOf = nextCursorRankedAt.takeIf { scope == "all" },
+        createdAt = cursorCreatedAt,
+        postId = cursorPostId
+    )
+}
+
 private suspend fun uploadNexoMediaResumable(
     context: android.content.Context,
     bucketName: String,
@@ -508,20 +521,7 @@ object PostsRepository {
             }
         ).decodeList<NexoFeedCursorRow>()
 
-        val nextCursor = rows.firstOrNull()?.let { row ->
-            row.nextCursorCreatedAt?.let { createdAt ->
-                row.nextCursorPostId?.let { postId ->
-                    NexoFeedCursor(
-                        score = row.nextCursorScore.takeIf { scope == "all" },
-                        favoritePriority = row.nextCursorFavoritePriority.takeIf { scope == "all" },
-                        feedbackPriority = row.nextCursorFeedbackPriority.takeIf { scope == "all" },
-                        rankingAsOf = row.nextCursorRankedAt.takeIf { scope == "all" },
-                        createdAt = createdAt,
-                        postId = postId
-                    )
-                }
-            }
-        }
+        val nextCursor = rows.firstOrNull()?.toNextCursor(scope)
         val hydratedPosts = attachBackgroundStyles(rows.map(NexoFeedCursorRow::toPost))
         Result.success(
             NexoFeedCursorPage(
