@@ -14,6 +14,9 @@ declare
     v_message_id uuid;
     v_poll_message_id uuid;
     v_location_message_id uuid;
+    v_target_user_id uuid;
+    v_viewer_user_id uuid;
+    v_profile_record record;
 begin
     -- Passwords must never be represented in NEXO's custom public/private schema.
     if exists (
@@ -614,6 +617,86 @@ begin
        and (has_function_privilege('anon', 'public.nexo_realtime_broadcast_notification_event()', 'EXECUTE')
             or has_function_privilege('authenticated', 'public.nexo_realtime_broadcast_notification_event()', 'EXECUTE')) then
         raise exception 'Realtime notification trigger helper remains client-callable';
+    end if;
+
+    -- Profile lookups must tolerate absent companion rows without relaxing privacy.
+    select pg_get_functiondef('public.nexo_get_member_profile(uuid)'::regprocedure)
+      into v_definition;
+    if position('left join public.profile_privacy pp' in lower(v_definition)) = 0
+       or position('left join public.member_private mp' in lower(v_definition)) = 0
+       or position('coalesce(pp.profile_visibility, ''friends'')' in lower(v_definition)) = 0
+       or position('coalesce(pp.dob_visibility, ''only_me'')' in lower(v_definition)) = 0
+       or position('coalesce(pp.friend_list_visibility, ''friends'')' in lower(v_definition)) = 0
+       or position('nexo_profile_lock_blocks_view(v_target_id, v_viewer_id)' in lower(v_definition)) = 0 then
+        raise exception 'Member profile RPC does not safely handle missing companion rows and profile locks';
+    end if;
+
+    if not exists (
+        select 1 from pg_trigger t
+        where t.tgrelid = 'public.profiles'::regclass
+          and t.tgname = 'nexo_profile_companion_rows_after_insert'
+          and not t.tgisinternal
+          and t.tgenabled <> 'D'
+    ) then
+        raise exception 'Profile companion-row provisioning trigger is missing or disabled';
+    end if;
+
+    if has_function_privilege(
+        'authenticated',
+        'public.nexo_ensure_profile_companion_rows()',
+        'EXECUTE'
+    ) or has_function_privilege(
+        'anon',
+        'public.nexo_ensure_profile_companion_rows()',
+        'EXECUTE'
+    ) then
+        raise exception 'Profile companion-row trigger function is exposed as a client RPC';
+    end if;
+
+    -- Exercise a real active profile that lacks its privacy companion, if one
+    -- exists in this test target. This is read-only and does not backfill rows.
+    select target.id, viewer.id
+      into v_target_user_id, v_viewer_user_id
+    from public.profiles target
+    cross join public.profiles viewer
+    left join public.profile_privacy target_privacy
+      on target_privacy.user_id = target.id
+    where target.account_status = 'active'
+      and target_privacy.user_id is null
+      and viewer.account_status = 'active'
+      and viewer.id <> target.id
+      and not exists (
+          select 1 from public.friendships f
+          where (f.user_one_id = target.id and f.user_two_id = viewer.id)
+             or (f.user_one_id = viewer.id and f.user_two_id = target.id)
+      )
+      and not exists (
+          select 1 from public.user_blocks b
+          where (b.blocker_id = target.id and b.blocked_id = viewer.id)
+             or (b.blocker_id = viewer.id and b.blocked_id = target.id)
+      )
+    limit 1;
+
+    if v_target_user_id is not null and v_viewer_user_id is not null then
+        perform set_config(
+            'request.jwt.claims',
+            json_build_object('sub', v_viewer_user_id::text, 'role', 'authenticated')::text,
+            true
+        );
+        perform set_config('request.jwt.claim.sub', v_viewer_user_id::text, true);
+
+        select * into v_profile_record
+        from public.nexo_get_member_profile(v_target_user_id);
+
+        if v_profile_record.user_id is null
+           or v_profile_record.can_view_profile_details
+           or v_profile_record.can_view_friend_list
+           or v_profile_record.date_of_birth is not null
+           or v_profile_record.friends_count is not null
+           or v_profile_record.followers_count is not null
+           or v_profile_record.following_count is not null then
+            raise exception 'Missing privacy companion did not fail closed for a non-friend viewer';
+        end if;
     end if;
 
     -- Profile-lock visibility helper is internal; caller-supplied viewer IDs must not be a client RPC.
