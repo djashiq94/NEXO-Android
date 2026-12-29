@@ -190,6 +190,13 @@ object ProfileRepository {
     suspend fun loadPrivateInfo(): NexoPrivateInfo {
         val userId = requireUserId()
 
+        return loadPrivateInfoOrNull(userId)
+            ?: emptyNexoPrivateInfo(userId)
+    }
+
+    private suspend fun loadPrivateInfoOrNull(
+        userId: String
+    ): NexoPrivateInfo? {
         return NexoSupabase.client
             .from("member_private")
             .select {
@@ -197,7 +204,8 @@ object ProfileRepository {
                     eq("user_id", userId)
                 }
             }
-            .decodeSingle<NexoPrivateInfo>()
+            .decodeList<NexoPrivateInfo>()
+            .singleOrNull()
     }
 
     // =====================================================
@@ -250,7 +258,10 @@ object ProfileRepository {
                 }
             }
 
-        return loadPrivateInfo()
+        return loadPrivateInfoOrNull(userId)
+            ?: throw IllegalStateException(
+                "Your private profile details are not initialized yet. Please retry after your account profile is refreshed."
+            )
     }
 
     suspend fun savePrivacySettings(
