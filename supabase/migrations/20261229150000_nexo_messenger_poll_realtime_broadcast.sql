@@ -29,7 +29,7 @@ BEGIN
     PERFORM realtime.send(
       jsonb_build_object('message_id', v_message_id, 'kind', 'poll_changed'),
       'messenger_poll_changed',
-      'conversation:' || v_conversation_id::text,
+      'conversation-poll:' || v_conversation_id::text,
       true
     );
   END IF;
@@ -42,6 +42,31 @@ END;
 $function$;
 
 REVOKE ALL ON FUNCTION private.nexo_broadcast_messenger_poll_change() FROM PUBLIC, anon, authenticated;
+
+-- A separate private topic avoids colliding with the existing typing channel.
+CREATE POLICY nexo_rt_select_conversation_poll
+ON realtime.messages
+FOR SELECT
+TO authenticated
+USING (
+  extension = 'broadcast'
+  AND event = 'messenger_poll_changed'
+  AND private.nexo_mfa_access_allowed()
+  AND (SELECT realtime.topic()) ~ '^conversation-poll:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+CREATE TRIGGER nexo_messenger_poll_state_broadcast
+AFTER UPDATE OF closed_at ON public.message_polls
+FOR EACH ROW
+EXECUTE FUNCTION private.nexo_broadcast_messenger_poll_change();
+
+CREATE TRIGGER nexo_messenger_poll_vote_broadcast
+AFTER INSERT OR UPDATE OR DELETE ON public.message_poll_votes
+FOR EACH ROW
+EXECUTE FUNCTION private.nexo_broadcast_messenger_poll_change();
+
+  AND private.nexo_messaging_is_active_conversation_member(
+    split_part((SELECT realtime.topic()), ':', 2)::uuid
+  )
+);
 
 CREATE TRIGGER nexo_messenger_poll_state_broadcast
 AFTER UPDATE OF closed_at ON public.message_polls
