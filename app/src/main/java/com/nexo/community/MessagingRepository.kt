@@ -12,6 +12,8 @@ import io.github.jan.supabase.storage.storage
 import io.github.jan.supabase.storage.createOrContinueUpload
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -1385,7 +1387,7 @@ object MessagingRepository {
         signedUrl: String,
         fileName: String,
         expectedSize: Long
-    ): File = withContext(kotlinx.coroutines.Dispatchers.IO) {
+    ): File = withContext(Dispatchers.IO) {
         val safeName = fileName.substringAfterLast('/').substringAfterLast('\\')
             .replace(Regex("[^A-Za-z0-9._-]"), "_")
             .take(100)
@@ -1458,12 +1460,16 @@ object MessagingRepository {
                 val signed = getAttachmentSignedUrl(attachment)
                 val url = signed.data?.takeIf { signed.success && it.isNotBlank() }
                     ?: return NexoMessagingResult(false, error = signed.error ?: "Attachment could not be opened for forwarding.")
-                val temp = downloadAttachmentToTempFile(url, attachment.fileName, attachment.fileSizeBytes)
+                val temp = downloadAttachmentToTempFile(
+                    url,
+                    attachment.fileName ?: "attachment",
+                    attachment.fileSizeBytes ?: 0L
+                )
                 try {
                     val sent = uploadAndSendAttachment(
                         conversationId = destinationConversationId,
-                        originalFileName = attachment.fileName,
-                        mimeType = attachment.mimeType,
+                        originalFileName = attachment.fileName ?: "attachment",
+                        mimeType = attachment.mimeType ?: return NexoMessagingResult(false, error = "Attachment type is unavailable."),
                         file = temp
                     )
                     if (!sent.success) {
