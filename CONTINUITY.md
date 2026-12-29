@@ -634,3 +634,11 @@ A repository implementation, deployment record, or source inspection alone does 
 - Execution stopped at the legacy-feed invariant, so the later post-interaction mutation assertions were not reached. Separate read-only catalog inspection already showed that live `nexo_posts_add_comment` and `nexo_posts_toggle_reaction` still lack the shared helper and active-viewer checks.
 - This test contains catalog reads only; no production DDL, DML, ACL, data, Storage or migration-ledger change was performed. The failure is **VERIFIED BY TEST** evidence of the P0 legacy RPC defect, not a pass.
 - The source-only correction and loopback integration fixture remain unapplied/unexecuted. Do not apply either candidate to production before the isolated PostgreSQL suite passes and migration provenance/compatibility is reconciled.
+
+
+### P1 cursor query, index and feed-state review
+- Rechecked the live cursor RPC's fixed `ranking_as_of` snapshot, stable favorite/feedback/relevance tuple and timestamp/post-ID tie breakers, chronological keyset cursor, `p_limit + 1` has-more logic, shared visibility, reciprocal blocks, hidden-post and snooze filters.
+- Read-only index inventory confirmed the active-feed cursor index on `posts(created_at DESC,id DESC)`, reaction post index, active comment/root/reply cursor indexes, viewer-leading feed preference primary keys, both friendship directions, and reverse `user_blocks(blocked_id)` index.
+- Android Home's source uses request tokens to discard stale refresh/scope responses, de-duplicates appended pages, prevents concurrent load-more requests, restores scroll by loading cursor pages, and exposes manual Refresh plus inline error feedback. No automatic connectivity-reconnect observer was found in this screen.
+- Read-only live row counts: 1 post, 2 reactions, 3 comments, 0 post attachments, 0 favorites, 0 hidden/feedback preferences, 0 snoozes. The dataset is too small for a meaningful ranking/query-plan benchmark; no performance claim is made.
+- Source/catalog review only. No Android JVM, device, reconnect, media or two-account runtime test ran.
