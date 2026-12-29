@@ -2305,20 +2305,21 @@ fun ChatScreen(
     }
 
     shareCurrentLocation = {
-        if (isSharingLocation || isBroadcastChannel) return@shareCurrentLocation
-        if (
-            context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
-            context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED
-        ) {
-            locationPermissionLauncher.launch(
-                arrayOf(
-                    Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION
+        if (!isSharingLocation && !isBroadcastChannel) {
+            val hasLocationPermission =
+                context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                    context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (!hasLocationPermission) {
+                locationPermissionLauncher.launch(
+                    arrayOf(
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                    )
                 )
-            )
-            return@shareCurrentLocation
+            } else {
+                showLocationTtlDialog = true
+            }
         }
-        showLocationTtlDialog = true
     }
 
     fun shareLocationWithTtl(ttlSeconds: Int) {
