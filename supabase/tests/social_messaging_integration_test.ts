@@ -400,7 +400,7 @@ Deno.test({
 
       const restoredPrivacy = await a.client
         .from("profile_privacy")
-        .update(profilePrivacySnapshot)
+        .update(profilePrivacySnapshot!)
         .eq("user_id", a.userId)
         .select("user_id")
         .single();
@@ -645,7 +645,7 @@ Deno.test({
           friendProfilePreview[0].education === null,
         "The owner preview did not apply friend access to the locked profile.",
       );
-      const friendMemberProfile = await rpc<Array<{
+      const friendMemberProfileV2 = await rpc<Array<{
         workplace: string | null;
         education: string | null;
       }>>(
@@ -654,9 +654,9 @@ Deno.test({
         { p_member_user_id: a.userId },
       );
       assert(
-        friendMemberProfile.length === 1 &&
-          friendMemberProfile[0].workplace === runTag + " Workplace" &&
-          friendMemberProfile[0].education === null,
+        friendMemberProfileV2.length === 1 &&
+          friendMemberProfileV2[0].workplace === runTag + " Workplace" &&
+          friendMemberProfileV2[0].education === null,
         "The other-member profile RPC did not enforce field-level workplace and education audiences.",
       );
 
@@ -691,13 +691,15 @@ Deno.test({
       // Friends retain access to a locked profile, its timeline and pinned post.
       const privacyBeforeFriendLock = await a.client
         .from("profile_privacy")
-        .select("profile_visibility,profile_locked")
+        .select("profile_visibility,profile_locked,workplace_visibility,education_visibility")
         .eq("user_id", a.userId)
         .single();
       assert(!privacyBeforeFriendLock.error && privacyBeforeFriendLock.data, "Could not snapshot profile privacy before friend acceptance.");
       profilePrivacySnapshot = {
         profile_visibility: privacyBeforeFriendLock.data.profile_visibility,
         profile_locked: privacyBeforeFriendLock.data.profile_locked,
+        workplace_visibility: privacyBeforeFriendLock.data.workplace_visibility,
+        education_visibility: privacyBeforeFriendLock.data.education_visibility,
       };
       const friendLockEnabled = await a.client
         .from("profile_privacy")
