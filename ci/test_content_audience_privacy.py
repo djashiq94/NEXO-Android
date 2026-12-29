@@ -24,7 +24,7 @@ class ContentAudiencePrivacyTests(unittest.TestCase):
     def test_post_and_story_visibility_share_server_predicates(self):
         self.assertIn("p.visibility = 'custom'", MIGRATION)
         self.assertIn("s.visibility = 'custom'", MIGRATION)
-        self.assertIn("public.nexo_posts_can_view_post(p.id)", MIGRATION)
+        self.assertIn("public.nexo_posts_can_view_post(p.shared_post_id)", MIGRATION)
         self.assertIn("public.nexo_stories_can_view", MIGRATION)
         self.assertIn("not exists (", MIGRATION)
         self.assertIn("public.user_blocks", MIGRATION)
