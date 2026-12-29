@@ -139,31 +139,36 @@ BEGIN
  UPDATE public.profiles SET account_status='active' WHERE id=a;
 
  -- Post reactions and comment creation must share the same visibility boundary.
- SELECT public.nexo_posts_add_comment('00000000-0000-0000-0000-000000001001',
+ SELECT public.nexo_posts_add_comment('00000000-0000-0000-0000-000000001002',
    'legacy feed fixture interaction check') INTO v_comment_id;
  IF v_comment_id IS NULL THEN RAISE EXCEPTION 'visible post comment was not created'; END IF;
  SELECT reacted,reaction_count INTO v_reacted,v_reaction_count
-   FROM public.nexo_posts_toggle_reaction('00000000-0000-0000-0000-000000001001','like');
- IF v_reacted IS DISTINCT FROM false OR v_reaction_count<>0 THEN
-   RAISE EXCEPTION 'post reaction removal contract changed';
- END IF;
- SELECT reacted,reaction_count INTO v_reacted,v_reaction_count
-   FROM public.nexo_posts_toggle_reaction('00000000-0000-0000-0000-000000001001','love');
+   FROM public.nexo_posts_toggle_reaction('00000000-0000-0000-0000-000000001002','like');
  IF v_reacted IS DISTINCT FROM true OR v_reaction_count<>1 THEN
    RAISE EXCEPTION 'post reaction creation contract changed';
+ END IF;
+ SELECT reacted,reaction_count INTO v_reacted,v_reaction_count
+   FROM public.nexo_posts_toggle_reaction('00000000-0000-0000-0000-000000001002','love');
+ IF v_reacted IS DISTINCT FROM true OR v_reaction_count<>1 THEN
+   RAISE EXCEPTION 'post reaction replacement contract changed';
+ END IF;
+ SELECT reacted,reaction_count INTO v_reacted,v_reaction_count
+   FROM public.nexo_posts_toggle_reaction('00000000-0000-0000-0000-000000001002','love');
+ IF v_reacted IS DISTINCT FROM false OR v_reaction_count<>0 THEN
+   RAISE EXCEPTION 'post reaction removal contract changed';
  END IF;
  RAISE NOTICE 'PASS: visible post comment and reaction toggle contracts';
 
  DELETE FROM public.friendships WHERE user_one_id=a AND user_two_id=b;
  UPDATE public.profile_privacy SET profile_locked=true WHERE user_id=b;
  BEGIN
-   PERFORM public.nexo_posts_add_comment('00000000-0000-0000-0000-000000001001','must be denied');
+   PERFORM public.nexo_posts_add_comment('00000000-0000-0000-0000-000000001002','must be denied');
    RAISE EXCEPTION 'locked profile post comment unexpectedly succeeded';
  EXCEPTION WHEN insufficient_privilege THEN
    RAISE NOTICE 'PASS: profile lock blocks comment creation';
  END;
  BEGIN
-   PERFORM * FROM public.nexo_posts_toggle_reaction('00000000-0000-0000-0000-000000001001','wow');
+   PERFORM * FROM public.nexo_posts_toggle_reaction('00000000-0000-0000-0000-000000001002','wow');
    RAISE EXCEPTION 'locked profile post reaction unexpectedly succeeded';
  EXCEPTION WHEN insufficient_privilege THEN
    RAISE NOTICE 'PASS: profile lock blocks post reaction';
@@ -173,13 +178,13 @@ BEGIN
 
  INSERT INTO public.user_blocks VALUES(a,b);
  BEGIN
-   PERFORM public.nexo_posts_add_comment('00000000-0000-0000-0000-000000001001','must be denied');
+   PERFORM public.nexo_posts_add_comment('00000000-0000-0000-0000-000000001002','must be denied');
    RAISE EXCEPTION 'blocked post comment unexpectedly succeeded';
  EXCEPTION WHEN insufficient_privilege THEN
    RAISE NOTICE 'PASS: mutual block blocks comment creation';
  END;
  BEGIN
-   PERFORM * FROM public.nexo_posts_toggle_reaction('00000000-0000-0000-0000-000000001001','wow');
+   PERFORM * FROM public.nexo_posts_toggle_reaction('00000000-0000-0000-0000-000000001002','wow');
    RAISE EXCEPTION 'blocked post reaction unexpectedly succeeded';
  EXCEPTION WHEN insufficient_privilege THEN
    RAISE NOTICE 'PASS: mutual block blocks post reaction';
@@ -203,13 +208,13 @@ BEGIN
 
  UPDATE public.profiles SET account_status='suspended' WHERE id=a;
  BEGIN
-   PERFORM public.nexo_posts_add_comment('00000000-0000-0000-0000-000000001001','must be denied');
+   PERFORM public.nexo_posts_add_comment('00000000-0000-0000-0000-000000001002','must be denied');
    RAISE EXCEPTION 'inactive viewer unexpectedly created a comment';
  EXCEPTION WHEN insufficient_privilege THEN
    RAISE NOTICE 'PASS: inactive viewer denied comment creation';
  END;
  BEGIN
-   PERFORM * FROM public.nexo_posts_toggle_reaction('00000000-0000-0000-0000-000000001001','wow');
+   PERFORM * FROM public.nexo_posts_toggle_reaction('00000000-0000-0000-0000-000000001002','wow');
    RAISE EXCEPTION 'inactive viewer unexpectedly reacted to a post';
  EXCEPTION WHEN insufficient_privilege THEN
    RAISE NOTICE 'PASS: inactive viewer denied post reaction';
