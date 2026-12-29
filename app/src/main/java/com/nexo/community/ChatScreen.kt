@@ -2444,8 +2444,10 @@ fun ChatScreen(
 
             val realtimeClient = NexoSupabase.client
             val updatesChannel = realtimeClient.channel(
-                "nexo:chat-updates:$conversationId"
-            )
+                "conversation:$conversationId"
+            ) {
+                isPrivate = true
+            }
             val wasPreviouslySubscribed = everSubscribed.get()
             val disconnectedSignal = CompletableDeferred<Unit>()
             val messageChanges = updatesChannel.postgresChangeFlow<PostgresAction>(
@@ -2464,27 +2466,6 @@ fun ChatScreen(
             ) {
                 table = "message_reactions"
             }
-            val pollChanges = updatesChannel.postgresChangeFlow<PostgresAction>(
-                schema = "public"
-            ) {
-                table = "message_polls"
-            }
-            val pollOptionChanges = updatesChannel.postgresChangeFlow<PostgresAction>(
-                schema = "public"
-            ) {
-                table = "message_poll_options"
-            }
-            val pollVoteChanges = updatesChannel.postgresChangeFlow<PostgresAction>(
-                schema = "public"
-            ) {
-                table = "message_poll_votes"
-            }
-            val locationChanges = updatesChannel.postgresChangeFlow<PostgresAction>(
-                schema = "public"
-            ) {
-                table = "message_locations"
-            }
-
             // Subscribe to new/edited/deleted messages for this conversation.
             // Receipt changes refresh only receipt state, never the message list.
             // Reaction changes refresh only reaction metadata.
@@ -2525,20 +2506,14 @@ fun ChatScreen(
             // Poll and location rows are message-scoped state. Re-fetching the
             // conversation keeps their UI consistent without exposing private
             // poll/location rows through a second client-side subscription path.
-            val pollCollector = launch {
-                pollChanges.collect { messageRefreshRequests.trySend(Unit) }
-            }
-            val pollOptionCollector = launch {
-                pollOptionChanges.collect { messageRefreshRequests.trySend(Unit) }
-            }
-            val pollVoteCollector = launch {
-                pollVoteChanges.collect {
+            // Poll votes and closure use a private conversation broadcast.
+            // Raw vote rows are deliberately not exposed through Postgres Changes.
+            val pollBroadcastChanges = updatesChannel.broadcastFlow("messenger_poll_changed")
+            val pollBroadcastCollector = launch {
+                pollBroadcastChanges.collect {
                     pollRefreshNonce += 1
                     messageRefreshRequests.trySend(Unit)
                 }
-            }
-            val locationCollector = launch {
-                locationChanges.collect { messageRefreshRequests.trySend(Unit) }
             }
             var reconnectState = NexoRealtimeReconnectState()
             val channelStatusCollector = launch {
@@ -2624,6 +2599,7 @@ fun ChatScreen(
                 messageCollector.cancel()
                 receiptCollector.cancel()
                 reactionCollector.cancel()
+                pollBroadcastCollector.cancel()
                 messageRefreshRequests.close()
                 receiptRefreshRequests.close()
                 messageRefreshWorker.cancel()
