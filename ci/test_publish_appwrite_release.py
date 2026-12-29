@@ -103,18 +103,28 @@ class AppwriteReleasePublisherTests(unittest.TestCase):
         with self.assertRaises(publisher.AppwriteError):
             publisher.row_manifest({"manifest_json": "{broken"})
 
-    def test_cleanup_only_selects_old_release_apks(self):
+    def test_cleanup_retains_latest_two_distinct_releases(self):
         files = [
-            {"$id": "old-one", "name": "nexo-release-100-run-arm64.apk"},
-            {"$id": "current", "name": "nexo-release-101-run-arm64.apk"},
+            {"$id": "release-105-arm64", "name": "nexo-release-105-run-arm64.apk"},
+            {"$id": "release-104-arm64", "name": "nexo-release-104-run-arm64.apk"},
+            {"$id": "release-103-arm64", "name": "nexo-release-103-run-arm64.apk"},
+            {"$id": "release-103-x86", "name": "nexo-release-103-run-x86.apk"},
             {"$id": "backup", "name": "database-backup-2026-12-20.sql.gz"},
             {"$id": "unrelated", "name": "profile-photo.jpg"},
-            {"name": "nexo-release-invalid.apk"},
+            {"$id": "unknown", "name": "nexo-release-invalid.apk"},
         ]
         self.assertEqual(
-            publisher.old_release_file_ids(files, {"current"}),
-            ["old-one"],
+            publisher.old_release_file_ids(files, {"release-105-arm64"}),
+            ["release-103-arm64", "release-103-x86"],
         )
+        self.assertEqual(
+            publisher.old_release_file_ids(files, {"release-105-arm64"}, keep_releases=3),
+            [],
+        )
+
+    def test_cleanup_fails_closed_for_invalid_retention_count(self):
+        with self.assertRaises(ValueError):
+            publisher.old_release_file_ids([], set(), keep_releases=0)
 
     def test_multipart_permissions_are_added_only_to_first_chunk(self):
         first = publisher._multipart(
@@ -202,7 +212,7 @@ class AppwriteReleasePublisherTests(unittest.TestCase):
                 FakeClient.last_instance = self
 
             def delete_file(self, file_id):
-                if file_id == "old-release-file":
+                if file_id in {"old-release-file", "previous-release-file"}:
                     self.deleted_old.append(file_id)
 
             def upsert_release_row(self, data):
@@ -224,7 +234,8 @@ class AppwriteReleasePublisherTests(unittest.TestCase):
                         }
                         for item in self.uploaded
                     ],
-                    {"$id": "old-release-file", "name": "nexo-release-older.apk"},
+                    {"$id": "previous-release-file", "name": "nexo-release-2026121901-run-arm64.apk"},
+                    {"$id": "old-release-file", "name": "nexo-release-2026121801-run-arm64.apk"},
                 ]
 
         def fake_upload(client, path, *, file_id, filename):
