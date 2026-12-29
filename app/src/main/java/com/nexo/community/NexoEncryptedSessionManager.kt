@@ -114,42 +114,46 @@ internal class NexoEncryptedSessionManager(
     override suspend fun loadSession(): UserSession? = withContext(Dispatchers.IO) {
         nexoSessionPersistenceMutex.withLock {
             if (preferences.getBoolean(revokedKey, false)) return@withLock null
+
             val encrypted = preferences.getString(storageKey, null)
-        if (encrypted != null) {
-            runCatching {
-                json.decodeFromString<UserSession>(NexoKeystoreCrypto.decrypt(keyAlias, encrypted))
-            }.getOrElse {
-                preferences.edit().remove(storageKey).apply()
-                null
-            }
-        } else if (accountSlotId == NexoSupabase.DEFAULT_ACCOUNT_SLOT) {
-            // Migrate the existing default SDK session exactly once; never copy it to another account slot.
-            val legacyManager = SettingsSessionManager(key = legacySessionKey)
-            val legacySession = try {
-                legacyManager.loadSession()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                null
-            }
-            if (legacySession != null) {
-                val serialized = json.encodeToString(legacySession)
-                preferences.edit().putString(
-                    storageKey,
-                    NexoKeystoreCrypto.encrypt(keyAlias, serialized)
-                ).apply()
-                // If cleanup fails, the encrypted copy is still usable and takes precedence next launch.
-                try {
-                    legacyManager.deleteSession()
+            if (encrypted != null) {
+                runCatching {
+                    json.decodeFromString<UserSession>(
+                        NexoKeystoreCrypto.decrypt(keyAlias, encrypted)
+                    )
+                }.getOrElse {
+                    preferences.edit().remove(storageKey).apply()
+                    null
+                }
+            } else if (accountSlotId == NexoSupabase.DEFAULT_ACCOUNT_SLOT) {
+                // Migrate the existing default SDK session exactly once; never copy it to another account slot.
+                val legacyManager = SettingsSessionManager(key = legacySessionKey)
+                val legacySession = try {
+                    legacyManager.loadSession()
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
-                    // Retain the encrypted copy; retry cleanup on a later migration check.
+                    null
                 }
+                if (legacySession != null) {
+                    val serialized = json.encodeToString(legacySession)
+                    preferences.edit().putString(
+                        storageKey,
+                        NexoKeystoreCrypto.encrypt(keyAlias, serialized)
+                    ).apply()
+                    // If cleanup fails, the encrypted copy is still usable and takes precedence next launch.
+                    try {
+                        legacyManager.deleteSession()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        // Retain the encrypted copy; retry cleanup on a later migration check.
+                    }
+                }
+                legacySession
+            } else {
+                null
             }
-            legacySession
-        } else {
-            null
         }
     }
 
