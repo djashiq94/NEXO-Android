@@ -82,6 +82,9 @@ jobs:
       - name: Validate profile preview migration contract
         run: python3 ci/test_profile_preview_migration.py
 
+      - name: Validate work and education privacy migration contract
+        run: python3 ci/test_profile_work_education_migration.py
+
       - name: Validate NEXO APK publisher contract
         run: python3 ci/test_nexo_app_update_publisher.py
 
