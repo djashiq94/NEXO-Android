@@ -74,6 +74,10 @@ internal object NexoKeystoreCrypto {
     }
 }
 
+// All session-manager instances must serialize persistence operations. A manager
+// is created per account slot and call site, so an instance-level Mutex is unsafe.
+private val nexoSessionPersistenceMutex = Mutex()
+
 /**
  * Stores each Supabase refresh/access-token session encrypted with a unique
  * Android Keystore key. The first primary session transparently migrates the
@@ -90,9 +94,7 @@ internal class NexoEncryptedSessionManager(
     private val storageKey = "session_$accountSlotId"
     private val keyAlias = "com.nexo.community.auth.${accountSlotId.replace("-", "")}"
     private val legacySessionKey = "nexo-legacy-supabase-session"
-    private val nexoSessionPersistenceMutex = Mutex()
-
-private val json = Json {
+    private val json = Json {
         encodeDefaults = true
         ignoreUnknownKeys = true
     }
@@ -107,7 +109,7 @@ private val json = Json {
 
     override suspend fun loadSession(): UserSession? = withContext(Dispatchers.IO) {
         nexoSessionPersistenceMutex.withLock {
-        val encrypted = preferences.getString(storageKey, null)
+            val encrypted = preferences.getString(storageKey, null)
         if (encrypted != null) {
             runCatching {
                 json.decodeFromString<UserSession>(NexoKeystoreCrypto.decrypt(keyAlias, encrypted))
@@ -143,7 +145,6 @@ private val json = Json {
             legacySession
         } else {
             null
-        }
         }
     }
 
