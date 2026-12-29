@@ -7,6 +7,8 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.storage.storage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.time.Duration.Companion.minutes
@@ -181,6 +183,31 @@ object ProfileRepository {
             ?: throw IllegalStateException(
                 "This member's profile is unavailable."
             )
+    }
+
+    suspend fun loadMyProfilePreview(
+        viewerUserId: String? = null
+    ): NexoOtherMemberProfile {
+        val ownerUserId = requireUserId()
+
+        require(viewerUserId != ownerUserId) {
+            "Choose another member or the public audience for preview."
+        }
+
+        val profiles = NexoSupabase.client.postgrest
+            .rpc(
+                function = "nexo_get_my_profile_preview",
+                parameters = buildJsonObject {
+                    put(
+                        "p_viewer_user_id",
+                        viewerUserId?.let(::JsonPrimitive) ?: JsonNull
+                    )
+                }
+            )
+            .decodeList<NexoOtherMemberProfile>()
+
+        return profiles.singleOrNull()
+            ?: throw IllegalStateException("Your profile preview is unavailable.")
     }
 
     // =====================================================
