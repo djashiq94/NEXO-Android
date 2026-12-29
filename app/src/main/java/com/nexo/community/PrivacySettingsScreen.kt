@@ -407,6 +407,36 @@ fun PrivacySettingsScreen(
             )
 
             NexoPrivacyChoice(
+                title = "Workplace visibility",
+                description = "Controls who can see your workplace on your profile.",
+                selectedValue = current.workplaceVisibility ?: "only_me",
+                options = listOf(
+                    "public" to "Public",
+                    "friends" to "Friends",
+                    "only_me" to "Only me"
+                ),
+                onSelect = {
+                    privacy = current.copy(workplaceVisibility = it)
+                    successMessage = null
+                }
+            )
+
+            NexoPrivacyChoice(
+                title = "Education visibility",
+                description = "Controls who can see your education on your profile.",
+                selectedValue = current.educationVisibility ?: "only_me",
+                options = listOf(
+                    "public" to "Public",
+                    "friends" to "Friends",
+                    "only_me" to "Only me"
+                ),
+                onSelect = {
+                    privacy = current.copy(educationVisibility = it)
+                    successMessage = null
+                }
+            )
+
+            NexoPrivacyChoice(
                 title = "Friend-list visibility",
                 description = "Controls who can see your friends.",
                 selectedValue = current.friendListVisibility,
@@ -583,6 +613,8 @@ fun PrivacySettingsScreen(
                             result.bio?.takeIf { it.isNotBlank() }?.let { Text(it) }
                             result.city?.takeIf { it.isNotBlank() }?.let { Text("Current city: $it") }
                             result.hometown?.takeIf { it.isNotBlank() }?.let { Text("Hometown: $it") }
+                            result.workplace?.takeIf { it.isNotBlank() }?.let { Text("Workplace: $it") }
+                            result.education?.takeIf { it.isNotBlank() }?.let { Text("Education: $it") }
                         } else {
                             Text(
                                 "Profile details are hidden from this audience.",
@@ -863,7 +895,9 @@ fun PrivacySettingsScreen(
                                     allowUsernameDiscovery = settings.allowUsernameDiscovery,
                                     profileLocked = settings.profileLocked,
                                     defaultPostVisibility = settings.defaultPostVisibility,
-                                    defaultStoryVisibility = settings.defaultStoryVisibility
+                                    defaultStoryVisibility = settings.defaultStoryVisibility,
+                                    workplaceVisibility = settings.workplaceVisibility ?: "only_me",
+                                    educationVisibility = settings.educationVisibility ?: "only_me"
                                 )
                             )
 
