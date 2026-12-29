@@ -532,7 +532,7 @@ internal fun NexoStoryOverlayEditor(
 fun NexoStoryCreateDialog(
     onDismiss: () -> Unit,
     onSubmit: suspend (Uri?, String, String, NexoStoryPhotoEdits?, NexoStoryVideoEdits?) -> Unit,
-    friends: List<NexoFriendListMember> = emptyList(),
+    friends: List<NexoCustomFriendAudienceMember> = emptyList(),
     defaultVisibility: String = "friends",
     onSubmitCustom: (suspend (Uri?, String, Set<String>, NexoStoryPhotoEdits?, NexoStoryVideoEdits?) -> Unit)? = null
 ) {
