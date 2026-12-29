@@ -92,7 +92,6 @@ These are not permitted to be presented as fully persistent features until a rev
 - Feelings/activities
 - Story Highlights
 - Group polls
-- Location sharing in chat
 - Licensed Reel audio/catalogue
 - Rich saved Reel drafts
 - Persistent server-generated Reel/custom thumbnails
@@ -143,6 +142,17 @@ The known legacy `nexo_posts_get_feed(integer,integer)` compatibility RPC remain
 ## Contract verification executed in this audit
 
 A representative sweep of Android PostgREST usage found 26 explicit RPC calls, including groups, Stories, channels, profile albums/featured/pins, feed/reels, notifications, presence, restrictions and push-device management. **All 26 names were found in the live public function catalog.** `nexo_notifications_publish_system` has two live overloads and therefore remains a call-signature review item, but the function name itself exists.
+
+### Messenger location sharing — follow-up verification (29 Dec 2026)
+
+The previous red classification for chat location sharing is superseded by implementation and live verification:
+- Android has runtime location permission handling, current-location acquisition, the sendLocation RPC call, and a location-message renderer.
+- The message_locations table is in the production supabase_realtime publication.
+- The production migration ledger contains nexo_realtime_message_locations (live version verified independently of the repository filename prefix).
+- RLS is enabled. The authenticated SELECT policy only exposes non-expired rows for messages the active conversation member may view, and requires the message not be deleted.
+- Android subscribes to message_locations changes and refreshes the conversation.
+
+This is source/database verification, not physical-device acceptance. Test on two devices before claiming full end-to-end runtime acceptance.
 
 A direct Android table-query sweep found 17 table names:
 `conversation_members`, `call_sessions`, `profiles`, `post_attachments`, `push_notification_queue`, `notification_preferences`, `nexo_app_releases`, `stories`, `messages`, `message_attachments`, `conversations`, `member_private`, `marketplace_listing_images`, `nexo_diagnostic_audit`, `call_participants`, `user_notes`, and `profile_privacy`. **All 17 exist in the live public schema.**
