@@ -102,3 +102,44 @@ internal fun NexoLocationMessageCard(
         }
     }
 }
+
+
+@Composable
+internal fun NexoLocationMessageContainer(
+    messageId: String,
+    isMine: Boolean,
+    onStatus: (String) -> Unit = {}
+) {
+    var location by androidx.compose.runtime.remember(messageId) {
+        androidx.compose.runtime.mutableStateOf<NexoMessageLocationRow?>(null)
+    }
+    var loading by androidx.compose.runtime.remember(messageId) { androidx.compose.runtime.mutableStateOf(true) }
+    var failed by androidx.compose.runtime.remember(messageId) { androidx.compose.runtime.mutableStateOf(false) }
+
+    androidx.compose.runtime.LaunchedEffect(messageId) {
+        loading = true
+        failed = false
+        val result = MessagingRepository.loadMessageLocation(messageId)
+        location = result.data
+        failed = !result.success
+        if (failed) onStatus(result.error ?: "Location could not be loaded.")
+        loading = false
+    }
+
+    when {
+        loading -> androidx.compose.material3.LinearProgressIndicator(
+            modifier = Modifier.fillMaxWidth()
+        )
+        location != null -> NexoLocationMessageCard(location!!, isMine)
+        failed -> Text(
+            "Shared location is unavailable.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        else -> Text(
+            "This location has expired.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
