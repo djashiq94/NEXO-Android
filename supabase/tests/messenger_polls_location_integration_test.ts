@@ -62,12 +62,28 @@ Deno.test({
       pollId = await rpc<string>(a.client, "nexo_messaging_create_poll", {
         p_conversation_id: groupId, p_question: "Authorization test?", p_options: ["Yes", "No"], p_allows_multiple: false,
       });
+
+      // Make B a true non-member before the negative read/vote checks.
+      await rpc<boolean>(a.client, "nexo_groups_remove_member", { p_conversation_id: groupId, p_member_id: b.userId });
       await expectRpcError(
         b.client,
         "nexo_messaging_get_poll",
         { p_message_id: pollId },
         "Non-member poll read"
       );
+      await expectRpcError(
+        b.client,
+        "nexo_messaging_vote_poll",
+        { p_message_id: pollId, p_option_id: crypto.randomUUID() },
+        "Non-member poll vote"
+      );
+
+      // Restore membership for the positive authorization and remaining expiry/block tests.
+      await rpc<string>(a.client, "nexo_groups_invite", { p_conversation_id: groupId, p_invited_user_id: b.userId });
+      const reinvite = await rpc<Array<{ invitation_id: string }>>(b.client, "nexo_groups_get_my_invitations");
+      const reinvitation = reinvite[0];
+      assert(reinvitation, "Group re-invitation was not delivered to test account B.");
+      await rpc<boolean>(b.client, "nexo_groups_accept_invitation", { p_invitation_id: reinvitation.invitation_id });
 
       const visible = await rpc<Array<{ option_id: string }>>(b.client, "nexo_messaging_get_poll", { p_message_id: pollId });
       assert(visible.length === 2, "Active group member could not read the poll.");
