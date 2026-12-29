@@ -26,7 +26,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.jan.supabase.postgrest.query.filter.FilterOperator
+import io.github.jan.supabase.realtime.PostgresAction
+import io.github.jan.supabase.realtime.channel
+import io.github.jan.supabase.realtime.postgresChangeFlow
+import io.github.jan.supabase.realtime.realtime
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Instant
 
 @Composable
@@ -43,7 +52,6 @@ internal fun NexoPollMessageCard(
     var error by remember(messageId) { mutableStateOf<String?>(null) }
     var voting by remember(messageId) { mutableStateOf(false) }
     var selectedOptions by remember(messageId) { mutableStateOf<Set<String>>(emptySet()) }
-    var canClose by remember(messageId) { mutableStateOf(false) }
 
     suspend fun refresh() {
         loading = true
@@ -58,7 +66,7 @@ internal fun NexoPollMessageCard(
     }
 
     LaunchedEffect(messageId, refreshKey) { refresh() }
-
+\n    LaunchedEffect(messageId) {\n        val channel = NexoSupabase.client.channel("nexo:poll:$messageId")\n        val changes = channel.postgresChangeFlow<PostgresAction>(schema = "public") {\n            table = "message_poll_votes"\n            filter("poll_message_id", FilterOperator.EQ, messageId)\n        }\n        val collector = launch { changes.collect { refresh() } }\n        try {\n            channel.subscribe(blockUntilSubscribed = true)\n            awaitCancellation()\n        } catch (cancelled: CancellationException) {\n            throw cancelled\n        } catch (_: Exception) {\n            onStatus("Live poll updates are reconnecting.")\n        } finally {\n            collector.cancel()\n            withContext(NonCancellable) {\n                runCatching { NexoSupabase.client.realtime.removeChannel(channel) }\n            }\n        }\n    }\n
     fun closePoll() {
         if (voting) return
         voting = true
