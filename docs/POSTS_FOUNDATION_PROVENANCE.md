@@ -3,7 +3,7 @@
 **Reviewed:** 26 December 2026  
 **Branch:** `main`  
 **Milestone:** Isolated Database Validation and Migration Readiness (**OPEN**)  
-**Decision:** `20261201120000_posts_foundation.sql` is tracked source, not an authoritative deployed migration.
+**Decision:** The 26 December 2026 statement below that the foundation was absent from the destination ledger is superseded by the 29 December read-only reconciliation. The live ledger contains `20261201120000 / posts_foundation`; see [News Feed migration provenance reconciliation](NEWS_FEED_MIGRATION_PROVENANCE_RECONCILIATION_20261229.md). This confirms the version/name ledger mapping, not byte-for-byte source equivalence or a clean-room replay.
 
 ## Repository provenance established
 
@@ -103,3 +103,10 @@ migration dependency matrix without fabricating a baseline.
 ## Base social schema and platform prerequisite provenance (26 December 2026)
 
 The follow-on [Pre-history base schema and Supabase platform provenance matrix](BASE_SCHEMA_PROVENANCE_MATRIX.md) records the minimum source-confirmed fields referenced by the first migrations and distinguishes those references from authoritative DDL. It also expands the runtime prerequisites to Auth, Storage, PostgREST, Realtime and scheduled worker services. No base DDL artifact was recovered; do not implement a full-history bootstrap or claim production equivalence from synthetic fixtures.
+
+
+## Superseding destination-ledger check (29 December 2026)
+
+The current destination ledger contains `20261201120000 / posts_foundation`. The internal ledger row contains 28 stored statements with 8,618 total statement characters. The current `docs/MIGRATION_PROVENANCE_MATRIX_20261229.csv` marks this version/name as `LIVE_MAPPED`. The previous “absent from ledger” conclusion was correct for the 26 December checkpoint but is no longer current.
+
+The Dec 3–5 feed migrations remain individually absent from the destination ledger and are marked `PRE_TRANSFER_UNMAPPED` in the current matrix. Their active News Feed objects have been mapped at the consolidated transfer-object level in the 29 December reconciliation report. That mapping does not authorize replaying those historical migrations or prove their individual deployment events.
