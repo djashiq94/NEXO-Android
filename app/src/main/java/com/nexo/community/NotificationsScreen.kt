@@ -118,25 +118,8 @@ fun NotificationsScreen(
     }
 ) {
     val scope = rememberCoroutineScope()
-    var resolvedUserId by remember(currentUserId) { mutableStateOf(currentUserId) }
-    LaunchedEffect(currentUserId) {
-        if (!currentUserId.isNullOrBlank()) {
-            resolvedUserId = currentUserId
-            return@LaunchedEffect
-        }
-        // MainActivity can enter the authenticated UI before its first
-        // composition has a non-null currentUserId. Keep resolving the
-        // Supabase session long enough for auth/session restore to settle.
-        repeat(80) {
-            val id = MessagingRepository.currentUserId()
-            if (!id.isNullOrBlank()) {
-                resolvedUserId = id
-                return@LaunchedEffect
-            }
-            delay(250)
-        }
-        // Keep the existing screen state untouched if no session is restored yet.
-        // The normal load effect will run as soon as resolvedUserId becomes available.
+    val resolvedUserId = currentUserId
+    LaunchedEffect(Unit) {
     }
     val userId = resolvedUserId
     val listState = rememberLazyListState()
@@ -394,9 +377,8 @@ fun NotificationsScreen(
         }
     }
 
-    LaunchedEffect(userId, selectedCategory, unreadOnly) {
-        // Do not issue the feed RPC while authentication is still restoring.
-        if (userId.isNullOrBlank()) return@LaunchedEffect
+    LaunchedEffect(selectedCategory, unreadOnly) {
+        // NotificationsRepository resolves the authenticated session directly.
         val preservePosition = lastLoadedNotificationFilterKey == notificationFilterKey
         reloadNotifications(preservePosition = preservePosition)
     }
