@@ -333,6 +333,8 @@ Deno.serve(async (request: Request) => {
                   event_id: call.id,
                   event_type: "incoming_call",
                   conversation_id: conversationId,
+                  target_type: "conversation",
+                  target_id: conversationId,
                   call_id: call.id,
                   call_type: callType,
                 },
