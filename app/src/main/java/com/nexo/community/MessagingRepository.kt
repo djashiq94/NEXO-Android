@@ -11,6 +11,8 @@ import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.storage.storage
 import io.github.jan.supabase.storage.createOrContinueUpload
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
@@ -1351,12 +1353,26 @@ object MessagingRepository {
 
             val storagePath = "$userId/$conversationId/${UUID.randomUUID()}_$safeName"
             val messageBucket = NexoSupabase.client.storage.from("nexo-message-media")
-            retryNexoResumableUpload {
-                val upload = messageBucket.resumable.createOrContinueUpload(storagePath, file) {
-                    contentType = ContentType.parse(mimeType)
+            try {
+                retryNexoResumableUpload {
+                    val upload = messageBucket.resumable.createOrContinueUpload(storagePath, file) {
+                        contentType = ContentType.parse(mimeType)
+                    }
+                    upload.startOrResumeUploading()
+                    upload.stateFlow.first { it.isDone }
                 }
-                upload.startOrResumeUploading()
-                upload.stateFlow.first { it.isDone }
+            } catch (cancelled: CancellationException) {
+                // A cancelled resumable upload may already have created an object.
+                // Best-effort cleanup must outlive the cancelled caller coroutine.
+                withContext(NonCancellable) {
+                    runCatching { messageBucket.delete(storagePath) }
+                }
+                throw cancelled
+            } catch (uploadError: Exception) {
+                // Retry exhaustion and permanent upload failures must not leave
+                // an unregistered private object behind.
+                runCatching { messageBucket.delete(storagePath) }
+                throw uploadError
             }
 
             try {
