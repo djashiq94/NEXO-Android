@@ -4020,7 +4020,7 @@ fun ChatScreen(
                                         NexoPollMessageCard(
                                             messageId = message.id,
                                             isMine = isMine,
-                                            canClose = !isGroupConversation || canPinGroupMessages,
+                                            canClose = isMine || (isGroupConversation && canPinGroupMessages),
                                             refreshKey = pollRefreshNonce,
                                             onStatus = { statusMessage = it }
                                         )
