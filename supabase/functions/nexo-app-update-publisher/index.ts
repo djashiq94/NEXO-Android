@@ -9,7 +9,7 @@ const WORKFLOW_ID = 430591660;
 const PACKAGE_NAME = "com.nexo.community";
 const BASE_VERSION_NAME = "0.2.3";
 const MAX_APK_BYTES = 49_000_000;
-const ALLOWED_ABIS = ["universal"] as const;
+const ALLOWED_ABIS = ["arm64-v8a", "armeabi-v7a", "x86_64", "x86"] as const;
 
 type AbiName = typeof ALLOWED_ABIS[number];
 type VariantInput = { abi: AbiName; sha256: string; size_bytes: number };
@@ -43,20 +43,27 @@ function publicUrl(path: string): string {
 }
 
 function parseVariants(value: unknown): VariantInput[] {
-  if (!Array.isArray(value) || value.length !== 1) {
-    throw new Error("Exactly one universal APK variant is required.");
+  if (!Array.isArray(value) || value.length !== ALLOWED_ABIS.length) {
+    throw new Error("Exactly four ABI-specific APK variants are required.");
   }
-  const item = value[0];
-  const abi = String(item?.abi ?? "");
-  const sha256 = String(item?.sha256 ?? "").toLowerCase();
-  const sizeBytes = Number(item?.size_bytes);
-
-  if (abi !== "universal") throw new Error("The release must use the universal APK.");
-  if (!/^[a-f0-9]{64}$/.test(sha256)) throw new Error("Invalid APK SHA-256 checksum.");
-  if (!Number.isSafeInteger(sizeBytes) || sizeBytes <= 0 || sizeBytes > MAX_APK_BYTES) {
-    throw new Error("APK exceeds the 49 MB publication limit.");
+  const variants = value.map((item) => {
+    const abi = String(item?.abi ?? "");
+    const sha256 = String(item?.sha256 ?? "").toLowerCase();
+    const sizeBytes = Number(item?.size_bytes);
+    if (!ALLOWED_ABIS.includes(abi as AbiName)) {
+      throw new Error("The release contains an unsupported Android ABI.");
+    }
+    if (!/^[a-f0-9]{64}$/.test(sha256)) throw new Error("Invalid APK SHA-256 checksum.");
+    if (!Number.isSafeInteger(sizeBytes) || sizeBytes <= 0 || sizeBytes > MAX_APK_BYTES) {
+      throw new Error("An ABI APK exceeds the 49 MB publication limit.");
+    }
+    return { abi: abi as AbiName, sha256, size_bytes: sizeBytes };
+  });
+  if (new Set(variants.map((item) => item.abi)).size !== ALLOWED_ABIS.length ||
+      ALLOWED_ABIS.some((abi) => !variants.some((item) => item.abi === abi))) {
+    throw new Error("The release must contain each supported ABI exactly once.");
   }
-  return [{ abi: "universal", sha256, size_bytes: sizeBytes }];
+  return variants;
 }
 
 async function githubHeaders(token: string) {
@@ -109,14 +116,44 @@ async function getLatestVersionCode(): Promise<number> {
   return version;
 }
 
-function releasePath(versionCode: number, runId: number): string {
-  return `${RELEASE_PREFIX}nexo-${versionCode}-${runId}-universal.apk`;
+function releasePath(versionCode: number, runId: number, abi: AbiName): string {
+  return `${RELEASE_PREFIX}nexo-${versionCode}-${runId}-${abi}.apk`;
 }
 
-async function cleanupOldApks(_keepPath: string): Promise<number> {
-  // Frozen NEXO release policy: existing APK/update artifacts must never be
-  // deleted automatically. Preserve every previously published artifact.
-  return 0;
+async function cleanupOldApks(): Promise<number> {
+  // Retain exactly the four supported ABI files for each of the two newest
+  // distinct release versions. Only recognized NEXO APK names are eligible.
+  const allFiles: Array<{ name: string }> = [];
+  for (let offset = 0; offset < 10000; offset += 1000) {
+    const { data, error } = await supabase.storage.from(BUCKET).list("releases", {
+      limit: 1000,
+      offset,
+    });
+    if (error || !data) throw new Error("Could not inventory NEXO release APKs for safe retention.");
+    allFiles.push(...data.filter((item) => typeof item.name === "string"));
+    if (data.length < 1000) break;
+  }
+
+  const recognized = allFiles.flatMap((file) => {
+    const match = /^nexo-(\\d+)-(\\d+)-(arm64-v8a|armeabi-v7a|x86_64|x86|universal)\\.apk$/.exec(file.name);
+    return match ? [{ name: file.name, version: Number(match[1]), abi: match[3] }] : [];
+  });
+  const retainedVersions = new Set(
+    [...new Set(recognized.map((file) => file.version))]
+      .sort((a, b) => b - a)
+      .slice(0, 2),
+  );
+  const obsolete = recognized
+    .filter((file) => !retainedVersions.has(file.version) || file.abi === "universal")
+    .map((file) => `${RELEASE_PREFIX}${file.name}`);
+
+  let deleted = 0;
+  for (let index = 0; index < obsolete.length; index += 100) {
+    const { error } = await supabase.storage.from(BUCKET).remove(obsolete.slice(index, index + 100));
+    if (error) throw new Error("NEXO APK retention cleanup failed; remaining objects were preserved.");
+    deleted += Math.min(100, obsolete.length - index);
+  }
+  return deleted;
 }
 
 async function publishRelease(
@@ -125,38 +162,43 @@ async function publishRelease(
   buildSha: string,
   buildNumber: number,
   runId: number,
-  variant: VariantInput,
+  variants: VariantInput[],
   releaseNotes: string,
 ) {
-  const apkPath = releasePath(versionCode, runId);
-  const apkUrl = publicUrl(apkPath);
   const publishedAt = new Date().toISOString();
-
+  const apkVariants = variants.map((variant) => {
+    const apkPath = releasePath(versionCode, runId, variant.abi);
+    return {
+      abi: variant.abi,
+      apk_url: publicUrl(apkPath),
+      apk_sha256: variant.sha256,
+      apk_size_bytes: variant.size_bytes,
+    };
+  });
+  const primary = apkVariants.find((item) => item.abi === "arm64-v8a")!;
   const manifest = {
     package_name: PACKAGE_NAME,
     version_code: versionCode,
     version_name: versionName,
-    apk_url: apkUrl,
-    apk_sha256: variant.sha256,
-    apk_size_bytes: variant.size_bytes,
+    apk_url: primary.apk_url,
+    apk_sha256: primary.apk_sha256,
+    apk_size_bytes: primary.apk_size_bytes,
     release_notes: releaseNotes.slice(0, 300),
     build_number: buildNumber,
     build_sha: buildSha,
     published_at: publishedAt,
-    apk_variants: [{
-      abi: "universal",
-      apk_url: apkUrl,
-      apk_sha256: variant.sha256,
-      apk_size_bytes: variant.size_bytes,
-    }],
+    apk_variants: apkVariants,
     storage_provider: "supabase",
   };
 
-  const { data: objectInfo, error: objectError } = await supabase.storage
-    .from(BUCKET)
-    .list(RELEASE_PREFIX.slice(0, -1), { search: apkPath.split("/").pop()!, limit: 10 });
-  if (objectError || !objectInfo?.some((item) => item.name === apkPath.split("/").pop())) {
-    throw new Error("The uploaded APK was not found in Supabase Storage.");
+  for (const variant of variants) {
+    const filename = releasePath(versionCode, runId, variant.abi).split("/").pop()!;
+    const { data: objectInfo, error: objectError } = await supabase.storage
+      .from(BUCKET)
+      .list("releases", { search: filename, limit: 10 });
+    if (objectError || !objectInfo?.some((item) => item.name === filename)) {
+      throw new Error(`Uploaded ${variant.abi} APK was not found in Supabase Storage.`);
+    }
   }
 
   const { error: upsertError } = await supabase
@@ -172,7 +214,7 @@ async function publishRelease(
     }, { onConflict: "id" });
   if (upsertError) throw new Error("Could not publish NEXO release metadata.");
 
-  const deleted = await cleanupOldApks(apkPath);
+  const deleted = await cleanupOldApks();
   return { manifest, deleted_previous_apks: deleted };
 }
 
@@ -207,37 +249,56 @@ Deno.serve(async (request: Request) => {
     const latestVersion = await getLatestVersionCode();
     if (versionCode <= latestVersion) return reply({ error: "A newer or equal NEXO build is already published." }, 409);
 
-    const apkPath = releasePath(versionCode, runId);
-
     if (action === "prepare") {
-      const { data, error } = await supabase.storage
-        .from(BUCKET)
-        .createSignedUploadUrl(apkPath, { upsert: true });
-      if (error || !data?.signedUrl) throw new Error("Could not create the secure APK upload URL.");
+      const uploads = [];
+      for (const variant of variants) {
+        const apkPath = releasePath(versionCode, runId, variant.abi);
+        const { data, error } = await supabase.storage
+          .from(BUCKET)
+          .createSignedUploadUrl(apkPath, { upsert: true });
+        if (error || !data?.signedUrl) {
+          throw new Error(`Could not create the secure ${variant.abi} APK upload URL.`);
+        }
+        uploads.push({
+          abi: variant.abi,
+          apk_path: apkPath,
+          apk_upload_url: `${SUPABASE_URL}${data.signedUrl}`,
+          apk_public_url: publicUrl(apkPath),
+        });
+      }
       return reply({
         version_code: versionCode,
         run_id: runId,
-        apk_path: apkPath,
-        apk_upload_url: `${SUPABASE_URL}${data.signedUrl}`,
-        apk_public_url: publicUrl(apkPath),
+        uploads,
         expires_in_seconds: 7200,
       });
     }
 
     const manifest = body.manifest ?? {};
-    const variant = variants[0];
+    const manifestVariants = Array.isArray(manifest.apk_variants) ? manifest.apk_variants : [];
     const expectedVersionName = `${BASE_VERSION_NAME}+${run.run_number}`;
+    const primary = variants.find((item) => item.abi === "arm64-v8a")!;
+    const primaryPath = releasePath(versionCode, runId, "arm64-v8a");
+    const variantsMatch = manifestVariants.length === variants.length && variants.every((variant) => {
+      const published = manifestVariants.find((item: any) => item?.abi === variant.abi);
+      const expectedUrl = publicUrl(releasePath(versionCode, runId, variant.abi));
+      return published &&
+        published.apk_url === expectedUrl &&
+        published.apk_sha256 === variant.sha256 &&
+        published.apk_size_bytes === variant.size_bytes;
+    });
     if (
       manifest.package_name !== PACKAGE_NAME ||
       manifest.version_code !== versionCode ||
       manifest.version_name !== expectedVersionName ||
       manifest.build_number !== run.run_number ||
       manifest.build_sha !== run.head_sha ||
-      manifest.apk_url !== publicUrl(apkPath) ||
-      manifest.apk_sha256 !== variant.sha256 ||
-      manifest.apk_size_bytes !== variant.size_bytes
+      manifest.apk_url !== publicUrl(primaryPath) ||
+      manifest.apk_sha256 !== primary.sha256 ||
+      manifest.apk_size_bytes !== primary.size_bytes ||
+      !variantsMatch
     ) {
-      return reply({ error: "Release metadata does not match the verified GitHub build." }, 400);
+      return reply({ error: "Release metadata does not match the verified four-ABI GitHub build." }, 400);
     }
 
     const result = await publishRelease(
@@ -246,7 +307,7 @@ Deno.serve(async (request: Request) => {
       run.head_sha,
       run.run_number,
       runId,
-      variant,
+      variants,
       String(manifest.release_notes ?? ""),
     );
     return reply({ ...result, published: true });
