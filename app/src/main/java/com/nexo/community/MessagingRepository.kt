@@ -17,6 +17,7 @@ import io.ktor.http.ContentType
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.JsonObject
@@ -1375,9 +1376,9 @@ object MessagingRepository {
                 buildJsonObject {
                     put("p_conversation_id", conversationId)
                     put("p_question", question.trim())
-                    putJsonArray("p_options") {
+                    put("p_options", buildJsonArray {
                         normalizedOptions.forEach { add(it) }
-                    }
+                    })
                     put("p_allows_multiple", allowsMultiple)
                     closesAt?.let { put("p_closes_at", it) } ?: put("p_closes_at", JsonNull)
                 }
