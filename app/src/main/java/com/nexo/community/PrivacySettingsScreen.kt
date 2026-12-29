@@ -507,7 +507,7 @@ fun PrivacySettingsScreen(
                 style = MaterialTheme.typography.titleLarge
             )
             Text(
-                text = "Preview the profile fields and relationship information returned by NEXO's server-side privacy rules.",
+                text = "Save your privacy changes first. This preview uses the currently saved settings and NEXO's server-side visibility rules.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
