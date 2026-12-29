@@ -43,6 +43,7 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Mic
@@ -2284,6 +2285,55 @@ fun ChatScreen(
         }
     }
 
+    var isSharingLocation by remember(conversationId) { mutableStateOf(false) }
+
+    fun shareCurrentLocation() {
+        if (isSharingLocation || isBroadcastChannel) return
+        if (
+            context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
+            context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED
+        ) {
+            locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+            return
+        }
+        scope.launch {
+            isSharingLocation = true
+            val location = try {
+                nexoGetCurrentLocation(context)
+            } catch (_: SecurityException) {
+                null
+            }
+            if (location == null) {
+                errorMessage = "Your current location could not be determined. Please enable location and try again."
+            } else {
+                val result = MessagingRepository.sendLocation(
+                    conversationId = conversationId,
+                    latitude = location.latitude,
+                    longitude = location.longitude,
+                    accuracyMeters = location.accuracy.takeIf { it > 0f }?.toDouble(),
+                    ttlSeconds = 3600
+                )
+                if (result.success) {
+                    statusMessage = "Location shared for 1 hour."
+                    loadConversation()
+                } else {
+                    errorMessage = safeError(result.error, "Location could not be shared. Please try again.")
+                }
+            }
+            isSharingLocation = false
+        }
+    }
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            shareCurrentLocation()
+        } else {
+            errorMessage = "Location permission is needed to share your current location."
+        }
+    }
+
     val recordAudioPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -3888,6 +3938,12 @@ fun ChatScreen(
                                                 }
                                             }
                                         }
+                                    } else if (message.messageType == "location") {
+                                        NexoLocationMessageContainer(
+                                            messageId = message.id,
+                                            isMine = isMine,
+                                            onStatus = { statusMessage = it }
+                                        )
                                     } else if (message.messageType == "poll") {
                                         NexoPollMessageCard(
                                             messageId = message.id,
@@ -4572,6 +4628,18 @@ fun ChatScreen(
                 loading = isUploadingAttachment,
                 loadingDescription = "Uploading attachment"
             )
+
+            if (!isBroadcastChannel) {
+                NexoIconActionButton(
+                    image = Icons.Default.LocationOn,
+                    contentDescription = "Share current location",
+                    onClick = { shareCurrentLocation() },
+                    enabled = !isUploadingAttachment && !isSending && !isRecordingVoice && !isSharingLocation,
+                    loading = isSharingLocation,
+                    loadingDescription = "Sharing location",
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
 
             if (isGroupConversation && !isBroadcastChannel) {
                 NexoIconActionButton(
