@@ -75,7 +75,7 @@ class NewsFeedCursorContractTests(unittest.TestCase):
         self.assertIn("rows.firstOrNull()?.toNextCursor(scope)", self.repository)
 
     def test_home_retains_existing_feed_scope_labels(self) -> None:
-        for label in ("For You", "Friends", "Following", "Latest", "Favorites"):
+        for label in ("For you", "Friends", "Following", "Latest", "Favorites"):
             with self.subTest(label=label):
                 self.assertIn(label.lower(), self.screen.lower())
 
