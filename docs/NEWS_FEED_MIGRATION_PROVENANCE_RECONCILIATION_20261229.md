@@ -90,6 +90,14 @@ Extended `supabase/tests/social_messaging_integration_test.ts` to assert that a 
 
 The Android Home screen already implements guarded optimistic reaction/comment-count updates with rollback on failure or cancellation; the pure-state regression suite covers stale rollback protection and non-negative counts. The cursor row-to-next-cursor mapping was extracted into `NexoFeedCursorRow.toNextCursor(scope)` so the recommended feed's `next_cursor_ranked_at` value is explicitly preserved. Added JVM tests for the recommended ranking snapshot, chronological cursor mapping and missing cursor identity. These source/JVM tests still require a current Android CI run.
 
+### P1 query, pagination and Android acceptance review
+
+- The live cursor query uses a fixed `ranking_as_of` snapshot, stable relevance/favorite/feedback ordering with created-at/post-ID tie breakers, timestamp+ID keyset pagination for chronological scopes, `p_limit + 1` has-more detection, and visibility/blocks/hidden/snooze filters.
+- Live index inventory includes the active-feed cursor index on `posts(created_at DESC,id DESC)`, post reaction `(post_id)`, active comment `(post_id,created_at)`, root/reply comment cursor indexes, viewer-leading preference primary keys, both friendship directions, and the reverse `user_blocks(blocked_id)` index.
+- Android Home increments a request token on refresh, discards stale scope responses, de-duplicates appended pages by post ID, prevents concurrent load-more calls, and restores scroll position by loading cursor pages. It has explicit Refresh and inline error feedback; no automatic connectivity-reconnect observer was found in this screen.
+- Live row counts are only 1 post, 2 reactions, 3 comments, and zero attachments/favorites/feedback/snoozes. This is insufficient for a meaningful ranking or query-plan performance benchmark; no latency or scale claim is made.
+- The source review and index inventory are **CODE ONLY / READ-ONLY CATALOG EVIDENCE**. Android JVM tests, load/reconnect behavior, media authorization and two-account interaction acceptance still need CI or live-device execution.
+
 ## 5. Remaining P0 gates
 
 1. Run `ci/run_isolated_database_validation_native_postgres.sh` on a host with the Supabase CLI native stack and PostgreSQL support. It creates only allowlisted loopback databases and runs synthetic legacy-feed acceptance.
