@@ -533,6 +533,7 @@ fun NexoStoryCreateDialog(
     onDismiss: () -> Unit,
     onSubmit: suspend (Uri?, String, String, NexoStoryPhotoEdits?, NexoStoryVideoEdits?) -> Unit,
     friends: List<NexoFriendListMember> = emptyList(),
+    defaultVisibility: String = "friends",
     onSubmitCustom: (suspend (Uri?, String, Set<String>, NexoStoryPhotoEdits?, NexoStoryVideoEdits?) -> Unit)? = null
 ) {
     val context = LocalContext.current
@@ -543,7 +544,7 @@ fun NexoStoryCreateDialog(
     var rotationDegrees by remember { mutableIntStateOf(0) }
     var cropMode by remember { mutableStateOf("original") }
     var photoFilter by remember { mutableStateOf("original") }
-    var visibility by remember { mutableStateOf("friends") }
+    var visibility by remember(defaultVisibility) { mutableStateOf(defaultVisibility) }
     var customAudienceUserIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var audienceExpanded by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
