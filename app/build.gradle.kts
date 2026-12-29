@@ -40,17 +40,38 @@ android {
         buildConfigField("String", "NEXO_MESSENGER_MEDIA_WORKER_URL", nexoMessengerMediaWorkerUrl.asBuildConfigString())
     }
 
-    // Keep native libraries compressed to reduce the single device APK size.
+    // Keep native libraries compressed to reduce each ABI-specific APK size.
     packaging {
         jniLibs {
             useLegacyPackaging = true
         }
     }
 
+    // Separate APKs keep each native ABI payload small and independently installable.
+    flavorDimensions += "abi"
+    productFlavors {
+        create("arm64V8a") {
+            dimension = "abi"
+            ndk { abiFilters += "arm64-v8a" }
+        }
+        create("armeabiV7a") {
+            dimension = "abi"
+            ndk { abiFilters += "armeabi-v7a" }
+        }
+        create("x86_64") {
+            dimension = "abi"
+            ndk { abiFilters += "x86_64" }
+        }
+        create("x86") {
+            dimension = "abi"
+            ndk { abiFilters += "x86" }
+        }
+    }
+
     buildTypes {
         getByName("debug") {
             // The debug build is the production update artifact during this phase.
-            // R8 shrinking is required to keep the single Supabase-hosted APK below 49 MB.
+            // R8 shrinking keeps each Supabase-hosted ABI APK below the 49 MB upload limit.
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
