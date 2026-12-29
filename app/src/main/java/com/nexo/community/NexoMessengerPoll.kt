@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +39,7 @@ internal fun NexoPollMessageCard(
     var loading by remember(messageId) { mutableStateOf(true) }
     var error by remember(messageId) { mutableStateOf<String?>(null) }
     var voting by remember(messageId) { mutableStateOf(false) }
+    var selectedOptions by remember(messageId) { mutableStateOf<Set<String>>(emptySet()) }
 
     suspend fun refresh() {
         loading = true
@@ -78,24 +81,38 @@ internal fun NexoPollMessageCard(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            RadioButton(
-                                selected = option.viewerVoted,
-                                enabled = !closed && !voting,
-                                onClick = {
-                                    if (voting) return@RadioButton
-                                    voting = true
-                                    scope.launch {
-                                        val result = MessagingRepository.votePoll(messageId, option.optionId)
-                                        if (result.success) {
-                                            onStatus("Vote saved.")
-                                            refresh()
+                            if (rows.first().allowsMultiple) {
+                                Checkbox(
+                                    checked = option.viewerVoted || option.optionId in selectedOptions,
+                                    enabled = !closed && !voting,
+                                    onCheckedChange = { checked ->
+                                        selectedOptions = if (checked) {
+                                            selectedOptions + option.optionId
                                         } else {
-                                            onStatus(result.error ?: "Poll vote could not be saved.")
+                                            selectedOptions - option.optionId
                                         }
-                                        voting = false
                                     }
-                                }
-                            )
+                                )
+                            } else {
+                                RadioButton(
+                                    selected = option.viewerVoted,
+                                    enabled = !closed && !voting,
+                                    onClick = {
+                                        if (voting) return@RadioButton
+                                        voting = true
+                                        scope.launch {
+                                            val result = MessagingRepository.votePoll(messageId, option.optionId)
+                                            if (result.success) {
+                                                onStatus("Vote saved.")
+                                                refresh()
+                                            } else {
+                                                onStatus(result.error ?: "Poll vote could not be saved.")
+                                            }
+                                            voting = false
+                                        }
+                                    }
+                                )
+                            }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(option.optionText)
                                 LinearProgressIndicator(
@@ -106,6 +123,32 @@ internal fun NexoPollMessageCard(
                             Spacer(Modifier.width(8.dp))
                             Text(option.voteCount.toString(), style = MaterialTheme.typography.labelSmall)
                         }
+                    }
+                    if (rows.first().allowsMultiple && selectedOptions.isNotEmpty() && !closed) {
+                        Button(
+                            onClick = {
+                                if (voting) return@Button
+                                voting = true
+                                scope.launch {
+                                    var success = true
+                                    for (optionId in selectedOptions) {
+                                        val result = MessagingRepository.votePoll(messageId, optionId)
+                                        if (!result.success) {
+                                            success = false
+                                            onStatus(result.error ?: "Poll vote could not be saved.")
+                                            break
+                                        }
+                                    }
+                                    if (success) {
+                                        selectedOptions = emptySet()
+                                        onStatus("Votes saved.")
+                                        refresh()
+                                    }
+                                    voting = false
+                                }
+                            },
+                            enabled = !voting
+                        ) { Text("Vote") }
                     }
                     Text(
                         "Total votes: " + rows.sumOf { it.voteCount },
