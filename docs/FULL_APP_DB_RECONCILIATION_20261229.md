@@ -140,6 +140,15 @@ Do **not**:
 
 The known legacy `nexo_posts_get_feed(integer,integer)` compatibility RPC remains a separate security-remediation item because current Home uses the protected cursor feed instead.
 
+## Contract verification executed in this audit
+
+A representative sweep of Android PostgREST usage found 26 explicit RPC calls, including groups, Stories, channels, profile albums/featured/pins, feed/reels, notifications, presence, restrictions and push-device management. **All 26 names were found in the live public function catalog.** `nexo_notifications_publish_system` has two live overloads and therefore remains a call-signature review item, but the function name itself exists.
+
+A direct Android table-query sweep found 17 table names:
+`conversation_members`, `call_sessions`, `profiles`, `post_attachments`, `push_notification_queue`, `notification_preferences`, `nexo_app_releases`, `stories`, `messages`, `message_attachments`, `conversations`, `member_private`, `marketplace_listing_images`, `nexo_diagnostic_audit`, `call_participants`, `user_notes`, and `profile_privacy`. **All 17 exist in the live public schema.**
+
+This is an important positive result: the sampled Android client is not currently pointing at obviously nonexistent production tables/RPCs.
+
 ## Next execution order
 
 1. Build a canonical migration ledger reconciliation using live names/versions plus GitHub source provenance.
