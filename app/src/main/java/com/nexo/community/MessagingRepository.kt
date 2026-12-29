@@ -998,6 +998,78 @@ object MessagingRepository {
         }
     }
 
+    suspend fun forwardMessageAttachments(
+        sourceMessageId: String,
+        sourceConversationId: String,
+        destinationConversationId: String
+    ): NexoMessagingResult<Int> {
+        if (sourceMessageId.isBlank() || sourceConversationId.isBlank() || destinationConversationId.isBlank()) {
+            return NexoMessagingResult(false, error = "Invalid message or destination.")
+        }
+        return try {
+            val attachments = loadMessageAttachments(listOf(sourceMessageId)).data.orEmpty()
+                .filter { it.messageId == sourceMessageId }
+            if (attachments.isEmpty()) return NexoMessagingResult(true, data = 0)
+
+            var forwarded = 0
+            attachments.forEach { attachment ->
+                val fileName = attachment.fileName?.trim().orEmpty().ifBlank { "attachment" }
+                val mimeType = attachment.mimeType?.trim().orEmpty()
+                require(
+                    mimeType in setOf(
+                        "image/jpeg", "image/png", "image/webp", "image/gif",
+                        "video/mp4", "audio/mp4", "audio/aac", "audio/mpeg",
+                        "audio/ogg", "audio/webm", "application/pdf"
+                    )
+                ) { "This attachment type cannot be forwarded." }
+
+                val signedUrl = when (attachment.storageBucket) {
+                    "nexo-message-media" -> NexoSupabase.client.storage
+                        .from(attachment.storageBucket)
+                        .createSignedUrl(attachment.storagePath, expiresIn = 10.minutes)
+                    "nexo-r2" -> NexoCloudflareMediaClient.signedUrl(
+                        sourceConversationId,
+                        attachment.storagePath
+                    )
+                    else -> throw IllegalStateException("Invalid attachment storage location.")
+                }
+
+                val safeName = fileName
+                    .substringAfterLast('/')
+                    .substringAfterLast('\\')
+                    .replace(Regex("[^A-Za-z0-9._-]"), "_")
+                    .take(100)
+                    .ifBlank { "attachment" }
+                val tempFile = File.createTempFile("nexo-forward-", "-$safeName")
+                try {
+                    NexoCloudflareMediaClient.downloadSignedUrlToFile(signedUrl, tempFile)
+                    val result = uploadAndSendAttachment(
+                        conversationId = destinationConversationId,
+                        originalFileName = safeName,
+                        mimeType = mimeType,
+                        file = tempFile
+                    )
+                    if (!result.success) {
+                        throw IllegalStateException(result.error ?: "Attachment could not be forwarded.")
+                    }
+                    forwarded++
+                } finally {
+                    runCatching { tempFile.delete() }
+                }
+            }
+
+            NexoMessagingResult(true, data = forwarded)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            NexoMessagingResult(
+                false,
+                data = null,
+                error = nexoSafeMessagingError(e.message, "Attachment could not be forwarded.")
+            )
+        }
+    }
+
     suspend fun forwardTextMessage(
         sourceMessageId: String,
         destinationConversationId: String
