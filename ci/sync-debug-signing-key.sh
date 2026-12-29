@@ -5,7 +5,12 @@ set +x
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 REPO="djashiq94/NEXO-Android"
 KEYSTORE="${HOME}/.android/debug.keystore"
-APK="${ROOT_DIR}/app/build/outputs/apk/debug/app-universal-debug.apk"
+LEGACY_UNIVERSAL_APK="${ROOT_DIR}/app/build/outputs/apk/debug/app-universal-debug.apk"
+ABI_ARM64_APK="${ROOT_DIR}/app/build/outputs/apk/arm64V8a/debug/app-arm64V8a-debug.apk"
+APK="$LEGACY_UNIVERSAL_APK"
+if [[ ! -s "$APK" ]]; then
+  APK="$ABI_ARM64_APK"
+fi
 ANDROID_HOME="${ANDROID_HOME:-$HOME/android-sdk}"
 LOCAL_BIN="$HOME/.local/bin"
 
@@ -26,7 +31,7 @@ if [[ ! -s "$KEYSTORE" ]]; then
 fi
 
 if [[ ! -s "$APK" ]]; then
-  echo "The previously built APK was not found at $APK." >&2
+  echo "No existing universal or arm64 ABI APK was found. Expected $LEGACY_UNIVERSAL_APK or $ABI_ARM64_APK." >&2
   echo "Rebuild the current installed version in this same Codespace before exporting its signing key." >&2
   exit 1
 fi
