@@ -1,5 +1,6 @@
 export type NexoPushQueueNotification = {
   id: string;
+  recipient_id?: string | null;
   notification_type?: string | null;
   title?: unknown;
   body?: unknown;
@@ -54,6 +55,7 @@ export function buildNexoPushData(
 ): Record<string, string> {
   const data: Record<string, string> = {
     notification_id: String(notification.id),
+    ...(notification.recipient_id ? { recipient_id: String(notification.recipient_id) } : {}),
     notification_type: String(notification.notification_type || "general"),
     title,
     body,
