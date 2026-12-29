@@ -153,7 +153,13 @@ Deno.test({
     let accountA: TestAccount | null = null;
     let accountB: TestAccount | null = null;
     let conversationId: string | null = null;
-    let profilePrivacySnapshot: { profile_visibility: string; profile_locked: boolean } | null = null;
+    let profilePrivacySnapshot: {
+      profile_visibility: string;
+      profile_locked: boolean;
+      workplace_visibility: string | null;
+      education_visibility: string | null;
+    } | null = null;
+    let privateInfoSnapshot: { workplace: string | null; education: string | null } | null = null;
     let pinnedPostSnapshot: string | null = null;
     let pinnedPostSnapshotCaptured = false;
     const ownedMessages: Array<{ client: TestClient; id: string }> = [];
@@ -181,7 +187,7 @@ Deno.test({
       // hidden from a non-friend when the owner enables profile lock.
       const privacyBefore = await a.client
         .from("profile_privacy")
-        .select("profile_visibility,profile_locked")
+        .select("profile_visibility,profile_locked,workplace_visibility,education_visibility")
         .eq("user_id", a.userId)
         .single();
       assert(
@@ -191,33 +197,69 @@ Deno.test({
       profilePrivacySnapshot = {
         profile_visibility: privacyBefore.data.profile_visibility,
         profile_locked: privacyBefore.data.profile_locked,
+        workplace_visibility: privacyBefore.data.workplace_visibility,
+        education_visibility: privacyBefore.data.education_visibility,
+      };
+
+      const privateInfoBefore = await a.client
+        .from("member_private")
+        .select("workplace,education")
+        .eq("user_id", a.userId)
+        .single();
+      assert(
+        !privateInfoBefore.error && privateInfoBefore.data,
+        "Could not snapshot Account A's private work and education details.",
+      );
+      privateInfoSnapshot = {
+        workplace: privateInfoBefore.data.workplace,
+        education: privateInfoBefore.data.education,
       };
 
       const lockEnabled = await a.client
         .from("profile_privacy")
-        .update({ profile_visibility: "public", profile_locked: true })
+        .update({
+          profile_visibility: "public",
+          profile_locked: true,
+          workplace_visibility: "friends",
+          education_visibility: "only_me",
+        })
         .eq("user_id", a.userId)
         .select("user_id")
         .single();
       assert(!lockEnabled.error && lockEnabled.data, "Could not enable profile lock on the dedicated test account.");
 
+      const privateInfoUpdated = await a.client
+        .from("member_private")
+        .update({
+          workplace: runTag + " Workplace",
+          education: runTag + " Education",
+        })
+        .eq("user_id", a.userId)
+        .select("user_id")
+        .single();
+      assert(!privateInfoUpdated.error && privateInfoUpdated.data, "Could not set private work and education test values.");
+
       const publicProfilePreview = await rpc<Array<{
         can_view_profile_details: boolean;
         can_view_friend_list: boolean;
         date_of_birth: string | null;
+        workplace: string | null;
+        education: string | null;
       }>>(
         a.client,
-        "nexo_get_my_profile_preview",
+        "nexo_get_my_profile_preview_v2",
         { p_viewer_user_id: null },
       );
       assert(
         publicProfilePreview.length === 1 &&
           publicProfilePreview[0].can_view_profile_details === false &&
           publicProfilePreview[0].can_view_friend_list === false &&
-          publicProfilePreview[0].date_of_birth === null,
+          publicProfilePreview[0].date_of_birth === null &&
+          publicProfilePreview[0].workplace === null &&
+          publicProfilePreview[0].education === null,
         "The owner preview did not apply profile-lock restrictions to the public audience.",
       );
-      const nonFriendPreview = await a.client.rpc("nexo_get_my_profile_preview", {
+      const nonFriendPreview = await a.client.rpc("nexo_get_my_profile_preview_v2", {
         p_viewer_user_id: b.userId,
       });
       assert(
@@ -272,12 +314,14 @@ Deno.test({
         can_view_profile_details: boolean;
         can_view_friend_list: boolean;
         date_of_birth: string | null;
+        workplace: string | null;
+        education: string | null;
         friends_count: number | null;
         followers_count: number | null;
         following_count: number | null;
       }>>(
         b.client,
-        "nexo_get_member_profile",
+        "nexo_get_member_profile_v2",
         { p_member_user_id: a.userId },
       );
       assert(
@@ -285,6 +329,8 @@ Deno.test({
           lockedMemberProfile[0].can_view_profile_details === false &&
           lockedMemberProfile[0].can_view_friend_list === false &&
           lockedMemberProfile[0].date_of_birth === null &&
+          lockedMemberProfile[0].workplace === null &&
+          lockedMemberProfile[0].education === null &&
           lockedMemberProfile[0].friends_count === null &&
           lockedMemberProfile[0].followers_count === null &&
           lockedMemberProfile[0].following_count === null,
@@ -412,7 +458,7 @@ Deno.test({
 
       await rpc(a.client, "nexo_block_user", { p_blocked_user_id: b.userId });
 
-      const blockedFriendPreview = await a.client.rpc("nexo_get_my_profile_preview", {
+      const blockedFriendPreview = await a.client.rpc("nexo_get_my_profile_preview_v2", {
         p_viewer_user_id: b.userId,
       });
       assert(
@@ -423,18 +469,22 @@ Deno.test({
       const blockedMemberProfile = await rpc<Array<{
         can_view_profile_details: boolean;
         can_view_friend_list: boolean;
+        workplace: string | null;
+        education: string | null;
         friends_count: number | null;
         followers_count: number | null;
         following_count: number | null;
       }>>(
         b.client,
-        "nexo_get_member_profile",
+        "nexo_get_member_profile_v2",
         { p_member_user_id: a.userId },
       );
       assert(
         blockedMemberProfile.length === 1 &&
           blockedMemberProfile[0].can_view_profile_details === false &&
           blockedMemberProfile[0].can_view_friend_list === false &&
+          blockedMemberProfile[0].workplace === null &&
+          blockedMemberProfile[0].education === null &&
           blockedMemberProfile[0].friends_count === null &&
           blockedMemberProfile[0].followers_count === null &&
           blockedMemberProfile[0].following_count === null,
@@ -580,15 +630,19 @@ Deno.test({
       const friendProfilePreview = await rpc<Array<{
         is_friend: boolean;
         can_view_profile_details: boolean;
+        workplace: string | null;
+        education: string | null;
       }>>(
         a.client,
-        "nexo_get_my_profile_preview",
+        "nexo_get_my_profile_preview_v2",
         { p_viewer_user_id: b.userId },
       );
       assert(
         friendProfilePreview.length === 1 &&
           friendProfilePreview[0].is_friend &&
-          friendProfilePreview[0].can_view_profile_details,
+          friendProfilePreview[0].can_view_profile_details &&
+          friendProfilePreview[0].workplace === runTag + " Workplace" &&
+          friendProfilePreview[0].education === null,
         "The owner preview did not apply friend access to the locked profile.",
       );
 
@@ -1498,6 +1552,12 @@ Deno.test({
         await accountA.client
           .from("profile_privacy")
           .update(profilePrivacySnapshot)
+          .eq("user_id", accountA.userId);
+      }
+      if (accountA && privateInfoSnapshot) {
+        await accountA.client
+          .from("member_private")
+          .update(privateInfoSnapshot)
           .eq("user_id", accountA.userId);
       }
       if (accountA && accountB) {
