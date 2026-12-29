@@ -71,6 +71,7 @@ jobs:
           python3 ci/test_legacy_feed_privacy_migration.py
           python3 ci/test_legacy_feed_privacy_postgres_runner.py
           python3 ci/test_news_feed_cursor_contract.py
+          python3 ci/test_post_interaction_visibility_migration.py
 
       - name: Validate profile companion-row migration contract
         run: python3 ci/test_profile_companion_migration.py
