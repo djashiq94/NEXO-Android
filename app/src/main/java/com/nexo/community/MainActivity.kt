@@ -157,6 +157,36 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyPushIntent(intent: Intent?) {
+        // PendingIntents can outlive the Activity process and can be tapped after
+        // an account switch. New push payloads carry the intended recipient, so
+        // never route an intent belonging to another account.
+        val recipientId = intent?.getStringExtra("recipient_id")
+        if (!recipientId.isNullOrBlank()) {
+            val currentUserId = NexoSupabase.client.auth.currentUserOrNull()?.id
+            if (currentUserId == null || currentUserId != recipientId) {
+                notificationConversationId.value = null
+                notificationTargetDestination.value = null
+                notificationTabRequested.value = false
+                openCallHistoryRequested.value = false
+                if (intent != null) {
+                    setIntent(Intent(intent).apply {
+                        removeExtra("recipient_id")
+                        removeExtra("event_type")
+                        removeExtra("notification_type")
+                        removeExtra("conversation_id")
+                        removeExtra("target_type")
+                        removeExtra("target_id")
+                        removeExtra("notification_id")
+                    })
+                }
+                NexoDiagnostics.record(
+                    "push_navigation_skipped",
+                    "reason=recipient_account_mismatch; authenticated_user_present=" + (currentUserId != null)
+                )
+                return
+            }
+        }
+
         val destination = resolveNexoPushDestination(
             eventType = intent?.getStringExtra("event_type")
                 ?: intent?.getStringExtra("notification_type"),
@@ -187,6 +217,7 @@ class MainActivity : AppCompatActivity() {
         // replay a notification that belonged to the previous account.
         if (intent != null) {
             val consumedIntent = Intent(intent).apply {
+                removeExtra("recipient_id")
                 removeExtra("event_type")
                 removeExtra("notification_type")
                 removeExtra("conversation_id")
