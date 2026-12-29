@@ -2440,6 +2440,26 @@ fun ChatScreen(
             ) {
                 table = "message_reactions"
             }
+            val pollChanges = updatesChannel.postgresChangeFlow<PostgresAction>(
+                schema = "public"
+            ) {
+                table = "message_polls"
+            }
+            val pollOptionChanges = updatesChannel.postgresChangeFlow<PostgresAction>(
+                schema = "public"
+            ) {
+                table = "message_poll_options"
+            }
+            val pollVoteChanges = updatesChannel.postgresChangeFlow<PostgresAction>(
+                schema = "public"
+            ) {
+                table = "message_poll_votes"
+            }
+            val locationChanges = updatesChannel.postgresChangeFlow<PostgresAction>(
+                schema = "public"
+            ) {
+                table = "message_locations"
+            }
 
             // Subscribe to new/edited/deleted messages for this conversation.
             // Receipt changes refresh only receipt state, never the message list.
@@ -2477,6 +2497,21 @@ fun ChatScreen(
                         }
                     }
                 }
+            }
+            // Poll and location rows are message-scoped state. Re-fetching the
+            // conversation keeps their UI consistent without exposing private
+            // poll/location rows through a second client-side subscription path.
+            val pollCollector = launch {
+                pollChanges.collect { messageRefreshRequests.trySend(Unit) }
+            }
+            val pollOptionCollector = launch {
+                pollOptionChanges.collect { messageRefreshRequests.trySend(Unit) }
+            }
+            val pollVoteCollector = launch {
+                pollVoteChanges.collect { messageRefreshRequests.trySend(Unit) }
+            }
+            val locationCollector = launch {
+                locationChanges.collect { messageRefreshRequests.trySend(Unit) }
             }
             var reconnectState = NexoRealtimeReconnectState()
             val channelStatusCollector = launch {
