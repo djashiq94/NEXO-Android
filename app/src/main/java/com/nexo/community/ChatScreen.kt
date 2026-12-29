@@ -1354,7 +1354,8 @@ fun ChatScreen(
             var reconnectAttempt = 0
 
             while (true) {
-                val channel = NexoSupabase.client.channel(
+                val realtimeClient = NexoSupabase.client
+                val channel = realtimeClient.channel(
                     "nexo:call-invites:$userId:$conversationId"
                 )
                 val inserts = channel.postgresChangeFlow<PostgresAction.Insert>(
@@ -1428,7 +1429,7 @@ fun ChatScreen(
                     insertCollector.cancel()
                     updateCollector.cancel()
                     try {
-                        NexoSupabase.client.realtime.removeChannel(channel)
+                        realtimeClient.realtime.removeChannel(channel)
                     } catch (_: Exception) {
                         // Best-effort cleanup must not replace screen cancellation.
                     }
@@ -2417,7 +2418,8 @@ fun ChatScreen(
                 15_000L
             )
 
-            val updatesChannel = NexoSupabase.client.channel(
+            val realtimeClient = NexoSupabase.client
+            val updatesChannel = realtimeClient.channel(
                 "nexo:chat-updates:$conversationId"
             )
             val wasPreviouslySubscribed = everSubscribed.get()
@@ -2565,7 +2567,7 @@ fun ChatScreen(
                 messageRefreshWorker.cancel()
                 receiptRefreshWorker.cancel()
                 try {
-                    NexoSupabase.client.realtime.removeChannel(updatesChannel)
+                    realtimeClient.realtime.removeChannel(updatesChannel)
                 } catch (_: Exception) {
                     // Best-effort cleanup before the next attempt or when leaving.
                 }
@@ -2605,7 +2607,8 @@ fun ChatScreen(
             )
             NexoDiagnostics.expect(typingTraceId, "typing_channel_subscribed", 15000L)
 
-            val channel = NexoSupabase.client.channel("conversation:$conversationId") {
+            val realtimeClient = NexoSupabase.client
+            val channel = realtimeClient.channel("conversation:$conversationId") {
                 isPrivate = true
                 broadcast {
                     receiveOwnBroadcasts = false
@@ -2727,7 +2730,7 @@ fun ChatScreen(
                 isTypingBroadcastActive = false
                 typingUsers.clear()
                 try {
-                    NexoSupabase.client.realtime.removeChannel(channel)
+                    realtimeClient.realtime.removeChannel(channel)
                 } catch (_: Exception) {
                     // Best-effort cleanup before a new channel attempt or on exit.
                 }
