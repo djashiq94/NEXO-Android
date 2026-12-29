@@ -74,7 +74,7 @@ FOR EACH ROW
 EXECUTE FUNCTION private.nexo_broadcast_messenger_poll_change();
 
   AND private.nexo_messaging_is_active_conversation_member(
-    split_part((SELECT realtime.topic()), ':', 2)::uuid
+    CAST(split_part((SELECT realtime.topic()), chr(58), 2) AS uuid)
   )
 );
 
