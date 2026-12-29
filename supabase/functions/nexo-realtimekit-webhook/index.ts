@@ -1,4 +1,9 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { persistSession: false } });
 
 const PUBLIC_KEY_URL = "https://api.realtime.cloudflare.com/.well-known/webhooks.json";
 
@@ -72,6 +77,52 @@ Deno.serve(async (request: Request) => {
       received_at: new Date().toISOString(),
     };
     console.info("[nexo-realtimekit-webhook]", JSON.stringify(diagnostic));
+
+    const meetingId = diagnostic.meeting_id;
+    if (meetingId) {
+      const { data: call } = await supabase
+        .from("call_sessions")
+        .select("id, status")
+        .eq("provider_meeting_id", meetingId)
+        .maybeSingle();
+
+      if (call) {
+        if (diagnostic.event === "meeting.participantJoined" && diagnostic.participant_id) {
+          await supabase
+            .from("call_participants")
+            .update({ status: "joined", joined_at: diagnostic.joined_at ?? new Date().toISOString(), left_at: null })
+            .eq("call_id", call.id)
+            .eq("user_id", diagnostic.participant_id)
+            .in("status", ["invited", "joined"]);
+        } else if (diagnostic.event === "meeting.participantLeft" && diagnostic.participant_id) {
+          const { error } = await supabase.rpc(
+            "nexo_call_participant_leave",
+            { p_call_id: call.id, p_user_id: diagnostic.participant_id },
+          );
+          if (error) {
+            console.warn("[nexo-realtimekit-webhook] participant leave reconciliation failed", JSON.stringify({ event: diagnostic.event }));
+          }
+        } else if (diagnostic.event === "meeting.ended") {
+          const endedAt = diagnostic.left_at ?? new Date().toISOString();
+          await supabase
+            .from("call_sessions")
+            .update({ status: "ended", ended_at: endedAt })
+            .eq("id", call.id)
+            .in("status", ["ringing", "active"]);
+          await supabase
+            .from("call_participants")
+            .update({ status: "missed", left_at: endedAt })
+            .eq("call_id", call.id)
+            .eq("status", "invited");
+          await supabase
+            .from("call_participants")
+            .update({ status: "left", left_at: endedAt })
+            .eq("call_id", call.id)
+            .eq("status", "joined");
+        }
+      }
+    }
+
     return new Response(JSON.stringify({ success: true }), {
       status: 200,
       headers: { "Content-Type": "application/json" },
