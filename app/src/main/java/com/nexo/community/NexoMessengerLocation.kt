@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.location.LocationManager
 import android.net.Uri
+import java.time.Instant
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -69,6 +70,7 @@ internal fun NexoLocationMessageCard(
     isMine: Boolean
 ) {
     val context = LocalContext.current
+    val expired = runCatching { Instant.parse(location.expiresAt).isBefore(Instant.now()) }.getOrDefault(false)
     val label = "%.5f, %.5f".format(location.latitude, location.longitude)
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -84,7 +86,11 @@ internal fun NexoLocationMessageCard(
                 Spacer(Modifier.width(8.dp))
                 Text("Shared location", style = MaterialTheme.typography.titleSmall)
             }
-            Text(label, style = MaterialTheme.typography.bodySmall)
+            if (expired) {
+                Text("This location has expired.", style = MaterialTheme.typography.bodySmall)
+            } else {
+                Text(label, style = MaterialTheme.typography.bodySmall)
+            }
             NexoTextButton(
                 onClick = {
                     val uri = Uri.parse(
@@ -92,7 +98,7 @@ internal fun NexoLocationMessageCard(
                     )
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
                 }
-            ) { Text("Open in maps") }
+            ) { Text(if (expired) "Location expired" else "Open in maps") }
             Text(
                 "Expires ${location.expiresAt}",
                 style = MaterialTheme.typography.labelSmall,
