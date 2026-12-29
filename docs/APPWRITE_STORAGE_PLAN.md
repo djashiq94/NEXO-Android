@@ -1,6 +1,6 @@
 # NEXO Appwrite storage and release strategy
 
-**Status (20 December 2026):** The isolated Appwrite project has a private Storage bucket and a public-read release-manifest table. The Appwrite publisher, GitHub Actions publication step, Codespaces publisher integration, Appwrite-first Android update lookup, and a Codemagic single-APK cloud workflow are committed to `main`. The Codemagic workflow has not yet been run; the earlier GitHub-hosted release CI job failed before its first step, so current source tests and Kotlin compilation remain unverified. The Appwrite API key has not been configured. No APKs, media, backups, or user data have been copied or deleted; Supabase remains the production backend.
+**Status (20 December 2026):** The isolated Appwrite project has a private Storage bucket and a public-read release-manifest table. The four-ABI publisher and build integrations are source-controlled; Appwrite remains an optional release destination and has not been activated for production updates. The Codemagic workflow has not yet been run; the earlier GitHub-hosted release CI job failed before its first step, so current source tests and Kotlin compilation remain unverified. The Appwrite API key has not been configured. No APKs, media, backups, or user data have been copied or deleted; Supabase remains the production backend.
 
 ## Architecture decision
 
@@ -40,17 +40,17 @@ The schema snapshot is `appwrite/schema/storage-and-releases.json`.
 
 The release publisher must:
 
-1. Build one arm64-v8a APK for the Motorola Edge 50 using the existing NEXO signing certificate.
-2. Reject the APK if it exceeds the Appwrite 50 MB object limit.
-3. Calculate its SHA-256 and exact byte size locally.
-4. Upload it with a unique version/run file ID and only `read("any")` permission.
-5. Read the uploaded file's metadata back and compare ID, name and size.
+1. Build exactly four APKs (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`) using the existing NEXO signing certificate.
+2. Reject any APK if it exceeds the Appwrite 50 MB object limit.
+3. Calculate the SHA-256 and exact byte size of every APK locally.
+4. Upload all four APKs with unique version/run/ABI file IDs and only `read("any")` permission.
+5. Read every uploaded file's metadata back and compare ID, name and size.
 6. Publish the manifest row only after the upload passes verification.
-7. Read the public manifest row back and validate its version, build SHA, APK ID/URL, hash and size.
-8. Only after successful manifest read-back, retain the current release and the immediately previous distinct version; delete older APK objects only.
+7. Read the public manifest row back and validate its version, build SHA, all four ABI URLs, hashes and sizes.
+8. Only after successful manifest read-back, retain the four APKs from the newest release and the four APKs from the immediately previous release (eight files total); delete older recognized NEXO APK objects only.
 9. If any step fails, do not delete the previous release and do not publish an unverified manifest.
 
-The Android updater fetches the public Appwrite manifest row first and uses the single arm64-v8a APK for the Motorola Edge 50, while retaining package-name, version-code, SHA-256 and signing-certificate checks. A temporary read-only Supabase manifest fallback remains so already-installed builds can bridge to the first Appwrite release. Do not remove the fallback until Appwrite publication and a real in-app update have passed acceptance testing. Do not build or publish an APK merely to test the pipeline.
+The Android updater selects the first compatible ABI in `Build.SUPPORTED_ABIS` order and retains package-name, version-code, SHA-256 and signing-certificate checks. A temporary read-only Supabase manifest fallback remains so already-installed builds can bridge to the first Appwrite release. Do not remove the fallback until Appwrite publication and a real in-app update have passed acceptance testing. Do not build or publish an APK merely to test the pipeline.
 
 ## Required GitHub, Codespaces and Codemagic configuration
 
@@ -101,8 +101,8 @@ Supabase Free currently includes 1 GB Storage. The existing over-quota state is 
 ### Source integration committed to main
 
 - `ci/publish_appwrite_release.py` uploads all four ABI-specific APKs in Appwrite Storage chunks, validates size and SHA-256 locally, verifies uploaded file metadata and public per-file reads, writes the `latest` TablesDB row, reads it back publicly, and only then deletes older NEXO APK release objects.
-- `.github/workflows/android-debug.yml` calls the publisher only after the Android build, signature checks and single-APK preparation pass. A normal push without the Appwrite secret skips publication; a manually requested publish fails clearly when the secret is missing.
-- `codemagic.yaml` provides an alternate cloud build path for the same single arm64-v8a APK, with the same signing-certificate check and optional Appwrite publisher. It is committed but has not yet been executed.
+- `.github/workflows/android-debug.yml` calls the publisher only after the Android build, signature checks and four-APK preparation pass. A normal push without the Appwrite secret skips publication; a manually requested publish fails clearly when the secret is missing.
+- `codemagic.yaml` provides an alternate cloud build path for the same four ABI APKs, with the same signing-certificate check and optional Appwrite publisher. It is committed but has not yet been executed.
 - `ci/build-apk-codespaces.sh` now calls the same publisher instead of the Supabase update publisher. It reads the Appwrite and legacy Supabase version codes to keep the next release monotonic.
 - `AppUpdateRepository.kt` reads Appwrite first, validates the release URL, and downloads with project header, byte-count, SHA-256, package, version and signing-certificate checks. It retains a temporary legacy Supabase manifest fallback for installed versions.
 - `ci/test_publish_appwrite_release.py` and `.github/workflows/appwrite-release-checks.yml` add offline publisher checks without requiring an APK build or Appwrite API key.
@@ -111,7 +111,7 @@ Supabase Free currently includes 1 GB Storage. The existing over-quota state is 
 
 1. Configure the existing `NEXO_DEBUG_KEYSTORE_BASE64` in Codemagic's `nexo-secrets` group. Add `NEXO_APPWRITE_API_KEY` to Codemagic and/or GitHub Actions only when ready to publish; use the four scopes above. Codespaces secrets are optional if that build path is no longer used.
 2. Run the Codemagic workflow and obtain a successful result for offline checks, Android JVM tests, Kotlin compilation, all four ABI APKs, and the signing-certificate comparison. The earlier GitHub-hosted release CI job failed before its first step, so it did not provide a source-test result. The Kotlin updater changes remain uncompiled until a real builder run succeeds.
-3. When explicitly ready for a first release, publish one APK from the existing shared signing certificate. Verify the single Appwrite object, public manifest read-back, and safe cleanup of stale NEXO APK objects in the isolated project.
+3. When explicitly ready for a first release, publish all four APKs from the existing shared signing certificate. Verify all four Appwrite objects, public manifest read-back, and safe cleanup of stale NEXO APK objects in the isolated project.
 4. Install the update on a test Android device through NEXO's in-app updater. Verify the installed app data is preserved and Android accepts the package and signature. Keep the Supabase fallback until this passes.
 5. Only after that acceptance test, treat Appwrite as the primary release destination. Continue to keep Supabase production authentication, database, functions and user-media references unchanged.
 
