@@ -40,6 +40,7 @@ internal fun NexoPollMessageCard(
     var error by remember(messageId) { mutableStateOf<String?>(null) }
     var voting by remember(messageId) { mutableStateOf(false) }
     var selectedOptions by remember(messageId) { mutableStateOf<Set<String>>(emptySet()) }
+    var canClose by remember(messageId) { mutableStateOf(false) }
 
     suspend fun refresh() {
         loading = true
@@ -54,6 +55,21 @@ internal fun NexoPollMessageCard(
     }
 
     LaunchedEffect(messageId) { refresh() }
+
+    fun closePoll() {
+        if (voting) return
+        voting = true
+        scope.launch {
+            val result = MessagingRepository.closePoll(messageId)
+            if (result.success) {
+                onStatus("Poll closed.")
+                refresh()
+            } else {
+                onStatus(result.error ?: "Poll could not be closed.")
+            }
+            voting = false
+        }
+    }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -76,6 +92,7 @@ internal fun NexoPollMessageCard(
                 else -> {
                     val total = rows.sumOf { it.voteCount }.coerceAtLeast(1L)
                     val closed = rows.first().closedAt != null
+                    canClose = !closed && isMine
                     rows.forEach { option ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -154,6 +171,9 @@ internal fun NexoPollMessageCard(
                         "Total votes: " + rows.sumOf { it.voteCount },
                         style = MaterialTheme.typography.labelSmall
                     )
+                    if (!closed && canClose) {
+                        NexoTextButton(onClick = { closePoll() }, enabled = !voting) { Text("Close poll") }
+                    }
                     if (closed) Text("Poll closed", style = MaterialTheme.typography.labelSmall)
                 }
             }
