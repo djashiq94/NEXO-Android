@@ -34,9 +34,9 @@ After that one-time setup, open the Codespaces terminal (Terminal > New Terminal
     git pull origin main
     bash ci/build-apk-codespaces.sh
 
-The script runs Android JVM unit tests, builds the universal and four ABI-specific debug APKs, and verifies their signing certificate against the shared GitHub key. When the Codespaces secret `NEXO_APPWRITE_API_KEY` is configured, it publishes the four ABI APKs to Appwrite Storage and verifies the release manifest. Without that secret, the APK build completes but publication is skipped; no APK is uploaded to either provider.
+The script runs Android JVM unit tests, builds the four ABI-specific debug APKs, and verifies their signing certificate against the shared GitHub key. When the Codespaces secret `NEXO_APPWRITE_API_KEY` is configured, it publishes all four ABI APKs to Appwrite Storage and verifies the release manifest. Without that secret, the APK build completes but publication is skipped; no APK is uploaded to either provider.
 
-The universal APK is also saved as:
+The release build produces four ABI-specific APKs: `nexo-arm64-v8a.apk`, `nexo-armeabi-v7a.apk`, `nexo-x86_64.apk`, and `nexo-x86.apk`.
 
     artifacts/nexo-universal-debug.apk
 
