@@ -675,9 +675,6 @@ Deno.serve(async (request: Request) => {
       } catch (error) {
         results.failed++;
 
-        const message = error instanceof Error
-          ? error.message
-          : "Notification processing failed";
         const safeFailureReason = error instanceof Error
           ? error.name
           : "UnknownError";
