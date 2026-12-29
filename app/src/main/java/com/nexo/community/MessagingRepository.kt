@@ -1429,12 +1429,10 @@ object MessagingRepository {
 
     suspend fun loadMessageLocation(messageId: String): NexoMessagingResult<NexoMessageLocationRow?> {
         return try {
-            val rows = NexoSupabase.client.postgrest
-                .from("message_locations")
-                .select {
-                    filter { eq("message_id", messageId) }
-                }
-                .decodeList<NexoMessageLocationRow>()
+            val rows = NexoSupabase.client.postgrest.rpc(
+                "nexo_messaging_get_location",
+                buildJsonObject { put("p_message_id", messageId) }
+            ).decodeList<NexoMessageLocationRow>()
             NexoMessagingResult(true, data = rows.firstOrNull())
         } catch (cancelled: CancellationException) {
             throw cancelled
