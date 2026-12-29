@@ -1,7 +1,7 @@
 from __future__ import annotations
 import unittest
 from pathlib import Path
-from test_legacy_feed_privacy_postgres import ASSERTIONS,extract_function,install_visibility_helpers,validate_database_url
+from test_legacy_feed_privacy_postgres import ASSERTIONS,INTERACTIONS,extract_function,install_visibility_helpers,validate_database_url
 VALID="postgresql://postgres:postgres@127.0.0.1:5432/nexo_legacy_feed_test"
 class TargetGuardTests(unittest.TestCase):
  def test_loopback_target_allowed(self): validate_database_url(VALID)
@@ -30,6 +30,7 @@ class TargetGuardTests(unittest.TestCase):
    with self.subTest(value=value),self.assertRaises(SystemExit): validate_database_url(value)
 class HelperSourceTests(unittest.TestCase):
  def test_assertions_fixture_is_available(self): self.assertTrue(ASSERTIONS.is_file())
+ def test_post_interaction_migration_is_available(self): self.assertTrue(INTERACTIONS.is_file())
  def test_helper_extraction_and_profile_lock_patch(self):
   root=Path(__file__).resolve().parents[1]
   base=extract_function(root/"supabase/migrations/20261203164635_nexo_feed_reposts.sql","nexo_posts_can_view_post")
@@ -54,6 +55,10 @@ class HelperSourceTests(unittest.TestCase):
   sql=ASSERTIONS.read_text(encoding="utf-8").lower()
   self.assertIn("inactive viewer unexpectedly accessed the legacy feed",sql)
   self.assertIn("pass: inactive viewer denied",sql)
+ def test_post_interaction_visibility_cases_are_asserted(self):
+  sql=ASSERTIONS.read_text(encoding="utf-8").lower()
+  for fragment in ("profile lock blocks comment creation","mutual block blocks post reaction","hidden shared source blocks comment creation","inactive viewer denied post reaction","post reaction creation contract changed"):
+   with self.subTest(fragment=fragment): self.assertIn(fragment,sql)
  def test_profile_photo_visibility_has_positive_and_negative_cases(self):
   sql=ASSERTIONS.read_text(encoding="utf-8").lower()
   for fragment in (
