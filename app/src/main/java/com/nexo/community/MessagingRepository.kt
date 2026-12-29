@@ -1379,7 +1379,7 @@ object MessagingRepository {
                         normalizedOptions.forEach { add(it) }
                     })
                     put("p_allows_multiple", allowsMultiple)
-                    closesAt?.let { put("p_closes_at", it) } ?: put("p_closes_at", JsonNull)
+                    if (closesAt != null) put("p_closes_at", closesAt) else put("p_closes_at", JsonNull)
                 }
             )
             NexoMessagingResult(true, data = messageId)

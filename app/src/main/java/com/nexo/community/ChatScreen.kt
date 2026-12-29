@@ -2464,11 +2464,6 @@ fun ChatScreen(
             ) {
                 table = "message_reactions"
             }
-            val pollVoteChanges = updatesChannel.postgresChangeFlow<PostgresAction>(
-                schema = "public"
-            ) {
-                table = "message_poll_votes"
-            }
             val pollChanges = updatesChannel.postgresChangeFlow<PostgresAction>(
                 schema = "public"
             ) {
@@ -2527,11 +2522,6 @@ fun ChatScreen(
                     }
                 }
             }
-            val pollVoteCollector = launch {
-                pollVoteChanges.collect {
-                    pollRefreshNonce += 1
-                }
-            }
             // Poll and location rows are message-scoped state. Re-fetching the
             // conversation keeps their UI consistent without exposing private
             // poll/location rows through a second client-side subscription path.
@@ -2542,7 +2532,10 @@ fun ChatScreen(
                 pollOptionChanges.collect { messageRefreshRequests.trySend(Unit) }
             }
             val pollVoteCollector = launch {
-                pollVoteChanges.collect { messageRefreshRequests.trySend(Unit) }
+                pollVoteChanges.collect {
+                    pollRefreshNonce += 1
+                    messageRefreshRequests.trySend(Unit)
+                }
             }
             val locationCollector = launch {
                 locationChanges.collect { messageRefreshRequests.trySend(Unit) }

@@ -266,7 +266,7 @@ object PresenceRepository {
         activeClient = null
 
         try {
-            updateLastActiveSafely(client)
+            updateLastActiveSafely(client ?: NexoSupabase.client)
         } finally {
             if (client != null) {
                 removeChannelSafely(client, channel, "Could not remove presence channel.")
