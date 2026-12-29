@@ -351,7 +351,7 @@ object NexoPushManager {
         }
 
         NexoDiagnostics.record("push_device_registration_started", "platform=android")
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        (context.applicationContext as NexoApplication).applicationScope.launch {
             deviceRegistrationMutex.withLock {
                 if (NexoSupabase.activeAccountSlotId() != accountSlotId || client.auth.currentUserOrNull() == null) {
                     NexoDiagnostics.record("push_device_registration_skipped", "reason=account_changed_before_registration")
