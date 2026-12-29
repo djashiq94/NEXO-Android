@@ -779,6 +779,7 @@ fun ChatScreen(
     val messageReactionRefreshGuards = remember(conversationId) {
         mutableMapOf<String, NexoLatestRequestGuard>()
     }
+    var pollRefreshNonce by remember(conversationId) { mutableStateOf(0) }
 
     // Message actions are contextual: reveal only after a deliberate long press.
     var selectedActionMessage by remember(conversationId) {
@@ -2440,6 +2441,11 @@ fun ChatScreen(
             ) {
                 table = "message_reactions"
             }
+            val pollVoteChanges = updatesChannel.postgresChangeFlow<PostgresAction>(
+                schema = "public"
+            ) {
+                table = "message_poll_votes"
+            }
             val pollChanges = updatesChannel.postgresChangeFlow<PostgresAction>(
                 schema = "public"
             ) {
@@ -2496,6 +2502,11 @@ fun ChatScreen(
                             }
                         }
                     }
+                }
+            }
+            val pollVoteCollector = launch {
+                pollVoteChanges.collect {
+                    pollRefreshNonce += 1
                 }
             }
             // Poll and location rows are message-scoped state. Re-fetching the
@@ -3987,6 +3998,8 @@ fun ChatScreen(
                                         NexoPollMessageCard(
                                             messageId = message.id,
                                             isMine = isMine,
+                                            canClose = !isGroupConversation || canPinGroupMessages,
+                                            refreshKey = pollRefreshNonce,
                                             onStatus = { statusMessage = it }
                                         )
                                     } else if (!message.body.isNullOrBlank()) {
