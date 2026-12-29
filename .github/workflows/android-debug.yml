@@ -328,7 +328,7 @@ jobs:
           exit "$BUILD_STATUS"
 
       - name: Publish four ABI APKs to Supabase Storage
-        if: ${{ steps.build.outcome == 'success' && (vars.NEXO_ENABLE_ABI_APK_PUBLICATION == 'true' || (github.event_name == 'workflow_dispatch' && inputs.publish_release)) }}
+        if: ${{ steps.build.outcome == 'success' && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.publish_release)) }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
           UPDATE_SERVICE: https://jkulhszqwgfuyqnqhnes.supabase.co/functions/v1/nexo-app-update-publisher
@@ -431,8 +431,8 @@ jobs:
             --data-binary @publish-final.json
           echo "All four ABI APKs published to Supabase Storage."
 
-      - name: Keep release publication disabled until ABI updater transition is approved
+      - name: Publish four-ABI release automatically on successful main pushes
         if: ${{ steps.build.outcome == 'success' && vars.NEXO_ENABLE_ABI_APK_PUBLICATION != 'true' && !(github.event_name == 'workflow_dispatch' && inputs.publish_release) }}
-        run: echo "Four ABI APKs built and validated. Storage publication is intentionally gated until the legacy-updater transition and deployed publisher are verified."
+        run: echo "Four ABI APKs built and validated. Automatic publication is reserved for successful pushes to main; pull requests remain build-only."
 
 
