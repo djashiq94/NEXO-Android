@@ -166,6 +166,20 @@ jobs:
           NEXO_TEST_ALLOW_MUTATIONS: ${{ secrets.NEXO_TEST_ALLOW_MUTATIONS }}
         run: deno test --allow-env --allow-net supabase/tests/social_messaging_integration_test.ts
 
+      - name: Run Messenger polls and expiring-location authorization tests when test credentials are configured
+        env:
+          NEXO_MESSENGER_TEST_SUPABASE_URL: ${{ secrets.NEXO_SECURITY_TEST_SUPABASE_URL }}
+          NEXO_MESSENGER_TEST_PUBLISHABLE_KEY: ${{ secrets.NEXO_SECURITY_TEST_PUBLISHABLE_KEY }}
+          NEXO_MESSENGER_TEST_ACCOUNT_A_EMAIL: ${{ secrets.NEXO_SOCIAL_TEST_ACCOUNT_A_EMAIL }}
+          NEXO_MESSENGER_TEST_ACCOUNT_A_PASSWORD: ${{ secrets.NEXO_SOCIAL_TEST_ACCOUNT_A_PASSWORD }}
+          NEXO_MESSENGER_TEST_ACCOUNT_A_USER_ID: ${{ secrets.NEXO_SOCIAL_TEST_ACCOUNT_A_USER_ID }}
+          NEXO_MESSENGER_TEST_ACCOUNT_B_EMAIL: ${{ secrets.NEXO_SOCIAL_TEST_ACCOUNT_B_EMAIL }}
+          NEXO_MESSENGER_TEST_ACCOUNT_B_PASSWORD: ${{ secrets.NEXO_SOCIAL_TEST_ACCOUNT_B_PASSWORD }}
+          NEXO_MESSENGER_TEST_ACCOUNT_B_USER_ID: ${{ secrets.NEXO_SOCIAL_TEST_ACCOUNT_B_USER_ID }}
+          NEXO_MESSENGER_TEST_SERVICE_ROLE_KEY: ${{ secrets.NEXO_MESSENGER_TEST_SERVICE_ROLE_KEY }}
+          NEXO_TEST_SUPABASE_PROJECT_REF: ${{ secrets.NEXO_TEST_SUPABASE_PROJECT_REF }}
+          NEXO_TEST_ALLOW_MUTATIONS: ${{ secrets.NEXO_TEST_ALLOW_MUTATIONS }}
+        run: deno test --allow-env --allow-net supabase/tests/messenger_polls_location_integration_test.ts
       # Keep dependency diagnostics in the live Actions job log; do not consume artifact storage.
       - name: Inspect resolved Android networking dependencies
         if: ${{ success() || failure() }}
