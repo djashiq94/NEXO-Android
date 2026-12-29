@@ -645,6 +645,20 @@ Deno.test({
           friendProfilePreview[0].education === null,
         "The owner preview did not apply friend access to the locked profile.",
       );
+      const friendMemberProfile = await rpc<Array<{
+        workplace: string | null;
+        education: string | null;
+      }>>(
+        b.client,
+        "nexo_get_member_profile_v2",
+        { p_member_user_id: a.userId },
+      );
+      assert(
+        friendMemberProfile.length === 1 &&
+          friendMemberProfile[0].workplace === runTag + " Workplace" &&
+          friendMemberProfile[0].education === null,
+        "The other-member profile RPC did not enforce field-level workplace and education audiences.",
+      );
 
       // Follow state is directional and independent from friendship.
       await rpc(a.client, "nexo_follow_user", { p_following_id: b.userId });
