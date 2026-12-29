@@ -89,6 +89,17 @@ Deno.test({
       assert(visible.length === 2, "Active group member could not read the poll.");
       await rpc<boolean>(b.client, "nexo_messaging_vote_poll", { p_message_id: pollId, p_option_id: visible[0].option_id });
 
+      const closePollId = await rpc<string>(a.client, "nexo_messaging_create_poll", {
+        p_conversation_id: groupId, p_question: "Close authorization?", p_options: ["Keep", "Close"], p_allows_multiple: false,
+      });
+      await expectRpcError(
+        b.client,
+        "nexo_messaging_close_poll",
+        { p_message_id: closePollId },
+        "Non-creator member close"
+      );
+      await rpc<boolean>(a.client, "nexo_messaging_close_poll", { p_message_id: closePollId });
+
       const directId = await rpc<string>(a.client, "nexo_messaging_get_or_create_direct_conversation", {
         p_user_one: a.userId, p_user_two: b.userId,
       });
