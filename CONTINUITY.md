@@ -642,3 +642,8 @@ A repository implementation, deployment record, or source inspection alone does 
 - Android Home's source uses request tokens to discard stale refresh/scope responses, de-duplicates appended pages, prevents concurrent load-more requests, restores scroll by loading cursor pages, and exposes manual Refresh plus inline error feedback. No automatic connectivity-reconnect observer was found in this screen.
 - Read-only live row counts: 1 post, 2 reactions, 3 comments, 0 post attachments, 0 favorites, 0 hidden/feedback preferences, 0 snoozes. The dataset is too small for a meaningful ranking/query-plan benchmark; no performance claim is made.
 - Source/catalog review only. No Android JVM, device, reconnect, media or two-account runtime test ran.
+
+
+### Migration reconciliation cross-document correction
+- Updated `docs/MIGRATION_RECONCILIATION.csv` to align its 1 December posts-foundation row with the live destination ledger: `20261201120000 / posts_foundation`, 28 stored statements, 8,618 statement characters, version/name match = `yes`. The older 10 December “no live ledger row” text is superseded; byte-for-byte source equivalence is not claimed.
+- `docs/MIGRATION_PROVENANCE_MATRIX_20261229.csv` continues to mark that foundation `LIVE_MAPPED`, and classifies the new post-interaction candidate `SOURCE_ONLY_NOT_APPLIED`. The Dec 3–5 feed migration entries remain unresolved individually.
