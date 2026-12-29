@@ -76,7 +76,7 @@ class LegacyFeedPrivacyMigrationTests(unittest.TestCase):
 
     def test_active_viewer_is_required(self) -> None:
         self.assertIn("viewer_profile.account_status = 'active'", self.body)
-        self.assertIn("Active profile required", self.body)
+        self.assertIn("active profile required", self.body)
         self.assertIn("using errcode = '42501'", self.body)
 
     def test_all_rows_use_the_shared_post_visibility_boundary(self) -> None:
