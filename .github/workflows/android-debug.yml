@@ -402,7 +402,8 @@ jobs:
                   "apk_size_bytes": size,
               })
           primary = next(item for item in variants if item["abi"] == "arm64-v8a")
-          bootstrap = uploads["universal"]
+          bootstrap = dict(uploads["universal"])
+          bootstrap["apk_path"] = "app/build/outputs/apk/universal/debug/app-universal-debug.apk"
           bootstrap_apk = pathlib.Path(bootstrap["apk_path"])
           bootstrap_size = bootstrap_apk.stat().st_size
           bootstrap_digest = hashlib.sha256(bootstrap_apk.read_bytes()).hexdigest()
@@ -444,7 +445,7 @@ jobs:
             -H "Content-Type: application/json" \
             -H "x-github-actions-token: $GITHUB_TOKEN" \
             --data-binary @publish-final.json
-          echo "Four ABI APKs plus the one-time universal bootstrap were published to Supabase Storage."
+          echo "All four ABI APKs published to Supabase Storage. Universal bootstrap published for legacy updater compatibility."
 
       - name: Publish four-ABI release automatically on successful main pushes
         if: ${{ steps.build.outcome == 'success' && vars.NEXO_ENABLE_ABI_APK_PUBLICATION != 'true' && !(github.event_name == 'workflow_dispatch' && inputs.publish_release) }}
