@@ -260,19 +260,32 @@ object AppUpdateRepository {
         }
     }
 
+    private val supportedReleaseAbis = setOf(
+        "arm64-v8a",
+        "armeabi-v7a",
+        "x86_64",
+        "x86"
+    )
+
     private fun isTrustedApkUrl(url: String): Boolean =
         url.startsWith(SUPABASE_STORAGE_PUBLIC_PREFIX) &&
             url.removePrefix(SUPABASE_STORAGE_PUBLIC_PREFIX)
-                .matches(Regex("releases/nexo-[0-9]+-[0-9]+-universal\\.apk"))
+                .matches(Regex("releases/nexo-[0-9]+-[0-9]+-(arm64-v8a|armeabi-v7a|x86_64|x86|universal)\\.apk"))
 
     private fun selectCompatibleVariant(
         manifest: NexoAppUpdateManifest
     ): NexoAppUpdateManifest {
         if (manifest.apkVariants.isEmpty()) return manifest
-        require(manifest.apkVariants.size == 1 && manifest.apkVariants.single().abi == "universal") {
-            "The update manifest must contain exactly one universal APK."
-        }
-        val selected = manifest.apkVariants.single()
+
+        val selected = Build.SUPPORTED_ABIS
+            .asSequence()
+            .mapNotNull { deviceAbi ->
+                manifest.apkVariants.firstOrNull { it.abi == deviceAbi }
+            }
+            .firstOrNull()
+            ?: manifest.apkVariants.firstOrNull { it.abi == "universal" }
+            ?: error("No APK in this NEXO release supports this device architecture.")
+
         return manifest.copy(
             apkUrl = selected.apkUrl,
             apkSha256 = selected.apkSha256,
@@ -297,15 +310,24 @@ object AppUpdateRepository {
             "The update package size is invalid."
         }
         if (manifest.apkVariants.isNotEmpty()) {
-            val variant = manifest.apkVariants.singleOrNull()
+            require(manifest.apkVariants.map { it.abi }.distinct().size == manifest.apkVariants.size) {
+                "The update manifest contains duplicate APK architectures."
+            }
             require(
-                variant != null &&
-                    variant.abi == "universal" &&
-                    isTrustedApkUrl(variant.apkUrl) &&
-                    variant.apkSha256.matches(Regex("^[a-fA-F0-9]{64}$")) &&
-                    variant.apkSizeBytes in 1L..MAX_APK_SIZE_BYTES
+                manifest.apkVariants.all { variant ->
+                    (variant.abi in supportedReleaseAbis || variant.abi == "universal") &&
+                        isTrustedApkUrl(variant.apkUrl) &&
+                        variant.apkSha256.matches(Regex("^[a-fA-F0-9]{64}$")) &&
+                        variant.apkSizeBytes in 1L..MAX_APK_SIZE_BYTES
+                }
             ) {
-                "The update manifest contains an invalid universal APK entry."
+                "The update manifest contains an invalid APK architecture entry."
+            }
+            require(
+                manifest.apkVariants.size == 1 && manifest.apkVariants.single().abi == "universal" ||
+                    manifest.apkVariants.none { it.abi == "universal" }
+            ) {
+                "A universal APK cannot be mixed with ABI-specific APKs."
             }
         }
     }
