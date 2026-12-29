@@ -189,9 +189,11 @@ async function publishRelease(
     };
   });
   const primary = apkVariants.find((item) => item.abi === "arm64-v8a")!;
-  const primaryUrl = bootstrapPublicUrl ?? primary.apk_url;
-  const primarySha256 = bootstrap?.sha256 ?? primary.apk_sha256;
-  const primarySizeBytes = bootstrap?.size_bytes ?? primary.apk_size_bytes;
+  // The manifest always points to a supported ABI APK. The universal APK,
+  // when present, is retained in Storage only for legacy/manual recovery.
+  const primaryUrl = primary.apk_url;
+  const primarySha256 = primary.apk_sha256;
+  const primarySizeBytes = primary.apk_size_bytes;
   const manifest = {
     package_name: PACKAGE_NAME,
     version_code: versionCode,
@@ -353,7 +355,7 @@ Deno.serve(async (request: Request) => {
     const primary = variants.find((item) => item.abi === "arm64-v8a")!;
     const primaryPath = releasePath(versionCode, runId, "arm64-v8a");
     const bootstrapPath = bootstrap ? releasePath(versionCode, runId, "universal") : null;
-    const expectedPrimaryUrl = bootstrap ? publicUrl(bootstrapPath!) : publicUrl(primaryPath);
+    const expectedPrimaryUrl = publicUrl(primaryPath);
     const variantsMatch = manifestVariants.length === variants.length && variants.every((variant) => {
       const published = manifestVariants.find((item: any) => item?.abi === variant.abi);
       const expectedUrl = publicUrl(releasePath(versionCode, runId, variant.abi));
@@ -369,8 +371,8 @@ Deno.serve(async (request: Request) => {
       manifest.build_number !== run.run_number ||
       manifest.build_sha !== run.head_sha ||
       manifest.apk_url !== expectedPrimaryUrl ||
-      manifest.apk_sha256 !== (bootstrap?.sha256 ?? primary.sha256) ||
-      manifest.apk_size_bytes !== (bootstrap?.size_bytes ?? primary.size_bytes) ||
+      manifest.apk_sha256 !== primary.sha256 ||
+      manifest.apk_size_bytes !== primary.size_bytes ||
       !variantsMatch
     ) {
       return reply({ error: "Release metadata does not match the verified four-ABI GitHub build." }, 400);
