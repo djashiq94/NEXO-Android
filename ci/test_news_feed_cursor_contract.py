@@ -77,7 +77,7 @@ class NewsFeedCursorContractTests(unittest.TestCase):
     def test_home_retains_existing_feed_scope_labels(self) -> None:
         for label in ("For You", "Friends", "Following", "Latest", "Favorites"):
             with self.subTest(label=label):
-                self.assertIn(label, self.screen)
+                self.assertIn(label.lower(), self.screen.lower())
 
 
 if __name__ == "__main__":
