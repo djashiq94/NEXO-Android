@@ -262,7 +262,7 @@ Deno.serve(async (request: Request) => {
         uploads.push({
           abi: variant.abi,
           apk_path: apkPath,
-          apk_upload_url: `${SUPABASE_URL}${data.signedUrl}`,
+          apk_upload_url: absoluteSignedUrl(data.signedUrl),
           apk_public_url: publicUrl(apkPath),
         });
       }
