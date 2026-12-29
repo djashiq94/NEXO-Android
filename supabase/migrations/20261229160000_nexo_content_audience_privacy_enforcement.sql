@@ -288,6 +288,40 @@ begin
 end;
 $function$;
 
+create or replace function public.nexo_posts_get_custom_audience(
+    p_post_id uuid
+)
+returns table(viewer_user_id uuid)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $function$
+declare
+    v_owner uuid := auth.uid();
+begin
+    if v_owner is null then
+        raise exception 'Authentication required' using errcode = '28000';
+    end if;
+    if not exists (
+        select 1 from public.posts p
+        where p.id = p_post_id
+          and p.author_id = v_owner
+          and p.visibility = 'custom'
+          and p.status in ('draft','active')
+          and p.deleted_at is null
+    ) then
+        raise exception 'Post unavailable' using errcode = '42501';
+    end if;
+    return query
+    select a.viewer_user_id
+    from public.post_custom_audience a
+    where a.post_id = p_post_id
+      and a.owner_user_id = v_owner
+    order by a.viewer_user_id;
+end;
+$function$;
+
 create or replace function public.nexo_posts_create_custom(
     p_content text,
     p_viewer_user_ids uuid[]
@@ -507,12 +541,14 @@ $function$;
 
 -- RPCs are explicit APIs; private audience membership tables are never exposed.
 revoke all on function public.nexo_posts_set_custom_audience(uuid,uuid[]) from public, anon;
+revoke all on function public.nexo_posts_get_custom_audience(uuid) from public, anon;
 revoke all on function public.nexo_posts_create_custom(text,uuid[]) from public, anon;
 revoke all on function public.nexo_posts_update_custom(uuid,text,uuid[]) from public, anon;
 revoke all on function public.nexo_posts_create_with_background_custom(text,text,uuid[]) from public, anon;
 revoke all on function public.nexo_stories_create_with_custom_audience(text,text,text,text,uuid[]) from public, anon;
 revoke all on function public.nexo_stories_create_post_share_custom(uuid,text,uuid[]) from public, anon;
 grant execute on function public.nexo_posts_set_custom_audience(uuid,uuid[]) to authenticated;
+grant execute on function public.nexo_posts_get_custom_audience(uuid) to authenticated;
 grant execute on function public.nexo_posts_create_custom(text,uuid[]) to authenticated;
 grant execute on function public.nexo_posts_update_custom(uuid,text,uuid[]) to authenticated;
 grant execute on function public.nexo_posts_create_with_background_custom(text,text,uuid[]) to authenticated;
