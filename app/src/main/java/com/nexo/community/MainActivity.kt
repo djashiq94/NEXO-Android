@@ -969,7 +969,6 @@ private fun NexoApp(
                                 "reason=" + securityError::class.simpleName
                             )
                         }
-                        }
 
                         if (!isCurrentSessionOwner()) {
                             return@collect
