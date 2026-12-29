@@ -38,7 +38,7 @@ The script runs Android JVM unit tests, builds the four ABI-specific debug APKs,
 
 The release build produces four ABI-specific APKs: `nexo-arm64-v8a.apk`, `nexo-armeabi-v7a.apk`, `nexo-x86_64.apk`, and `nexo-x86.apk`.
 
-    artifacts/nexo-universal-debug.apk
+    artifacts/nexo-arm64-v8a-debug.apk, artifacts/nexo-armeabi-v7a-debug.apk, artifacts/nexo-x86_64-debug.apk, and artifacts/nexo-x86-debug.apk
 
 For normal updates, use **NEXO → Settings → App updates → Check now** after the script confirms publication. The Explorer download is available for manual testing, but the in-app updater is the preferred installation route.
 
@@ -52,7 +52,7 @@ The APK currently installed from this Codespace is signed with this Codespace's 
        git pull origin main
        bash ci/sync-debug-signing-key.sh
 
-3. The helper verifies that `~/.android/debug.keystore` matches the universal APK created by this Codespace, then uploads that exact key without printing or committing it to:
+3. The helper verifies that `~/.android/debug.keystore` matches the previously built universal APK or the arm64-v8a APK created by this Codespace, then uploads that exact key without printing or committing it to:
    - GitHub Actions repository secret `NEXO_DEBUG_KEYSTORE_BASE64`.
    - GitHub Codespaces user secret `NEXO_DEBUG_KEYSTORE_BASE64`, restricted to `djashiq94/NEXO-Android`.
 4. In Appwrite Console, create a narrowly scoped API key for the isolated NEXO Appwrite project. Grant only `files.read`, `files.write`, `rows.read`, and `rows.write`. Save the key in:
@@ -66,8 +66,8 @@ The APK currently installed from this Codespace is signed with this Codespace's 
 
        bash ci/build-apk-codespaces.sh
 
-   The script verifies the shared signing key, runs JVM tests, builds the universal and four ABI APKs, verifies signatures, uploads the four ABI variants to Appwrite, verifies file metadata and public-read access, writes and reads back the `latest` manifest, and only then removes older Appwrite release APKs.
-8. When the script confirms the Appwrite manifest has been publicly verified, install through **NEXO → Settings → App updates → Check now**. Do not install the universal APK manually; the in-app updater checks the checksum, package, version and signing certificate before asking Android to install.
+   The script verifies the shared signing key, runs JVM tests, builds the four ABI APKs, verifies signatures, uploads the four ABI variants to Appwrite, verifies file metadata and public-read access, writes and reads back the `latest` manifest, and only then removes older Appwrite release APKs.
+8. When the script confirms the Appwrite manifest has been publicly verified, install through **NEXO → Settings → App updates → Check now**. Prefer the in-app updater; it chooses the device-compatible ABI and checks the checksum, package, version and signing certificate before asking Android to install.
 
 The GitHub Actions workflow still requires the signing secret `NEXO_DEBUG_KEYSTORE_BASE64` before APK packaging. If the Appwrite key is missing on an ordinary push, the build can complete but publication is skipped. A manually requested publication fails clearly when `NEXO_APPWRITE_API_KEY` is missing.
 
