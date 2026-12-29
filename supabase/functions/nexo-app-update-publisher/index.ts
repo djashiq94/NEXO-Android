@@ -117,7 +117,7 @@ async function getLatestVersionCode(): Promise<number> {
   return version;
 }
 
-function releasePath(versionCode: number, runId: number, abi: AbiName): string {
+function releasePath(versionCode: number, runId: number, abi: AbiName | "universal"): string {
   return `${RELEASE_PREFIX}nexo-${versionCode}-${runId}-${abi}.apk`;
 }
 
