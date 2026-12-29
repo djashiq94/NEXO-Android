@@ -162,6 +162,8 @@ fun LiveFeedScreen(
     var draft by remember { mutableStateOf("") }
     var backgroundStyle by remember { mutableStateOf<String?>(null) }
     var visibility by remember { mutableStateOf("friends") }
+    var defaultPostVisibility by remember { mutableStateOf("friends") }
+    var defaultStoryVisibility by remember { mutableStateOf("friends") }
     var visibilityMenu by remember { mutableStateOf(false) }
     var customPostAudienceIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var loading by remember { mutableStateOf(true) }
@@ -360,6 +362,16 @@ fun LiveFeedScreen(
     }
 
     LaunchedEffect(Unit) {
+        try {
+            val privacyDefaults = ProfileRepository.loadPrivacySettings()
+            defaultPostVisibility = privacyDefaults.defaultPostVisibility
+            defaultStoryVisibility = privacyDefaults.defaultStoryVisibility
+            visibility = privacyDefaults.defaultPostVisibility
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Friends remains the safe composer default if privacy settings cannot load.
+        }
         favoriteMemberIds = PostsRepository.loadFavoriteMembers().getOrDefault(emptySet())
         loadHomeStories()
         loadHomeFriends()
@@ -661,7 +673,7 @@ fun LiveFeedScreen(
                                         backgroundStyle = null
                                         selectedMediaUris = emptyList()
                                         customPostAudienceIds = emptySet()
-                                        visibility = "friends"
+                                        visibility = defaultPostVisibility
                                         refresh()
                                     } catch (cancelled: CancellationException) {
                                         throw cancelled
@@ -1128,6 +1140,7 @@ fun LiveFeedScreen(
         NexoStoryCreateDialog(
             onDismiss = { showStoryCreator = false },
             friends = friends,
+            defaultVisibility = defaultStoryVisibility,
             onSubmit = { mediaUri, caption, audience, photoEdits, videoEdits ->
                 if (mediaUri == null) {
                     StoriesRepository.createTextStory(caption, audience)
