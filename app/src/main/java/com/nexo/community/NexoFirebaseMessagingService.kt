@@ -35,9 +35,6 @@ private const val NEXO_CHANNEL_ID = "nexo_notifications"
 
 class NexoFirebaseMessagingService : FirebaseMessagingService() {
 
-    private val serviceScope =
-        CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
     override fun onNewToken(token: String) {
         super.onNewToken(token)
 
@@ -56,6 +53,22 @@ class NexoFirebaseMessagingService : FirebaseMessagingService() {
             "push_message_received",
             "notification_type=$notificationType; notification_id_present=${!message.data["notification_id"].isNullOrBlank()}; has_notification_payload=${message.notification != null}"
         )
+
+        // A push can be in flight while the user switches accounts. Once the
+        // push worker includes recipient_id, never render an event belonging to
+        // another account. Older payloads without this field retain the existing
+        // behavior until the worker migration is deployed.
+        val recipientId = message.data["recipient_id"]
+        if (!recipientId.isNullOrBlank()) {
+            val currentUserId = NexoSupabase.client.auth.currentUserOrNull()?.id
+            if (currentUserId == null || currentUserId != recipientId) {
+                NexoDiagnostics.record(
+                    "push_display_skipped",
+                    "reason=recipient_account_mismatch; recipient_present=true; authenticated_user_present=${currentUserId != null}"
+                )
+                return
+            }
+        }
 
         val displayText = resolveNexoPushDisplayText(
             notificationType = notificationType,
