@@ -1,5 +1,6 @@
 -- Keep conversation unread state consistent with opening a conversation.
 -- Reading a conversation must clear a manual "mark unread" flag.
+-- This migration is intentionally separate from the historical poll/location migration.
 create or replace function public.nexo_messaging_mark_conversation_read(p_conversation_id uuid)
 returns boolean
 language plpgsql
