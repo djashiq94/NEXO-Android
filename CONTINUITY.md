@@ -420,3 +420,51 @@ A repository implementation, deployment record, or source inspection alone does 
 - Confirmed migration provenance blocker: historical 3–5 December feed migrations are not individually matched in the current destination ledger; the feed objects/functions exist alongside the 26 December transfer/baseline sequence. Reconcile transfer SQL and final live definitions before any new feed migration.
 - Live social dataset is tiny; no performance conclusion can be drawn from current row counts. Current physical-device/two-account acceptance remains pending.
 - **No implementation started.** No schema, policy, RPC, data, Storage, or deployment changes were made. Next task is P0 migration-provenance reconciliation and isolated legacy-feed privacy validation before new News Feed schema/UI work.
+
+
+## 29 December 2026 — News Feed P0 provenance and legacy privacy continuation
+
+### P0.1 — Dec 3–5 feed provenance mapped to Dec 26 transfer snapshot
+- Re-read `CONTINUITY.md`, `README.md`, the News Feed plan/audit, posts provenance, legacy-feed remediation, and the current security invariant SQL before continuing.
+- Corrected the stale statement in `docs/POSTS_FOUNDATION_PROVENANCE.md`: the live destination ledger does contain `20261201120000 / posts_foundation` (28 stored statements; 8,618 total statement characters). `docs/MIGRATION_PROVENANCE_MATRIX_20261229.csv` marks the version/name as `LIVE_MAPPED`.
+- Inspected the actual destination-stored transfer SQL, not the tracked no-op placeholders. `20261226114737 / nexo_transfer_schema_tables` contains definitions for posts, reactions, comments, attachments, background styles and feed preference tables. `20261226115055 / nexo_transfer_functions_v2_1` contains current feed RPC definitions; normalized-whitespace catalog comparison located the live definitions for the shared visibility helper, cursor RPC, recommended/scoped base RPCs, and favorite/feedback/snooze/reset RPCs within that stored transfer statement.
+- Mapped related constraints, indexes, triggers, RLS and policy stages to `20261226114841`, `20261226114844`, `20261226114913`, `20261226115113`, `20261226115125` and `20261226115128`. Post/reaction/comment/attachment/background-style data-transfer ledger stages are separately identified.
+- Added `docs/NEWS_FEED_MIGRATION_PROVENANCE_RECONCILIATION_20261229.md` with the source-to-object mapping and evidence boundaries.
+- **Status:** core News Feed object-level transfer mapping is established. Original per-file Dec 3–5 migration lineage remains unresolved; those versions remain `PRE_TRANSFER_UNMAPPED` in the matrix. This is not authorization to replay historical migrations. P0.1 is **PARTIALLY VERIFIED**, not fully closed.
+
+### P0.2 — Legacy offset-feed privacy candidate
+- Re-read live `pg_get_functiondef` and ACLs for `nexo_posts_get_feed(integer,integer)`, `nexo_posts_get_feed_cursor`, and `nexo_posts_can_view_post`.
+- Confirmed the live legacy RPC is still SECURITY DEFINER, authenticated-executable, empty search_path, anon-denied, and lacks both the shared visibility helper and active-viewer check. The cursor RPC requires an active viewer and applies shared visibility, reciprocal-block, hidden-post and snooze checks.
+- Corrected the existing forward-only candidate `supabase/migrations/20261221100000_nexo_legacy_feed_privacy_hardening.sql` to reject inactive viewers while preserving anonymous empty-result behavior, the two-integer signature, eleven-column return shape, STABLE/SECURITY DEFINER/empty-search-path context and intended authenticated-only EXECUTE.
+- Added an inactive-viewer regression assertion to `ci/postgres/legacy_feed_privacy_assertions.sql`, and source guards in `ci/test_legacy_feed_privacy_migration.py` and `ci/test_legacy_feed_privacy_postgres_runner.py`.
+- **Status:** candidate is **CODE ONLY / NOT APPLIED**. No production DDL, grants, rows or ledger entries were changed. This environment has no `psql`, PostgreSQL server, Supabase CLI, or dedicated non-production database; isolated execution is still pending.
+
+### P0.3 — Repeatable cursor/privacy source contracts
+- Added `ci/test_news_feed_cursor_contract.py` to guard the five existing scopes, active-viewer/shared visibility, mutual blocks, hidden/snoozed filtering, fixed ranking snapshot, keyset ordering, has-more semantics and Android cursor RPC wiring.
+- Updated `.github/workflows/android-debug.yml` to execute the legacy migration source tests, isolated-runner safety/source guards and new cursor contract test before Android SDK/Gradle setup.
+- **Status:** test source and CI wiring are **CODE ONLY** until a GitHub Actions run executes and reports the new step. The legacy runner's actual PostgreSQL suite has not run in this session.
+
+### P1 — Existing feed quality review
+- Rechecked the five-scope Home screen, repository cursor serialization, ranking snapshot handling, and the live cursor function's active-viewer, visibility, block, hide/snooze, keyset and has-more behavior.
+- **Status:** **CODE ONLY**. No live pagination under changing content/preferences, reaction/comment optimistic rollback, media authorization, reconnect, query performance benchmark or two-account UI acceptance was executed. Two-account/physical-device checks remain **NEEDS LIVE DEVICE**.
+
+### P2 gate
+- Mentions/tagging, hashtags, feelings/activities, check-ins, post polls and scheduled posts remain gated. No new feature schema/UI was started because P0 isolated runtime validation and P1 acceptance are not green.
+
+### Files changed
+- Added `docs/NEWS_FEED_MIGRATION_PROVENANCE_RECONCILIATION_20261229.md`.
+- Updated `docs/POSTS_FOUNDATION_PROVENANCE.md`.
+- Updated `supabase/migrations/20261221100000_nexo_legacy_feed_privacy_hardening.sql`.
+- Updated `ci/postgres/legacy_feed_privacy_assertions.sql`.
+- Updated `ci/test_legacy_feed_privacy_migration.py`.
+- Updated `ci/test_legacy_feed_privacy_postgres_runner.py`.
+- Added `ci/test_news_feed_cursor_contract.py`.
+- Updated `.github/workflows/android-debug.yml`.
+- No Android app runtime code, production schema, policies, RPCs, data, Storage, APK artifacts or deployed functions were changed.
+
+### Evidence checkpoint
+- Live destination migration ledger/catalog inspection: **VERIFIED BY READ-ONLY SQL** for listed identities, function definitions, RLS and direct grants.
+- Transfer SQL object-level mapping: **VERIFIED BY READ-ONLY SQL**; exact original Dec 3–5 per-file migration lineage: **UNRESOLVED**.
+- Legacy privacy correction and cursor contract tests: **CODE ONLY** pending current Actions output and isolated PostgreSQL execution.
+- Two-account and physical-device News Feed acceptance: **NEEDS LIVE DEVICE**.
+- Latest source commit at checkpoint: `f52a8351b4d5dd141697a3838cf34b0dc8d4fee5` (additional CI run may follow).
