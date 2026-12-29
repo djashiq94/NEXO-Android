@@ -531,7 +531,9 @@ internal fun NexoStoryOverlayEditor(
 @Composable
 fun NexoStoryCreateDialog(
     onDismiss: () -> Unit,
-    onSubmit: suspend (Uri?, String, String, NexoStoryPhotoEdits?, NexoStoryVideoEdits?) -> Unit
+    onSubmit: suspend (Uri?, String, String, NexoStoryPhotoEdits?, NexoStoryVideoEdits?) -> Unit,
+    friends: List<NexoFriendListMember> = emptyList(),
+    onSubmitCustom: (suspend (Uri?, String, Set<String>, NexoStoryPhotoEdits?, NexoStoryVideoEdits?) -> Unit)? = null
 ) {
     val context = LocalContext.current
     var caption by remember { mutableStateOf("") }
@@ -542,6 +544,7 @@ fun NexoStoryCreateDialog(
     var cropMode by remember { mutableStateOf("original") }
     var photoFilter by remember { mutableStateOf("original") }
     var visibility by remember { mutableStateOf("friends") }
+    var customAudienceUserIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var audienceExpanded by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -761,6 +764,8 @@ fun NexoStoryCreateDialog(
                         text = "Audience: " + when (visibility) {
                             "public" -> "Public"
                             "followers" -> "Followers"
+                            "only_me" -> "Only me"
+                            "custom" -> "Custom"
                             else -> "Friends"
                         },
                         onClick = { audienceExpanded = true },
@@ -774,7 +779,9 @@ fun NexoStoryCreateDialog(
                         listOf(
                             "friends" to "Friends",
                             "followers" to "Followers",
-                            "public" to "Public"
+                            "public" to "Public",
+                            "only_me" to "Only me",
+                            "custom" to "Custom"
                         ).forEach { (value, label) ->
                             DropdownMenuItem(
                                 text = { Text(label) },
@@ -784,6 +791,50 @@ fun NexoStoryCreateDialog(
                                 }
                             )
                         }
+                    }
+                }
+                if (visibility == "custom") {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 160.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text("Choose friends who can view this Story", style = MaterialTheme.typography.labelMedium)
+                        if (friends.isEmpty()) {
+                            Text("Add friends before creating a custom audience.", style = MaterialTheme.typography.bodySmall)
+                        } else {
+                            friends.forEach { friend ->
+                                val selected = friend.userId in customAudienceUserIds
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        customAudienceUserIds = if (selected) {
+                                            customAudienceUserIds - friend.userId
+                                        } else if (customAudienceUserIds.size < 500) {
+                                            customAudienceUserIds + friend.userId
+                                        } else customAudienceUserIds
+                                    },
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Checkbox(
+                                        checked = selected,
+                                        onCheckedChange = { checked ->
+                                            customAudienceUserIds = when {
+                                                checked && customAudienceUserIds.size < 500 ->
+                                                    customAudienceUserIds + friend.userId
+                                                !checked -> customAudienceUserIds - friend.userId
+                                                else -> customAudienceUserIds
+                                            }
+                                        },
+                                        enabled = !saving
+                                    )
+                                    Text(
+                                        listOfNotNull(friend.firstName, friend.lastName)
+                                            .joinToString(" ").ifBlank { friend.username ?: "NEXO member" }
+                                    )
+                                }
+                            }
+                        }
+                        Text("${customAudienceUserIds.size}/500 selected", style = MaterialTheme.typography.labelSmall)
                     }
                 }
                 Text(
@@ -802,6 +853,7 @@ fun NexoStoryCreateDialog(
                     val mediaUri = selectedMedia
                     !saving && !inspectingVideo &&
                         (mediaUri != null || caption.isNotBlank()) &&
+                        (visibility != "custom" || (onSubmitCustom != null && customAudienceUserIds.isNotEmpty())) &&
                         (mediaUri == null ||
                             context.contentResolver.getType(mediaUri)?.lowercase()
                                 ?.let { it.startsWith("image/") || (it == "video/mp4" && videoInfo != null) } == true)
@@ -811,34 +863,42 @@ fun NexoStoryCreateDialog(
                         saving = true
                         error = null
                         try {
-                            onSubmit(
-                                selectedMedia,
-                                caption.trim(),
-                                visibility,
-                                if (selectedMedia != null) buildNexoStoryPhotoEdits(
+                            val photoEdits = if (selectedMedia != null) {
+                                buildNexoStoryPhotoEdits(
                                     overlayText, selectedSticker, rotationDegrees, cropMode, photoFilter
-                                ) else null,
-                                selectedMedia
-                                    ?.takeIf { selectedUri ->
-                                        context.contentResolver.getType(selectedUri)?.lowercase() == "video/mp4"
+                                )
+                            } else null
+                            val videoEdits = selectedMedia
+                                ?.takeIf { selectedUri ->
+                                    context.contentResolver.getType(selectedUri)?.lowercase() == "video/mp4"
+                                }
+                                ?.let {
+                                    videoInfo?.let { info ->
+                                        buildNexoStoryVideoEdits(
+                                            info.durationMs,
+                                            videoTrimStartMs,
+                                            videoTrimEndMs,
+                                            videoCropMode,
+                                            info.width,
+                                            info.height,
+                                            info.rotationDegrees,
+                                            videoFilter,
+                                            videoBrightness,
+                                            videoContrast
+                                        )
                                     }
-                                    ?.let {
-                                        videoInfo?.let { info ->
-                                            buildNexoStoryVideoEdits(
-                                                info.durationMs,
-                                                videoTrimStartMs,
-                                                videoTrimEndMs,
-                                                videoCropMode,
-                                                info.width,
-                                                info.height,
-                                                info.rotationDegrees,
-                                                videoFilter,
-                                                videoBrightness,
-                                                videoContrast
-                                            )
-                                        }
-                                    }
-                            )
+                                }
+                            if (visibility == "custom") {
+                                onSubmitCustom?.invoke(
+                                    selectedMedia,
+                                    caption.trim(),
+                                    customAudienceUserIds,
+                                    photoEdits,
+                                    videoEdits
+                                ) ?: throw IllegalStateException("Custom Story audiences are unavailable.")
+                            } else {
+                                onSubmit(selectedMedia, caption.trim(), visibility, photoEdits, videoEdits)
+                            }
                             onDismiss()
                         } catch (cancelled: CancellationException) {
                             throw cancelled
