@@ -821,6 +821,7 @@ private fun NexoApp(
 
     suspend fun evaluateMfaGate() {
         val assurance = sessionSupabaseClient.auth.mfa.getAuthenticatorAssuranceLevel()
+        if (!isCurrentSessionOwner()) return
         if (
             requiresMfaChallenge(
                 currentIsAal2 = assurance.current == AuthenticatorAssuranceLevel.AAL2,
@@ -837,6 +838,7 @@ private fun NexoApp(
                         type = factor.factorType
                     )
                 }
+            if (!isCurrentSessionOwner()) return
             check(factors.isNotEmpty()) { "Your account requires a second factor, but no verified factor is available." }
             mfaRequiredFactors = factors
             authUiState = AuthUiState.MfaRequired
@@ -998,6 +1000,9 @@ private fun NexoApp(
             try {
                 if (sessionSupabaseClient.auth.currentSessionOrNull() != null) {
                     evaluateMfaGate()
+                    if (!isCurrentSessionOwner()) {
+                        return@LaunchedEffect
+                    }
                     NexoDiagnostics.record("auth_restore_timeout_recovered_from_local_session")
                 } else {
                     authUiState = AuthUiState.SignedOut
