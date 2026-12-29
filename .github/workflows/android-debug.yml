@@ -181,6 +181,9 @@ jobs:
           NEXO_TEST_ALLOW_MUTATIONS: ${{ secrets.NEXO_TEST_ALLOW_MUTATIONS }}
         run: deno test --allow-env --allow-net supabase/tests/messenger_polls_location_integration_test.ts
       # Keep dependency diagnostics in the live Actions job log; do not consume artifact storage.
+      - name: Validate Messenger polls and location migration contract
+        run: python ci/test_messenger_polls_location_migration.py
+
       - name: Inspect resolved Android networking dependencies
         if: ${{ success() || failure() }}
         shell: bash
