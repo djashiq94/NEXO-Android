@@ -62,6 +62,7 @@ fun ProfileScreen(
 ) {
     var profile by remember { mutableStateOf<NexoProfile?>(null) }
     var profileCounts by remember { mutableStateOf<NexoProfileCounts?>(null) }
+    var privateInfo by remember { mutableStateOf<NexoPrivateInfo?>(null) }
     var profilePhoto by remember { mutableStateOf<Bitmap?>(null) }
     var coverPhoto by remember { mutableStateOf<Bitmap?>(null) }
     var isLoading by remember { mutableStateOf(true) }
@@ -75,10 +76,21 @@ fun ProfileScreen(
         errorMessage = null
         profilePhoto = null
         coverPhoto = null
+        privateInfo = null
 
         try {
             val loaded = ProfileRepository.loadCurrentProfile()
             profile = loaded
+
+            // Private details are owner-only and optional; a missing row must
+            // not prevent the public profile shell from loading.
+            privateInfo = try {
+                ProfileRepository.loadPrivateInfo()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
 
             // Relationship totals are a separate owner-only RPC. A temporary
             // count failure must not prevent the member from opening their profile.
@@ -447,6 +459,30 @@ fun ProfileScreen(
                                     "Hometown",
                                     member.hometown?.takeIf { it.isNotBlank() } ?: "Not added"
                                 )
+                                if (privateInfo != null) {
+                                    OwnProfileDetail(
+                                        "Date of birth",
+                                        privateInfo?.dateOfBirth?.takeIf { it.isNotBlank() } ?: "Not added"
+                                    )
+                                    OwnProfileDetail(
+                                        "Gender",
+                                        privateInfo?.gender?.takeIf { it.isNotBlank() } ?: "Not added"
+                                    )
+                                    OwnProfileDetail(
+                                        "Education",
+                                        privateInfo?.education?.takeIf { it.isNotBlank() } ?: "Not added"
+                                    )
+                                    OwnProfileDetail(
+                                        "Workplace",
+                                        privateInfo?.workplace?.takeIf { it.isNotBlank() } ?: "Not added"
+                                    )
+                                } else {
+                                    Text(
+                                        "Private details are temporarily unavailable.",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
                                 OwnProfileDetail(
                                     "Account status",
                                     member.accountStatus.replaceFirstChar { it.uppercase() }
