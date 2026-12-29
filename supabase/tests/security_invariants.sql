@@ -1059,6 +1059,27 @@ begin
             raise exception 'Legacy Post read/interaction RPC bypasses the shared visibility helper';
         end if;
     end loop;
+    v_definition := pg_get_functiondef('public.nexo_stories_feed(integer,integer)'::regprocedure);
+    if position('nexo_stories_can_view' in v_definition) = 0 then
+        raise exception 'Story feed does not use the shared Story visibility helper';
+    end if;
+
+    v_definition := pg_get_functiondef('public.nexo_stories_can_view_storage_path(text)'::regprocedure);
+    if position('nexo_stories_can_view' in v_definition) = 0 then
+        raise exception 'Story media Storage authorization bypasses the shared Story visibility helper';
+    end if;
+
+    foreach v_definition in array array[
+        pg_get_functiondef('public.nexo_posts_get_feed_cursor(text,integer,double precision,integer,integer,timestamptz,uuid,timestamptz)'::regprocedure),
+        pg_get_functiondef('public.nexo_posts_get_member_profile(uuid,integer,integer)'::regprocedure),
+        pg_get_functiondef('public.nexo_posts_get_member_reels(uuid,integer,integer)'::regprocedure),
+        pg_get_functiondef('public.nexo_posts_can_view_media(text)'::regprocedure)
+    ] loop
+        if position('nexo_posts_can_view_post' in v_definition) = 0 then
+            raise exception 'A Post feed/profile/Reels/media read path bypasses the shared Post visibility helper';
+        end if;
+    end loop;
+
 end;
 $$;
 
