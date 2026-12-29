@@ -3,8 +3,8 @@
 > Single source of truth for AI coding sessions. Update this file at the end of every meaningful PR or session. Do not invent features or tables not confirmed in the repo.
 
 ## Current Snapshot
-- **Last updated:** 2026-12-29 (NEXO Profile P0 reliability and privacy-safe About implementation)
-- **Active branch / commit:** `main` / `bd9ade69ddb955adabb99fbf35a50e00732b3a7d` (HEAD immediately before this profile checkpoint commit)
+- **Last updated:** 2026-12-29 (Messenger poll/location authorization regression fixture)
+- **Active branch / commit:** `main` / `6038e0dcbd056d7b99fb7c5f4f58042ee5b01975` (HEAD immediately before this Messenger checkpoint commit)
 - **Current phase:** NEXO Profile P0 reliability/privacy hardening; Messenger P1 and global CI/security gates remain monitored
 
 ## Architecture Boundaries (Do Not Violate)
@@ -577,3 +577,32 @@ A repository implementation, deployment record, or source inspection alone does 
 - Both `nexo_posts_get_feed(integer,integer)` and the two post-interaction mutations remain unchanged in production; the two candidate migrations are not applied.
 - P2+ post-composition work remains gated. No mentions, hashtags, feelings, check-ins, post polls or scheduled-post schema/UI was started.
 - Current repository head observed before this continuity update: `4868eeb8832b1d9c0b841a73f9f91c3a558bbcb8`. This includes other concurrent mainline changes; this checkpoint only claims the files and commits listed above.
+
+
+## 29 December 2026 — Messenger execution follow-up
+
+### P0.1 — Run #2529 recovery
+- Run #2529 / `52476476980` failed Android Kotlin compilation at `MessagingRepository.kt:1379:57`: poll option serialization passed a `String` to a `JsonElement` API.
+- The mainline fix serializes each option as `JsonPrimitive(it)`. Run #2657 / `52510374635` then passed the Android JVM unit tests, instrumentation-test compilation, XML validation and four-ABI APK assembly. Its final APK publication step failed because the returned upload URL resolved to the malformed host `jkulhszqwgfuyqnqhnes.supabase.cohttps`; no APK publication is claimed.
+- Run #2696 / `52512937566` passed source/contract gates and JVM unit tests but was cancelled before instrumentation compilation. Later runs #2763 and #2778 were cancelled by newer mainline pushes; cancellations are not test failures.
+- Four-ABI publication remains gated until the updater compatibility transition is approved. Do not bypass the gate.
+
+### P0.2 — Poll/location authorization tests
+- `supabase/tests/messenger_polls_location_integration_test.ts` contains positive group-member and negative non-member poll read/vote, direct-chat creation, invalid option count, blocked/removed member, expired-location and non-creator-close checks. CI reports the live Deno integration test as **IGNORED** because dedicated non-production test credentials are not configured.
+- The transactional SQL fixture was previously executed inside explicit `BEGIN/ROLLBACK` transactions and passed without SQL exceptions; post-rollback checks found no fixture rows persisted.
+- Follow-up regression coverage was added to `supabase/tests/messenger_polls_location_transactional.sql`: a current member must read the expected coordinates; after membership removal the same unexpired location must return zero rows; after membership restoration, TTL expiry must still return zero rows.
+- **Verification boundary:** the new location non-member assertions are **CODE ONLY / NOT RE-RUN**. The connected Supabase account exposes only the NEXO project, not a dedicated isolated project. No production SQL was executed as a substitute.
+
+### P1.1 / P1.2 — Polls and location
+- Group poll cards refresh from the conversation's private, sanitized Realtime broadcast; creator/admin close controls and expiry labels are implemented. The private broadcast payload contains message/event identifiers only, not vote identity or location coordinates.
+- Location UI includes fine/coarse permission handling, bounded current-location acquisition, 5-minute to 24-hour TTL choices, expiry state and `geo:` map handoff. Repository RPCs and server-side member/block/expiry checks are wired.
+- **CODE + PRIOR TRANSACTIONAL DB TESTED / NEEDS LIVE DEVICE:** actual Android permission prompts, GPS/network provider behavior, map handoff and two-device realtime acceptance remain unverified.
+
+### P1.3 / P1.4 — Remaining Messenger source work
+- Attachment forwarding, destination re-upload, orphan cleanup on failed message registration, and existing edit/reply/delete/forward paths are present in source.
+- Physical two-account acceptance remains **NEEDS LIVE DEVICE**; no E2EE completion claim is made.
+
+### Files changed in this follow-up
+- Updated `supabase/tests/messenger_polls_location_transactional.sql` to assert active-member coordinate access, immediate non-member denial, and independent TTL expiry denial.
+- Updated `CONTINUITY.md` with the CI evidence, test boundary and remaining live-device requirements.
+- No production schema/data, Storage APK artifacts, legacy CI/release files or deployment settings were changed.
