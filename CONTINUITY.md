@@ -3,8 +3,8 @@
 > Single source of truth for AI coding sessions. Update this file at the end of every meaningful PR or session. Do not invent features or tables not confirmed in the repo.
 
 ## Current Snapshot
-- **Last updated:** 2026-12-29 (APK Storage retains latest two release versions)
-- **Active branch / commit:** `main` / `fa01a4baecdd63764ef14211289eaf931705bb16`
+- **Last updated:** 2026-12-29 (four-ABI APK release pipeline and eight-file retention policy source changes)
+- **Active branch / commit:** `main` / `c943046933ed0336522eb56f5337dbc1f57b90f6`
 - **Current phase:** Nexo Messenger P1 core-parity track; P0 CI/security gates remain monitored; live-device acceptance remains separate
 
 ## Architecture Boundaries (Do Not Violate)
@@ -383,3 +383,17 @@ A repository implementation, deployment record, or source inspection alone does 
 - Verification: retention algorithm scenario checks passed locally (current + previous retained; older-version ABI files selected; unrelated/malformed objects preserved; invalid count rejected). The complete committed Python publisher test suite has **not yet been executed** in this environment.
 - No APK build or release publication was triggered. Next real publication will apply the new retention policy only after the new APK and public manifest are verified.
 - Current mainline at this checkpoint: `fa01a4baecdd63764ef14211289eaf931705bb16`.
+
+
+## 29 December 2026 — Four-ABI Android release and eight-APK retention policy
+
+- Owner instruction: build exactly four APK variants for each NEXO release — `arm64-v8a`, `armeabi-v7a`, `x86_64`, and `x86`. The Android updater must choose the first compatible ABI in the device's `Build.SUPPORTED_ABIS` preference order.
+- Storage target: retain exactly the four APKs from the newest release and the four APKs from the immediately previous release (eight APKs total). Legacy `armeabi`, `mips`, and `mips64` are not build targets.
+- Updated `app/build.gradle.kts` with four ABI product flavors. All four flavors share the same package, signing configuration and release version code.
+- Updated `AppUpdateRepository.kt` to select the first matching supported ABI, accept only the four supported ABI-specific release filenames (plus the old universal manifest during transition), and reject duplicate/unknown ABI entries or mixed universal + split manifests.
+- Updated `.github/workflows/android-debug.yml` to build all four flavors, run the JVM/instrumentation compile gates on the arm64 flavor, upload all four artifacts through the Supabase publisher prepare/publish contract, and publish one manifest containing all four variants.
+- Updated `supabase/functions/nexo-app-update-publisher/index.ts` source to require all four unique ABI variants, create four signed upload URLs, verify all four objects/metadata, and retain only the four files for each of the newest two release versions. It deletes only recognized NEXO APK filenames and leaves unrelated Storage objects untouched.
+- Updated the optional Appwrite publisher and its regression tests to collect and verify all four ABI variants; updated Codespaces, Appcircle and Codemagic build scripts to assemble/package all four variants. Updated the release documentation.
+- **Not yet verified:** no Gradle build, Kotlin compile, JVM test, Deno type-check, publisher test suite, Appwrite upload, or real-device update test has been run for these changes in this session. CI may validate the GitHub workflow after these commits.
+- **No production action:** the Supabase Edge Function source has not been deployed; no APK was built, uploaded, or deleted in Supabase/Appwrite Storage. No live manifest or Storage object was changed.
+- **Compatibility gate before first four-ABI publication:** the previously shipped updater source accepted only a single `universal` APK and rejects a multi-ABI manifest. Existing installed clients therefore cannot consume the new four-variant manifest until they receive an updater-capable bootstrap build. Do not deploy the new publisher or publish a four-ABI manifest until a transition path is chosen and tested. A one-time universal bootstrap release would temporarily conflict with the strict eight-APK total unless handled outside that retention set.
