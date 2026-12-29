@@ -102,14 +102,30 @@ object CallRepository {
     private val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     fun endCallInBackground(callId: String) {
-        cleanupScope.launch { endCall(callId) }
+        // Capture the owning client/slot before leaving the UI scope. If the user
+        // switches accounts while teardown is running, the cleanup must still
+        // mutate the call belonging to the original account rather than the new
+        // account's active client.
+        val owningClient = NexoSupabase.client
+        val owningSlotId = NexoSupabase.activeAccountSlotId()
+        cleanupScope.launch {
+            if (NexoSupabase.activeAccountSlotId() != owningSlotId) {
+                CallDiagnostics.record(
+                    "background_call_cleanup_skipped",
+                    "reason=account_changed_before_cleanup; call_id=$callId"
+                )
+                return@launch
+            }
+            endCall(callId, clientOverride = owningClient)
+        }
     }
 
     private suspend fun invoke(
         action: String,
         callId: String? = null,
         conversationId: String? = null,
-        callType: String? = null
+        callType: String? = null,
+        clientOverride: io.github.jan.supabase.SupabaseClient? = null
     ): NexoCallResult {
         val diagnosticActionId = NexoDiagnostics.beginAction("CallRepository", "Supabase call-session $action")
         val operationStartedAt = android.os.SystemClock.elapsedRealtime()
@@ -117,7 +133,8 @@ object CallRepository {
         NexoDiagnostics.expect(diagnosticActionId, "backend_response", 30000L)
         CallDiagnostics.record("backend_${action}_started", "Calling Supabase call-session function.")
         return try {
-            val response = NexoSupabase.client.functions.invoke(
+            val client = clientOverride ?: NexoSupabase.client
+            val response = client.functions.invoke(
                 function = "nexo-call-session",
                 body = buildJsonObject {
                     put("action", action)
@@ -204,8 +221,11 @@ object CallRepository {
     suspend fun cancelCall(callId: String): NexoCallResult =
         invoke(action = "cancel", callId = callId)
 
-    suspend fun endCall(callId: String): NexoCallResult =
-        invoke(action = "end", callId = callId)
+    suspend fun endCall(
+        callId: String,
+        clientOverride: io.github.jan.supabase.SupabaseClient? = null
+    ): NexoCallResult =
+        invoke(action = "end", callId = callId, clientOverride = clientOverride)
 
     suspend fun loadCallHistory(
         limit: Int = 30,
