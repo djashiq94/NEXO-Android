@@ -17,8 +17,8 @@ class SecurityInvariantSqlStructureTests(unittest.TestCase):
 
     def test_single_transaction_two_do_blocks_and_rollback(self):
         self.assertEqual(sum(line == "begin;" for line in self.lines), 1)
-        self.assertEqual(sum(line == "do $" for line in self.lines), 2)
-        self.assertEqual(sum(line == "$;" for line in self.lines), 2)
+        self.assertEqual(sum(line == "do " + chr(36) * 2 for line in self.lines), 2)
+        self.assertEqual(sum(line == chr(36) * 2 + ";" for line in self.lines), 2)
         self.assertEqual(sum(line == "rollback;" for line in self.lines), 1)
         self.assertEqual(self.lines[0], "-- NEXO security integration invariants.")
         self.assertEqual(self.lines[-1], "rollback;")
