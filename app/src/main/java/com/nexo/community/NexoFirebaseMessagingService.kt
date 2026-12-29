@@ -84,7 +84,8 @@ class NexoFirebaseMessagingService : FirebaseMessagingService() {
             eventId = message.data["event_id"],
             targetId = message.data["target_id"],
             targetType = message.data["target_type"],
-            notificationId = message.data["notification_id"]
+            notificationId = message.data["notification_id"],
+            recipientId = recipientId
         )
     }
 
@@ -96,7 +97,8 @@ class NexoFirebaseMessagingService : FirebaseMessagingService() {
         eventId: String?,
         targetId: String?,
         targetType: String?,
-        notificationId: String?
+        notificationId: String?,
+        recipientId: String?
     ) {
         if (
             Build.VERSION.SDK_INT >= 33 &&
@@ -146,6 +148,7 @@ class NexoFirebaseMessagingService : FirebaseMessagingService() {
                 targetId?.let { putExtra("target_id", it) }
                 targetType?.let { putExtra("target_type", it) }
                 notificationId?.let { putExtra("notification_id", it) }
+                recipientId?.takeIf { it.isNotBlank() }?.let { putExtra("recipient_id", it) }
             }
 
         val pendingIntent = launchIntent?.let {
