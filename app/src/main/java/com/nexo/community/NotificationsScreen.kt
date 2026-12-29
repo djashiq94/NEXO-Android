@@ -356,7 +356,10 @@ fun NotificationsScreen(
                 savedNotificationAnchorId = null
                 savedNotificationFirstVisibleIndex = 0
                 savedNotificationScrollOffset = 0
-                listState.scrollToItem(0)
+                // A newly-created LazyListState is already positioned at item 0.
+                // Avoid a cancellable suspend call before the first feed request;
+                // cancellation here used to leave the initial loading skeleton
+                // visible indefinitely without ever entering loadFirstPage().
                 notifications = emptyList()
             }
             lastLoadedNotificationFilterKey = notificationFilterKey
