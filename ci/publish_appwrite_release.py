@@ -363,7 +363,7 @@ def old_release_file_ids(
     for item in files:
         file_id = item.get("$id") or item.get("id")
         name = item.get("name")
-        if not isinstance(file_id, str) or not file_id or file_id in keep_ids:
+        if not isinstance(file_id, str) or not file_id:
             continue
         if not isinstance(name, str) or not name.startswith(RELEASE_PREFIX):
             continue
@@ -377,7 +377,7 @@ def old_release_file_ids(
     return [
         file_id
         for file_id, version_code in version_by_file_id.items()
-        if version_code not in retained_versions
+        if file_id not in keep_ids and version_code not in retained_versions
     ]
 
 
