@@ -1377,7 +1377,7 @@ object MessagingRepository {
                     put("p_conversation_id", conversationId)
                     put("p_question", question.trim())
                     put("p_options", buildJsonArray {
-                        normalizedOptions.forEach { add(it) }
+                        normalizedOptions.forEach { add(JsonPrimitive(it)) }
                     })
                     put("p_allows_multiple", allowsMultiple)
                     if (closesAt != null) put("p_closes_at", JsonPrimitive(closesAt)) else put("p_closes_at", JsonNull)
