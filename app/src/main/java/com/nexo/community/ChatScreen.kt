@@ -2286,15 +2286,26 @@ fun ChatScreen(
     }
 
     var isSharingLocation by remember(conversationId) { mutableStateOf(false) }
+    lateinit var shareCurrentLocation: () -> Unit
 
-    fun shareCurrentLocation() {
-        if (isSharingLocation || isBroadcastChannel) return
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            shareCurrentLocation()
+        } else {
+            errorMessage = "Location permission is needed to share your current location."
+        }
+    }
+
+    shareCurrentLocation = {
+        if (isSharingLocation || isBroadcastChannel) return@shareCurrentLocation
         if (
             context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
             context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED
         ) {
             locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
-            return
+            return@shareCurrentLocation
         }
         scope.launch {
             isSharingLocation = true
@@ -2321,16 +2332,6 @@ fun ChatScreen(
                 }
             }
             isSharingLocation = false
-        }
-    }
-
-    val locationPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            shareCurrentLocation()
-        } else {
-            errorMessage = "Location permission is needed to share your current location."
         }
     }
 
