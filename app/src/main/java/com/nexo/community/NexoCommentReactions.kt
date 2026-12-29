@@ -79,6 +79,11 @@ fun NexoReactionPicker(
             dismissOnClickOutside = true
         )
     ) {
+        var showAllReactions by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        val quickReactionIds = listOf("love", "haha", "wow", "sad", "angry", "like")
+        val visibleOptions = if (showAllReactions) NexoCommentReactions.options
+            else quickReactionIds.mapNotNull { NexoCommentReactions.find(it) }
+
         AnimatedVisibility(
             visible = visible,
             modifier = modifier,
@@ -111,7 +116,7 @@ fun NexoReactionPicker(
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    NexoCommentReactions.options.forEachIndexed { index, option ->
+                    visibleOptions.forEachIndexed { index, option ->
                         AnimatedVisibility(
                             visible = visible,
                             enter = fadeIn(
@@ -151,6 +156,19 @@ fun NexoReactionPicker(
                                 )
                             }
                         }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .clickable { showAllReactions = !showAllReactions },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (showAllReactions) "×" else "+",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     }
                 }
             }
