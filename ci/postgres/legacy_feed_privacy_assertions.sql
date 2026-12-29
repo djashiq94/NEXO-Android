@@ -154,6 +154,7 @@ BEGIN
  END IF;
  RAISE NOTICE 'PASS: visible post comment and reaction toggle contracts';
 
+ DELETE FROM public.friendships WHERE user_one_id=a AND user_two_id=b;
  UPDATE public.profile_privacy SET profile_locked=true WHERE user_id=b;
  BEGIN
    PERFORM public.nexo_posts_add_comment('00000000-0000-0000-0000-000000001001','must be denied');
@@ -168,6 +169,7 @@ BEGIN
    RAISE NOTICE 'PASS: profile lock blocks post reaction';
  END;
  UPDATE public.profile_privacy SET profile_locked=false WHERE user_id=b;
+ INSERT INTO public.friendships VALUES(a,b);
 
  INSERT INTO public.user_blocks VALUES(a,b);
  BEGIN
