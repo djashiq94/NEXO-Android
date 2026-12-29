@@ -406,3 +406,5 @@ A repository implementation, deployment record, or source inspection alone does 
 - Release publication is now gated: automatic push builds cannot upload until `NEXO_ENABLE_ABI_APK_PUBLICATION=true`; manual publication additionally requires the workflow-dispatch `publish_release` input. This prevents the new multi-ABI workflow from calling the still-unmigrated deployed publisher.
 - The deployed Supabase Edge Function has not been updated. No APK build, Storage upload/deletion, release-manifest write, or device update has occurred.
 - Keep the compatibility gate open: the previously shipped updater only accepts a single universal APK. Obtain an explicit decision on a one-time universal bootstrap (temporary additional artifact) versus a manual one-time install before enabling four-ABI publication.
+
+- Follow-up GitHub Actions run `52512616892` on the continuity checkpoint repeated all source/contract gates successfully, including the four-ABI publisher contract. GitHub cancelled the job during Gradle setup; no signing, Deno, Kotlin, JVM, instrumentation, APK assembly or Storage publication step ran. Treat Gradle/build verification as still pending.
