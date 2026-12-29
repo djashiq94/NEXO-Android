@@ -62,6 +62,13 @@ Deno.test({
       pollId = await rpc<string>(a.client, "nexo_messaging_create_poll", {
         p_conversation_id: groupId, p_question: "Authorization test?", p_options: ["Yes", "No"], p_allows_multiple: false,
       });
+      await expectRpcError(
+        b.client,
+        "nexo_messaging_get_poll",
+        { p_message_id: pollId },
+        "Non-member poll read"
+      );
+
       const visible = await rpc<Array<{ option_id: string }>>(b.client, "nexo_messaging_get_poll", { p_message_id: pollId });
       assert(visible.length === 2, "Active group member could not read the poll.");
       await rpc<boolean>(b.client, "nexo_messaging_vote_poll", { p_message_id: pollId, p_option_id: visible[0].option_id });
@@ -80,6 +87,10 @@ Deno.test({
         p_conversation_id: groupId, p_question: "Eleven options",
         p_options: Array.from({ length: 11 }, (_, i) => "Option " + i), p_allows_multiple: false,
       }, "Invalid eleven-option poll");
+      await expectRpcError(a.client, "nexo_messaging_create_poll", {
+        p_conversation_id: groupId, p_question: "Duplicate options",
+        p_options: ["Same", "same"], p_allows_multiple: false,
+      }, "Duplicate poll options");
 
       locationId = await rpc<string>(a.client, "nexo_messaging_send_location", {
         p_conversation_id: groupId, p_latitude: 23.8103, p_longitude: 90.4125, p_accuracy_meters: 15, p_ttl_seconds: 300,
