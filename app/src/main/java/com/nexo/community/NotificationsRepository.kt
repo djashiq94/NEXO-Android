@@ -3,7 +3,6 @@ package com.nexo.community
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.coroutines.CancellationException
@@ -45,16 +44,18 @@ object NotificationsRepository {
             if (MessagingRepository.currentUserId().isNullOrBlank()) {
                 return NexoNotificationResult(false, error = "Please sign in again.")
             }
-            val rows = NexoSupabase.client.postgrest.rpc(
-                function = "nexo_notifications_get_feed",
-                parameters = buildJsonObject {
-                    put("p_limit", limit.coerceIn(1, 100))
-                    put("p_offset", offset.coerceIn(0, 10000))
-                    put("p_unread_only", unreadOnly)
-                    if (category.isNullOrBlank()) put("p_category", JsonNull)
-                    else put("p_category", category)
-                }
-            ).decodeList<NexoNotificationItem>()
+            val parameters = buildJsonObject {
+                put("p_limit", limit.coerceIn(1, 100))
+                put("p_offset", offset.coerceIn(0, 10000))
+                put("p_unread_only", unreadOnly)
+                if (!category.isNullOrBlank()) put("p_category", category)
+            }
+            val rows = NexoSupabase.client.postgrest
+                .rpc(
+                    function = "nexo_notifications_get_feed",
+                    parameters = parameters
+                )
+                .decodeList<NexoNotificationItem>()
             NexoNotificationResult(true, rows)
         } catch (cancelled: CancellationException) {
             throw cancelled
