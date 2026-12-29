@@ -31,9 +31,6 @@ CREATE TABLE IF NOT EXISTS public.message_polls (
   closed_at timestamptz,
   created_by uuid NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
   created_at timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT message_polls_close_order CHECK (
-    closed_at IS NULL OR closes_at IS NULL OR closed_at >= closes_at
-  )
 );
 
 CREATE TABLE IF NOT EXISTS public.message_poll_options (
@@ -247,7 +244,7 @@ AS $function$
     o.option_index,
     o.option_text,
     count(v.user_id)::bigint,
-    bool_or(v.user_id = (SELECT auth.uid()))
+    COALESCE(bool_or(v.user_id = (SELECT auth.uid())), false)
   FROM public.message_polls p
   JOIN public.message_poll_options o ON o.message_id = p.message_id
   JOIN public.messages m ON m.id = p.message_id
@@ -476,7 +473,7 @@ BEGIN
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION public.nexo_messaging_send_location(uuid,double precision,double precision,integer,integer) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.nexo_messaging_send_location(uuid,double precision,double precision,double precision,integer) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.nexo_messaging_send_location(uuid,double precision,double precision,double precision,integer) TO authenticated, service_role;
 
 DO $$
