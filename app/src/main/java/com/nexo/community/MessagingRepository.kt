@@ -269,7 +269,8 @@ data class NexoMessageLocationRow(
     val longitude: Double,
     @SerialName("accuracy_meters") val accuracyMeters: Double? = null,
     @SerialName("expires_at") val expiresAt: String,
-    @SerialName("created_by") val createdBy: String
+    @SerialName("created_by") val createdBy: String,
+    @SerialName("created_at") val createdAt: String? = null
 )
 
 data class NexoPinnedMessageRow(
@@ -1665,6 +1666,8 @@ object MessagingRepository {
                 }
             )
             NexoMessagingResult(true, data = messageId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             NexoMessagingResult(false, error = nexoSafeMessagingError(e.message, "Location could not be shared."))
         }
