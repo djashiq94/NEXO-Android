@@ -30,6 +30,16 @@ BEGIN
   IF rows_count <> 0 THEN RAISE EXCEPTION 'non-member poll read returned % rows',rows_count; END IF;
   BEGIN
     PERFORM public.nexo_messaging_vote_poll(poll_id,option_id);
+  IF NOT EXISTS (
+    SELECT 1 FROM realtime.messages rm
+    WHERE rm.topic='conversation-poll:' || group_id::text
+      AND rm.event='messenger_poll_changed'
+      AND rm.private IS TRUE
+      AND rm.payload->>'message_id'=poll_id::text
+      AND NOT (rm.payload ? 'user_id')
+      AND NOT (rm.payload ? 'latitude')
+      AND NOT (rm.payload ? 'longitude')
+  ) THEN RAISE EXCEPTION 'poll vote did not emit a private, sanitized broadcast'; END IF;
     RAISE EXCEPTION 'non-member poll vote unexpectedly succeeded';
   EXCEPTION WHEN OTHERS THEN
     IF SQLERRM = 'non-member poll vote unexpectedly succeeded' THEN RAISE; END IF;
@@ -55,6 +65,13 @@ BEGIN
   IF NOT public.nexo_messaging_close_poll(close_poll_id) THEN
     RAISE EXCEPTION 'creator close returned false';
   END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM realtime.messages rm
+    WHERE rm.topic='conversation-poll:' || group_id::text
+      AND rm.event='messenger_poll_changed'
+      AND rm.private IS TRUE
+      AND rm.payload->>'message_id'=close_poll_id::text
+  ) THEN RAISE EXCEPTION 'poll close did not emit a private state broadcast'; END IF;
 
   direct_id := gen_random_uuid();
   SET LOCAL ROLE postgres;
@@ -83,6 +100,15 @@ BEGIN
 
   PERFORM set_config('request.jwt.claims', json_build_object('sub',a::text,'role','authenticated')::text,true);
   location_id := public.nexo_messaging_send_location(group_id,23.8103,90.4125,15,300);
+  IF NOT EXISTS (
+    SELECT 1 FROM realtime.messages rm
+    WHERE rm.topic='conversation-poll:' || group_id::text
+      AND rm.event='messenger_location_changed'
+      AND rm.private IS TRUE
+      AND rm.payload->>'message_id'=location_id::text
+      AND NOT (rm.payload ? 'latitude')
+      AND NOT (rm.payload ? 'longitude')
+  ) THEN RAISE EXCEPTION 'location insert did not emit a private, coordinate-free broadcast'; END IF;
   SET LOCAL ROLE postgres;
   UPDATE public.message_locations SET expires_at=now()-interval '1 minute' WHERE message_id=location_id;
   UPDATE public.messages SET expires_at=now()-interval '1 minute' WHERE id=location_id;
