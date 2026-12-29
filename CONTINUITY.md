@@ -3,8 +3,8 @@
 > Single source of truth for AI coding sessions. Update this file at the end of every meaningful PR or session. Do not invent features or tables not confirmed in the repo.
 
 ## Current Snapshot
-- **Last updated:** 2026-12-29 (four-ABI APK release pipeline and eight-file retention policy source changes)
-- **Active branch / commit:** `main` / `c943046933ed0336522eb56f5337dbc1f57b90f6`
+- **Last updated:** 2026-12-29 (Messenger poll/location authorization and private broadcast verification)
+- **Active branch / commit:** `main` / `b8174de0be02249f695a1855eb22d575116006c2` (HEAD immediately before this continuity checkpoint commit)
 - **Current phase:** Nexo Messenger P1 core-parity track; P0 CI/security gates remain monitored; live-device acceptance remains separate
 
 ## Architecture Boundaries (Do Not Violate)
@@ -468,3 +468,40 @@ A repository implementation, deployment record, or source inspection alone does 
 - Legacy privacy correction and cursor contract tests: **CODE ONLY** pending current Actions output and isolated PostgreSQL execution.
 - Two-account and physical-device News Feed acceptance: **NEEDS LIVE DEVICE**.
 - Latest source commit at checkpoint: `f52a8351b4d5dd141697a3838cf34b0dc8d4fee5` (additional CI run may follow).
+
+
+## 29 December 2026 — Messenger poll/location completion checkpoint
+
+### P0.1 — CI #2529 failure and recovery
+- Run #2529 / `52476476980` failed at `MessagingRepository.kt:1379:57`: poll option serialization passed a Kotlin `String` to a `JsonElement` API. Corrected the array construction to `JsonPrimitive(it)`; current mainline contains this fix.
+- Run #2657 / `52510374635`: source/contract gates, Edge Function and push tests, Android JVM tests, instrumentation-test compilation, XML validation and APK assembly **PASSED**. APK publication failed at the Supabase upload URL/DNS step (`curl: Could not resolve host: jkulhszqwgfuyqnqhnes.supabase.cohttps`); no APK publication is claimed.
+- Run #2696 / `52512937566`: source/contract gates and Android JVM unit tests **PASSED**; instrumentation compilation was **CANCELLED** by a newer push. Run #2700 was cancelled during JVM tests; run #2705 was cancelled at job setup. Cancellations are not test failures.
+- The four-ABI publication path is intentionally gated pending the updater bootstrap/compatibility transition. Do not bypass that gate or publish a multi-ABI manifest to the currently deployed universal-only updater.
+
+### P0.2 — Poll/location security invariants
+- `supabase/tests/messenger_polls_location_integration_test.ts` covers positive group-member access and negative non-member read/vote, direct-chat poll creation, invalid option counts, blocked/removed members, expired location, and non-creator close.
+- CI executed the Deno integration test but reported it **IGNORED** because dedicated non-production test-account credentials are not configured. Do not count that as a live integration pass.
+- Executed `supabase/tests/messenger_polls_location_transactional.sql` with the broadcast migration in an explicit `BEGIN/ROLLBACK` transaction against the destination. It passed with no SQL exception. Re-ran the fixture after applying the migration; it again passed with no SQL exception.
+- Post-rollback checks confirmed zero persisted fixture conversations/polls/locations. The migration's trigger/policy objects remained only after the deliberate apply; the transaction test itself left no test rows.
+
+### P1.1 — Group poll realtime/close workflow
+- `NexoMessengerPoll.kt` relies on the parent conversation's private broadcast refresh key rather than directly subscribing to `message_poll_votes` Postgres Changes. This preserves the decision to revoke direct client table privileges and avoids exposing raw vote rows.
+- Added `20261229150000_nexo_messenger_poll_realtime_broadcast.sql`: triggers for vote insert/update/delete, poll close, and location insert/update/delete; private topic `conversation-poll:<conversation_id>`; sanitized payload contains only message ID and event kind; SELECT authorization requires active conversation membership and MFA.
+- Applied through Supabase; destination ledger records `20261229114840 / nexo_messenger_poll_realtime_broadcast`. Updated `docs/MIGRATION_RECONCILIATION.csv` to record the live version/name drift.
+- Live catalog verification: all three triggers and the private Realtime policy exist. The trigger helper has `anon EXECUTE=false` and `authenticated EXECUTE=false`.
+- Transactional fixture assertions verified private/sanitized vote, poll-close, and location broadcasts; all test writes rolled back.
+
+### P1.2 — Location sharing UI
+- Android permission request (fine/coarse), provider fallback/current-location capture, bounded location acquisition, TTL selection (5m–24h), message card expiry state, and map-app `geo:` fallback are wired in `ChatScreen.kt` and `NexoMessengerLocation.kt`; manifest declares fine/coarse permissions.
+- Repository send/read RPCs and server-side TTL/member/block checks exist. Transactional tests verified expired-location read denial.
+- **CODE + TRANSACTIONAL DB TESTED / NEEDS LIVE DEVICE**: actual Android permission prompts, GPS/network provider behavior, and map handoff still need a physical device.
+
+### P1.3/P1.4 source review
+- Attachment forwarding is implemented by re-authorizing/downloading source attachments and re-uploading into the destination conversation. Both Cloudflare R2 and Supabase Storage upload paths clean up orphaned objects after upload/message-registration failure; cancellation cleanup is best effort/non-cancellable where required.
+- Edit, reply, delete-for-me/delete-for-everyone, and message forwarding RPC/client paths remain present. Physical two-account acceptance is still outstanding.
+
+### Current blockers / verification boundaries
+- Dedicated non-production two-account Supabase credentials are missing, so CI integration tests remain ignored. No credentials were guessed or added.
+- Real Android location permission/map behavior and two-device Messenger realtime/call/FCM acceptance remain **NEEDS LIVE DEVICE**.
+- Latest full Android build evidence remains #2657 (APK assembly passed; publisher step failed). Latest later validation #2696 passed JVM tests but was cancelled before instrumentation compilation. No current-main complete APK build/publication is claimed.
+- E2EE remains plaintext-capable and **NOT COMPLETE**.
