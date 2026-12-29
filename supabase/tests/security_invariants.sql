@@ -207,8 +207,8 @@ begin
     end loop;
 
     -- Cursor and legacy offset feeds must enforce the same active-viewer and
-    -- shared-post visibility boundary. This assertion intentionally fails until
-    -- the forward-only legacy RPC correction is applied.
+    -- shared-post visibility boundary. These assertions intentionally fail until
+    -- the forward-only legacy-feed and post-interaction corrections are applied.
     select p.oid, p.prosecdef, p.proconfig
       into v_feed_function_oid, v_feed_security_definer, v_feed_config
       from pg_catalog.pg_proc p
