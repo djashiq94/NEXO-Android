@@ -201,6 +201,30 @@ Deno.test({
         .single();
       assert(!lockEnabled.error && lockEnabled.data, "Could not enable profile lock on the dedicated test account.");
 
+      const publicProfilePreview = await rpc<Array<{
+        can_view_profile_details: boolean;
+        can_view_friend_list: boolean;
+        date_of_birth: string | null;
+      }>>(
+        a.client,
+        "nexo_get_my_profile_preview",
+        { p_viewer_user_id: null },
+      );
+      assert(
+        publicProfilePreview.length === 1 &&
+          publicProfilePreview[0].can_view_profile_details === false &&
+          publicProfilePreview[0].can_view_friend_list === false &&
+          publicProfilePreview[0].date_of_birth === null,
+        "The owner preview did not apply profile-lock restrictions to the public audience.",
+      );
+      const nonFriendPreview = await a.client.rpc("nexo_get_my_profile_preview", {
+        p_viewer_user_id: b.userId,
+      });
+      assert(
+        Boolean(nonFriendPreview.error),
+        "The owner preview accepted a selected viewer who is not an active friend.",
+      );
+
       const profileLockPostId = await rpc<string>(
         a.client,
         "nexo_posts_create",
@@ -371,6 +395,14 @@ Deno.test({
 
       await rpc(a.client, "nexo_block_user", { p_blocked_user_id: b.userId });
 
+      const blockedFriendPreview = await a.client.rpc("nexo_get_my_profile_preview", {
+        p_viewer_user_id: b.userId,
+      });
+      assert(
+        Boolean(blockedFriendPreview.error),
+        "The owner preview accepted a selected friend after a reciprocal block.",
+      );
+
       const blockedMemberProfile = await rpc<Array<{
         can_view_profile_details: boolean;
         can_view_friend_list: boolean;
@@ -510,6 +542,21 @@ Deno.test({
         { p_other_user_id: a.userId },
       );
       assert(aFriendState.is_friend && bFriendState.is_friend, "The accepted friendship did not appear for both accounts.");
+
+      const friendProfilePreview = await rpc<Array<{
+        is_friend: boolean;
+        can_view_profile_details: boolean;
+      }>>(
+        a.client,
+        "nexo_get_my_profile_preview",
+        { p_viewer_user_id: b.userId },
+      );
+      assert(
+        friendProfilePreview.length === 1 &&
+          friendProfilePreview[0].is_friend &&
+          friendProfilePreview[0].can_view_profile_details,
+        "The owner preview did not apply friend access to the locked profile.",
+      );
 
       // Follow state is directional and independent from friendship.
       await rpc(a.client, "nexo_follow_user", { p_following_id: b.userId });
