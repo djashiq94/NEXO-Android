@@ -544,3 +544,36 @@ A repository implementation, deployment record, or source inspection alone does 
 1. Finish P0 verification from the current mainline CI result; then add a safe owner-only "View as others" preview backed by backend audience evaluation.
 2. Add explicit field-level privacy controls for workplace and education before exposing those values in other-member payloads.
 3. Continue the remaining P1 profile presentation work only after P0 security/verification gates are green.
+
+
+## 29 December 2026 — News Feed P0/P1 follow-through (continued)
+
+### Additional P1 backend finding and forward-only correction
+- The live definitions of `public.nexo_posts_add_comment(uuid,text)` and `public.nexo_posts_toggle_reaction(uuid,text)` were compared directly with tracked `20261203165034_nexo_repost_interaction_authorization.sql`. The tracked migration delegates to `nexo_posts_can_view_post`, but the live functions still use the older direct audience predicates and omit active-viewer checks. The Dec 26 `functions_v2_1` snapshot contains the older live bodies. This is a specific migration-provenance mismatch, not a hypothetical concern.
+- Confirmed the internal comments reader, threaded comment cursor, comment-reaction mutation, comment update/delete and background-style read paths inspected do use the shared post-visibility helper. The two mutation gaps above are the immediate correction scope.
+- Added forward-only candidate `supabase/migrations/20261229120000_nexo_post_interaction_visibility_hardening.sql`. It preserves the existing `nexo_posts_add_comment(uuid,text)` and `nexo_posts_toggle_reaction(uuid,text)` signatures and return shapes, SECURITY DEFINER/empty-search-path execution context, authenticated grant and existing service-role grant; both now require an active viewer and call `nexo_posts_can_view_post`.
+- Added `ci/test_post_interaction_visibility_migration.py`, expanded the loopback fixture and assertions for successful comment/reaction toggle semantics plus profile-lock, mutual-block, hidden shared-source and inactive-viewer denials, and extended `ci/test_legacy_feed_privacy_postgres.py` to apply both feed privacy candidates before the synthetic assertions.
+- Added the pending migration to `docs/MIGRATION_RECONCILIATION.csv` and `docs/MIGRATION_PROVENANCE_MATRIX_20261229.csv` as source-only / not applied. The live migration ledger was not changed.
+
+### P1 Android cursor-snapshot mapping
+- Extracted `NexoFeedCursorRow.toNextCursor(scope)` in `PostsRepository.kt` and use it from `loadFeedCursor`. This makes preservation of `next_cursor_ranked_at` explicit for the recommended-feed next page and excludes ranking fields for chronological scopes.
+- Added JVM cases in `NexoFeedCursorTest.kt` for recommended snapshot preservation, chronological mapping and missing cursor identity.
+- Existing Home reaction/comment UI uses optimistic updates with failure/cancellation rollback; existing pure-state tests cover reaction transitions, stale rollback protection and comment-count rollback. This was source-reviewed, not run in this session.
+
+### Updated files in this continuation
+- Added `supabase/migrations/20261229120000_nexo_post_interaction_visibility_hardening.sql`.
+- Added `ci/test_post_interaction_visibility_migration.py` and `ci/test_news_feed_cursor_contract.py`.
+- Updated `ci/postgres/legacy_feed_privacy_assertions.sql`, `ci/test_legacy_feed_privacy_postgres.py`, `ci/test_legacy_feed_privacy_postgres_runner.py`, `ci/test_legacy_feed_privacy_migration.py`.
+- Updated `app/src/main/java/com/nexo/community/PostsRepository.kt` and `app/src/test/java/com/nexo/community/NexoFeedCursorTest.kt`.
+- Updated `.github/workflows/android-debug.yml` to run the source/contract guards before Android SDK setup.
+- Updated `docs/NEWS_FEED_MIGRATION_PROVENANCE_RECONCILIATION_20261229.md`, `docs/MIGRATION_RECONCILIATION.csv`, and `docs/MIGRATION_PROVENANCE_MATRIX_20261229.csv`.
+
+### Verification boundary at this checkpoint
+- Read-only live catalog/ledger/ACL checks: **VERIFIED BY READ-ONLY SQL**.
+- Migration source, fixture and Python guards: **CODE ONLY**. No GitHub Actions run was returned for the connector-authored commits; the prior Android run `52513925170` was cancelled by subsequent pushes before the Android JVM step completed.
+- Isolated native PostgreSQL fixture: **NOT RUN**. This runtime has no `psql`, PostgreSQL server or Supabase CLI, and no dedicated non-production database credentials/branch were available. No production transaction was used as a substitute.
+- Android JVM cursor tests and Android compilation: **CODE ONLY / NOT RUN**.
+- Two-account and physical-device News Feed checks: **NEEDS LIVE DEVICE**.
+- Both `nexo_posts_get_feed(integer,integer)` and the two post-interaction mutations remain unchanged in production; the two candidate migrations are not applied.
+- P2+ post-composition work remains gated. No mentions, hashtags, feelings, check-ins, post polls or scheduled-post schema/UI was started.
+- Current repository head observed before this continuity update: `4868eeb8832b1d9c0b841a73f9f91c3a558bbcb8`. This includes other concurrent mainline changes; this checkpoint only claims the files and commits listed above.
