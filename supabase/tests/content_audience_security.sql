@@ -58,6 +58,12 @@ begin
     if not public.nexo_posts_can_view_post(v_post_id) then
         raise exception 'Post owner cannot view own custom post';
     end if;
+    if not exists (
+        select 1 from public.nexo_posts_get_custom_audience(v_post_id) a
+        where a.viewer_user_id = v_friend
+    ) then
+        raise exception 'Post owner cannot retrieve the existing custom audience for editing';
+    end if;
 
     v_story_id := public.nexo_stories_create_post_share_custom(v_post_id,'Audience test story',array[v_friend]);
     if not public.nexo_stories_can_view(v_story_id,v_owner) then
@@ -102,6 +108,13 @@ begin
     if public.nexo_posts_can_view_post(v_post_id) then
         raise exception 'Excluded member can view custom post';
     end if;
+    v_denied := false;
+    begin
+        perform public.nexo_posts_get_custom_audience(v_post_id);
+    exception when insufficient_privilege then
+        v_denied := true;
+    end;
+    if not v_denied then raise exception 'Non-owner can inspect private custom audience membership'; end if;
     if public.nexo_stories_can_view(v_story_id,v_stranger) then
         raise exception 'Excluded member can view custom story';
     end if;
