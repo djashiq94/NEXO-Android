@@ -105,6 +105,7 @@ object PresenceRepository {
         reconnectJob?.cancel()
         reconnectJob = heartbeatScope.launch {
             val retryDelaysMs = listOf(1_000L, 2_000L, 4_000L, 8_000L, 16_000L)
+            val owningClient = activeClient ?: NexoSupabase.client
             var reconnectAttempt = 0
             var channel = initialChannel
 
@@ -135,6 +136,7 @@ object PresenceRepository {
                 if (activeUserId != userId) break
                 if (activeChannel === channel) activeChannel = null
                 removeChannelSafely(
+                    owningClient,
                     channel,
                     "Could not remove disconnected presence publisher channel."
                 )
@@ -163,6 +165,7 @@ object PresenceRepository {
                 if (activeUserId != userId) {
                     replacement?.let {
                         removeChannelSafely(
+                            owningClient,
                             it,
                             "Could not remove presence channel after account change."
                         )
