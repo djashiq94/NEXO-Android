@@ -135,10 +135,8 @@ fun NotificationsScreen(
             }
             delay(250)
         }
-        if (resolvedUserId.isNullOrBlank()) {
-            errorMessage = "Your session is still loading. Please refresh and try again."
-            isLoading = false
-        }
+        // Keep the existing screen state untouched if no session is restored yet.
+        // The normal load effect will run as soon as resolvedUserId becomes available.
     }
     val userId = resolvedUserId
     val listState = rememberLazyListState()
