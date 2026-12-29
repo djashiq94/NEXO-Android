@@ -513,9 +513,9 @@ private fun NexoApp(
     var mfaRequiredFactors by remember { mutableStateOf<List<NexoMfaFactorOption>>(emptyList()) }
 
     // Keep the Alerts badge current even while another tab is visible.
-    LaunchedEffect(authUiState) {
-        if (authUiState != AuthUiState.SignedIn) {
-            notificationUnreadCount = 0L
+    LaunchedEffect(authUiState, appInForeground) {
+        if (authUiState != AuthUiState.SignedIn || !appInForeground) {
+            if (authUiState != AuthUiState.SignedIn) notificationUnreadCount = 0L
             return@LaunchedEffect
         }
         val userId = MessagingRepository.currentUserId()
