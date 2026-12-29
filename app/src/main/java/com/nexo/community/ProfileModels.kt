@@ -54,6 +54,10 @@ data class NexoProfilePrivacy(
     val dobVisibility: String = "only_me",
     @SerialName("friend_list_visibility")
     val friendListVisibility: String = "friends",
+    @SerialName("workplace_visibility")
+    val workplaceVisibility: String? = "only_me",
+    @SerialName("education_visibility")
+    val educationVisibility: String? = "only_me",
     @SerialName("online_status_visibility")
     val onlineStatusVisibility: String = "friends",
     @SerialName("last_active_visibility")
@@ -78,7 +82,9 @@ internal fun defaultNexoProfilePrivacy(userId: String): NexoProfilePrivacy =
     NexoProfilePrivacy(
         userId = userId,
         allowNameDiscovery = false,
-        allowUsernameDiscovery = false
+        allowUsernameDiscovery = false,
+        workplaceVisibility = "only_me",
+        educationVisibility = "only_me"
     )
 
 @Serializable
@@ -105,6 +111,12 @@ data class NexoPrivateInfoUpdate(
 )
 
 @Serializable
+data class NexoPrivateProfileDetailsUpdate(
+    val education: String? = null,
+    val workplace: String? = null
+)
+
+@Serializable
 data class NexoProfilePrivacyUpdate(
     @SerialName("profile_visibility")
     val profileVisibility: String,
@@ -112,6 +124,10 @@ data class NexoProfilePrivacyUpdate(
     val dobVisibility: String,
     @SerialName("friend_list_visibility")
     val friendListVisibility: String,
+    @SerialName("workplace_visibility")
+    val workplaceVisibility: String = "only_me",
+    @SerialName("education_visibility")
+    val educationVisibility: String = "only_me",
     @SerialName("online_status_visibility")
     val onlineStatusVisibility: String,
     @SerialName("last_active_visibility")
