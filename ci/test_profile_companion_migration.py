@@ -2,7 +2,7 @@ from pathlib import Path
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-MIGRATION = ROOT / "supabase/migrations/20261229160000_nexo_profile_companion_row_reliability.sql"
+MIGRATION = ROOT / "supabase/migrations/20261229160100_nexo_profile_companion_row_reliability.sql"
 
 
 class ProfileCompanionMigrationTest(unittest.TestCase):
