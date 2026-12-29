@@ -277,7 +277,7 @@ begin
     select pg_get_functiondef('public.nexo_posts_can_view_post(uuid)'::regprocedure)
       into v_definition;
     if position('user_blocks' in v_definition) = 0
-       or position('profile_locked' in v_definition) = 0
+       or position('nexo_profile_lock_blocks_view' in v_definition) = 0
        or position('shared_post_id is null or public.nexo_posts_can_view_post' in v_definition) = 0
        or position('account_status = ''active''' in v_definition) = 0 then
         raise exception 'Shared News Feed visibility helper is missing block/profile-lock/shared-source checks';
