@@ -54,6 +54,13 @@ internal fun resolveNexoPushDestination(
 
     if (event == "missed_call") return NexoPushDestination.CallHistory
 
+    // Incoming calls should reopen the originating conversation so ChatScreen
+    // can reconcile the invitation and present Accept/Decline even when the app
+    // was backgrounded when the push arrived.
+    if (event == "incoming_call" && conversation != null) {
+        return NexoPushDestination.Conversation(conversation)
+    }
+
     if (
         event == "group_invitation" &&
         (type == "group" || type == "conversation")
