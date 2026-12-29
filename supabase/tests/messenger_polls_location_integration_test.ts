@@ -81,6 +81,13 @@ Deno.test({
         p_options: Array.from({ length: 11 }, (_, i) => "Option " + i), p_allows_multiple: false,
       }, "Invalid eleven-option poll");
 
+      locationId = await rpc<string>(a.client, "nexo_messaging_send_location", {
+        p_conversation_id: groupId, p_latitude: 23.8103, p_longitude: 90.4125, p_accuracy_meters: 15, p_ttl_seconds: 300,
+      });
+      const activeLocationRead = await b.client.from("message_locations").select("message_id,latitude,longitude")
+        .eq("message_id", locationId).maybeSingle();
+      assert(!activeLocationRead.error && activeLocationRead.data?.message_id === locationId, "Active group member could not read the shared location.");
+
       await rpc<boolean>(a.client, "nexo_block_user", { p_blocked_user_id: b.userId });
       await expectRpcError(b.client, "nexo_messaging_vote_poll", { p_message_id: pollId, p_option_id: visible[0].option_id }, "Blocked-member vote");
       const blockedRead = await b.client.rpc("nexo_messaging_get_poll", { p_message_id: pollId });
@@ -92,12 +99,9 @@ Deno.test({
       assert(Boolean(removedRead.error) || !((removedRead.data as unknown[]) ?? []).length, "Removed member retained poll visibility.");
       await expectRpcError(b.client, "nexo_messaging_vote_poll", { p_message_id: pollId, p_option_id: visible[0].option_id }, "Removed-member vote");
 
-      locationId = await rpc<string>(a.client, "nexo_messaging_send_location", {
-        p_conversation_id: groupId, p_latitude: 23.8103, p_longitude: 90.4125, p_accuracy_meters: 15, p_ttl_seconds: 300,
-      });
-      const removedLocation = await b.client.rpc("nexo_messaging_get_location", { p_message_id: locationId });
-      assert(Boolean(removedLocation.error) || removedLocation.data == null ||
-        (Array.isArray(removedLocation.data) && removedLocation.data.length === 0), "Removed member read a location.");
+      const removedLocation = await b.client.from("message_locations").select("message_id")
+        .eq("message_id", locationId).maybeSingle();
+      assert(!removedLocation.error && removedLocation.data === null, "Removed member read a location.");
 
       if (serviceRoleKey) {
         const admin = createClient(supabaseUrl!, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
