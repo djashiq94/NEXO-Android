@@ -73,7 +73,24 @@ internal fun NexoLocationMessageCard(
     isMine: Boolean
 ) {
     val context = LocalContext.current
-    val expired = runCatching { Instant.parse(location.expiresAt).isBefore(Instant.now()) }.getOrDefault(false)
+    val expiry = runCatching { Instant.parse(location.expiresAt) }.getOrNull()
+    var expiredNow by androidx.compose.runtime.remember(location.messageId) {
+        androidx.compose.runtime.mutableStateOf(
+            expiry == null || !expiry.isAfter(Instant.now())
+        )
+    }
+    androidx.compose.runtime.LaunchedEffect(location.messageId, location.expiresAt) {
+        while (true) {
+            val target = expiry ?: break
+            val remaining = java.time.Duration.between(Instant.now(), target).toMillis()
+            if (remaining <= 0L) {
+                expiredNow = true
+                break
+            }
+            expiredNow = false
+            kotlinx.coroutines.delay(minOf(remaining, 1_000L))
+        }
+    }
     val label = "%.5f, %.5f".format(location.latitude, location.longitude)
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -89,12 +106,12 @@ internal fun NexoLocationMessageCard(
                 Spacer(Modifier.width(8.dp))
                 Text("Shared location", style = MaterialTheme.typography.titleSmall)
             }
-            if (expired) {
+            if (expiredNow) {
                 Text("This location has expired.", style = MaterialTheme.typography.bodySmall)
             } else {
                 Text(label, style = MaterialTheme.typography.bodySmall)
             }
-            if (!expired) {
+            if (!expiredNow) {
                 NexoTextButton(
                     onClick = {
                         val geoUri = Uri.parse(
