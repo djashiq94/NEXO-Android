@@ -378,6 +378,12 @@ internal suspend fun discardNexoPostDraftAfterFailure(
     }
 }
 
+@kotlinx.serialization.Serializable
+private data class NexoPostCustomAudienceRow(
+    @kotlinx.serialization.SerialName("viewer_user_id")
+    val viewerUserId: String
+)
+
 object PostsRepository {
 
     /**
@@ -686,6 +692,40 @@ object PostsRepository {
                     put("p_viewer_user_ids", JsonArray(viewerUserIds.map(::JsonPrimitive)))
                 }
             ).decodeAs<Boolean>()
+        }
+    }
+
+    suspend fun updatePostCustom(
+        postId: String,
+        content: String,
+        viewerUserIds: Set<String>
+    ): Result<Boolean> {
+        return postsResult {
+            requireUserId()
+            require(postId.isNotBlank()) { "Choose a post." }
+            require(content.trim().length <= 5000) { "Posts can contain up to 5,000 characters." }
+            require(viewerUserIds.size in 1..500 && viewerUserIds.none(String::isBlank)) {
+                "Choose between 1 and 500 friends for your custom audience."
+            }
+            NexoSupabase.client.postgrest.rpc(
+                function = "nexo_posts_update_custom",
+                parameters = buildJsonObject {
+                    put("p_post_id", postId)
+                    put("p_content", content.trim())
+                    put("p_viewer_user_ids", JsonArray(viewerUserIds.map { JsonPrimitive(it) }))
+                }
+            ).decodeAs<Boolean>()
+        }
+    }
+
+    suspend fun loadPostCustomAudience(postId: String): Result<Set<String>> {
+        return postsResult {
+            requireUserId()
+            require(postId.isNotBlank()) { "Choose a post." }
+            NexoSupabase.client.postgrest.rpc(
+                function = "nexo_posts_get_custom_audience",
+                parameters = buildJsonObject { put("p_post_id", postId) }
+            ).decodeAs<List<NexoPostCustomAudienceRow>>().map { it.viewerUserId }.toSet()
         }
     }
 
