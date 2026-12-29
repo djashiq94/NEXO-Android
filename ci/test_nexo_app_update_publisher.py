@@ -26,7 +26,7 @@ class AppUpdatePublisherContractTests(unittest.TestCase):
         ):
             self.assertIn(task, WORKFLOW)
         self.assertIn('response.get("uploads", [])', WORKFLOW)
-        self.assertIn("Four ABI APKs plus the one-time universal bootstrap were published to Supabase Storage.", WORKFLOW)
+        self.assertIn("All four ABI APKs published to Supabase Storage. Universal bootstrap published for legacy updater compatibility.", WORKFLOW)
 
     def test_publisher_retains_four_apks_for_two_latest_releases(self):
         self.assertIn("universal bootstrap", SOURCE)
