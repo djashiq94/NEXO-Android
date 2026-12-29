@@ -185,6 +185,7 @@ fun LiveFeedScreen(
     var composerExpanded by rememberSaveable { mutableStateOf(false) }
     var selectedMediaUris by remember { mutableStateOf(emptyList<Uri>()) }
     var friends by remember { mutableStateOf(emptyList<NexoFriendListMember>()) }
+    var audienceFriends by remember { mutableStateOf(emptyList<NexoCustomFriendAudienceMember>()) }
     var friendsLoading by remember { mutableStateOf(true) }
     var friendsError by remember { mutableStateOf<String?>(null) }
     val onlineStatuses = remember { mutableStateMapOf<String, Boolean>() }
@@ -373,6 +374,13 @@ fun LiveFeedScreen(
             // Friends remains the safe composer default if privacy settings cannot load.
         }
         favoriteMemberIds = PostsRepository.loadFavoriteMembers().getOrDefault(emptySet())
+        try {
+            audienceFriends = FriendsRepository.loadAllCustomFriendAudienceMembers()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            audienceFriends = emptyList()
+        }
         loadHomeStories()
         loadHomeFriends()
     }
@@ -712,7 +720,7 @@ fun LiveFeedScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             } else {
-                                friends.forEach { friend ->
+                                audienceFriends.forEach { friend ->
                                     val selected = friend.userId in customPostAudienceIds
                                     Row(
                                         modifier = Modifier.fillMaxWidth().clickable {
@@ -1139,7 +1147,7 @@ fun LiveFeedScreen(
     if (showStoryCreator) {
         NexoStoryCreateDialog(
             onDismiss = { showStoryCreator = false },
-            friends = friends,
+            friends = audienceFriends,
             defaultVisibility = defaultStoryVisibility,
             onSubmit = { mediaUri, caption, audience, photoEdits, videoEdits ->
                 if (mediaUri == null) {
