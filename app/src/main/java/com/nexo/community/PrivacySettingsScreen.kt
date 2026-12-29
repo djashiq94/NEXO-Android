@@ -62,6 +62,15 @@ fun PrivacySettingsScreen(
     var customAudienceLoading by remember { mutableStateOf(false) }
     var customAudienceError by remember { mutableStateOf<String?>(null) }
     var customAudienceLoaded by remember { mutableStateOf(false) }
+    var previewAudience by remember { mutableStateOf("public") }
+    var previewFriendId by remember { mutableStateOf<String?>(null) }
+    var previewFriends by remember {
+        mutableStateOf<List<NexoCustomFriendAudienceMember>>(emptyList())
+    }
+    var previewFriendsLoading by remember { mutableStateOf(false) }
+    var preview by remember { mutableStateOf<NexoOtherMemberProfile?>(null) }
+    var previewLoading by remember { mutableStateOf(false) }
+    var previewError by remember { mutableStateOf<String?>(null) }
 
     val scope = rememberCoroutineScope()
 
@@ -121,6 +130,48 @@ fun PrivacySettingsScreen(
                     ?: "Unable to load your custom friend-list audience."
             } finally {
                 customAudienceLoading = false
+            }
+        }
+    }
+
+    fun loadPreviewFriends() {
+        if (previewFriendsLoading || previewFriends.isNotEmpty()) return
+        previewFriendsLoading = true
+        previewError = null
+        scope.launch {
+            try {
+                previewFriends = FriendsRepository.loadAllCustomFriendAudienceMembers()
+                if (previewFriendId == null) {
+                    previewFriendId = previewFriends.firstOrNull()?.userId
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                previewError = exception.message ?: "Unable to load friends for preview."
+            } finally {
+                previewFriendsLoading = false
+            }
+        }
+    }
+
+    fun runProfilePreview() {
+        val viewerId = if (previewAudience == "friend") previewFriendId else null
+        if (previewAudience == "friend" && viewerId == null) {
+            previewError = "Choose an active friend to preview your profile."
+            return
+        }
+        previewLoading = true
+        previewError = null
+        preview = null
+        scope.launch {
+            try {
+                preview = ProfileRepository.loadMyProfilePreview(viewerId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                previewError = exception.message ?: "Unable to generate your profile preview."
+            } finally {
+                previewLoading = false
             }
         }
     }
@@ -410,6 +461,112 @@ fun PrivacySettingsScreen(
                     }
                 }
                 Spacer(modifier = Modifier.height(NexoSpacing.sm))
+            }
+
+            Spacer(modifier = Modifier.height(NexoSpacing.lg))
+
+            NexoHeadingText(
+                text = "View as others",
+                style = MaterialTheme.typography.titleLarge
+            )
+            Text(
+                text = "Preview the profile fields and relationship information returned by NEXO's server-side privacy rules.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            NexoPrivacyChoice(
+                title = "Preview audience",
+                description = "Choose a public visitor or one of your active friends.",
+                selectedValue = previewAudience,
+                options = listOf("public" to "Public visitor", "friend" to "Selected friend"),
+                onSelect = {
+                    previewAudience = it
+                    preview = null
+                    previewError = null
+                    if (it == "friend") loadPreviewFriends()
+                }
+            )
+            if (previewAudience == "friend") {
+                when {
+                    previewFriendsLoading -> NexoLoadingState(message = "Loading friends for preview…")
+                    previewFriends.isEmpty() -> Text(
+                        "You need an active friend to create a friend preview.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    else -> NexoPrivacyChoice(
+                        title = "Preview friend",
+                        description = "The preview uses this friend's actual friendship and block relationship.",
+                        selectedValue = previewFriendId.orEmpty(),
+                        options = previewFriends.map { member ->
+                            member.userId to listOfNotNull(
+                                member.firstName?.takeIf { it.isNotBlank() },
+                                member.lastName?.takeIf { it.isNotBlank() }
+                            ).joinToString(" ").ifBlank { member.username ?: "NEXO Member" }
+                        },
+                        onSelect = {
+                            previewFriendId = it
+                            preview = null
+                            previewError = null
+                        }
+                    )
+                }
+            }
+            NexoPrimaryButton(
+                text = "Preview profile",
+                onClick = { runProfilePreview() },
+                enabled = !previewLoading && !previewFriendsLoading &&
+                    (previewAudience == "public" || previewFriendId != null),
+                loading = previewLoading,
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (previewError != null) {
+                Text(
+                    text = previewError.orEmpty(),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            preview?.let { result ->
+                val previewName = listOfNotNull(
+                    result.firstName?.takeIf { it.isNotBlank() },
+                    result.lastName?.takeIf { it.isNotBlank() }
+                ).joinToString(" ").ifBlank { result.username ?: "NEXO Member" }
+                NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(NexoSpacing.md),
+                        verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
+                    ) {
+                        Text(
+                            if (previewAudience == "public") "Public profile preview" else "Friend profile preview",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(previewName, style = MaterialTheme.typography.titleLarge)
+                        result.username?.let { Text("@$it", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        if (result.canViewProfileDetails) {
+                            result.bio?.takeIf { it.isNotBlank() }?.let { Text(it) }
+                            result.city?.takeIf { it.isNotBlank() }?.let { ProfileDetailRow("Current city", it) }
+                            result.hometown?.takeIf { it.isNotBlank() }?.let { ProfileDetailRow("Hometown", it) }
+                        } else {
+                            Text(
+                                "Profile details are hidden from this audience.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        result.dateOfBirth?.let { ProfileDetailRow("Date of birth", it) }
+                        if (result.canViewFriendList) {
+                            Text(
+                                "Friends: ${result.friendsCount ?: 0} · Followers: ${result.followersCount ?: 0} · Following: ${result.followingCount ?: 0}",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        } else {
+                            Text(
+                                "Friend and follower counts are hidden from this audience.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(NexoSpacing.lg))
