@@ -179,7 +179,7 @@ object PresenceRepository {
                 activeChannel = reconnected
                 channel = reconnected
                 reconnectAttempt = 0
-                updateLastActiveSafely()
+                updateLastActiveSafely(owningClient)
                 Log.d(TAG, "Presence tracking reconnected.")
             }
         }
@@ -208,7 +208,7 @@ object PresenceRepository {
         try {
             val channel = connectNexoPresenceWithRetry(
                 retryDelaysMs = INITIAL_CONNECT_RETRY_DELAYS_MS,
-                connect = { createTrackedPresenceChannel(owningClient, userId) }
+                connect = { createTrackedPresenceChannel(owningClient, userId) },
                 onRetry = { attempt, retryDelayMs, error ->
                     NexoDiagnostics.record(
                         "presence_publisher_initial_connect_retry",
