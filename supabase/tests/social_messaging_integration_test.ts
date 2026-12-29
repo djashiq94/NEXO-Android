@@ -325,6 +325,23 @@ Deno.test({
         "The legacy offset feed RPC exposed a public post from a profile-locked member.",
       );
 
+      const lockedCommentAttempt = await b.client.rpc("nexo_posts_add_comment", {
+        p_post_id: profileLockPostId,
+        p_body: runTag + " locked profile comment must be denied",
+      });
+      assert(
+        Boolean(lockedCommentAttempt.error),
+        "A non-friend could comment on a public post from a profile-locked member.",
+      );
+      const lockedReactionAttempt = await b.client.rpc("nexo_posts_toggle_reaction", {
+        p_post_id: profileLockPostId,
+        p_reaction: "like",
+      });
+      assert(
+        Boolean(lockedReactionAttempt.error),
+        "A non-friend could react to a public post from a profile-locked member.",
+      );
+
       if (pinnedPostSnapshot) {
         await rpc(a.client, "nexo_profile_pin_post", { p_post_id: pinnedPostSnapshot });
       } else {
@@ -442,6 +459,23 @@ Deno.test({
           !((blockedLegacyFeed.data as Array<{ post_id: string }> | null) ?? [])
             .some((post) => post.post_id === blockedProfilePostId),
         "The legacy offset feed RPC exposed a public post after the author blocked the viewer.",
+      );
+
+      const blockedCommentAttempt = await b.client.rpc("nexo_posts_add_comment", {
+        p_post_id: blockedProfilePostId,
+        p_body: runTag + " blocked post comment must be denied",
+      });
+      assert(
+        Boolean(blockedCommentAttempt.error),
+        "A blocked account could comment on the author's public post.",
+      );
+      const blockedReactionAttempt = await b.client.rpc("nexo_posts_toggle_reaction", {
+        p_post_id: blockedProfilePostId,
+        p_reaction: "love",
+      });
+      assert(
+        Boolean(blockedReactionAttempt.error),
+        "A blocked account could react to the author's public post.",
       );
       const blockedBackgroundStyles = await rpc<Array<{ post_id: string; background_style: string }>>(
         b.client,
