@@ -540,14 +540,14 @@ declare
     v_def text;
 begin
     v_def := pg_catalog.pg_get_functiondef('public.nexo_stories_create(text,text,text,text,text)'::regprocedure);
-    v_def := pg_catalog.replace(v_def, "p_visibility not in ('public','friends','followers')", "p_visibility not in ('public','friends','followers','only_me')");
+    v_def := pg_catalog.replace(v_def, 'p_visibility not in (''public'',''friends'',''followers'')', 'p_visibility not in (''public'',''friends'',''followers'',''only_me'')');
     if v_def = pg_catalog.pg_get_functiondef('public.nexo_stories_create(text,text,text,text,text)'::regprocedure) then
         raise exception 'Could not extend Story create audience validation';
     end if;
     execute v_def;
 
     v_def := pg_catalog.pg_get_functiondef('public.nexo_stories_create_post_share(uuid,text,text)'::regprocedure);
-    v_def := pg_catalog.replace(v_def, "p_visibility not in ('public','friends','followers')", "p_visibility not in ('public','friends','followers','only_me')");
+    v_def := pg_catalog.replace(v_def, 'p_visibility not in (''public'',''friends'',''followers'')', 'p_visibility not in (''public'',''friends'',''followers'',''only_me'')');
     if v_def = pg_catalog.pg_get_functiondef('public.nexo_stories_create_post_share(uuid,text,text)'::regprocedure) then
         raise exception 'Could not extend Story post-share audience validation';
     end if;
