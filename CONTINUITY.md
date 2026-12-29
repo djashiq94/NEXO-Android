@@ -397,3 +397,12 @@ A repository implementation, deployment record, or source inspection alone does 
 - **Not yet verified:** no Gradle build, Kotlin compile, JVM test, Deno type-check, publisher test suite, Appwrite upload, or real-device update test has been run for these changes in this session. CI may validate the GitHub workflow after these commits.
 - **No production action:** the Supabase Edge Function source has not been deployed; no APK was built, uploaded, or deleted in Supabase/Appwrite Storage. No live manifest or Storage object was changed.
 - **Compatibility gate before first four-ABI publication:** the previously shipped updater source accepted only a single `universal` APK and rejects a multi-ABI manifest. Existing installed clients therefore cannot consume the new four-variant manifest until they receive an updater-capable bootstrap build. Do not deploy the new publisher or publish a four-ABI manifest until a transition path is chosen and tested. A one-time universal bootstrap release would temporarily conflict with the strict eight-APK total unless handled outside that retention set.
+
+
+### Four-ABI implementation validation update
+
+- Updated the APK publisher source-contract test to reflect the explicitly authorized eight-file policy (four ABIs across the newest two releases). GitHub Actions run `52512283643` checked out the earlier test expectation and failed that obsolete assertion before Android setup; the test was corrected.
+- GitHub Actions run `52512452740` passed the migration, SQL-source, trusted-thumbnail, APK-publisher-contract, friend/group-push and shared-dialog gates. The run was then cancelled during Gradle setup before signing-key restore, Deno tests, Kotlin compilation, JVM tests, instrumentation compilation, or APK assembly. This is not a build pass or source failure.
+- Release publication is now gated: automatic push builds cannot upload until `NEXO_ENABLE_ABI_APK_PUBLICATION=true`; manual publication additionally requires the workflow-dispatch `publish_release` input. This prevents the new multi-ABI workflow from calling the still-unmigrated deployed publisher.
+- The deployed Supabase Edge Function has not been updated. No APK build, Storage upload/deletion, release-manifest write, or device update has occurred.
+- Keep the compatibility gate open: the previously shipped updater only accepts a single universal APK. Obtain an explicit decision on a one-time universal bootstrap (temporary additional artifact) versus a manual one-time install before enabling four-ABI publication.
