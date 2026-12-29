@@ -410,13 +410,15 @@ Deno.test({
       // A block must override public profile visibility even when profile lock is off.
       const privacyBeforeBlock = await a.client
         .from("profile_privacy")
-        .select("profile_visibility,profile_locked")
+        .select("profile_visibility,profile_locked,workplace_visibility,education_visibility")
         .eq("user_id", a.userId)
         .single();
       assert(!privacyBeforeBlock.error && privacyBeforeBlock.data, "Could not snapshot profile privacy before block acceptance.");
       profilePrivacySnapshot = {
         profile_visibility: privacyBeforeBlock.data.profile_visibility,
         profile_locked: privacyBeforeBlock.data.profile_locked,
+        workplace_visibility: privacyBeforeBlock.data.workplace_visibility,
+        education_visibility: privacyBeforeBlock.data.education_visibility,
       };
       const publicUnlocked = await a.client
         .from("profile_privacy")
@@ -542,7 +544,7 @@ Deno.test({
       ownedPosts.pop();
       const restoredAfterBlock = await a.client
         .from("profile_privacy")
-        .update(profilePrivacySnapshot)
+        .update(profilePrivacySnapshot!)
         .eq("user_id", a.userId)
         .select("user_id")
         .single();
@@ -1408,7 +1410,7 @@ Deno.test({
       ownedPosts.pop();
       const restoredFriendPrivacy = await a.client
         .from("profile_privacy")
-        .update(profilePrivacySnapshot)
+        .update(profilePrivacySnapshot!)
         .eq("user_id", a.userId)
         .select("user_id")
         .single();
@@ -1567,7 +1569,7 @@ Deno.test({
       if (accountA && profilePrivacySnapshot) {
         await accountA.client
           .from("profile_privacy")
-          .update(profilePrivacySnapshot)
+          .update(profilePrivacySnapshot!)
           .eq("user_id", accountA.userId);
       }
       if (accountA && privateInfoSnapshot) {
