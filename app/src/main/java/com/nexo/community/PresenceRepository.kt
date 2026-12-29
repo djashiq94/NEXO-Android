@@ -46,14 +46,20 @@ object PresenceRepository {
     @Volatile
     private var activeChannel: RealtimeChannel? = null
     @Volatile
+    private var activeClient: io.github.jan.supabase.SupabaseClient? = null
+    @Volatile
     private var activeUserId: String? = null
     private var heartbeatJob: Job? = null
     private var reconnectJob: Job? = null
 
-    private suspend fun removeChannelSafely(channel: RealtimeChannel, message: String) {
+    private suspend fun removeChannelSafely(
+        client: io.github.jan.supabase.SupabaseClient,
+        channel: RealtimeChannel,
+        message: String
+    ) {
         withContext(NonCancellable) {
             try {
-                NexoSupabase.client.realtime.removeChannel(channel)
+                client.realtime.removeChannel(channel)
             } catch (error: Exception) {
                 Log.w(TAG, message, error)
             }
@@ -61,7 +67,8 @@ object PresenceRepository {
     }
 
     private suspend fun createTrackedPresenceChannel(userId: String): RealtimeChannel {
-        val channel = NexoSupabase.client.channel("nexo:presence:$userId") {
+        val client = NexoSupabase.client
+        val channel = client.channel("nexo:presence:$userId") {
             isPrivate = true
         }
 
@@ -76,12 +83,14 @@ object PresenceRepository {
             return channel
         } catch (cancelled: CancellationException) {
             removeChannelSafely(
+                client,
                 channel,
                 "Could not clean up cancelled presence channel."
             )
             throw cancelled
         } catch (error: Exception) {
             removeChannelSafely(
+                client,
                 channel,
                 "Could not clean up failed presence channel."
             )
@@ -196,6 +205,7 @@ object PresenceRepository {
                 }
             )
             activeChannel = channel
+            activeClient = NexoSupabase.client
             activeUserId = userId
             monitorPresenceConnection(userId, channel)
 
@@ -219,6 +229,7 @@ object PresenceRepository {
         } catch (error: Exception) {
             activeUserId = null
             activeChannel = null
+            activeClient = null
             reconnectJob?.cancel()
             reconnectJob = null
             Log.e(TAG, "Could not start online presence.", error)
@@ -234,6 +245,7 @@ object PresenceRepository {
         heartbeatJob = null
 
         val channel = activeChannel
+        val client = activeClient
 
         if (channel == null) {
             updateLastActiveSafely()
@@ -241,11 +253,14 @@ object PresenceRepository {
         }
 
         activeChannel = null
+        activeClient = null
 
         try {
             updateLastActiveSafely()
         } finally {
-            removeChannelSafely(channel, "Could not remove presence channel.")
+            if (client != null) {
+                removeChannelSafely(client, channel, "Could not remove presence channel.")
+            }
             Log.d(TAG, "Presence tracking stopped.")
         }
     }
@@ -261,7 +276,8 @@ object PresenceRepository {
             var reconnectAttempt = 0
 
             while (true) {
-                val channel = NexoSupabase.client.channel(topic) {
+                val observerClient = NexoSupabase.client
+                val channel = observerClient.channel(topic) {
                     isPrivate = true
                 }
                 val everSubscribed = AtomicBoolean(false)
@@ -315,6 +331,7 @@ object PresenceRepository {
                     statusCollector.cancel()
                     presenceCollector.cancel()
                     removeChannelSafely(
+                        observerClient,
                         channel,
                         "Could not remove presence viewer channel."
                     )
