@@ -1,6 +1,7 @@
 package com.nexo.community
 
 import android.content.Context
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.location.LocationManager
 import android.net.Uri
@@ -94,10 +95,19 @@ internal fun NexoLocationMessageCard(
             if (!expired) {
                 NexoTextButton(
                     onClick = {
-                        val uri = Uri.parse(
-                            "geo:${location.latitude},${location.longitude}?q=${location.latitude},${location.longitude}"
+                        val geoUri = Uri.parse(
+                            "geo:" + location.latitude + "," + location.longitude + "?q=" + location.latitude + "," + location.longitude
                         )
-                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+                        try {
+                            context.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW, geoUri), "Open location"))
+                        } catch (_: ActivityNotFoundException) {
+                            val webUri = Uri.parse(
+                                "https://www.google.com/maps/search/?api=1&query=" + location.latitude + "," + location.longitude
+                            )
+                            runCatching {
+                                context.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW, webUri), "Open location"))
+                            }
+                        }
                     }
                 ) { Text("Open in maps") }
             }
