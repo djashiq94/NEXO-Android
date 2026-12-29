@@ -126,5 +126,15 @@ BEGIN
  IF NOT pg_catalog.has_function_privilege('authenticated','public.nexo_posts_get_feed(integer,integer)','EXECUTE') THEN RAISE EXCEPTION 'authenticated EXECUTE missing'; END IF;
  IF pg_catalog.has_function_privilege('anon','public.nexo_posts_get_feed(integer,integer)','EXECUTE') THEN RAISE EXCEPTION 'anon EXECUTE retained'; END IF;
  RAISE NOTICE 'PASS: anonymous denial and authenticated-only grant';
+
+ -- SECURITY DEFINER must reject an inactive viewer, not merely filter inactive authors.
+ UPDATE public.profiles SET account_status='suspended' WHERE id=a;
+ BEGIN
+   PERFORM * FROM public.nexo_posts_get_feed(30,0);
+   RAISE EXCEPTION 'inactive viewer unexpectedly accessed the legacy feed';
+ EXCEPTION WHEN insufficient_privilege THEN
+   RAISE NOTICE 'PASS: inactive viewer denied';
+ END;
+ UPDATE public.profiles SET account_status='active' WHERE id=a;
 END;
 $tests$;
