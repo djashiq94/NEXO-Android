@@ -222,14 +222,14 @@ jobs:
           set +e
           {
             echo "===== DEBUG RUNTIME CLASSPATH ====="
-            ./gradlew :app:dependencies --configuration debugRuntimeClasspath --console=plain
+            ./gradlew :app:dependencies --configuration x86DebugRuntimeClasspath --console=plain
             echo
             echo "===== KTOR CLIENT AND ENGINES ====="
-            ./gradlew :app:dependencyInsight --dependency ktor-client --configuration debugRuntimeClasspath --console=plain
+            ./gradlew :app:dependencyInsight --dependency ktor-client --configuration x86DebugRuntimeClasspath --console=plain
             echo
             echo "===== REALTIMEKIT CORE ====="
-            ./gradlew :app:dependencyInsight --dependency com.cloudflare.realtimekit:core-android --configuration debugRuntimeClasspath --console=plain
-            ./gradlew :app:dependencyInsight --dependency com.cloudflare.realtimekit:core --configuration debugRuntimeClasspath --console=plain
+            ./gradlew :app:dependencyInsight --dependency com.cloudflare.realtimekit:core-android --configuration x86DebugRuntimeClasspath --console=plain
+            ./gradlew :app:dependencyInsight --dependency com.cloudflare.realtimekit:core --configuration x86DebugRuntimeClasspath --console=plain
           } > dependency-report.txt 2>&1
           cat dependency-report.txt
 
