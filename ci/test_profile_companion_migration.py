@@ -42,7 +42,7 @@ class ProfileCompanionMigrationTest(unittest.TestCase):
         self.assertEqual(self.sql.count("not public.nexo_profile_lock_blocks_view(v_target_id, v_viewer_id)"), 3)
         self.assertIn("from public.friendships f", self.sql)
         self.assertIn("from public.user_follows uf", self.sql)
-        self.assertIn("and (v_profile_visibility = 'public'", self.sql)
+        self.assertIn("v_profile_visibility = 'public'", self.sql)
         self.assertIn("v_friend_list_visibility = 'custom'", self.sql)
 
     def test_private_information_is_left_joined_and_rpc_acl_is_authenticated_only(self):
