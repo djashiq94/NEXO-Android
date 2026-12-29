@@ -295,6 +295,15 @@ Deno.serve(async (request: Request) => {
         const notificationResults = await Promise.all(memberIds
           .filter((id) => id !== userId)
           .map(async (recipientId) => {
+            const { data: preferences } = await admin
+              .from("notification_preferences")
+              .select("calls_enabled")
+              .eq("user_id", recipientId)
+              .maybeSingle();
+            if (preferences?.calls_enabled === false) {
+              return { error: null };
+            }
+
             const { data: notificationId, error: notificationError } = await admin.rpc(
               "nexo_notifications_record",
               {
