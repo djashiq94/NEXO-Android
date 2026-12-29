@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS public.message_polls (
   closes_at timestamptz,
   closed_at timestamptz,
   created_by uuid NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
-  created_at timestamptz NOT NULL DEFAULT now(),
+  created_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS public.message_poll_options (
