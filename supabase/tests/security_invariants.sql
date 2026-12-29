@@ -437,6 +437,71 @@ begin
         raise exception 'Client-callable SECURITY DEFINER Messenger RPC still references public helper';
     end if;
 
+    -- Materialize temporary poll/location fixtures on an existing message.
+    -- The outer transaction rolls these rows back, so this test never persists data.
+    select id into v_message_id
+    from public.messages
+    order by id
+    limit 1;
+
+    if v_message_id is not null then
+        select sender_id into v_user_id
+        from public.messages
+        where id = v_message_id;
+
+        delete from public.message_poll_options
+        where message_id = v_message_id;
+        delete from public.message_polls
+        where message_id = v_message_id;
+        delete from public.message_locations
+        where message_id = v_message_id;
+
+        insert into public.message_polls(
+            message_id,
+            question,
+            allows_multiple,
+            closes_at,
+            created_by
+        )
+        values (
+            v_message_id,
+            'Security invariant temporary poll',
+            false,
+            pg_catalog.now() + interval '1 hour',
+            v_user_id
+        );
+
+        insert into public.message_poll_options(
+            message_id,
+            option_index,
+            option_text
+        )
+        values (
+            v_message_id,
+            0,
+            'Temporary option'
+        )
+        returning message_id into v_poll_message_id;
+
+        insert into public.message_locations(
+            message_id,
+            latitude,
+            longitude,
+            accuracy_meters,
+            expires_at,
+            created_by
+        )
+        values (
+            v_message_id,
+            0,
+            0,
+            1,
+            pg_catalog.now() + interval '1 hour',
+            v_user_id
+        )
+        returning message_id into v_location_message_id;
+    end if;
+
     -- Negative authorization case: an unrelated authenticated subject must not
     -- be able to view an existing message through the shared private helper.
     select id into v_message_id
