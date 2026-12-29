@@ -91,14 +91,16 @@ internal fun NexoLocationMessageCard(
             } else {
                 Text(label, style = MaterialTheme.typography.bodySmall)
             }
-            NexoTextButton(
-                onClick = {
-                    val uri = Uri.parse(
-                        "geo:${location.latitude},${location.longitude}?q=${location.latitude},${location.longitude}"
-                    )
-                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
-                }
-            ) { Text(if (expired) "Location expired" else "Open in maps") }
+            if (!expired) {
+                NexoTextButton(
+                    onClick = {
+                        val uri = Uri.parse(
+                            "geo:${location.latitude},${location.longitude}?q=${location.latitude},${location.longitude}"
+                        )
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+                    }
+                ) { Text("Open in maps") }
+            }
             Text(
                 "Expires ${location.expiresAt}",
                 style = MaterialTheme.typography.labelSmall,
