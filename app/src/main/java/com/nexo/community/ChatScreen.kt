@@ -13,6 +13,7 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -33,6 +34,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Close
@@ -1103,6 +1106,7 @@ fun ChatScreen(
 
     val density = LocalDensity.current
     val screenWidthPx = with(density) { LocalConfiguration.current.screenWidthDp.dp.roundToPx() }
+    val screenHeightPx = with(density) { LocalConfiguration.current.screenHeightDp.dp.roundToPx() }
 
 
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -1905,87 +1909,107 @@ fun ChatScreen(
         }
     }
 
-    val attachmentPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null && !isUploadingAttachment && !isSending) {
-            scope.launch {
-                isUploadingAttachment = true
-                errorMessage = null
-                var tempUploadFile: File? = null
-                try {
-                    val fileData = withContext(Dispatchers.IO) {
-                        val copyContext = currentCoroutineContext()
-                        copyContext.ensureActive()
-                        val mimeType = context.contentResolver.getType(uri)
-                            ?: throw IllegalArgumentException("Unsupported file type.")
-                        val allowedTypes = setOf(
-                            "image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4",
-                            "audio/mp4", "audio/aac", "audio/mpeg", "audio/ogg",
-                            "audio/webm", "application/pdf"
-                        )
-                        require(mimeType in allowedTypes) { "This file type is not supported." }
-                        val fileName = context.contentResolver.query(
-                            uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
-                        )?.use { cursor ->
-                            if (cursor.moveToFirst()) cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) else null
-                        } ?: "attachment"
-                        val temp = File.createTempFile("nexo_attachment_", ".upload", context.cacheDir)
-                        try {
-                            context.contentResolver.openInputStream(uri)?.use { input ->
-                                FileOutputStream(temp).use { output ->
-                                    val buffer = ByteArray(8192)
-                                    var total = 0L
-                                    while (true) {
-                                        copyContext.ensureActive()
-                                        val count = input.read(buffer)
-                                        copyContext.ensureActive()
-                                        if (count < 0) break
-                                        total += count
-                                        require(total <= 50L * 1024L * 1024L) {
-                                            "Attachments must be 50 MB or smaller."
-                                        }
-                                        output.write(buffer, 0, count)
-                                    }
-                                    require(total > 0L) { "The selected file is empty." }
+    fun uploadAttachmentUri(uri: Uri, fallbackName: String = "attachment") {
+        if (isUploadingAttachment || isSending) return
+        scope.launch {
+            isUploadingAttachment = true
+            errorMessage = null
+            var tempUploadFile: File? = null
+            try {
+                val fileData = withContext(Dispatchers.IO) {
+                    val copyContext = currentCoroutineContext()
+                    copyContext.ensureActive()
+                    val mimeType = context.contentResolver.getType(uri)
+                        ?: throw IllegalArgumentException("Unsupported file type.")
+                    val allowedTypes = setOf(
+                        "image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4",
+                        "audio/mp4", "audio/aac", "audio/mpeg", "audio/ogg",
+                        "audio/webm", "application/pdf"
+                    )
+                    require(mimeType in allowedTypes) { "This file type is not supported." }
+                    val fileName = context.contentResolver.query(
+                        uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
+                    )?.use { cursor ->
+                        if (cursor.moveToFirst()) cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) else null
+                    } ?: fallbackName
+                    val temp = File.createTempFile("nexo_attachment_", ".upload", context.cacheDir)
+                    try {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            FileOutputStream(temp).use { output ->
+                                val buffer = ByteArray(8192)
+                                var total = 0L
+                                while (true) {
+                                    copyContext.ensureActive()
+                                    val count = input.read(buffer)
+                                    copyContext.ensureActive()
+                                    if (count < 0) break
+                                    total += count
+                                    require(total <= 50L * 1024L * 1024L) { "Attachments must be 50 MB or smaller." }
+                                    output.write(buffer, 0, count)
                                 }
-                            } ?: throw IllegalArgumentException("The selected file could not be read.")
-                            tempUploadFile = temp
-                            Triple(fileName, mimeType, temp)
-                        } catch (e: Exception) {
-                            temp.delete()
-                            throw e
-                        }
+                                require(total > 0L) { "The selected file is empty." }
+                            }
+                        } ?: throw IllegalArgumentException("The selected file could not be read.")
+                        tempUploadFile = temp
+                        Triple(fileName, mimeType, temp)
+                    } catch (e: Exception) {
+                        temp.delete()
+                        throw e
                     }
-                    currentCoroutineContext().ensureActive()
-                    val result = MessagingRepository.uploadAndSendAttachment(
-                        conversationId = conversationId,
-                        originalFileName = fileData.first,
-                        mimeType = fileData.second,
-                        file = fileData.third
-                    )
-                    if (result.success) {
-                        loadConversation()
-                    } else {
-                        errorMessage = safeError(
-                            result.error,
-                            "Attachment could not be sent. Please try again."
-                        )
-                    }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (e: Exception) {
-                    errorMessage = safeError(
-                        e.message,
-                        "Attachment could not be sent. Please try again."
-                    )
-                } finally {
-                    withContext(NonCancellable + Dispatchers.IO) { tempUploadFile?.delete() }
-                    isUploadingAttachment = false
                 }
+                currentCoroutineContext().ensureActive()
+                val result = MessagingRepository.uploadAndSendAttachment(
+                    conversationId = conversationId,
+                    originalFileName = fileData.first,
+                    mimeType = fileData.second,
+                    file = fileData.third
+                )
+                if (result.success) loadConversation()
+                else errorMessage = safeError(result.error, "Attachment could not be sent. Please try again.")
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                errorMessage = safeError(e.message, "Attachment could not be sent. Please try again.")
+            } finally {
+                withContext(NonCancellable + Dispatchers.IO) { tempUploadFile?.delete() }
+                isUploadingAttachment = false
             }
         }
     }
+
+    var cameraCaptureFile by remember(conversationId) { mutableStateOf<File?>(null) }
+    val cameraCaptureLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.TakePicture()
+    ) { success ->
+        val file = cameraCaptureFile
+        cameraCaptureFile = null
+        if (success && file != null) {
+            uploadAttachmentUri(
+                FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file),
+                "camera_${System.currentTimeMillis()}.jpg"
+            )
+        } else file?.delete()
+    }
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            val file = File.createTempFile("nexo_camera_", ".jpg", context.cacheDir)
+            cameraCaptureFile = file
+            cameraCaptureLauncher.launch(
+                FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            )
+        } else {
+            errorMessage = "Camera access is needed to take a photo."
+        }
+    }
+    val galleryPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri -> if (uri != null) uploadAttachmentUri(uri) }
+
+    val attachmentPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) uploadAttachmentUri(uri) }
 
     val albumMediaPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -3706,13 +3730,16 @@ fun ChatScreen(
                                         }
                                         .onGloballyPositioned { coordinates ->
                                             val position = coordinates.positionInWindow()
-                                            val estimatedPickerWidth = with(density) { 336.dp.roundToPx() }
+                                            val estimatedPickerWidth = with(density) { 360.dp.roundToPx() }
+                                            val estimatedPickerHeight = with(density) { 96.dp.roundToPx() }
                                             val centerX = position.x.toInt() + coordinates.size.width / 2
                                             val x = (centerX - estimatedPickerWidth / 2)
                                                 .coerceIn(8, (screenWidthPx - estimatedPickerWidth - 8).coerceAtLeast(8))
+                                            val belowY = position.y.toInt() + coordinates.size.height + with(density) { 8.dp.roundToPx() }
+                                            val aboveY = position.y.toInt() - estimatedPickerHeight - with(density) { 8.dp.roundToPx() }
                                             messageReactionAnchors[message.id] = IntOffset(
                                                 x = x,
-                                                y = position.y.toInt() + coordinates.size.height + with(density) { 8.dp.roundToPx() }
+                                                y = if (belowY + estimatedPickerHeight < screenHeightPx - 16) belowY else aboveY.coerceAtLeast(16)
                                             )
                                         }
                                         .combinedClickable(
@@ -4129,8 +4156,11 @@ fun ChatScreen(
                                     val reactionsForMessage = messageReactions[message.id].orEmpty()
                                     if (message.deletedAt == null && reactionsForMessage.isNotEmpty()) {
                                         Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.Start,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .offset(y = (-6).dp)
+                                                .padding(horizontal = 4.dp),
+                                            horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             reactionsForMessage
@@ -4485,13 +4515,45 @@ fun ChatScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             NexoIconActionButton(
+                image = Icons.Default.CameraAlt,
+                contentDescription = "Take photo",
+                onClick = {
+                    if (!isUploadingAttachment && !isSending && !isRecordingVoice) {
+                        if (context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                            val file = File.createTempFile("nexo_camera_", ".jpg", context.cacheDir)
+                            cameraCaptureFile = file
+                            cameraCaptureLauncher.launch(
+                                FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                            )
+                        } else {
+                            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                        }
+                    }
+                },
+                enabled = !isUploadingAttachment && !isSending && !isRecordingVoice,
+                tint = MaterialTheme.colorScheme.primary
+            )
+
+            NexoIconActionButton(
+                image = Icons.Default.PhotoLibrary,
+                contentDescription = "Choose photos or videos",
+                onClick = {
+                    if (!isUploadingAttachment && !isSending && !isRecordingVoice) {
+                        galleryPicker.launch("image/*")
+                    }
+                },
+                enabled = !isUploadingAttachment && !isSending && !isRecordingVoice,
+                tint = MaterialTheme.colorScheme.primary
+            )
+
+            NexoIconActionButton(
                 image = Icons.Default.AttachFile,
                 contentDescription = "Attach file",
                 onClick = {
                     if (!isUploadingAttachment && !isSending) {
                         attachmentPicker.launch(
                             arrayOf(
-                                "image/jpeg", "image/png", "image/webp", "video/mp4",
+                                "image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4",
                                 "audio/mp4", "audio/aac", "audio/mpeg", "audio/ogg",
                                 "audio/webm", "application/pdf"
                             )
