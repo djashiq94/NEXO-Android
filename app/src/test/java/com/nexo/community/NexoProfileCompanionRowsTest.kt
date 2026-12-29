@@ -29,5 +29,7 @@ class NexoProfileCompanionRowsTest {
         assertEquals("friends", fallback.onlineStatusVisibility)
         assertEquals("friends", fallback.lastActiveVisibility)
         assertFalse(fallback.profileLocked)
+        assertFalse(fallback.allowNameDiscovery)
+        assertFalse(fallback.allowUsernameDiscovery)
     }
 }
