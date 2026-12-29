@@ -2521,6 +2521,13 @@ fun ChatScreen(
                     messageRefreshRequests.trySend(Unit)
                 }
             }
+            val locationBroadcastChanges =
+                pollBroadcastChannel.broadcastFlow("messenger_location_changed")
+            val locationBroadcastCollector = launch {
+                locationBroadcastChanges.collect {
+                    messageRefreshRequests.trySend(Unit)
+                }
+            }
             var reconnectState = NexoRealtimeReconnectState()
             val pollBroadcastEverSubscribed = AtomicBoolean(false)
             val pollBroadcastStatusCollector = launch {
@@ -2624,6 +2631,7 @@ fun ChatScreen(
                 receiptCollector.cancel()
                 reactionCollector.cancel()
                 pollBroadcastCollector.cancel()
+                locationBroadcastCollector.cancel()
                 messageRefreshRequests.close()
                 receiptRefreshRequests.close()
                 messageRefreshWorker.cancel()
