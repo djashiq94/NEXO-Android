@@ -74,6 +74,11 @@ class LegacyFeedPrivacyMigrationTests(unittest.TestCase):
         self.assertRegex(self.header, r"set\s+search_path\s*=\s*''")
         self.assertIn("v_viewer_id uuid := auth.uid()", self.match.group(0).lower())
 
+    def test_active_viewer_is_required(self) -> None:
+        self.assertIn("viewer_profile.account_status = 'active'", self.body)
+        self.assertIn("Active profile required", self.body)
+        self.assertIn("using errcode = '42501'", self.body)
+
     def test_all_rows_use_the_shared_post_visibility_boundary(self) -> None:
         self.assertIn("public.nexo_posts_can_view_post(p.id)", self.body)
         self.assertIn("p.status = 'active'", self.body)
