@@ -80,6 +80,10 @@ internal fun resolveNexoPushDestination(
             event == "post_comment" ||
             event == "post_reaction" ||
             event == "new_follower" ||
+            event == "mention" ||
+            event == "story_view" ||
+            event == "friend_birthday" ||
+            event == "missed_call" ||
             event == "system_announcement"
 
     if (
