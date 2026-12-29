@@ -133,9 +133,9 @@ object StoriesRepository {
         uri: Uri,
         caption: String,
         visibility: String,
-        customAudienceUserIds: Set<String> = emptySet(),
         photoEdits: NexoStoryPhotoEdits? = null,
-        videoEdits: NexoStoryVideoEdits? = null
+        videoEdits: NexoStoryVideoEdits? = null,
+        customAudienceUserIds: Set<String> = emptySet()
     ): String {
         val userId = currentUserId() ?: throw IllegalStateException("Please sign in again.")
         require(caption.length <= 1000) { "Stories can contain up to 1,000 characters." }
