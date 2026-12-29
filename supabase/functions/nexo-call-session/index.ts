@@ -503,7 +503,10 @@ Deno.serve(async (request: Request) => {
 
     return json({ error: "Unsupported call action." }, 400);
   } catch (error) {
-    console.error("nexo-call-session failed:", error);
+    console.error(
+      "nexo-call-session failed",
+      error instanceof Error ? error.name : "unknown",
+    );
     const message = error instanceof Error ? error.message : "";
     if (message.includes("Missing server configuration")) {
       return json({ error: "Calling is not configured yet. Please try again later." }, 503);

@@ -678,11 +678,15 @@ Deno.serve(async (request: Request) => {
         const message = error instanceof Error
           ? error.message
           : "Notification processing failed";
+        const safeFailureReason = error instanceof Error
+          ? error.name
+          : "UnknownError";
 
-        // If this RPC fails, leave the job in processing.
+        // Persist only a stable error category; never store provider response
+        // text or other backend details in the notification queue.
         // The scheduled stale-job recovery will handle it.
         try {
-          await markFailed(job.id, message);
+          await markFailed(job.id, safeFailureReason);
         } catch {
           console.error(
             "Could not update failed notification; recovery will handle it.",

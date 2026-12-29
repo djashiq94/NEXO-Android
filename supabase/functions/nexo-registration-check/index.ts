@@ -156,7 +156,7 @@ Deno.serve(async (request: Request) => {
     if (error) {
       console.error(
         "Registration availability check failed:",
-        error.message
+        error instanceof Error ? error.name : "unknown",
       );
 
       return jsonResponse(

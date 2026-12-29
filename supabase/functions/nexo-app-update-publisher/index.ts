@@ -103,7 +103,7 @@ async function getLatestVersionCode(): Promise<number> {
     .eq("id", "current")
     .maybeSingle();
 
-  if (error) throw new Error(`Could not read current NEXO release: ${error.message}`);
+  if (error) throw new Error("Could not read current NEXO release.");
   const version = Number(data?.version_code ?? 0);
   if (!Number.isSafeInteger(version) || version < 0) throw new Error("Current release version is invalid.");
   return version;
@@ -170,7 +170,7 @@ async function publishRelease(
       published_at: publishedAt,
       updated_at: publishedAt,
     }, { onConflict: "id" });
-  if (upsertError) throw new Error(`Could not publish NEXO release metadata: ${upsertError.message}`);
+  if (upsertError) throw new Error("Could not publish NEXO release metadata.");
 
   const deleted = await cleanupOldApks(apkPath);
   return { manifest, deleted_previous_apks: deleted };

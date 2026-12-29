@@ -15,7 +15,9 @@ function decodeBase64(value: string): Uint8Array {
 }
 
 async function verifyRealtimeKitSignature(rawBody: Uint8Array, signature: string): Promise<boolean> {
-  const keyResponse = await fetch(PUBLIC_KEY_URL);
+  const keyResponse = await fetch(PUBLIC_KEY_URL, {
+    signal: AbortSignal.timeout(10000),
+  });
   if (!keyResponse.ok) throw new Error(`RealtimeKit public key fetch failed: HTTP ${keyResponse.status}`);
   const keyPayload = await keyResponse.json();
   const pem = keyPayload?.data?.publicKey;
@@ -128,7 +130,10 @@ Deno.serve(async (request: Request) => {
       headers: { "Content-Type": "application/json" },
     });
   } catch (error) {
-    console.error("[nexo-realtimekit-webhook] verification_or_processing_failed", String(error));
+    console.error(
+      "[nexo-realtimekit-webhook] verification_or_processing_failed",
+      error instanceof Error ? error.name : "unknown",
+    );
     return new Response("Webhook verification unavailable", { status: 503 });
   }
 });
