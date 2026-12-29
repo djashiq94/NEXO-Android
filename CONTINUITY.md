@@ -626,3 +626,11 @@ A repository implementation, deployment record, or source inspection alone does 
 - The job ended **cancelled** with `steps=null`; checkout and no test/build step ran. This is neither a pass nor a source/test failure. The cancellation occurred while additional mainline commits were arriving.
 - Therefore the new News Feed source guards, Android JVM tests, Android compilation and native PostgreSQL fixture remain **CODE ONLY / NOT RUN**.
 - Latest mainline head observed at this follow-up: `948669f1ed87f43dc5715ffafea8fb6bc32394c9`.
+
+
+### Read-only live News Feed invariant result
+- Executed the updated `supabase/tests/security_invariants.sql` against Supabase project `jkulhszqwgfuyqnqhnes`. It failed at line 252 with the exact assertion: `Legacy News Feed RPC does not enforce active viewer and shared post visibility`.
+- The preceding assertions in the same read-only transaction completed without raising, including all nine feed-table RLS/no-direct-client-grant checks and the cursor RPC SECURITY DEFINER/empty-search-path/authenticated-only, active-viewer, shared-visibility, mutual-block, hidden/snoozed, ranking-snapshot and has-more checks.
+- Execution stopped at the legacy-feed invariant, so the later post-interaction mutation assertions were not reached. Separate read-only catalog inspection already showed that live `nexo_posts_add_comment` and `nexo_posts_toggle_reaction` still lack the shared helper and active-viewer checks.
+- This test contains catalog reads only; no production DDL, DML, ACL, data, Storage or migration-ledger change was performed. The failure is **VERIFIED BY TEST** evidence of the P0 legacy RPC defect, not a pass.
+- The source-only correction and loopback integration fixture remain unapplied/unexecuted. Do not apply either candidate to production before the isolated PostgreSQL suite passes and migration provenance/compatibility is reconciled.
