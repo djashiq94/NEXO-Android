@@ -286,27 +286,53 @@ Deno.serve(async (request: Request) => {
           .eq("id", call.id);
         if (activateCallError) throw activateCallError;
 
-        // Queue independent invitations concurrently; each enqueue remains
-        // isolated so one failed recipient does not block the others.
+        // Record the call invitation in the in-app notification feed as well as
+        // the push queue. This keeps Notifications and the OS notification path
+        // consistent; the shared recorder handles deduplication and blocking.
         stageStartedAt = performance.now();
-        const enqueueResults = await Promise.all(memberIds
+        const callTitle = "Incoming NEXO call";
+        const callBody = callType === "video" ? "Incoming video call" : "Incoming audio call";
+        const notificationResults = await Promise.all(memberIds
           .filter((id) => id !== userId)
-          .map((recipientId) => admin.rpc(
-            "nexo_push_enqueue_to_active_devices",
-            {
-              p_recipient_id: recipientId,
-              p_notification_type: "incoming_call",
-              p_title: "Incoming NEXO call",
-              p_body: callType === "video" ? "Incoming video call" : "Incoming audio call",
-              p_payload: {
-                event_id: call.id,
-                event_type: "incoming_call",
-                conversation_id: conversationId,
+          .map(async (recipientId) => {
+            const { data: notificationId, error: notificationError } = await admin.rpc(
+              "nexo_notifications_record",
+              {
+                p_recipient_id: recipientId,
+                p_actor_id: userId,
+                p_notification_type: "incoming_call",
+                p_category: "calls",
+                p_priority: 2,
+                p_title: callTitle,
+                p_body: callBody,
+                p_target_type: "conversation",
+                p_target_id: conversationId,
+                p_group_key: `incoming_call:${call.id}:${recipientId}`,
               },
-            },
-          )));
-        if (enqueueResults.some((result) => result.error)) {
-          console.warn("[nexo-call-session] one or more incoming call notifications could not be queued.");
+            );
+            if (notificationError || !notificationId) {
+              return { error: notificationError ?? new Error("Notification was not recorded.") };
+            }
+            const { error: pushError } = await admin.rpc(
+              "nexo_push_enqueue_to_active_devices",
+              {
+                p_recipient_id: recipientId,
+                p_notification_type: "incoming_call",
+                p_title: callTitle,
+                p_body: callBody,
+                p_payload: {
+                  event_id: call.id,
+                  event_type: "incoming_call",
+                  conversation_id: conversationId,
+                  call_id: call.id,
+                  call_type: callType,
+                },
+              },
+            );
+            return { error: pushError };
+          }));
+        if (notificationResults.some((result) => result.error)) {
+          console.warn("[nexo-call-session] one or more incoming call notifications could not be recorded or queued.");
         }
         console.info("[nexo-call-session] start timing", JSON.stringify({
           stage: "activate_and_enqueue",
