@@ -995,4 +995,71 @@ begin
 end;
 $$;
 
+
+-- Post/Story content audiences must use server-enforced allowlists, never client table access.
+do $$
+declare
+    v_definition text;
+begin
+    if to_regclass('public.post_custom_audience') is null
+       or to_regclass('public.story_custom_audience') is null then
+        raise exception 'Post/Story custom audience tables are missing';
+    end if;
+    if not exists (
+        select 1 from pg_class c
+        join pg_namespace n on n.oid=c.relnamespace
+        where n.nspname='public' and c.relname='post_custom_audience' and c.relrowsecurity
+    ) or not exists (
+        select 1 from pg_class c
+        join pg_namespace n on n.oid=c.relnamespace
+        where n.nspname='public' and c.relname='story_custom_audience' and c.relrowsecurity
+    ) then
+        raise exception 'Post/Story custom audience RLS is not enabled';
+    end if;
+    if has_table_privilege('authenticated','public.post_custom_audience','SELECT')
+       or has_table_privilege('authenticated','public.post_custom_audience','INSERT')
+       or has_table_privilege('authenticated','public.story_custom_audience','SELECT')
+       or has_table_privilege('authenticated','public.story_custom_audience','INSERT') then
+        raise exception 'Authenticated clients can directly access private content audience tables';
+    end if;
+    if not exists (
+        select 1 from information_schema.columns
+        where table_schema='public' and table_name='profile_privacy'
+          and column_name='default_post_visibility'
+    ) or not exists (
+        select 1 from information_schema.columns
+        where table_schema='public' and table_name='profile_privacy'
+          and column_name='default_story_visibility'
+    ) then
+        raise exception 'Default content audience preferences are missing from profile_privacy';
+    end if;
+
+    v_definition := pg_get_functiondef('public.nexo_posts_can_view_post(uuid)'::regprocedure);
+    if position('p.visibility = ''custom''' in v_definition) = 0
+       or position('public.post_custom_audience' in v_definition) = 0
+       or position('public.user_blocks' in v_definition) = 0
+       or position('public.nexo_profile_lock_blocks_view' in v_definition) = 0 then
+        raise exception 'Shared post visibility helper is missing custom audience, block or profile-lock enforcement';
+    end if;
+
+    v_definition := pg_get_functiondef('public.nexo_stories_can_view(uuid,uuid)'::regprocedure);
+    if position('s.visibility = ''custom''' in v_definition) = 0
+       or position('public.story_custom_audience' in v_definition) = 0
+       or position('public.user_blocks' in v_definition) = 0
+       or position('public.nexo_profile_lock_blocks_view' in v_definition) = 0 then
+        raise exception 'Shared story visibility helper is missing custom audience, block or profile-lock enforcement';
+    end if;
+
+    foreach v_definition in array array[
+        pg_get_functiondef('public.nexo_posts_get_feed(integer,integer)'::regprocedure),
+        pg_get_functiondef('public.nexo_posts_add_comment(uuid,text)'::regprocedure),
+        pg_get_functiondef('public.nexo_posts_toggle_reaction(uuid,text)'::regprocedure)
+    ] loop
+        if position('nexo_posts_can_view_post' in v_definition) = 0 then
+            raise exception 'Legacy Post read/interaction RPC bypasses the shared visibility helper';
+        end if;
+    end loop;
+end;
+$$;
+
 rollback;
