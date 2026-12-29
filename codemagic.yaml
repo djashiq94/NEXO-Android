@@ -1,6 +1,6 @@
 workflows:
-  nexo-motorola-edge-50:
-    name: NEXO - Motorola Edge 50 (single APK)
+  nexo-android-four-abi:
+    name: NEXO Android - Four ABI APKs
     max_build_duration: 60
     instance_type: mac_mini_m2
 
@@ -80,7 +80,7 @@ workflows:
           set -euo pipefail
           chmod +x ./gradlew
           ./gradlew --no-daemon --max-workers=2 \
-            testDebugUnitTest --stacktrace --console=plain
+            testArm64V8aDebugUnitTest --stacktrace --console=plain
 
       - name: Restore and verify the existing NEXO signing key
         script: |
@@ -184,39 +184,51 @@ workflows:
           printf 'NEXO_VERSION_CODE=%s\nNEXO_VERSION_NAME=%s\n' "$VERSION_CODE" "$VERSION_NAME" >> "$CM_ENV"
           echo "Prepared NEXO $VERSION_NAME (versionCode $VERSION_CODE)."
 
-      - name: Build one arm64 APK with the restored NEXO signing key
+      - name: Build all four ABI APKs with the restored NEXO signing key
         script: |
           set -euo pipefail
           ./gradlew --no-daemon --max-workers=2 \
             -PnexoVersionCode="$NEXO_VERSION_CODE" \
             -PnexoVersionName="$NEXO_VERSION_NAME" \
-            assembleDebug --stacktrace --console=plain
+            assembleArm64V8aDebug assembleArmeabiV7aDebug assembleX86_64Debug assembleX86Debug --stacktrace --console=plain
 
-      - name: Verify signature and prepare the single Motorola Edge 50 APK
+      - name: Verify all four signatures and prepare release APKs
         script: |
           set -euo pipefail
-          APK="app/build/outputs/apk/debug/app-arm64-v8a-debug.apk"
-          test -s "$APK"
           APKSIGNER="$ANDROID_SDK_ROOT/build-tools/37.0.0/apksigner"
           test -x "$APKSIGNER"
-
           KEY_FINGERPRINT="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey 2>/dev/null | awk -F': ' '/SHA256:/{print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
-          APK_FINGERPRINT="$("$APKSIGNER" verify --print-certs "$APK" 2>/dev/null | awk '/certificate SHA-256 digest:/ {sub(/^.*certificate SHA-256 digest:[[:space:]]*/, ""); print; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
-          if [[ -z "$KEY_FINGERPRINT" || "$KEY_FINGERPRINT" != "$APK_FINGERPRINT" ]]; then
-            echo "APK signing certificate does not match the restored NEXO key."
-            exit 1
-          fi
-
           mkdir -p release-apks
-          cp "$APK" release-apks/nexo-motorola-edge-50-arm64.apk
-          SIZE="$(stat -f%z release-apks/nexo-motorola-edge-50-arm64.apk)"
-          if (( SIZE <= 0 || SIZE > 49000000 )); then
-            echo "The single Edge 50 APK is outside the safe Appwrite upload size."
-            exit 1
-          fi
-          echo "Verified one arm64-v8a APK ($SIZE bytes); signing certificate matches."
+          for ABI in arm64-v8a armeabi-v7a x86_64 x86; do
+            case "$ABI" in
+              arm64-v8a) FLAVOR="arm64V8a" ;;
+              armeabi-v7a) FLAVOR="armeabiV7a" ;;
+              x86_64) FLAVOR="x86_64" ;;
+              x86) FLAVOR="x86" ;;
+            esac
+            APK="app/build/outputs/apk/$FLAVOR/debug/app-$FLAVOR-debug.apk"
+            test -s "$APK"
+            APK_FINGERPRINT="$("$APKSIGNER" verify --print-certs "$APK" 2>/dev/null | awk '/certificate SHA-256 digest:/ {sub(/^.*certificate SHA-256 digest:[[:space:]]*/, ""); print; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+            if [[ -z "$KEY_FINGERPRINT" || "$KEY_FINGERPRINT" != "$APK_FINGERPRINT" ]]; then
+              echo "$ABI APK signing certificate does not match the approved NEXO key."
+              exit 1
+            fi
+            SIZE="$(stat -f%z "$APK")"
+            if (( SIZE <= 0 || SIZE > 49000000 )); then
+              echo "$ABI APK is outside the 49 MB Appwrite upload limit: $SIZE bytes."
+              exit 1
+            fi
+            case "$ABI" in
+              arm64-v8a) NAME="nexo-arm64-v8a.apk" ;;
+              armeabi-v7a) NAME="nexo-armeabi-v7a.apk" ;;
+              x86_64) NAME="nexo-x86_64.apk" ;;
+              x86) NAME="nexo-x86.apk" ;;
+            esac
+            cp "$APK" "release-apks/$NAME"
+            echo "Verified $ABI APK ($SIZE bytes); signing certificate matches."
+          done
 
-      - name: Publish verified APK to Appwrite when configured
+      - name: Publish all four verified ABI APKs to Appwrite when configured
         script: |
           set -euo pipefail
           if [[ "$CM_BRANCH" != "main" ]]; then
