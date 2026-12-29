@@ -378,7 +378,7 @@ fun NotificationsScreen(
         }
     }
 
-    LaunchedEffect(selectedCategory, unreadOnly) {
+    LaunchedEffect(notificationFilterKey) {
         // NotificationsRepository resolves the authenticated session directly.
         val preservePosition = lastLoadedNotificationFilterKey == notificationFilterKey
         reloadNotifications(preservePosition = preservePosition)
