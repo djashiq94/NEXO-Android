@@ -183,6 +183,26 @@ async function publishRelease(
     }, { onConflict: "id" });
   if (upsertError) throw new Error("Could not publish NEXO release metadata.");
 
+  // Never prune the previous release until the public manifest row can be
+  // read back and its four ABI records match this completed upload.
+  const { data: readback, error: readbackError } = await supabase
+    .from("nexo_app_releases")
+    .select("manifest_json")
+    .eq("id", "current")
+    .single();
+  const confirmed = readback?.manifest_json as typeof manifest | undefined;
+  if (
+    readbackError ||
+    !confirmed ||
+    confirmed.version_code !== versionCode ||
+    confirmed.build_sha !== buildSha ||
+    !Array.isArray(confirmed.apk_variants) ||
+    confirmed.apk_variants.length !== ALLOWED_ABIS.length ||
+    ALLOWED_ABIS.some((abi) => !confirmed.apk_variants.some((item) => item.abi === abi))
+  ) {
+    throw new Error("Published NEXO manifest read-back failed; previous APK releases were retained.");
+  }
+
   const deleted = await cleanupOldApks();
   return { manifest, deleted_previous_apks: deleted };
 }
