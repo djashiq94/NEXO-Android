@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publish one verified Motorola Edge 50 (arm64-v8a) APK to Appwrite Storage.
+"""Publish four verified ABI-specific NEXO APKs to Appwrite Storage.
 
 The API key is read only from NEXO_APPWRITE_API_KEY. It must never be
 written to the repository, APK, manifest, or logs.
@@ -30,7 +30,10 @@ MAX_FILE_BYTES = 50_000_000
 CHUNK_BYTES = 5 * 1024 * 1024
 RELEASE_PREFIX = "nexo-release-"
 ABI_FILES = {
-    "arm64-v8a": ("nexo-motorola-edge-50-arm64.apk", "edge50"),
+    "arm64-v8a": ("nexo-arm64-v8a.apk", "arm64"),
+    "armeabi-v7a": ("nexo-armeabi-v7a.apk", "armv7"),
+    "x86_64": ("nexo-x86_64.apk", "x64"),
+    "x86": ("nexo-x86.apk", "x86"),
 }
 
 
@@ -499,7 +502,8 @@ def publish(args: argparse.Namespace) -> dict[str, Any]:
     if (
         confirmed.get("version_code") != args.version_code
         or confirmed.get("build_sha") != args.build_sha
-        or len(confirmed.get("apk_variants", [])) != 1
+        or len(confirmed.get("apk_variants", [])) != len(ABI_FILES)
+        or {item.get("abi") for item in confirmed["apk_variants"]} != set(ABI_FILES)
         or {item.get("file_id") for item in confirmed["apk_variants"]} != keep_ids
     ):
         raise AppwriteError(
