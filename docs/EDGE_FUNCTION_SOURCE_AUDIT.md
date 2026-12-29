@@ -13,7 +13,7 @@
 | `nexo-message-expiry-worker` | 9 | Enabled | Matches `main` byte-for-byte |
 | `nexo-stories-expiry-worker` | 1 | Enabled | Matches `main` byte-for-byte |
 | `nexo-realtimekit-webhook` | 2 | Disabled | Matches `main`; validates the `rtk-signature` using the provider's published RSA public key |
-| `nexo-app-update-publisher` | 6 | Disabled | Matches `main`; requires a GitHub Actions token and checks the repository, allowed workflow/build, main branch or exact Codespaces main SHA |
+| `nexo-app-update-publisher` | 7 | Disabled | **Does not match `main`**: deployed version 7 still accepts one `universal` APK and concatenates signed URLs; tracked `main` now requires four ABI variants, normalizes signed URLs and preserves all historical APK artifacts. Deployment pending CI. |
 | `nexo-registration-check` | 4 | Disabled | Original deployed source was restored to `main`; tracked source now contains a pending rate-limit IP hardening change not yet deployed |
 | `nexo-push-worker` | 9 | Enabled | Live deployment differs from `main`; see below |
 
@@ -91,3 +91,13 @@ This is verified RPC-definition source recovery, not a recovered original migrat
 
 **Next safe step:** after the linked CLI migration-fetch/order reconciliation and isolated replay are available, create a reviewed forward migration for a bounded retention cleanup (for example, bounded deletion of old expired IP-hash windows) with SQL tests for active-window preservation, batch limits and repeated-run idempotency. Test on a disposable non-production project before deployment.
 
+
+
+## APK publisher reconciliation — 29 December 2026
+
+- Live Supabase reports `nexo-app-update-publisher` version 7 with `verify_jwt=false`.
+- Retrieved live source shows a one-universal-APK contract, while the tracked `main` workflow and function source use four ABI-specific APKs (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`). This contract drift explains why release publication cannot be assumed to work even when APK compilation succeeds.
+- The live and tracked code both build signed upload URLs by concatenating `SUPABASE_URL` and the SDK's `signedUrl`; this is invalid if the SDK returns an absolute URL. Tracked source now uses `absoluteSignedUrl()` to handle absolute and relative SDK responses.
+- Tracked cleanup is explicitly a no-op. No previously published APK/update object is eligible for automatic deletion, in accordance with the project's preservation requirement.
+- Added `ci/test_nexo_app_update_publisher.py` and wired it into `android-debug.yml` to assert four-ABI parity, URL normalization and no APK deletion.
+- **Pending:** CI run #2670, followed by deployment of the reviewed `main` function source and a live prepare/publish contract check. The production function has not yet been changed.
