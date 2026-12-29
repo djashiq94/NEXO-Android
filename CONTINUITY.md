@@ -606,3 +606,16 @@ A repository implementation, deployment record, or source inspection alone does 
 - Updated `supabase/tests/messenger_polls_location_transactional.sql` to assert active-member coordinate access, immediate non-member denial, and independent TTL expiry denial.
 - Updated `CONTINUITY.md` with the CI evidence, test boundary and remaining live-device requirements.
 - No production schema/data, Storage APK artifacts, legacy CI/release files or deployment settings were changed.
+
+
+## 29 December 2026 — News Feed security invariant and two-account test extension
+
+- Added News Feed security checks to `supabase/tests/security_invariants.sql` (still one transaction/DO block/ROLLBACK): all nine feed/post tables must retain RLS and have no direct anon/authenticated SELECT/INSERT/UPDATE/DELETE grants; the cursor RPC must retain its SECURITY DEFINER/empty-search-path/authenticated-only contract and active-viewer, visibility, mutual-block, hidden/snoozed, ranking-snapshot and has-more checks; the legacy offset RPC and post comment/reaction mutations must use active-viewer and shared visibility checks; the shared helper must retain mutual-block, profile-lock and recursive shared-source checks.
+- These new SQL invariants are deliberately forward-looking and will fail on the current live definitions until the two source-only candidates are applied. The file was not run against production.
+- Updated `ci/test_security_invariants_structure.py` to require the News Feed invariant block. The existing Android workflow already runs this structure guard.
+- Extended `supabase/tests/social_messaging_integration_test.ts` with two-account checks that profile-lock and block boundaries deny both comment creation and post reactions, in addition to the existing legacy-feed and cursor pagination assertions. Updated `ci/test_legacy_feed_privacy_migration.py` to require these cases.
+- **Verification:** these are test-source additions only. No GitHub Actions run/status was returned for the latest connector-authored mainline commits; no Deno two-account credentials were available. Mark **CODE ONLY**; live two-account/device acceptance remains **NEEDS LIVE DEVICE**.
+- The live legacy feed and post interaction RPCs remain unmodified. The forward-only migrations `20261221100000_nexo_legacy_feed_privacy_hardening.sql` and `20261229120000_nexo_post_interaction_visibility_hardening.sql` remain unapplied.
+- P0 provenance remains partially mapped: Dec 26 stored transfer SQL maps the active feed objects, but the original Dec 3–5 per-file applied-history lineage remains unresolved; the Dec 3 interaction-hardening source is specifically missing from the current live add-comment/reaction definitions.
+- P2+ post-composition work remains gated.
+- Latest repository head observed before this continuity update: `c8ce6375f64651ae527a3bb16c6a3b4ef2ec3a43`.
