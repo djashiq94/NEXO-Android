@@ -345,19 +345,40 @@ def row_manifest(row: dict[str, Any]) -> dict[str, Any]:
     raise AppwriteError("Appwrite release row is missing manifest_json.")
 
 
-def old_release_file_ids(files: list[dict[str, Any]], keep_ids: set[str]) -> list[str]:
-    old: list[str] = []
+def old_release_file_ids(
+    files: list[dict[str, Any]],
+    keep_ids: set[str],
+    *,
+    keep_releases: int = 2,
+) -> list[str]:
+    """Return APK objects older than the newest N distinct release versions.
+
+    Keep every ABI/file belonging to either retained version. Unknown filenames
+    and malformed version codes are preserved fail-safe rather than deleted.
+    """
+    if keep_releases < 1:
+        raise ValueError("At least one release must be retained.")
+
+    version_by_file_id: dict[str, int] = {}
     for item in files:
         file_id = item.get("$id") or item.get("id")
         name = item.get("name")
-        if (
-            isinstance(file_id, str)
-            and file_id not in keep_ids
-            and isinstance(name, str)
-            and name.startswith(RELEASE_PREFIX)
-        ):
-            old.append(file_id)
-    return old
+        if not isinstance(file_id, str) or not file_id or file_id in keep_ids:
+            continue
+        if not isinstance(name, str) or not name.startswith(RELEASE_PREFIX):
+            continue
+        match = re.match(r"^nexo-release-(\d+)-", name)
+        if match:
+            version_by_file_id[file_id] = int(match.group(1))
+
+    retained_versions = set(
+        sorted(set(version_by_file_id.values()), reverse=True)[:keep_releases]
+    )
+    return [
+        file_id
+        for file_id, version_code in version_by_file_id.items()
+        if version_code not in retained_versions
+    ]
 
 
 def build_manifest(
