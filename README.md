@@ -9226,4 +9226,11 @@ The 14 JVM test methods cover time formatting, viewport visibility, thumbnail-si
 - Navigation drawer Messages guard fix is CI-verified at the source/build level. Physical-device navigation behavior remains unverified.
 - No Supabase writes, release dispatch, schema changes or physical-device tests were performed.
 
-**Next exact actions:** continue a focused source review of Feed/Navigation and accessibility/reachability; add small UI fixes only where grounded in existing routes and tests. For each source change, wait for its CI workflow to finish and record exact evidence. Do not publish without an explicit manual `workflow_dispatch` using `publish_release=true`. Phase B remains blocked pending authoritative source migration provenance.
+**Next exact actions:** validate the new navigation reachability regression test in CI; if it passes, continue focused Feed/Navigation UI review and accessibility checks. For each source change, wait for its CI workflow to finish and record exact evidence. Do not publish without an explicit manual `workflow_dispatch` using `publish_release=true`. Phase B remains blocked pending authoritative source migration provenance.
+
+
+### 30 December 2026 — Navigation reachability regression test
+
+- Added `everyNavigationTabIsReachableFromPrimaryBarOrDrawer` to `NexoNavigationDestinationsTest`. It asserts every `NexoTab` is reachable through either the five phone-primary destinations or the declared drawer destinations, guarding against future destination-list drift. Commit `da0135ae9f80abc76211e4fd553680f667280362` on `main`.
+- CI workflow has not yet appeared in the GitHub commit-run lookup at checkpoint; do not count this test as passed until the run completes.
+- Next: inspect the push workflow for this commit, verify JVM tests and universal APK gate, then continue source review. No release publication or Supabase writes.
