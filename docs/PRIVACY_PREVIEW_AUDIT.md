@@ -1,0 +1,7 @@
+# NEXO Privacy Preview Audit Log
+
+This file records the bounded continuation of the Profile/View-as-Others privacy investigation. It is an audit trail, not authorization to deploy pending database migrations.
+
+## 01 — Preview contract scope
+
+The Android client calls `nexo_get_my_profile_preview_v2(p_viewer_user_id)` and decodes one `NexoOtherMemberProfile`. The audit scope is limited to this existing contract; no alternate privacy engine or duplicate profile model is introduced.
