@@ -97,3 +97,7 @@ The forward-only preview migrations are source candidates only. The source migra
 ## 24 — No backfill invariant
 
 The work/education migration contract is designed without profile-data backfill or mutation of existing private rows. Production deployment remains separately blocked.
+
+## 25 — No duplicate-system invariant
+
+The preview work reuses existing profiles, privacy, relationship, and audience structures. No parallel social graph or privacy store is authorized.
