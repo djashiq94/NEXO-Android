@@ -39,7 +39,7 @@
 - **Run #3112** (run ID `52692017330`, head `b3c0285c27defb2d1e1fcde098a75263b3a67714`) **FAILED only at the APK signer fingerprint extraction**. The shared-key restore and Gradle signing-report fingerprint comparison passed; all source/security/live-integration/JVM/instrumentation/XML/version checks and universal APK assembly passed (4m37s). The expected public certificate fingerprint was present, but `ACTUAL_CERT` was empty because the workflow captured only stdout from `apksigner`; the report was not available to the parser. Publication was skipped. This is now identified as a verifier output-capture defect, not evidence of an incorrect keystore.
 - **Run #3113** (run ID `52693825221`, head `9f99033b851570d2002b946754e73f80615a1812`) failed because its improved diagnostics showed the expected key fingerprint but the parser still searched for the wrong label. The captured report proved the APK signer digest is exactly the shared-key fingerprint; the signing key and APK are consistent.
 - **Run #3114** (run ID `52693831778`, head `1c2fff6c24614b79effb7bd87ebf08d885657f3a`) **FAILED at the old APK signer label parser** after successful universal APK assembly. It predates the current parser and is superseded; no new artifact passed its gate.
-- **Run #3117** (run ID `52694847174`, head `732886882e35ff9ce926eff04a03c41026c79563`) is queued and includes the corrected parser plus tests for actual V2 output, colon/case/CRLF normalization, missing digest, mismatched certificate and multiple signers. Runs #3115–#3116 were cancelled/replaced before execution; no test result is inferred from them.
+- **Run #3117** (run ID `52694847174`, head `732886882e35ff9ce926eff04a03c41026c79563`) is now running with the corrected parser and focused tests for actual V2 output, colon/case/CRLF normalization, missing digest, mismatched certificate and multiple signers. The parser test, publisher contract, shared-key restore, Gradle signing-report check, Edge Function/security/live integration, JVM tests, instrumentation compilation, XML validation and version calculation have all passed. The single universal APK assembly is in progress; artifact verification and publication have not run. Runs #3115–#3116 were cancelled/replaced before execution; no test result is inferred from them.
 - Run #3106 was cancelled before job steps after its test assertion was corrected; it is not a code failure.
 - Earlier runs #3094–#3096, #3099, #3101, #3102 and #3104 were cancelled while a newer pending run replaced them; cancelled runs are not test passes or code failures.
 - **No new APK has yet passed the complete artifact gate or been published.** Do not claim otherwise.
@@ -9132,6 +9132,17 @@ The 14 JVM test methods cover time formatting, viewport visibility, thumbnail-si
 
 - Run #3114 completed with failure at the obsolete `Signer #1 ...` parser, after successful APK assembly. This is expected for that superseded commit and does not contradict the exact V2 digest evidence from #3113.
 - Latest source remains commit `732886882e35ff9ce926eff04a03c41026c79563`; #3117 (ID `52694847174`) is queued to run the correct V2 digest parser and its unit tests. No APK has passed the new parser/artifact gate yet, and publication remains untouched.
+
+
+### 30 December 2026 — Universal APK parser verification checkpoint (12:34 UTC)
+
+- Current run #3117 (ID `52694847174`, commit `732886882e35ff9ce926eff04a03c41026c79563`) is running the latest corrected source.
+- Passed: signer report parser unit tests (including the real V2 label), publisher contract, shared keystore restore, Gradle signing-report fingerprint check, source/security contracts, Edge Function tests, configured live Supabase/two-account integration checks, Android JVM unit tests, instrumentation compilation, Android XML validation and version calculation.
+- The one universal APK assembly is the only active step. Artifact size, signer, package/version, four native ABIs and checksum checks remain pending; Supabase publication remains skipped unless a manual `workflow_dispatch` sets `publish_release=true`.
+- The APK's V2 certificate digest observed in #3113 exactly matched the shared key. No signing key change was made.
+- README remains the only Markdown file. Source migration ledger access remains blocked; no production database or Storage writes were made.
+
+**Resume at:** monitor #3117 through APK assembly and artifact verification. If it passes, request the authorized manual release dispatch; then verify the published Supabase object, manifest read-back and four-version retention before starting physical-device update acceptance.
 
 
 ### 30 December 2026 — Continuation update (12:27 UTC)
