@@ -129,6 +129,7 @@ BEGIN
  RAISE NOTICE 'PASS: anonymous denial and authenticated-only grant';
 
  -- SECURITY DEFINER must reject an inactive viewer, not merely filter inactive authors.
+ PERFORM pg_catalog.set_config('request.jwt.claim.sub',a::text,false);
  UPDATE public.profiles SET account_status='suspended' WHERE id=a;
  BEGIN
    PERFORM * FROM public.nexo_posts_get_feed(30,0);
