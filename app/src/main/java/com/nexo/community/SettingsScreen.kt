@@ -64,6 +64,7 @@ fun SettingsScreen(
     var showAccountSwitcherDialog by remember { mutableStateOf(false) }
     var accountToRemove by remember { mutableStateOf<NexoSavedAccount?>(null) }
     var showAboutDialog by remember { mutableStateOf(false) }
+    var showPrivacyCheckup by remember { mutableStateOf(false) }
     var showCallDiagnostics by remember { mutableStateOf(false) }
     var canModerateComments by remember { mutableStateOf(false) }
     var showCommentModeration by remember { mutableStateOf(false) }
@@ -127,55 +128,7 @@ fun SettingsScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        AppUpdateSection()
-
-        SettingsSection(title = "Appearance") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = NexoSpacing.xs),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Default.DarkMode, contentDescription = null)
-
-                Spacer(Modifier.width(14.dp))
-
-                Column(Modifier.weight(1f)) {
-                    Text("Dark mode", fontWeight = FontWeight.Medium)
-                    Text(
-                        "Choose your preferred appearance.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Switch(
-                    checked = darkMode,
-                    onCheckedChange = onDarkModeChange
-                )
-            }
-        }
-
-        SettingsSection(title = "Calling diagnostics") {
-            NexoSettingsItem(
-                icon = Icons.Default.BugReport,
-                title = "RealtimeKit diagnostics",
-                description = "View app actions, database activity, realtime events, errors and calling diagnostics.",
-                onClick = {
-                    val actionId = NexoDiagnostics.beginAction("Settings", "Open diagnostics")
-                    refreshDiagnosticsReport()
-                    NexoDiagnostics.actionResult(actionId, "completed", "report_opened=true")
-                    showCallDiagnostics = true
-                }
-            )
-        }
-
-        NotificationPreferencesSection()
-        SystemAnnouncementAdminSection()
-        MessagingReadReceiptPrivacySection()
-        NexoMfaSettingsSection()
-        NexoDeviceSecuritySection()
-
+        SettingsGroupHeading("Your account")
         SettingsSection(title = "Account") {
             NexoSettingsItem(
                 icon = Icons.Default.Person,
@@ -190,30 +143,50 @@ fun SettingsScreen(
                 onClick = { showAccountSwitcherDialog = true }
             )
         }
-
-        SettingsSection(title = "Privacy & Security") {
-            NexoSettingsItem(
-                icon = Icons.Default.Security,
-                title = "Privacy settings",
-                description = "Manage your privacy preferences.",
-                onClick = onOpenPrivacySettings
-            )
-
-            NexoSettingsItem(
-                icon = Icons.Default.PhonelinkSetup,
-                title = "Device permissions",
-                description = "Manage NEXO permissions in Android settings.",
-                onClick = {
-                    val settingsIntent = Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                        data = Uri.parse("package:${context.packageName}")
-                    }
-                    context.startActivity(settingsIntent)
+        AppUpdateSection()
+        SettingsSection(title = "Appearance") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = NexoSpacing.xs),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.DarkMode, contentDescription = null)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Dark mode", fontWeight = FontWeight.Medium)
+                    Text(
+                        "Choose your preferred appearance.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
+                Switch(checked = darkMode, onCheckedChange = onDarkModeChange)
+            }
+        }
+        SettingsSection(title = "Account actions") {
+            NexoSettingsItem(
+                icon = Icons.Default.Logout,
+                title = "Log out",
+                description = "Sign out of your NEXO account on this device.",
+                onClick = { showLogoutDialog = true }
             )
         }
 
+        SettingsGroupHeading("Audience & Visibility")
+        SettingsSection(title = "Privacy settings") {
+            NexoSettingsItem(
+                icon = Icons.Default.Security,
+                title = "Privacy settings",
+                description = "Manage profile visibility, content audiences, discovery and blocked or restricted members.",
+                onClick = onOpenPrivacySettings
+            )
+        }
+
+        SettingsGroupHeading("Messages & Interactions")
+        MessagingReadReceiptPrivacySection()
         if (canModerateComments) {
-            SettingsSection(title = "Administration") {
+            SettingsSection(title = "Moderation") {
                 NexoSettingsItem(
                     icon = Icons.Default.Security,
                     title = "Comment moderation",
@@ -229,32 +202,60 @@ fun SettingsScreen(
             }
         }
 
-        SettingsSection(title = "Legal & Privacy") {
+        SettingsGroupHeading("Notifications")
+        NotificationPreferencesSection()
+        SystemAnnouncementAdminSection()
+
+        SettingsGroupHeading("Security")
+        NexoMfaSettingsSection()
+        NexoDeviceSecuritySection()
+        SettingsSection(title = "Device & app security") {
+            NexoSettingsItem(
+                icon = Icons.Default.PhonelinkSetup,
+                title = "Device permissions",
+                description = "Manage NEXO permissions in Android settings.",
+                onClick = {
+                    val settingsIntent = Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                        data = Uri.parse("package:${context.packageName}")
+                    }
+                    context.startActivity(settingsIntent)
+                }
+            )
+            NexoSettingsItem(
+                icon = Icons.Default.BugReport,
+                title = "RealtimeKit diagnostics",
+                description = "View app actions, database activity, realtime events, errors and calling diagnostics.",
+                onClick = {
+                    val actionId = NexoDiagnostics.beginAction("Settings", "Open diagnostics")
+                    refreshDiagnosticsReport()
+                    NexoDiagnostics.actionResult(actionId, "completed", "report_opened=true")
+                    showCallDiagnostics = true
+                }
+            )
+        }
+
+        SettingsGroupHeading("Your information")
+        SettingsSection(title = "Legal & NEXO information") {
             NexoSettingsItem(
                 icon = Icons.Default.Description,
                 title = "Terms & Conditions",
                 description = "Read the NEXO Terms & Conditions.",
                 onClick = onOpenTerms
             )
-
             NexoDivider()
-
             NexoSettingsItem(
                 icon = Icons.Default.PrivacyTip,
                 title = "Privacy Policy",
                 description = "Learn how NEXO handles your information.",
                 onClick = onOpenPrivacy
             )
-        }
-
-        SettingsSection(title = "About NEXO") {
+            NexoDivider()
             NexoSettingsItem(
                 icon = Icons.Default.Info,
                 title = "About NEXO",
                 description = "Your World. Your People.",
                 onClick = { showAboutDialog = true }
             )
-
             Text(
                 text = "Version ${appVersion.substringBefore(" (")}",
                 modifier = Modifier.padding(NexoSpacing.sm),
@@ -263,16 +264,27 @@ fun SettingsScreen(
             )
         }
 
-        SettingsSection(title = "Account Actions") {
+        SettingsGroupHeading("Privacy Checkup")
+        SettingsSection(title = "Guided privacy review") {
+            Text(
+                "Review your audience, discovery, account security and information choices in a short guided walkthrough.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall
+            )
             NexoSettingsItem(
-                icon = Icons.Default.Logout,
-                title = "Log out",
-                description = "Sign out of your NEXO account on this device.",
-                onClick = {
-                    showLogoutDialog = true
-                }
+                icon = Icons.Default.PrivacyTip,
+                title = "Start Privacy Checkup",
+                description = "Walk through four privacy areas using your current settings.",
+                onClick = { showPrivacyCheckup = true }
             )
         }
+    }
+
+    if (showPrivacyCheckup) {
+        NexoPrivacyCheckupDialog(
+            onDismiss = { showPrivacyCheckup = false },
+            onOpenPrivacySettings = onOpenPrivacySettings
+        )
     }
 
     if (showCommentModeration) {
