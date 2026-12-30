@@ -116,7 +116,7 @@ $function$;
 revoke all on function public.nexo_posts_get_feed(integer, integer)
     from public, anon;
 grant execute on function public.nexo_posts_get_feed(integer, integer)
-    to authenticated;
+    to authenticated, service_role;
 
 comment on function public.nexo_posts_get_feed(integer, integer)
     is 'Deprecated offset feed retained for compatibility; uses the shared post audience, mutual-block, profile-lock, active-author, and recursive-share visibility boundary.';
