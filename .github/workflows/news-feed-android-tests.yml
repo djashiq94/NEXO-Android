@@ -7,6 +7,8 @@ on:
     paths:
       - ".github/workflows/news-feed-android-tests.yml"
       - "app/src/main/java/com/nexo/community/LiveFeedScreen.kt"
+      - "app/src/main/java/**/*.kt"
+      - "app/src/test/**/*.kt"
       - "app/src/main/java/com/nexo/community/PostsRepository.kt"
       - "app/src/main/java/com/nexo/community/NexoFeedReconnectPolicy.kt"
       - "app/src/test/java/com/nexo/community/NexoFeedCursorTest.kt"
@@ -23,6 +25,8 @@ on:
     paths:
       - ".github/workflows/news-feed-android-tests.yml"
       - "app/src/main/java/com/nexo/community/LiveFeedScreen.kt"
+      - "app/src/main/java/**/*.kt"
+      - "app/src/test/**/*.kt"
       - "app/src/main/java/com/nexo/community/PostsRepository.kt"
       - "app/src/main/java/com/nexo/community/NexoFeedReconnectPolicy.kt"
       - "app/src/test/java/com/nexo/community/NexoFeedCursorTest.kt"
