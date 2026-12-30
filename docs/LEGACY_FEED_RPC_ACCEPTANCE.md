@@ -1,6 +1,6 @@
 # Legacy-feed RPC isolated acceptance plan
 
-**Status:** source-confirmed authorization gap; runtime-unverified; remediation gated  
+**Status:** forward-only privacy candidates passed synthetic PostgreSQL 17 acceptance; production deployment remains gated  
 **Milestone:** Isolated Database Validation and Migration Readiness (OPEN)  
 **Branch:** `main`  
 **Reviewed:** 26 December 2026
@@ -54,9 +54,27 @@ Use two synthetic Auth identities and synthetic posts/relationships only.
 
 ## Current evidence boundary
 
-The static source guard verifies that the tracked foundation still contains
-the known legacy filter gap and that its remediation remains explicitly
-gated. It does not prove the live database function body, deployed ACL,
-two-account behavior, or migration replay. The guarded Deno acceptance suite
-has not run. The milestone gate remains blocked until an actual disposable
-runtime execution is recorded.
+### Verified isolated PostgreSQL 17 run — 30 December 2026
+
+GitHub Actions workflow [News Feed PostgreSQL validation #5](https://github.com/djashiq94/NEXO-Android/actions/runs/52670331534) completed successfully on commit `cb5d3221b5d971f7baf2dc45bd882e31edbffccf`.
+
+The job created an ephemeral PostgreSQL 17 service and an allowlisted loopback database, installed the synthetic Supabase-shaped fixture, installed source-derived shared visibility/profile-lock helpers, applied the forward-only legacy-feed and post-interaction candidates, and ran the acceptance assertions.
+
+Passed cases include:
+- Legacy RPC catalog contract: STABLE, SECURITY DEFINER, empty search path, two default arguments, original eleven output columns and types.
+- Active-viewer requirement and authenticated-only EXECUTE; anonymous and inactive viewers are denied.
+- Profile lock, both block directions, friends/followers/only-me audiences, recursive repost-source visibility, inactive authors and deleted posts.
+- Profile discovery redaction, profile-photo visibility, aggregates and owner visibility.
+- Comment creation and reaction create/replace/remove contracts.
+- Comment/reaction denial for profile-locked authors, reciprocal blocks, hidden shared sources and inactive viewers.
+
+The disposable database was a synthetic schema, not a full authoritative Supabase migration replay. This run does not establish that the candidate migrations are compatible with every live object/owner/ACL or that the original Dec 3–5 migration lineage is resolved.
+
+### Still open
+
+- Compare the legacy offset RPC and cursor RPC over the same synthetic two-identity visibility matrix, including pagination boundaries and ranking snapshot stability.
+- Run the guarded Deno two-account integration suite against a dedicated non-production Supabase project; current Android workflow logs show those integration tests as ignored when credentials are absent.
+- Reconcile the exact live function owner/signatures/ACL and migration order against the candidate SQL before deployment.
+- Do not apply either candidate to production until those gates and the unresolved Dec 3–5 provenance are closed.
+
+No production schema, ACL, migration ledger, data or Storage object was changed by the isolated run.
