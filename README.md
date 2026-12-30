@@ -9271,3 +9271,9 @@ The 14 JVM test methods cover time formatting, viewport visibility, thumbnail-si
 **Next exact actions:** poll workflow #3130; if it passes, continue targeted source review and regression coverage. If it fails, inspect logs and fix only the demonstrated issue. Keep production schema unchanged until migration provenance and isolated preview authorization tests are complete. Do not publish any APK; no explicit release dispatch was requested.
 
 **Evidence:** source changes committed on `main`; tests authored but pending CI; no live database writes; no physical-device verification.
+
+### CI queue correction — privacy recovery commits
+
+- Workflow #3128 (run ID `52730018441`) is validating commit `330ae2c8ecb3a8cb5a447d9d3257371fc0c76dbf`; migration/security source gates passed and Android JVM tests are running.
+- Workflows #3129 (run ID `52730040490`) and #3130 (run ID `52730058049`) were cancelled before producing test evidence. The latest complete source/test commit is #3131 (run ID `52730092849`, commit `18439f3aa81316099cfa4c54167527eb7d960fa9`), currently pending at last inspection. Treat #3131 as the required CI result for all privacy error-handling changes.
+- Workflow file inspection confirms `concurrency.cancel-in-progress: false`; cancellation status is recorded as observed, not attributed to a speculative cause.
