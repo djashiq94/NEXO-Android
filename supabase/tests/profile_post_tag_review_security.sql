@@ -60,7 +60,9 @@ begin
      where user_id = v_owner;
     update public.profile_privacy
        set profile_visibility = 'public',
-           profile_locked = false
+           profile_locked = false,
+           who_can_post_on_profile = 'everyone',
+           review_profile_posts_before_appearing = true
      where user_id = v_author;
 
     perform set_config('request.jwt.claim.sub', v_author::text, true);
