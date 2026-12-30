@@ -81,3 +81,7 @@ The `PostgrestException` schema-cache case is explicitly covered by JVM regressi
 ## 20 — Profile payload model
 
 `NexoOtherMemberProfile` contains the preview fields required by the current client: identity, media, basic profile fields, relationship flags, counts, and visibility booleans.
+
+## 21 — Destination schema delta
+
+Read-only destination inspection previously showed the preview RPCs and work/education visibility columns absent. This remains a deployment blocker, not a reason to weaken the client.
