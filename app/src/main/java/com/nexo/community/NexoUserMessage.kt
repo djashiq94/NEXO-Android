@@ -41,6 +41,22 @@ internal fun nexoUserMessage(
             "NEXO couldn’t authorize this change. Refresh your sign-in session and complete any requested two-step verification, then try again."
         }
 
+        // Treat backend/SDK diagnostics before generic "not found" wording:
+        // PostgREST schema-cache errors often contain "does not exist" but
+        // must use the caller's safe fallback rather than a misleading result.
+        normalized.contains("postgrest") ||
+            normalized.contains("supabase") ||
+            normalized.contains("http://") ||
+            normalized.contains("https://") ||
+            normalized.contains("sql") ||
+            normalized.contains("database") ||
+            normalized.contains("exception") ||
+            normalized.contains("stack trace") ||
+            normalized.contains("at com.") ||
+            normalized.contains("at io.") -> {
+            fallback
+        }
+
         normalized.contains("not found") ||
             normalized.contains("does not exist") ||
             normalized.contains("no rows") -> {
@@ -56,19 +72,6 @@ internal fun nexoUserMessage(
         normalized.contains("storage") ||
             normalized.contains("upload") -> {
             "We couldn’t upload this file. Please try again."
-        }
-
-        normalized.contains("postgrest") ||
-            normalized.contains("supabase") ||
-            normalized.contains("http://") ||
-            normalized.contains("https://") ||
-            normalized.contains("sql") ||
-            normalized.contains("database") ||
-            normalized.contains("exception") ||
-            normalized.contains("stack trace") ||
-            normalized.contains("at com.") ||
-            normalized.contains("at io.") -> {
-            fallback
         }
 
         else -> fallback
