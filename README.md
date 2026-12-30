@@ -15,7 +15,7 @@
 ## Active execution checkpoint — 30 December 2026
 
 **Current phase:** Phase A — CI stability and universal APK publication.  
-**Branch:** `main`. **Latest code/workflow commit:** `c9deed772fff271544e72e9137bae83bd2d7435c`. The subsequent checkpoint edits are documentation-only and excluded from Android CI path filters.
+**Branch:** `main`. **Latest workflow commit:** `11e3b07acd8a7c74827e566da84ee1d62355c97f`. **Latest publisher-contract test commit:** `874b5d4d53fb3c4e3b49580cc9f6f1c2ec8e89c3`. Subsequent checkpoint edits are documentation-only and excluded from Android CI path filters.
 
 ### Work completed
 - **Stopped active Android build cancellation:** `.github/workflows/android-debug.yml` now uses `cancel-in-progress: false` (commit `0b4133cfeeb09f773e166320c34a02ececf5ffc6`). GitHub keeps one pending run per concurrency group, so avoid unnecessary rapid commits.
@@ -25,13 +25,15 @@
 - **Made release publishing deliberate:** Supabase publication now requires `workflow_dispatch` and `publish_release=true` (commit `1525e851a6aeb6f60d270a7c749cd57d3d41a026`). This avoids treating every development push as a production release. One universal APK is still built with `assembleUniversalDebug`.
 - **Matched publisher tests to the release gate:** changed the stale auto-push expectation to explicit dispatch and added a successful-build gate assertion (commits `3aaa5532ed658aa9a1a91ac1db12bcbabd80ec4f` and `38adf13bb4703b56df27151ded2803468a768a6c`).
 - **Reduced CI overhead:** added source/config path filters so documentation-only changes do not start Android CI (commit `b3519695cf1dcdc6d6d82c6a3c695f62976f3df0`). Detailed Gradle dependency diagnostics are now opt-in via `workflow_dispatch` input `diagnose_dependencies` (commit `c9deed772fff271544e72e9137bae83bd2d7435c`). Gradle's setup action already restores the Gradle cache.
+- **Added an independent universal APK acceptance gate:** workflow commit `11e3b07acd8a7c74827e566da84ee1d62355c97f` now fails the job if the Gradle APK task fails, then verifies the APK exists, is within 49 MB, is signed by the shared NEXO debug certificate, has the expected package/version, contains all four supported ABIs, and has a recorded SHA-256 before publication can run. The source-contract assertion was aligned in commit `874b5d4d53fb3c4e3b49580cc9f6f1c2ec8e89c3`; live CI verification is pending run #3107.
 
 ### Verified CI evidence
 - **Run #3093** (`390028809d1dae0b053b110c1f1f918312cdbc28`) failed at Kotlin compilation with `NAMED_PARAMETER_NOT_FOUND`; source correction is committed.
 - **Run #3097** (`32eb4b8322306e47ca2aed1cc5074284b550b922`) failed because the privacy contract test still expected unsupported DTO fields; test correction is committed.
 - **Run #3100** (`26742125ac235d7925b520269013be8d5782359e`) failed one publisher contract assertion because the test expected auto-publication on main pushes while the workflow now requires explicit dispatch. The test expectation was corrected.
 - **Run #3103** (`b3519695cf1dcdc6d6d82c6a3c695f62976f3df0`, run ID `52689054022`) **PASSED**. Migration/source/privacy/publisher contracts, Edge Function security and push tests, live Supabase security integration, live two-account social/messaging integration, polls/location authorization, Android JVM tests, instrumentation compilation, XML validation, version-code calculation and `assembleUniversalDebug` all passed. Universal APK assembly completed successfully in 4m 27s. Publication was correctly skipped for this push event.
-- **Run #3105** (`c9deed772fff271544e72e9137bae83bd2d7435c`, run ID `52689354557`) is **queued** and includes the additional publisher build-gate assertion and opt-in Gradle dependency diagnostics. Inspect it next; it validates the latest code/workflow changes.
+- **Run #3105** (`c9deed772fff271544e72e9137bae83bd2d7435c`, run ID `52689354557`) **PASSED**. All source/Edge Function/security/live-integration/JVM/instrumentation/XML checks and the universal APK build succeeded; publication was skipped because this was not a manual release dispatch.
+- **Run #3107** (`874b5d4d53fb3c4e3b49580cc9f6f1c2ec8e89c3`, run ID `52690768180`) is **pending** and will validate the new APK artifact verification gate. Run #3106 was cancelled before job steps after its test assertion was corrected; it is not a code failure.
 - Earlier runs #3094–#3096, #3099, #3101, #3102 and #3104 were cancelled while a newer pending run replaced them; cancelled runs are not test passes or code failures.
 - No new APK has been verified or published in this session. Do not claim otherwise.
 
@@ -48,8 +50,8 @@
 - Supabase publication is deliberately gated behind `workflow_dispatch` with `publish_release=true`. The connected GitHub actions expose read/rerun operations but no workflow-dispatch action, so no release dispatch was initiated from this session.
 
 ### Next actions — resume in this order
-1. Check run #3105 on the latest code/workflow commit. Require all source contracts, JVM tests, instrumentation compilation, XML validation and universal APK assembly to pass.
-2. Add/verify an independent post-build artifact inspection for APK existence, package ID, version, signing certificate, size and SHA-256 before any release publication.
+1. Check run #3107 on the latest workflow/test commit. Require the new artifact verification step to pass for package/version, signing certificate, 49 MB limit, all four ABIs and SHA-256.
+2. After that gate passes, inspect the actual universal APK artifact evidence before any release publication.
 3. Confirm the artifact is exactly one universal APK, signed with the shared NEXO debug key and with valid package/version metadata.
 4. After the build is green, perform an intentional release dispatch with `publish_release=true`; verify the Supabase object, manifest, remote byte size and SHA-256. Do not remove the currently published release before the new manifest/object are verified.
 5. Verify retention keeps the four newest distinct release versions, and smoke-test the manifest and updater parser. Physical-device install/update remains a separate gate.
