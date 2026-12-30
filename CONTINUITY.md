@@ -3,8 +3,8 @@
 > Single source of truth for AI coding sessions. Update this file at the end of every meaningful PR or session. Do not invent features or tables not confirmed in the repo.
 
 ## Current Snapshot
-- **Last updated:** 2026-12-30 (Settings & Privacy visibility audit and replay dependency checkpoint)
-- **Active branch / commit:** `main` / `974ac6aadc703ddd3de65af7f3d2157107ca6afe` (Settings & Privacy continuation checkpoint)
+- **Last updated:** 2026-12-30 (autonomous Settings & Privacy continuation; current CI cancellation checkpoint)
+- **Active branch / commit:** `main` / `03fb7905e45df73d758d83ba512722e7a5ce4339` (latest source checkpoint before this continuity update)
 - **Current phase:** NEXO Profile P0 reliability/privacy hardening; Messenger P1 and global CI/security gates remain monitored
 
 ## Architecture Boundaries (Do Not Violate)
@@ -925,3 +925,34 @@ A repository implementation, deployment record, or source inspection alone does 
 - The P2 profile-wall/tag migration remains deleted. A separate SQL test file `supabase/tests/profile_post_tag_review_security.sql` has since appeared, but it is not wired into the current CI workflow and was not executed. It is test-only scaffolding for the gated feature; do not run it against production or reintroduce the migration until P0 gates close.
 - The only listed Supabase branch remains `main`; latest status is `CREATING_PROJECT` with preview project status `ACTIVE_HEALTHY`. It is not a confirmed ready disposable Auth/PostgREST environment. Do not reset or use it.
 - New branch cost quote remains **$0.01344/hour**. No cost approval was given and no new branch was created.
+
+
+## 30 December 2026 — Autonomous Settings & Privacy continuation (current checkpoint)
+
+### Repository re-entry and source state
+- Re-read `CONTINUITY.md` and `README.md` from the current `main` branch. `README.md` is empty in the current repository snapshot; `CONTINUITY.md` remains the operative architecture/continuity source.
+- Current source HEAD before this continuity-only update: `03fb7905e45df73d758d83ba512722e7a5ce4339` (`Add profile post and tag review security tests`). This is newer than the previous snapshot's recorded `974ac6aadc703ddd3de65af7f3d2157107ca6afe`.
+- Reconfirmed P0 baseline from `docs/CONTENT_AUDIENCE_PRIVACY_AUDIT_20261229.md`: content audience enforcement extends `profile_privacy`, `friendships`, `user_follows`, `user_blocks`, `posts`, `post_attachments`, and `stories`; Reels remain video Post attachments and must inherit Post authorization. Existing custom audience tables are `post_custom_audience` and `story_custom_audience`; do not create another Reels or privacy subsystem.
+- Current P0 migration sources remain forward-only candidates: `20261229160100_nexo_profile_companion_row_reliability.sql`, `20261221100000_nexo_legacy_feed_privacy_hardening.sql`, `20261229120000_nexo_post_interaction_visibility_hardening.sql`, and `20261229160000_nexo_content_audience_privacy_enforcement.sql`. The complete replay order for the Settings & Privacy acceptance is companion-row reliability, legacy feed, post interactions, then content audiences. This source order is not proof of application to any live database.
+- Current `main` also contains `supabase/tests/profile_post_tag_review_security.sql` (added in commit `03fb7905`). The current tree does not contain a corresponding profile-post/tag-review migration or implementation contract; this SQL file is an orphaned P1 test draft and is not evidence that P1 behavior is implemented. Keep P1 gated until P0 is formally closed; do not create parallel privacy storage or expose UI ahead of backend enforcement.
+
+### CI evidence at re-entry
+- Main Android workflow run [#2977 / 52675654824](https://github.com/djashiq94/NEXO-Android/actions/runs/52675654824), commit `03fb7905e45df73d758d83ba512722e7a5ce4339`, was cancelled twice (attempts 1 and 2). On attempt 1, migration filename/reconciliation/token checks, thumbnail source contracts, security-invariant structure, Post/Story audience contract, News Feed privacy contracts, profile companion/preview/work-education contracts, APK publisher contract, Messenger download retry contract, push source contract and shared-dialog guard all passed. Cancellation occurred at Gradle setup; Android JVM tests, instrumentation compilation, XML validation, ABI build and publication were skipped. Attempt 2 was cancelled before any job steps began. Do not report this as an Android CI pass.
+- Existing focused disposable PostgreSQL evidence remains as recorded above (News Feed legacy/cursor/interaction workflow #17 and prior focused Post/Story audience replay). The entire `supabase/tests/security_invariants.sql` has still not passed after the complete four-migration replay; the earlier failure was caused by omitting the companion-row migration from the replay. A full-suite pass remains outstanding.
+- Live connected project `jkulhszqwgfuyqnqhnes` was previously inspected read-only and lacks the candidate P0 migrations/companion-row migration. Do not apply them to production. The only listed development branch was reported `MIGRATIONS_FAILED`; creating a new Supabase branch has a nonzero hourly cost and requires explicit user approval, so no branch or production resource was changed.
+- Two-account PostgREST/Storage validation remains **NEEDS LIVE DEVICE / DEDICATED NON-PRODUCTION CREDENTIALS**. Physical Android runtime remains **NEEDS LIVE DEVICE**.
+
+### Current verification matrix
+- Post/Story/Reels authorization source audit — **CODE REVIEWED**.
+- Focused Post/Story custom-audience negative/positive SQL assertions — **VERIFIED BY TEST** in prior disposable transaction replay, as documented in the audit; this does not constitute a complete migration replay/full-suite pass.
+- Full `security_invariants.sql` after ordered four-migration replay — **NOT VERIFIED / OPEN**.
+- Android source-contract steps on run #2977 attempt 1 — **VERIFIED BY TEST** (static guards only).
+- Current-main Android JVM tests, instrumentation compile, XML validation and ABI build — **NOT VERIFIED** (workflow cancelled before these steps).
+- Live deployment of audience migrations — **NOT DEPLOYED**.
+- Two-account API/Storage and physical-device acceptance — **NEEDS LIVE DEVICE / DEDICATED TEST CREDENTIALS**.
+- Profile/tag review controls and seven-group Settings restructuring — **NOT IMPLEMENTED / BLOCKED BY P0**.
+
+### Next unblocked execution
+1. Establish a stable current-main Android JVM/instrumentation/ABI CI run; avoid treating cancelled Gradle setup as a pass.
+2. Build a disposable full-schema replay path that installs the exact four migration dependencies in order and executes the complete `supabase/tests/security_invariants.sql` plus `supabase/tests/content_audience_security.sql`. Keep all fixture data transaction-scoped and rolled back; do not use the connected production project as a replay target.
+3. Once the full P0 suite passes, complete any remaining custom audience edit/Story share integration and only then resume P1 profile/tag review implementation. Until then, the newly added profile/tag review SQL test remains a draft and no P1 UI should be exposed.
