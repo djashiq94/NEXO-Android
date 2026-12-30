@@ -231,8 +231,12 @@ fun NexoProfileTimeline(
                 onDeleteComment = { commentId ->
                     PostsRepository.deleteComment(commentId)
                 },
-                onEdit = { content, audience ->
-                    val result = PostsRepository.updatePost(post.postId, content, audience)
+                onEdit = { content, audience, audienceUserIds ->
+                    val result = if (audience == "custom") {
+                        PostsRepository.updatePostCustom(post.postId, content, audienceUserIds)
+                    } else {
+                        PostsRepository.updatePost(post.postId, content, audience)
+                    }
                     if (result.isSuccess && result.getOrDefault(false)) {
                         loadPosts(refresh = true)
                     }
