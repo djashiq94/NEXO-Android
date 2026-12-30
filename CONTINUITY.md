@@ -778,3 +778,11 @@ A repository implementation, deployment record, or source inspection alone does 
 - Deno live Supabase security and two-account tests remain **IGNORED** without dedicated non-production credentials; physical-device feed acceptance remains **NEEDS LIVE DEVICE**.
 - Production application of the two News Feed privacy candidates remains blocked until full provenance/compatibility review and dedicated two-account validation pass.
 - No production database schema, ACL, migration ledger, post data, or Storage object was changed in this continuation.
+
+
+### Cursor pagination/privacy runtime coverage — 30 December 2026
+- Extended the disposable PostgreSQL suite with `ci/postgres/news_feed_cursor_fixture.sql` and `ci/postgres/news_feed_cursor_assertions.sql`. The fixture installs the mapped final cursor-RPC definition from the ranking-snapshot source and synthetic preference tables; it does not replay the historical migration or write migration-ledger entries.
+- Extended `ci/test_legacy_feed_privacy_postgres.py` to run the cursor fixture/assertions after the legacy-feed and post-interaction checks; added static guards for the new coverage and path filters in `.github/workflows/news-feed-postgres.yml`.
+- Workflow run [#6 / 52671185264](https://github.com/djashiq94/NEXO-Android/actions/runs/52671185264), commit `5df6684a3badac6c4f1f8f818748d23107c2eead`: **PASS**. In addition to the legacy/interactions assertions, cursor runtime assertions passed for Latest timestamp/ID pagination, exact page membership, terminal `page_has_more`, recommended favorite-priority ordering, keyset continuation, ranking-snapshot propagation, Friends/Following/Favorites scope filters, hidden/snoozed/profile-lock/block/shared-source privacy, invalid cursor/scope/page-size rejection, and inactive-viewer denial.
+- Cursor test identities are separate from the legacy-feed test identities within the same disposable database. Exact cross-RPC parity over the same identity/post matrix remains open.
+- No live Supabase credentials, production data, schema, ACL, ledger or Storage objects were used or changed.
