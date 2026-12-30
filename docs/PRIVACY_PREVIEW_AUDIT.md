@@ -41,3 +41,7 @@ Custom friend-list membership must be checked by the database contract. The Andr
 ## 10 — Workplace visibility
 
 Workplace visibility is expected from the forward-only profile work/education migration. Destination deployment remains blocked pending provenance and isolated authorization evidence.
+
+## 11 — Education visibility
+
+Education visibility follows the same server-side field-level rule as workplace visibility. No direct `member_private` read is used as a preview fallback.
