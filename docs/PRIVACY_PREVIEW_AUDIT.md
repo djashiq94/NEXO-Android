@@ -53,3 +53,7 @@ The reviewed migration contract grants preview RPC execution to `authenticated` 
 ## 13 — Search-path hardening
 
 The owner-only preview migration contract requires an empty search path for the security-definer function. This is a migration invariant, not a client responsibility.
+
+## 14 — Owner identity
+
+The preview contract binds ownership to `auth.uid()`. The Android caller cannot supply an owner identity to impersonate another account.
