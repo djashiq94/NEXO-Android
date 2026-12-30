@@ -69,6 +69,9 @@ jobs:
       - name: Validate Post and Story audience privacy contract
         run: python3 ci/test_content_audience_privacy.py
 
+      - name: Validate seven-group Settings and Privacy Checkup contract
+        run: python3 ci/test_settings_privacy_structure.py
+
       - name: Validate News Feed cursor and legacy RPC privacy contracts
         run: |
           python3 ci/test_legacy_feed_privacy_migration.py
