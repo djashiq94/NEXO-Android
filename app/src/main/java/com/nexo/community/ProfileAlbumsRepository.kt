@@ -200,7 +200,9 @@ object ProfileAlbumsRepository {
         file: File,
         sortOrder: Int
     ): Result<String> = profileAlbumResult {
-        val userId = currentUserId() ?: error("Please sign in again.")
+        val client = NexoSupabase.client
+        val accountSlotId = NexoSupabase.activeAccountSlotId()
+        val userId = client.auth.currentUserOrNull()?.id ?: error("Please sign in again.")
         require(mimeType in PROFILE_ALBUM_MIME_TYPES) {
             "Albums support JPEG, PNG, WebP and GIF photos."
         }
@@ -215,7 +217,7 @@ object ProfileAlbumsRepository {
             .take(140)
             .ifBlank { "photo" }
         val storagePath = "$userId/$albumId/${UUID.randomUUID()}_$safeName"
-        val bucket = NexoSupabase.client.storage.from(PROFILE_ALBUM_BUCKET)
+        val bucket = client.storage.from(PROFILE_ALBUM_BUCKET)
         val upload = bucket.resumable.createOrContinueUpload(storagePath, file) {
             contentType = ContentType.parse(mimeType)
         }
@@ -223,7 +225,10 @@ object ProfileAlbumsRepository {
         upload.stateFlow.first { it.isDone }
 
         try {
-            NexoSupabase.client.postgrest.rpc(
+            check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                "The active account changed. Please retry the upload."
+            }
+            client.postgrest.rpc(
                 "nexo_profile_albums_register_item",
                 buildJsonObject {
                     put("p_album_id", albumId)
