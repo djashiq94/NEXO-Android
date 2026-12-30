@@ -1043,6 +1043,16 @@ private fun NotificationPreferenceRow(
 }
 
 @Composable
+private fun SettingsGroupHeading(title: String) {
+    Text(
+        text = title,
+        modifier = Modifier.padding(top = NexoSpacing.xs),
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.Bold
+    )
+}
+
+@Composable
 private fun SettingsSection(
     title: String,
     content: @Composable ColumnScope.() -> Unit
