@@ -20,6 +20,22 @@ class AppUpdatePublisherContractTests(unittest.TestCase):
         self.assertIn('app/build/outputs/apk/universal/debug/app-universal-debug.apk', WORKFLOW)
         self.assertIn("Publish universal APK to Supabase Storage", WORKFLOW)
 
+    def test_release_contract_is_exactly_one_universal_apk(self):
+        build_step = WORKFLOW.split("- name: Build exactly one universal APK", 1)[1].split("\\n      - name:", 1)[0]
+        verify_step = WORKFLOW.split("- name: Verify universal APK artifact", 1)[1].split("\\n      - name:", 1)[0]
+        self.assertIn("assembleUniversalDebug", build_step)
+        self.assertNotIn("assembleArm64V8aDebug", build_step)
+        self.assertNotIn("assembleArmeabiV7aDebug", build_step)
+        self.assertNotIn("assembleX86_64Debug", build_step)
+        self.assertNotIn("assembleX86Debug", build_step)
+        self.assertIn("find app/build/outputs/apk -type f -name '*.apk'", verify_step)
+        self.assertIn("${#APK_FILES[@]} != 1", verify_step)
+        self.assertIn('app/build/outputs/apk/universal/debug/app-universal-debug.apk', verify_step)
+        self.assertNotIn("actions/upload-artifact", WORKFLOW)
+        self.assertNotIn("upload-artifact", WORKFLOW)
+        for abi in ("arm64-v8a", "armeabi-v7a", "x86_64", "x86"):
+            self.assertIn(abi, verify_step)
+
     def test_publication_requires_explicit_manual_dispatch(self):
         publish_step = WORKFLOW.split("- name: Publish universal APK to Supabase Storage", 1)[1].split("\n      - name:", 1)[0]
         self.assertIn("github.event_name == 'workflow_dispatch'", publish_step)
