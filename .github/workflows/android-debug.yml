@@ -208,6 +208,14 @@ jobs:
           keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
           echo "The shared NEXO Android debug signing key is ready."
 
+      - name: Verify Gradle debug signing configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew :app:signingReport --console=plain | tee signing-report.txt
+          EXPECTED_CERT="$(keytool -exportcert -rfc -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | openssl x509 -noout -fingerprint -sha256 | sed 's/.*=//;s/://g' | tr '[:lower:]' '[:upper:]')"
+          grep -F "$EXPECTED_CERT" signing-report.txt
+
       - name: Set up Deno for Edge Function security tests
         uses: denoland/setup-deno@v2
         with:
@@ -424,10 +432,12 @@ jobs:
           fi
 
           "$APKSIGNER" verify --verbose --print-certs "$APK" > apksigner-report.txt
-          EXPECTED_CERT="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | awk -F': ' '/SHA256:/{gsub(/:/, "", $2); print toupper($2); exit}')"
+          EXPECTED_CERT="$(keytool -exportcert -rfc -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | openssl x509 -noout -fingerprint -sha256 | sed 's/.*=//;s/://g' | tr '[:lower:]' '[:upper:]')"
           ACTUAL_CERT="$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/{gsub(/:/, "", $2); print toupper($2); exit}' apksigner-report.txt)"
           if [[ -z "$EXPECTED_CERT" || "$EXPECTED_CERT" != "$ACTUAL_CERT" ]]; then
             echo "::error::Universal APK signing certificate does not match the shared NEXO key."
+            echo "Expected shared-key SHA-256 fingerprint: ${EXPECTED_CERT:-missing}"
+            echo "APK signer SHA-256 fingerprint: ${ACTUAL_CERT:-missing}"
             exit 1
           fi
 
