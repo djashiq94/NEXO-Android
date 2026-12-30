@@ -152,6 +152,9 @@ jobs:
       - name: Validate work and education privacy migration contract
         run: python3 ci/test_profile_work_education_migration.py
 
+      - name: Validate APK signer report parser
+        run: python3 ci/test_verify_apk_signing.py
+
       - name: Validate NEXO APK publisher contract
         run: python3 ci/test_nexo_app_update_publisher.py
 
@@ -437,20 +440,9 @@ jobs:
             exit 1
           fi
 
-          # apksigner may write its verbose certificate report to stderr; capture both streams.
           "$APKSIGNER" verify --verbose --print-certs "$APK" > apksigner-report.txt 2>&1
           EXPECTED_CERT="$(keytool -exportcert -rfc -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | openssl x509 -noout -fingerprint -sha256 | sed 's/.*=//' | tr -cd '[:xdigit:]' | tr '[:lower:]' '[:upper:]')"
-          ACTUAL_CERT="$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print $2; exit}' apksigner-report.txt | tr -cd '[:xdigit:]' | tr '[:lower:]' '[:upper:]')"
-          if [[ -z "$EXPECTED_CERT" || -z "$ACTUAL_CERT" || "$EXPECTED_CERT" != "$ACTUAL_CERT" ]]; then
-            echo "::error::Universal APK signing certificate does not match the shared NEXO key."
-            echo "Expected shared-key SHA-256 fingerprint: ${EXPECTED_CERT:-missing}"
-            echo "APK signer SHA-256 fingerprint: ${ACTUAL_CERT:-missing}"
-            if [[ -z "$ACTUAL_CERT" ]]; then
-              echo "apksigner certificate report (first 40 lines):"
-              sed -n '1,40p' apksigner-report.txt
-            fi
-            exit 1
-          fi
+          python3 ci/verify_apk_signing.py --expected "$EXPECTED_CERT" --report apksigner-report.txt
 
           BADGING="$("$AAPT" dump badging "$APK")"
           grep -F "package: name='com.nexo.community' versionCode='$NEXO_VERSION_CODE' versionName='$NEXO_VERSION_NAME'" <<< "$BADGING"
