@@ -9277,3 +9277,12 @@ The 14 JVM test methods cover time formatting, viewport visibility, thumbnail-si
 - Workflow #3128 (run ID `52730018441`) is validating commit `330ae2c8ecb3a8cb5a447d9d3257371fc0c76dbf`; migration/security source gates passed and Android JVM tests are running.
 - Workflows #3129 (run ID `52730040490`) and #3130 (run ID `52730058049`) were cancelled before producing test evidence. The latest complete source/test commit is #3131 (run ID `52730092849`, commit `18439f3aa81316099cfa4c54167527eb7d960fa9`), currently pending at last inspection. Treat #3131 as the required CI result for all privacy error-handling changes.
 - Workflow file inspection confirms `concurrency.cancel-in-progress: false`; cancellation status is recorded as observed, not attributed to a speculative cause.
+
+
+### 30 December 2026 — Privacy preview diagnostic regression correction
+
+- Run #3131 (ID `52730092849`, source commit `18439f3aa81316099cfa4c54167527eb7d960fa9`) completed with failure in exactly one of 305 Android JVM tests: `NexoUserMessageTest.missingPreviewRpcDoesNotExposeDatabaseDiagnostics`. The cause was classification order: the generic `does not exist` branch matched the PostgREST schema-cache exception before the technical-diagnostic fallback, producing a safe but misleading “couldn’t find” message instead of the preview-specific fallback. The other 304 tests passed; APK assembly/artifact acceptance did not run, and no Actions artifact was produced.
+- Corrected `nexoUserMessage` to classify PostgREST/Supabase/SQL/exception diagnostics before generic missing-record wording. This preserves the caller-provided safe fallback and does not expose database details. Source commit: `44683442b03624a39af7d25b2a7b3fb19ddc8060`.
+- Next: wait for the new Android CI run on this source commit; inspect the complete JVM result and downstream universal APK gate. Do not publish an APK or alter production schema. Existing preview RPC/column deployment remains blocked on migration provenance and isolated authorization validation.
+
+**Evidence:** source-reviewed correction committed on `main`; prior regression test exposed a classification-order defect; corrected CI pending; no Supabase writes; not physical-device-verified.
