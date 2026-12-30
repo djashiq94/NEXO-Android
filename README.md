@@ -9297,3 +9297,12 @@ The 14 JVM test methods cover time formatting, viewport visibility, thumbnail-si
 **Next exact action:** continue targeted review of the profile preview client contract and the two forward-only migrations; establish migration provenance and isolated RLS/AAL2 authorization tests before any production deployment. Preserve the restrictive MFA policy. No release publication unless explicitly requested through manual `workflow_dispatch` with `publish_release=true`.
 
 **Evidence:** source-reviewed; CI/JVM/security gates passed; universal APK gate passed; not published; not physical-device-verified.
+
+
+### 30 December 2026 — Privacy save error-path correction
+
+- Targeted review after #3132 found that the Privacy Settings Save handler still assigned raw `Exception.message` to the UI. This bypassed the now-tested `nexoUserMessage` mapper, so the authorization recovery guidance added earlier was not actually used by the reported Save action, and raw backend diagnostics could be displayed.
+- Updated only the Save handler to pass the exception message through `nexoUserMessage(e.message, "Unable to save privacy settings.")`. This maps authorization/RLS errors to the safe session/two-step recovery guidance and maps technical backend diagnostics to the caller's safe fallback; it does not alter database policy or retry with elevated privileges. Commit: `c5634ab2bff31fe7917160f497557a3234a87be3`.
+- Next: validate this UI error-path change with Android CI/JVM tests and the universal APK gate. Continue to preserve RLS/AAL2; no database changes or release publication.
+
+**Evidence:** source-reviewed correction committed on `main`; CI pending; no live integration or physical-device reproduction.
