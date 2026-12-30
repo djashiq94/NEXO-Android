@@ -33,6 +33,23 @@ class AppUpdatePublisherContractTests(unittest.TestCase):
         self.assertIn("github.event_name == 'workflow_dispatch'", publish_step)
         self.assertIn("inputs.publish_release", publish_step)
 
+    def test_universal_artifact_is_verified_before_publication(self):
+        self.assertIn("- name: Fail if universal APK build failed", WORKFLOW)
+        self.assertIn("steps.build.outcome == 'failure'", WORKFLOW)
+        verify_step = WORKFLOW.split("- name: Verify universal APK artifact", 1)[1].split("\n      - name:", 1)[0]
+        self.assertIn("apksigner", verify_step)
+        self.assertIn("aapt dump badging", verify_step)
+        self.assertIn("sha256sum", verify_step)
+        self.assertIn("49000000", verify_step)
+        for abi in ("arm64-v8a", "armeabi-v7a", "x86_64", "x86"):
+            self.assertIn(abi, verify_step)
+        self.assertLess(
+            WORKFLOW.index("- name: Verify universal APK artifact"),
+            WORKFLOW.index("- name: Publish universal APK to Supabase Storage"),
+        )
+        publish_step = WORKFLOW.split("- name: Publish universal APK to Supabase Storage", 1)[1].split("\n      - name:", 1)[0]
+        self.assertIn("steps.verify_apk.outcome == 'success'", publish_step)
+
     def test_manifest_is_single_apk_and_legacy_updater_compatible(self):
         self.assertIn('apk_url: publicUrl(apkPath)', SOURCE)
         self.assertIn('"apk_variants" in confirmed', SOURCE)

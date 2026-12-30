@@ -394,8 +394,61 @@ jobs:
 
           exit "$BUILD_STATUS"
 
+      - name: Fail if universal APK build failed
+        if: ${{ steps.build.outcome == 'failure' }}
+        shell: bash
+        run: |
+          echo "::error::Universal APK assembly failed; see the Kotlin/build diagnostics above."
+          exit 1
+
+      - name: Verify universal APK artifact
+        id: verify_apk
+        if: ${{ steps.build.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/universal/debug/app-universal-debug.apk"
+          test -s "$APK"
+
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          BUILD_TOOLS="$SDK_ROOT/build-tools/37.0.0"
+          AAPT="$BUILD_TOOLS/aapt"
+          APKSIGNER="$BUILD_TOOLS/apksigner"
+          test -x "$AAPT"
+          test -x "$APKSIGNER"
+
+          SIZE_BYTES="$(stat -c '%s' "$APK")"
+          if (( SIZE_BYTES <= 0 || SIZE_BYTES > 49000000 )); then
+            echo "::error::Universal APK size is outside the 49 MB publisher limit: $SIZE_BYTES"
+            exit 1
+          fi
+
+          "$APKSIGNER" verify --verbose --print-certs "$APK" > apksigner-report.txt
+          EXPECTED_CERT="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | awk -F': ' '/SHA256:/{gsub(/:/, "", $2); print toupper($2); exit}')"
+          ACTUAL_CERT="$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/{gsub(/:/, "", $2); print toupper($2); exit}' apksigner-report.txt)"
+          if [[ -z "$EXPECTED_CERT" || "$EXPECTED_CERT" != "$ACTUAL_CERT" ]]; then
+            echo "::error::Universal APK signing certificate does not match the shared NEXO key."
+            exit 1
+          fi
+
+          BADGING="$("$AAPT" dump badging "$APK")"
+          grep -F "package: name='com.nexo.community' versionCode='$NEXO_VERSION_CODE' versionName='$NEXO_VERSION_NAME'" <<< "$BADGING"
+
+          APK_ABIS="$(unzip -Z1 "$APK" | awk -F/ '$1 == "lib" && NF >= 3 {print $2}' | sort -u)"
+          for abi in arm64-v8a armeabi-v7a x86_64 x86; do
+            if ! grep -Fxq "$abi" <<< "$APK_ABIS"; then
+              echo "::error::Universal APK is missing native ABI: $abi"
+              exit 1
+            fi
+          done
+
+          APK_SHA256="$(sha256sum "$APK" | awk '{print $1}')"
+          echo "Universal APK verified: $SIZE_BYTES bytes, SHA-256 $APK_SHA256"
+          echo "apk_size_bytes=$SIZE_BYTES" >> "$GITHUB_OUTPUT"
+          echo "apk_sha256=$APK_SHA256" >> "$GITHUB_OUTPUT"
+
       - name: Publish universal APK to Supabase Storage
-        if: ${{ steps.build.outcome == 'success' && github.event_name == 'workflow_dispatch' && inputs.publish_release }}
+        if: ${{ steps.build.outcome == 'success' && steps.verify_apk.outcome == 'success' && github.event_name == 'workflow_dispatch' && inputs.publish_release }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
           UPDATE_SERVICE: https://jkulhszqwgfuyqnqhnes.supabase.co/functions/v1/nexo-app-update-publisher
