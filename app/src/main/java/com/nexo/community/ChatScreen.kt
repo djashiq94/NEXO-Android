@@ -987,6 +987,7 @@ fun ChatScreen(
     var hasOlderMessages by remember(conversationId) { mutableStateOf(false) }
     var olderMessagesLoadError by remember(conversationId) { mutableStateOf<String?>(null) }
     var pendingPrependCount by remember(conversationId) { mutableIntStateOf(0) }
+    var pendingReplyJumpId by remember(conversationId) { mutableStateOf<String?>(null) }
     var preservedFirstVisibleIndex by remember(conversationId) { mutableIntStateOf(0) }
     var preservedFirstVisibleOffset by remember(conversationId) { mutableIntStateOf(0) }
 
@@ -1911,6 +1912,37 @@ fun ChatScreen(
             }
         } finally {
             if (isCurrentPageRequest()) isLoadingOlderMessages = false
+        }
+    }
+
+    suspend fun jumpToReplyTarget(messageId: String) {
+        val loadedIndex = nexoReplyTargetListIndex(messages, messageId, hasProfileIntro)
+        if (loadedIndex != null) {
+            listState.animateScrollToItem(loadedIndex)
+            return
+        }
+
+        pendingReplyJumpId = messageId
+        var pagesLoaded = 0
+        while (
+            nexoReplyTargetListIndex(messages, messageId, hasProfileIntro) == null &&
+            hasOlderMessages &&
+            pagesLoaded < NEXO_REPLY_JUMP_MAX_PAGES
+        ) {
+            val previousSize = messages.size
+            loadOlderMessages()
+            if (messages.size <= previousSize) break
+            pagesLoaded++
+        }
+
+        if (nexoReplyTargetListIndex(messages, messageId, hasProfileIntro) == null) {
+            pendingReplyJumpId = null
+            errorMessage = olderMessagesLoadError
+                ?: if (hasOlderMessages) {
+                    "The original message is outside the searchable chat history."
+                } else {
+                    "The original message is no longer available."
+                }
         }
     }
 
@@ -3091,7 +3123,14 @@ fun ChatScreen(
 
     LaunchedEffect(messages.size) {
         if (messages.isNotEmpty()) {
-            if (pendingPrependCount > 0) {
+            val replyTargetIndex = pendingReplyJumpId?.let { targetId ->
+                nexoReplyTargetListIndex(messages, targetId, hasProfileIntro)
+            }
+            if (replyTargetIndex != null) {
+                listState.animateScrollToItem(replyTargetIndex)
+                pendingReplyJumpId = null
+                pendingPrependCount = 0
+            } else if (pendingPrependCount > 0) {
                 val targetIndex = (preservedFirstVisibleIndex + pendingPrependCount)
                     .coerceIn(0, messages.lastIndex)
                 listState.scrollToItem(targetIndex, preservedFirstVisibleOffset)
@@ -3927,22 +3966,21 @@ fun ChatScreen(
                                     }
                                     message.replyToMessageId?.let { replyId ->
                                         val original = messages.firstOrNull { it.id == replyId }
-                                        if (original != null) {
-                                            Text(
-                                                "↪ Replying to: " + (original.body ?: "Attachment"),
-                                                modifier = Modifier.clickable {
-                                                    val originalIndex = messages.indexOfFirst { it.id == original.id }
-                                                    if (originalIndex >= 0) {
-                                                        scope.launch {
-                                                            listState.animateScrollToItem(originalIndex + if (hasProfileIntro) 1 else 0)
-                                                        }
-                                                    }
-                                                },
-                                                color = if (isMine) NexoColors.ChatOutgoingText else MaterialTheme.colorScheme.primary,
-                                                style = MaterialTheme.typography.labelSmall.copy(lineHeight = 18.sp),
-                                                maxLines = 2
-                                            )
+                                        val replyLabel = when {
+                                            original == null -> "Earlier message"
+                                            original.deletedAt != null -> "Message deleted"
+                                            original.body.isNullOrBlank() -> "Attachment"
+                                            else -> original.body
                                         }
+                                        Text(
+                                            "↪ Replying to: " + replyLabel,
+                                            modifier = Modifier.clickable {
+                                                scope.launch { jumpToReplyTarget(replyId) }
+                                            },
+                                            color = if (isMine) NexoColors.ChatOutgoingText else MaterialTheme.colorScheme.primary,
+                                            style = MaterialTheme.typography.labelSmall.copy(lineHeight = 18.sp),
+                                            maxLines = 2
+                                        )
                                     }
 
                                     if (message.deletedAt != null) {
