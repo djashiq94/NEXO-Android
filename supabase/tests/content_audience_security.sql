@@ -55,6 +55,14 @@ begin
     perform pg_catalog.set_config('request.jwt.claims',jsonb_build_object('sub',v_owner::text,'role','authenticated')::text,true);
     perform pg_catalog.set_config('request.jwt.claim.sub',v_owner::text,true);
     v_post_id := public.nexo_posts_create_custom('Audience test post',array[v_friend]);
+    insert into public.post_attachments(
+        post_id,author_id,media_type,mime_type,storage_bucket,storage_path,
+        file_name,file_size_bytes,sort_order
+    ) values (
+        v_post_id,v_owner,'video','video/mp4','nexo-post-media',
+        v_owner::text || '/' || v_post_id::text || '/audience-test.mp4',
+        'audience-test.mp4',12,0
+    );
     if not public.nexo_posts_can_view_post(v_post_id) then
         raise exception 'Post owner cannot view own custom post';
     end if;
@@ -99,6 +107,18 @@ begin
     if not exists(select 1 from public.nexo_posts_get_feed(50,0) f where f.post_id=v_post_id) then
         raise exception 'Included friend cannot retrieve custom post through legacy feed';
     end if;
+    if not exists(select 1 from public.nexo_posts_get_feed_cursor('latest',50,null,null,null,null,null,null) f where f.post_id=v_post_id) then
+        raise exception 'Included friend cannot retrieve custom post through cursor feed';
+    end if;
+    if not exists(select 1 from public.nexo_posts_get_member_profile(v_owner,50,0) p where p.post_id=v_post_id) then
+        raise exception 'Included friend cannot retrieve custom post through profile timeline';
+    end if;
+    if not exists(select 1 from public.nexo_posts_get_member_reels(v_owner,30,0) r where r.post_id=v_post_id) then
+        raise exception 'Included friend cannot retrieve custom video through profile Reels';
+    end if;
+    if not exists(select 1 from public.nexo_posts_get_video_feed_scoped(30,0,'all') v where v.post_id=v_post_id) then
+        raise exception 'Included friend cannot retrieve custom video through video feed';
+    end if;
     if not exists(select 1 from public.nexo_stories_feed(100,0) s where s.story_id=v_story_id) then
         raise exception 'Included friend cannot retrieve custom story through story feed';
     end if;
@@ -133,6 +153,18 @@ begin
     end if;
     if exists(select 1 from public.nexo_posts_get_feed(50,0) f where f.post_id=v_post_id) then
         raise exception 'Excluded member can retrieve custom post through legacy feed';
+    end if;
+    if exists(select 1 from public.nexo_posts_get_feed_cursor('latest',50,null,null,null,null,null,null) f where f.post_id=v_post_id) then
+        raise exception 'Excluded member can retrieve custom post through cursor feed';
+    end if;
+    if exists(select 1 from public.nexo_posts_get_member_profile(v_owner,50,0) p where p.post_id=v_post_id) then
+        raise exception 'Excluded member can retrieve custom post through profile timeline';
+    end if;
+    if exists(select 1 from public.nexo_posts_get_member_reels(v_owner,30,0) r where r.post_id=v_post_id) then
+        raise exception 'Excluded member can retrieve custom video through profile Reels';
+    end if;
+    if exists(select 1 from public.nexo_posts_get_video_feed_scoped(30,0,'all') v where v.post_id=v_post_id) then
+        raise exception 'Excluded member can retrieve custom video through video feed';
     end if;
     if exists(select 1 from public.nexo_posts_get_by_id(v_post_id) p) then
         raise exception 'Excluded member can retrieve custom post by ID';
