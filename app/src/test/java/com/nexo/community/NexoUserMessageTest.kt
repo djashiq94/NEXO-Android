@@ -14,10 +14,16 @@ class NexoUserMessageTest {
     }
 
     @Test
-    fun previewFailureUsesSafeAudienceIndependentMessage() {
-        val message =
+    fun missingPreviewRpcDoesNotExposeDatabaseDiagnostics() {
+        val fallback =
             "We couldn’t load this profile preview. Your privacy settings remain in effect. Please try again later."
 
-        assertEquals(message, message)
+        assertEquals(
+            fallback,
+            nexoUserMessage(
+                "PostgrestException: function nexo_get_my_profile_preview_v2 does not exist in schema cache",
+                fallback
+            )
+        )
     }
 }
