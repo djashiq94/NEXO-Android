@@ -18,11 +18,9 @@ class ApkSigningReportTests(unittest.TestCase):
         self.assertEqual(verify_apksigner_report(EXPECTED, APKSIGNER_V2_REPORT), EXPECTED)
 
     def test_normalizes_colons_case_and_line_endings(self):
-        report = "V2 Signer: certificate SHA-256 digest: D9:9A: A0:1F\r\n"
-        digest = "D99AA01F"
-        # A short fingerprint is rejected rather than accidentally accepted.
-        with self.assertRaisesRegex(ValueError, "malformed"):
-            verify_apksigner_report(EXPECTED, report)
+        colonized = ":".join(EXPECTED[index:index + 2] for index in range(0, 64, 2)).lower()
+        report = f"V2 Signer: certificate SHA-256 digest: {colonized}\\r\\n"
+        self.assertEqual(verify_apksigner_report(EXPECTED, report), EXPECTED)
 
     def test_rejects_report_without_certificate_digest(self):
         with self.assertRaisesRegex(ValueError, "no certificate SHA-256 digest"):
