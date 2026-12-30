@@ -80,6 +80,7 @@ as $function$
         select 1
         from public.posts p
         join public.profiles author_profile on author_profile.id = p.author_id
+        left join public.profile_privacy author_privacy on author_privacy.user_id = author_profile.id
         where p.id = p_post_id
           and p.status = 'active'
           and p.deleted_at is null
@@ -89,7 +90,15 @@ as $function$
               where viewer_profile.id = p_viewer_id
                 and viewer_profile.account_status = 'active'
           )
-          and not public.nexo_profile_lock_blocks_view(p.author_id, p_viewer_id)
+          and (
+              p.author_id = p_viewer_id
+              or not coalesce(author_privacy.profile_locked, false)
+              or exists (
+                  select 1 from public.friendships f
+                  where (f.user_one_id = p_viewer_id and f.user_two_id = p.author_id)
+                     or (f.user_two_id = p_viewer_id and f.user_one_id = p.author_id)
+              )
+          )
           and (
               p.author_id = p_viewer_id
               or (
@@ -156,7 +165,14 @@ as $function$
                     and (
                         p_viewer_id in (p.author_id, p.profile_target_user_id)
                         or (
-                            not public.nexo_profile_lock_blocks_view(p.profile_target_user_id, p_viewer_id)
+                            (
+                                not coalesce(target_privacy.profile_locked, false)
+                                or exists (
+                                    select 1 from public.friendships f
+                                    where (f.user_one_id = p_viewer_id and f.user_two_id = p.profile_target_user_id)
+                                       or (f.user_two_id = p_viewer_id and f.user_one_id = p.profile_target_user_id)
+                                )
+                            )
                             and (
                                 coalesce(target_privacy.profile_visibility, 'friends') = 'public'
                                 or (
