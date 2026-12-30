@@ -744,3 +744,14 @@ A repository implementation, deployment record, or source inspection alone does 
 - Updated `.github/workflows/android-debug.yml` so the publisher step now runs only for an explicit `workflow_dispatch` with `publish_release=true`. Ordinary main pushes and pull requests may still build/test, but no longer publish APKs automatically.
 - Workflow change commit: `e3cc8aff15075d4dae9fdf5bce02c606f9fb52cd`. This is a narrow guard correction; no APK/Storage cleanup, release-manifest mutation, or updater transition was performed.
 - The already-published `0.2.3+2873` release and its nine Storage APK objects remain as inventoried above. Resolve the bootstrap/retention decision before any manual release dispatch.
+
+
+## 30 December 2026 — Account-scoped cache and background lifecycle audit
+
+- Re-read `CONTINUITY.md` and `README.md` before continuing. Preserved the documented Supabase/Auth, call-provider, migration, secret-handling, and release boundaries.
+- Audited process-lifetime coroutine scopes, global in-memory caches, and Compose state maps. No `GlobalScope` usage was found. The only process-wide decoded-media `LruCache` is the bounded video-thumbnail cache in `NexoVideoPlayer.kt`; call teardown and presence scopes remain intentionally process-owned and are already tied to their originating Supabase client/account slot.
+- Found a private-media retention edge case: decoded video thumbnails could remain in the shared process cache after switching accounts. Scoped cache keys to the account slot, cleared the cache when a new account client becomes authoritative, keyed poster-local bitmap state/effects by the account slot, and prevented an in-flight decode from repopulating the cache after its owning account changes.
+- Commits: `6e475432b3f6ef07f821866310c2a4e4cfd556d5` and `a309605c1ca5674bfbfb52b10dbf5b69ef63fe15`.
+- Verified current tab content is already keyed by authenticated account ID through `NexoAccountTabContent`, so retained Home/feed, chat and other root-tab Compose state is isolated when switching between different users. No additional speculative UI-state changes were made.
+- Android Actions run `#2878` (run `52669648426`) was observed in progress for the current mainline after these changes; no pass/fail result is claimed at this checkpoint. The immediately preceding run for the cache implementation commit was cancelled by a newer push.
+- No APK publication, database mutation, migration, or production deployment was performed.
