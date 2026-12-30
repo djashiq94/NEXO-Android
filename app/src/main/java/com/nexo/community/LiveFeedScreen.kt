@@ -433,7 +433,7 @@ fun LiveFeedScreen(
                 wasNetworkAvailable = wasAvailable,
                 isNetworkAvailable = networkAvailable,
                 hasError = error != null,
-                initialLoadPending = loading && posts.isEmpty()
+                initialLoadPending = feedRequestToken > 0 && loading && posts.isEmpty()
             )
         ) {
             loadFeedPage(refresh = true)
