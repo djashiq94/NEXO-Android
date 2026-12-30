@@ -22,7 +22,7 @@ DECLARE
   page_two_ids uuid[];
   page_has_more boolean;
   cursor_row record;
-  page_two_cursor record;
+  page_two_ranked_at timestamptz;
 BEGIN
   INSERT INTO public.profiles(id,account_status,first_name,last_name,username,profile_photo_url)
   VALUES
@@ -113,7 +113,7 @@ BEGIN
   SELECT array_agg(q.post_id ORDER BY q.created_at DESC,q.post_id DESC),
          bool_and(q.page_has_more),
          min(q.next_cursor_ranked_at)
-    INTO page_two_ids,page_has_more,page_two_cursor
+    INTO page_two_ids,page_has_more,page_two_ranked_at
     FROM public.nexo_posts_get_feed_cursor(
       'all',4,cursor_row.next_cursor_score,cursor_row.next_cursor_favorite_priority,
       cursor_row.next_cursor_feedback_priority,cursor_row.next_cursor_created_at,
@@ -123,7 +123,7 @@ BEGIN
      OR page_has_more IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'recommended second page duplicated, skipped, or misreported has_more';
   END IF;
-  IF page_two_cursor IS DISTINCT FROM cursor_row.next_cursor_ranked_at THEN
+  IF page_two_ranked_at IS DISTINCT FROM cursor_row.next_cursor_ranked_at THEN
     RAISE EXCEPTION 'recommended ranking snapshot changed across pages';
   END IF;
   RAISE NOTICE 'PASS: recommended priority ordering, keyset continuation, and ranking snapshot';
