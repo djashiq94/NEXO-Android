@@ -214,7 +214,13 @@ jobs:
           set -euo pipefail
           ./gradlew :app:signingReport --console=plain | tee signing-report.txt
           EXPECTED_CERT="$(keytool -exportcert -rfc -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | openssl x509 -noout -fingerprint -sha256 | sed 's/.*=//;s/://g' | tr '[:lower:]' '[:upper:]')"
-          grep -F "$EXPECTED_CERT" signing-report.txt
+          GRADLE_CERT="$(awk -F': ' '/SHA-256:/{gsub(/:/, "", $2); print toupper($2); exit}' signing-report.txt)"
+          if [[ -z "$EXPECTED_CERT" || "$EXPECTED_CERT" != "$GRADLE_CERT" ]]; then
+            echo "::error::Gradle debug signing configuration does not resolve to the shared NEXO key."
+            echo "Expected shared-key SHA-256 fingerprint: ${EXPECTED_CERT:-missing}"
+            echo "Gradle signing SHA-256 fingerprint: ${GRADLE_CERT:-missing}"
+            exit 1
+          fi
 
       - name: Set up Deno for Edge Function security tests
         uses: denoland/setup-deno@v2
