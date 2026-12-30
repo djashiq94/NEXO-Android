@@ -737,3 +737,10 @@ A repository implementation, deployment record, or source inspection alone does 
 - Candidate migrations remain source-only/unapplied; no production DB schema, ACL, migration ledger, post data or Storage changes were made by this continuation.
 - P2+ post-composition features remain gated.
 - Next engineering gate: isolated PostgreSQL execution of both News Feed privacy candidates, then review exact live signatures/ACL/order and obtain dedicated two-account credentials. Production deployment remains gated.
+
+
+### Release workflow approval-gate correction — 30 December 2026
+- The run #2873 log confirmed the workflow's main-push condition published four ABI APKs plus a universal legacy artifact without requiring the manual `publish_release` approval input. This conflicted with the documented updater-transition gate.
+- Updated `.github/workflows/android-debug.yml` so the publisher step now runs only for an explicit `workflow_dispatch` with `publish_release=true`. Ordinary main pushes and pull requests may still build/test, but no longer publish APKs automatically.
+- Workflow change commit: `e3cc8aff15075d4dae9fdf5bce02c606f9fb52cd`. This is a narrow guard correction; no APK/Storage cleanup, release-manifest mutation, or updater transition was performed.
+- The already-published `0.2.3+2873` release and its nine Storage APK objects remain as inventoried above. Resolve the bootstrap/retention decision before any manual release dispatch.
