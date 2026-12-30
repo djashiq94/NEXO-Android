@@ -89,6 +89,16 @@ The cursor assertions now compare the legacy offset RPC and cursor RPC over the 
 
 Workflow [#11 / 52671667004](https://github.com/djashiq94/NEXO-Android/actions/runs/52671667004), commit `b81e2485e1892cef6d3107666f47276931dfa71d`: **PASS**. The log contains `PASS: legacy/cursor visibility parity for the same two-viewer post matrix`.
 
+### Live catalog recheck — 30 December 2026
+
+A read-only catalog query against the live NEXO project confirmed:
+- `nexo_posts_get_feed(integer,integer)`: SECURITY DEFINER, empty search path, owner `postgres`, authenticated EXECUTE; no shared visibility-helper call, active-account check or block check in the current body.
+- `nexo_posts_add_comment(uuid,text)` and `nexo_posts_toggle_reaction(uuid,text)`: SECURITY DEFINER, empty search path, owner `postgres`, authenticated EXECUTE; neither current body calls the shared visibility helper or checks active viewer/block state.
+- `nexo_posts_get_feed_cursor` continues to call the shared helper and check active viewer/block visibility.
+- Candidate versions `20261221100000` and `20261229120000` are absent from `supabase_migrations.schema_migrations`.
+
+No production migration or ACL change was made. The three live mutation/read paths above remain P0 privacy findings until forward-only candidates are deployed after provenance and non-production acceptance gates.
+
 ### Still open
 
 - Run the guarded Deno two-account integration suite against a dedicated non-production Supabase project; current Android workflow logs show those integration tests as ignored when credentials are absent.
