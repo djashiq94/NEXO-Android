@@ -9238,3 +9238,15 @@ The 14 JVM test methods cover time formatting, viewport visibility, thumbnail-si
 - Added `everyNavigationTabIsReachableFromPrimaryBarOrDrawer` to `NexoNavigationDestinationsTest`. It asserts every `NexoTab` is reachable through either the five phone-primary destinations or the declared drawer destinations, guarding against future destination-list drift. Commit `da0135ae9f80abc76211e4fd553680f667280362` on `main`.
 - Workflow #3125 (run ID `52722984094`) has been created for this commit and is currently in progress. At the latest inspection, the job had not yet started its validation steps; do not count this test as passed until the workflow completes.
 - Next: inspect the push workflow for this commit, verify JVM tests and universal APK gate, then continue source review. No release publication or Supabase writes.
+
+### 30 December 2026 — Universal APK verification checkpoint (#3126)
+
+- Workflow #3126 (run ID `52726131411`, job `163183791648`) completed successfully for source commit `54239cc8156a3c342ce3d27d6ed579106c3e0ec8` on `main`.
+- All workflow gates passed, including migration/privacy/source contracts, configured live Supabase security and two-account social/messaging checks, Messenger poll/location authorization checks, Android JVM unit tests, instrumentation-test compilation, XML validation, and `assembleUniversalDebug`.
+- Universal APK gate passed: exactly one APK at `app/build/outputs/apk/universal/debug/app-universal-debug.apk`; package `com.nexo.community`; version `0.2.3+3126`; version code `2026126126`; size 41,456,476 bytes; SHA-256 `d8767b2d094845b7e4d4267bf4911fc1aa2f844cf5dd71e9a2a99d7b6ab62911`. The shared signing certificate fingerprint matched (`D99AA01F6CE1640EB6EE4B6042BAE56BF3F7F95DE8F82101B8EB41EF7F54B5B3`), and the verifier confirmed all four ABIs (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`) inside this single APK.
+- No GitHub Actions APK artifact was retained. Supabase publication was skipped because this was a push-triggered run; no release is claimed. No physical-device verification was performed.
+- Source cleanup in `MainActivity.kt` removes the duplicate Marketplace tab mapping; no backend schema or privacy model was changed.
+
+**Next exact actions:** continue targeted source review and regression coverage for Feed, Navigation, Profile and Messenger; wait for CI after each source change. Keep the Phase B migration-provenance audit blocked until authoritative source migration history is available. Do not publish until an explicitly authorized manual `workflow_dispatch` sets `publish_release=true`, then verify Storage object bytes, SHA-256, manifest read-back and four-version retention.
+
+**Evidence labels:** source-reviewed; CI/integration gates passed; universal APK artifact gate passed; not published; not physical-device-verified.
