@@ -1083,12 +1083,12 @@ begin
         raise exception 'Default content audience preferences are missing from profile_privacy';
     end if;
 
-    v_definition := pg_get_functiondef('public.nexo_posts_can_view_post(uuid)'::regprocedure);
-    if position('p.visibility = ''custom''' in v_definition) = 0
-       or position('public.post_custom_audience' in v_definition) = 0
-       or position('public.user_blocks' in v_definition) = 0
-       or position('public.nexo_profile_lock_blocks_view' in v_definition) = 0 then
-        raise exception 'Shared post visibility helper is missing custom audience, block or profile-lock enforcement';
+    v_definition := pg_get_functiondef('private.nexo_posts_can_view_post_for_viewer(uuid,uuid)'::regprocedure);
+    if position('p.visibility = ''custom''' in lower(v_definition)) = 0
+       or position('public.post_custom_audience' in lower(v_definition)) = 0
+       or position('public.user_blocks' in lower(v_definition)) = 0
+       or position('public.nexo_profile_lock_blocks_view' in lower(v_definition)) = 0 then
+        raise exception 'Internal post visibility evaluator is missing custom audience, block or profile-lock enforcement';
     end if;
 
     v_definition := pg_get_functiondef('public.nexo_stories_can_view(uuid,uuid)'::regprocedure);
