@@ -1018,7 +1018,14 @@ A repository implementation, deployment record, or source inspection alone does 
 
 ### Next unblocked actions
 1. Confirm the four-ABI assembly result for run `52678876304`; do not publish APKs or update Storage.
-2. Establish a disposable full-schema Supabase replay (never the production project) and run the complete `security_invariants.sql`, `content_audience_security.sql` and profile/tag-review SQL in dependency order.
+2. Do not attempt a full ordered Supabase replay until an authoritative schema-only base artifact is recovered and approved; keep the complete `security_invariants.sql` suite **NOT VERIFIED** and continue only focused disposable fixtures.
 3. Continue P2 Activity Log, export and account-lifecycle contracts only after documenting the remaining P0 full-suite gate; all destructive lifecycle actions must remain test-only until explicitly approved.
 4. Keep two-account and physical-device acceptance marked **NEEDS LIVE DEVICE** until credentials/devices are available.
+
+### Full-schema replay boundary correction — authoritative base provenance
+- Re-read `docs/BASE_SCHEMA_PROVENANCE_MATRIX.md`, `docs/ISOLATED_DATABASE_VALIDATION_PLAN.md`, `docs/MIGRATION_AUTH_STORAGE_PLATFORM_DEPENDENCY_MATRIX.md` and `docs/DISPOSABLE_SUPABASE_PLATFORM_PREFLIGHT_20261226.md` before attempting a full-suite replay.
+- The repository does not contain an authoritative complete pre-history schema-only baseline. The tracked timestamped migration files are not a proven bootstrap for a fresh Supabase project, and the existing disposable Supabase platform project does not supply the missing baseline by itself.
+- Therefore the full ordered migration replay and full `security_invariants.sql` execution are **BLOCKED BY MISSING AUTHORITATIVE BASE SCHEMA**, not merely waiting for a test command. Do not synthesize a fake full schema, run `supabase db reset` against an incomplete migration chain, or use the connected production project for replay.
+- Continue using narrowly scoped, clearly labelled disposable PostgreSQL fixtures for focused contracts (the profile/tag-review fixture is one such fixture); those results must not be represented as full-schema integration verification.
+- The next unblocked work is to preserve focused Post/Story/Reels and profile/tag-review tests, keep the full security suite **NOT VERIFIED**, and proceed with non-destructive P2 contract work only where the exact existing schema and authorization dependencies have been inspected. Any full-suite replay requires an authoritative schema-only artifact and approval for its provenance first.
 
