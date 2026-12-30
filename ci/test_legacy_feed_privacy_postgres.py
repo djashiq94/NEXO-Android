@@ -10,6 +10,8 @@ ENV_NAME="NEXO_LEGACY_FEED_TEST_DATABASE_URL"
 PROD_REF="ruerfdxpbywfyqtgzopi"
 FIXTURE=ROOT/"ci/postgres/legacy_feed_privacy_fixture.sql"
 ASSERTIONS=ROOT/"ci/postgres/legacy_feed_privacy_assertions.sql"
+CURSOR_FIXTURE=ROOT/"ci/postgres/news_feed_cursor_fixture.sql"
+CURSOR_ASSERTIONS=ROOT/"ci/postgres/news_feed_cursor_assertions.sql"
 TARGET=ROOT/"supabase/migrations/20261221100000_nexo_legacy_feed_privacy_hardening.sql"
 INTERACTIONS=ROOT/"supabase/migrations/20261229120000_nexo_post_interaction_visibility_hardening.sql"
 VISIBILITY=ROOT/"supabase/migrations/20261203164635_nexo_feed_reposts.sql"
@@ -57,7 +59,7 @@ def main()->int:
  url=os.environ.get(ENV_NAME,"")
  if not url: raise SystemExit(f"Set {ENV_NAME} to a loopback-only disposable database URL.")
  validate_database_url(url)
- for path in (FIXTURE,ASSERTIONS,TARGET,INTERACTIONS,VISIBILITY,LOCK):
+ for path in (FIXTURE,ASSERTIONS,CURSOR_FIXTURE,CURSOR_ASSERTIONS,TARGET,INTERACTIONS,VISIBILITY,LOCK):
   if not path.is_file(): raise SystemExit(f"Required source missing: {path.relative_to(ROOT)}")
  ready=False
  for _ in range(30):
@@ -69,13 +71,17 @@ def main()->int:
  run_psql(url,file=FIXTURE)
  print("2/5 Installing source-derived audience/block/profile-lock helpers...")
  run_psql(url,sql=install_visibility_helpers())
- print("3/5 Applying legacy-feed privacy candidate migration...")
+ print("3/7 Installing the mapped cursor RPC and synthetic preference tables...")
+ run_psql(url,file=CURSOR_FIXTURE)
+ print("4/7 Applying legacy-feed privacy candidate migration...")
  run_psql(url,file=TARGET)
- print("4/5 Applying post reaction/comment visibility correction...")
+ print("5/7 Applying post reaction/comment visibility correction...")
  run_psql(url,file=INTERACTIONS)
- print("5/5 Running legacy-feed and post-interaction privacy assertions...")
+ print("6/7 Running legacy-feed and post-interaction privacy assertions...")
  run_psql(url,file=ASSERTIONS)
- print("PASS: isolated feed and post-interaction PostgreSQL integration completed.")
+ print("7/7 Running cursor pagination, ranking-snapshot, and privacy assertions...")
+ run_psql(url,file=CURSOR_ASSERTIONS)
+ print("PASS: isolated legacy feed, cursor pagination, and post-interaction PostgreSQL integration completed.")
  print("Synthetic identities only; no remote Supabase, production credentials, or external services used.")
  return 0
 
