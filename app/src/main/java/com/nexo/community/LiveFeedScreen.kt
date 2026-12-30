@@ -1345,6 +1345,11 @@ fun LivePostCard(
     var storyShareCaption by remember(post.postId) { mutableStateOf("") }
     var storyShareVisibility by remember(post.postId) { mutableStateOf("friends") }
     var storyShareVisibilityMenu by remember(post.postId) { mutableStateOf(false) }
+    var storyShareCustomAudienceFriends by remember(post.postId) {
+        mutableStateOf(emptyList<NexoCustomFriendAudienceMember>())
+    }
+    var storyShareCustomAudienceIds by remember(post.postId) { mutableStateOf<Set<String>>(emptySet()) }
+    var storyShareAudienceLoading by remember(post.postId) { mutableStateOf(false) }
     var storySharing by remember(post.postId) { mutableStateOf(false) }
     var storyShareError by remember(post.postId) { mutableStateOf<String?>(null) }
     var reposting by remember(post.postId) { mutableStateOf(false) }
@@ -1665,6 +1670,9 @@ fun LivePostCard(
                                 onClick = {
                                     storyShareCaption = ""
                                     storyShareVisibility = "friends"
+                                    storyShareCustomAudienceIds = emptySet()
+                                    storyShareCustomAudienceFriends = emptyList()
+                                    storyShareAudienceLoading = false
                                     storyShareError = null
                                     storyShareDialog = true
                                     deleteMenu = false
@@ -1979,7 +1987,8 @@ fun LivePostCard(
                         label = { Text("Add a message (optional)") },
                         minLines = 2,
                         maxLines = 4,
-                        enabled = !storySharing,
+                        enabled = !storySharing && !storyShareAudienceLoading &&
+                        (storyShareVisibility != "custom" || storyShareCustomAudienceIds.isNotEmpty()),
                         supportingText = { Text("${storyShareCaption.length}/1000") }
                     )
                     Box {
@@ -1987,6 +1996,8 @@ fun LivePostCard(
                             text = "Story audience: " + when (storyShareVisibility) {
                                 "public" -> "Public"
                                 "followers" -> "Followers"
+                                "only_me" -> "Only me"
+                                "custom" -> "Custom"
                                 else -> "Friends"
                             },
                             onClick = { storyShareVisibilityMenu = true },
@@ -1999,17 +2010,106 @@ fun LivePostCard(
                             listOf(
                                 "public" to "Public",
                                 "friends" to "Friends",
-                                "followers" to "Followers"
+                                "followers" to "Followers",
+                                "only_me" to "Only me",
+                                "custom" to "Custom"
                             ).forEach { option ->
                                 DropdownMenuItem(
                                     text = { Text(option.second) },
                                     onClick = {
                                         storyShareVisibility = option.first
                                         storyShareVisibilityMenu = false
+                                        if (option.first == "custom" &&
+                                            storyShareCustomAudienceFriends.isEmpty() &&
+                                            !storyShareAudienceLoading
+                                        ) {
+                                            scope.launch {
+                                                storyShareAudienceLoading = true
+                                                try {
+                                                    storyShareCustomAudienceFriends =
+                                                        FriendsRepository.loadAllCustomFriendAudienceMembers()
+                                                } catch (cancelled: CancellationException) {
+                                                    throw cancelled
+                                                } catch (exception: Exception) {
+                                                    storyShareError = exception.message
+                                                        ?: "Friends could not be loaded for the custom Story audience."
+                                                } finally {
+                                                    storyShareAudienceLoading = false
+                                                }
+                                            }
+                                        }
                                     }
                                 )
                             }
                         }
+                    }
+                    if (storyShareVisibility == "custom") {
+                        Text(
+                            "Custom audience · only selected friends can see this Story, and each viewer must also have permission to view the original post.",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        when {
+                            storyShareAudienceLoading -> NexoLoadingState(
+                                message = "Loading friends…",
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            storyShareCustomAudienceFriends.isEmpty() -> Text(
+                                "You need active friends before creating a custom Story audience.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            else -> Column(
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 170.dp)
+                                    .verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                storyShareCustomAudienceFriends.forEach { friend ->
+                                    val selected = friend.userId in storyShareCustomAudienceIds
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().clickable {
+                                            storyShareCustomAudienceIds = if (selected) {
+                                                storyShareCustomAudienceIds - friend.userId
+                                            } else if (storyShareCustomAudienceIds.size < 500) {
+                                                storyShareCustomAudienceIds + friend.userId
+                                            } else storyShareCustomAudienceIds
+                                        }.padding(vertical = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Checkbox(
+                                            checked = selected,
+                                            enabled = !storySharing && (
+                                                selected || storyShareCustomAudienceIds.size < 500
+                                            ),
+                                            onCheckedChange = { checked ->
+                                                storyShareCustomAudienceIds = if (checked) {
+                                                    storyShareCustomAudienceIds + friend.userId
+                                                } else {
+                                                    storyShareCustomAudienceIds - friend.userId
+                                                }
+                                            }
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                listOfNotNull(friend.firstName?.trim(), friend.lastName?.trim())
+                                                    .filter { it.isNotBlank() }.joinToString(" ")
+                                                    .ifBlank { friend.username ?: "NEXO member" },
+                                                style = MaterialTheme.typography.bodyMedium
+                                            )
+                                            friend.username?.let { username ->
+                                                Text("@$username", style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Text(
+                            "${storyShareCustomAudienceIds.size}/500 selected",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                     Text(
                         "This story links to the original post. People can open it only while they still have permission to view that post; its original audience, blocks and privacy settings always apply.",
@@ -2033,7 +2133,8 @@ fun LivePostCard(
                                 StoriesRepository.createPostShareStory(
                                     postId = originalPostId,
                                     caption = storyShareCaption,
-                                    visibility = storyShareVisibility
+                                    visibility = storyShareVisibility,
+                                    customAudienceUserIds = storyShareCustomAudienceIds
                                 )
                                 storyShareDialog = false
                                 shareStatus = "Added to your story."
