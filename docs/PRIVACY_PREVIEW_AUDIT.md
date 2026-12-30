@@ -93,3 +93,7 @@ The forward-only preview migrations are source candidates only. The source migra
 ## 23 — Migration reconciliation
 
 `docs/MIGRATION_RECONCILIATION.csv` records both preview migrations as not applied to the destination. The audit preserves that status.
+
+## 24 — No backfill invariant
+
+The work/education migration contract is designed without profile-data backfill or mutation of existing private rows. Production deployment remains separately blocked.
