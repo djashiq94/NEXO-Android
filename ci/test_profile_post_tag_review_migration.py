@@ -1,0 +1,107 @@
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+BASE = ROOT / "supabase/migrations/20261230110000_nexo_profile_post_tag_review_controls.sql"
+FIX = ROOT / "supabase/migrations/20261230120000_nexo_profile_tag_viewer_lock_context.sql"
+SECURITY = ROOT / "supabase/tests/profile_post_tag_review_security.sql"
+INVARIANTS = ROOT / "supabase/tests/security_invariants.sql"
+
+
+class ProfilePostTagReviewMigrationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.base = BASE.read_text(encoding="utf-8").lower()
+        cls.fix = FIX.read_text(encoding="utf-8").lower()
+        cls.security = SECURITY.read_text(encoding="utf-8").lower()
+        cls.invariants = INVARIANTS.read_text(encoding="utf-8").lower()
+
+    def test_profile_privacy_and_post_review_contract_extends_existing_tables(self):
+        for column in (
+            "who_can_post_on_profile",
+            "who_can_tag_me",
+            "review_profile_posts_before_appearing",
+            "review_tags_before_appearing",
+        ):
+            with self.subTest(column=column):
+                self.assertIn(column, self.base)
+        self.assertIn("alter table public.posts", self.base)
+        self.assertIn("profile_target_user_id", self.base)
+        self.assertIn("profile_review_status", self.base)
+        self.assertNotIn("create table public.profile_privacy", self.base)
+
+    def test_post_tags_are_private_and_rpc_mediated(self):
+        self.assertIn("create table if not exists public.post_tags", self.base)
+        self.assertIn("alter table public.post_tags enable row level security", self.base)
+        self.assertIn(
+            "revoke all on table public.post_tags from public, anon, authenticated",
+            self.base,
+        )
+        self.assertIn("unique (post_id, tagged_user_id)", self.base)
+
+    def test_tag_creation_requires_post_ownership_visibility_and_target_permission(self):
+        start = self.base.index("create or replace function public.nexo_posts_tag_member")
+        end = self.base.index("create or replace function public.nexo_posts_get_my_pending_tags", start)
+        body = self.base[start:end]
+        for requirement in (
+            "p.author_id = v_tagger_id",
+            "private.nexo_posts_can_view_post_for_viewer(p_post_id, p_tagged_user_id)",
+            "who_can_tag_me",
+            "review_tags_before_appearing",
+            "public.user_blocks",
+            "public.friendships",
+            "case when v_review_required then 'pending' else 'approved' end",
+        ):
+            with self.subTest(requirement=requirement):
+                self.assertIn(requirement, body)
+
+    def test_private_viewer_profile_lock_fix_does_not_weaken_public_helper(self):
+        self.assertIn(
+            "create or replace function private.nexo_profile_lock_blocks_view_for_viewer(uuid,uuid)",
+            self.fix,
+        )
+        self.assertIn("revoke all on function private.nexo_profile_lock_blocks_view_for_viewer(uuid,uuid)", self.fix)
+        self.assertIn("public.profiles viewer", self.fix)
+        self.assertIn("public.user_blocks", self.fix)
+        self.assertIn("public.friendships", self.fix)
+        self.assertIn(
+            "replace(v_definition, v_old_call, v_new_call)",
+            self.fix,
+        )
+        self.assertIn("private.nexo_profile_lock_blocks_view_for_viewer(", self.fix)
+        self.assertNotIn("create or replace function public.nexo_profile_lock_blocks_view", self.fix)
+
+    def test_internal_evaluator_and_security_invariants_use_private_helper(self):
+        self.assertIn(
+            "private.nexo_profile_lock_blocks_view_for_viewer(uuid,uuid)",
+            self.invariants,
+        )
+        self.assertIn(
+            "private.nexo_profile_lock_blocks_view_for_viewer(",
+            self.invariants,
+        )
+        self.assertIn(
+            "public.nexo_profile_lock_blocks_view(",
+            self.invariants,
+        )
+
+    def test_sql_regression_covers_review_denials_and_no_tag_access_bypass(self):
+        for assertion in (
+            "Profile wall-post author cannot view their pending post",
+            "Non-owner can retrieve an unreviewed profile wall post",
+            "Profile owner could not approve a pending profile post",
+            "Only friends can post when profile permission is friends",
+            "Profile post creation ignored the nobody setting",
+            "Tagged member cannot retrieve a pending tag review",
+            "Tagged member could not approve their tag",
+            "Tag creation ignored the nobody setting",
+            "Non-friend tagged a member whose tag permission is friends",
+            "Approved tag granted access to an excluded custom-audience viewer",
+            "Excluded viewer can retrieve approved tags for a restricted post",
+        ):
+            with self.subTest(assertion=assertion):
+                self.assertIn(assertion.lower(), self.security)
+
+
+if __name__ == "__main__":
+    unittest.main()
