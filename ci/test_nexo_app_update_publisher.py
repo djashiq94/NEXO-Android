@@ -27,6 +27,12 @@ class AppUpdatePublisherContractTests(unittest.TestCase):
         self.assertNotIn("github.event_name == 'push'", publish_step)
         self.assertNotIn("github.ref == 'refs/heads/main'", publish_step)
 
+    def test_publication_is_gated_on_successful_universal_build(self):
+        publish_step = WORKFLOW.split("- name: Publish universal APK to Supabase Storage", 1)[1].split("\n      - name:", 1)[0]
+        self.assertIn("steps.build.outcome == 'success'", publish_step)
+        self.assertIn("github.event_name == 'workflow_dispatch'", publish_step)
+        self.assertIn("inputs.publish_release", publish_step)
+
     def test_manifest_is_single_apk_and_legacy_updater_compatible(self):
         self.assertIn('apk_url: publicUrl(apkPath)', SOURCE)
         self.assertIn('"apk_variants" in confirmed', SOURCE)
