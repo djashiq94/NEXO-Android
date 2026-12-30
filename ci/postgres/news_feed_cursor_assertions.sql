@@ -169,10 +169,10 @@ BEGIN
   -- Compare both RPCs over the same post matrix for two synthetic viewers.
   -- Hide/snooze are cursor-only controls, so remove them after their negative
   -- cases above to compare the shared audience/lock/block visibility boundary.
-  DELETE FROM public.feed_post_feedback
-   WHERE viewer_id='00000000-0000-0000-0000-000000000004';
-  DELETE FROM public.feed_member_snoozes
-   WHERE viewer_id='00000000-0000-0000-0000-000000000004';
+  DELETE FROM public.feed_post_feedback AS feedback
+   WHERE feedback.viewer_id='00000000-0000-0000-0000-000000000004';
+  DELETE FROM public.feed_member_snoozes AS snooze
+   WHERE snooze.viewer_id='00000000-0000-0000-0000-000000000004';
 
   PERFORM pg_catalog.set_config('request.jwt.claim.sub',viewer_id::text,false);
   SELECT array_agg(q.post_id ORDER BY q.created_at DESC,q.post_id DESC)
