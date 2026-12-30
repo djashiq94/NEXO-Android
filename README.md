@@ -35,6 +35,13 @@
 - Earlier runs #3094–#3096, #3099, #3101, #3102 and #3104 were cancelled while a newer pending run replaced them; cancelled runs are not test passes or code failures.
 - No new APK has been verified or published in this session. Do not claim otherwise.
 
+### Phase B provenance audit — read-only evidence
+- Read-only Supabase destination inventory on `jkulhszqwgfuyqnqhnes` returned **83 migration ledger rows**. `docs/DESTINATION_MIGRATION_LEDGER.csv` was refreshed to exactly match all 83 destination versions and names; verification found **83/83 rows matched, zero missing live rows, zero name mismatches, and all 83 tracked SQL paths exist**. Documentation commit: `1b6f7b1e0b5843b195c472f2f90c884d4b25a954`. No database writes were made.
+- The dated `docs/MIGRATION_PROVENANCE_MATRIX_20261229.csv` has 198 rows: 78 `LIVE_MAPPED`, 111 `PRE_TRANSFER_UNMAPPED`, 8 `POST_TRANSFER_UNMAPPED`, and 1 `SOURCE_ONLY_NOT_APPLIED`. This is not a complete current pre-history baseline; five later live ledger entries were not represented in that dated matrix.
+- Read access to the source Supabase project `ruerfdxpbywfyqtgzopi` was denied by the connected Supabase integration. The destination inventory cannot reconstruct the source project's missing pre-transfer migration history. Do not fabricate a baseline or run a purported full replay from the transfer placeholders.
+- The destination's current ledger does not contain the pending P0 candidates `20261221100000`, `20261229120000`, `20261229160000`, or `20261229160100`. None has been applied. No production migration, data, or Storage object was changed.
+- **Phase B remains BLOCKED / NOT VERIFIED** until the authoritative source baseline/provenance is recovered or formally established and a complete disposable replay is possible. The focused Post/Story audience and News Feed PostgreSQL evidence remains separate from the full-suite acceptance.
+
 ### Next actions — resume in this order
 1. Check run #3103 until terminal. If it fails, inspect its exact failing step/log and fix the root cause before any retry.
 2. Check run #3105 on current HEAD. Require all source contracts, JVM tests, instrumentation compilation, XML validation and universal APK assembly to pass.
