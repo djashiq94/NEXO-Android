@@ -71,6 +71,13 @@ fun PrivacySettingsScreen(
     var preview by remember { mutableStateOf<NexoOtherMemberProfile?>(null) }
     var previewLoading by remember { mutableStateOf(false) }
     var previewError by remember { mutableStateOf<String?>(null) }
+    var pendingProfilePosts by remember { mutableStateOf<List<NexoPendingProfilePostReview>>(emptyList()) }
+    var pendingTags by remember { mutableStateOf<List<NexoPendingTagReview>>(emptyList()) }
+    var profileReviewLoading by remember { mutableStateOf(false) }
+    var profileReviewLoaded by remember { mutableStateOf(false) }
+    var profileReviewError by remember { mutableStateOf<String?>(null) }
+    var reviewingProfilePostIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var reviewingTagIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     val scope = rememberCoroutineScope()
 
@@ -237,6 +244,79 @@ fun PrivacySettingsScreen(
             errorMessage = e.message ?: "Unable to load privacy settings."
         } finally {
             loading = false
+        }
+    }
+
+    fun loadProfileReviewQueue() {
+        if (profileReviewLoading) return
+        profileReviewLoading = true
+        profileReviewError = null
+        scope.launch {
+            try {
+                val postsResult = ProfileReviewRepository.loadPendingProfilePosts()
+                val tagsResult = ProfileReviewRepository.loadMyPendingTags()
+                if (postsResult.isSuccess && tagsResult.isSuccess) {
+                    pendingProfilePosts = postsResult.getOrThrow()
+                    pendingTags = tagsResult.getOrThrow()
+                    profileReviewLoaded = true
+                } else {
+                    profileReviewError = postsResult.exceptionOrNull()?.message
+                        ?: tagsResult.exceptionOrNull()?.message
+                        ?: "Review requests could not be loaded."
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                profileReviewError = exception.message ?: "Review requests could not be loaded."
+            } finally {
+                profileReviewLoading = false
+            }
+        }
+    }
+
+    fun reviewProfilePostRequest(request: NexoPendingProfilePostReview, decision: String) {
+        if (request.postId in reviewingProfilePostIds) return
+        reviewingProfilePostIds = reviewingProfilePostIds + request.postId
+        profileReviewError = null
+        scope.launch {
+            try {
+                val result = ProfileReviewRepository.reviewProfilePost(request.postId, decision)
+                if (result.getOrDefault(false)) {
+                    pendingProfilePosts = pendingProfilePosts.filterNot { it.postId == request.postId }
+                } else {
+                    profileReviewError = result.exceptionOrNull()?.message
+                        ?: "This profile post is no longer pending. Refresh the review list."
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                profileReviewError = exception.message ?: "Unable to review this profile post."
+            } finally {
+                reviewingProfilePostIds = reviewingProfilePostIds - request.postId
+            }
+        }
+    }
+
+    fun reviewTagRequest(request: NexoPendingTagReview, decision: String) {
+        if (request.tagId in reviewingTagIds) return
+        reviewingTagIds = reviewingTagIds + request.tagId
+        profileReviewError = null
+        scope.launch {
+            try {
+                val result = ProfileReviewRepository.reviewTag(request.tagId, decision)
+                if (result.getOrDefault(false)) {
+                    pendingTags = pendingTags.filterNot { it.tagId == request.tagId }
+                } else {
+                    profileReviewError = result.exceptionOrNull()?.message
+                        ?: "This tag request is no longer pending. Refresh the review list."
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                profileReviewError = exception.message ?: "Unable to review this tag."
+            } finally {
+                reviewingTagIds = reviewingTagIds - request.tagId
+            }
         }
     }
 
@@ -435,6 +515,79 @@ fun PrivacySettingsScreen(
                     successMessage = null
                 }
             )
+
+            NexoHeadingText(
+                text = "Review requests",
+                style = MaterialTheme.typography.titleMedium
+            )
+            Text(
+                "Review posts added to your profile and tags that mention you. Only requests you are authorized to review are returned.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            NexoTextButton(onClick = { loadProfileReviewQueue() }) {
+                Text(
+                    when {
+                        profileReviewLoading -> "Loading review requests…"
+                        profileReviewLoaded -> "Refresh review requests"
+                        else -> "Load review requests"
+                    }
+                )
+            }
+            profileReviewError?.let { message ->
+                NexoErrorState(message = message)
+            }
+            if (profileReviewLoaded && pendingProfilePosts.isEmpty() && pendingTags.isEmpty()) {
+                Text(
+                    "There are no pending profile-post or tag reviews.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            pendingProfilePosts.forEach { request ->
+                NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.padding(NexoSpacing.md),
+                        verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
+                    ) {
+                        Text(
+                            "Profile post from ${request.authorName.ifBlank { request.username ?: "NEXO member" }}",
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                        )
+                        Text(request.content)
+                        Row(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.sm)) {
+                            NexoTextButton(onClick = { reviewProfilePostRequest(request, "approve") }) {
+                                Text(if (request.postId in reviewingProfilePostIds) "Saving…" else "Approve")
+                            }
+                            NexoTextButton(onClick = { reviewProfilePostRequest(request, "reject") }) {
+                                Text("Reject")
+                            }
+                        }
+                    }
+                }
+            }
+            pendingTags.forEach { request ->
+                NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.padding(NexoSpacing.md),
+                        verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
+                    ) {
+                        Text(
+                            "${request.taggerName.ifBlank { request.username ?: "A NEXO member" }} tagged you",
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                        )
+                        Text(request.postContent)
+                        Row(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.sm)) {
+                            NexoTextButton(onClick = { reviewTagRequest(request, "approve") }) {
+                                Text(if (request.tagId in reviewingTagIds) "Saving…" else "Approve")
+                            }
+                            NexoTextButton(onClick = { reviewTagRequest(request, "reject") }) {
+                                Text("Reject")
+                            }
+                        }
+                    }
+                }
+            }
 
             SwitchSetting(
                 title = "Lock your profile",
