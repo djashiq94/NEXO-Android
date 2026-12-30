@@ -72,6 +72,12 @@ object NexoSupabase {
 
     fun activeAccountSlotId(): String = activeSlotId
 
+    /** True only while this exact client, slot and authenticated identity still own the process. */
+    fun isCurrentAccount(client: SupabaseClient, slotId: String, userId: String): Boolean =
+        activeClient === client &&
+            activeSlotId == slotId &&
+            client.auth.currentUserOrNull()?.id == userId
+
     @Synchronized
     fun savedAccounts(): List<NexoSavedAccount> {
         val context = requireApplicationContext()
