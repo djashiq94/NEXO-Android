@@ -33,3 +33,7 @@ Date of birth remains governed by the server audience rule, with `only_me` as th
 ## 08 — Friend-list visibility
 
 Friend-list visibility remains a server decision, including custom audiences. The client does not enumerate or synthesize a custom audience during preview.
+
+## 09 — Custom audience boundary
+
+Custom friend-list membership must be checked by the database contract. The Android preview path only renders the returned payload.
