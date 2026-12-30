@@ -78,6 +78,16 @@ begin
     if not public.nexo_profile_can_post_on_profile(v_owner) then
         raise exception 'Allowed author cannot post on a profile configured for everyone';
     end if;
+    perform set_config('request.jwt.claim.sub', v_stranger::text, true);
+    if not public.nexo_profile_can_post_on_profile(v_owner) then
+        raise exception 'Everyone profile-post permission did not allow a non-friend';
+    end if;
+    insert into public.user_blocks(blocker_id, blocked_id) values (v_owner, v_author);
+    perform set_config('request.jwt.claim.sub', v_author::text, true);
+    if public.nexo_profile_can_post_on_profile(v_owner) then
+        raise exception 'Reciprocal block did not deny profile posting';
+    end if;
+    delete from public.user_blocks where blocker_id = v_owner and blocked_id = v_author;
     if not public.nexo_posts_can_view_post(v_wall_post) then
         raise exception 'Profile wall-post author cannot view their pending post';
     end if;
