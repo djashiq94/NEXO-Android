@@ -21,6 +21,8 @@ on:
       - "ci/postgres/profile_post_tag_review_fixture.sql"
       - "ci/test_profile_post_tag_review_migration.py"
       - "ci/test_profile_post_tag_review_postgres.py"
+      - "supabase/tests/security_invariants.sql"
+      - "ci/test_security_invariants_structure.py"
   pull_request:
     branches:
       - main
@@ -41,6 +43,8 @@ on:
       - "ci/postgres/profile_post_tag_review_fixture.sql"
       - "ci/test_profile_post_tag_review_migration.py"
       - "ci/test_profile_post_tag_review_postgres.py"
+      - "supabase/tests/security_invariants.sql"
+      - "ci/test_security_invariants_structure.py"
   workflow_dispatch:
 
 permissions:
@@ -106,6 +110,7 @@ jobs:
           python3 ci/test_news_feed_cursor_contract.py
           python3 ci/test_post_interaction_visibility_migration.py
           python3 ci/test_profile_post_tag_review_migration.py
+          python3 ci/test_security_invariants_structure.py
 
       - name: Replay News Feed privacy candidates on disposable PostgreSQL 17
         env:
