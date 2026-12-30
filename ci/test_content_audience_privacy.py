@@ -59,6 +59,10 @@ class ContentAudiencePrivacyTests(unittest.TestCase):
             "Included friend cannot view custom post",
             "Excluded member can view custom post",
             "Excluded member can retrieve custom post through legacy feed",
+            "Excluded member can retrieve custom post through cursor feed",
+            "Excluded member can retrieve custom post through profile timeline",
+            "Excluded member can retrieve custom video through profile Reels",
+            "Excluded member can retrieve custom video through video feed",
             "Excluded member can retrieve custom story through feed",
             "Excluded member could comment on custom post",
             "Excluded member could react to custom post",
@@ -66,6 +70,13 @@ class ContentAudiencePrivacyTests(unittest.TestCase):
             "Reciprocal block did not revoke custom story access",
         ):
             self.assertIn(marker, SQL_TEST)
+
+    def test_post_timeline_and_reels_are_covered_by_negative_sql_cases(self):
+        self.assertIn("nexo_posts_get_feed_cursor('latest'", SQL_TEST)
+        self.assertIn("nexo_posts_get_member_profile(v_owner", SQL_TEST)
+        self.assertIn("nexo_posts_get_member_reels(v_owner", SQL_TEST)
+        self.assertIn("nexo_posts_get_video_feed_scoped(30,0,'all')", SQL_TEST)
+        self.assertIn("Excluded member can retrieve custom video through profile Reels", SQL_TEST)
 
     def test_android_post_composer_calls_custom_audience_rpcs(self):
         self.assertIn('"nexo_posts_create_custom"', POST_REPOSITORY)
