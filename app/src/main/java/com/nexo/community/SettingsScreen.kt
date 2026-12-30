@@ -604,7 +604,7 @@ private fun NotificationPreferencesSection() {
         }
     }
 
-    SettingsSection(title = "Notifications") {
+    SettingsSection(title = "Notification preferences") {
         Text(
             "Choose which NEXO activity can send you notifications.",
             style = MaterialTheme.typography.bodySmall,
