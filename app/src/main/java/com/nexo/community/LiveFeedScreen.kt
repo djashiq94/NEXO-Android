@@ -528,6 +528,36 @@ fun LiveFeedScreen(
         }
     }
 
+    if (!networkAvailable) {
+        item {
+            NexoSurfaceCard(
+                modifier = Modifier.fillMaxWidth(),
+                containerColor = MaterialTheme.colorScheme.surfaceVariant
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(NexoSpacing.md),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        "You're offline",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        if (posts.isEmpty()) {
+                            "Connect to the internet to load your feed. NEXO will retry automatically when you're back online."
+                        } else {
+                            "You're viewing posts already loaded. New posts will appear when your connection returns."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().nexoResponsiveWidth(maxWidth = 1120.dp),
