@@ -70,6 +70,19 @@ Passed cases include:
 
 The disposable database was a synthetic schema, not a full authoritative Supabase migration replay. This run does not establish that the candidate migrations are compatible with every live object/owner/ACL or that the original Dec 3–5 migration lineage is resolved.
 
+### Cursor RPC synthetic runtime extension — 30 December 2026
+
+The same disposable PostgreSQL workflow now installs the mapped final cursor-RPC definition from the ranking-snapshot source into the synthetic fixture (without replaying or recording the historical migration). Workflow [#6 / 52671185264](https://github.com/djashiq94/NEXO-Android/actions/runs/52671185264) passed the extended suite.
+
+Cursor runtime cases passed:
+- Latest-scope timestamp/ID keyset pages, exact page membership, no duplicate/skip, and terminal `page_has_more`.
+- Recommended-scope favorite priority, keyset continuation, and stable `next_cursor_ranked_at` propagation between pages.
+- Friends, Following and Favorites scope membership.
+- Hidden-post feedback, member snoozes, profile locks, blocks and reposts with inaccessible sources.
+- Rejection of incomplete/cross-scope cursors, invalid scopes/page sizes and inactive viewers.
+
+These cursor cases use a separate synthetic identity set in the same disposable database from the legacy-RPC assertions. They do not yet compare both RPCs against the exact same two-account visibility matrix.
+
 ### Still open
 
 - Compare the legacy offset RPC and cursor RPC over the same synthetic two-identity visibility matrix, including pagination boundaries and ranking snapshot stability.
