@@ -1348,7 +1348,7 @@ object MessagingRepository {
             }
 
             val storagePath = "$userId/$conversationId/${UUID.randomUUID()}_$safeName"
-            val messageBucket = NexoSupabase.client.storage.from("nexo-message-media")
+            val messageBucket = client.storage.from("nexo-message-media")
             try {
                 retryNexoResumableUpload {
                     val upload = messageBucket.resumable.createOrContinueUpload(storagePath, file) {
@@ -1548,12 +1548,19 @@ object MessagingRepository {
         attachment: NexoMessageAttachmentRow
     ): NexoMessagingResult<String> {
         return try {
+            val client = NexoSupabase.client
+            val accountSlotId = NexoSupabase.activeAccountSlotId()
+            val userId = client.auth.currentUserOrNull()?.id
+                ?: return NexoMessagingResult(false, error = "Please sign in again.")
             val url = when (attachment.storageBucket) {
-                "nexo-message-media" -> NexoSupabase.client.storage
+                "nexo-message-media" -> client.storage
                     .from(attachment.storageBucket)
                     .createSignedUrl(attachment.storagePath, expiresIn = 60.minutes)
                 "nexo-r2" -> NexoCloudflareMediaClient.signedUrl(attachment.storagePath.split("/").getOrNull(1).orEmpty(), attachment.storagePath)
                 else -> throw IllegalStateException("Invalid attachment storage location.")
+            }
+            check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                "The active account changed. Please retry."
             }
             NexoMessagingResult(true, data = url)
         } catch (cancelled: CancellationException) {
@@ -1991,7 +1998,7 @@ object MessagingRepository {
             val safeName = fileName.substringAfterLast('/').substringAfterLast('\\')
                 .replace(Regex("[^A-Za-z0-9._-]"), "_").take(120).ifBlank { "album_media" }
             val path = "$userId/$conversationId/albums/$albumId/${UUID.randomUUID()}_$safeName"
-            val bucket = NexoSupabase.client.storage.from("nexo-message-media")
+            val bucket = client.storage.from("nexo-message-media")
             retryNexoResumableUpload {
                 val upload = bucket.resumable.createOrContinueUpload(path, file) {
                     contentType = ContentType.parse(mimeType)
@@ -2026,9 +2033,16 @@ object MessagingRepository {
 
     suspend fun getConversationAlbumItemSignedUrl(item: NexoConversationAlbumItemRow): NexoMessagingResult<String> {
         return try {
+            val client = NexoSupabase.client
+            val accountSlotId = NexoSupabase.activeAccountSlotId()
+            val userId = client.auth.currentUserOrNull()?.id
+                ?: return NexoMessagingResult(false, error = "Please sign in again.")
             require(item.storageBucket == "nexo-message-media")
-            val url = NexoSupabase.client.storage.from(item.storageBucket)
+            val url = client.storage.from(item.storageBucket)
                 .createSignedUrl(item.storagePath, expiresIn = 60.minutes)
+            check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                "The active account changed. Please retry."
+            }
             NexoMessagingResult(true, data = url)
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -2039,9 +2053,20 @@ object MessagingRepository {
 
     suspend fun removeConversationAlbumItem(itemId: String): NexoMessagingResult<Boolean> {
         return try {
-            val path = callRpc<String>("nexo_albums_remove_item", buildJsonObject { put("p_item_id", itemId) })
+            val client = NexoSupabase.client
+            val accountSlotId = NexoSupabase.activeAccountSlotId()
+            val userId = client.auth.currentUserOrNull()?.id
+                ?: return NexoMessagingResult(false, error = "Please sign in again.")
+            val path = callRpc<String>(
+                "nexo_albums_remove_item",
+                buildJsonObject { put("p_item_id", itemId) },
+                client = client
+            )
+            check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                "The active account changed. Please retry."
+            }
             if (path.isBlank()) return NexoMessagingResult(false, error = "You can remove only media you added.")
-            NexoSupabase.client.storage.from("nexo-message-media").delete(path)
+            client.storage.from("nexo-message-media").delete(path)
             NexoMessagingResult(true, data = true)
         } catch (cancelled: CancellationException) {
             throw cancelled
