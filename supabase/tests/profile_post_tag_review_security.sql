@@ -147,6 +147,25 @@ begin
     end if;
 
     update public.profile_privacy
+       set review_profile_posts_before_appearing = false
+     where user_id = v_owner;
+    perform set_config('request.jwt.claim.sub', v_author::text, true);
+    v_wall_post := public.nexo_posts_create_on_profile(v_owner, 'Approved without profile review');
+    if not exists (
+        select 1 from public.posts p
+        where p.id = v_wall_post and p.profile_review_status = 'approved'
+    ) then
+        raise exception 'Disabled profile-post review did not publish an allowed wall post immediately';
+    end if;
+    perform set_config('request.jwt.claim.sub', v_owner::text, true);
+    if not public.nexo_posts_can_view_post(v_wall_post) then
+        raise exception 'Profile owner cannot view a wall post published without review';
+    end if;
+    update public.profile_privacy
+       set review_profile_posts_before_appearing = true
+     where user_id = v_owner;
+
+    update public.profile_privacy
        set who_can_post_on_profile = 'nobody'
      where user_id = v_owner;
     perform set_config('request.jwt.claim.sub', v_author::text, true);
@@ -216,8 +235,54 @@ begin
     end;
 
     update public.profile_privacy
-       set who_can_tag_me = 'everyone'
-     where user_id = v_stranger;
+       set who_can_tag_me = 'everyone',
+           review_tags_before_appearing = true
+     where user_id = v_owner;
+    perform set_config('request.jwt.claim.sub', v_stranger::text, true);
+    v_tag_post := public.nexo_posts_create('Everyone tag permission test','public');
+    v_tag_id := public.nexo_posts_tag_member(v_tag_post,v_owner);
+    perform set_config('request.jwt.claim.sub', v_owner::text, true);
+    if not exists (
+        select 1 from public.nexo_posts_get_my_pending_tags(30,0) t
+        where t.tag_id = v_tag_id
+    ) then
+        raise exception 'Everyone tag permission did not allow a non-friend tag request';
+    end if;
+    if not public.nexo_posts_review_tag(v_tag_id,'approve') then
+        raise exception 'Tagged member could not approve an Everyone-permitted tag';
+    end if;
+    if not public.nexo_posts_remove_my_tag(v_tag_id) then
+        raise exception 'Tagged member could not remove an Everyone-permitted tag';
+    end if;
+
+    update public.profile_privacy
+       set who_can_tag_me = 'everyone',
+           review_tags_before_appearing = false
+     where user_id = v_owner;
+    perform set_config('request.jwt.claim.sub', v_stranger::text, true);
+    v_tag_post := public.nexo_posts_create('Tag without review test','public');
+    v_tag_id := public.nexo_posts_tag_member(v_tag_post,v_owner);
+    perform set_config('request.jwt.claim.sub', v_owner::text, true);
+    if exists (
+        select 1 from public.nexo_posts_get_my_pending_tags(30,0) t
+        where t.tag_id = v_tag_id
+    ) then
+        raise exception 'Disabled tag review left an approved tag pending';
+    end if;
+    if not exists (
+        select 1 from public.nexo_posts_get_approved_tags(v_tag_post) t
+        where t.tagged_user_id = v_owner
+    ) then
+        raise exception 'Disabled tag review did not publish an allowed tag immediately';
+    end if;
+    if not public.nexo_posts_remove_my_tag(v_tag_id) then
+        raise exception 'Tagged member could not remove a tag published without review';
+    end if;
+
+    update public.profile_privacy
+       set who_can_tag_me = 'friends',
+           review_tags_before_appearing = true
+     where user_id = v_owner;
     perform set_config('request.jwt.claim.sub', v_author::text, true);
     v_custom_post := public.nexo_posts_create_custom('Custom audience tag boundary',array[v_owner]);
     v_custom_tag_id := public.nexo_posts_tag_member(v_custom_post,v_owner);
