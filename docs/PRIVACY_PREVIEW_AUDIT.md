@@ -57,3 +57,7 @@ The owner-only preview migration contract requires an empty search path for the 
 ## 14 — Owner identity
 
 The preview contract binds ownership to `auth.uid()`. The Android caller cannot supply an owner identity to impersonate another account.
+
+## 15 — Viewer identity
+
+The viewer ID is an audience input, not an authorization credential. Server authorization must independently validate the viewer relationship.
