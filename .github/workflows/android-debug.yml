@@ -72,6 +72,9 @@ jobs:
       - name: Validate seven-group Settings and Privacy Checkup contract
         run: python3 ci/test_settings_privacy_structure.py
 
+      - name: Validate profile post and tag review authorization contract
+        run: python3 ci/test_profile_post_tag_review_migration.py
+
       - name: Validate News Feed cursor and legacy RPC privacy contracts
         run: |
           python3 ci/test_legacy_feed_privacy_migration.py
