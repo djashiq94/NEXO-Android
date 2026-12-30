@@ -198,3 +198,10 @@ Both forward-only privacy candidates pass the isolated PostgreSQL 17 fixture, in
 - The only existing Supabase development branch is `main` with status `MIGRATIONS_FAILED`; do not reset or use it. A new branch was quoted at **$0.01344/hour**. Explicit cost approval is required before creating it.
 - An un-applied profile-wall/tag-review migration appeared in a single-file commit. It was removed from `main` in commit `b0f3e358e8a0b2a690a808eaf1855edf6f0021f3` to enforce the P2+ composition gate. Do not reintroduce it until P0 provenance and live legacy privacy gates close.
 - Current priority remains P0 migration provenance and non-production live Auth/PostgREST validation; P1 device acceptance follows. P2+ composition remains gated.
+
+
+### Android CI correction note — 30 December 2026
+- Android News Feed workflow #17 failed Kotlin compilation on `MarketplaceRepository.loadListingImages` due to a missing return statement; the cursor/reconnect source-contract step passed.
+- The missing return was added in commit `e5cc37c8901bb013dfa1fa565b7473d3a1967249`. Workflow [#18](https://github.com/djashiq94/NEXO-Android/actions/runs/52675489908) is still running; current Android JVM acceptance for the latest code is pending.
+- A separate P2 profile-wall/tag SQL test fixture exists but is not wired into CI and was not executed. The corresponding P2 migration remains removed and unapplied.
+- The current Supabase branch record is still not a usable isolated Auth/PostgREST environment. Creating a fresh branch is quoted at $0.01344/hour and requires explicit cost approval.
