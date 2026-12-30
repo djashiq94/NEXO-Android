@@ -1113,7 +1113,18 @@ fun PrivacySettingsScreen(
                                 )
                             )
 
+                            val hasPendingUnsupportedSettings =
+                                (settings.workplaceVisibility ?: "only_me") != "only_me" ||
+                                    (settings.educationVisibility ?: "only_me") != "only_me" ||
+                                    settings.defaultPostVisibility != "friends" ||
+                                    settings.defaultStoryVisibility != "friends" ||
+                                    settings.whoCanPostOnProfile != "friends" ||
+                                    settings.whoCanTagMe != "friends" ||
+                                    !settings.reviewProfilePostsBeforeAppearing ||
+                                    !settings.reviewTagsBeforeAppearing
                             successMessage = when {
+                                hasPendingUnsupportedSettings ->
+                                    "Supported privacy settings were saved. Workplace, education, post, story and tag controls are not yet available on the destination database."
                                 settings.profileLocked -> "Profile lock and privacy settings saved successfully."
                                 settings.friendListVisibility == "custom" -> "Privacy settings and custom friend-list audience saved successfully."
                                 else -> "Privacy settings saved successfully."
