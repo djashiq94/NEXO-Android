@@ -15,6 +15,12 @@ on:
       - "ci/test_post_interaction_visibility_migration.py"
       - "supabase/tests/security_invariants.sql"
       - "supabase/tests/social_messaging_integration_test.ts"
+      - "supabase/migrations/20261230110000_nexo_profile_post_tag_review_controls.sql"
+      - "supabase/migrations/20261230120000_nexo_profile_tag_viewer_lock_context.sql"
+      - "supabase/tests/profile_post_tag_review_security.sql"
+      - "ci/postgres/profile_post_tag_review_fixture.sql"
+      - "ci/test_profile_post_tag_review_migration.py"
+      - "ci/test_profile_post_tag_review_postgres.py"
   pull_request:
     branches:
       - main
@@ -29,6 +35,12 @@ on:
       - "ci/test_post_interaction_visibility_migration.py"
       - "supabase/tests/security_invariants.sql"
       - "supabase/tests/social_messaging_integration_test.ts"
+      - "supabase/migrations/20261230110000_nexo_profile_post_tag_review_controls.sql"
+      - "supabase/migrations/20261230120000_nexo_profile_tag_viewer_lock_context.sql"
+      - "supabase/tests/profile_post_tag_review_security.sql"
+      - "ci/postgres/profile_post_tag_review_fixture.sql"
+      - "ci/test_profile_post_tag_review_migration.py"
+      - "ci/test_profile_post_tag_review_postgres.py"
   workflow_dispatch:
 
 permissions:
@@ -83,6 +95,9 @@ jobs:
           psql -X --no-psqlrc --set=ON_ERROR_STOP=1 \
             "postgresql://postgres:postgres@127.0.0.1:5432/postgres" \
             --command "CREATE DATABASE nexo_legacy_feed_test"
+          psql -X --no-psqlrc --set=ON_ERROR_STOP=1 \
+            "postgresql://postgres:postgres@127.0.0.1:5432/postgres" \
+            --command "CREATE DATABASE nexo_profile_tag_review_test"
 
       - name: Run News Feed privacy source and target safety guards
         run: |
@@ -90,8 +105,14 @@ jobs:
           python3 ci/test_legacy_feed_privacy_postgres_runner.py
           python3 ci/test_news_feed_cursor_contract.py
           python3 ci/test_post_interaction_visibility_migration.py
+          python3 ci/test_profile_post_tag_review_migration.py
 
       - name: Replay News Feed privacy candidates on disposable PostgreSQL 17
         env:
           NEXO_LEGACY_FEED_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/nexo_legacy_feed_test
         run: python3 ci/test_legacy_feed_privacy_postgres.py
+
+      - name: Replay profile post and tag review on disposable PostgreSQL 17
+        env:
+          NEXO_PROFILE_TAG_REVIEW_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/nexo_profile_tag_review_test
+        run: python3 ci/test_profile_post_tag_review_postgres.py
