@@ -43,6 +43,7 @@ class HelperSourceTests(unittest.TestCase):
    "recommended priority ordering, keyset continuation, and ranking snapshot",
    "friends/following/favorites scope boundaries",
    "hidden/snoozed/profile-lock/block/shared-source privacy",
+   "legacy/cursor visibility parity for the same two-viewer post matrix",
    "cursor validation rejects incomplete, cross-scope, and invalid requests",
   ):
    with self.subTest(fragment=fragment): self.assertIn(fragment,sql)
