@@ -1,0 +1,95 @@
+name: NEXO News Feed PostgreSQL Privacy Validation
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/news-feed-postgres.yml"
+      - "supabase/migrations/20261221100000_nexo_legacy_feed_privacy_hardening.sql"
+      - "supabase/migrations/20261229120000_nexo_post_interaction_visibility_hardening.sql"
+      - "ci/postgres/legacy_feed_privacy_*.sql"
+      - "ci/test_legacy_feed_privacy_*.py"
+      - "ci/test_news_feed_cursor_contract.py"
+      - "ci/test_post_interaction_visibility_migration.py"
+      - "supabase/tests/security_invariants.sql"
+      - "supabase/tests/social_messaging_integration_test.ts"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/news-feed-postgres.yml"
+      - "supabase/migrations/20261221100000_nexo_legacy_feed_privacy_hardening.sql"
+      - "supabase/migrations/20261229120000_nexo_post_interaction_visibility_hardening.sql"
+      - "ci/postgres/legacy_feed_privacy_*.sql"
+      - "ci/test_legacy_feed_privacy_*.py"
+      - "ci/test_news_feed_cursor_contract.py"
+      - "ci/test_post_interaction_visibility_migration.py"
+      - "supabase/tests/security_invariants.sql"
+      - "supabase/tests/social_messaging_integration_test.ts"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-news-feed-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Install PostgreSQL client
+        shell: bash
+        run: |
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-client
+          fi
+
+      - name: Create allowlisted disposable test database
+        env:
+          PGPASSWORD: postgres
+        run: |
+          set -euo pipefail
+          ready=0
+          for attempt in $(seq 1 30); do
+            if pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          if [[ "$ready" != "1" ]]; then
+            echo "Disposable PostgreSQL service did not become ready." >&2
+            exit 1
+          fi
+          psql -X --no-psqlrc --set=ON_ERROR_STOP=1 \
+            "postgresql://postgres:postgres@127.0.0.1:5432/postgres" \
+            --command "CREATE DATABASE nexo_legacy_feed_test"
+
+      - name: Run News Feed privacy source and target safety guards
+        run: |
+          python3 ci/test_legacy_feed_privacy_migration.py
+          python3 ci/test_legacy_feed_privacy_postgres_runner.py
+          python3 ci/test_news_feed_cursor_contract.py
+          python3 ci/test_post_interaction_visibility_migration.py
+
+      - name: Replay News Feed privacy candidates on disposable PostgreSQL 17
+        env:
+          NEXO_LEGACY_FEED_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/nexo_legacy_feed_test
+        run: python3 ci/test_legacy_feed_privacy_postgres.py
