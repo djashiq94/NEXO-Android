@@ -37,3 +37,7 @@ Friend-list visibility remains a server decision, including custom audiences. Th
 ## 09 — Custom audience boundary
 
 Custom friend-list membership must be checked by the database contract. The Android preview path only renders the returned payload.
+
+## 10 — Workplace visibility
+
+Workplace visibility is expected from the forward-only profile work/education migration. Destination deployment remains blocked pending provenance and isolated authorization evidence.
