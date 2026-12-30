@@ -13,3 +13,7 @@ A null viewer represents the public audience. The client already sends JSON null
 ## 03 — Friend preview semantics
 
 A non-null viewer represents a selected member. Authorization must remain server-side; the client must never infer friendship as permission.
+
+## 04 — Block exclusion
+
+Preview authorization must exclude blocked relationships on the server. The Android layer treats a failed or unavailable preview as unavailable rather than attempting a fallback query that could reveal data.
