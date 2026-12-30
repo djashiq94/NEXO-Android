@@ -126,7 +126,10 @@ BEGIN
  IF n<>0 THEN RAISE EXCEPTION 'anonymous feed returned rows'; END IF;
  IF NOT pg_catalog.has_function_privilege('authenticated','public.nexo_posts_get_feed(integer,integer)','EXECUTE') THEN RAISE EXCEPTION 'authenticated EXECUTE missing'; END IF;
  IF pg_catalog.has_function_privilege('anon','public.nexo_posts_get_feed(integer,integer)','EXECUTE') THEN RAISE EXCEPTION 'anon EXECUTE retained'; END IF;
- RAISE NOTICE 'PASS: anonymous denial and authenticated-only grant';
+ IF NOT pg_catalog.has_function_privilege('service_role','public.nexo_posts_get_feed(integer,integer)','EXECUTE') THEN RAISE EXCEPTION 'service_role EXECUTE missing from legacy feed'; END IF;
+ IF NOT pg_catalog.has_function_privilege('service_role','public.nexo_posts_add_comment(uuid,text)','EXECUTE') THEN RAISE EXCEPTION 'service_role EXECUTE missing from comment RPC'; END IF;
+ IF NOT pg_catalog.has_function_privilege('service_role','public.nexo_posts_toggle_reaction(uuid,text)','EXECUTE') THEN RAISE EXCEPTION 'service_role EXECUTE missing from reaction RPC'; END IF;
+ RAISE NOTICE 'PASS: anonymous denial and authenticated/service-role grants';
 
  -- SECURITY DEFINER must reject an inactive viewer, not merely filter inactive authors.
  PERFORM pg_catalog.set_config('request.jwt.claim.sub',a::text,false);
