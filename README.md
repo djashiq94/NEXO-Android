@@ -9214,7 +9214,16 @@ The 14 JVM test methods cover time formatting, viewport visibility, thumbnail-si
 ### 30 December 2026 — Continuation checkpoint (15:00 local)
 
 - Verified corrected Feed run #3123 (ID `52713189684`) to terminal success. Exact-one universal APK acceptance passed: `0.2.3+3123`, code `2026126123`, 41,456,468 bytes, SHA-256 `61fe7ee3d201ce04cd8c20f99f6019bfea3659a910a7b9c699ef9d9e4975b546`; shared signer fingerprint and all four ABI libraries passed. No APK was attached to GitHub Actions and Supabase publication was skipped because this was a push.
-- Fixed a navigation reachability defect: the Messages item in the drawer was guarded by `NexoDrawerSecondaryDestinations`, which does not include Messages, despite Messages being explicitly listed in `NexoDrawerDestinations`. The guard now uses the full drawer list. Commit `dca596ec61ed674a410899496df7130bdf9c96ef` on `main`; Android workflow #3124 (run ID `52719073696`) is in progress. Source/migration/privacy/publisher/Edge Function checks have passed so far; Android JVM tests are running. Instrumentation compilation, APK assembly and artifact verification remain pending.
+- Fixed a navigation reachability defect: the Messages item in the drawer was guarded by `NexoDrawerSecondaryDestinations`, which does not include Messages, despite Messages being explicitly listed in `NexoDrawerDestinations`. The guard now uses the full drawer list. Commit `dca596ec61ed674a410899496df7130bdf9c96ef` on `main`; workflow #3124 (run ID `52719073696`) PASSED all executed gates, including Android JVM tests, instrumentation compilation, and universal APK verification.
 - No Supabase writes, release dispatch, schema changes or physical-device tests were performed.
 
 **Next exact actions:** inspect CI for `dca596ec61ed674a410899496df7130bdf9c96ef`; if it passes, continue targeted Feed/Navigation UI review and update this checkpoint. Keep Phase B blocked until authoritative source migration provenance is available. Publish only after an explicit authorized `workflow_dispatch` with `publish_release=true` and full Supabase object/manifest read-back verification.
+
+
+### 30 December 2026 — Navigation validation checkpoint (15:37 local)
+
+- Workflow #3124 (run ID `52719073696`, commit `dca596ec61ed674a410899496df7130bdf9c96ef`) completed successfully. Android JVM tests, instrumentation compilation, XML validation, universal debug build and APK verification all passed. The APK gate accepted exactly one `app/build/outputs/apk/universal/debug/app-universal-debug.apk`: package `com.nexo.community`, version `0.2.3+3124`, code `2026126124`, size `41,456,524` bytes, SHA-256 `37eed16ba9afb4ec22cea0d14523ecc422f9aabb05c2471cd535938d5ba6fca1`; shared signer fingerprint and all four embedded ABIs verified. No Actions APK artifact retained; publication skipped on push.
+- Navigation drawer Messages guard fix is CI-verified at the source/build level. Physical-device navigation behavior remains unverified.
+- No Supabase writes, release dispatch, schema changes or physical-device tests were performed.
+
+**Next exact actions:** continue a focused source review of Feed/Navigation and accessibility/reachability; add small UI fixes only where grounded in existing routes and tests. For each source change, wait for its CI workflow to finish and record exact evidence. Do not publish without an explicit manual `workflow_dispatch` using `publish_release=true`. Phase B remains blocked pending authoritative source migration provenance.
