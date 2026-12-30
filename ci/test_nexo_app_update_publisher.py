@@ -40,5 +40,16 @@ class AppUpdatePublisherContractTests(unittest.TestCase):
         self.assertIn("file.abi === \"universal\"", SOURCE)
 
 
+    def test_release_publication_requires_explicit_workflow_dispatch_approval(self):
+        marker = "- name: Publish four-ABI APKs to Supabase Storage"
+        if marker not in WORKFLOW:
+            marker = "- name: Publish four ABI APKs to Supabase Storage"
+        self.assertIn(marker, WORKFLOW)
+        publish_step = WORKFLOW.split(marker, 1)[1].split("\n      - name:", 1)[0]
+        self.assertIn("github.event_name == 'workflow_dispatch'", publish_step)
+        self.assertIn("inputs.publish_release", publish_step)
+        self.assertNotIn("github.event_name == 'push'", publish_step)
+
+
 if __name__ == "__main__":
     unittest.main()
