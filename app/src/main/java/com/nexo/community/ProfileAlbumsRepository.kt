@@ -155,16 +155,25 @@ object ProfileAlbumsRepository {
     }
 
     suspend fun loadAlbums(memberUserId: String): Result<List<NexoProfileAlbum>> = profileAlbumResult {
-        val rows = NexoSupabase.client.postgrest.rpc(
+        val client = NexoSupabase.client
+        val accountSlotId = NexoSupabase.activeAccountSlotId()
+        val userId = client.auth.currentUserOrNull()?.id ?: error("Please sign in again.")
+        val rows = client.postgrest.rpc(
             "nexo_profile_albums_list",
             buildJsonObject { put("p_member_user_id", memberUserId) }
         ).decodeList<NexoProfileAlbum>()
+        check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+            "The active account changed. Please retry."
+        }
         rows.map { album ->
             val coverUrl = album.coverStoragePath?.takeIf { it.isNotBlank() }?.let { path ->
                 profileAlbumValueOrNull {
-                    NexoSupabase.client.storage.from(PROFILE_ALBUM_BUCKET)
+                    client.storage.from(PROFILE_ALBUM_BUCKET)
                         .createSignedUrl(path, expiresIn = 60.minutes)
                 }
+            }
+            check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                "The active account changed. Please retry."
             }
             album.copy(coverSignedUrl = coverUrl)
         }
@@ -175,7 +184,10 @@ object ProfileAlbumsRepository {
         limit: Int = 200,
         offset: Int = 0
     ): Result<List<NexoProfileAlbumItem>> = profileAlbumResult {
-        val rows = NexoSupabase.client.postgrest.rpc(
+        val client = NexoSupabase.client
+        val accountSlotId = NexoSupabase.activeAccountSlotId()
+        val userId = client.auth.currentUserOrNull()?.id ?: error("Please sign in again.")
+        val rows = client.postgrest.rpc(
             "nexo_profile_albums_items",
             buildJsonObject {
                 put("p_album_id", albumId)
@@ -183,11 +195,17 @@ object ProfileAlbumsRepository {
                 put("p_offset", offset.coerceAtLeast(0))
             }
         ).decodeList<NexoProfileAlbumItem>()
+        check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+            "The active account changed. Please retry."
+        }
         rows.map { item ->
             val signed = profileAlbumValueOrNull {
                 require(item.storageBucket == PROFILE_ALBUM_BUCKET)
-                NexoSupabase.client.storage.from(PROFILE_ALBUM_BUCKET)
+                client.storage.from(PROFILE_ALBUM_BUCKET)
                     .createSignedUrl(item.storagePath, expiresIn = 60.minutes)
+            }
+            check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                "The active account changed. Please retry."
             }
             item.copy(signedUrl = signed)
         }
