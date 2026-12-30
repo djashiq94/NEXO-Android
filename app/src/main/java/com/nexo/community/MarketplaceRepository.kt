@@ -90,17 +90,31 @@ object MarketplaceRepository {
     }
 
     suspend fun uploadListingImages(listingId: String, imageBytes: List<ByteArray>) {
-        val userId = requireUserId()
+        val client = NexoSupabase.client
+        val accountSlotId = NexoSupabase.activeAccountSlotId()
+        val userId = client.auth.currentUserOrNull()?.id ?: error("Please sign in again.")
         require(imageBytes.size <= 5) { "You can add up to 5 photos." }
         imageBytes.forEachIndexed { index, bytes ->
             require(bytes.isNotEmpty() && bytes.size <= 10 * 1024 * 1024) { "Each photo must be 10 MB or smaller." }
+            check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                "The active account changed. Please retry."
+            }
             val path = userId + "/" + listingId + "/" + UUID.randomUUID() + ".jpg"
-            NexoSupabase.client.storage.from("nexo-marketplace-media").upload(path = path, data = bytes)
-            NexoSupabase.client.from("marketplace_listing_images").insert(buildJsonObject {
-                put("listing_id", listingId)
-                put("storage_path", path)
-                put("sort_order", index)
-            })
+            val bucket = client.storage.from("nexo-marketplace-media")
+            bucket.upload(path = path, data = bytes)
+            try {
+                check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                    "The active account changed. Please retry."
+                }
+                client.from("marketplace_listing_images").insert(buildJsonObject {
+                    put("listing_id", listingId)
+                    put("storage_path", path)
+                    put("sort_order", index)
+                })
+            } catch (error: Exception) {
+                runCatching { bucket.delete(path) }
+                throw error
+            }
         }
     }
     suspend fun loadSavedListingIds(): Set<String> {
