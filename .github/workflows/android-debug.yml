@@ -396,7 +396,9 @@ jobs:
           echo "NEXO_VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
           echo "NEXO version for this build: $VERSION_NAME (code $VERSION_CODE)"
 
-      - name: Build one universal APK with Kotlin diagnostics
+      # RELEASE CONTRACT: one universal APK file only. Never add ABI-specific APK tasks,
+      # matrix builds, or GitHub artifact uploads. All four ABIs live inside this one APK.
+      - name: Build exactly one universal APK with Kotlin diagnostics
         id: build
         continue-on-error: true
         shell: bash
@@ -425,6 +427,12 @@ jobs:
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/universal/debug/app-universal-debug.apk"
+          mapfile -t APK_FILES < <(find app/build/outputs/apk -type f -name '*.apk' -print)
+          if (( ${#APK_FILES[@]} != 1 )) || [[ "${APK_FILES[0]:-}" != "$APK" ]]; then
+            printf '::error::Release must contain exactly one APK at %s; found %s APK file(s):\n' "$APK" "${#APK_FILES[@]}"
+            printf '  %s\n' "${APK_FILES[@]}"
+            exit 1
+          fi
           test -s "$APK"
 
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
@@ -456,7 +464,7 @@ jobs:
           done
 
           APK_SHA256="$(sha256sum "$APK" | awk '{print $1}')"
-          echo "Universal APK verified: $SIZE_BYTES bytes, SHA-256 $APK_SHA256"
+          echo "Exactly one universal APK verified: $SIZE_BYTES bytes, SHA-256 $APK_SHA256"
           echo "apk_size_bytes=$SIZE_BYTES" >> "$GITHUB_OUTPUT"
           echo "apk_sha256=$APK_SHA256" >> "$GITHUB_OUTPUT"
 
