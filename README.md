@@ -9286,3 +9286,14 @@ The 14 JVM test methods cover time formatting, viewport visibility, thumbnail-si
 - Next: wait for the new Android CI run on this source commit; inspect the complete JVM result and downstream universal APK gate. Do not publish an APK or alter production schema. Existing preview RPC/column deployment remains blocked on migration provenance and isolated authorization validation.
 
 **Evidence:** source-reviewed correction committed on `main`; prior regression test exposed a classification-order defect; corrected CI pending; no Supabase writes; not physical-device-verified.
+
+
+### 30 December 2026 — Privacy preview diagnostic fix verified (#3132)
+
+- Workflow #3132 (run ID `52731902809`, source commit `44683442b03624a39af7d25b2a7b3fb19ddc8060`) **PASSED**. The prior failing PostgREST schema-cache regression was corrected by checking backend/SDK diagnostic markers before generic `does not exist` matching. The JVM test suite completed successfully; the Android validation job reached the universal APK artifact gate.
+- Universal APK gate verified exactly one APK at `app/build/outputs/apk/universal/debug/app-universal-debug.apk`: package `com.nexo.community`, version `0.2.3+3132`, version code `2026126132`, size `41,456,736` bytes, shared signer SHA-256 `D99AA01F6CE1640EB6EE4B6042BAE56BF3F7F95DE8F82101B8EB41EF7F54B5B3`, all four ABI libraries inside the single APK, and APK SHA-256 `6bfa60218669e1f24c8a9afb7e9ab43d4faf7f4857a91f7982eba107b0456127`. No GitHub Actions APK artifact was retained; publication was skipped for this push event.
+- This verifies source/JVM/CI artifact gates only. The missing destination preview RPC and `workplace_visibility`/`education_visibility` columns remain undeployed pending migration provenance and isolated authorization validation. No production database writes or physical-device verification occurred.
+
+**Next exact action:** continue targeted review of the profile preview client contract and the two forward-only migrations; establish migration provenance and isolated RLS/AAL2 authorization tests before any production deployment. Preserve the restrictive MFA policy. No release publication unless explicitly requested through manual `workflow_dispatch` with `publish_release=true`.
+
+**Evidence:** source-reviewed; CI/JVM/security gates passed; universal APK gate passed; not published; not physical-device-verified.
