@@ -38,7 +38,7 @@ internal fun nexoUserMessage(
             normalized.contains("forbidden") ||
             normalized.contains("permission denied") ||
             normalized.contains("row-level security") -> {
-            "You don’t have permission to complete this action."
+            "NEXO couldn’t authorize this change. Refresh your sign-in session and complete any requested two-step verification, then try again."
         }
 
         normalized.contains("not found") ||
