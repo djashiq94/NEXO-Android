@@ -42,6 +42,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: nexo-news-feed-android-tests-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   news-feed-android-tests:
     runs-on: ubuntu-latest
