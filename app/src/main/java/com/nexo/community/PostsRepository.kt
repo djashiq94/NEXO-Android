@@ -963,7 +963,7 @@ object PostsRepository {
             rollbackCommentMediaUpload(commentId, uploadedPaths, client)
             throw cancelled
         } catch (exception: Exception) {
-            rollbackCommentMediaUpload(commentId, uploadedPaths)
+            rollbackCommentMediaUpload(commentId, uploadedPaths, client)
             Result.failure(exception)
         }
     }
