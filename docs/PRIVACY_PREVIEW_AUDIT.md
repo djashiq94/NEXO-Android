@@ -45,3 +45,7 @@ Workplace visibility is expected from the forward-only profile work/education mi
 ## 11 — Education visibility
 
 Education visibility follows the same server-side field-level rule as workplace visibility. No direct `member_private` read is used as a preview fallback.
+
+## 12 — RPC execution grants
+
+The reviewed migration contract grants preview RPC execution to `authenticated` and revokes it from `public` and `anon`. No client change weakens these grants.
