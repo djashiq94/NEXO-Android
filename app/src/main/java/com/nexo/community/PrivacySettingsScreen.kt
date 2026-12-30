@@ -1101,15 +1101,7 @@ fun PrivacySettingsScreen(
                                     followingPermission = settings.followingPermission,
                                     allowNameDiscovery = settings.allowNameDiscovery,
                                     allowUsernameDiscovery = settings.allowUsernameDiscovery,
-                                    profileLocked = settings.profileLocked,
-                                    defaultPostVisibility = settings.defaultPostVisibility,
-                                    defaultStoryVisibility = settings.defaultStoryVisibility,
-                                    whoCanPostOnProfile = settings.whoCanPostOnProfile,
-                                    whoCanTagMe = settings.whoCanTagMe,
-                                    reviewProfilePostsBeforeAppearing = settings.reviewProfilePostsBeforeAppearing,
-                                    reviewTagsBeforeAppearing = settings.reviewTagsBeforeAppearing,
-                                    workplaceVisibility = settings.workplaceVisibility ?: "only_me",
-                                    educationVisibility = settings.educationVisibility ?: "only_me"
+                                    profileLocked = settings.profileLocked
                                 )
                             )
 
