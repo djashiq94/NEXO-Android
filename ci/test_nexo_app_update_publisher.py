@@ -39,6 +39,9 @@ class AppUpdatePublisherContractTests(unittest.TestCase):
         verify_step = WORKFLOW.split("- name: Verify universal APK artifact", 1)[1].split("\n      - name:", 1)[0]
         self.assertIn("apksigner", verify_step)
         self.assertIn("openssl x509 -noout -fingerprint -sha256", verify_step)
+        self.assertIn('verify --verbose --print-certs "$APK" > apksigner-report.txt 2>&1', verify_step)
+        self.assertIn("tr -cd '[:xdigit:]'", verify_step)
+        self.assertIn("APK signer SHA-256 fingerprint", verify_step)
         self.assertIn("Verify Gradle debug signing configuration", WORKFLOW)
         self.assertIn(":app:signingReport", WORKFLOW)
         self.assertIn("GRADLE_CERT", WORKFLOW)
