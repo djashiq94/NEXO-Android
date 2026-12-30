@@ -237,10 +237,23 @@ object GroupRepository {
         require(conversationId.isNotBlank() && path.isNotBlank()) {
             "Group photo is unavailable."
         }
-        if (currentMemberRole(conversationId) == null) return null
-        return NexoSupabase.client.storage
-            .from(GROUP_MEDIA_BUCKET)
+        val client = NexoSupabase.client
+        val accountSlotId = NexoSupabase.activeAccountSlotId()
+        val userId = client.auth.currentUserOrNull()?.id ?: return null
+        val membership = client.from("conversation_members")
+            .select {
+                filter {
+                    eq("conversation_id", conversationId)
+                    eq("user_id", userId)
+                }
+            }
+            .decodeList<NexoGroupMemberRow>()
+            .any { it.leftAt == null }
+        if (!membership || !NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) return null
+        val signed = client.storage.from(GROUP_MEDIA_BUCKET)
             .createSignedUrl(path, expiresIn = 30.minutes)
+        if (!NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) return null
+        return signed
     }
 
     suspend fun uploadGroupAvatar(conversationId: String, jpegBytes: ByteArray): String {
