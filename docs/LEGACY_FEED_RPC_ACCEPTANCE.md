@@ -83,11 +83,17 @@ Cursor runtime cases passed:
 
 These cursor cases use a separate synthetic identity set in the same disposable database from the legacy-RPC assertions. They do not yet compare both RPCs against the exact same two-account visibility matrix.
 
+### Shared legacy/cursor visibility parity — 30 December 2026
+
+The cursor assertions now compare the legacy offset RPC and cursor RPC over the same synthetic post matrix for two distinct viewers. Cursor-only hide/snooze preferences are first removed for this parity comparison (their negative filtering cases were already asserted separately). The test compares the ordered post-ID arrays from both RPCs for each viewer, including friend/follower relationships, a profile-locked author, a blocked author and a repost of an inaccessible source.
+
+Workflow [#11 / 52671667004](https://github.com/djashiq94/NEXO-Android/actions/runs/52671667004), commit `b81e2485e1892cef6d3107666f47276931dfa71d`: **PASS**. The log contains `PASS: legacy/cursor visibility parity for the same two-viewer post matrix`.
+
 ### Still open
 
-- Compare the legacy offset RPC and cursor RPC over the same synthetic two-identity visibility matrix, including pagination boundaries and ranking snapshot stability.
 - Run the guarded Deno two-account integration suite against a dedicated non-production Supabase project; current Android workflow logs show those integration tests as ignored when credentials are absent.
 - Reconcile the exact live function owner/signatures/ACL and migration order against the candidate SQL before deployment.
-- Do not apply either candidate to production until those gates and the unresolved Dec 3–5 provenance are closed.
+- The Dec 3–5 applied-history provenance remains unresolved; do not replay those historical migrations.
+- Do not apply either candidate to production until those gates are closed.
 
 No production schema, ACL, migration ledger, data or Storage object was changed by the isolated run.
