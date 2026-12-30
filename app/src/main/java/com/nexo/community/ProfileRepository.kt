@@ -466,18 +466,21 @@ object ProfileRepository {
     suspend fun getPhotoSignedUrl(
         path: String
     ): String {
-        val userId = requireUserId()
+        val client = NexoSupabase.client
+        val accountSlotId = NexoSupabase.activeAccountSlotId()
+        val userId = client.auth.currentUserOrNull()?.id ?: error("Please sign in again.")
 
         require(path.startsWith("$userId/")) {
             "You cannot access another member's private photo."
         }
 
-        return NexoSupabase.client.storage
+        val signed = client.storage
             .from(PHOTO_BUCKET)
-            .createSignedUrl(
-                path = path,
-                expiresIn = 60.minutes
-            )
+            .createSignedUrl(path = path, expiresIn = 60.minutes)
+        check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+            "The active account changed. Please retry."
+        }
+        return signed
     }
 
     // =====================================================
@@ -488,7 +491,9 @@ object ProfileRepository {
         memberUserId: String,
         path: String
     ): String {
-        val currentUserId = requireUserId()
+        val client = NexoSupabase.client
+        val accountSlotId = NexoSupabase.activeAccountSlotId()
+        val currentUserId = client.auth.currentUserOrNull()?.id ?: error("Please sign in again.")
 
         require(memberUserId.isNotBlank()) {
             "Invalid member ID."
@@ -511,12 +516,13 @@ object ProfileRepository {
             "Invalid member photo path."
         }
 
-        return NexoSupabase.client.storage
+        val signed = client.storage
             .from(PHOTO_BUCKET)
-            .createSignedUrl(
-                path = path,
-                expiresIn = 60.minutes
-            )
+            .createSignedUrl(path = path, expiresIn = 60.minutes)
+        check(NexoSupabase.isCurrentAccount(client, accountSlotId, currentUserId)) {
+            "The active account changed. Please retry."
+        }
+        return signed
     }
 
     // =====================================================
