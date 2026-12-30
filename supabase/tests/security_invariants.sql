@@ -278,11 +278,17 @@ begin
 
     select pg_get_functiondef('public.nexo_posts_can_view_post(uuid)'::regprocedure)
       into v_definition;
-    if position('user_blocks' in v_definition) = 0
-       or position('nexo_profile_lock_blocks_view' in v_definition) = 0
-       or position('shared_post_id is null or public.nexo_posts_can_view_post' in v_definition) = 0
-       or position('account_status = ''active''' in v_definition) = 0 then
-        raise exception 'Shared News Feed visibility helper is missing block/profile-lock/shared-source checks';
+    if position('private.nexo_posts_can_view_post_for_viewer(p_post_id, auth.uid())' in lower(v_definition)) = 0 then
+        raise exception 'Public News Feed visibility helper must delegate to the internal arbitrary-viewer evaluator';
+    end if;
+    select pg_get_functiondef('private.nexo_posts_can_view_post_for_viewer(uuid,uuid)'::regprocedure)
+      into v_definition;
+    if position('user_blocks' in lower(v_definition)) = 0
+       or position('nexo_profile_lock_blocks_view' in lower(v_definition)) = 0
+       or position('shared_post_id is null or private.nexo_posts_can_view_post_for_viewer' in lower(v_definition)) = 0
+       or position('account_status = ''active''' in lower(v_definition)) = 0
+       or position('post_custom_audience' in lower(v_definition)) = 0 then
+        raise exception 'Internal News Feed visibility evaluator is missing block/profile-lock/custom/shared-source checks';
     end if;
 
     -- Feed social notifications must remain attached to both event tables.
@@ -1125,5 +1131,93 @@ begin
 
 end;
 $$;
+
+-- Profile wall-post and tag-review privacy contracts.
+do $
+declare
+    v_oid oid;
+    v_security_definer boolean;
+    v_config text[];
+    v_signature text;
+    v_definition text;
+begin
+    if not exists (
+        select 1 from information_schema.columns
+        where table_schema='public' and table_name='profile_privacy'
+          and column_name in ('who_can_post_on_profile','who_can_tag_me',
+                              'review_profile_posts_before_appearing','review_tags_before_appearing')
+        group by table_schema, table_name
+        having count(*) = 4
+    ) then
+        raise exception 'Profile post/tag privacy settings are incomplete';
+    end if;
+    if not exists (
+        select 1 from information_schema.columns
+        where table_schema='public' and table_name='posts'
+          and column_name in ('profile_target_user_id','profile_review_status','profile_reviewed_at')
+        group by table_schema, table_name
+        having count(*) = 3
+    ) then
+        raise exception 'Profile wall-post review metadata is incomplete';
+    end if;
+    if to_regclass('public.post_tags') is null
+       or not (select relrowsecurity from pg_class where oid='public.post_tags'::regclass)
+       or has_table_privilege('authenticated','public.post_tags','SELECT')
+       or has_table_privilege('authenticated','public.post_tags','INSERT')
+       or has_table_privilege('authenticated','public.post_tags','UPDATE') then
+        raise exception 'Post tags table must be RLS-enabled and unavailable to direct client access';
+    end if;
+    if exists (select 1 from pg_policies where schemaname='public' and tablename='post_tags') then
+        raise exception 'Post tags table must expose no direct client RLS policies';
+    end if;
+
+    select pg_get_functiondef('public.nexo_posts_can_view_post(uuid)'::regprocedure)
+      into v_definition;
+    if position('private.nexo_posts_can_view_post_for_viewer(p_post_id, auth.uid())' in lower(v_definition)) = 0 then
+        raise exception 'Public post visibility helper does not delegate to profile-aware authorization';
+    end if;
+    select pg_get_functiondef('public.nexo_posts_get_member_profile(uuid,integer,integer)'::regprocedure)
+      into v_definition;
+    if position('profile_target_user_id = p_member_user_id' in lower(v_definition)) = 0 then
+        raise exception 'Profile timeline does not include approved profile-wall posts';
+    end if;
+
+    select p.oid, p.prosecdef, p.proconfig
+      into v_oid, v_security_definer, v_config
+      from pg_proc p
+     where p.oid = 'private.nexo_posts_can_view_post_for_viewer(uuid,uuid)'::regprocedure;
+    if v_oid is null or not v_security_definer
+       or not coalesce(v_config @> ARRAY['search_path=""']::text[], false)
+       or has_function_privilege('authenticated',v_oid,'EXECUTE')
+       or has_function_privilege('anon',v_oid,'EXECUTE') then
+        raise exception 'Internal arbitrary-viewer post evaluator must be private, locked and non-client-callable';
+    end if;
+
+    foreach v_signature in array array[
+        'public.nexo_profile_can_post_on_profile(uuid)',
+        'public.nexo_posts_create_on_profile(uuid,text)',
+        'public.nexo_posts_get_profile_post_reviews(integer,integer)',
+        'public.nexo_posts_review_profile_post(uuid,text)',
+        'public.nexo_posts_tag_member(uuid,uuid)',
+        'public.nexo_posts_get_my_pending_tags(integer,integer)',
+        'public.nexo_posts_review_tag(uuid,text)',
+        'public.nexo_posts_get_approved_tags(uuid)',
+        'public.nexo_posts_remove_my_tag(uuid)'
+    ] loop
+        v_oid := to_regprocedure(v_signature);
+        if v_oid is null then
+            raise exception 'Missing profile post/tag RPC: %', v_signature;
+        end if;
+        select p.prosecdef, p.proconfig into v_security_definer, v_config
+          from pg_proc p where p.oid = v_oid;
+        if not v_security_definer
+           or not coalesce(v_config @> ARRAY['search_path=""']::text[], false)
+           or not has_function_privilege('authenticated',v_oid,'EXECUTE')
+           or has_function_privilege('anon',v_oid,'EXECUTE') then
+            raise exception 'Profile post/tag RPC ACL or search_path is unsafe: %', v_signature;
+        end if;
+    end loop;
+end;
+$;
 
 rollback;
