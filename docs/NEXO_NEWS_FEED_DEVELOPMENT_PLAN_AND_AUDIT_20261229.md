@@ -188,3 +188,13 @@ Both forward-only privacy candidates pass the isolated PostgreSQL 17 fixture, in
 - `nexo_posts_get_feed_cursor` continues to call the shared visibility helper and check active viewer/blocks.
 - The two candidate migration versions are absent from `supabase_migrations.schema_migrations`. No production migration was applied.
 - The existing APK release gate now requires explicit workflow dispatch approval. The earlier main-push workflow had already published release `0.2.3+2873`; this continuation did not alter its nine inventoried Storage APK objects or publish another release.
+
+
+## 9. 30 December 2026 — ACL parity, P2 gate, and live-test environment
+
+- The live catalog confirms explicit `authenticated` and `service_role` grants on the legacy offset feed, comment creation and reaction toggle RPCs. The forward-only candidates now explicitly preserve both grants while revoking `PUBLIC` and `anon`.
+- Static source checks and the complete disposable PostgreSQL 17 migration/behavior suite passed in [workflow #17](https://github.com/djashiq94/NEXO-Android/actions/runs/52675307252), including the new service-role ACL assertions. This is not a live PostgREST/Auth two-account test.
+- Production migration ledger still does not contain either candidate version. No production DDL, ACL, data, or migration ledger mutation has occurred.
+- The only existing Supabase development branch is `main` with status `MIGRATIONS_FAILED`; do not reset or use it. A new branch was quoted at **$0.01344/hour**. Explicit cost approval is required before creating it.
+- An un-applied profile-wall/tag-review migration appeared in a single-file commit. It was removed from `main` in commit `b0f3e358e8a0b2a690a808eaf1855edf6f0021f3` to enforce the P2+ composition gate. Do not reintroduce it until P0 provenance and live legacy privacy gates close.
+- Current priority remains P0 migration provenance and non-production live Auth/PostgREST validation; P1 device acceptance follows. P2+ composition remains gated.
