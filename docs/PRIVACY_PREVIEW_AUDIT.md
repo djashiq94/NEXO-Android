@@ -73,3 +73,7 @@ Privacy Save exceptions now pass through `nexoUserMessage`, so authorization fai
 ## 18 — Preview error recovery
 
 Preview failures use a safe audience-independent fallback stating that privacy settings remain in effect. Database diagnostics are not rendered.
+
+## 19 — Diagnostic suppression
+
+The `PostgrestException` schema-cache case is explicitly covered by JVM regression testing. Technical markers are classified before generic `does not exist` wording.
