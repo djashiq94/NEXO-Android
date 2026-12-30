@@ -9260,3 +9260,14 @@ The 14 JVM test methods cover time formatting, viewport visibility, thumbnail-si
 - The app already evaluates AAL at authenticated-session transitions in `MainActivity.kt`, and its TOTP challenge component upgrades sessions through Supabase MFA. Next inspect whether the privacy save path can recover gracefully from a stale AAL/session without weakening RLS, and add a clear non-technical preview-unavailable state while backend deployment is blocked. Only implement changes supported by tests.
 
 **Current evidence:** destination schema/policy read-only inspected; client source reviewed; no account-specific AAL/session claims made; no database changes; no device reproduction.
+
+### 30 December 2026 — Privacy error handling and preview fallback
+
+- Updated `nexoUserMessage` so authorization/RLS failures no longer present a dead-end generic permission message; users are told to refresh their sign-in session and complete any requested two-step verification before retrying. This does not bypass MFA or change RLS. Commit `330ae2c8ecb3a8cb5a447d9d3257371fc0c76dbf`.
+- Updated the View as Others preview failure path to show a safe, audience-independent message instead of rendering raw PostgREST/database exception text. The message confirms the privacy settings remain in effect and asks the user to retry later. Commit `25cf8e0fd715fa0398de8f68ee6110d2a4d151b2`.
+- Added JVM tests for authorization recovery guidance and missing-preview-RPC diagnostic suppression. Commit `18439f3aa81316099cfa4c54167527eb7d960fa9`; the test commit triggers workflow #3130 (run ID `52730058049`). At the latest check, run status was pending and no job had been allocated. The intermediate #3129 run (ID `52730040490`) was cancelled when the subsequent commit was pushed; it is not test evidence.
+- Workflow concurrency is configured with `cancel-in-progress: false`; continue polling #3130 and do not count these changes as CI-verified until it finishes.
+
+**Next exact actions:** poll workflow #3130; if it passes, continue targeted source review and regression coverage. If it fails, inspect logs and fix only the demonstrated issue. Keep production schema unchanged until migration provenance and isolated preview authorization tests are complete. Do not publish any APK; no explicit release dispatch was requested.
+
+**Evidence:** source changes committed on `main`; tests authored but pending CI; no live database writes; no physical-device verification.
