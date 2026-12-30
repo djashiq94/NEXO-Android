@@ -9306,3 +9306,19 @@ The 14 JVM test methods cover time formatting, viewport visibility, thumbnail-si
 - Next: validate this UI error-path change with Android CI/JVM tests and the universal APK gate. Continue to preserve RLS/AAL2; no database changes or release publication.
 
 **Evidence:** source-reviewed correction committed on `main`; CI pending; no live integration or physical-device reproduction.
+
+### 30 December 2026 — Supplied NEXO branding applied and CI-verified
+
+- Replaced the active NEXO wordmark resource with a PNG derived directly from the supplied reference image. The app's primary drawer/header branding now uses the complete NEXO wordmark instead of the previous N-only vector treatment.
+- Replaced the active adaptive-launcher foreground with a PNG containing only the first N mark from the supplied reference. The launcher background remains white; the wordmark is not used as the app icon.
+- Removed the obsolete nexo_logo.xml vector and the legacy icon-resource ZIP so CI/build scripts no longer restore an older logo over the checked-in branding assets.
+- Updated MainActivity.kt, nexo_launcher.xml, branding colors, .github/workflows/android-debug.yml, and ci/build-apk-codespaces.sh to use/verify the checked-in PNG branding resources.
+- Source commit: 2050ef43b94ef9eec036d028f96b6c9f44fb8346. CI path-filter correction commit: d8cea282890c9a6197d53792bca52574827c65f3.
+- Workflow #3135 (run ID 52797730095, source branding commit) PASSED. It verified the branding resources, Android JVM tests, instrumentation compilation, XML validation, and exactly one universal APK. APK: 0.2.3+3135, code 2026126135, 41,471,046 bytes, SHA-256 3ff55e7997ac0e30e06c3eb14ee486059ad081c85cdc7b334bebb07f336ffcd3; shared signer fingerprint matched and all four ABIs were present. Publication was skipped because this was a push.
+- Workflow #3136 (run ID 52797869557, final CI path-filter correction) PASSED. The same branding/build gates passed. Universal APK: 0.2.3+3136, code 2026126136, 41,471,046 bytes, SHA-256 abce0c1ab15130567fe24b9274754f7ece9c3622ccc93067f77fdb71dd653c24; shared signer fingerprint matched and all four ABIs were present. Publication was skipped because this was a push.
+- No Supabase database writes, release dispatch, or physical-device verification were performed.
+
+**Next exact action:** continue the targeted Profile/View-as-Others source and migration-contract review from the privacy checkpoint. Keep the destination preview migrations blocked until authoritative migration provenance and isolated RLS/AAL2 authorization validation are established. Preserve the single-universal-APK policy and do not publish without an explicitly authorized manual workflow_dispatch with publish_release=true.
+
+**Evidence:** source-reviewed; CI/JVM/security gates passed; universal APK gate passed twice after branding changes; not published; not physical-device-verified.
+
