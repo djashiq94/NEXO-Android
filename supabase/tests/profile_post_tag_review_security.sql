@@ -125,6 +125,7 @@ begin
 
     perform set_config('request.jwt.claim.sub', v_owner::text, true);
     v_rejected_post := public.nexo_posts_create_on_profile(v_author, 'Rejected profile wall post');
+    perform set_config('request.jwt.claim.sub', v_author::text, true);
     if not public.nexo_posts_review_profile_post(v_rejected_post,'reject') then
         raise exception 'Profile owner could not reject a pending profile post';
     end if;
