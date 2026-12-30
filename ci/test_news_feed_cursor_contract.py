@@ -79,6 +79,14 @@ class NewsFeedCursorContractTests(unittest.TestCase):
             with self.subTest(label=label):
                 self.assertIn(label.lower(), self.screen.lower())
 
+    def test_feed_retries_failed_initial_load_after_validated_network_returns(self) -> None:
+        self.assertIn("ConnectivityManager.NetworkCallback", self.screen)
+        self.assertIn("registerDefaultNetworkCallback(callback)", self.screen)
+        self.assertIn("unregisterNetworkCallback(callback)", self.screen)
+        self.assertIn("NetworkCapabilities.NET_CAPABILITY_VALIDATED", self.screen)
+        self.assertIn("shouldRetryNexoSectionAfterReconnect", self.screen)
+        self.assertIn("feedRequestToken > 0 && loading && posts.isEmpty()", self.screen)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
