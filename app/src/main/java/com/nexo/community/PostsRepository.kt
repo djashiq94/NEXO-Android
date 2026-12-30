@@ -582,9 +582,11 @@ object PostsRepository {
         offset: Int = 0
     ): Result<List<NexoPostAttachment>> {
         return postsResult {
-            requireUserId()
+            val client = NexoSupabase.client
+            val accountSlotId = NexoSupabase.activeAccountSlotId()
+            val userId = client.auth.currentUserOrNull()?.id ?: error("Please sign in again.")
             require(memberUserId.isNotBlank()) { "Member ID is required." }
-            val attachments = NexoSupabase.client.postgrest.rpc(
+            val attachments = client.postgrest.rpc(
                 function = "nexo_posts_get_member_media",
                 parameters = buildJsonObject {
                     put("p_member_user_id", memberUserId)
@@ -596,10 +598,14 @@ object PostsRepository {
                 require(attachment.storageBucket == "nexo-post-media") {
                     "Invalid profile media storage location."
                 }
-                val signedUrl = NexoSupabase.client.storage
+                val signedUrl = client.storage
                     .from(attachment.storageBucket)
                     .createSignedUrl(attachment.storagePath, expiresIn = 60.minutes)
                 attachment.copy(signedUrl = signedUrl)
+            }.also {
+                check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                    "The active account changed. Please retry."
+                }
             }
         }
     }
@@ -1018,8 +1024,10 @@ object PostsRepository {
 
     suspend fun loadComments(postId: String, limit: Int = 50, offset: Int = 0): Result<List<NexoPostComment>> {
         return postsResult {
-            requireUserId()
-            val comments = NexoSupabase.client.postgrest.rpc(
+            val client = NexoSupabase.client
+            val accountSlotId = NexoSupabase.activeAccountSlotId()
+            val userId = client.auth.currentUserOrNull()?.id ?: error("Please sign in again.")
+            val comments = client.postgrest.rpc(
                 function = "nexo_posts_get_comments_threaded",
                 parameters = buildJsonObject {
                     put("p_post_id", postId)
@@ -1027,7 +1035,10 @@ object PostsRepository {
                     put("p_offset", offset.coerceAtLeast(0))
                 }
             ).decodeList<NexoPostComment>()
-            hydrateCommentPresentation(comments)
+            check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                "The active account changed. Please retry."
+            }
+            hydrateCommentPresentation(comments, client, accountSlotId, userId)
         }
     }
 
@@ -1038,9 +1049,11 @@ object PostsRepository {
         limit: Int = 20
     ): Result<NexoPostCommentPage> {
         return postsResult {
-            requireUserId()
+            val client = NexoSupabase.client
+            val accountSlotId = NexoSupabase.activeAccountSlotId()
+            val userId = client.auth.currentUserOrNull()?.id ?: error("Please sign in again.")
             val afterCursor = resolveNexoCommentCursor(afterCreatedAt, afterCommentId)
-            val rows = NexoSupabase.client.postgrest.rpc(
+            val rows = client.postgrest.rpc(
                 function = "nexo_posts_get_comments_threaded_cursor",
                 parameters = buildJsonObject {
                     put("p_post_id", postId)
@@ -1051,6 +1064,9 @@ object PostsRepository {
                     }
                 }
             ).decodeList<NexoPostCommentCursorRow>()
+            check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                "The active account changed. Please retry."
+            }
             if (rows.isEmpty()) {
                 return@postsResult NexoPostCommentPage(
                     comments = emptyList(),
@@ -1066,7 +1082,12 @@ object PostsRepository {
                 nextCommentId = firstRow.nextCursorCommentId
             )
             NexoPostCommentPage(
-                comments = hydrateCommentPresentation(rows.map(NexoPostCommentCursorRow::toComment)),
+                comments = hydrateCommentPresentation(
+                    rows.map(NexoPostCommentCursorRow::toComment),
+                    client,
+                    accountSlotId,
+                    userId
+                ),
                 hasMore = firstRow.pageHasMore,
                 nextCursorCreatedAt = nextCursor?.createdAt,
                 nextCursorCommentId = nextCursor?.commentId
@@ -1075,13 +1096,16 @@ object PostsRepository {
     }
 
     private suspend fun hydrateCommentPresentation(
-        comments: List<NexoPostComment>
+        comments: List<NexoPostComment>,
+        client: io.github.jan.supabase.SupabaseClient,
+        accountSlotId: String,
+        userId: String
     ): List<NexoPostComment> {
         if (comments.isEmpty()) return comments
 
         val commentIds = comments.map { it.commentId }
         val summaries = try {
-            NexoSupabase.client.postgrest.rpc(
+            client.postgrest.rpc(
                 function = "nexo_posts_get_comment_reaction_summaries",
                 parameters = buildJsonObject {
                     put("p_comment_ids", JsonArray(commentIds.map { JsonPrimitive(it) }))
@@ -1103,7 +1127,7 @@ object PostsRepository {
         }
 
         val attachments = try {
-            NexoSupabase.client.postgrest.rpc(
+            client.postgrest.rpc(
                 function = "nexo_posts_get_comment_attachments",
                 parameters = buildJsonObject {
                     put("p_comment_ids", JsonArray(commentIds.map { JsonPrimitive(it) }))
@@ -1115,13 +1139,16 @@ object PostsRepository {
             emptyList()
         }
         val byCommentAttachments = attachments.groupBy(NexoPostCommentAttachment::commentId)
+        check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+            "The active account changed. Please retry."
+        }
         return hydratedComments.map { comment ->
             val signedAttachments = byCommentAttachments[comment.commentId].orEmpty().map { attachment ->
                 if (attachment.storageBucket != "nexo-comment-media") {
                     attachment.copy(signedUrl = null)
                 } else {
                     val signed = try {
-                        NexoSupabase.client.storage
+                        client.storage
                             .from(attachment.storageBucket)
                             .createSignedUrl(attachment.storagePath, expiresIn = 60.minutes)
                     } catch (cancelled: CancellationException) {
