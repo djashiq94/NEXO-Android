@@ -711,3 +711,29 @@ A repository implementation, deployment record, or source inspection alone does 
 - Read-only live catalog query confirmed `nexo_posts_get_feed(integer,integer)` remains STABLE, SECURITY DEFINER, empty-search-path, authenticated-executable, with its original 11-column return table.
 - The cursor RPC remains STABLE, SECURITY DEFINER, empty-search-path and authenticated-executable, with the expanded cursor return contract including ranking snapshot/next-cursor fields.
 - Separate read-only live function-body query confirmed both `nexo_posts_add_comment(uuid,text)` and `nexo_posts_toggle_reaction(uuid,text)` are SECURITY DEFINER/empty-search-path/authenticated-executable but have **no** active-viewer or shared-visibility-helper check. This is now **VERIFIED BY READ-ONLY SQL** evidence of the P1 interaction defect.
+
+
+## 30 December 2026 — News Feed CI and release publication follow-up
+
+### Verified GitHub Actions result
+- Inspected Android workflow run [#2873 / 52577765333](https://github.com/djashiq94/NEXO-Android/actions/runs/52577765333), commit `48c3c2de4ecfa19d260a73ebb39d969ffe1d430d` (`docs: record live News Feed RPC contract evidence`). The job completed successfully.
+- Passed source/contract guards: migration filename/reconciliation inventory, normalized SQL comparison, thumbnail processor contracts, security-invariant structure, Post/Story audience privacy, News Feed cursor + legacy RPC privacy, profile companion/preview/work-education, APK publisher, Messenger attachment retry, friend/group push, and shared dialog checks.
+- Passed Edge Function type-check/security/push/thumbnail bounds/runtime smoke/client-IP/destructive-test safety gates.
+- Passed Android JVM unit tests, instrumentation-test Kotlin compilation, Android XML validation, and APK assembly for arm64-v8a, armeabi-v7a, x86_64, x86 plus universal.
+- Important test boundary: the live Supabase security integration, live two-account social/messaging integration, and Messenger poll/location integration tests each reported **0 passed / 0 failed / 1 ignored** because their dedicated test credentials were not configured. Their steps exiting successfully is not evidence those live tests ran.
+- No physical-device test was performed. Feed, Auth, Messenger and other device acceptance remain **NEEDS LIVE DEVICE**.
+
+### Release publisher side effect observed
+- The same main-branch push workflow automatically published release `0.2.3+2873`, Android version code `2026125773`, build SHA `48c3c2de4ecfa19d260a73ebb39d969ffe1d430d`, to Supabase project `jkulhszqwgfuyqnqhnes`.
+- Read-only Storage inventory and manifest read-back confirmed all four ABI APKs are referenced by the current manifest, with SHA-256 and byte sizes. The publisher reported `published=true` and `deleted_previous_apks=5`.
+- Current Storage inventory contains four ABI APKs for version `2026125771` and four ABI APKs plus one universal APK for version `2026125773`: **9 APK objects total**, not the owner's eight-file retention target. The universal APK is retained as a legacy artifact but is not listed in the current four-ABI manifest.
+- This was produced by the existing automatic main-push publication condition, not by a separate approval in this continuation. No Storage object was deleted or changed during this follow-up. Do not delete the universal APK or alter the release/bootstrap transition without resolving the existing updater-compatibility decision; the current manifest does not establish compatibility for older updater clients on every ABI.
+- Run artifacts list was empty; APKs were uploaded to Supabase Storage and release metadata was written to `nexo_app_releases`.
+
+### News Feed status after CI
+- News Feed source/contract tests and Android JVM tests now have a successful CI execution on the checkpoint commit.
+- This does not close the live P0/P1 database privacy findings: `nexo_posts_get_feed(integer,integer)`, `nexo_posts_add_comment(uuid,text)`, and `nexo_posts_toggle_reaction(uuid,text)` still require forward-only privacy migrations and isolated database validation before production application.
+- Original Dec 3–5 per-migration provenance remains unresolved; do not replay historical migrations.
+- Candidate migrations remain source-only/unapplied; no production DB schema, ACL, migration ledger, post data or Storage changes were made by this continuation.
+- P2+ post-composition features remain gated.
+- Next engineering gate: isolated PostgreSQL execution of both News Feed privacy candidates, then review exact live signatures/ACL/order and obtain dedicated two-account credentials. Production deployment remains gated.
