@@ -75,7 +75,7 @@ object MarketplaceRepository {
         check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
             "The active account changed. Please retry."
         }
-        signed
+        return signed
     }
 
     suspend fun deleteListingImage(listingId: String, storagePath: String) {
