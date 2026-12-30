@@ -3,6 +3,7 @@
 DO $cursor_tests$
 DECLARE
   viewer_id uuid := '00000000-0000-0000-0000-000000000004';
+  viewer_two_id uuid := '00000000-0000-0000-0000-000000000010';
   friend_id uuid := '00000000-0000-0000-0000-000000000005';
   locked_id uuid := '00000000-0000-0000-0000-000000000006';
   follower_id uuid := '00000000-0000-0000-0000-000000000007';
@@ -21,6 +22,8 @@ DECLARE
   page_one_ids uuid[];
   page_two_ids uuid[];
   page_has_more boolean;
+  legacy_ids uuid[];
+  cursor_ids uuid[];
   cursor_row record;
   page_two_ranked_at timestamptz;
 BEGIN
@@ -31,7 +34,8 @@ BEGIN
     (locked_id,'active','Locked','Author','cursor_locked','https://local.invalid/cursor-locked.png'),
     (follower_id,'active','Followed','Author','cursor_followed','https://local.invalid/cursor-followed.png'),
     (blocked_id,'active','Blocked','Author','cursor_blocked','https://local.invalid/cursor-blocked.png'),
-    (snoozed_id,'active','Snoozed','Author','cursor_snoozed','https://local.invalid/cursor-snoozed.png');
+    (snoozed_id,'active','Snoozed','Author','cursor_snoozed','https://local.invalid/cursor-snoozed.png'),
+    (viewer_two_id,'active','Second','Viewer','cursor_viewer_two','https://local.invalid/cursor-viewer-two.png');
 
   INSERT INTO public.profile_privacy(user_id,profile_visibility,profile_locked,allow_name_discovery,allow_username_discovery)
   VALUES
@@ -40,7 +44,8 @@ BEGIN
     (locked_id,'public',true,true,true),
     (follower_id,'public',false,true,true),
     (blocked_id,'public',false,true,true),
-    (snoozed_id,'public',false,true,true);
+    (snoozed_id,'public',false,true,true),
+    (viewer_two_id,'public',false,true,true);
 
   INSERT INTO public.friendships(user_one_id,user_two_id) VALUES(viewer_id,friend_id);
   INSERT INTO public.user_follows(follower_id,following_id) VALUES(viewer_id,follower_id);
@@ -160,6 +165,39 @@ BEGIN
     RAISE EXCEPTION 'hidden, snoozed, locked, blocked, or inaccessible repost leaked';
   END IF;
   RAISE NOTICE 'PASS: hidden/snoozed/profile-lock/block/shared-source privacy';
+
+  -- Compare both RPCs over the same post matrix for two synthetic viewers.
+  -- Hide/snooze are cursor-only controls, so remove them after their negative
+  -- cases above to compare the shared audience/lock/block visibility boundary.
+  DELETE FROM public.feed_post_feedback
+   WHERE viewer_id='00000000-0000-0000-0000-000000000004';
+  DELETE FROM public.feed_member_snoozes
+   WHERE viewer_id='00000000-0000-0000-0000-000000000004';
+
+  PERFORM pg_catalog.set_config('request.jwt.claim.sub',viewer_id::text,false);
+  SELECT array_agg(q.post_id ORDER BY q.created_at DESC,q.post_id DESC)
+    INTO legacy_ids
+    FROM public.nexo_posts_get_feed(50,0) q;
+  SELECT array_agg(q.post_id ORDER BY q.created_at DESC,q.post_id DESC)
+    INTO cursor_ids
+    FROM public.nexo_posts_get_feed_cursor('latest',50,NULL,NULL,NULL,NULL,NULL,NULL) q;
+  IF legacy_ids IS DISTINCT FROM cursor_ids THEN
+    RAISE EXCEPTION 'legacy and cursor RPC visibility diverged for first synthetic viewer';
+  END IF;
+
+  PERFORM pg_catalog.set_config('request.jwt.claim.sub',viewer_two_id::text,false);
+  SELECT array_agg(q.post_id ORDER BY q.created_at DESC,q.post_id DESC)
+    INTO legacy_ids
+    FROM public.nexo_posts_get_feed(50,0) q;
+  SELECT array_agg(q.post_id ORDER BY q.created_at DESC,q.post_id DESC)
+    INTO cursor_ids
+    FROM public.nexo_posts_get_feed_cursor('latest',50,NULL,NULL,NULL,NULL,NULL,NULL) q;
+  IF legacy_ids IS DISTINCT FROM cursor_ids THEN
+    RAISE EXCEPTION 'legacy and cursor RPC visibility diverged for second synthetic viewer';
+  END IF;
+  RAISE NOTICE 'PASS: legacy/cursor visibility parity for the same two-viewer post matrix';
+
+  PERFORM pg_catalog.set_config('request.jwt.claim.sub',viewer_id::text,false);
 
   -- Partial and cross-scope cursors must be rejected with SQLSTATE 22023.
   BEGIN
