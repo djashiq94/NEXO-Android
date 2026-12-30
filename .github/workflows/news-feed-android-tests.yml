@@ -14,6 +14,10 @@ on:
       - "app/src/test/java/com/nexo/community/NexoFeedCursorTest.kt"
       - "app/src/test/java/com/nexo/community/NexoFeedReconnectPolicyTest.kt"
       - "ci/test_news_feed_cursor_contract.py"
+      - "ci/test_content_audience_privacy.py"
+      - "app/src/main/java/com/nexo/community/StoriesRepository.kt"
+      - "app/src/main/java/com/nexo/community/NexoReelCreator.kt"
+      - "app/src/main/java/com/nexo/community/PrivacySettingsScreen.kt"
       - "app/build.gradle.kts"
       - "settings.gradle.kts"
       - "gradle/**"
@@ -32,6 +36,10 @@ on:
       - "app/src/test/java/com/nexo/community/NexoFeedCursorTest.kt"
       - "app/src/test/java/com/nexo/community/NexoFeedReconnectPolicyTest.kt"
       - "ci/test_news_feed_cursor_contract.py"
+      - "ci/test_content_audience_privacy.py"
+      - "app/src/main/java/com/nexo/community/StoriesRepository.kt"
+      - "app/src/main/java/com/nexo/community/NexoReelCreator.kt"
+      - "app/src/main/java/com/nexo/community/PrivacySettingsScreen.kt"
       - "app/build.gradle.kts"
       - "settings.gradle.kts"
       - "gradle/**"
@@ -85,6 +93,9 @@ jobs:
           unzip -o NEXO-Android-Icon-Resources.zip -d .
           test -f app/src/main/res/mipmap-mdpi/ic_launcher.png
           test -f app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+
+      - name: Run Post, Story and Reel audience source contracts
+        run: python3 ci/test_content_audience_privacy.py
 
       - name: Run News Feed cursor and reconnect source contracts
         run: python3 ci/test_news_feed_cursor_contract.py
