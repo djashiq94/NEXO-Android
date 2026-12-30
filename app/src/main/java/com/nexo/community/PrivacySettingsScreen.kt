@@ -381,6 +381,61 @@ fun PrivacySettingsScreen(
                 }
             )
 
+            NexoHeadingText(
+                text = "Profile interactions",
+                style = MaterialTheme.typography.titleMedium
+            )
+
+            NexoPrivacyChoice(
+                title = "Who can post on your profile?",
+                description = "Choose who can add a post to your profile timeline.",
+                selectedValue = current.whoCanPostOnProfile,
+                options = listOf(
+                    "everyone" to "Everyone",
+                    "friends" to "Friends",
+                    "nobody" to "Nobody"
+                ),
+                onSelect = {
+                    privacy = current.copy(whoCanPostOnProfile = it)
+                    successMessage = null
+                }
+            )
+
+            SwitchSetting(
+                title = "Review profile posts before they appear",
+                description = "New posts other people add to your profile stay pending until you approve them.",
+                checked = current.reviewProfilePostsBeforeAppearing,
+                onCheckedChange = {
+                    privacy = current.copy(reviewProfilePostsBeforeAppearing = it)
+                    successMessage = null
+                }
+            )
+
+            NexoPrivacyChoice(
+                title = "Who can tag you?",
+                description = "Choose who can add your account as a tag on their posts.",
+                selectedValue = current.whoCanTagMe,
+                options = listOf(
+                    "everyone" to "Everyone",
+                    "friends" to "Friends",
+                    "nobody" to "Nobody"
+                ),
+                onSelect = {
+                    privacy = current.copy(whoCanTagMe = it)
+                    successMessage = null
+                }
+            )
+
+            SwitchSetting(
+                title = "Review tags before they appear",
+                description = "Tags stay hidden until you approve them. A tag never gives someone access to a post they cannot otherwise view.",
+                checked = current.reviewTagsBeforeAppearing,
+                onCheckedChange = {
+                    privacy = current.copy(reviewTagsBeforeAppearing = it)
+                    successMessage = null
+                }
+            )
+
             SwitchSetting(
                 title = "Lock your profile",
                 description = "Only friends can view your full profile, timeline posts, stories, photos, videos, albums and friend list. Basic discovery details and friend requests still follow your other settings.",
@@ -896,6 +951,10 @@ fun PrivacySettingsScreen(
                                     profileLocked = settings.profileLocked,
                                     defaultPostVisibility = settings.defaultPostVisibility,
                                     defaultStoryVisibility = settings.defaultStoryVisibility,
+                                    whoCanPostOnProfile = settings.whoCanPostOnProfile,
+                                    whoCanTagMe = settings.whoCanTagMe,
+                                    reviewProfilePostsBeforeAppearing = settings.reviewProfilePostsBeforeAppearing,
+                                    reviewTagsBeforeAppearing = settings.reviewTagsBeforeAppearing,
                                     workplaceVisibility = settings.workplaceVisibility ?: "only_me",
                                     educationVisibility = settings.educationVisibility ?: "only_me"
                                 )
