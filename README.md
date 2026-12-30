@@ -15,7 +15,7 @@
 ## Active execution checkpoint — 30 December 2026
 
 **Current phase:** Phase A — CI stability and universal APK publication.  
-**Branch:** `main`. **Current HEAD:** `c9deed772fff271544e72e9137bae83bd2d7435c`.
+**Branch:** `main`. **Latest code/workflow commit:** `c9deed772fff271544e72e9137bae83bd2d7435c`. The subsequent checkpoint edits are documentation-only and excluded from Android CI path filters.
 
 ### Work completed
 - **Stopped active Android build cancellation:** `.github/workflows/android-debug.yml` now uses `cancel-in-progress: false` (commit `0b4133cfeeb09f773e166320c34a02ececf5ffc6`). GitHub keeps one pending run per concurrency group, so avoid unnecessary rapid commits.
