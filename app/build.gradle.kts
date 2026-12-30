@@ -72,6 +72,20 @@ android {
         }
     }
 
+    signingConfigs {
+        getByName("debug") {
+            // CI restores the key that signed the currently installed NEXO app.
+            // Prefer it whenever present; otherwise retain AGP's normal local debug-key behavior.
+            val sharedNexoDebugKeystore = file("${System.getProperty("user.home")}/.android/debug.keystore")
+            if (sharedNexoDebugKeystore.isFile) {
+                storeFile = sharedNexoDebugKeystore
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
+    }
+
     buildTypes {
         getByName("debug") {
             // The debug build is the production update artifact during this phase.
