@@ -786,3 +786,10 @@ A repository implementation, deployment record, or source inspection alone does 
 - Workflow run [#6 / 52671185264](https://github.com/djashiq94/NEXO-Android/actions/runs/52671185264), commit `5df6684a3badac6c4f1f8f818748d23107c2eead`: **PASS**. In addition to the legacy/interactions assertions, cursor runtime assertions passed for Latest timestamp/ID pagination, exact page membership, terminal `page_has_more`, recommended favorite-priority ordering, keyset continuation, ranking-snapshot propagation, Friends/Following/Favorites scope filters, hidden/snoozed/profile-lock/block/shared-source privacy, invalid cursor/scope/page-size rejection, and inactive-viewer denial.
 - Cursor test identities are separate from the legacy-feed test identities within the same disposable database. Exact cross-RPC parity over the same identity/post matrix remains open.
 - No live Supabase credentials, production data, schema, ACL, ledger or Storage objects were used or changed.
+
+
+### Shared legacy/cursor visibility parity closed in synthetic PostgreSQL — 30 December 2026
+- Extended `ci/postgres/news_feed_cursor_assertions.sql` to compare ordered post-ID arrays returned by `nexo_posts_get_feed(50,0)` and `nexo_posts_get_feed_cursor('latest',50,...)` for the same synthetic post matrix under two distinct viewer identities.
+- The parity comparison removes cursor-only hide/snooze preference rows only after their negative filtering behavior has already been asserted, so the comparison isolates the shared audience/profile-lock/block/shared-source boundary.
+- Workflow run [#11 / 52671667004](https://github.com/djashiq94/NEXO-Android/actions/runs/52671667004), commit `b81e2485e1892cef6d3107666f47276931dfa71d`: **PASS**. Log explicitly records `PASS: legacy/cursor visibility parity for the same two-viewer post matrix`.
+- Updated `docs/LEGACY_FEED_RPC_ACCEPTANCE.md`; the synthetic legacy/cursor parity gate is now closed. Remaining blockers are live non-production Deno two-account/Auth validation, exact live owner/ACL/order compatibility review, and unresolved Dec 3–5 migration provenance. Production migrations remain unapplied.
