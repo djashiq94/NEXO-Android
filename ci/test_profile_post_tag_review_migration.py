@@ -6,6 +6,9 @@ BASE = ROOT / "supabase/migrations/20261230110000_nexo_profile_post_tag_review_c
 FIX = ROOT / "supabase/migrations/20261230120000_nexo_profile_tag_viewer_lock_context.sql"
 SECURITY = ROOT / "supabase/tests/profile_post_tag_review_security.sql"
 INVARIANTS = ROOT / "supabase/tests/security_invariants.sql"
+MODELS = ROOT / "app/src/main/java/com/nexo/community/ProfileModels.kt"
+PRIVACY_UI = ROOT / "app/src/main/java/com/nexo/community/PrivacySettingsScreen.kt"
+REVIEW_REPOSITORY = ROOT / "app/src/main/java/com/nexo/community/ProfileReviewRepository.kt"
 
 
 class ProfilePostTagReviewMigrationTests(unittest.TestCase):
@@ -15,6 +18,9 @@ class ProfilePostTagReviewMigrationTests(unittest.TestCase):
         cls.fix = FIX.read_text(encoding="utf-8").lower()
         cls.security = SECURITY.read_text(encoding="utf-8").lower()
         cls.invariants = INVARIANTS.read_text(encoding="utf-8").lower()
+        cls.models = MODELS.read_text(encoding="utf-8").lower()
+        cls.privacy_ui = PRIVACY_UI.read_text(encoding="utf-8").lower()
+        cls.review_repository = REVIEW_REPOSITORY.read_text(encoding="utf-8").lower()
 
     def test_profile_privacy_and_post_review_contract_extends_existing_tables(self):
         for column in (
@@ -84,6 +90,28 @@ class ProfilePostTagReviewMigrationTests(unittest.TestCase):
             "public.nexo_profile_lock_blocks_view(",
             self.invariants,
         )
+
+    def test_android_settings_expose_backend_review_preferences_and_inbox(self):
+        for field in (
+            "whocanpostonprofile",
+            "whocantagme",
+            "reviewprofilepostsbeforeappearing",
+            "reviewtagsbeforeappearing",
+        ):
+            with self.subTest(field=field):
+                self.assertIn(field, self.models)
+                self.assertIn(field, self.privacy_ui)
+        for rpc in (
+            "nexo_posts_get_profile_post_reviews",
+            "nexo_posts_get_my_pending_tags",
+            "nexo_posts_review_profile_post",
+            "nexo_posts_review_tag",
+        ):
+            with self.subTest(rpc=rpc):
+                self.assertIn(rpc, self.review_repository)
+        self.assertIn("tag never gives someone access", self.privacy_ui)
+        self.assertIn("profile post from", self.privacy_ui)
+        self.assertIn("tagged you", self.privacy_ui)
 
     def test_sql_regression_covers_review_denials_and_no_tag_access_bypass(self):
         for assertion in (
