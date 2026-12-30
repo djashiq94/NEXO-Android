@@ -1332,7 +1332,7 @@ private fun NexoApp(
                                     modifier = Modifier.padding(horizontal = 12.dp)
                                 )
                             }
-                            if (NexoDrawerSecondaryDestinations.contains(NexoTab.Messages)) {
+                            if (NexoDrawerDestinations.contains(NexoTab.Messages)) {
                                 NavigationDrawerItem(
                                     label = { Text("Messages") },
                                     selected = selected == NexoTab.Messages,
