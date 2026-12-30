@@ -1397,8 +1397,10 @@ object PostsRepository {
 
     suspend fun loadPostAttachments(postId: String): Result<List<NexoPostAttachment>> {
         return postsResult {
-            requireUserId()
-            val attachments = NexoSupabase.client.postgrest.rpc(
+            val client = NexoSupabase.client
+            val accountSlotId = NexoSupabase.activeAccountSlotId()
+            val userId = client.auth.currentUserOrNull()?.id ?: error("Please sign in again.")
+            val attachments = client.postgrest.rpc(
                 function = "nexo_posts_get_attachments",
                 parameters = buildJsonObject { put("p_post_id", postId) }
             ).decodeList<NexoPostAttachment>()
@@ -1406,17 +1408,20 @@ object PostsRepository {
                 require(attachment.storageBucket == "nexo-post-media") {
                     "Invalid post media storage location."
                 }
-                val signedUrl = NexoSupabase.client.storage
+                val signedUrl = client.storage
                     .from(attachment.storageBucket)
                     .createSignedUrl(attachment.storagePath, expiresIn = 60.minutes)
                 attachment.copy(signedUrl = signedUrl)
+            }
+            check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                "The active account changed. Please retry."
             }
             if (originals.isEmpty()) return@postsResult originals
 
             // This RPC is introduced by a forward-only migration. Until it is deployed,
             // or if thumbnail metadata is temporarily unavailable, original media remains usable.
             val thumbnailRows = try {
-                NexoSupabase.client.postgrest.rpc(
+                client.postgrest.rpc(
                     function = "nexo_posts_get_attachment_thumbnails",
                     parameters = buildJsonObject { put("p_post_id", postId) }
                 ).decodeList<NexoPostAttachmentThumbnailRow>()
@@ -1438,7 +1443,7 @@ object PostsRepository {
                         try {
                             put(
                                 thumbnail.attachmentId,
-                                NexoSupabase.client.storage.from(thumbnail.storageBucket)
+                                client.storage.from(thumbnail.storageBucket)
                                     .createSignedUrl(thumbnail.storagePath, expiresIn = 15.minutes)
                             )
                         } catch (cancelled: CancellationException) {
@@ -1448,6 +1453,9 @@ object PostsRepository {
                         }
                     }
                 }
+            }
+            check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                "The active account changed. Please retry."
             }
             applyNexoPostAttachmentThumbnails(originals, thumbnailRows, signedThumbnailUrls)
         }
