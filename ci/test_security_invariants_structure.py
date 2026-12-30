@@ -119,7 +119,7 @@ class SecurityInvariantSqlStructureTests(unittest.TestCase):
             "public.nexo_can_view_member_profile_media(text)",
             "public.nexo_get_member_friends(uuid,integer,integer)",
             "public.nexo_get_member_profile(uuid)",
-            "public.nexo_posts_can_view_post(uuid)",
+            "private.nexo_posts_can_view_post_for_viewer(uuid,uuid)",
             "public.nexo_posts_get_member_profile(uuid,integer,integer)",
             "public.nexo_posts_get_member_reels(uuid,integer,integer)",
             "public.nexo_profile_albums_can_view_album(uuid)",
