@@ -352,7 +352,9 @@ object ProfileRepository {
     suspend fun uploadProfilePhoto(
         jpegBytes: ByteArray
     ): String {
-        val userId = requireUserId()
+        val client = NexoSupabase.client
+        val accountSlotId = NexoSupabase.activeAccountSlotId()
+        val userId = client.auth.currentUserOrNull()?.id ?: error("Please sign in again.")
 
         require(jpegBytes.isNotEmpty()) {
             "The selected profile photo is empty."
@@ -360,7 +362,11 @@ object ProfileRepository {
 
         val path = "$userId/profile/profile.jpg"
 
-        NexoSupabase.client.storage
+        check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+            "The active account changed. Please retry."
+        }
+
+        client.storage
             .from(PHOTO_BUCKET)
             .upload(
                 path = path,
@@ -369,7 +375,11 @@ object ProfileRepository {
                 upsert = true
             }
 
-        NexoSupabase.client
+        check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+            "The active account changed. Please retry."
+        }
+
+        client
             .from("profiles")
             .update(
                 ProfilePhotoPathUpdate(
@@ -381,6 +391,9 @@ object ProfileRepository {
                 }
             }
 
+        check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+            "The active account changed. Please retry."
+        }
         val savedProfile = loadCurrentProfile()
         check(savedProfile.profilePhotoUrl == path) {
             "The profile photo uploaded, but its profile link was not saved. Please retry."
@@ -396,7 +409,9 @@ object ProfileRepository {
     suspend fun uploadCoverPhoto(
         jpegBytes: ByteArray
     ): String {
-        val userId = requireUserId()
+        val client = NexoSupabase.client
+        val accountSlotId = NexoSupabase.activeAccountSlotId()
+        val userId = client.auth.currentUserOrNull()?.id ?: error("Please sign in again.")
 
         require(jpegBytes.isNotEmpty()) {
             "The selected cover photo is empty."
@@ -404,7 +419,11 @@ object ProfileRepository {
 
         val path = "$userId/cover/cover.jpg"
 
-        NexoSupabase.client.storage
+        check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+            "The active account changed. Please retry."
+        }
+
+        client.storage
             .from(PHOTO_BUCKET)
             .upload(
                 path = path,
@@ -413,7 +432,11 @@ object ProfileRepository {
                 upsert = true
             }
 
-        NexoSupabase.client
+        check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+            "The active account changed. Please retry."
+        }
+
+        client
             .from("profiles")
             .update(
                 CoverPhotoPathUpdate(
@@ -425,6 +448,9 @@ object ProfileRepository {
                 }
             }
 
+        check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+            "The active account changed. Please retry."
+        }
         val savedProfile = loadCurrentProfile()
         check(savedProfile.coverPhotoUrl == path) {
             "The cover photo uploaded, but its profile link was not saved. Please retry."
