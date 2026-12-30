@@ -12,6 +12,35 @@
 - Preserve frozen architecture boundaries, forward-only database migrations, RLS/privacy constraints, and explicit distinction between source-reviewed, isolated-tested, live-integrated and physical-device-verified behavior.
 - Never commit secrets, service-role keys, signing material, or user credentials.
 
+## Active execution checkpoint — 30 December 2026
+
+**Current phase:** Phase A — CI stability and universal APK publication.  
+**Branch:** `main`. **Last verified repository commit at checkpoint:** `26742125ac235d7925b520269013be8d5782359e`.
+
+### Work completed in this session
+- **CI cancellation root cause fixed:** `.github/workflows/android-debug.yml` now uses `cancel-in-progress: false` (commit `0b4133cfeeb09f773e166320c34a02ececf5ffc6`). Rapid commits no longer intentionally cancel an already-running canonical Android validation job. GitHub still keeps only one pending run per concurrency group, so avoid unnecessary rapid commits.
+- **Kotlin compile root cause fixed in source:** `PrivacySettingsScreen.kt` had passed fields such as default post/story audience, tag review and workplace/education visibility to `NexoProfilePrivacyUpdate`, although the DTO intentionally contains only columns deployed in the destination `profile_privacy` schema. The extra unsupported named arguments were removed (commit `32eb4b8322306e47ca2aed1cc5074284b550b922`). The UI continues to show these controls but clearly reports that the unsupported settings are not yet available on the destination database; do not claim they are persisted.
+- **Stale source-contract test corrected:** `ci/test_content_audience_privacy.py` now asserts that the UI/model retain these pending settings while the network update payload contains only deployed columns (commit `636211c3a0e93856277ebeccea14f63c27ec9e0f`).
+- **Duplicate Android workflow removed:** `.github/workflows/news-feed-android-tests.yml` duplicated the audience, Settings/Privacy, profile tag-review and News Feed source tests plus Android JVM unit tests already present in `android-debug.yml`. Its removal is commit `26742125ac235d7925b520269013be8d5782359e`. Keep `.github/workflows/news-feed-postgres.yml`: it runs distinct disposable PostgreSQL privacy acceptance and is not redundant.
+- **Release trigger currently requires explicit dispatch:** commit `1525e851a6aeb6f60d270a7c749cd57d3d41a026` restricts Supabase APK publication to `workflow_dispatch` with `publish_release=true`. This avoids publishing every push. The build remains a single universal APK using `assembleUniversalDebug`; do not publish unless the workflow is deliberately dispatched for a release.
+
+### CI evidence and failures
+- Run **#3093** on commit `390028809d1dae0b053b110c1f1f918312cdbc28` failed at Kotlin compilation with `NAMED_PARAMETER_NOT_FOUND` for the unsupported privacy DTO arguments. This is a confirmed source compile defect, not an infrastructure failure.
+- Run **#3097** on commit `32eb4b8322306e47ca2aed1cc5074284b550b922` failed because `ci/test_content_audience_privacy.py` still expected unsupported settings to be serialized. The test has since been corrected.
+- Run **#3098** was started on commit `1525e851a6aeb6f60d270a7c749cd57d3d41a026` before the test correction and is not valid evidence for the corrected contract.
+- Runs **#3094–#3096** and **#3099** were cancelled while rapid commits were queued; these are not test failures and must not be counted as passes.
+- The corrected full-main build triggered after commit `26742125ac235d7925b520269013be8d5782359e` is **pending at checkpoint** (expected run #3100). Verify its actual run ID/status rather than assuming the run number.
+
+### Next actions — resume in this order
+1. Inspect the run triggered by commit `26742125ac235d7925b520269013be8d5782359e`. Diagnose each failing step from its logs; do not rerun blindly.
+2. Require source contracts, JVM tests, instrumentation compilation, XML validation and universal APK assembly to pass. Verify that the active run is not cancelled and that the build produces exactly one universal APK.
+3. Deliberately dispatch the canonical workflow with `publish_release=true` only after the build is green. Verify the uploaded Supabase object, manifest URL, byte size, SHA-256 and package/version metadata.
+4. Verify publisher retention leaves the four newest release versions and does not delete unrelated Storage data.
+5. Smoke-test manifest retrieval and updater parsing. Physical-device installation/update remains a separate acceptance gate.
+6. Once Phase A is green, continue with Phase B: authoritative pre-history schema provenance, full disposable migration replay, full security-invariant suite and dedicated two-account Post/Story/Reels PostgREST + Storage acceptance.
+
+**Resume rule:** on the user's next “Continue”, begin with action 1 above. Keep the last completed action, exact commit/run IDs, evidence tier and next action updated here before ending each work session.
+
 ## NEXO product strategy — Facebook + Messenger benchmark and execution roadmap
 **Baseline reviewed:** complete 8,925-line master document, including continuity checkpoints, Messenger audit, News Feed audit, full app/database reconciliation, E2EE architecture, security reviews and acceptance records. **Strategy date:** 30 December 2026. This section supersedes older feature-priority suggestions wherever they conflict. Historical audit notes remain evidence, not the active roadmap.
 
