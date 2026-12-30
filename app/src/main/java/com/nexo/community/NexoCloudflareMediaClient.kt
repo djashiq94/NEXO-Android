@@ -1,5 +1,7 @@
 package com.nexo.community
 
+import io.github.jan.supabase.SupabaseClient
+
 import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -23,8 +25,8 @@ object NexoCloudflareMediaClient {
 
     private fun encode(value: String): String = URLEncoder.encode(value, StandardCharsets.UTF_8.name())
 
-    private suspend fun accessToken(): String =
-        NexoSupabase.client.auth.currentAccessTokenOrNull()
+    private suspend fun accessToken(client: SupabaseClient = NexoSupabase.client): String =
+        client.auth.currentAccessTokenOrNull()
             ?: throw IllegalStateException("Please sign in again.")
 
     private fun responseObject(connection: HttpURLConnection): kotlinx.serialization.json.JsonObject {
@@ -39,8 +41,14 @@ object NexoCloudflareMediaClient {
         return body ?: throw IllegalStateException("Cloudflare media service returned an invalid response.")
     }
 
-    suspend fun upload(conversationId: String, fileName: String, mimeType: String, file: File): NexoCloudflareMediaUpload {
-        val token = accessToken()
+    suspend fun upload(
+        conversationId: String,
+        fileName: String,
+        mimeType: String,
+        file: File,
+        client: SupabaseClient = NexoSupabase.client
+    ): NexoCloudflareMediaUpload {
+        val token = accessToken(client)
         return withContext(Dispatchers.IO) {
             val url = URL("$baseUrl/v1/upload?conversation_id=${encode(conversationId)}&file_name=${encode(fileName)}")
             val connection = (url.openConnection() as HttpURLConnection).apply {
@@ -67,8 +75,12 @@ object NexoCloudflareMediaClient {
         }
     }
 
-    suspend fun signedUrl(conversationId: String, storagePath: String): String {
-        val token = accessToken()
+    suspend fun signedUrl(
+        conversationId: String,
+        storagePath: String,
+        client: SupabaseClient = NexoSupabase.client
+    ): String {
+        val token = accessToken(client)
         return withContext(Dispatchers.IO) {
             val url = URL("$baseUrl/v1/sign?conversation_id=${encode(conversationId)}&storage_path=${encode(storagePath)}")
             val connection = (url.openConnection() as HttpURLConnection).apply {
@@ -134,8 +146,12 @@ object NexoCloudflareMediaClient {
         }
     }
 
-    suspend fun delete(conversationId: String, storagePath: String) {
-        val token = accessToken()
+    suspend fun delete(
+        conversationId: String,
+        storagePath: String,
+        client: SupabaseClient = NexoSupabase.client
+    ) {
+        val token = accessToken(client)
         withContext(Dispatchers.IO) {
             val url = URL("$baseUrl/v1/delete?conversation_id=${encode(conversationId)}&storage_path=${encode(storagePath)}")
             val connection = (url.openConnection() as HttpURLConnection).apply {
