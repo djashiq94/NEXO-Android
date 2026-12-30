@@ -164,6 +164,9 @@ object NexoSupabase {
             preferences.edit().putString(ACTIVE_SLOT_KEY, slotId).apply()
             activeClient = newClient
         }
+        // Private media decoded under the previous account must not remain in a
+        // process-wide bitmap cache after the new account becomes authoritative.
+        clearNexoVideoThumbnailCache()
         if (oldClient != null) {
             withContext(NonCancellable) {
                 try {
