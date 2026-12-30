@@ -334,7 +334,7 @@ jobs:
           exit "$BUILD_STATUS"
 
       - name: Publish universal APK to Supabase Storage
-        if: ${{ steps.build.outcome == 'success' && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.publish_release)) }}
+        if: ${{ steps.build.outcome == 'success' && github.event_name == 'workflow_dispatch' && inputs.publish_release }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
           UPDATE_SERVICE: https://jkulhszqwgfuyqnqhnes.supabase.co/functions/v1/nexo-app-update-publisher
