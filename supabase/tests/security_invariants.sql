@@ -1194,6 +1194,28 @@ begin
         raise exception 'Internal arbitrary-viewer post evaluator must be private, locked and non-client-callable';
     end if;
 
+    select p.oid, p.prosecdef, p.proconfig
+      into v_oid, v_security_definer, v_config
+      from pg_proc p
+     where p.oid = 'private.nexo_profile_lock_blocks_view_for_viewer(uuid,uuid)'::regprocedure;
+    if v_oid is null or not v_security_definer
+       or not coalesce(v_config @> ARRAY['search_path=""']::text[], false)
+       or has_function_privilege('authenticated',v_oid,'EXECUTE')
+       or has_function_privilege('anon',v_oid,'EXECUTE') then
+        raise exception 'Private arbitrary-viewer profile-lock helper must be locked and non-client-callable';
+    end if;
+
+    select pg_get_functiondef(
+        'private.nexo_posts_can_view_post_for_viewer(uuid,uuid)'::regprocedure
+    ) into v_definition;
+    if position(
+        'private.nexo_profile_lock_blocks_view_for_viewer(' in lower(v_definition)
+    ) = 0 or position(
+        'public.nexo_profile_lock_blocks_view(' in lower(v_definition)
+    ) > 0 then
+        raise exception 'Internal Post evaluator must use the arbitrary-viewer profile-lock helper';
+    end if;
+
     foreach v_signature in array array[
         'public.nexo_profile_can_post_on_profile(uuid)',
         'public.nexo_posts_create_on_profile(uuid,text)',
