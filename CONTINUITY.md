@@ -1029,3 +1029,14 @@ A repository implementation, deployment record, or source inspection alone does 
 - Continue using narrowly scoped, clearly labelled disposable PostgreSQL fixtures for focused contracts (the profile/tag-review fixture is one such fixture); those results must not be represented as full-schema integration verification.
 - The next unblocked work is to preserve focused Post/Story/Reels and profile/tag-review tests, keep the full security suite **NOT VERIFIED**, and proceed with non-destructive P2 contract work only where the exact existing schema and authorization dependencies have been inspected. Any full-suite replay requires an authoritative schema-only artifact and approval for its provenance first.
 
+
+## 30 December 2026 — Single universal APK release pipeline
+
+- User decision: stop producing four separate ABI APKs. Build and publish exactly one universal APK containing supported Android native architectures.
+- `.github/workflows/android-debug.yml` now builds `assembleUniversalDebug` only and publishes `app/build/outputs/apk/universal/debug/app-universal-debug.apk` automatically from pushes to `main` (manual dispatch remains supported).
+- `supabase/functions/nexo-app-update-publisher/index.ts` now accepts one universal APK checksum/size, issues one signed Storage upload URL, publishes a legacy-compatible manifest with top-level `apk_url` and no `apk_variants`, and verifies manifest read-back before cleanup.
+- Storage retention now keeps all recognized APK objects associated with the four newest distinct release version codes; this safely accommodates older ABI-specific artifacts while future releases contribute one universal APK each.
+- The updater already accepts a single top-level universal APK URL and validates the `universal` filename suffix, so no updater client code change is required for this manifest shape.
+- Publisher contract tests were rewritten for single-APK upload, main-push publication and four-release retention.
+- Deployed publisher Edge Function to destination project `jkulhszqwgfuyqnqhnes`, ACTIVE version 14, `verify_jwt=false` (GitHub Actions token validation remains enforced in the function).
+- CI verification for the final main commit is pending; no successful APK upload is claimed until that run completes and Storage publication is verified.
