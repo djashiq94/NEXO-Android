@@ -15,7 +15,7 @@
 ## Active execution checkpoint — 30 December 2026
 
 **Current phase:** Phase A — CI stability and universal APK publication.  
-**Branch:** `main`. **Latest APK verifier commit:** `9f99033b851570d2002b946754e73f80615a1812`. **Latest signer regression-test commit:** `1c2fff6c24614b79effb7bd87ebf08d885657f3a`. **Shared-key Gradle configuration:** `4792e6ee554af7082a9978a9449e58182aec157d`. Subsequent checkpoint edits are documentation-only and excluded from Android CI path filters.
+**Branch:** `main`. **Latest APK signer parser/test commit:** `732886882e35ff9ce926eff04a03c41026c79563`. **Parser implementation commit:** `61689732bd1a1aea23dd518189f9c4242fbf4032`. **Shared-key Gradle configuration:** `4792e6ee554af7082a9978a9449e58182aec157d`. Subsequent checkpoint edits are documentation-only and excluded from Android CI path filters.
 
 ### Work completed
 - **Stopped active Android build cancellation:** `.github/workflows/android-debug.yml` now uses `cancel-in-progress: false` (commit `0b4133cfeeb09f773e166320c34a02ececf5ffc6`). GitHub keeps one pending run per concurrency group, so avoid unnecessary rapid commits.
@@ -26,7 +26,7 @@
 - **Matched publisher tests to the release gate:** changed the stale auto-push expectation to explicit dispatch and added a successful-build gate assertion (commits `3aaa5532ed658aa9a1a91ac1db12bcbabd80ec4f` and `38adf13bb4703b56df27151ded2803468a768a6c`).
 - **Reduced CI overhead:** added source/config path filters so documentation-only changes do not start Android CI (commit `b3519695cf1dcdc6d6d82c6a3c695f62976f3df0`). Detailed Gradle dependency diagnostics are now opt-in via `workflow_dispatch` input `diagnose_dependencies` (commit `c9deed772fff271544e72e9137bae83bd2d7435c`). Gradle's setup action already restores the Gradle cache.
 - **Added an independent universal APK acceptance gate:** workflow commit `11e3b07acd8a7c74827e566da84ee1d62355c97f` fails the job if Gradle APK assembly fails, then checks size, shared signing certificate, package/version metadata, all four ABIs and SHA-256 before publication.
-- **Corrected and instrumented shared signing:** `app/build.gradle.kts` explicitly uses `$HOME/.android/debug.keystore` for the debug variant when present (commit `4792e6ee554af7082a9978a9449e58182aec157d`). The Gradle `:app:signingReport` fingerprint check passes. Run #3112 then proved the remaining failure was not a demonstrated key mismatch: `apksigner` returned success, but its certificate fingerprint was absent from the captured report (`APK signer SHA-256 fingerprint: missing`). The verifier had redirected stdout only. Commit `9f99033b851570d2002b946754e73f80615a1812` now captures stdout and stderr, strips all non-hex characters before comparison, and prints the first 40 report lines if extraction is still empty. Regression assertions were added in `1c2fff6c24614b79effb7bd87ebf08d885657f3a`.
+- **Corrected and instrumented shared signing:** `app/build.gradle.kts` explicitly uses `$HOME/.android/debug.keystore` for the debug variant when present (commit `4792e6ee554af7082a9978a9449e58182aec157d`). The Gradle `:app:signingReport` fingerprint check passes. Run #3113 exposed the actual `apksigner` output label: `V2 Signer: certificate SHA-256 digest:`. The previous parser expected the incompatible `Signer #1 ...` label, so it reported a missing fingerprint even though the actual APK certificate exactly matched the shared key (`D99AA01F…7F54B5B3`). Added `ci/verify_apk_signing.py` to parse and validate all certificate SHA-256 entries, plus focused positive/negative/colonized/CRLF tests in `ci/test_verify_apk_signing.py`. The workflow captures both output streams and runs the tested parser. Implementation commit `61689732bd1a1aea23dd518189f9c4242fbf4032`; CRLF test correction `732886882e35ff9ce926eff04a03c41026c79563`.
 
 ### Verified CI evidence
 - **Run #3093** (`390028809d1dae0b053b110c1f1f918312cdbc28`) failed at Kotlin compilation with `NAMED_PARAMETER_NOT_FOUND`; source correction is committed.
@@ -37,7 +37,9 @@
 - **Run #3107** (`874b5d4d53fb3c4e3b49580cc9f6f1c2ec8e89c3`, run ID `52690768180`) **FAILED at the new certificate acceptance gate** after `assembleUniversalDebug` succeeded. The APK size/package/version/ABI/SHA-256 checks were not reached, so none of those properties is yet verified. The shared key restore step itself passed; the failure was a real APK-vs-keystore fingerprint mismatch. Publication was skipped as intended.
 - **Run #3108** (`4792e6ee554af7082a9978a9449e58182aec157d`, run ID `52691910106`) **FAILED only at the universal APK certificate gate** after `assembleUniversalDebug` succeeded. The restored shared keystore step passed, but the APK signer fingerprint still did not match. Its workflow revision predates the Gradle signing-report diagnostic, so it did not establish whether Gradle resolved the configured shared key. All preceding source, Edge Function, live Supabase security, two-account integration, JVM, instrumentation-compilation, XML and version-code checks passed. Publication was skipped.
 - **Run #3112** (run ID `52692017330`, head `b3c0285c27defb2d1e1fcde098a75263b3a67714`) **FAILED only at the APK signer fingerprint extraction**. The shared-key restore and Gradle signing-report fingerprint comparison passed; all source/security/live-integration/JVM/instrumentation/XML/version checks and universal APK assembly passed (4m37s). The expected public certificate fingerprint was present, but `ACTUAL_CERT` was empty because the workflow captured only stdout from `apksigner`; the report was not available to the parser. Publication was skipped. This is now identified as a verifier output-capture defect, not evidence of an incorrect keystore.
-- **Run #3113** (run ID `52693825221`, head `9f99033b851570d2002b946754e73f80615a1812`) is running the stdout/stderr capture and normalized fingerprint correction. **Run #3114** (run ID `52693831778`, head `1c2fff6c24614b79effb7bd87ebf08d885657f3a`) is pending and adds explicit contract assertions for both-stream capture and hex normalization. Do not infer success until both runs complete. Runs #3109–#3111 were cancelled/replaced before execution; no test result is inferred from them.
+- **Run #3113** (run ID `52693825221`, head `9f99033b851570d2002b946754e73f80615a1812`) failed because its improved diagnostics showed the expected key fingerprint but the parser still searched for the wrong label. The captured report proved the APK signer digest is exactly the shared-key fingerprint; the signing key and APK are consistent.
+- **Run #3114** (run ID `52693831778`, head `1c2fff6c24614b79effb7bd87ebf08d885657f3a`) is still running an older revision with the incorrect label parser; treat it as superseded evidence only. The current `main` parser uses the actual `V2 Signer: certificate SHA-256 digest:` label, captures both streams and validates all signer digests through a tested Python helper.
+- **Run #3117** (run ID `52694847174`, head `732886882e35ff9ce926eff04a03c41026c79563`) is pending behind #3114 and includes the corrected parser plus tests for actual V2 output, colon/case/CRLF normalization, missing digest, mismatched certificate and multiple signers. Runs #3115–#3116 were cancelled/replaced before execution; no test result is inferred from them.
 - Run #3106 was cancelled before job steps after its test assertion was corrected; it is not a code failure.
 - Earlier runs #3094–#3096, #3099, #3101, #3102 and #3104 were cancelled while a newer pending run replaced them; cancelled runs are not test passes or code failures.
 - **No new APK has yet passed the complete artifact gate or been published.** Do not claim otherwise.
@@ -55,9 +57,8 @@
 - Supabase publication is deliberately gated behind `workflow_dispatch` with `publish_release=true`. The connected GitHub actions expose read/rerun operations but no workflow-dispatch action, so no release dispatch was initiated from this session.
 
 ### Next actions — resume in this order
-1. Check #3113 to terminal; require Gradle signing-report check and the corrected APK signer parser to pass. If extraction remains empty, inspect the printed first 40 lines of `apksigner-report.txt` and adapt to the actual tool output rather than changing signing material.
-2. Check #3114 for the new signer-output contract assertions and the complete universal APK artifact gate.
-3. Confirm one universal APK, package/version metadata, all four native ABIs, shared signing certificate, size and SHA-256.
+1. Let superseded #3114 reach terminal, then inspect latest #3117. Require the new parser unit tests and the full universal APK artifact gate to pass.
+2. Confirm one universal APK, package/version metadata, all four native ABIs, shared signing certificate, size and SHA-256.
 4. After the build is green, perform an intentional release dispatch with `publish_release=true`; verify the Supabase object, manifest, remote byte size and SHA-256. Do not remove the currently published release before the new manifest/object are verified.
 5. Verify retention keeps the four newest distinct release versions, and smoke-test the manifest and updater parser. Physical-device install/update remains a separate gate.
 6. Once Phase A is complete, move to Phase B: authoritative pre-history schema provenance, full disposable migration replay, full security-invariant suite and dedicated two-account Post/Story/Reels PostgREST + Storage acceptance.
@@ -9126,6 +9127,19 @@ The 14 JVM test methods cover time formatting, viewport visibility, thumbnail-si
 5. Resume the P0 migration-provenance and disposable full-replay/security-invariant gates in the First Execution Queue. Do not deploy uncertain migrations to production.
 
 **Evidence labels:** source fixes committed; CI regression verification pending; Supabase publication not performed; physical-device update acceptance not performed.
+
+### 30 December 2026 — Continuation update (12:27 UTC)
+
+- Run #3113 completed: the APK build succeeded (3m build task), Gradle signing-report check passed, and the artifact gate failed only because the parser expected the wrong label. The captured `apksigner` report uses `V2 Signer: certificate SHA-256 digest: ...`; its digest exactly equals the restored shared-key fingerprint `D99AA01F…7F54B5B3`. This closes the uncertainty about the signing key: the shared key and produced APK match.
+- Added a small tested parser, `ci/verify_apk_signing.py`, which recognizes certificate SHA-256 digest labels independent of signer prefix, normalizes separators/case, rejects missing/malformed/mismatched digests, and verifies every reported signer.
+- Added `ci/test_verify_apk_signing.py` with positive V2-format, colon/case/CRLF normalization, missing digest, mismatched digest and multiple-signer tests. The Android workflow runs this test before the publisher contract test and invokes the helper for APK verification.
+- Commits: parser/workflow/tests `61689732bd1a1aea23dd518189f9c4242fbf4032`; full colonized CRLF fixture `732886882e35ff9ce926eff04a03c41026c79563`.
+- #3114 (ID `52693831778`) is still running an older commit with the wrong label parser and is superseded. #3117 (ID `52694847174`) is pending and contains the corrected implementation and tests.
+- Supabase destination release manifest remains at `0.2.3+3034`; no new APK was published and no Storage objects were changed.
+- Source project migration-ledger access remains denied (`MCP -32600`); Phase B stays blocked pending an authoritative source schema/migration export or restored source-project connector permissions.
+
+**Next session action:** inspect #3114 terminal status, then #3117. If #3117 passes the artifact gate, proceed to the explicit release-dispatch step and verify Supabase object bytes, manifest/checksum, and four-version retention. Keep production schema unchanged until the Phase B provenance blocker is resolved.
+
 
 ### 30 December 2026 — Continuation update (12:20 UTC)
 
