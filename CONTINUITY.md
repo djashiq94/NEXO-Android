@@ -889,3 +889,8 @@ A repository implementation, deployment record, or source inspection alone does 
 - Android workflow [#7 / 52673573615](https://github.com/djashiq94/NEXO-Android/actions/runs/52673573615), commit `3ef87c3186754de4b1856828ecbe516acf2409fd`: **PASS**. Both source-contract and `testArm64V8aDebugUnitTest` steps passed on a newer main checkpoint that also included subsequent Story/Reel custom-audience source changes.
 - Added a branch-scoped concurrency group with `cancel-in-progress: false` to the dedicated Android JVM workflow so future Kotlin changes serialize instead of competing for Gradle caches or cancelling one another.
 - This workflow compiles app Kotlin and runs JVM tests; it does not assemble release APKs, perform PostgREST/Auth tests, or replace device acceptance.
+
+
+### Serialized Android workflow and release inventory recheck — 30 December 2026
+- Android workflow [#8 / 52673921779](https://github.com/djashiq94/NEXO-Android/actions/runs/52673921779), commit `824ec961b694cf6891a00792b79ac286c43b375d`: **PASS** after adding the non-cancelling branch-scoped concurrency group. Source contracts and JVM unit tests completed successfully.
+- Read-only Supabase recheck after the publication-gate change: current release remains `0.2.3+2873`, version code `2026125773`, build SHA `48c3c2de4ecfa19d260a73ebb39d969ffe1d430d`; Storage still contains exactly nine APK objects, including one universal APK. No new release was published after the gate correction, and no Storage objects were changed.
