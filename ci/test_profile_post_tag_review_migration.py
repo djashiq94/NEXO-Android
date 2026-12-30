@@ -63,33 +63,23 @@ class ProfilePostTagReviewMigrationTests(unittest.TestCase):
 
     def test_private_viewer_profile_lock_fix_does_not_weaken_public_helper(self):
         self.assertIn(
-            "create or replace function private.nexo_profile_lock_blocks_view_for_viewer",
+            "private.nexo_posts_can_view_post_for_viewer(uuid,uuid)",
             self.fix,
         )
-        self.assertIn("revoke all on function private.nexo_profile_lock_blocks_view_for_viewer(uuid,uuid)", self.fix)
-        self.assertIn("public.profiles viewer", self.fix)
+        self.assertIn("author_privacy.profile_locked", self.fix)
+        self.assertIn("target_privacy.profile_locked", self.fix)
         self.assertIn("public.user_blocks", self.fix)
         self.assertIn("public.friendships", self.fix)
-        self.assertIn(
-            "replace(v_definition, v_old_call, v_new_call)",
-            self.fix,
-        )
-        self.assertIn("private.nexo_profile_lock_blocks_view_for_viewer(", self.fix)
+        self.assertIn("auth.uid()", self.fix)
         self.assertNotIn("create or replace function public.nexo_profile_lock_blocks_view", self.fix)
 
-    def test_internal_evaluator_and_security_invariants_use_private_helper(self):
-        self.assertIn(
-            "private.nexo_profile_lock_blocks_view_for_viewer(uuid,uuid)",
-            self.invariants,
-        )
-        self.assertIn(
-            "private.nexo_profile_lock_blocks_view_for_viewer(",
-            self.invariants,
-        )
-        self.assertIn(
-            "public.nexo_profile_lock_blocks_view(",
-            self.invariants,
-        )
+    def test_internal_evaluator_and_security_invariants_use_arbitrary_viewer_lock_checks(self):
+        for source in (self.base, self.fix, self.invariants):
+            with self.subTest(source="migration or invariant"):
+                self.assertIn("author_privacy.profile_locked", source)
+                self.assertIn("target_privacy.profile_locked", source)
+                self.assertIn("public.user_blocks", source)
+                self.assertIn("public.friendships", source)
 
     def test_android_settings_expose_backend_review_preferences_and_inbox(self):
         for field in (
