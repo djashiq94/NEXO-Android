@@ -452,6 +452,6 @@ jobs:
             --data-binary @publish-final.json
           echo "All four ABI APKs published to Supabase Storage. Universal bootstrap published for legacy updater compatibility."
 
-      - name: Publish four-ABI release automatically on successful main pushes
-        if: ${{ steps.build.outcome == 'success' && vars.NEXO_ENABLE_ABI_APK_PUBLICATION != 'true' && !(github.event_name == 'workflow_dispatch' && inputs.publish_release) }}
-        run: echo "Four ABI APKs built and validated. Automatic publication is reserved for successful pushes to main; pull requests remain build-only."
+      - name: Keep APK publication gated pending updater transition approval
+        if: ${{ steps.build.outcome == 'success' && !(github.event_name == 'workflow_dispatch' && inputs.publish_release) }}
+        run: echo "Four ABI APKs built and validated. Publication requires workflow_dispatch with publish_release=true after updater transition approval."
