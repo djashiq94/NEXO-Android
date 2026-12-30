@@ -1,5 +1,7 @@
 package com.nexo.community
 
+import io.github.jan.supabase.SupabaseClient
+
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.storage.storage
@@ -341,7 +343,8 @@ private suspend fun uploadNexoMediaResumable(
     storagePath: String,
     mimeType: String,
     bytes: ByteArray,
-    tempPrefix: String
+    tempPrefix: String,
+    client: SupabaseClient = NexoSupabase.client
 ) {
     val tempFile = File.createTempFile(tempPrefix, ".upload", context.cacheDir)
     try {
@@ -349,7 +352,7 @@ private suspend fun uploadNexoMediaResumable(
             output.write(bytes)
             output.flush()
         }
-        val bucket = NexoSupabase.client.storage.from(bucketName)
+        val bucket = client.storage.from(bucketName)
         retryNexoResumableUpload {
             val resumableUpload = bucket.resumable.createOrContinueUpload(storagePath, tempFile) {
                 contentType = ContentType.parse(mimeType)
@@ -1293,7 +1296,9 @@ object PostsRepository {
         sortOrder: Int
     ): Result<String> {
         return postsResult {
-            val userId = requireUserId()
+            val client = NexoSupabase.client
+            val accountSlotId = NexoSupabase.activeAccountSlotId()
+            val userId = client.auth.currentUserOrNull()?.id ?: error("Please sign in again.")
             require(mimeType in setOf("image/jpeg", "image/png", "image/webp", "video/mp4")) {
                 "Only JPG, PNG, WebP images and MP4 videos are supported."
             }
@@ -1321,11 +1326,15 @@ object PostsRepository {
                 storagePath = storagePath,
                 mimeType = mimeType,
                 bytes = bytes,
-                tempPrefix = "nexo_post_"
+                tempPrefix = "nexo_post_",
+                client = client
             )
 
             try {
-                NexoSupabase.client.postgrest.rpc(
+                check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                    "The active account changed. Please retry the upload."
+                }
+                client.postgrest.rpc(
                     function = "nexo_posts_register_attachment",
                     parameters = buildJsonObject {
                         put("p_post_id", postId)
@@ -1340,7 +1349,7 @@ object PostsRepository {
                 // The database may reject metadata after the private object uploads.
                 // Storage RLS permits this owner to delete only their unregistered object.
                 try {
-                    NexoSupabase.client.storage.from("nexo-post-media").delete(storagePath)
+                    client.storage.from("nexo-post-media").delete(storagePath)
                 } catch (_: Exception) {
                     // Best-effort cleanup; preserve the original registration error.
                 }
