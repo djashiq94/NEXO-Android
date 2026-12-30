@@ -9232,5 +9232,5 @@ The 14 JVM test methods cover time formatting, viewport visibility, thumbnail-si
 ### 30 December 2026 — Navigation reachability regression test
 
 - Added `everyNavigationTabIsReachableFromPrimaryBarOrDrawer` to `NexoNavigationDestinationsTest`. It asserts every `NexoTab` is reachable through either the five phone-primary destinations or the declared drawer destinations, guarding against future destination-list drift. Commit `da0135ae9f80abc76211e4fd553680f667280362` on `main`.
-- CI workflow has not yet appeared in the GitHub commit-run lookup at checkpoint; do not count this test as passed until the run completes.
+- Workflow #3125 (run ID `52722984094`) has been created for this commit and is currently in progress. At the latest inspection, the job had not yet started its validation steps; do not count this test as passed until the workflow completes.
 - Next: inspect the push workflow for this commit, verify JVM tests and universal APK gate, then continue source review. No release publication or Supabase writes.
