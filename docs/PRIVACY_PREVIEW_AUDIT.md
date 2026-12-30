@@ -89,3 +89,7 @@ Read-only destination inspection previously showed the preview RPCs and work/edu
 ## 22 — Migration provenance
 
 The forward-only preview migrations are source candidates only. The source migration ledger/provenance remains insufficient for production deployment.
+
+## 23 — Migration reconciliation
+
+`docs/MIGRATION_RECONCILIATION.csv` records both preview migrations as not applied to the destination. The audit preserves that status.
