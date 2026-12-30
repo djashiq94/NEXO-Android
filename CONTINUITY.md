@@ -967,3 +967,58 @@ A repository implementation, deployment record, or source inspection alone does 
 - Existing Post-edit custom-audience and Story post-share custom-audience source contracts are present and passed the source guard. This is source-level evidence only; the cancelled Android stage did not establish compilation or runtime acceptance.
 - Commit `03fb7905` adds `supabase/tests/profile_post_tag_review_security.sql` as test-only coverage. It is not evidence that profile-wall/tag-review schema or RPCs are implemented or deployed. Keep the existing P2 gate: do not introduce profile-wall/tag-review implementation until P0 privacy, replay and CI gates are closed.
 - No production schema, migration ledger, user data, Storage object, Edge Function, APK publication or release was changed in this continuation.
+
+## 30 December 2026 — P0 audience integration, P1 profile/tag review and Settings continuation
+
+### Superseding status clarification
+- The earlier checkpoint recorded profile/tag review as not implemented and referenced a removed P2 draft. Current `main` now contains the P1 profile-wall/tag-review implementation described below. Treat this section as the current source-state record; older notes remain historical.
+- The P1 implementation is source-only and has not been applied to the connected production Supabase project. No production schema, account, Storage object, APK/update artifact, or legacy CI resource was changed.
+
+### P0 — Post, Story and Reels audience integration
+- Current Android source now includes custom-audience editing for Posts, custom-audience selection when sharing Posts to Stories, and custom-audience selection in the Reel creator. Reels remain video `post_attachments` on Posts and use the shared Post authorization predicate; no separate Reels privacy store/table was introduced.
+- The Post/Story/Reels audience source guard is now run in both the main Android workflow and the dedicated non-cancelling Android JVM workflow. The dedicated workflow passed on run `52678147747` (run #35), including the audience source guard and Android JVM unit tests.
+- The focused `supabase/tests/content_audience_security.sql` has prior disposable transaction replay evidence for Post and Story allow/deny cases, including custom audiences, Only-me, reciprocal blocks, feed/profile routes and Story media Storage authorization. It also exercises video posts through `nexo_posts_get_member_reels` and the scoped video feed, confirming those paths delegate to Post authorization. These are focused test results, not a full-suite or production-runtime pass.
+- Full `supabase/tests/security_invariants.sql` has not yet completed against a full replayed Supabase schema. It now includes the profile/tag-review assertions and the caller inventory was updated to recognize the private Post evaluator. A source-structure regression guard is included in the Android and disposable-Postgres workflows.
+- Two-account authenticated PostgREST/Storage acceptance and physical-device behavior remain **NEEDS LIVE DEVICE / DEDICATED TEST CREDENTIALS**. Do not promote code presence or single-database tests to a live runtime claim.
+
+### P1 — Profile posting and tag review
+- Existing mainline forward-only migration `supabase/migrations/20261230110000_nexo_profile_post_tag_review_controls.sql` extends `profile_privacy` with `who_can_post_on_profile`, `who_can_tag_me`, `review_profile_posts_before_appearing` and `review_tags_before_appearing`; extends existing `posts` with profile-wall target/review state; and adds `post_tags` with RLS and no direct client table privileges.
+- The migration adds owner/author-scoped RPCs for creating and reviewing profile-wall posts, retrieving the owner's pending profile-post review queue, requesting/reviewing tags, retrieving approved tags only when the caller can already view the Post, and removing one's own tag. Tagging does not grant access to an otherwise restricted Post.
+- Added forward-only migration `20261230120000_nexo_profile_tag_viewer_lock_context.sql`. It asserts that the internal arbitrary-viewer Post evaluator performs author/target profile-lock, friendship and reciprocal-block checks using its trusted viewer parameter and does not call the public `auth.uid()`-bound profile-lock helper. This preserves the public helper's caller-binding boundary.
+- Added `supabase/tests/profile_post_tag_review_security.sql` with positive/negative cases for profile-wall visibility and approval, Everyone/Friends/Nobody posting/tagging permissions, reciprocal blocks, pending versus immediately approved reviews, custom-audience exclusion, no tag-based access bypass, RLS and RPC ACLs.
+- Added an isolated PostgreSQL 17 fixture and loopback-only runner: `ci/postgres/profile_post_tag_review_fixture.sql` and `ci/test_profile_post_tag_review_postgres.py`. The runner rejects non-loopback hosts, unexpected ports/database names and known production project refs; it applies the two source migrations to a disposable database and runs the SQL test inside its rollback transaction.
+- Focused profile-post/tag-review SQL assertions passed on disposable PostgreSQL 17 in run `52678147791` (run #31). The latest security-invariant structure and profile/tag source guards passed in run `52678876366` (run #34). This does not mean the complete `security_invariants.sql` suite passed.
+- Android model/repository/UI wiring is now present: `ProfileModels.kt` includes the four privacy preferences; `PrivacySettingsScreen.kt` exposes Everyone/Friends/Nobody choices, review switches, and a pending profile-post/tag review inbox with approve/reject actions; `ProfileReviewRepository.kt` calls the server RPCs and checks the active account slot after requests. The settings UI is not released to users until the corresponding backend migrations are deployed.
+- The P1 source guard `ci/test_profile_post_tag_review_migration.py` verifies the migration, private authorization boundary, SQL regression cases and Android wiring. It runs in both Android and disposable-Postgres workflows.
+- Supabase CLI was not installed in the execution container. The assertion migration was added using the repository's timestamped migration convention and its filename is covered by migration uniqueness/reconciliation guards; future schema migrations should be generated with `supabase migration new` in an environment where the CLI is available.
+
+### P1 — Settings restructuring and Privacy Checkup
+- `SettingsScreen.kt` now presents the requested seven groups in order: Your account; Audience & Visibility; Messages & Interactions; Notifications; Security; Your information; Privacy Checkup.
+- Added `NexoPrivacyCheckupDialog.kt`, a four-step guided walkthrough covering audience/visibility, discovery/interactions, account security and information choices. It explicitly states that export and account deactivation/deletion are not available yet and that the checkup does not download or delete data.
+- Added `ci/test_settings_privacy_structure.py` to guard group order, existing settings placement and the four-step checkup contract.
+- Dedicated Android JVM/source workflow run `52678147747` passed with the seven-group Settings and Privacy Checkup source contracts. Full main Android workflow run `52678876304` passed migration reconciliation, source guards, JVM tests, instrumentation Kotlin compilation and XML validation, and was still in the four-ABI APK assembly step at the time of this checkpoint. No release/publish step was authorized or performed.
+
+### Migration inventory and exact files changed in this continuation
+- Updated `docs/MIGRATION_RECONCILIATION.csv` with source-only entries for `20261230110000_nexo_profile_post_tag_review_controls.sql` and `20261230120000_nexo_profile_tag_viewer_lock_context.sql`; neither is recorded as applied to production.
+- Android: `app/src/main/java/com/nexo/community/SettingsScreen.kt`, `NexoPrivacyCheckupDialog.kt`, `ProfileModels.kt`, `PrivacySettingsScreen.kt`, `ProfileReviewRepository.kt`.
+- Supabase migrations/tests: `supabase/migrations/20261230120000_nexo_profile_tag_viewer_lock_context.sql`, `supabase/tests/security_invariants.sql`, `supabase/tests/profile_post_tag_review_security.sql`. The existing `20261230110000_nexo_profile_post_tag_review_controls.sql` is part of the current mainline implementation and was reviewed/replayed, not modified in this checkpoint.
+- CI/fixtures: `ci/test_settings_privacy_structure.py`, `ci/test_profile_post_tag_review_migration.py`, `ci/test_profile_post_tag_review_postgres.py`, `ci/postgres/profile_post_tag_review_fixture.sql`, `ci/test_security_invariants_structure.py`, `.github/workflows/android-debug.yml`, `.github/workflows/news-feed-android-tests.yml`, `.github/workflows/news-feed-postgres.yml`.
+- No migration was applied to the connected project `jkulhszqwgfuyqnqhnes`; its ledger was previously observed not to contain the Post/Story audience migrations or the new profile/tag-review migrations. Do not treat the disposable PostgreSQL fixture as a production deployment.
+
+### Verification matrix at this checkpoint
+- Post/Story focused audience allow/deny SQL — **VERIFIED BY TEST** (prior disposable transaction replay).
+- Reels authorization inheritance and video feed/profile route source contracts — **VERIFIED BY TEST** (source guard and focused video-path SQL assertions); independent Reels privacy table intentionally does not exist.
+- Profile-wall/tag-review SQL allow/deny cases — **VERIFIED BY TEST** (disposable PostgreSQL 17 run #31).
+- Seven-group Settings / Privacy Checkup source contract and Android JVM tests — **VERIFIED BY TEST** (dedicated Android run #35).
+- Main Android migration/source guards, JVM tests, instrumentation Kotlin compilation and XML validation — **VERIFIED BY TEST** (run `52678876304`); four-ABI APK assembly was still in progress at checkpoint time.
+- Full `security_invariants.sql` after a full ordered Supabase migration replay — **NOT VERIFIED**.
+- Production application of P0/P1 migrations — **NOT DEPLOYED**.
+- Authenticated two-account API/Storage acceptance and physical-device UI — **NEEDS LIVE DEVICE / DEDICATED TEST CREDENTIALS**.
+- P2 Activity Log, data export and account deactivation/deletion workflows — **NOT STARTED**.
+
+### Next unblocked actions
+1. Confirm the four-ABI assembly result for run `52678876304`; do not publish APKs or update Storage.
+2. Establish a disposable full-schema Supabase replay (never the production project) and run the complete `security_invariants.sql`, `content_audience_security.sql` and profile/tag-review SQL in dependency order.
+3. Continue P2 Activity Log, export and account-lifecycle contracts only after documenting the remaining P0 full-suite gate; all destructive lifecycle actions must remain test-only until explicitly approved.
+4. Keep two-account and physical-device acceptance marked **NEEDS LIVE DEVICE** until credentials/devices are available.
+
