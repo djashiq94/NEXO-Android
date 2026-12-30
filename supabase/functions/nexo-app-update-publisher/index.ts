@@ -113,7 +113,7 @@ async function cleanupOldReleases(): Promise<number> {
   // Recognize both current universal APKs and legacy ABI APKs. Retain every
   // artifact belonging to the four newest distinct version codes.
   const recognized = allFiles.flatMap((file) => {
-    const match = /^nexo-(\\d+)-(\\d+)-(arm64-v8a|armeabi-v7a|x86_64|x86|universal)\\.apk$/.exec(file.name);
+    const match = /^nexo-(\d+)-(\d+)-(arm64-v8a|armeabi-v7a|x86_64|x86|universal)\.apk$/.exec(file.name);
     return match ? [{ name: file.name, version: Number(match[1]) }] : [];
   });
   const retainedVersions = new Set(
