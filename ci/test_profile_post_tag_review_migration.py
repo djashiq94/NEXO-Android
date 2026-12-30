@@ -106,6 +106,8 @@ class ProfilePostTagReviewMigrationTests(unittest.TestCase):
     def test_sql_regression_covers_review_denials_and_no_tag_access_bypass(self):
         for assertion in (
             "Profile wall-post author cannot view their pending post",
+            "Everyone profile-post permission did not allow a non-friend",
+            "Reciprocal block did not deny profile posting",
             "Non-owner can retrieve an unreviewed profile wall post",
             "Profile owner could not approve a pending profile post",
             "friend cannot post when profile permission is friends",
