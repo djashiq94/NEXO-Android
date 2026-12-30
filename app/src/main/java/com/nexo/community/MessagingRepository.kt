@@ -1018,12 +1018,22 @@ object MessagingRepository {
             return NexoMessagingResult(false, error = "Invalid message or destination.")
         }
         return try {
+            val client = NexoSupabase.client
+            val accountSlotId = NexoSupabase.activeAccountSlotId()
+            val userId = client.auth.currentUserOrNull()?.id
+                ?: return NexoMessagingResult(false, error = "Please sign in again.")
             val attachments = loadMessageAttachments(listOf(sourceMessageId)).data.orEmpty()
                 .filter { it.messageId == sourceMessageId }
+            check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                "The active account changed. Please retry."
+            }
             if (attachments.isEmpty()) return NexoMessagingResult(true, data = 0)
 
             var forwarded = 0
             attachments.forEach { attachment ->
+                check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                    "The active account changed. Please retry."
+                }
                 val fileName = attachment.fileName?.trim().orEmpty().ifBlank { "attachment" }
                 val mimeType = attachment.mimeType?.trim().orEmpty()
                 require(
@@ -1040,7 +1050,10 @@ object MessagingRepository {
                         conversationId = destinationConversationId,
                         originalFileName = fileName,
                         mimeType = mimeType,
-                        file = tempFile
+                        file = tempFile,
+                        expectedClient = client,
+                        expectedAccountSlotId = accountSlotId,
+                        expectedUserId = userId
                     )
                     if (!result.success) {
                         throw IllegalStateException(result.error ?: "Attachment could not be forwarded.")
