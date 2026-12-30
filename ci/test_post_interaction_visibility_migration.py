@@ -62,7 +62,9 @@ class PostInteractionVisibilityMigrationTests(unittest.TestCase):
             self.assertIn("set search_path = ''", header)
         self.assertIn("revoke all on function public.nexo_posts_add_comment(uuid, text) from public, anon", self.lower)
         self.assertIn("revoke all on function public.nexo_posts_toggle_reaction(uuid, text) from public, anon", self.lower)
-        self.assertIn("to authenticated", self.lower)
+        self.assertIn("to authenticated, service_role", self.lower)
+        self.assertIn("grant execute on function public.nexo_posts_add_comment(uuid, text) to authenticated, service_role", self.lower)
+        self.assertIn("grant execute on function public.nexo_posts_toggle_reaction(uuid, text) to authenticated, service_role", self.lower)
 
     def test_migration_is_forward_only_and_does_not_change_tables(self) -> None:
         self.assertTrue(self.lower.lstrip().startswith("--"))
