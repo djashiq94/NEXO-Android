@@ -113,3 +113,7 @@ Android release validation remains exactly one universal APK containing all four
 ## 28 — Publication boundary
 
 Push-triggered CI does not publish the APK. Publication remains restricted to an explicitly authorized manual `workflow_dispatch` with `publish_release=true`.
+
+## 29 — Physical verification boundary
+
+Current evidence remains source-reviewed and CI-verified; no claim of physical-device privacy reproduction or production database modification is made.
