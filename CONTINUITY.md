@@ -877,3 +877,9 @@ A repository implementation, deployment record, or source inspection alone does 
 - Physical-device feed acceptance: **NEEDS LIVE DEVICE**.
 - P2+ composition/discovery features remain gated.
 - APK publication now requires explicit workflow dispatch approval. The pre-existing release `0.2.3+2873` and its nine inventoried Storage APK objects remain untouched; no new release was published by this continuation.
+
+
+### Latest Android JVM verification — 30 December 2026
+- Dedicated News Feed Android workflow [#6 / 52673404427](https://github.com/djashiq94/NEXO-Android/actions/runs/52673404427), source commit `097904bec70026856d2743ad57c80ee5427172e5`: **PASS**. Both the News Feed cursor/reconnect source-contract step and `testArm64V8aDebugUnitTest` completed successfully.
+- This run includes the reconnect observer/policy, cursor tests, comment-media originating-client rollback correction, profile-timeline custom-audience callback correction, and the newer Reel custom-audience source changes present on that commit.
+- This is Android JVM/source compilation acceptance only; it did not assemble or publish release APKs and does not replace physical-device testing.
