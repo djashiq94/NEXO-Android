@@ -9125,3 +9125,18 @@ The 14 JVM test methods cover time formatting, viewport visibility, thumbnail-si
 5. Resume the P0 migration-provenance and disposable full-replay/security-invariant gates in the First Execution Queue. Do not deploy uncertain migrations to production.
 
 **Evidence labels:** source fixes committed; CI regression verification pending; Supabase publication not performed; physical-device update acceptance not performed.
+
+### 30 December 2026 — Continuation update (12:12 UTC)
+
+**Current checkpoint:** Phase A remains blocked at universal APK signer acceptance. All changes remain on `main`; no production Supabase mutation or release publication was performed.
+
+- Re-read the canonical README and Android workflow. `CONTINUITY.md` is not present in the repository; README is the single maintained project document and its current decisions take precedence.
+- Inspected workflow run **#3108** (run ID `52691910106`, commit `4792e6ee554af7082a9978a9449e58182aec157d`). All migration/source contracts, Edge Function checks, configured live integration checks, JVM tests, instrumentation compilation, XML validation and the universal APK Gradle build passed. The APK build completed successfully in 4m56s.
+- The independent artifact gate **failed** at the signer fingerprint comparison: `Universal APK signing certificate does not match the shared NEXO key.` The APK was not accepted; package/version, ABI list and SHA-256 checks were not reached. Publication was skipped. The older #3108 verifier logged no expected/actual fingerprint values, so the mismatch is not yet localized.
+- The current workflow on `main` includes normalized OpenSSL/Gradle certificate fingerprint reporting and prints both public fingerprints on mismatch. The publisher-contract test now asserts this diagnostic path.
+- Workflow **#3112** (run ID `52692017330`, commit `b3c0285c27defb2d1e1fcde098a75263b3a67714`) is queued behind the non-cancelling Android concurrency group. Do not add another Android-path commit until it completes, or the single pending slot may be replaced.
+- No APK artifact evidence was retained by #3108. No size, package/version, ABI or digest result is inferred from that run.
+
+**Next exact action:** inspect #3112 to terminal. If the fingerprint check passes, require the universal APK artifact gate to pass and capture size, package/version, four ABI and SHA-256 evidence. If it fails, use the emitted expected-vs-actual public fingerprints and Gradle signing report to isolate whether the restored keystore, Gradle signing configuration or APK packaging task selected a different signer. Do not publish until all checks pass. Then continue the explicit manual release dispatch and verified manifest/Storage/four-version retention steps only when an authorized dispatch mechanism is available.
+
+**Evidence labels:** source fixes committed; #3108 build passed but APK signer gate failed; #3112 diagnostic verification queued; publication not performed; physical-device update acceptance not performed.
