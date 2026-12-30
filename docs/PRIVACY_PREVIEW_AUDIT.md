@@ -49,3 +49,7 @@ Education visibility follows the same server-side field-level rule as workplace 
 ## 12 — RPC execution grants
 
 The reviewed migration contract grants preview RPC execution to `authenticated` and revokes it from `public` and `anon`. No client change weakens these grants.
+
+## 13 — Search-path hardening
+
+The owner-only preview migration contract requires an empty search path for the security-definer function. This is a migration invariant, not a client responsibility.
