@@ -5,12 +5,27 @@
 ## Current project decisions
 
 - Repository: `djashiq94/NEXO-Android`; all implementation and documentation commits stay on `main`.
-- Android release artifact: build and publish **one universal APK** (no four-ABI APK matrix).
+- Android release artifact: build and publish **exactly ONE APK file per release**: the universal APK at `app/build/outputs/apk/universal/debug/app-universal-debug.apk`. That single APK must bundle all four supported ABIs (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`) internally.
+- **Absolute no-variants rule:** never build, publish, attach, upload, or retain separate ABI-specific APKs; never create a four-APK/four-ABI release matrix; never upload APK build artifacts to GitHub Actions. The only release APK destination is the configured Supabase Storage publisher. ABI names describe native libraries inside the one universal APK, not separate deliverables.
+- **Precedence rule:** this current one-APK decision overrides every older README section, historical note, task prompt, memory, or workflow comment that mentions four APK variants. If any instruction conflicts, stop and follow this section; do not revive variants unless the user explicitly changes this decision.
 - Update backend: publish the APK and authoritative release manifest to the destination Supabase project; verify the public object, manifest, checksum and updater compatibility before calling a release complete.
 - Retention: retain the **four most recent release versions** in Supabase. Retention is by release version, not four individual files. Do not delete unrelated media or user data.
 - Migration: source Supabase project `ruerfdxpbywfyqtgzopi`; destination `jkulhszqwgfuyqnqhnes`. Do not copy obsolete APK/update artifacts from the source project.
 - Preserve frozen architecture boundaries, forward-only database migrations, RLS/privacy constraints, and explicit distinction between source-reviewed, isolated-tested, live-integrated and physical-device-verified behavior.
 - Never commit secrets, service-role keys, signing material, or user credentials.
+
+## Release contract — mandatory, do not reinterpret
+
+Every NEXO Android release is **one universal APK file total**, not one APK per CPU architecture.
+
+1. Run only `assembleUniversalDebug` for the release APK. Do not invoke ABI-specific assemble tasks or matrix jobs.
+2. The only accepted APK path is `app/build/outputs/apk/universal/debug/app-universal-debug.apk`.
+3. The workflow must fail closed unless exactly one `.apk` exists under `app/build/outputs/apk`, and it is the universal APK at that exact path.
+4. Verify the one APK's package/version, shared signing certificate, size limit, SHA-256 and the presence of all four ABI libraries inside that same ZIP/APK.
+5. Publish that one APK and its single manifest through the Supabase update publisher only after all gates pass and an explicit manual `workflow_dispatch` with `publish_release=true`.
+6. Do not use GitHub Actions artifact upload for APKs. Do not publish separate ARM, ARMv7, x86_64 or x86 APKs. Do not treat four ABIs inside the universal APK as four deliverables.
+7. Keep the four-release-version retention policy unchanged; it means four historical release versions, each containing one APK, not four APK variants per release.
+8. CI contract tests must enforce these rules. A conflict or failed exact-one-APK check blocks publication; never silently fall back to variants.
 
 ## Active execution checkpoint — 30 December 2026
 
@@ -18,6 +33,7 @@
 **Branch:** `main`. **Latest APK signer parser/test commit:** `732886882e35ff9ce926eff04a03c41026c79563`. **Parser implementation commit:** `61689732bd1a1aea23dd518189f9c4242fbf4032`. **Shared-key Gradle configuration:** `4792e6ee554af7082a9978a9449e58182aec157d`. Subsequent checkpoint edits are documentation-only and excluded from Android CI path filters.
 
 ### Work completed
+- **Locked the single-APK rule:** README release contract now explicitly overrides historical four-variant wording. The workflow must build exactly one universal APK, fail if any additional APK exists, and publish only that APK to Supabase; ABI coverage is verified inside it.
 - **Stopped active Android build cancellation:** `.github/workflows/android-debug.yml` now uses `cancel-in-progress: false` (commit `0b4133cfeeb09f773e166320c34a02ececf5ffc6`). GitHub keeps one pending run per concurrency group, so avoid unnecessary rapid commits.
 - **Fixed a real Kotlin compiler error:** `PrivacySettingsScreen.kt` passed fields that are not present in the deployed `NexoProfilePrivacyUpdate` DTO. Those unsupported named arguments were removed (commit `32eb4b8322306e47ca2aed1cc5074284b550b922`). The UI retains the controls but explicitly tells users that these fields are not persisted on the destination database yet.
 - **Aligned the privacy source-contract test:** `ci/test_content_audience_privacy.py` now checks the UI/model fields and verifies only deployed columns are serialized (commit `636211c3a0e93856277ebeccea14f63c27ec9e0f`).
