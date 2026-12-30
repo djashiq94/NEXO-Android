@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: "Publish the four-ABI release after the updater transition is approved"
+        description: "Publish the universal APK to Supabase"
         required: true
         default: false
         type: boolean
@@ -318,13 +318,13 @@ jobs:
           echo "NEXO_VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
           echo "NEXO version for this build: $VERSION_NAME (code $VERSION_CODE)"
 
-      - name: Build APK with Kotlin diagnostics
+      - name: Build one universal APK with Kotlin diagnostics
         id: build
         continue-on-error: true
         shell: bash
         run: |
           set +e
-          ./gradlew -PnexoVersionCode="$NEXO_VERSION_CODE" -PnexoVersionName="$NEXO_VERSION_NAME" assembleArm64V8aDebug assembleArmeabiV7aDebug assembleX86_64Debug assembleX86Debug assembleUniversalDebug --stacktrace --info --console=plain 2>&1 | tee build-log.txt
+          ./gradlew -PnexoVersionCode="$NEXO_VERSION_CODE" -PnexoVersionName="$NEXO_VERSION_NAME" assembleUniversalDebug --stacktrace --info --console=plain 2>&1 | tee build-log.txt
           BUILD_STATUS=${PIPESTATUS[0]}
 
           echo "BUILD_STATUS=$BUILD_STATUS"
@@ -333,131 +333,38 @@ jobs:
 
           exit "$BUILD_STATUS"
 
-      - name: Publish four ABI APKs to Supabase Storage
-        if: ${{ steps.build.outcome == 'success' && github.event_name == 'workflow_dispatch' && inputs.publish_release }}
+      - name: Publish universal APK to Supabase Storage
+        if: ${{ steps.build.outcome == 'success' && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.publish_release)) }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
           UPDATE_SERVICE: https://jkulhszqwgfuyqnqhnes.supabase.co/functions/v1/nexo-app-update-publisher
         shell: bash
         run: |
           set -euo pipefail
-          python3 - "$NEXO_VERSION_CODE" "$GITHUB_RUN_ID" > publish-prepare.json <<'PY'
+          APK="app/build/outputs/apk/universal/debug/app-universal-debug.apk"
+          test -s "$APK"
+          python3 - "$APK" "$NEXO_VERSION_CODE" "$GITHUB_RUN_ID" > publish-prepare.json <<'PY'
           import hashlib, json, pathlib, sys
-          version_code, run_id = map(int, sys.argv[1:])
-          flavors = [
-              ("arm64-v8a", "arm64V8a"),
-              ("armeabi-v7a", "armeabiV7a"),
-              ("x86_64", "x86_64"),
-              ("x86", "x86"),
-          ]
-          variants = []
-          for abi, flavor in flavors:
-              apk = pathlib.Path("app/build/outputs/apk") / flavor / "debug" / f"app-{flavor}-debug.apk"
-              if not apk.is_file() or apk.stat().st_size <= 0:
-                  raise SystemExit(f"Missing ABI APK: {apk}")
-              size = apk.stat().st_size
-              if size > 49_000_000:
-                  raise SystemExit(f"{abi} APK exceeds the 49 MB Supabase upload limit: {size}")
-              digest = hashlib.sha256(apk.read_bytes()).hexdigest()
-              variants.append({"abi": abi, "sha256": digest, "size_bytes": size})
-          universal = pathlib.Path("app/build/outputs/apk") / "universal" / "debug" / "app-universal-debug.apk"
-          if not universal.is_file() or universal.stat().st_size <= 0:
-              raise SystemExit(f"Missing universal bootstrap APK: {universal}")
-          if universal.stat().st_size > 49_000_000:
-              raise SystemExit(f"Universal bootstrap APK exceeds the 49 MB Supabase upload limit: {universal.stat().st_size}")
-          universal_digest = hashlib.sha256(universal.read_bytes()).hexdigest()
-          print(json.dumps({"action":"prepare","version_code":version_code,"run_id":run_id,
-              "variants":variants,
-              "bootstrap":{"sha256":universal_digest,"size_bytes":universal.stat().st_size}},
-              separators=(",",":")))
+          apk=pathlib.Path(sys.argv[1]); size=apk.stat().st_size
+          if size <= 0 or size > 49_000_000: raise SystemExit(f"Universal APK size is outside the Supabase limit: {size}")
+          print(json.dumps({"action":"prepare","version_code":int(sys.argv[2]),"run_id":int(sys.argv[3]),"apk":{"sha256":hashlib.sha256(apk.read_bytes()).hexdigest(),"size_bytes":size}},separators=(",",":")))
           PY
-
-          curl --fail-with-body --silent --show-error --location -X POST "$UPDATE_SERVICE" \
-            -H "Content-Type: application/json" \
-            -H "x-github-actions-token: $GITHUB_TOKEN" \
-            --data-binary @publish-prepare.json > publish-prepare-response.json
-
-          python3 - "$NEXO_VERSION_CODE" "$NEXO_VERSION_NAME" "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_ID" publish-prepare-response.json > publish-final.json <<'PY'
+          curl --fail-with-body --silent --show-error --location -X POST "$UPDATE_SERVICE" -H "Content-Type: application/json" -H "x-github-actions-token: $GITHUB_TOKEN" --data-binary @publish-prepare.json > publish-prepare-response.json
+          python3 - "$APK" "$NEXO_VERSION_CODE" "$NEXO_VERSION_NAME" "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" publish-prepare-response.json > publish-final.json <<'PY'
           import hashlib, json, pathlib, sys
-          version_code, version_name, build_sha = int(sys.argv[1]), sys.argv[2], sys.argv[3]
-          build_number, run_id = int(sys.argv[4]), int(sys.argv[5])
-          response = json.load(open(sys.argv[6]))
-          flavors = {
-              "arm64-v8a": "arm64V8a",
-              "armeabi-v7a": "armeabiV7a",
-              "x86_64": "x86_64",
-              "x86": "x86",
-          }
-          uploads = {item["abi"]: item for item in response.get("uploads", [])}
-          if set(uploads) != set(flavors) | {"universal"}:
-              raise SystemExit("Publisher did not return the four ABI uploads plus the universal bootstrap upload.")
-          variants = []
-          for abi, flavor in flavors.items():
-              apk = pathlib.Path("app/build/outputs/apk") / flavor / "debug" / f"app-{flavor}-debug.apk"
-              size = apk.stat().st_size
-              digest = hashlib.sha256(apk.read_bytes()).hexdigest()
-              item = uploads[abi]
-              if item.get("apk_path") is None or not item.get("apk_upload_url") or not item.get("apk_public_url"):
-                  raise SystemExit(f"Incomplete signed upload response for {abi}.")
-              variants.append({
-                  "abi": abi,
-                  "apk_path": str(apk),
-                  "apk_upload_url": item["apk_upload_url"],
-                  "apk_url": item["apk_public_url"],
-                  "apk_sha256": digest,
-                  "apk_size_bytes": size,
-              })
-          primary = next(item for item in variants if item["abi"] == "arm64-v8a")
-          bootstrap = dict(uploads["universal"])
-          bootstrap["apk_path"] = "app/build/outputs/apk/universal/debug/app-universal-debug.apk"
-          bootstrap_apk = pathlib.Path(bootstrap["apk_path"])
-          bootstrap_size = bootstrap_apk.stat().st_size
-          bootstrap_digest = hashlib.sha256(bootstrap_apk.read_bytes()).hexdigest()
-          bootstrap["apk_size_bytes"] = bootstrap_size
-          bootstrap["apk_sha256"] = bootstrap_digest
-          if bootstrap_size > 49_000_000:
-              raise SystemExit("Universal bootstrap APK exceeds the 49 MB Supabase upload limit.")
-          # Keep the universal APK in Storage as a legacy artifact, but the
-          # authoritative manifest must point to a supported ABI APK. This
-          # prevents the updater from seeing a mixed universal+ABI manifest.
-          manifest = {
-              "package_name": "com.nexo.community",
-              "version_code": version_code,
-              "version_name": version_name,
-              "apk_url": primary["apk_url"],
-              "apk_sha256": primary["apk_sha256"],
-              "apk_size_bytes": primary["apk_size_bytes"],
-              "build_number": build_number,
-              "build_sha": build_sha,
-              "release_notes": "NEXO Android release",
-              "apk_variants": [{k:v for k,v in item.items() if k not in ("apk_path","apk_upload_url")} for item in variants],
-          }
-          print(json.dumps({"action":"publish","version_code":version_code,"run_id":run_id,
-              "variants":[{"abi":v["abi"],"sha256":v["apk_sha256"],"size_bytes":v["apk_size_bytes"]} for v in variants],
-              "manifest":manifest,"uploads":variants + [bootstrap]},separators=(",",":")))
+          apk=pathlib.Path(sys.argv[1]); code=int(sys.argv[2]); name=sys.argv[3]; sha=sys.argv[4]; number=int(sys.argv[5])
+          response=json.load(open(sys.argv[6])); upload=response.get("upload") or {}
+          if not upload.get("apk_upload_url") or not upload.get("apk_public_url") or not upload.get("apk_path"): raise SystemExit("Publisher returned an incomplete universal APK upload.")
+          size=apk.stat().st_size; digest=hashlib.sha256(apk.read_bytes()).hexdigest()
+          manifest={"package_name":"com.nexo.community","version_code":code,"version_name":name,"apk_url":upload["apk_public_url"],"apk_sha256":digest,"apk_size_bytes":size,"build_number":number,"build_sha":sha,"release_notes":"NEXO Android universal release","storage_provider":"supabase"}
+          print(json.dumps({"action":"publish","version_code":code,"run_id":int(response["run_id"]),"apk":{"sha256":digest,"size_bytes":size},"manifest":manifest,"upload":{"apk_path":str(apk),"apk_upload_url":upload["apk_upload_url"]}},separators=(",",":")))
           PY
-
           python3 - <<'PY'
           import json, subprocess
-          payload = json.load(open("publish-final.json"))
-          for item in payload["uploads"]:
-              subprocess.run([
-                  "curl", "--fail-with-body", "--silent", "--show-error", "--location",
-                  "-X", "PUT", item["apk_upload_url"],
-                  "-H", "Content-Type: application/vnd.android.package-archive",
-                  "--data-binary", "@" + item["apk_path"],
-              ], check=True)
-              print(f"Uploaded {item['abi']} APK ({item['apk_size_bytes']} bytes).")
-          payload.pop("uploads")
-          json.dump(payload, open("publish-final.json", "w"), separators=(",", ":"))
+          payload=json.load(open("publish-final.json")); upload=payload.pop("upload")
+          subprocess.run(["curl","--fail-with-body","--silent","--show-error","--location","-X","PUT",upload["apk_upload_url"],"-H","Content-Type: application/vnd.android.package-archive","--data-binary","@"+upload["apk_path"]],check=True)
+          print("Universal APK uploaded to Supabase Storage.")
+          json.dump(payload,open("publish-final.json","w"),separators=(",",":"))
           PY
-
-          curl --fail-with-body --silent --show-error --location -X POST "$UPDATE_SERVICE" \
-            -H "Content-Type: application/json" \
-            -H "x-github-actions-token: $GITHUB_TOKEN" \
-            --data-binary @publish-final.json
-          echo "All four ABI APKs published to Supabase Storage. Universal bootstrap published for legacy updater compatibility."
-
-      - name: Keep APK publication gated pending updater transition approval
-        if: ${{ steps.build.outcome == 'success' && !(github.event_name == 'workflow_dispatch' && inputs.publish_release) }}
-        run: echo "Four ABI APKs built and validated. Publication requires workflow_dispatch with publish_release=true after updater transition approval."
+          curl --fail-with-body --silent --show-error --location -X POST "$UPDATE_SERVICE" -H "Content-Type: application/json" -H "x-github-actions-token: $GITHUB_TOKEN" --data-binary @publish-final.json
+          echo "Universal APK published and verified in Supabase. Retention: four latest releases."
