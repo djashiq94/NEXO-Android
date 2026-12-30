@@ -917,3 +917,11 @@ A repository implementation, deployment record, or source inspection alone does 
 - Supabase project `jkulhszqwgfuyqnqhnes` is ACTIVE_HEALTHY, but the only listed development branch is named `main` and reports `MIGRATIONS_FAILED`; it is not safe to reset or use for the two-account suite.
 - Queried current branch creation cost for organization `xzxvwxnguftennvkooxv`: **$0.01344/hour**. Creating a new temporary branch requires the user's explicit cost approval; no branch was created.
 - Production migration ledger re-read confirms the source candidate versions `20261221100000` and `20261229120000` are absent. The Dec 3–5 lineage remains unresolved and must not be replayed.
+
+
+### Follow-up CI and branch-state checkpoint — 30 December 2026
+- The Android News Feed workflow [#17 / 52675361862](https://github.com/djashiq94/NEXO-Android/actions/runs/52675361862) reached Kotlin compilation and failed on an unrelated Marketplace source regression: `MarketplaceRepository.loadListingImages` had a missing return statement. The failure was reproduced from the exact compiler log; the feed source-contract step itself passed.
+- A subsequent main commit `e5cc37c8901bb013dfa1fa565b7473d3a1967249` adds the missing `return signed`. Android workflow [#18 / 52675489908](https://github.com/djashiq94/NEXO-Android/actions/runs/52675489908) is running against that fix; its final JVM result is not yet known. Do not claim a current green Android build until this run completes.
+- The P2 profile-wall/tag migration remains deleted. A separate SQL test file `supabase/tests/profile_post_tag_review_security.sql` has since appeared, but it is not wired into the current CI workflow and was not executed. It is test-only scaffolding for the gated feature; do not run it against production or reintroduce the migration until P0 gates close.
+- The only listed Supabase branch remains `main`; latest status is `CREATING_PROJECT` with preview project status `ACTIVE_HEALTHY`. It is not a confirmed ready disposable Auth/PostgREST environment. Do not reset or use it.
+- New branch cost quote remains **$0.01344/hour**. No cost approval was given and no new branch was created.
