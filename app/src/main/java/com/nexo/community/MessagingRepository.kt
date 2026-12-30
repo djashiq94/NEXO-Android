@@ -1,6 +1,8 @@
 
 package com.nexo.community
 
+import io.github.jan.supabase.SupabaseClient
+
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.functions.functions
 import io.ktor.client.statement.bodyAsText
@@ -954,12 +956,13 @@ object MessagingRepository {
 
     private suspend inline fun <reified T : Any> callRpc(
         function: String,
-        parameters: JsonObject? = null
+        parameters: JsonObject? = null,
+        client: SupabaseClient = NexoSupabase.client
     ): T {
         return if (parameters == null) {
-            NexoSupabase.client.postgrest.rpc(function).decodeAs<T>()
+            client.postgrest.rpc(function).decodeAs<T>()
         } else {
-            NexoSupabase.client.postgrest.rpc(function, parameters).decodeAs<T>()
+            client.postgrest.rpc(function, parameters).decodeAs<T>()
         }
     }
 
@@ -1295,7 +1298,9 @@ object MessagingRepository {
         file: File
     ): NexoMessagingResult<String> {
         return try {
-            val userId = currentUserId()
+            val client = NexoSupabase.client
+            val accountSlotId = NexoSupabase.activeAccountSlotId()
+            val userId = client.auth.currentUserOrNull()?.id
                 ?: return NexoMessagingResult(false, error = "Please sign in again.")
             val allowedTypes = setOf(
                 "image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4",
@@ -1316,8 +1321,14 @@ object MessagingRepository {
                 .ifBlank { "attachment" }
 
             if (NexoCloudflareMediaClient.isConfigured()) {
+                check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                    "The active account changed. Please retry the upload."
+                }
                 val uploaded = NexoCloudflareMediaClient.upload(conversationId, safeName, mimeType, file)
                 try {
+                    check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                        "The active account changed. Please retry the upload."
+                    }
                     val messageId = callRpc<String>(
                         "nexo_messaging_send_r2_attachment",
                         buildJsonObject {
@@ -1326,7 +1337,8 @@ object MessagingRepository {
                             put("p_file_name", safeName)
                             put("p_mime_type", mimeType)
                             put("p_file_size_bytes", uploaded.fileSizeBytes)
-                        }
+                        },
+                        client = client
                     )
                     return NexoMessagingResult(true, data = messageId)
                 } catch (sendError: Exception) {
@@ -1345,6 +1357,9 @@ object MessagingRepository {
                     upload.startOrResumeUploading()
                     upload.stateFlow.first { it.isDone }
                 }
+                check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                    "The active account changed. Please retry the upload."
+                }
             } catch (cancelled: CancellationException) {
                 // A cancelled resumable upload may already have created an object.
                 // Best-effort cleanup must outlive the cancelled caller coroutine.
@@ -1360,12 +1375,16 @@ object MessagingRepository {
             }
 
             try {
+                check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                    "The active account changed. Please retry the upload."
+                }
                 val messageId = callRpc<String>(
                     "nexo_messaging_send_attachment",
                     buildJsonObject {
                         put("p_conversation_id", conversationId)
                         put("p_storage_path", storagePath)
-                    }
+                    },
+                    client = client
                 )
                 NexoMessagingResult(true, data = messageId)
             } catch (sendError: Exception) {
@@ -1958,7 +1977,10 @@ object MessagingRepository {
         file: File
     ): NexoMessagingResult<String> {
         return try {
-            val userId = currentUserId() ?: return NexoMessagingResult(false, error = "Please sign in again.")
+            val client = NexoSupabase.client
+            val accountSlotId = NexoSupabase.activeAccountSlotId()
+            val userId = client.auth.currentUserOrNull()?.id
+                ?: return NexoMessagingResult(false, error = "Please sign in again.")
             require(mimeType in setOf("image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4")) {
                 "Albums support JPEG, PNG, WebP, GIF and MP4 files."
             }
@@ -1977,6 +1999,9 @@ object MessagingRepository {
                 upload.startOrResumeUploading()
                 upload.stateFlow.first { it.isDone }
             }
+            check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                "The active account changed. Please retry the upload."
+            }
             try {
                 val itemId = callRpc<String>("nexo_albums_add_item", buildJsonObject {
                     put("p_album_id", albumId)
@@ -1984,7 +2009,7 @@ object MessagingRepository {
                     put("p_file_name", safeName)
                     put("p_mime_type", mimeType)
                     put("p_file_size_bytes", file.length())
-                })
+                }, client = client)
                 NexoMessagingResult(true, data = itemId)
             } catch (cancelled: CancellationException) {
                 throw cancelled
