@@ -755,3 +755,13 @@ A repository implementation, deployment record, or source inspection alone does 
 - Verified current tab content is already keyed by authenticated account ID through `NexoAccountTabContent`, so retained Home/feed, chat and other root-tab Compose state is isolated when switching between different users. No additional speculative UI-state changes were made.
 - Android Actions run `#2878` (run `52669648426`) was observed in progress for the current mainline after these changes; no pass/fail result is claimed at this checkpoint. The immediately preceding run for the cache implementation commit was cancelled by a newer push.
 - No APK publication, database mutation, migration, or production deployment was performed.
+
+
+## 30 December 2026 — Messenger reply-jump history follow-up
+
+- Source review found that reply previews were rendered only when their referenced message was already present in the currently loaded chat page. Replies to older messages therefore had no preview or navigation target.
+- Branch `fix/messenger-reply-jump-history` / PR [#4](https://github.com/djashiq94/NEXO-Android/pull/4) now keeps the preview tappable, loads older message pages (bounded to 50 pages / 5,000 messages), and scrolls to the referenced message while preserving the normal prepend scroll anchor. It displays a safe fallback when the target is deleted, unavailable, or outside the bounded history search.
+- Added `NexoReplyJump.kt` and JVM coverage in `NexoReplyJumpTest.kt` for target indexing, the optional profile-intro row offset, missing targets, and the search bound.
+- **Verification status:** code review only; PR-specific Android JVM/compile CI has not yet reported a run. Do not treat this as tested or merged. The latest mainline Android run #2873 remains the last completed full Android validation; #2878 was cancelled during JVM tests after its earlier source gates had passed.
+- **No production changes:** no database, migration, Storage object, release manifest, or deployed Edge Function was changed. No APK publication or cleanup was triggered by this PR.
+- Latest mainline head at this checkpoint: `cb5d3221b5d971f7baf2dc45bd882e31edbffccf`; Messenger change remains isolated on PR #4 pending verification.
