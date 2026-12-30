@@ -1295,13 +1295,22 @@ object MessagingRepository {
         conversationId: String,
         originalFileName: String,
         mimeType: String,
-        file: File
+        file: File,
+        expectedClient: SupabaseClient? = null,
+        expectedAccountSlotId: String? = null,
+        expectedUserId: String? = null
     ): NexoMessagingResult<String> {
         return try {
-            val client = NexoSupabase.client
-            val accountSlotId = NexoSupabase.activeAccountSlotId()
+            val client = expectedClient ?: NexoSupabase.client
+            val accountSlotId = expectedAccountSlotId ?: NexoSupabase.activeAccountSlotId()
             val userId = client.auth.currentUserOrNull()?.id
                 ?: return NexoMessagingResult(false, error = "Please sign in again.")
+            check(expectedUserId == null || expectedUserId == userId) {
+                "The active account changed. Please retry."
+            }
+            check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                "The active account changed. Please retry."
+            }
             val allowedTypes = setOf(
                 "image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4",
                 "audio/mp4", "audio/aac", "audio/mpeg", "audio/ogg",
@@ -1547,7 +1556,10 @@ object MessagingRepository {
                         conversationId = destinationConversationId,
                         originalFileName = attachment.fileName ?: "attachment",
                         mimeType = attachment.mimeType ?: return NexoMessagingResult(false, error = "Attachment type is unavailable."),
-                        file = temp
+                        file = temp,
+                        expectedClient = client,
+                        expectedAccountSlotId = accountSlotId,
+                        expectedUserId = userId
                     )
                     if (!sent.success) {
                         return NexoMessagingResult(false, error = sent.error ?: "Attachment could not be forwarded.")
