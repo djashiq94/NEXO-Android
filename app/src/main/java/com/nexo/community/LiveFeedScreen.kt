@@ -1,6 +1,9 @@
 package com.nexo.community
 
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.text.format.DateUtils
 import java.time.Instant
@@ -70,6 +73,13 @@ private fun formatNexoPostTime(value: String): String {
     }.getOrElse {
         value.replace("T", " ").take(16)
     }
+}
+
+private fun hasValidatedInternet(connectivityManager: ConnectivityManager): Boolean {
+    val network = connectivityManager.activeNetwork ?: return false
+    val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
+    return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
 }
 
 private data class SelectedPostMediaFile(
@@ -198,6 +208,57 @@ fun LiveFeedScreen(
     var showStoryCreator by remember { mutableStateOf(false) }
     var viewingStories by remember { mutableStateOf<List<NexoStoryRow>?>(null) }
     val context = LocalContext.current
+    val connectivityManager = remember(context) {
+        context.getSystemService(ConnectivityManager::class.java)
+    }
+    var networkAvailable by remember(connectivityManager) {
+        mutableStateOf(connectivityManager?.let(::hasValidatedInternet) == true)
+    }
+    var previousNetworkAvailable by remember(connectivityManager) {
+        mutableStateOf(networkAvailable)
+    }
+    DisposableEffect(connectivityManager) {
+        val manager = connectivityManager
+        if (manager == null) {
+            onDispose { }
+        } else {
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                private fun publishAvailability(available: Boolean) {
+                    scope.launch { networkAvailable = available }
+                }
+
+                override fun onAvailable(network: Network) {
+                    publishAvailability(hasValidatedInternet(manager))
+                }
+
+                override fun onCapabilitiesChanged(
+                    network: Network,
+                    networkCapabilities: NetworkCapabilities
+                ) {
+                    publishAvailability(
+                        networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                            networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                    )
+                }
+
+                override fun onLost(network: Network) {
+                    publishAvailability(hasValidatedInternet(manager))
+                }
+            }
+            var registered = false
+            try {
+                manager.registerDefaultNetworkCallback(callback)
+                registered = true
+            } catch (exception: Exception) {
+                NexoDiagnostics.record("feed_network_observer_failed", "register_default_network_callback", exception)
+            }
+            onDispose {
+                if (registered) {
+                    runCatching { manager.unregisterNetworkCallback(callback) }
+                }
+            }
+        }
+    }
     val mediaPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 10)
     ) { uris ->
@@ -361,6 +422,21 @@ fun LiveFeedScreen(
                 ?: "Friends could not be loaded. Please try again."
         } finally {
             friendsLoading = false
+        }
+    }
+
+    LaunchedEffect(networkAvailable) {
+        val wasAvailable = previousNetworkAvailable
+        previousNetworkAvailable = networkAvailable
+        if (
+            shouldRetryNexoSectionAfterReconnect(
+                wasNetworkAvailable = wasAvailable,
+                isNetworkAvailable = networkAvailable,
+                hasError = error != null,
+                initialLoadPending = loading && posts.isEmpty()
+            )
+        ) {
+            loadFeedPage(refresh = true)
         }
     }
 
