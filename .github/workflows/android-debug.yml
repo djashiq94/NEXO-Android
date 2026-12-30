@@ -72,6 +72,11 @@ on:
         required: true
         default: false
         type: boolean
+      diagnose_dependencies:
+        description: "Print detailed Gradle networking dependency diagnostics"
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: nexo-android-${{ github.ref }}
@@ -278,7 +283,7 @@ jobs:
         run: python ci/test_messenger_polls_location_migration.py
 
       - name: Inspect resolved Android networking dependencies
-        if: ${{ success() || failure() }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.diagnose_dependencies }}
         shell: bash
         run: |
           set +e
