@@ -61,3 +61,7 @@ The preview contract binds ownership to `auth.uid()`. The Android caller cannot 
 ## 15 — Viewer identity
 
 The viewer ID is an audience input, not an authorization credential. Server authorization must independently validate the viewer relationship.
+
+## 16 — AAL2 boundary
+
+The destination `profile_privacy` policy includes the existing restrictive MFA/AAL2 helper. No preview or save fix may bypass that policy.
