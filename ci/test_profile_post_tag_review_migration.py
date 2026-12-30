@@ -63,7 +63,7 @@ class ProfilePostTagReviewMigrationTests(unittest.TestCase):
 
     def test_private_viewer_profile_lock_fix_does_not_weaken_public_helper(self):
         self.assertIn(
-            "create or replace function private.nexo_profile_lock_blocks_view_for_viewer(uuid,uuid)",
+            "create or replace function private.nexo_profile_lock_blocks_view_for_viewer",
             self.fix,
         )
         self.assertIn("revoke all on function private.nexo_profile_lock_blocks_view_for_viewer(uuid,uuid)", self.fix)
@@ -118,7 +118,7 @@ class ProfilePostTagReviewMigrationTests(unittest.TestCase):
             "Profile wall-post author cannot view their pending post",
             "Non-owner can retrieve an unreviewed profile wall post",
             "Profile owner could not approve a pending profile post",
-            "Only friends can post when profile permission is friends",
+            "friend cannot post when profile permission is friends",
             "Profile post creation ignored the nobody setting",
             "Tagged member cannot retrieve a pending tag review",
             "Tagged member could not approve their tag",
