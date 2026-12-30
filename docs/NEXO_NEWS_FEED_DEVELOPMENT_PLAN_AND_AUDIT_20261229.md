@@ -20,7 +20,7 @@ The next development effort should **extend the existing feed, not rebuild it**.
 2. Keep the legacy `nexo_posts_get_feed(integer,integer)` endpoint from becoming an alternate privacy path. Its live definition is SECURITY DEFINER, callable by authenticated users, and lacks the shared `nexo_posts_can_view_post`, mutual-block and active-account checks present in the current cursor feed. Implement the already documented forward-only correction only after baseline reconciliation and isolated replay.
 3. Preserve the current RPC-only data boundary: do not grant direct authenticated table access to posts, reactions, comments, attachments or feed preference tables as a shortcut.
 4. Repeatable synthetic PostgreSQL 17 tests now cover the legacy offset RPC, cursor pagination/ranking, two-viewer cross-RPC visibility parity, and comment/reaction privacy. Live Auth/PostgREST two-account tests remain pending dedicated non-production credentials.
-5. A dedicated Android JVM workflow is in place; source contracts pass, but Android compilation/unit-test acceptance remains pending its latest run. Keep physical-device acceptance explicitly pending until performed.
+5. Dedicated Android workflow [#5](https://github.com/djashiq94/NEXO-Android/actions/runs/52673030146) passed source contracts and Android JVM unit tests. Keep physical-device acceptance explicitly pending until performed.
 
 **Exit criteria:** authoritative migration mapping, clean disposable replay for the relevant baseline and feed migrations, passing legacy/cursor privacy assertions, and reproducible Android CI.
 
@@ -30,7 +30,7 @@ The next development effort should **extend the existing feed, not rebuild it**.
 2. Fixed `ranking_as_of` propagation across recommended page 1/page 2 now passes synthetic PostgreSQL acceptance. Mutating favorite/show-more/show-less state between pages remains a separate acceptance case.
 3. Benchmark the candidate query at realistic post/reaction/comment volumes. Review correlated reaction/comment counts and visibility-helper costs before adding indexes or denormalized counters.
 4. Verify optimistic reaction/comment updates and rollback behavior, seven reactions, comment edit/delete, one-level replies, comment reactions and media attachment authorization.
-5. Empty/loading/error/retry, refresh and scroll restoration are implemented; a validated-connectivity observer now retries failed/in-flight initial feed loads after reconnection. The reconnect policy has JVM tests, with the latest Android workflow still pending.
+5. Empty/loading/error/retry, refresh and scroll restoration are implemented; a validated-connectivity observer now retries failed/in-flight initial feed loads after reconnection. The reconnect policy has JVM tests and Android workflow #5 passed; physical-device acceptance remains pending.
 6. Confirm Hide, Show more, Show less, 30-day Snooze, Favorites and Reset behavior across every feed scope and after sign-out/sign-in.
 7. Review recommendation quality. The current score is deterministic and primarily relationship-, recency- and aggregate-engagement-based; it is not a behavioral personalization model. Keep explanations honest and avoid implying signals (watch time, clicks, interests) that are not actually collected.
 
@@ -99,7 +99,7 @@ Existing text/photo/video posting, audience selection, drafts, edit/delete, repo
 - `app/src/main/java/com/nexo/community/LiveFeedScreen.kt` owns the Home feed UI, five feed tabs, page loading, scroll restoration, feed preference actions, post interactions, and the “Why this post?” explanation.
 - `app/src/main/java/com/nexo/community/PostsRepository.kt` defines `NexoFeedCursor`, validates scope-specific cursor fields, calls `nexo_posts_get_feed_cursor`, hydrates post background styles, and exposes preference RPC calls.
 - The For You cursor includes score, favorite priority, feedback priority, ranking snapshot timestamp, creation timestamp and post ID. Other scopes use timestamp + post ID.
-- Existing tests include feed content-state, optimistic reaction and cursor serialization coverage. `NexoFeedReconnectPolicy` and its JVM tests were added; source contracts pass, but Android JVM/build acceptance must be taken from the dedicated workflow, not inferred from source.
+- Existing tests include feed content-state, optimistic reaction and cursor serialization coverage. `NexoFeedReconnectPolicy` and its JVM tests were added; dedicated Android workflow #5 compiled the app and passed JVM tests. Physical-device acceptance remains pending.
 - The existing acceptance checklist marks two-account and physical-device feed acceptance as pending. Preserve that status until actual testing.
 
 ## 4. Live Supabase audit (read-only)
@@ -180,7 +180,7 @@ Both forward-only privacy candidates pass the isolated PostgreSQL 17 fixture, in
 ### P1 reconnect reliability
 - `LiveFeedScreen` now observes validated Android network availability through `ConnectivityManager.NetworkCallback`, unregisters on disposal, and refreshes the feed when connectivity returns if the prior load failed or the initial request was still in flight.
 - The retry policy is isolated in `NexoFeedReconnectPolicy.kt` with JVM tests for offline-to-online, in-flight initial load, healthy state, and no-transition cases.
-- Static source contract passes in News Feed PostgreSQL workflow #12. Android JVM compilation/unit-test verification is pending the independent Android test workflow; do not mark this feature runtime-accepted until that run succeeds.
+- Static source contract passes in News Feed PostgreSQL workflow #12. Independent Android workflow [#5](https://github.com/djashiq94/NEXO-Android/actions/runs/52673030146) passed Kotlin compilation and JVM unit tests. This remains code/CI acceptance only; do not mark physical-device runtime acceptance complete.
 
 ### Live production recheck — read-only
 - `nexo_posts_get_feed(integer,integer)` remains SECURITY DEFINER, authenticated-executable, empty-search-path, and lacks shared visibility, active-viewer and block checks.
