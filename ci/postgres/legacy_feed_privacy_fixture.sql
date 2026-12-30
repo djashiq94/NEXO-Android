@@ -18,4 +18,4 @@ CREATE TABLE public.user_blocks(blocker_id uuid NOT NULL,blocked_id uuid NOT NUL
 CREATE TABLE public.user_follows(follower_id uuid NOT NULL,following_id uuid NOT NULL,PRIMARY KEY(follower_id,following_id),CHECK(follower_id<>following_id));
 CREATE TABLE public.posts(id uuid PRIMARY KEY,author_id uuid NOT NULL REFERENCES public.profiles(id),content text NOT NULL DEFAULT '',visibility text NOT NULL,status text NOT NULL DEFAULT 'active',deleted_at timestamptz,created_at timestamptz NOT NULL DEFAULT now(),shared_post_id uuid REFERENCES public.posts(id));
 CREATE TABLE public.post_reactions(id uuid PRIMARY KEY,post_id uuid NOT NULL REFERENCES public.posts(id),user_id uuid NOT NULL REFERENCES public.profiles(id),reaction text NOT NULL);
-CREATE TABLE public.post_comments(id uuid PRIMARY KEY,post_id uuid NOT NULL REFERENCES public.posts(id),status text NOT NULL DEFAULT 'active');
+CREATE TABLE public.post_comments(id uuid PRIMARY KEY,post_id uuid NOT NULL REFERENCES public.posts(id),author_id uuid REFERENCES public.profiles(id),body text,status text NOT NULL DEFAULT 'active');
