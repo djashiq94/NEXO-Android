@@ -137,7 +137,10 @@ object StoriesRepository {
         videoEdits: NexoStoryVideoEdits? = null,
         customAudienceUserIds: Set<String> = emptySet()
     ): String {
-        val userId = currentUserId() ?: throw IllegalStateException("Please sign in again.")
+        val client = NexoSupabase.client
+        val accountSlotId = NexoSupabase.activeAccountSlotId()
+        val userId = client.auth.currentUserOrNull()?.id
+            ?: throw IllegalStateException("Please sign in again.")
         require(caption.length <= 1000) { "Stories can contain up to 1,000 characters." }
 
         val resolver = context.contentResolver
@@ -320,7 +323,10 @@ object StoriesRepository {
             uploadedPath = path
 
             coroutineContext.ensureActive()
-            val bucket = NexoSupabase.client.storage.from(BUCKET)
+            check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                "The active account changed. Please retry the upload."
+            }
+            val bucket = client.storage.from(BUCKET)
             retryNexoResumableUpload {
                 val upload = bucket.resumable.createOrContinueUpload(path, uploadFile) {
                     contentType = ContentType.parse(uploadMimeType)
@@ -329,6 +335,9 @@ object StoriesRepository {
                 upload.stateFlow.first { it.isDone }
             }
             coroutineContext.ensureActive()
+            check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                "The active account changed. Please retry the upload."
+            }
 
             try {
                 require(visibility in setOf("public", "friends", "followers", "only_me", "custom")) {
@@ -340,7 +349,7 @@ object StoriesRepository {
                 val function = if (visibility == "custom") {
                     "nexo_stories_create_with_custom_audience"
                 } else "nexo_stories_create"
-                NexoSupabase.client.postgrest.rpc(
+                client.postgrest.rpc(
                     function,
                     buildJsonObject {
                         put("p_story_type", storyType)
@@ -370,7 +379,7 @@ object StoriesRepository {
         } catch (error: Exception) {
             if (uploadedPath != null) {
                 try {
-                    NexoSupabase.client.storage.from(BUCKET).delete(uploadedPath!!)
+                    client.storage.from(BUCKET).delete(uploadedPath!!)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
