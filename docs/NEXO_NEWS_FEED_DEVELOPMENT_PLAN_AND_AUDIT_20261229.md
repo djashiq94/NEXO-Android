@@ -4,7 +4,7 @@
 **Repository:** `djashiq94/NEXO-Android`  
 **Branch audited:** `main`  
 **Audit scope:** Android Home/News Feed source, tracked SQL/migrations, active NEXO Supabase database  
-**Mode:** Read-only audit and planning only. No implementation, migration, deployment, data mutation, or device test was performed.
+**Mode:** Read-only production audit plus source-only hardening and disposable PostgreSQL acceptance. No production schema, ACL, migration ledger, data, or Storage changes were performed.
 
 ## Executive summary
 
@@ -19,18 +19,18 @@ The next development effort should **extend the existing feed, not rebuild it**.
 1. Reconcile the posts/feed schema and migration provenance between tracked migrations, transfer/baseline migrations and the live database.
 2. Keep the legacy `nexo_posts_get_feed(integer,integer)` endpoint from becoming an alternate privacy path. Its live definition is SECURITY DEFINER, callable by authenticated users, and lacks the shared `nexo_posts_can_view_post`, mutual-block and active-account checks present in the current cursor feed. Implement the already documented forward-only correction only after baseline reconciliation and isolated replay.
 3. Preserve the current RPC-only data boundary: do not grant direct authenticated table access to posts, reactions, comments, attachments or feed preference tables as a shortcut.
-4. Establish repeatable disposable PostgreSQL/PostgREST two-account tests for owner, friend, follower, unrelated user, blocked-in-either-direction, restricted/profile-locked member, deleted/expired content and shared-post visibility.
-5. Run a current Android build and automated tests; keep physical-device acceptance explicitly pending until performed.
+4. Repeatable synthetic PostgreSQL 17 tests now cover the legacy offset RPC, cursor pagination/ranking, two-viewer cross-RPC visibility parity, and comment/reaction privacy. Live Auth/PostgREST two-account tests remain pending dedicated non-production credentials.
+5. A dedicated Android JVM workflow is in place; source contracts pass, but Android compilation/unit-test acceptance remains pending its latest run. Keep physical-device acceptance explicitly pending until performed.
 
 **Exit criteria:** authoritative migration mapping, clean disposable replay for the relevant baseline and feed migrations, passing legacy/cursor privacy assertions, and reproducible Android CI.
 
 ### P1 — Finish and harden the existing News Feed
 
-1. Validate cursor pagination under changing content, ranking preferences and engagement; confirm no gaps/duplicates across multiple pages and all five scopes.
-2. Validate the fixed `ranking_as_of` snapshot across For You page 1/page 2 and interactions that change favorite/show-more/show-less state.
+1. Synthetic PostgreSQL acceptance now verifies Latest and For You keyset pages, page boundaries, no gaps/duplicates, and all five scopes. Changing engagement/favorite state during an in-flight sequence and realistic-volume performance remain open.
+2. Fixed `ranking_as_of` propagation across recommended page 1/page 2 now passes synthetic PostgreSQL acceptance. Mutating favorite/show-more/show-less state between pages remains a separate acceptance case.
 3. Benchmark the candidate query at realistic post/reaction/comment volumes. Review correlated reaction/comment counts and visibility-helper costs before adding indexes or denormalized counters.
 4. Verify optimistic reaction/comment updates and rollback behavior, seven reactions, comment edit/delete, one-level replies, comment reactions and media attachment authorization.
-5. Complete feed empty/loading/error/retry, refresh, scroll restoration, media loading and accessibility acceptance.
+5. Empty/loading/error/retry, refresh and scroll restoration are implemented; a validated-connectivity observer now retries failed/in-flight initial feed loads after reconnection. The reconnect policy has JVM tests, with the latest Android workflow still pending.
 6. Confirm Hide, Show more, Show less, 30-day Snooze, Favorites and Reset behavior across every feed scope and after sign-out/sign-in.
 7. Review recommendation quality. The current score is deterministic and primarily relationship-, recency- and aggregate-engagement-based; it is not a behavioral personalization model. Keep explanations honest and avoid implying signals (watch time, clicks, interests) that are not actually collected.
 
@@ -99,7 +99,7 @@ Existing text/photo/video posting, audience selection, drafts, edit/delete, repo
 - `app/src/main/java/com/nexo/community/LiveFeedScreen.kt` owns the Home feed UI, five feed tabs, page loading, scroll restoration, feed preference actions, post interactions, and the “Why this post?” explanation.
 - `app/src/main/java/com/nexo/community/PostsRepository.kt` defines `NexoFeedCursor`, validates scope-specific cursor fields, calls `nexo_posts_get_feed_cursor`, hydrates post background styles, and exposes preference RPC calls.
 - The For You cursor includes score, favorite priority, feedback priority, ranking snapshot timestamp, creation timestamp and post ID. Other scopes use timestamp + post ID.
-- Existing tests include feed content-state and optimistic reaction state coverage. Source presence is not proof that the current build or live workflows pass.
+- Existing tests include feed content-state, optimistic reaction and cursor serialization coverage. `NexoFeedReconnectPolicy` and its JVM tests were added; source contracts pass, but Android JVM/build acceptance must be taken from the dedicated workflow, not inferred from source.
 - The existing acceptance checklist marks two-account and physical-device feed acceptance as pending. Preserve that status until actual testing.
 
 ## 4. Live Supabase audit (read-only)
@@ -113,6 +113,7 @@ Existing text/photo/video posting, audience selection, drafts, edit/delete, repo
 - The inspected tables have no direct `anon` or `authenticated` table grants; their ACLs are limited to database owner/service role. The feed is therefore intentionally exposed through authenticated RPCs rather than direct table access.
 - No explicit `pg_policies` rows were present for those eight tables in the live catalog query. With no direct client table grants, this is not a reason to add broad grants; keep the RPC-only boundary unless a future design explicitly requires a narrowly scoped policy.
 - The live project is a newly migrated environment with very small current social row counts. Those counts are not representative performance evidence.
+- Read-only catalog recheck on 30 December confirmed `nexo_posts_add_comment(uuid,text)` and `nexo_posts_toggle_reaction(uuid,text)` are also SECURITY DEFINER/authenticated-executable and their live bodies do not call `nexo_posts_can_view_post`, check active viewer status, or check blocks.
 
 ### Current cursor RPC
 
@@ -151,9 +152,9 @@ Existing text/photo/video posting, audience selection, drafts, edit/delete, repo
 
 ## 6. Audit outcome
 
-**Decision: READY FOR PLANNING; NOT READY FOR NEW FEED SCHEMA IMPLEMENTATION.**
+**Decision: SYNTHETIC PRIVACY/PAGINATION ACCEPTANCE PASSED; PRODUCTION MIGRATION AND P2 IMPLEMENTATION STILL GATED.**
 
-The next engineering task is P0 migration-provenance reconciliation plus legacy feed privacy remediation design/isolated validation. In parallel, source-only test planning for the current cursor feed may be prepared, but no new production schema, feature UI or backend migration should begin until the P0 gates are cleared.
+Both forward-only privacy candidates pass the isolated PostgreSQL 17 fixture, including cursor pagination and two-viewer legacy/cursor parity. The live legacy offset, comment and reaction RPCs remain vulnerable until those candidates are deployed. Production application is still blocked by unresolved Dec 3–5 migration provenance and the absence of dedicated non-production Auth/PostgREST credentials. P2+ composition work remains gated.
 
 ## 7. References
 
@@ -166,3 +167,24 @@ The next engineering task is P0 migration-provenance reconciliation plus legacy 
 - `docs/POSTS_FOUNDATION_PROVENANCE.md`
 - `docs/FEATURE_SCHEMA_GAPS.md`
 - `docs/FACEBOOK_HOME_PROFILE_ACCEPTANCE.md`
+
+
+## 8. 30 December 2026 implementation and acceptance update
+
+### Completed synthetic acceptance
+- GitHub Actions [News Feed PostgreSQL validation #11](https://github.com/djashiq94/NEXO-Android/actions/runs/52671667004) passed on a disposable PostgreSQL 17 service.
+- Both forward-only candidates passed synthetic tests: `20261221100000_nexo_legacy_feed_privacy_hardening.sql` and `20261229120000_nexo_post_interaction_visibility_hardening.sql`.
+- The suite also installs the mapped final cursor-RPC definition as a test fixture (not a replay of the historical migration), and passes timestamp/ID keyset pagination, recommended priority order, ranking snapshot propagation, Friends/Following/Favorites scope rules, hidden/snoozed/profile-lock/block/repost-source filters, cursor validation, inactive-viewer denial, and legacy/cursor visibility parity for the same post matrix under two synthetic viewers.
+- This is synthetic PostgreSQL evidence, not a full authoritative Supabase migration replay or live PostgREST/Auth test. Candidate migrations remain unapplied in production.
+
+### P1 reconnect reliability
+- `LiveFeedScreen` now observes validated Android network availability through `ConnectivityManager.NetworkCallback`, unregisters on disposal, and refreshes the feed when connectivity returns if the prior load failed or the initial request was still in flight.
+- The retry policy is isolated in `NexoFeedReconnectPolicy.kt` with JVM tests for offline-to-online, in-flight initial load, healthy state, and no-transition cases.
+- Static source contract passes in News Feed PostgreSQL workflow #12. Android JVM compilation/unit-test verification is pending the independent Android test workflow; do not mark this feature runtime-accepted until that run succeeds.
+
+### Live production recheck — read-only
+- `nexo_posts_get_feed(integer,integer)` remains SECURITY DEFINER, authenticated-executable, empty-search-path, and lacks shared visibility, active-viewer and block checks.
+- `nexo_posts_add_comment(uuid,text)` and `nexo_posts_toggle_reaction(uuid,text)` remain SECURITY DEFINER/authenticated-executable and also lack those shared visibility/active-viewer/block checks.
+- `nexo_posts_get_feed_cursor` continues to call the shared visibility helper and check active viewer/blocks.
+- The two candidate migration versions are absent from `supabase_migrations.schema_migrations`. No production migration was applied.
+- The existing APK release gate now requires explicit workflow dispatch approval; no release was published by this implementation work.
