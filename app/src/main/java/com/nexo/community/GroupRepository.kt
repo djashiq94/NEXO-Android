@@ -244,14 +244,22 @@ object GroupRepository {
     }
 
     suspend fun uploadGroupAvatar(conversationId: String, jpegBytes: ByteArray): String {
-        val userId = requireUserId()
+        val client = NexoSupabase.client
+        val accountSlotId = NexoSupabase.activeAccountSlotId()
+        val userId = client.auth.currentUserOrNull()?.id ?: error("Please sign in again.")
         require(conversationId.isNotBlank() && jpegBytes.isNotEmpty()) { "Select a valid group photo." }
         require(jpegBytes.size <= 5 * 1024 * 1024) { "Group photo must be smaller than 5 MB." }
         val path = "$conversationId/$userId/${UUID.randomUUID()}.jpg"
-        NexoSupabase.client.storage.from(GROUP_MEDIA_BUCKET).upload(
+        check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+            "The active account changed. Please retry."
+        }
+        client.storage.from(GROUP_MEDIA_BUCKET).upload(
             path = path,
             data = jpegBytes
         )
+        check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+            "The active account changed. Please retry."
+        }
         return path
     }
 
