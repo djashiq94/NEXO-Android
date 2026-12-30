@@ -849,3 +849,31 @@ A repository implementation, deployment record, or source inspection alone does 
 - Obtain a non-cancelled Android JVM test + instrumentation compile + ABI build on the post-fix mainline.
 - Add/extend source regression tests for account-switch cancellation/cleanup where a stable test seam exists; current verification is code review plus existing attachment download contract coverage.
 - Continue reviewing remaining signed-URL readers and long-lived media UI state for stale result presentation after account changes.
+
+
+## 30 December 2026 — P1 reconnect retry and Android JVM acceptance
+
+### Feed reconnect behavior
+- Added `NexoFeedReconnectPolicy.kt` and `NexoFeedReconnectPolicyTest.kt`. The pure retry policy only fires on an offline-to-online transition when the feed has an error or an initial request is still in flight with no posts.
+- Updated `LiveFeedScreen.kt` to observe validated Internet connectivity with `ConnectivityManager.NetworkCallback`, marshal state changes to the Compose scope, unregister the callback on disposal, and refresh only when the retry policy says the feed needs it.
+- Added a guard so network discovery does not duplicate the first feed request before the normal feed-scope load has started.
+- Added a static source contract to `ci/test_news_feed_cursor_contract.py` for callback registration/cleanup, validated capability checks and reconnect policy wiring.
+- Dedicated Android workflow [#5 / 52673030146](https://github.com/djashiq94/NEXO-Android/actions/runs/52673030146), commit `e1dc31b6e8ec391d2f48eb70f363e7bde341b104`: **PASS**. Source contract and `testArm64V8aDebugUnitTest` both completed successfully; app Kotlin compilation succeeded. This is CI/JVM acceptance only; no physical device test was performed.
+
+### Compile blockers found and corrected while establishing Android CI
+- Android compilation exposed a missing `client` argument in the comment-media rollback error path. Updated it to pass the originating Supabase client, keeping cleanup bound to the account/client that performed the upload.
+- Android compilation also exposed the profile timeline's stale two-argument post-edit callback after custom-audience support changed the callback contract. Updated it to accept `content`, `audience` and `audienceUserIds`, routing custom audiences through `updatePostCustom` and standard audiences through `updatePost`.
+- Both fixes are source changes only; no production backend or Storage mutation.
+
+### Live production recheck — read-only
+- Re-queried the live function catalog in project `jkulhszqwgfuyqnqhnes`. `nexo_posts_get_feed(integer,integer)`, `nexo_posts_add_comment(uuid,text)` and `nexo_posts_toggle_reaction(uuid,text)` remain SECURITY DEFINER, empty-search-path and authenticated-executable, but their current bodies still lack the shared `nexo_posts_can_view_post` boundary, active-viewer check and block check.
+- `nexo_posts_get_feed_cursor` continues to call the shared helper and check active viewer/block visibility.
+- Read-only migration-ledger query confirmed neither candidate version `20261221100000` nor `20261229120000` is applied. Production remains unchanged; do not deploy until Dec 3–5 migration provenance and live non-production Auth/PostgREST validation are resolved.
+
+### Current acceptance boundary
+- Synthetic PostgreSQL legacy/cursor/post-interaction privacy and pagination suite: **PASS** (workflow #11).
+- Android News Feed source contract and JVM unit tests: **PASS** (workflow #5).
+- Live Deno two-account/Auth tests: **IGNORED / NEEDS NON-PRODUCTION CREDENTIALS**.
+- Physical-device feed acceptance: **NEEDS LIVE DEVICE**.
+- P2+ composition/discovery features remain gated.
+- APK publication now requires explicit workflow dispatch approval. The pre-existing release `0.2.3+2873` and its nine inventoried Storage APK objects remain untouched; no new release was published by this continuation.
