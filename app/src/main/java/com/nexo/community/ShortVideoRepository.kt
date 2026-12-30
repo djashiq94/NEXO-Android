@@ -103,9 +103,11 @@ object ShortVideoRepository {
         limit: Int = 20,
         offset: Int = 0
     ): Result<List<NexoShortVideoItem>> = shortVideoResult {
-        require(NexoSupabase.client.auth.currentUserOrNull() != null) { "Please sign in again." }
+        val client = NexoSupabase.client
+        val accountSlotId = NexoSupabase.activeAccountSlotId()
+        val userId = client.auth.currentUserOrNull()?.id ?: error("Please sign in again.")
         require(scope in setOf("all", "friends", "following")) { "Invalid video feed." }
-        val rows = NexoSupabase.client.postgrest.rpc(
+        val rows = client.postgrest.rpc(
             "nexo_posts_get_video_feed_scoped",
             buildJsonObject {
                 put("p_limit", limit.coerceIn(1, 30))
@@ -119,9 +121,12 @@ object ShortVideoRepository {
                 "Unsupported video attachment."
             }
             val signed = shortVideoValueOrNull {
-                NexoSupabase.client.storage
+                client.storage
                     .from(item.videoStorageBucket)
                     .createSignedUrl(item.videoStoragePath, expiresIn = 60.minutes)
+            }
+            check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                "The active account changed. Please retry."
             }
             item.copy(videoSignedUrl = signed)
         }
@@ -132,9 +137,11 @@ object ShortVideoRepository {
         limit: Int = 20,
         offset: Int = 0
     ): Result<List<NexoShortVideoItem>> = shortVideoResult {
-        require(NexoSupabase.client.auth.currentUserOrNull() != null) { "Please sign in again." }
+        val client = NexoSupabase.client
+        val accountSlotId = NexoSupabase.activeAccountSlotId()
+        val userId = client.auth.currentUserOrNull()?.id ?: error("Please sign in again.")
         require(memberUserId.isNotBlank()) { "Member profile is unavailable." }
-        val rows = NexoSupabase.client.postgrest.rpc(
+        val rows = client.postgrest.rpc(
             "nexo_posts_get_member_reels",
             buildJsonObject {
                 put("p_member_user_id", memberUserId)
@@ -148,9 +155,12 @@ object ShortVideoRepository {
                 "Unsupported video attachment."
             }
             val signed = shortVideoValueOrNull {
-                NexoSupabase.client.storage
+                client.storage
                     .from(item.videoStorageBucket)
                     .createSignedUrl(item.videoStoragePath, expiresIn = 60.minutes)
+            }
+            check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                "The active account changed. Please retry."
             }
             item.copy(videoSignedUrl = signed)
         }
