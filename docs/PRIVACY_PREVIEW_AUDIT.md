@@ -109,3 +109,7 @@ Migration filenames remain forward-only and must pass the repository migration f
 ## 27 — Universal APK boundary
 
 Android release validation remains exactly one universal APK containing all four supported ABIs. Privacy work must not introduce release variants.
+
+## 28 — Publication boundary
+
+Push-triggered CI does not publish the APK. Publication remains restricted to an explicitly authorized manual `workflow_dispatch` with `publish_release=true`.
